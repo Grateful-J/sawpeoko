@@ -7,6 +7,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Changed (Cabinet generator: on a ladder-base project, Generate makes the ladder, 2026-12-06)
 
 - **A new floor cabinet gets its ladder with it.** When Project setup says the cabinets stand on a ladder base, **Generate** makes the cabinet and then the ladder under its row: "Made Base 2 on Base frame 1. Base 2 is selected, so changes now apply to it; New cabinet starts the next one." Before, the cabinet was made on the floor and **Put the row on a ladder base** was a second press in another panel. It is the same ladder that button makes (the project's ladder height and stock), as its own undo step: one Ctrl+Z takes the ladder and sets the cabinet back on the floor, a second takes the cabinet. A cabinet generated beside a row already on a ladder lengthens that ladder, as before. An upper never gets one, a cabinet over the refrigerator does not, and a row with a toe kick in it is left for the button (which rebuilds it without its kick). A project with toe kicks, and a document with no project, are as they were. (`e2e/ladder-auto.spec.ts`; `e2e/project-heights.spec.ts` now reads a new base cabinet's top at the project's cabinet top and a tall one's 3 in under the ceiling.)
+### Fixed (Room layout and Cabinet generator: every length is written with its unit, 2026-12-06)
+
+- **Every length the Room panel writes carries its unit.** Before, a status line or a note said "The walls do not close: the last corner is 128 from the first." and "B1's top is at 93". Now it says "128 in from the first" and "B1's top is at 93 in". A metric document gets "mm", a feet-and-inches one keeps its own marks, and the measurement boxes and length fields stay bare.
+- **The Cabinet generator's floor line and its base frame's tables carry the unit.** Before, a cut row read "Base back rail, 1, 42, 4" and a note "Cabinet 2 is 3 above the floor" had no unit on the frame's table; now the rail reads "42 in, 4 in" and the floor line "3 in above the floor". The ladder layout's positions have it too.
 
 ### Fixed (Room layout: a tall cabinet on a base run is one line and one button, 2026-12-06)
 
