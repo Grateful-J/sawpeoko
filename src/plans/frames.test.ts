@@ -92,6 +92,38 @@ describe("a base frame's fit is measured along its length, however it is turned"
   });
 });
 
+/** The owner's shape: a frame whose instance is the identity and whose definition runs along world y (its turn is in
+ * its members), under cabinets turned 90 degrees so that each one's width runs along world y. Cabinets are at `y` (their
+ * left edge) and `width` wide, standing on the frame's top. */
+function ownerShape(length: number, cabs: { name: string; y: number; width: number }[]): ReviewInput {
+  const box = { min: [0, 0, 0] as [number, number, number], max: [FRAME_DEPTH, length, FRAME_HEIGHT] as [number, number, number] };
+  const turn90 = { linear: [[0, -1, 0], [1, 0, 0], [0, 0, 1]] as Frame["linear"], translation: [0, 0, 0] as [number, number, number] };
+  const input = kitchen(null, cabs.map((c) => ({ sizes: base({ name: c.name, width: c.width }), run: undefined as never, t: 0, world: { linear: turn90.linear, translation: [FRAME_DEPTH, c.y, FRAME_HEIGHT] } })));
+  input.nodes.push({ id: 60, kind: "instance", name: "Base frame 1", label: "Base frame 1", definition: 60, parent: null, tag: null, visible: true, xform: { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] } });
+  input.definitions.push({ id: 60, name: "Base frame 1", ...box });
+  return input;
+}
+
+describe("the owner's shape: an identity frame along world y, under cabinets turned 90 degrees", () => {
+  it("(a) a 15 in frame under a 15 in cabinet has no warning", () => {
+    const v = verdict(ownerShape(15 * IN, [{ name: "Trash", y: 0, width: 15 * IN }]));
+    expect(v.under).toEqual([["Trash", 0, r6(15 * IN)]]);
+    expect(v.warning).toBeNull();
+  });
+
+  it("(b) a 101 in frame under 0 to 24 and 61 to 111 1/2 in warns with those numbers", () => {
+    const v = verdict(ownerShape(101 * IN, [{ name: "Base 1", y: 0, width: 24 * IN }, { name: "Base 2", y: 61 * IN, width: 50.5 * IN }]));
+    expect(v.under).toEqual([["Base 1", 0, r6(24 * IN)], ["Base 2", r6(61 * IN), r6(111.5 * IN)]]);
+    expect(v.warning).toContain("it runs 0 to 101 in; they need 0 to 24 in and 61 to 111 1/2 in");
+  });
+
+  it("a frame with no cabinet on it has nothing to compare: no warning", () => {
+    const v = verdict(ownerShape(101 * IN, []));
+    expect(v.under).toEqual([]);
+    expect(v.warning).toBeNull();
+  });
+});
+
 describe("a base frame's header and stale check", () => {
   it("a frame exactly under two cabinets gets their names, where they stand, and no warning", () => {
     const [c] = check(framed(48 * IN));
