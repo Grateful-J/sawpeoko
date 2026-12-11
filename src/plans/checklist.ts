@@ -50,8 +50,8 @@ interface Owned {
 
 const SHAPE = (s: unknown) => (Array.isArray(s) ? (s as [number, number, number]) : ([0, 0, 0] as [number, number, number]));
 
-/** The checklist's sections, in print order. */
-export function checklistSections(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), L: Lengths = lengths(input)): ChecklistSection[] {
+/** Every nest placement with the cabinet, base frame or other owner it belongs to (by the model's tree). */
+function placedOf(input: ReviewInput): { byOwner: Map<number, Owned[]>; orphans: Owned[] } {
   const ownerOf = assemblyIndex({ nodes: input.nodes, objects: input.objects ?? [] });
   const byOwner = new Map<number, Owned[]>();
   const orphans: Owned[] = [];
@@ -68,6 +68,28 @@ export function checklistSections(input: ReviewInput, f: Facts = factsOf(input),
       }
     }
   }
+  return { byOwner, orphans };
+}
+
+/** The nest labels of each cabinet's placed parts: owner id -> copy name -> its tags, in the nest's order.
+ * The assembly sheet's Labels column reads it (the same owner lookup as the checklist). */
+export function nestTags(input: ReviewInput): Map<number, Map<string, string[]>> {
+  const out = new Map<number, Map<string, string[]>>();
+  for (const [id, qs] of placedOf(input).byOwner) {
+    const byName = new Map<string, string[]>();
+    for (const q of qs) {
+      const list = byName.get(q.p.name);
+      if (list) list.push(q.p.tag);
+      else byName.set(q.p.name, [q.p.tag]);
+    }
+    out.set(id, byName);
+  }
+  return out;
+}
+
+/** The checklist's sections, in print order. */
+export function checklistSections(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), L: Lengths = lengths(input)): ChecklistSection[] {
+  const { byOwner, orphans } = placedOf(input);
   const factIds = new Set(f.facts.map((x) => x.id));
   const placedRow = (q: Owned, letter: string): ChecklistRow => ({ letter, tag: q.p.tag, part: q.p.name, sheet: q.sheet, size: cutSize(SHAPE(q.p.size), L) });
   const sortRows = (rows: ChecklistRow[]) => rows.sort(byRow);

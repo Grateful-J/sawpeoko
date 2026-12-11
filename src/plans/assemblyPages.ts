@@ -22,20 +22,26 @@ export const cutSize = (b: PartItem["blank"], L: Lengths): string => {
   return `${L.exact(t)} × ${L.exact(w)} × ${L.exact(l)}`;
 };
 
+const LABELS_W = 40;
 export const partCols = (L: Lengths, w: number): Col[] => [
   { head: "", w: 20 },
-  { head: "Part", w: 144 },
+  { head: "Part", w: 142 },
   { head: "Qty", w: 24, align: "right" },
-  { head: `Cut size, T × W × L (${L.short})`, w: w - 20 - 144 - 24 - 90 },
-  { head: "Material", w: 90 },
+  { head: `Cut size, T × W × L (${L.short})`, w: w - 20 - 142 - 24 - 76 - LABELS_W },
+  { head: "Material", w: 76 },
+  { head: "Labels", w: LABELS_W },
 ];
 
-/** The parts table's rows: letter, name (and its copies' names when they differ), quantity, cut size, material. */
-export function partRows(a: Assembly, L: Lengths): string[][] {
+/** The parts table's rows: letter, name (and its copies' names when they differ), quantity, cut size, material,
+ * and the nest labels of its copies ("12, 13"; "-" with no nesting, or for a copy the nest does not place).
+ * `tags` is the cabinet's (copy name -> tags, from `nestTags`): each copy takes the next of its own tags. */
+export function partRows(a: Assembly, L: Lengths, tags?: Map<string, string[]>): string[][] {
+  const left = new Map([...(tags ?? [])].map(([name, list]) => [name, [...list]]));
   return a.parts.map((p) => {
     const names = p.copies.map((c) => c.name);
     const alias = names.length > 1 || names[0] !== p.name ? ` (${names.join(", ")})` : "";
-    return [p.letter, `${p.name}${alias}`, String(p.copies.length), cutSize(p.blank, L), p.material];
+    const labels = tags ? p.copies.flatMap((c) => left.get(c.name)?.shift() ?? []).join(", ") : "";
+    return [p.letter, `${p.name}${alias}`, String(p.copies.length), cutSize(p.blank, L), p.material, labels || "-"];
   });
 }
 
@@ -69,8 +75,8 @@ function paragraphs(rows: { tag: string; text: string }[], x: number, y: number,
   return { shapes, height: h, rest: rows.slice(k) };
 }
 
-/** Every page of one cabinet's sheet. */
-export function assemblyPages(a: Assembly, where: string, title: string, now: Date, L: Lengths): Page[] {
+/** Every page of one cabinet's sheet. `tags`: the nest labels of its copies (`nestTags`); none when there is no nesting. */
+export function assemblyPages(a: Assembly, where: string, title: string, now: Date, L: Lengths, tags?: Map<string, string[]>): Page[] {
   const f = a.fact;
   const fin = f.sizes && !a.error ? finishOf(f.sizes, L) : { depth: "", width: "" };
   const sub = a.error ? where : `${L.len(a.width)} × ${L.len(a.height)} × ${L.len(a.depth)} (width × height × depth)${[fin.depth, fin.width].filter(Boolean).map((t) => `, ${t}`).join("")} · ${where}`;
@@ -81,7 +87,7 @@ export function assemblyPages(a: Assembly, where: string, title: string, now: Da
     return [first];
   }
   const pages = [first];
-  let parts = partRows(a, L);
+  let parts = partRows(a, L, tags);
   let hw = hardwareRows(a);
   let hand: { tag: string; text: string }[] = a.hand.map((r) => ({ tag: r.kind, text: `${r.about}: ${r.text}` }));
   const head = (p: Page, x: number, y: number, s: string) => p.shapes.push(text(x, y + 8, s, { size: 9, bold: true }));

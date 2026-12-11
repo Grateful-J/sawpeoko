@@ -6,7 +6,7 @@
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
 import { assemblyPages } from "./assemblyPages";
-import { checklistPages } from "./checklist";
+import { checklistPages, nestTags } from "./checklist";
 import { factsOf } from "./facts";
 import { installPages } from "./installPages";
 import { footers, framed, TOP } from "./pageframe";
@@ -33,7 +33,8 @@ export function planPages(input: ReviewInput): PlanPages {
   const where = new Map<number, string>();
   for (const w of plan.walls) for (const c of w.cabinets) where.set(c.fact.id, `run ${c.run}, ${w.title}`);
   const install = installPages(plan, input.title, input.now, L);
-  const assemblies = [...f.facts].sort(byLabel).flatMap((fact) => assemblyPages(assembly(fact), where.get(fact.id) ?? "on no run", input.title, input.now, L));
+  const tags = nestTags(input);
+  const assemblies = [...f.facts].sort(byLabel).flatMap((fact) => assemblyPages(assembly(fact), where.get(fact.id) ?? "on no run", input.title, input.now, L, input.nesting ? (tags.get(fact.id) ?? new Map()) : undefined));
   // A document with no cabinet still gets a page that says so (a PDF has at least one page).
   if (!assemblies.length) {
     const p = framed(input.title, "No cabinets", "Assembly sheets.", input.now);

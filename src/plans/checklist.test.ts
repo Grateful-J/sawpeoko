@@ -1,48 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { IDENTITY } from "../../plugins/cabinet-generator/row.js";
-import type { Nesting, Placement, StockPiece } from "../kernel/types";
 import { readPdf } from "../cutlist/pdf";
 import { base, kitchen, room12x10, run } from "../review/kitchen.testkit";
 import type { ReviewInput } from "../review/packet";
-import { assembly } from "./assembly";
-import { partLetters } from "./assembly";
+import { assembly, partLetters } from "./assembly";
 import { checklistPages, checklistSections, ordinal } from "./checklist";
 import { factsOf } from "./facts";
 import { pagesToPdf } from "./pdf";
 import type { Page, Shape } from "./shapes";
-import { lKitchen } from "./sample.testkit";
+import { frameNode, lKitchen, nestedKitchen, nestingOf, piece, placement } from "./sample.testkit";
 import { installPlan } from "./walls";
-
-/** A placement of one copy of a part, for a nesting fixture (the fields the checklist reads). */
-const placement = (tag: string, name: string, object: number, size: [number, number, number] = [0.019, 0.1, 0.5]) =>
-  ({ row: 0, copy: 0, tag, name, item: { object }, x: 0, y: 0, dx: 0, dy: 0, turned: false, grain: "length", size }) as unknown as Placement;
-const piece = (index: number, kind: "sheet" | "board", placements: Placement[]) => ({ index, seq: index, count: 1, group: 0, stock: "4 x 4 sheet", kind, material: "Birch", placements }) as unknown as StockPiece;
-const nestingOf = (pieces: StockPiece[]) => ({ pieces, unplaced: [], totals: { sheets: 0, boards: 0, parts_in: 0, placed: 0, unplaced: 0, parts_area: 0, stock_area: 0, efficiency: 0, groups: [], by_nominal: [] } }) as unknown as Nesting;
-const frameNode = { id: 50, kind: "group" as const, name: "Base frame 1", label: "Base frame 1", definition: null, parent: null, tag: null, visible: true, xform: IDENTITY };
-
-/** The L kitchen with every copy of every cabinet's plan placed (two sheets and a board), a base frame with two
- * sides, and one solid nobody holds (other parts). */
-function nestedKitchen(): ReviewInput {
-  const input = lKitchen();
-  const f = factsOf(input);
-  const objects: { id: number; parent: number | null }[] = [];
-  const sheet: Placement[] = [];
-  const board: Placement[] = [];
-  let tag = 0;
-  let id = 10000;
-  for (const fact of f.facts)
-    for (const part of fact.plan && !fact.plan.error ? fact.plan.parts : [])
-      for (const c of part.copies) {
-        objects.push({ id: id, parent: fact.id });
-        tag++;
-        (tag % 2 ? sheet : board).push(placement(String(tag), c.name ?? part.name, id, part.blank));
-        id++;
-      }
-  objects.push({ id: 20000, parent: 50 }, { id: 20001, parent: 50 }, { id: 30000, parent: null });
-  const frame = [placement("F1", "Frame side", 20000), placement("F2", "Frame side", 20001)];
-  const nesting = nestingOf([piece(1, "sheet", sheet), piece(2, "board", board), piece(3, "board", [...frame, placement("X1", "Loose strip", 30000, [0.019, 0.05, 0.3])])]);
-  return { ...input, nodes: [...input.nodes, frameNode], objects, nesting };
-}
 
 const texts = (pages: Page[]) => pages.flatMap((p) => p.shapes.filter((s): s is Extract<Shape, { k: "text" }> => s.k === "text").map((s) => s.s));
 const pdfText = (pages: Page[]) => readPdf(pagesToPdf("Kitchen", pages)).text.flat().join(" ");
