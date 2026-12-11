@@ -4,6 +4,31 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Lumber is crosscut by hand, never sent to the CNC, 2026-12-11)
+
+- **Boards leave the CNC files.** A board (lumber) went to the CNC as a job sheet and DXF, with "Rip to 3 1/2 in" on each part. Now the router's share is sheets only; a board is crosscut on the miter saw and ripped by hand, and its title says "· miter saw". `boardShare` lists the boards. Sheets, the track saw's share and every other file are as they were.
+
+### Added (Owner's ladder test, 2026-12-11)
+
+- **The kernel checks the ladder: six 2x4s.** A test nests the base's 19 parts (two 80 in rails, two 24 in, two 18 in, thirteen 17 1/4 in sleepers) through the real kernel: six 2x4 x 96 boards, crosscuts only, and no board in the CNC share.
+
+### Changed (A board says Miter saw, 2026-12-11)
+
+- **A board says Miter saw.** A board's tag in the Nesting section read "CNC" (or nothing): a board is never routed. It now reads "Miter saw" with the track saw off or on.
+
+### Added (Use 2x4s in the Nesting section, 2026-12-11)
+
+- **Use 2x4s where the ripped lumber shows.** A ripped Base lumber board is listed in the Nesting section with **Use 2x4s**, the same fix as the export dialog's: one undo step, "Base lumber now comes from 2x4 x 96."
+
+### Added (Use 2x4s, 2026-12-11)
+
+- **A ladder ripped from a wide board is named, with one button.** Base lumber cut from a board wider than its parts (a 6 in board for 3 1/2 in parts) is listed, "Base lumber is ripped from 1 3/4 x 6 x 96: buy 2x4s instead." **Use 2x4s** adds the 2x4 x 96 stick when the library lacks it and sets Base lumber to it, as one undo step: "Base lumber now comes from 2x4 x 96."
+
+### Added (Ladder 2x4 stick, 2026-12-11)
+
+- **Project setup adds a 2x4 x 96 stick for a lumber ladder.** With **Ladder: lumber**, the library gets a board "2x4 x 96" (38 x 89 x 2400 mm in a metric document) if it has none, and Base lumber is cut from it. A stick already there keeps its sizes. The sizes are starting values: the usual dry dressed 2x4, no standard read; measure yours and edit the stock.
+- Nothing changes for a plywood ladder or with heights off: the same ops as before.
+- Sources: `docs/research/kitchen-heights-sources.md`.
 ### Added (Slim trash pull-out, 2026-12-11)
 
 - **Rev-A-Shelf 4WCSC-1550DM-1 as a bought pull-out.** Pull-out now offers the full-line unit (Blum slides, one 50 qt bin) beside the Value Line 4VLWCSC. The box is refused under 12 x 22 1/8 x 23 5/8 in inside, with the width that works: on 0.752 in sheet, 13 1/2 in is 11.996 in inside and is refused; 13 9/16 in builds. Each choice shows the opening it needs. A cabinet saved with the 4VLWCSC is unchanged. Sources: `docs/research/hardware-sources.md`.

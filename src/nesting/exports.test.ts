@@ -48,7 +48,7 @@ describe("nesting in shop words", () => {
     expect(s.yieldText).toBe(pct(n.totals.efficiency));
     expect(s.yieldLabel).toContain("3 of 4 parts placed");
     expect(settingsText(n, "sixteenth")).toBe("Kerf 1/8 in · trim none · table saw");
-    expect(pieceTitle(n.pieces[0])).toBe("Board 1 of 1 · 4/4 x 12 x 96 · Oak");
+    expect(pieceTitle(n.pieces[0])).toBe("Board 1 of 1 · 4/4 x 12 x 96 · Oak · miter saw");
     expect(pieceFileName("Bookshelf", n.pieces[1])).toBe("Bookshelf 02 sheet 1 of 1, 4 x 8 sheet, 1-4.svg");
   });
 

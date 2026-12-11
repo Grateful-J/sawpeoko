@@ -5,7 +5,7 @@
 // cabinet plugin's store). Pure, so it is tested on its own; the last answers are kept on this
 // device so the next project starts from them.
 import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
-import { THICKNESS_TOLERANCE } from "../nesting/cnc";
+import { BASE_LUMBER_MATERIAL, THICKNESS_TOLERANCE, lumberOps, lumberStock } from "../nesting/cnc";
 import { SAME_THICKNESS, feet, millimetres, same, sawDefaults, sawSheet } from "../nesting/sheetset";
 import { patchSettings, type NestSettingsPatch } from "../nesting/settingsQueue";
 import { renestPatch, trimMin } from "../nesting/spacingFix";
@@ -16,6 +16,8 @@ import { pastUpcut, type Tool } from "./tools";
 
 const IN = 0.0254;
 const MM = 0.001;
+/** The ladder base's lumber material, for the stock plan and the tests. */
+export { BASE_LUMBER_MATERIAL };
 export const PROJECT_KEY = "sawhorse.project-setup";
 export const CABINET_PLUGIN = "com.sawhorse3d.cabinet-generator";
 export const ROOM_PLUGIN = "com.sawhorse3d.room-layout";
@@ -487,7 +489,7 @@ export interface StockPlan {
   op: KernelOp;
   /** One line per sheet: "4 x 4 sheet, 3/4: 23/32 in → 0.752 in". `was` is there when the sheet
    * was also renamed (a carcass sheet given a name); `grain` "none" when it was set to no grain. */
-  lines: { name: string; from: number | null; to: number; was?: string; grain?: "none" }[];
+  lines: { name: string; from: number | null; to: number; was?: string; grain?: "none"; note?: string }[];
   /** The router's sheets as measured (stock name and thickness), for the caliper check. */
   measured: { stock: string; thickness: number }[];
 }
@@ -575,6 +577,12 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       const t = s.thickness[role.id];
       if (t !== null) make(t, role.nominal[metric ? 1 : 0], "", nearest(t), false);
     }
+  }
+  // A ladder of lumber: its 2x4 stick is in the library and the ladder parts come from it.
+  if (s.heights?.ladderStock === "lumber") {
+    const { stock, add } = lumberStock(lib, metric);
+    ops.push(...lumberOps(lib, metric));
+    lines.push({ name: stock.name, from: add ? null : stock.thickness, to: stock.thickness, note: add ? "added for Base lumber" : "Base lumber comes from it" });
   }
   const patch: NestSettingsPatch = { sheetSize: { ...s.sheet } };
   if (s.cnc) {

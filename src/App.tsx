@@ -17,7 +17,7 @@ import { DXF_TYPE, nestingDxf, type DxfFlavour } from "./nesting/dxf";
 import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonText, sizeUnit } from "./nesting/format";
 import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
-import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
+import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
@@ -202,6 +202,8 @@ const SheetsWorkspace = lazy(() => import("./sheets/SheetsWorkspace").then((m) =
 
 
 const UNITS_KEY = "sawhorse.units";
+/** The tooltip of the "Use 2x4s" fix (the export dialog and the Nesting section). */
+const USE_2X4S_TITLE = "Cut Base lumber from a 2x4 x 96 stick (added to Stock if missing). Set its sizes in Stock.";
 /** The Cut list pane's Nesting section was left open (lane 9). */
 const NEST_OPEN_KEY = "sawhorse.nestingOpen";
 /** Wait this long after the last edit before nesting again (typing a kerf, dragging). */
@@ -2957,6 +2959,19 @@ export function App() {
     (build: (lib: StockLibrary) => KernelOp, describe?: () => string) => run((k) => applyFromLibrary(k, build), STOCK_STEP, describe),
     [run],
   );
+  /** Base lumber comes from a 2x4 x 96 stick (added to Stock when missing): one undo step. The
+   * export dialog's "Use 2x4s" and the Nesting section's button both run this. */
+  const useTwoByFours = useCallback(() => {
+    const metric = units === "mm" || units === "cm" || units === "m";
+    let stick = "";
+    void applyFromStock(
+      (lib) => {
+        stick = lumberStock(lib, metric).stock.name;
+        return { op: "batch", ops: lumberOps(lib, metric) };
+      },
+      () => `Base lumber now comes from ${stick}.`,
+    );
+  }, [applyFromStock, units]);
   /** Change some nesting settings, the rest as the kernel has them when the change is applied. */
   const patchNestSettings = useCallback(
     (patch: NestSettingsPatch) => {
@@ -3297,6 +3312,8 @@ export function App() {
               },
             });
           }
+          // Lumber ripped from a wider board: the ladder's 2x4 stick, the one button.
+          if (problems.some((x) => x.kind === "lumber")) fixes.push({ label: "Use 2x4s", title: USE_2X4S_TITLE, run: useTwoByFours });
           // The sheets as drawn: only when the user says their sheets measure that.
           const drawn = problems.filter((x) => x.sheet);
           if (drawn.length) {
@@ -3322,7 +3339,7 @@ export function App() {
         save,
       });
     },
-    [nesting, nestUnits, renest, applyFromStock, measureNesting, nestBlocked],
+    [nesting, nestUnits, renest, applyFromStock, measureNesting, nestBlocked, useTwoByFours],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {
@@ -4486,6 +4503,7 @@ export function App() {
               stored={scene?.state.nest_settings ?? null}
               onSettings={(s, patch) => (patch ? void patchNestSettings(patch) : setNestSettings(s))}
               onStock={() => setStockOpen(true)}
+              onLumber={useTwoByFours}
               onCncSetup={() => setCncSetupOpen(true)}
               onProjectSetup={() => setProjectOpen(true)}
               onPlans={() => void exportPlans()}
