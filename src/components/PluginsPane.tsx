@@ -2,7 +2,7 @@
 // plugin's name, then every plugin the app knows (bundled samples, installed, loaded) with
 // its state, permissions and last error, and Enable / Disable, Reload, Open folder
 // (desktop), Uninstall and the developer console (the plugin's log lines).
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pluginsItems } from "../../packages/plugin-api/src/asks.ts";
 import { PERMISSION_TEXT, type Permission } from "../../packages/plugin-api/src/manifest.ts";
 import type { PluginEntry, PluginManager, PluginStatus } from "../plugins/manager";
@@ -20,6 +20,10 @@ export interface PluginsPaneProps {
   onInstall: (session: boolean) => void;
   onLoadFolder: () => void;
   onStatus: (text: string, kind: "info" | "warning" | "error") => void;
+  /** Bumped to bring the plugin list up (Manage Plugins…, an install): it sits under the panels. */
+  focusManage?: number;
+  /** The tab is shown: the list is brought up once it can be scrolled to. */
+  shown?: boolean;
 }
 
 const STATUS_WORDS: Record<PluginStatus, string> = {
@@ -183,13 +187,13 @@ function useJumps(keys: string[]) {
     if (el) places.current.set(key, el);
     else places.current.delete(key);
   };
-  const go = (key: string) => {
+  const go = useCallback((key: string) => {
     const el = places.current.get(key);
     if (!el) return;
     if (el instanceof HTMLDetailsElement) el.open = true;
     el.scrollIntoView?.({ block: "start" });
     setHere(key);
-  };
+  }, []);
   return { bar, place, go, here };
 }
 
@@ -198,6 +202,13 @@ export function PluginsPane(props: PluginsPaneProps) {
   const entries = manager.list();
   const panels = [...manager.panels.values()];
   const { bar, place, go, here } = useJumps([...panels.map((p) => p.key), MANAGE]);
+  const { focusManage = 0, shown = true } = props;
+  const managed = useRef(focusManage);
+  useEffect(() => {
+    if (!shown || focusManage === managed.current) return;
+    managed.current = focusManage;
+    go(MANAGE);
+  }, [focusManage, shown, go]);
   return (
     <div className="plugins">
       {panels.length ? (

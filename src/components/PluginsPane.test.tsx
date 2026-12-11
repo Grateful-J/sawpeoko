@@ -5,7 +5,7 @@ import { MANAGE, PluginsPane, type PluginsPaneProps } from "./PluginsPane";
 
 afterEach(cleanup);
 
-function pane(panels: Pick<PanelState, "key" | "pluginName" | "title">[], entries: PluginEntry[] = []) {
+function pane(panels: Pick<PanelState, "key" | "pluginName" | "title">[], entries: PluginEntry[] = [], more: Partial<PluginsPaneProps> = {}) {
   const manager = {
     list: () => entries,
     panels: new Map(panels.map((p) => [p.key, { ...p, plugin: "x", id: p.key, fields: [] } as PanelState])),
@@ -22,8 +22,10 @@ function pane(panels: Pick<PanelState, "key" | "pluginName" | "title">[], entrie
     onInstall: () => {},
     onLoadFolder: () => {},
     onStatus: () => {},
+    ...more,
   };
-  return render(<PluginsPane {...props} />);
+  const out = render(<PluginsPane {...props} />);
+  return { ...out, again: (next: Partial<PluginsPaneProps>) => out.rerender(<PluginsPane {...props} {...next} />) };
 }
 
 describe("the Kitchen tab's jump bar", () => {
@@ -54,6 +56,31 @@ describe("the Kitchen tab's jump bar", () => {
       expect(scrolled).toEqual(["cab/cabinet", MANAGE]);
       expect(chips[1].getAttribute("aria-current")).toBeNull();
       expect(chips[3].getAttribute("aria-current")).toBe("true");
+    } finally {
+      HTMLElement.prototype.scrollIntoView = was;
+    }
+  });
+
+  it("Manage Plugins… and an install bring the plugin list up, once the tab is shown, and only when asked again", () => {
+    const scrolled: string[] = [];
+    const was = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset.jump ?? "");
+    };
+    try {
+      const { again } = pane([{ key: "cab/cabinet", pluginName: "Cabinet generator", title: "Cabinet" }], [], { focusManage: 0, shown: false });
+      expect(scrolled).toEqual([]);
+      // Asked while another tab is shown: the list comes up when the tab does.
+      again({ focusManage: 1, shown: false });
+      expect(scrolled).toEqual([]);
+      again({ focusManage: 1, shown: true });
+      expect(scrolled).toEqual([MANAGE]);
+      // Back to the tab later by hand: not scrolled again.
+      again({ focusManage: 1, shown: false });
+      again({ focusManage: 1, shown: true });
+      expect(scrolled).toEqual([MANAGE]);
+      again({ focusManage: 2, shown: true });
+      expect(scrolled).toEqual([MANAGE, MANAGE]);
     } finally {
       HTMLElement.prototype.scrollIntoView = was;
     }
