@@ -48,4 +48,27 @@ describe("an upper standing on the floor", () => {
     const fs = hangs([upper(4, 0), upper(6, 0)]);
     expect(fs.map((f) => f.fix)).toEqual([{ kind: "hang", cab: 4, to: 54 * IN }, { kind: "hang", cab: 6, to: 54 * IN }]);
   });
+
+  // A shallow cabinet (24 x 12 x 31.82 in, a bar base) standing at 3.5 in, on its ladder, not on the floor. kindOf guesses a
+  // cabinet 16 in deep or less is a wall when it carries no kind, so only the guess is in question here: in the app, the scan's
+  // own kind (from the generator's parts) settles it, and the two cases with a kind are the ones the app makes.
+  describe("a shallow cabinet on a ladder, by its kind", () => {
+    const shallow = (kind?: "base" | "wall" | "tall"): Cab => ({ id: 8, name: "Bar base 8", min: [0, -12 * IN, 3.5 * IN], max: [24 * IN, 0, 3.5 * IN + 31.82 * IN], world: IDENT, ...(kind ? { kind } : {}) });
+
+    it("kind base: a base, so no hang finding", () => {
+      expect(hangs([shallow("base")])).toHaveLength(0);
+    });
+
+    it("kind wall: an upper, so one hang finding to the upper bottom", () => {
+      const fs = hangs([shallow("wall")]);
+      expect(fs).toHaveLength(1);
+      expect(fs[0].fix).toEqual({ kind: "hang", cab: 8, to: 54 * IN });
+    });
+
+    it("no kind: the geometric guess (16 in deep or less, a wall) gives one hang finding", () => {
+      const fs = hangs([shallow()]);
+      expect(fs).toHaveLength(1);
+      expect(fs[0].fix).toEqual({ kind: "hang", cab: 8, to: 54 * IN });
+    });
+  });
 });
