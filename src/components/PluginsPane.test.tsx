@@ -42,6 +42,8 @@ describe("the Kitchen tab's jump bar", () => {
       const chips = screen.getAllByRole("button").filter((b) => b.classList.contains("jump"));
       expect(chips.map((c) => c.textContent)).toEqual(["Room", "Cabinet", "Rows", "Plugins"]);
       expect(chips.map((c) => c.title)).toEqual(["Room layout", "Cabinet", "Rows and base frames", "Plugins"]);
+      // Named apart from the top bar's Plugins menu.
+      expect(screen.getByRole("button", { name: "Go to Plugins" })).toBe(chips[3]);
       // Folded by hand, then its chip: open again, and at the top.
       const cabinet = container.querySelector<HTMLDetailsElement>('[data-panel="cab/cabinet"]')!;
       cabinet.open = false;

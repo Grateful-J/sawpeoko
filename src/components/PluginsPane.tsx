@@ -203,7 +203,7 @@ export function PluginsPane(props: PluginsPaneProps) {
       {panels.length ? (
         <nav className="jumps" ref={bar} aria-label="Go to">
           {[...panels.map((p) => ({ key: p.key, title: p.title })), { key: MANAGE, title: "Plugins" }].map((j) => (
-            <button key={j.key} type="button" className="jump" data-jump-to={j.key} aria-current={here === j.key ? "true" : undefined} title={j.title} onClick={() => go(j.key)}>
+            <button key={j.key} type="button" className="jump" data-jump-to={j.key} aria-current={here === j.key ? "true" : undefined} aria-label={`Go to ${j.title}`} title={j.title} onClick={() => go(j.key)}>
               {jumpLabel(j.title)}
             </button>
           ))}
