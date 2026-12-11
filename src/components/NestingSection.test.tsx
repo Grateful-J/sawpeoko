@@ -1485,3 +1485,33 @@ describe("Nesting section: share sheets", () => {
     expect(onPlans).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Base lumber in the Nesting section", () => {
+  /** The fixture's board, as a ladder's 2x4 ripped from a 6 in board: Base lumber, its parts 3 1/2 in. */
+  function rippedLadder(): Nesting {
+    const n = smallNesting();
+    n.unplaced = [];
+    n.glue_ups = [];
+    const board = n.pieces.find((p) => p.kind === "board")!;
+    board.material = "Base lumber";
+    for (const q of board.placements) q.size = [1.5 * IN, 3.5 * IN, 24 * IN];
+    board.width = 6 * IN;
+    return n;
+  }
+
+  it("a ripped Base lumber board shows the lumber alert with Use 2x4s, which runs onLumber", () => {
+    const onLumber = vi.fn();
+    render(<NestingSection {...props({ nesting: rippedLadder(), onLumber })} />);
+    const alert = screen.getByTestId("nest-lumber");
+    expect(alert.textContent).toContain("Base lumber is ripped from");
+    fireEvent.click(within(alert).getByText("Use 2x4s"));
+    expect(onLumber).toHaveBeenCalledTimes(1);
+  });
+
+  it("no lumber alert for a board the parts fill, or without the fix to offer", () => {
+    const fills = rippedLadder();
+    fills.pieces.find((p) => p.kind === "board")!.width = 3.5 * IN;
+    render(<NestingSection {...props({ nesting: fills, onLumber: vi.fn() })} />);
+    expect(screen.queryByTestId("nest-lumber")).toBeNull();
+  });
+});

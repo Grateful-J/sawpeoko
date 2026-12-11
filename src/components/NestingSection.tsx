@@ -37,6 +37,8 @@ export interface NestingSectionProps {
    * settings as they are now). The saw's fields are patched one by one too: `{ overflow: { kerf } }`. */
   onSettings: (s: NestSettings, patch?: NestSettingsPatch) => void;
   onStock: () => void;
+  /** Base lumber comes from a 2x4 stick (one undo step): the "Use 2x4s" button of a ripped ladder. */
+  onLumber?: () => void;
   /** Open CNC setup: the machine, the bits, feeds and speeds (shop data, kept on this device). */
   onCncSetup?: () => void;
   /** Open Project setup: machines, router or spindle, measured sheets and bits, asked once. */
@@ -715,6 +717,29 @@ export function NestingSection(p: NestingSectionProps) {
                     </li>
                   ))}
                 </ul>
+              </div>
+            ) : null;
+          })()}
+          {(() => {
+            // Base lumber ripped from a wider board: the same fix as the export dialog's.
+            const lumber = nestProblems(n, r, reasonText).filter((x) => x.kind === "lumber");
+            return lumber.length ? (
+              <div className="nest-unplaced" role="alert" data-testid="nest-lumber">
+                <b>
+                  {lumber.length} board{lumber.length === 1 ? "" : "s"} of Base lumber ripped
+                </b>
+                <ul>
+                  {lumber.map((x) => (
+                    <li key={x.tag}>
+                      <span className="tag">{x.tag}</span> {x.name}: {x.text}
+                    </li>
+                  ))}
+                </ul>
+                {p.onLumber ? (
+                  <button type="button" className="btn" onClick={p.onLumber} title="Cut Base lumber from a 2x4 x 96 stick (added to Stock if missing). Set its sizes in Stock.">
+                    Use 2x4s
+                  </button>
+                ) : null}
               </div>
             ) : null;
           })()}

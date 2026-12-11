@@ -12,6 +12,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **The kernel checks the ladder: six 2x4s.** A test nests the base's 19 parts (two 80 in rails, two 24 in, two 18 in, thirteen 17 1/4 in sleepers) through the real kernel: six 2x4 x 96 boards, crosscuts only, and no board in the CNC share.
 
+### Added (Use 2x4s in the Nesting section, 2026-12-11)
+
+- **Use 2x4s where the ripped lumber shows.** A ripped Base lumber board is listed in the Nesting section with **Use 2x4s**, the same fix as the export dialog's: one undo step, "Base lumber now comes from 2x4 x 96."
+
 ### Added (Use 2x4s, 2026-12-11)
 
 - **A ladder ripped from a wide board is named, with one button.** Base lumber cut from a board wider than its parts (a 6 in board for 3 1/2 in parts) is listed, "Base lumber is ripped from 1 3/4 x 6 x 96: buy 2x4s instead." **Use 2x4s** adds the 2x4 x 96 stick when the library lacks it and sets Base lumber to it, as one undo step: "Base lumber now comes from 2x4 x 96."
