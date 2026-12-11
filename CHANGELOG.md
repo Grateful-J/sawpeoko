@@ -13,6 +13,15 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **The review file's fit check knows the ladder.** The review said every cabinet on a base frame was "3 1/2 in above the floor": its check was given no base frames and no project heights, where the panel gives both. Now a cabinet on a base frame stands on the floor it should, and the heights are read as the panel reads them.
 
 - **A 12 in deep base is a base.** The room read a cabinet's kind from its depth alone, so the owner's 12 in bar bases ("Base 61", "Base 65") were uppers, and Place refused them on the invisible wall's far side. A cabinet the Cabinet generator made now takes its kind from its own parts (its nailers and height), as the generator does, and the review file says the same.
+### Changed (Assembly sheet: Labels column, 2026-12-11)
+
+- **The parts table says which pieces are which.** A **Labels** column at the right of each assembly sheet's parts table lists the nest label of each copy of a part ("12, 13"). Without a nesting it reads "-". The other cells are as they were: the cut size and material still fit on one line.
+  How: `src/plans/assemblyPages.ts` (`partRows`, `partCols`), with the labels from `src/plans/checklist.ts` (`nestTags`). Tests: `src/plans/assemblyLabels.test.ts`.
+
+### Added (Parts checklist, 2026-12-11)
+
+- **`Plans/Parts checklist.pdf`**, a third plan beside the install plan and the assembly sheets. One row per piece, with a tick box to mark it off as it comes off the machine or the saw. Base frames first, then each cabinet in install order (wall by wall, left to right, with its distance from the wall's left end), then the cabinets on no run, then any part that belongs to neither. Each row gives the nest label, the part, its sheet (S or B, as numbered in the nesting), its size and its assembly letter. Without a nesting the labels and sheets read "-" and page 1 says to nest first. A long section continues on the next page with its header repeated.
+  How: `src/plans/checklist.ts` (`checklistPages`), from the same input as the other two plans; `planFiles` returns it as `CHECKLIST_NAME`. The review input takes the model's objects so a placed solid finds its cabinet (`src/review/packet.ts`, not in the packet file). Tests: `src/plans/checklist.test.ts`; file list in `src/plans/planFiles.test.ts` and `e2e/plans-export.spec.ts`.
 ### Changed (Lumber is crosscut by hand, never sent to the CNC, 2026-12-11)
 
 - **Boards leave the CNC files.** A board (lumber) went to the CNC as a job sheet and DXF, with "Rip to 3 1/2 in" on each part. Now the router's share is sheets only; a board is crosscut on the miter saw and ripped by hand, and its title says "· miter saw". `boardShare` lists the boards. Sheets, the track saw's share and every other file are as they were.
