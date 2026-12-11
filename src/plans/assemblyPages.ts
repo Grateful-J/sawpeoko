@@ -33,15 +33,13 @@ export const partCols = (L: Lengths, w: number): Col[] => [
 ];
 
 /** The parts table's rows: letter, name (and its copies' names when they differ), quantity, cut size, material,
- * and the nest labels of its copies ("12, 13"; "-" with no nesting, or for a copy the nest does not place).
- * `tags` is the cabinet's (copy name -> tags, from `nestTags`): each copy takes the next of its own tags. */
-export function partRows(a: Assembly, L: Lengths, tags?: Map<string, string[]>): string[][] {
-  const left = new Map([...(tags ?? [])].map(([name, list]) => [name, [...list]]));
-  return a.parts.map((p) => {
+ * and the nest labels of its copies ("28a, 28b"; "-" with no nesting, or for a part the nest does not place).
+ * `labels` is one per part, from `partLabels` (src/plans/nestmatch.ts). */
+export function partRows(a: Assembly, L: Lengths, labels?: string[]): string[][] {
+  return a.parts.map((p, i) => {
     const names = p.copies.map((c) => c.name);
     const alias = names.length > 1 || names[0] !== p.name ? ` (${names.join(", ")})` : "";
-    const labels = tags ? p.copies.flatMap((c) => left.get(c.name)?.shift() ?? []).join(", ") : "";
-    return [p.letter, `${p.name}${alias}`, String(p.copies.length), cutSize(p.blank, L), p.material, labels || "-"];
+    return [p.letter, `${p.name}${alias}`, String(p.copies.length), cutSize(p.blank, L), p.material, labels?.[i] ?? "-"];
   });
 }
 
@@ -75,8 +73,8 @@ function paragraphs(rows: { tag: string; text: string }[], x: number, y: number,
   return { shapes, height: h, rest: rows.slice(k) };
 }
 
-/** Every page of one cabinet's sheet. `tags`: the nest labels of its copies (`nestTags`); none when there is no nesting. */
-export function assemblyPages(a: Assembly, where: string, title: string, now: Date, L: Lengths, tags?: Map<string, string[]>): Page[] {
+/** Every page of one cabinet's sheet. `labels`: each part's nest labels (`partLabels`); none when there is no nesting. */
+export function assemblyPages(a: Assembly, where: string, title: string, now: Date, L: Lengths, labels?: string[]): Page[] {
   const f = a.fact;
   const fin = f.sizes && !a.error ? finishOf(f.sizes, L) : { depth: "", width: "" };
   const sub = a.error ? where : `${L.len(a.width)} × ${L.len(a.height)} × ${L.len(a.depth)} (width × height × depth)${[fin.depth, fin.width].filter(Boolean).map((t) => `, ${t}`).join("")} · ${where}`;
@@ -87,7 +85,7 @@ export function assemblyPages(a: Assembly, where: string, title: string, now: Da
     return [first];
   }
   const pages = [first];
-  let parts = partRows(a, L, tags);
+  let parts = partRows(a, L, labels);
   let hw = hardwareRows(a);
   let hand: { tag: string; text: string }[] = a.hand.map((r) => ({ tag: r.kind, text: `${r.about}: ${r.text}` }));
   const head = (p: Page, x: number, y: number, s: string) => p.shapes.push(text(x, y + 8, s, { size: 9, bold: true }));

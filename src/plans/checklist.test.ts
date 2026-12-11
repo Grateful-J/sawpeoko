@@ -9,6 +9,8 @@ import { pagesToPdf } from "./pdf";
 import type { Page, Shape } from "./shapes";
 import { frameNode, lKitchen, nestedKitchen, nestingOf, piece, placement } from "./sample.testkit";
 import { installPlan } from "./walls";
+import { wallRows } from "./installPages";
+import { lengths } from "./units";
 
 const texts = (pages: Page[]) => pages.flatMap((p) => p.shapes.filter((s): s is Extract<Shape, { k: "text" }> => s.k === "text").map((s) => s.s));
 const pdfText = (pages: Page[]) => readPdf(pagesToPdf("Kitchen", pages)).text.flat().join(" ");
@@ -148,6 +150,36 @@ describe("a long section", () => {
     expect(texts([pages[1]])).toContain("Base frame 1 — put in first (continued)");
     expect(texts([pages[1]])).toContain("Label");
     expect(texts([pages[0]]).join(" ")).not.toContain("(continued)");
+  });
+});
+
+describe("the nest's rows", () => {
+  const input = nestedKitchen();
+  const f = factsOf(input);
+  const sections = checklistSections(input, f);
+
+  it("the drawer base's four 'Drawer side' parts each keep their own rows and letters", () => {
+    const rows = sections.find((s) => s.heading.startsWith("A3 · "))!.rows;
+    const one = (part: string) => rows.find((r) => r.part === part)!;
+    expect([one("Drawer 1 left").letter, one("Drawer 1 right").letter, one("Drawer 2 left").letter, one("Drawer 2 right").letter]).toEqual(["B", "C", "G", "H"]);
+    // Each part's two copies (left and right of drawers 1 and 3) share its row: a then b.
+    expect(one("Drawer 3 left").tag).toBe(one("Drawer 1 left").tag.replace(/a$/, "b"));
+    expect(one("Drawer 3 right").tag).toBe(one("Drawer 1 right").tag.replace(/a$/, "b"));
+    const rowOf = (t: string) => t.replace(/[a-z]+$/, "");
+    expect(new Set([one("Drawer 1 left").tag, one("Drawer 1 right").tag, one("Drawer 2 left").tag, one("Drawer 2 right").tag].map(rowOf)).size).toBe(4);
+  });
+
+  it("a header's distance is the Install plan's Left edge for that cabinet", () => {
+    const plan = installPlan(input, f);
+    const L = lengths(input);
+    for (const w of plan.walls) {
+      const rows = wallRows(w, L);
+      for (const c of w.cabinets) {
+        const row = rows.find((r) => r[0] === (c.fact.label ?? "-"))!;
+        const head = sections.find((s) => s.heading.startsWith(`${c.fact.title} — `))!.heading;
+        expect(head).toContain(`${row[3]} ${L.short} from the wall's left end`);
+      }
+    }
   });
 });
 

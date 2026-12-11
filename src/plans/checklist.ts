@@ -4,10 +4,9 @@
 // that belong to none of these. Rows come from the planner's copies (one per copy), matched to the
 // nesting's placements by part name, so a copy the nesting has not placed still has its row ("-").
 // Pure: the pages are shapes; nothing here changes a cabinet or the model.
-import type { Placement } from "../kernel/types";
-import { assemblyIndex } from "../lib/assembly";
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
+import { labelsOf, matchPieces, nestPieces, type NestPiece } from "./nestmatch";
 import { cutSize } from "./assemblyPages";
 import { factsOf, type Fact, type Facts } from "./facts";
 import { BOTTOM, framed, TOP, WIDTH } from "./pageframe";
@@ -41,57 +40,13 @@ export function ordinal(n: number): string {
 const byLetter = (a: string, b: string) => (a === "-" ? 1 : b === "-" ? -1 : a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
 const byRow = (a: ChecklistRow, b: ChecklistRow) => byLetter(a.letter, b.letter) || a.tag.localeCompare(b.tag, undefined, { numeric: true }) || a.part.localeCompare(b.part);
 
-/** A nest placement and who holds it (null: a part on its own). */
-interface Owned {
-  p: Placement;
-  sheet: string;
-  owner: { id: number; name: string } | null;
-}
-
 const SHAPE = (s: unknown) => (Array.isArray(s) ? (s as [number, number, number]) : ([0, 0, 0] as [number, number, number]));
-
-/** Every nest placement with the cabinet, base frame or other owner it belongs to (by the model's tree). */
-function placedOf(input: ReviewInput): { byOwner: Map<number, Owned[]>; orphans: Owned[] } {
-  const ownerOf = assemblyIndex({ nodes: input.nodes, objects: input.objects ?? [] });
-  const byOwner = new Map<number, Owned[]>();
-  const orphans: Owned[] = [];
-  for (const pc of input.nesting?.pieces ?? []) {
-    const sheet = `${pc.kind === "sheet" ? "S" : "B"}${pc.index}`;
-    for (const p of pc.placements) {
-      const owner = ownerOf(p.item);
-      const q: Owned = { p, sheet, owner: owner ? { id: owner.id, name: owner.name } : null };
-      if (!owner) orphans.push(q);
-      else {
-        const list = byOwner.get(owner.id);
-        if (list) list.push(q);
-        else byOwner.set(owner.id, [q]);
-      }
-    }
-  }
-  return { byOwner, orphans };
-}
-
-/** The nest labels of each cabinet's placed parts: owner id -> copy name -> its tags, in the nest's order.
- * The assembly sheet's Labels column reads it (the same owner lookup as the checklist). */
-export function nestTags(input: ReviewInput): Map<number, Map<string, string[]>> {
-  const out = new Map<number, Map<string, string[]>>();
-  for (const [id, qs] of placedOf(input).byOwner) {
-    const byName = new Map<string, string[]>();
-    for (const q of qs) {
-      const list = byName.get(q.p.name);
-      if (list) list.push(q.p.tag);
-      else byName.set(q.p.name, [q.p.tag]);
-    }
-    out.set(id, byName);
-  }
-  return out;
-}
 
 /** The checklist's sections, in print order. */
 export function checklistSections(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), L: Lengths = lengths(input)): ChecklistSection[] {
-  const { byOwner, orphans } = placedOf(input);
+  const { byOwner, orphans } = nestPieces(input);
   const factIds = new Set(f.facts.map((x) => x.id));
-  const placedRow = (q: Owned, letter: string): ChecklistRow => ({ letter, tag: q.p.tag, part: q.p.name, sheet: q.sheet, size: cutSize(SHAPE(q.p.size), L) });
+  const placedRow = (q: NestPiece, letter: string): ChecklistRow => ({ letter, tag: q.p.tag, part: q.p.name, sheet: q.sheet, size: cutSize(SHAPE(q.p.size), L) });
   const sortRows = (rows: ChecklistRow[]) => rows.sort(byRow);
   const sections: ChecklistSection[] = [];
 
@@ -101,18 +56,19 @@ export function checklistSections(input: ReviewInput, f: Facts = factsOf(input),
   for (const [, qs] of frames) sections.push({ heading: `${qs[0].owner!.name} — put in first`, note: null, rows: sortRows(qs.map((q) => placedRow(q, "-"))) });
 
   // 2. The cabinets in install order: wall by wall, each left to right.
-  const cabRows = (fact: Fact, placed: Owned[]): { note: string | null; rows: ChecklistRow[] } => {
-    // The sheet's own parts (not partLetters: a by-name map loses a letter when two parts share a name).
-    const pool = [...placed];
+  const cabRows = (fact: Fact, placed: NestPiece[]): { note: string | null; rows: ChecklistRow[] } => {
+    // The sheet's own parts (their letters and copies), each copy with the pieces the nest gives it.
+    const parts = assembly(fact).parts;
+    const m = matchPieces(parts, placed);
     const rows: ChecklistRow[] = [];
-    for (const part of assembly(fact).parts)
-      for (const c of part.copies) {
-        const at = pool.findIndex((q) => q.p.name === c.name);
-        const hit = at >= 0 ? pool.splice(at, 1)[0] : null;
-        rows.push({ letter: part.letter, tag: hit ? hit.p.tag : "-", part: c.name, sheet: hit ? hit.sheet : "-", size: cutSize(part.blank, L) });
-      }
-    // A placement of this cabinet that no copy of the planner's plan names: its own row, no letter.
-    for (const q of pool) rows.push(placedRow(q, "-"));
+    parts.forEach((part, i) =>
+      part.copies.forEach((c, j) => {
+        const pieces = m.copies[i][j];
+        rows.push({ letter: part.letter, tag: labelsOf(pieces), part: c.name, sheet: pieces[0]?.sheet ?? "-", size: cutSize(part.blank, L) });
+      }),
+    );
+    // A piece no copy of the plan takes: its own row, no letter.
+    for (const q of m.leftover) rows.push(placedRow(q, "-"));
     const note = rows.length ? null : fact.plan?.error ?? fact.entry.note ?? "No settings were kept for this cabinet, so its parts are not listed.";
     return { note, rows: sortRows(rows) };
   };
