@@ -13,6 +13,44 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **`Plans/Parts checklist.pdf`**, a third plan beside the install plan and the assembly sheets. One row per piece, with a tick box to mark it off as it comes off the machine or the saw. Base frames first, then each cabinet in install order (wall by wall, left to right, with its distance from the wall's left end), then the cabinets on no run, then any part that belongs to neither. Each row gives the nest label, the part, its sheet (S or B, as numbered in the nesting), its size and its assembly letter. Without a nesting the labels and sheets read "-" and page 1 says to nest first. A long section continues on the next page with its header repeated.
   How: `src/plans/checklist.ts` (`checklistPages`), from the same input as the other two plans; `planFiles` returns it as `CHECKLIST_NAME`. The review input takes the model's objects so a placed solid finds its cabinet (`src/review/packet.ts`, not in the packet file). Tests: `src/plans/checklist.test.ts`; file list in `src/plans/planFiles.test.ts` and `e2e/plans-export.spec.ts`.
+### Changed (Lumber is crosscut by hand, never sent to the CNC, 2026-12-11)
+
+- **Boards leave the CNC files.** A board (lumber) went to the CNC as a job sheet and DXF, with "Rip to 3 1/2 in" on each part. Now the router's share is sheets only; a board is crosscut on the miter saw and ripped by hand, and its title says "· miter saw". `boardShare` lists the boards. Sheets, the track saw's share and every other file are as they were.
+
+### Added (Owner's ladder test, 2026-12-11)
+
+- **The kernel checks the ladder: six 2x4s.** A test nests the base's 19 parts (two 80 in rails, two 24 in, two 18 in, thirteen 17 1/4 in sleepers) through the real kernel: six 2x4 x 96 boards, crosscuts only, and no board in the CNC share.
+
+### Changed (A board says Miter saw, 2026-12-11)
+
+- **A board says Miter saw.** A board's tag in the Nesting section read "CNC" (or nothing): a board is never routed. It now reads "Miter saw" with the track saw off or on.
+
+### Added (Use 2x4s in the Nesting section, 2026-12-11)
+
+- **Use 2x4s where the ripped lumber shows.** A ripped Base lumber board is listed in the Nesting section with **Use 2x4s**, the same fix as the export dialog's: one undo step, "Base lumber now comes from 2x4 x 96."
+
+### Added (Use 2x4s, 2026-12-11)
+
+- **A ladder ripped from a wide board is named, with one button.** Base lumber cut from a board wider than its parts (a 6 in board for 3 1/2 in parts) is listed, "Base lumber is ripped from 1 3/4 x 6 x 96: buy 2x4s instead." **Use 2x4s** adds the 2x4 x 96 stick when the library lacks it and sets Base lumber to it, as one undo step: "Base lumber now comes from 2x4 x 96."
+
+### Added (Ladder 2x4 stick, 2026-12-11)
+
+- **Project setup adds a 2x4 x 96 stick for a lumber ladder.** With **Ladder: lumber**, the library gets a board "2x4 x 96" (38 x 89 x 2400 mm in a metric document) if it has none, and Base lumber is cut from it. A stick already there keeps its sizes. The sizes are starting values: the usual dry dressed 2x4, no standard read; measure yours and edit the stock.
+- Nothing changes for a plywood ladder or with heights off: the same ops as before.
+- Sources: `docs/research/kitchen-heights-sources.md`.
+### Added (Slim trash pull-out, 2026-12-11)
+
+- **Rev-A-Shelf 4WCSC-1550DM-1 as a bought pull-out.** Pull-out now offers the full-line unit (Blum slides, one 50 qt bin) beside the Value Line 4VLWCSC. The box is refused under 12 x 22 1/8 x 23 5/8 in inside, with the width that works: on 0.752 in sheet, 13 1/2 in is 11.996 in inside and is refused; 13 9/16 in builds. Each choice shows the opening it needs. A cabinet saved with the 4VLWCSC is unchanged. Sources: `docs/research/hardware-sources.md`.
+
+### Changed (Slim trash pull-out, 2026-12-11)
+
+- **The two trash starting points say which is which.** "Trash pull-out · one 50 qt bin" is now **built here, Blum runners** (18 in), and "Rev-A-Shelf 50 qt kit" is now **slim, Rev-A-Shelf 4WCSC**: 13 3/4 x 24 in (350 x 610 mm), the 4WCSC's 12 in opening plus the sides, rounded up to a clean size, and deep enough for an inset front. A cabinet already made from the old kit preset (the 4VLWCSC, 15 in) opens and cuts exactly as before, and a test opens the cabinets saved by 0.1.0-alpha.6 against their files as they were.
+
+### Fixed (Blind corner reach, 2026-12-11)
+
+- **A cabinet across the room is not round the corner.** A cabinet turned a quarter in front of another's fronts counted as round the corner however far off it stood: the owner's kitchen warned that the trash cabinet across the walkway, 33 1/2 in clear of A1 · Pantry 47's fronts, needed a 57.5 in blind width, and that Base 65 needed 119.75 in. Now a cabinet counts only within 6 in of the fronts (`CORNER_REACH`, a starting value: JLC's widest filler). Sources: `docs/research/blind-corner-sources.md`.
+- **The blind width a corner needs is read from where the neighbour stands.** The need assumed its back was on the corner wall: one pulled off the wall, or standing past the end, was measured as if it were flush. A neighbour flush with the corner gets the same numbers as before (23.969 in need, 26 1/4 in give for a 23 1/4 in base with a 3 in filler).
+- **The end is the one the neighbour's back points to.** A neighbour pulled off the wall in a 24 in base was called the left end, because its box centre was left of the middle. Now the end follows the direction of its back: pulled 5 in off the right wall it is the right end, as a flush one is.
 
 ### Changed (Room layout: a fill leaves room to scribe at a wall, 2026-12-07)
 

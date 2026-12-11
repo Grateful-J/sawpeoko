@@ -36,7 +36,7 @@ const MM = 0.001;
 /** @typedef {"one" | "side" | "deep"} TrashBins */
 /** @typedef {"rv35" | "rv50" | "rv27" | "custom"} Bin */
 /** A trash pull-out built here (a Blum-runner tray with a bin frame), or a bought unit that screws
- * to the cabinet's floor and carries the front (TRASH_KITS). @typedef {"built" | "rv-4vlwcsc"} TrashUnit */
+ * to the cabinet's floor and carries the front (TRASH_KITS). @typedef {"built" | "rv-4vlwcsc" | "rv-4wcsc"} TrashUnit */
 /** @typedef {"overlay" | "inset"} Front */
 /** @typedef {"toekick" | "none"} Base */
 /** @typedef {"tandem" | "movento"} Slides */
@@ -471,8 +471,9 @@ export const BINS = {
  * quoted in docs/research/hardware-sources.md.
  * - `open`: the least opening, frameless (W&W Hardware: 11-3/4 in frameless, 11-1/2 face frame;
  *   Ferguson and Woodworker Express: 21-3/4 deep, 24 high).
- * - `widest`: the widest opening the maker lists it for (Ferguson: 11-1/2 to 15 in), a check.
- * @type {Record<Exclude<TrashUnit, "built">, { label: string, sku: string, item: string, open: { width: number, depth: number, height: number }, widest: number, unit: [number, number, number] }>}
+ * - `widest`: the widest opening the maker lists it for (Ferguson: 11-1/2 to 15 in), a check;
+ *   null when no read page gives one.
+ * @type {Record<Exclude<TrashUnit, "built">, { label: string, sku: string, item: string, open: { width: number, depth: number, height: number }, widest: number | null, unit: [number, number, number] }>}
  */
 export const TRASH_KITS = {
   "rv-4vlwcsc": {
@@ -482,6 +483,17 @@ export const TRASH_KITS = {
     open: { width: 11.75, depth: 21.75, height: 24 },
     widest: 15,
     unit: [11.5, 21.5, 23 + 17 / 32],
+  },
+  // The full line (Blum slides), not the Value Line: a 12 in opening. BeyondStyle's listing (read):
+  // "Minimum Cabinet Opening for a face frame/ frameless cabinet is 12"W x 22.125"D x 23.625"H";
+  // the unit "12"W x 22.03"D x 23.38"H". No widest opening was found.
+  "rv-4wcsc": {
+    label: "Rev-A-Shelf 4WCSC-1550DM-1",
+    sku: "4WCSC-1550DM-1",
+    item: "Rev-A-Shelf bottom-mount pull-out: one 50 qt bin, Blum soft-close slides, door-mount brackets",
+    open: { width: 12, depth: 22.125, height: 23.625 },
+    widest: null,
+    unit: [12, 22.03, 23.38],
   },
 };
 /** A cutout is the bin's minimum opening plus this all round (a rim overhangs it by about 0.45 in). A starting value: no maker's or standard's figure was found (audit 2026-12-05). */
@@ -620,11 +632,13 @@ export const PRESETS = [
   { id: "mixed", label: "Base · drawer over 2 doors", name: "Base", layout: "mixed", shelves: 1, drawers: 1, base: "toekick", in: [24, 34.5, 23.25], mm: [600, 870, 560], doorPullFrom: "top", top: "stretchers", doors: "two" },
   // One bin: two Rev-A-Shelf bins need 27 in side by side, and front to back more depth than
   // a 21 in runner's box (their own double units ride 22 in slides).
-  { id: "trash", label: "Trash pull-out · one 50 qt bin", name: "Trash", layout: "trash", shelves: 0, drawers: 1, base: "toekick", in: [18, 34.5, 23.25], mm: [450, 870, 560], drawerPull: "top", top: "stretchers", trashBins: "one", bin: "rv50" },
-  // Rev-A-Shelf's kit takes an 11-3/4 to 15 in opening, 21-3/4 in deep inside: a 15 in box is 13 1/2
-  // inside (400 mm: 364). 560 mm deep leaves 542 inside, short of 552.45; an inset front takes
-  // its 18 mm more, so 590 (23 1/4 in leaves 21 13/16 with an inset front).
-  { id: "trash-kit", label: "Trash pull-out · Rev-A-Shelf 50 qt kit", name: "Trash", layout: "trash", shelves: 0, drawers: 1, base: "toekick", in: [15, 34.5, 23.25], mm: [400, 870, 590], drawerPull: "top", top: "stretchers", trashBins: "one", bin: "rv50", trashUnit: "rv-4vlwcsc" },
+  { id: "trash", label: "Trash pull-out · built here, Blum runners", name: "Trash", layout: "trash", shelves: 0, drawers: 1, base: "toekick", in: [18, 34.5, 23.25], mm: [450, 870, 560], drawerPull: "top", top: "stretchers", trashBins: "one", bin: "rv50" },
+  // The slim trash base: Rev-A-Shelf's 4WCSC takes a 12 in opening, 22-1/8 in deep inside. The
+  // least is 12 in plus both sides (13.504 on the owner's 0.752 in sheet), rounded up to a clean
+  // 13 3/4 in at the owner's word: 12.25 inside on 3/4 in sides, 12.03 even with 0.86 in. 350 mm is
+  // 314 inside on 18 mm. 24 in deep (the owner's): 23.28 inside on 23/32 in, 22.56 with an inset
+  // front; 23 1/4 in would leave 21.81 with one. 610 mm: 592 inside, 574 inset.
+  { id: "trash-kit", label: "Trash pull-out · slim, Rev-A-Shelf 4WCSC", name: "Trash", layout: "trash", shelves: 0, drawers: 1, base: "toekick", in: [13.75, 34.5, 24], mm: [350, 870, 610], drawerPull: "top", top: "stretchers", trashBins: "one", bin: "rv50", trashUnit: "rv-4wcsc" },
   { id: "wall", label: "Wall cabinet · doors, nailers", name: "Wall", layout: "doors", shelves: 2, drawers: 0, base: "none", in: [30, 30, 12], mm: [600, 720, 300], doorPullFrom: "bottom", doorPullEnd: [2.5, 64], nailers: "both", hingeInset: [3.5, 50] },
   { id: "tall", label: "Tall pantry · needs sheets over 4 ft", name: "Pantry", layout: "doors", shelves: 4, drawers: 0, base: "toekick", in: [24, 84, 23.25], mm: [600, 2100, 560], doorPullFrom: "bottom", doorPullEnd: [30, 760], nailers: "top" },
   { id: "pantry", label: "Pull-out pantry · trays below, shelves above", name: "Pantry", layout: "sections", shelves: 0, drawers: 0, base: "toekick", in: [24, 84, 23.25], mm: [600, 2100, 560], nailers: "top" },
@@ -880,7 +894,7 @@ export function normalize(saved, metric) {
     nailers: pick("nailers", /** @type {const} */ (["none", "top", "both"])),
     nailerHeight: num("nailerHeight"),
     trashBins: pick("trashBins", /** @type {const} */ (["one", "side", "deep"])),
-    trashUnit: pick("trashUnit", /** @type {const} */ (["built", "rv-4vlwcsc"])),
+    trashUnit: pick("trashUnit", /** @type {const} */ (["built", "rv-4vlwcsc", "rv-4wcsc"])),
     bin: pick("bin", /** @type {const} */ (["rv35", "rv50", "rv27", "custom"])),
     shelfType: pick("shelfType", /** @type {const} */ (["fixed", "adjustable", "slots"])),
     // Only a cabinet with slots keeps their spacing: every other cabinet is stored as before.
@@ -2454,7 +2468,7 @@ function build(s, metric) {
     if (depthIn < need(kit.open.depth) - 1e-9) throw new Error(`The ${kit.label} needs ${both(need(kit.open.depth))} of depth inside; this one has ${both(depthIn)}. Make the cabinet deeper.`);
     if (highIn < need(kit.open.height) - 1e-9) throw new Error(`The ${kit.label} needs ${both(need(kit.open.height))} of height inside; this one has ${both(highIn)}. Make the cabinet taller or the toe kick lower.`);
     note("Trash pull-out", `${kit.label}: screws to the bottom, the front on its door-mount brackets. Needs ${kit.open.width} x ${kit.open.depth} x ${kit.open.height} in inside (W x D x H); this box is ${both(innerW)} x ${both(depthIn)} x ${both(highIn)}. Nothing drilled for it`, "-", "-", "Hardware");
-    if (innerW > need(kit.widest) + 1e-9) note("Trash pull-out", `${both(innerW)} inside: the ${kit.label} is listed for openings up to ${kit.widest} in, and is ${kit.unit[0]} in wide. Center it, or make the cabinet narrower`, "-", "-", "Check");
+    if (kit.widest !== null && innerW > need(kit.widest) + 1e-9) note("Trash pull-out", `${both(innerW)} inside: the ${kit.label} is listed for openings up to ${kit.widest} in, and is ${kit.unit[0]} in wide. Center it, or make the cabinet narrower`, "-", "-", "Check");
     const fb = shopBox(frontBox(bands.indexOf(band), tf), step, true, frontCut);
     const fw = fb.x1 - fb.x0;
     const fh = fb.z1 - fb.z0;

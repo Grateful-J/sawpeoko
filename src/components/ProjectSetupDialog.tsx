@@ -415,7 +415,8 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
                 {plan.lines.map((l) => (
                   <li key={l.name}>
                     {l.name}
-                    {l.was ? <small> (was {l.was})</small> : null}: {l.from === null ? "added at " : l.from === l.to ? "" : `${caliper(l.from, metric)} → `}
+                    {l.was ? <small> (was {l.was})</small> : null}
+                    {l.note ? <small> ({l.note})</small> : null}: {l.from === null ? "added at " : l.from === l.to ? "" : `${caliper(l.from, metric)} → `}
                     <b>{caliper(l.to, metric)}</b>
                     {l.grain ? ", no grain" : null}
                   </li>
