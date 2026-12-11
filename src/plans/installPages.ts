@@ -9,6 +9,7 @@ import type { Lengths } from "./units";
 import { byLabel } from "./assembly";
 import { finishOf } from "./finish";
 import type { Fact } from "./facts";
+import { wallWarnings, type FrameCheck } from "./frames";
 import type { CabItem, InstallPlan, WallPlan } from "./walls";
 
 /** A wall longer than this many metres at the least scale is drawn in stretches. */
@@ -56,25 +57,29 @@ export function stretches(w: WallPlan, width: number): [number, number][] {
   return cuts.slice(1).map((c, i) => [cuts[i], c]);
 }
 
-function wallPages(w: WallPlan, title: string, now: Date, L: Lengths): Page[] {
+function wallPages(w: WallPlan, title: string, now: Date, L: Lengths, warnings: string[] = []): Page[] {
   const pages: Page[] = [];
   const parts = stretches(w, WIDTH);
   const rows0 = wallRows(w, L);
+  // The stale frames' lines (bold, 8 pt) sit above the elevation, on every stretch's page; the elevation and table move down by them.
+  const warnLines = warnings.flatMap((s) => wrap(s, 8, WIDTH, true));
+  const top = TOP + (warnLines.length ? warnLines.length * 10 + 6 : 0);
   // The elevation takes what the table does not need (at least MIN_ELEVATION); a table that still
   // does not fit goes on to the next page.
   const need = layoutTable(wallCols(L), rows0, 0, 0, 1e6).height + 24;
-  const hMax = Math.min(MAX_ELEVATION, Math.max(MIN_ELEVATION, BOTTOM - TOP - need - 16));
-  const box = { x: MARGIN, y: TOP, w: WIDTH, h: 0 };
+  const hMax = Math.min(MAX_ELEVATION, Math.max(MIN_ELEVATION, BOTTOM - top - need - 16));
+  const box = { x: MARGIN, y: top, w: WIDTH, h: 0 };
   const sc = Math.min(...parts.map(([a, b]) => elevation(w, L, box, hMax, a, b).scale));
   const sub = (k: number) => `${SUB}${parts.length > 1 ? ` Stretch ${k + 1} of ${parts.length}: ${L.len(parts[k][0])} to ${L.len(parts[k][1])} from the left end.` : ""}`;
   parts.forEach(([a, b], k) => {
     const p = framed(title, `${w.title}${parts.length > 1 ? ` (${k + 1} of ${parts.length})` : ""}`, sub(k), now);
+    warnLines.forEach((l, i) => p.shapes.push(text(MARGIN, TOP + 8 + i * 10, l, { size: 8, bold: true })));
     const e = elevation(w, L, box, hMax, a, b, sc);
     p.shapes.push(...e.shapes);
     pages.push(p);
     if (k < parts.length - 1) return;
     let rows = rows0;
-    let y = TOP + e.height + 18;
+    let y = top + e.height + 18;
     let page = p;
     while (rows.length) {
       const t = layoutTable(wallCols(L), rows, MARGIN, y, BOTTOM - y, y === TOP);
@@ -135,9 +140,9 @@ function textPage(title: string, heading: string, now: Date, say: string, facts:
 }
 
 /** Every page of the install plan. */
-export function installPages(plan: InstallPlan, title: string, now: Date, L: Lengths): Page[] {
+export function installPages(plan: InstallPlan, title: string, now: Date, L: Lengths, checks: FrameCheck[] = []): Page[] {
   if (!plan.room) return textPage(title, "No room drawn", now, "No room is drawn in this document. The Room layout plugin draws the room this plan needs: its walls, its runs of cabinets, its doors and windows. Draw it, then make this plan again.", plan.loose, L);
-  const out = plan.walls.flatMap((w) => wallPages(w, title, now, L));
+  const out = plan.walls.flatMap((w) => wallPages(w, title, now, L, wallWarnings(checks, w.key)));
   if (plan.loose.length) out.push(...textPage(title, "Not on a run", now, plan.walls.length ? "These cabinets are on no run of the room, so no wall's elevation holds them. Place each on a run with the Room layout plugin." : "No wall of the room holds a run with cabinets, so there is no elevation to draw. These cabinets are on no run: draw the walls and runs, then Place each cabinet on a run with the Room layout plugin.", plan.loose, L));
   else if (!plan.walls.length) out.push(...textPage(title, "Nothing to draw", now, "The room has no cabinets on a run, so there is no wall to draw.", [], L));
   return out;

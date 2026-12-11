@@ -7,6 +7,7 @@
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
 import { labelsOf, matchPieces, nestPieces, type NestPiece } from "./nestmatch";
+import { frameChecks, type FrameCheck } from "./frames";
 import { cutSize } from "./assemblyPages";
 import { factsOf, type Fact, type Facts } from "./facts";
 import { BOTTOM, framed, TOP, WIDTH } from "./pageframe";
@@ -27,6 +28,8 @@ export interface ChecklistSection {
   heading: string;
   /** Why there are no rows (a cabinet the planner refuses, or without settings). */
   note: string | null;
+  /** A stale base frame's line, under the heading (the first page only). */
+  warning?: string | null;
   rows: ChecklistRow[];
 }
 
@@ -43,17 +46,26 @@ const byRow = (a: ChecklistRow, b: ChecklistRow) => byLetter(a.letter, b.letter)
 const SHAPE = (s: unknown) => (Array.isArray(s) ? (s as [number, number, number]) : ([0, 0, 0] as [number, number, number]));
 
 /** The checklist's sections, in print order. */
-export function checklistSections(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), L: Lengths = lengths(input)): ChecklistSection[] {
+export function checklistSections(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), L: Lengths = lengths(input), checks: FrameCheck[] = frameChecks(input, f, plan, L)): ChecklistSection[] {
   const { byOwner, orphans } = nestPieces(input);
   const factIds = new Set(f.facts.map((x) => x.id));
   const placedRow = (q: NestPiece, letter: string): ChecklistRow => ({ letter, tag: q.p.tag, part: q.p.name, sheet: q.sheet, size: cutSize(SHAPE(q.p.size), L) });
   const sortRows = (rows: ChecklistRow[]) => rows.sort(byRow);
   const sections: ChecklistSection[] = [];
 
-  // 1. Base frames, by name: their parts are the nest's placements (the planner keeps no parts for a frame).
-  const frames = [...byOwner].filter(([id, qs]) => !factIds.has(id) && qs[0].owner!.name.startsWith("Base frame"));
-  frames.sort(([, a], [, b]) => a[0].owner!.name.localeCompare(b[0].owner!.name, undefined, { numeric: true }) || a[0].owner!.id - b[0].owner!.id);
-  for (const [, qs] of frames) sections.push({ heading: `${qs[0].owner!.name} — put in first`, note: null, rows: sortRows(qs.map((q) => placedRow(q, "-"))) });
+  // 1. Base frames, by label: each frame of the model (its header says which cabinets stand on it, and a warning if it
+  // is stale), then any frame the nest has that the model's frame check does not name. Their parts are the nest's
+  // placements (the planner keeps no parts for a frame). A frame with no placement still gets its header.
+  const frameRows = (id: number) => sortRows((byOwner.get(id) ?? []).map((q) => placedRow(q, "-")));
+  const frameNote = (rows: ChecklistRow[]) => (rows.length ? null : "No nest pieces for this frame, so no parts to tick.");
+  const checked = new Set(checks.map((c) => c.id));
+  for (const c of checks) {
+    const rows = frameRows(c.id);
+    sections.push({ heading: c.heading, note: frameNote(rows), warning: c.warning, rows });
+  }
+  const unchecked = [...byOwner].filter(([id, qs]) => !factIds.has(id) && !checked.has(id) && qs[0].owner!.name.startsWith("Base frame"));
+  unchecked.sort(([, a], [, b]) => a[0].owner!.name.localeCompare(b[0].owner!.name, undefined, { numeric: true }) || a[0].owner!.id - b[0].owner!.id);
+  for (const [id, qs] of unchecked) sections.push({ heading: `${qs[0].owner!.name} — put in first`, note: null, rows: frameRows(id) });
 
   // 2. The cabinets in install order: wall by wall, each left to right.
   const cabRows = (fact: Fact, placed: NestPiece[]): { note: string | null; rows: ChecklistRow[] } => {
@@ -105,9 +117,9 @@ const NOTE = "S = sheet, B = board, as numbered in the nesting";
 const NEST_FIRST = "Nest the parts first to get their labels and sheets.";
 
 /** The checklist's pages: one table per section, a section never parted from its first row. */
-export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f)): Page[] {
+export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), checks?: FrameCheck[]): Page[] {
   const L = lengths(input);
-  const sections = checklistSections(input, f, plan, L);
+  const sections = checklistSections(input, f, plan, L, checks);
   const cols: Col[] = [
     { head: "", w: 18 },
     { head: "Label", w: 44 },
@@ -143,13 +155,18 @@ export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), pl
   for (const sec of sections) {
     let rows = sec.rows;
     let cont = false;
+    // A stale frame's line goes under its header, on the section's first page only.
+    let warn = sec.warning ? wrap(sec.warning, 8, WIDTH, true) : [];
     for (;;) {
       const heading = `${sec.heading}${cont ? " (continued)" : ""}`;
       // The header, the table's head and its first row must fit together, or the section starts a new page.
-      const need = 14 + HEAD + (rows.length ? rowH(rows[0]) : 14);
+      const need = 14 + warn.length * 10 + HEAD + (rows.length ? rowH(rows[0]) : 14);
       if (y > TOP && y + need > BOTTOM) newPage();
       page.shapes.push(text(MARGIN, y + 9, heading, { size: 9, bold: true }));
       y += 14;
+      warn.forEach((l, i) => page.shapes.push(text(MARGIN, y + 8 + i * 10, l, { size: 8, bold: true })));
+      y += warn.length * 10;
+      warn = [];
       if (!rows.length) {
         page.shapes.push(text(MARGIN, y + SIZE, sec.note ?? "", { size: 8, rgb: GRAY }));
         y += 14;

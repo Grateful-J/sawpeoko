@@ -7,6 +7,7 @@ import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
 import { assemblyPages } from "./assemblyPages";
 import { checklistPages } from "./checklist";
+import { frameChecks } from "./frames";
 import { nestPieces, partLabels } from "./nestmatch";
 import { factsOf } from "./facts";
 import { installPages } from "./installPages";
@@ -33,7 +34,9 @@ export function planPages(input: ReviewInput): PlanPages {
   const plan = installPlan(input, f);
   const where = new Map<number, string>();
   for (const w of plan.walls) for (const c of w.cabinets) where.set(c.fact.id, `run ${c.run}, ${w.title}`);
-  const install = installPages(plan, input.title, input.now, L);
+  // The base frames: each header names its cabinets, and a stale frame is said on the install plan and the checklist.
+  const frames = frameChecks(input, f, plan, L);
+  const install = installPages(plan, input.title, input.now, L, frames);
   const placed = nestPieces(input).byOwner;
   const assemblies = [...f.facts].sort(byLabel).flatMap((fact) => {
     const a = assembly(fact);
@@ -46,7 +49,7 @@ export function planPages(input: ReviewInput): PlanPages {
     p.shapes.push(text(MARGIN, TOP + 14, "There are no cabinets of the Cabinet generator in this document, so there is no sheet to make.", { size: 10 }));
     assemblies.push(p);
   }
-  const checklist = checklistPages(input, f, plan);
+  const checklist = checklistPages(input, f, plan, frames);
   footers(install, L);
   footers(assemblies, L);
   footers(checklist, L);
