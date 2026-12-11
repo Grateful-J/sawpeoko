@@ -267,7 +267,6 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
       ) : null}
 
       <section className="pane" id="pane-plugins" role="tabpanel" aria-labelledby="tab-plugins" hidden={pane !== "plugins"}>
-        <h3>Plugins</h3>
         <PluginsPane {...plugins} />
       </section>
     </aside>

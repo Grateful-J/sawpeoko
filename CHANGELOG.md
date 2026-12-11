@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Side panel: fewer steps, 2026-12-11)
+
+- **The Kitchen tab has a jump bar.** Chips at its top (Room, Cabinet, Rows, Plugins) bring that panel up, opened, in one click, and the chip of the panel you are reading is lit. The tab was one long scroll of about 4,000 px: the Cabinet panel sat under the Room panel, and the plugin list under both. The bar stays at the top while the panels scroll. Nothing else in the panels moved.
+  How: `src/components/PluginsPane.tsx` (`useJumps`, `jumpLabel`), styles in `src/styles/app.css` (`.jumps`). Tests: `src/components/PluginsPane.test.tsx`.
+
 ### Changed (Room kinds and runs: one button for loose cabinets, 2026-12-11)
 
 - **Cabinets on no run get one button, first in the list.** A file as opened said "2 cabinets on wall 1 have no run. [Make run E for them]" and "1 cabinet on wall 3 has no run. [Make run E for them]", two buttons naming one run, and "Not on a run: ... Place puts one on a run." with no button. Now the first line is "4 cabinets stand on no run: no countertop, not in the install plan.", with **Put them on runs**: the runs that can take them are made or lengthened in one step, and their countertops are fitted in the same step. The cabinets it does not cover keep their own line, which says why.
