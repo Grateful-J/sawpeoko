@@ -169,6 +169,8 @@ export function cabinetFrame(world: Frame, box: { min: V3; max: V3 }, parts?: { 
 export function footprint(c: Cab): { corners: V2[]; z0: number; z1: number };
 export function overlaps(p: V2[], q: V2[], tol?: number): boolean;
 export function kindOf(c: Cab): RunKind;
+export function kindFromParts(names: string[], height: number): RunKind | null;
+export function kindByPlace(c: Cab, kind: RunKind | null): RunKind | null;
 export function alongRun(room: Room, r: Run, c: Cab): { t0: number; t1: number; back: number; front: number; z0: number; z1: number };
 export function runOf(room: Room, c: Cab, fronts?: Map<string, number>): { run: Run; t0: number; t1: number } | null;
 export function membership<C extends Cab>(room: Room, cabs: C[]): { byRun: Map<string, { cab: C; t0: number; t1: number; label: string }[]>; loose: C[] };

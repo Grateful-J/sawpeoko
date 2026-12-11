@@ -4,10 +4,11 @@
 // plugin's document storage is guarded: a shape that makes no sense is a note, never a throw.
 import type { Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { keptFor, keptMetric, unpack, validFrame, type Kept } from "../../plugins/cabinet-generator/keep.js";
+import { heightKind } from "../../plugins/cabinet-generator/project.js";
 import { apply, compose, IDENTITY, invert, type Frame } from "../../plugins/cabinet-generator/row.js";
 import { sinkShown } from "../../plugins/cabinet-generator/sinkbase.js";
 import { frontProud, trimEnds } from "../../plugins/cabinet-generator/trim.js";
-import type { Cab as RoomCab } from "../../plugins/room-layout/room.js";
+import { kindByPlace, type Cab as RoomCab, type FrameBox } from "../../plugins/room-layout/room.js";
 
 export type V3 = [number, number, number];
 /** A node as the scene graph has it (kernel types GraphNode: pass `graph.nodes`). */
@@ -120,6 +121,23 @@ export function cabinetsOf(nodes: PacketNode[], defs: PacketDefinition[], store:
   return { made, notes };
 }
 
+/**
+ * The base frames (ladders) standing in the model, as the room plugin reads them (its `scan`): a shown instance at the top of the
+ * model whose label starts "Base frame", with a box, and no room or test piece. A cabinet on one stands on it, not on the floor.
+ */
+export function baseFramesOf(nodes: PacketNode[], defs: PacketDefinition[], roomGroup: number | null): FrameBox[] {
+  const byDef = new Map(defs.map((d) => [d.id, d]));
+  const out: FrameBox[] = [];
+  for (const n of nodes) {
+    if (n.kind !== "instance" || n.parent != null || !n.visible || n.id === roomGroup || !finiteFrame(n.xform)) continue;
+    if (n.tag === "Test cuts" || n.tag === "Room walls" || n.tag === "Room runs" || n.tag === "Room tops" || !/^Base frame\b/.test(n.label)) continue;
+    const d = n.definition == null ? undefined : byDef.get(n.definition);
+    if (!d || !(d.max[0] > d.min[0] && d.max[1] > d.min[1] && d.max[2] > d.min[2])) continue;
+    out.push({ id: n.id, name: n.name ?? n.label, min: d.min, max: d.max, world: n.xform });
+  }
+  return out;
+}
+
 /** A cabinet as the generator's row functions see it. */
 export function asChecked(m: Made & { sizes: Sizes }) {
   return { id: m.id, name: m.name, width: m.sizes.width, depth: m.sizes.depth, height: m.sizes.height, world: m.world, ends: trimEnds(m.sizes), sizes: m.sizes, metric: m.metric };
@@ -150,6 +168,12 @@ export function roomCabsOf(nodes: PacketNode[], defs: PacketDefinition[], roomGr
       const box = boxUnder(compose(invert(m.world), n.xform), d.min, d.max);
       out.push({ id: n.id, name, min: box.min, max: box.max, world: m.world });
     } else out.push({ id: n.id, name, min: d.min, max: d.max, world: n.xform });
+    // The kind the generator gives its own cabinet (heightKind, from its settings): the room's check reads the same kind the panel does.
+    if (m?.sizes) {
+      const c = out[out.length - 1];
+      const kind = kindByPlace(c, heightKind(m.sizes));
+      if (kind) c.kind = kind;
+    }
     // A farmhouse sink is drawn in its cabinet, its apron in front of the doors, and is no part of it: the box starts at the doors.
     if (m?.sizes && upright && sinkShown(m.sizes).length) {
       const c = out[out.length - 1];
