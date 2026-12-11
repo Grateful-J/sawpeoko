@@ -2,11 +2,12 @@
 // plugin's name, then every plugin the app knows (bundled samples, installed, loaded) with
 // its state, permissions and last error, and Enable / Disable, Reload, Open folder
 // (desktop), Uninstall and the developer console (the plugin's log lines).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pluginsItems } from "../../packages/plugin-api/src/asks.ts";
 import { PERMISSION_TEXT, type Permission } from "../../packages/plugin-api/src/manifest.ts";
 import type { PluginEntry, PluginManager, PluginStatus } from "../plugins/manager";
 import type { UnitSystem } from "../lib/units";
+import { JumpBar, useJumps } from "./JumpBar";
 import { PluginPanel } from "./PluginPanel";
 
 export interface PluginsPaneProps {
@@ -142,60 +143,8 @@ function Row({ e, props }: { e: PluginEntry; props: PluginsPaneProps }) {
   );
 }
 
-/** A jump chip's word: the panel title's first word ("Rows and base frames" is Rows), so four fit the narrowest panel. */
-export const jumpLabel = (title: string) => title.trim().split(/\s+/)[0] || title;
-
 /** The plugin list's place in the jump bar. */
 export const MANAGE = "manage";
-
-/**
- * The Kitchen tab's jump bar: a chip for each running panel and one for the plugin list. A chip
- * brings its panel to the top of the tab (opening it if folded); the chip of the panel at the
- * top is lit. Watched by an IntersectionObserver, so scrolling does no work of its own.
- */
-function useJumps(keys: string[]) {
-  const bar = useRef<HTMLElement>(null);
-  const places = useRef(new Map<string, HTMLElement>());
-  const [here, setHere] = useState<string | null>(null);
-  const keyList = keys.join("\n");
-  useEffect(() => {
-    const root = bar.current?.closest(".pane") ?? null;
-    if (!root || typeof IntersectionObserver === "undefined") return;
-    const order = keyList.split("\n");
-    const inBand = new Set<string>();
-    // A band just under the bar: the panel crossing it is the one being read.
-    const io = new IntersectionObserver(
-      (seen) => {
-        for (const s of seen) {
-          const k = (s.target as HTMLElement).dataset.jump;
-          if (!k) continue;
-          if (s.isIntersecting) inBand.add(k);
-          else inBand.delete(k);
-        }
-        const first = order.find((k) => inBand.has(k));
-        if (first) setHere(first);
-      },
-      { root, rootMargin: "-48px 0px -80% 0px" },
-    );
-    for (const k of order) {
-      const el = places.current.get(k);
-      if (el) io.observe(el);
-    }
-    return () => io.disconnect();
-  }, [keyList]);
-  const place = (key: string) => (el: HTMLElement | null) => {
-    if (el) places.current.set(key, el);
-    else places.current.delete(key);
-  };
-  const go = useCallback((key: string) => {
-    const el = places.current.get(key);
-    if (!el) return;
-    if (el instanceof HTMLDetailsElement) el.open = true;
-    el.scrollIntoView?.({ block: "start" });
-    setHere(key);
-  }, []);
-  return { bar, place, go, here };
-}
 
 export function PluginsPane(props: PluginsPaneProps) {
   const { manager, units } = props;
@@ -212,13 +161,7 @@ export function PluginsPane(props: PluginsPaneProps) {
   return (
     <div className="plugins">
       {panels.length ? (
-        <nav className="jumps" ref={bar} aria-label="Go to">
-          {[...panels.map((p) => ({ key: p.key, title: p.title })), { key: MANAGE, title: "Plugins" }].map((j) => (
-            <button key={j.key} type="button" className="jump" data-jump-to={j.key} aria-current={here === j.key ? "true" : undefined} aria-label={`Go to ${j.title}`} title={j.title} onClick={() => go(j.key)}>
-              {jumpLabel(j.title)}
-            </button>
-          ))}
-        </nav>
+        <JumpBar bar={bar} go={go} here={here} jumps={[...panels.map((p) => ({ key: p.key, title: p.title })), { key: MANAGE, title: "Plugins" }]} />
       ) : (
         <h3>Plugins</h3>
       )}
