@@ -225,7 +225,8 @@ export function PluginsPane(props: PluginsPaneProps) {
       {panels.map((p) => (
         <details className="plugin-section" key={p.key} open data-panel={p.key} data-jump={p.key} ref={place(p.key)}>
           <summary>
-            <b>{p.pluginName}</b> <small>{p.title}</small>
+            {/* The panel's own name first; the plugin's after it, unless it is the same words. */}
+            <b>{p.title}</b> {p.pluginName !== p.title ? <small>{p.pluginName}</small> : null}
           </summary>
           <PluginPanel panelKey={p.key} fields={p.fields} units={units} onChange={(id, v) => void manager.panelEvent(p.key, "change", id, v)} onAction={(id) => manager.panelEvent(p.key, "action", id)} />
         </details>

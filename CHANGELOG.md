@@ -16,6 +16,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
   How: `src/components/PluginsPane.tsx` (`focusManage`, `shown`). Tests: `src/components/PluginsPane.test.tsx`.
 - **A folded section is one line.** "1 · Size", its summary cut to fit (whole when you point at it), and the arrow, on one row: the Cabinet panel's eleven sections take about half the height they did, so the whole panel fits on a laptop screen. An open section is as it was.
   How: `src/components/PluginPanel.tsx` (the `section` field), `src/styles/app.css` (`.pf-section`). Tests: `src/components/PluginPanel.test.tsx`.
+- **A panel is headed by its own name.** "Room layout Room layout" is "Room layout"; "Cabinet generator Cabinet" is "Cabinet", with the plugin's name after it in small type.
+  How: `src/components/PluginsPane.tsx`. Tests: `src/components/PluginsPane.test.tsx`, `e2e/plugins-ui.spec.ts`.
 
 ### Changed (Room kinds and runs: one button for loose cabinets, 2026-12-11)
 

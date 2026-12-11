@@ -86,6 +86,15 @@ describe("the Kitchen tab's jump bar", () => {
     }
   });
 
+  it("heads each panel with its own name, then the plugin's unless it is the same words", () => {
+    const { container } = pane([
+      { key: "room/room", pluginName: "Room layout", title: "Room layout" },
+      { key: "cab/cabinet", pluginName: "Cabinet generator", title: "Cabinet" },
+    ]);
+    const heads = [...container.querySelectorAll(".plugin-section > summary")].map((h) => h.textContent?.trim());
+    expect(heads).toEqual(["Room layout", "Cabinet Cabinet generator"]);
+  });
+
   it("is not shown with no panel running: the tab is headed Plugins, as before", () => {
     pane([]);
     expect(screen.queryByRole("navigation", { name: "Go to" })).toBeNull();
