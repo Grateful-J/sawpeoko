@@ -45,4 +45,6 @@ test("a ripped lumber ladder: the Nesting section offers Use 2x4s, and it puts t
   const names = await boards.allTextContents();
   expect(names.length).toBeGreaterThan(0);
   expect(names.every((t) => t === "2x4 x 96")).toBe(true);
+  // A board's tag is Miter saw, never CNC.
+  await expect(section.locator('figure.nest-piece[data-kind="board"] figcaption').first()).toContainText("Miter saw");
 });

@@ -1257,9 +1257,10 @@ describe("Nesting section: the track saw for what the CNC cannot take", () => {
     expect(box.checked).toBe(false);
     fireEvent.click(box);
     expect(onOverflow).toHaveBeenLastCalledWith(true);
-    // No saw yet: no saw kerf, no badges.
+    // No saw yet: no saw kerf, no track-saw badge. The board is always Miter saw, never CNC.
     expect(screen.queryByLabelText("Saw kerf")).toBeNull();
-    expect(document.querySelector(".via")).toBeNull();
+    expect(document.querySelector(".via.saw")).toBeNull();
+    expect(document.querySelector(".via")?.textContent).toBe("Miter saw");
   });
 
   it("with the saw on: its kerf and trim, a badge on every sheet, and the switch turns it off", () => {
@@ -1273,7 +1274,8 @@ describe("Nesting section: the track saw for what the CNC cannot take", () => {
     render(<NestingSection {...props({ nesting: n, onOverflow, onSettings })} />);
     expect(screen.queryByRole("button", { name: /on the track saw/ })).toBeNull();
     const figs = document.querySelectorAll("figure.nest-piece");
-    expect(figs[0].querySelector(".via")?.textContent).toBe("CNC");
+    // The board (figs[0]) is crosscut on the miter saw, never the CNC.
+    expect(figs[0].querySelector(".via")?.textContent).toBe("Miter saw");
     expect(figs[1].querySelector(".via.saw")?.textContent).toBe("Track saw");
     expect(figs[1].getAttribute("data-saw")).toBe("true");
     const kerf = screen.getByLabelText("Saw kerf") as HTMLInputElement;
@@ -1513,5 +1515,14 @@ describe("Base lumber in the Nesting section", () => {
     fills.pieces.find((p) => p.kind === "board")!.width = 3.5 * IN;
     render(<NestingSection {...props({ nesting: fills, onLumber: vi.fn() })} />);
     expect(screen.queryByTestId("nest-lumber")).toBeNull();
+  });
+
+  it("a board's tag is Miter saw, never CNC, with the track saw off", () => {
+    render(<NestingSection {...props({ nesting: smallNesting() })} />);
+    const board = document.querySelector('figure.nest-piece[data-kind="board"]') as HTMLElement;
+    expect(board.querySelector("figcaption")!.textContent).toContain("Miter saw");
+    expect(board.querySelector("figcaption")!.textContent).not.toContain("CNC");
+    const sheet = document.querySelector('figure.nest-piece[data-kind="sheet"]') as HTMLElement;
+    expect(sheet.querySelector("figcaption")!.textContent).not.toContain("Miter saw");
   });
 });

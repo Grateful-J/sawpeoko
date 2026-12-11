@@ -759,7 +759,7 @@ export function NestingSection(p: NestingSectionProps) {
           {n.pieces.map((piece) => (
             <figure key={piece.index} className="nest-piece" data-piece={piece.index} data-kind={piece.kind} data-saw={piece.saw ? "true" : undefined}>
               <figcaption>
-                <b>{pieceNumber(piece)}</b> {saw ? <span className={`via${piece.saw ? " saw" : ""}`}>{piece.saw ? "Track saw" : "CNC"}</span> : null} <span className="stock">{piece.stock}</span>
+                <b>{pieceNumber(piece)}</b> {saw || piece.kind === "board" ? <span className={`via${piece.saw ? " saw" : ""}`}>{piece.kind === "board" ? "Miter saw" : piece.saw ? "Track saw" : "CNC"}</span> : null} <span className="stock">{piece.stock}</span>
                 {piece.material ? <span className="mat"> · {piece.material}</span> : null}
                 <small>
                   {pieceYield(piece, r)}

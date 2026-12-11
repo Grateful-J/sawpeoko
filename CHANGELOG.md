@@ -12,6 +12,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **The kernel checks the ladder: six 2x4s.** A test nests the base's 19 parts (two 80 in rails, two 24 in, two 18 in, thirteen 17 1/4 in sleepers) through the real kernel: six 2x4 x 96 boards, crosscuts only, and no board in the CNC share.
 
+### Changed (A board says Miter saw, 2026-12-11)
+
+- **A board says Miter saw.** A board's tag in the Nesting section read "CNC" (or nothing): a board is never routed. It now reads "Miter saw" with the track saw off or on.
+
 ### Added (Use 2x4s in the Nesting section, 2026-12-11)
 
 - **Use 2x4s where the ripped lumber shows.** A ripped Base lumber board is listed in the Nesting section with **Use 2x4s**, the same fix as the export dialog's: one undo step, "Base lumber now comes from 2x4 x 96."
