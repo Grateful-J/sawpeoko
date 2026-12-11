@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Fixed (Uppers beside bases, 2026-12-11)
 
+- **Base under it stands on the ladder.** On a ladder-base project, "Base under it" made new bases on the floor, 3 1/2 in below their ladder; they now stand on the ladder's top, as the project's bases do. Uppers over it are unchanged.
 - **An upper made beside a base hangs at the project's upper bottom, and a base made beside an upper stands on the floor.** An upper added right or left of a base row was made at the base's floor, so it joined the row of bases and no longer offered "Uppers over it". Now it hangs at the upper bottom, and a base beside an upper stands on the floor (the ladder's top on a ladder project). With no project heights it is refused: "An upper beside a base needs the project's upper height: set the heights in Project setup." Cabinets beside one of their own kind are as they were.
 
 ### Changed (Room layout: a fill leaves room to scribe at a wall, 2026-12-07)

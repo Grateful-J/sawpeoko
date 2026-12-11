@@ -117,6 +117,17 @@ describe("base cabinets under a row of uppers", () => {
     // Hand: 36 in - 30 mm - 3.5 in = 31.3189 in.
     expect(inch(o.made[0].sizes.height)).toBeCloseTo(31.3189, 4);
   });
+
+  it("under a ladder-base project the new bases stand on the ladder (3.5 in), not on the floor; a toe-kick project's stay at 0", () => {
+    const row = hung(walls());
+    const ladder = good(overRowOffer({ row, others: row, project: project("frame"), draft, metric: false, taken: new Set(), say }));
+    expect(ladder.made.map((m) => m.frame.translation.map((v) => inch(v) + 0))).toEqual([[0, 0, 3.5], [30, 0, 3.5]]);
+    const kick = good(overRowOffer({ row, others: row, project: project("toekick"), draft, metric: false, taken: new Set(), say }));
+    expect(kick.made.map((m) => m.frame.translation.map((v) => inch(v) + 0))).toEqual([[0, 0, 0], [30, 0, 0]]);
+    // The uppers are not moved by the ladder: they hang at the upper bottom on either project.
+    const up = good(offer(row3(), { project: project("frame") }));
+    expect(up.made.every((m) => inch(m.frame.translation[2]) === 54)).toBe(true);
+  });
 });
 
 describe("what is refused, in one line, before anything is made", () => {

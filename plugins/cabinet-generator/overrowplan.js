@@ -77,7 +77,8 @@ export function overRowOffer(p) {
   const { spans, skipped } = spansOverRow(row, mode === "uppers" ? "base" : "wall");
   const gone = skipped.map((s) => `${s.name} ${s.why}: it is left out.`);
   if (!spans.length) return { mode, error: `Nothing to make here. ${gone.join(" ")}`.trim() };
-  const bottom = mode === "uppers" ? heights.upperBottom : 0;
+  // The uppers hang at the upper bottom; the bases stand on the floor, or on the ladder when the project is a ladder base (its top).
+  const bottom = mode === "uppers" ? heights.upperBottom : p.project?.base === "frame" ? heights.ladder : 0;
   const names = new Set(p.taken);
   const first = startedOver(p.draft, preset, p.project, p.metric, "x", spans[0].x1 - spans[0].x0, p.depths?.[mode] ?? null);
   if (!(first.depth > 0 && Number.isFinite(first.depth))) return { mode, error: "Type a depth more than 0." };
