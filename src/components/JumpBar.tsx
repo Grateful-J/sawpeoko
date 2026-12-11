@@ -60,13 +60,15 @@ export interface Jump {
   key: string;
   /** Its full name: the chip's tooltip and, as "Go to …", its accessible name. */
   title: string;
+  /** Nothing to go to yet (no parts to nest). */
+  disabled?: boolean;
 }
 
 export function JumpBar({ jumps, here, go, bar }: { jumps: Jump[]; here: string | null; go: (key: string) => void; bar: RefObject<HTMLElement> }) {
   return (
     <nav className="jumps" ref={bar} aria-label="Go to">
       {jumps.map((j) => (
-        <button key={j.key} type="button" className="jump" data-jump-to={j.key} aria-current={here === j.key ? "true" : undefined} aria-label={`Go to ${j.title}`} title={j.title} onClick={() => go(j.key)}>
+        <button key={j.key} type="button" className="jump" data-jump-to={j.key} aria-current={here === j.key ? "true" : undefined} aria-label={`Go to ${j.title}`} title={j.title} disabled={j.disabled} onClick={() => go(j.key)}>
           {jumpLabel(j.title)}
         </button>
       ))}

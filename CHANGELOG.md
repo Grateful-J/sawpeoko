@@ -18,6 +18,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
   How: `src/components/PluginPanel.tsx` (the `section` field), `src/styles/app.css` (`.pf-section`). Tests: `src/components/PluginPanel.test.tsx`.
 - **A panel is headed by its own name.** "Room layout Room layout" is "Room layout"; "Cabinet generator Cabinet" is "Cabinet", with the plugin's name after it in small type.
   How: `src/components/PluginsPane.tsx`. Tests: `src/components/PluginsPane.test.tsx`, `e2e/plugins-ui.spec.ts`.
+- **The Cut list tab has a jump bar too: Parts, Nesting, Shopping.** Nesting and the Shopping list were opened by buttons under the whole parts list and drawn under it, out of sight. Now one click on **Nesting** at the top opens it and brings it up; **Nesting ›** and **Shopping list ›** bring up what they open as well, and **Parts** goes back. The chips wait for parts, as the buttons do.
+  How: `src/components/CutListPane.tsx`, the bar shared with the Kitchen tab in `src/components/JumpBar.tsx`. Tests: `src/components/CutListPane.test.tsx`; `e2e/cutlist.spec.ts` still finds nothing wider than the 300 px pane.
 
 ### Changed (Room kinds and runs: one button for loose cabinets, 2026-12-11)
 
