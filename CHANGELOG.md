@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Heights that print the same, 2026-12-11)
+
+- **A height that differs by less than its print shows both sizes.** A box 31.8189 in tall against the project's 31 13/16 in printed as "31 13/16 in tall, the project's base boxes are 31 13/16 in": the same words for a real difference. Two heights that print the same are now written to the thousandth (31.819 in and 31.813 in), and to one decimal more in millimetres (800.4 mm and 800.0 mm).
+- **One button for every box of a kind.** With two or more cabinets off the project's height for their kind, **Make all 7 base boxes 31.813 in tall** (or upper cabinets, tall boxes) applies each cabinet's own "Make it ... tall" fix in turn. Each is its own undo step, as "Sizes to 1/32 in: all" is.
+
 ### Added (Uppers over these, 2026-12-11)
 
 - **Uppers over some of a row.** Select two or more cabinets of a row and the rows panel offers **Uppers over these 2** beside "Uppers over it": one upper per selected base cabinet, over that cabinet only, at the project's upper bottom and height, as "Uppers over it" makes them. A row of uppers gets **Base under these 2** the same way. Each made cabinet is editable like any other; one undo step.

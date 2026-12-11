@@ -3,7 +3,7 @@
 // the preset test follows its handler step by step with the same pure helpers it calls.
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize, plan, PRESETS, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { differences } from "../../plugins/cabinet-generator/differ.js";
+import { differences, sayBoth } from "../../plugins/cabinet-generator/differ.js";
 import { heightKind, heightsOf, ladderFor, ladderStart, projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
 import { lumberDefaults, normalizeBase } from "../../plugins/cabinet-generator/row.js";
 
@@ -106,9 +106,29 @@ describe("not the project's heights", () => {
   const frame = make("frame");
   const base = (h: number) => ({ ...started("base", frame), height: h });
 
+  it("heights that print the same are written to the thousandth, so the line shows the difference", () => {
+    // Shown to 1/16 in, as a document with fractions does, the two print the same (31 5/16 in); a box 0.02 in over the project's
+    // height is still listed, and its line says the thousandth of each, the difference it is.
+    const shown = (m: number) => `${Math.round((m / IN) * 16) / 16} in`;
+    const want = projectHeight(frame, "base")!;
+    const box = want + 0.02 * IN;
+    const [d] = differences({ ...started("base", frame), height: box }, frame, shown, shown, false);
+    expect(d.text).toBe(`${(box / IN).toFixed(3)} in tall, the project's base boxes are ${(want / IN).toFixed(3)} in`);
+    expect(d.label).toBe(`Make it ${(want / IN).toFixed(3)} in tall`);
+    expect(d.kind).toBe("base");
+    expect(d.want).toBe(want);
+    // A height that prints differently keeps the document's own writing.
+    const far = differences({ ...started("base", frame), height: want + 0.5 * IN }, frame, shown, shown, false)[0];
+    expect(far.text).toContain("tall, the project's base boxes are");
+    expect(far.text).not.toContain("0.001");
+    // Millimetres: one decimal more than the whole millimetre, and more only when that does not tell them apart.
+    expect(sayBoth(800.4 * 0.001, 800 * 0.001, true)).toEqual(["800.4 mm", "800.0 mm"]);
+    expect(sayBoth(31.819 * IN, 31.8125 * IN, false)).toEqual(["31.819 in", "31.813 in"]);
+  });
+
   it("lists a cabinet of the wrong height for its kind, with the fix", () => {
     const d = differences(base(30.5 * IN), frame, say, say);
-    expect(d).toEqual([{ text: "30.5 in tall, the project's base boxes are 31.32 in", fix: "height", label: "Make it 31.32 in tall" }]);
+    expect(d).toEqual([{ text: "30.5 in tall, the project's base boxes are 31.32 in", fix: "height", label: "Make it 31.32 in tall", kind: "base", want: expect.any(Number) }]);
     expect(differences(started("wall", frame), frame, say)).toEqual([]);
     expect(differences({ ...started("wall", frame), height: 30 * IN }, frame, say)[0].text).toContain("wall cabinets are 39 in");
     expect(differences({ ...started("tall", frame), height: 84 * IN }, frame, say)[0].text).toContain("tall boxes are 89.5 in");

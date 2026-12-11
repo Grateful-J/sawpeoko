@@ -2479,6 +2479,14 @@ function diffFields() {
     out.push({ type: "note", id: "diff_shop", text: `${shop.length === 1 ? shop[0].name : `${shop.length} cabinets`}: ${line.text}`, tone: "warning" });
     out.push({ type: "button", id: "fixall_shop", label: `${line.label ?? FIXES.shop}${shop.length > 1 ? `: all ${shop.length}` : ""}` });
   }
+  // A height off the project's for two or more cabinets of one kind: one button for them all, "Make all 7 base boxes 31 13/16 in tall".
+  for (const kind of /** @type {const} */ (["base", "wall", "tall"])) {
+    const hs = diffsNow.filter((d) => d.lines.some((l) => l.fix === "height" && l.kind === kind));
+    const line = hs.length > 1 ? hs[0].lines.find((l) => l.fix === "height" && l.kind === kind) : undefined;
+    if (!line || line.want === undefined) continue;
+    const word = kind === "wall" ? "wall cabinets" : kind === "tall" ? "tall boxes" : "base boxes";
+    out.push({ type: "button", id: `fixall_height_${kind}`, label: `Make all ${hs.length} ${word} ${said(line.want)} tall` });
+  }
   return out;
 }
 
@@ -2819,7 +2827,7 @@ async function projectDiffs(snap) {
   if (!snap.project) return [];
   const { list } = await placed(snap);
   return list.flatMap((c) => {
-    const lines = differences(c.sizes, snap.project, (m) => exactThickness(m, c.metric), said);
+    const lines = differences(c.sizes, snap.project, (m) => exactThickness(m, c.metric), said, c.metric);
     return lines.length ? [{ id: c.id, name: c.name, lines }] : [];
   });
 }
@@ -2935,6 +2943,12 @@ const rowsPanel = await ui.registerPanel({
       // Shop sizes on every cabinet the list holds without it: one cabinet after another, each its own undo step.
       if (id === "fixall_shop") {
         for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === "shop"))) await fixCabinet(d.id, "shop");
+        return;
+      }
+      // The same for the heights of one kind: each cabinet's own "Make it ... tall" fix, in turn.
+      const fixAllHeight = /^fixall_height_(base|wall|tall)$/.exec(id);
+      if (fixAllHeight) {
+        for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === "height" && l.kind === fixAllHeight[1]))) await fixCabinet(d.id, "height");
         return;
       }
       const fix = /^fix_(\d+)_(kick|facing|height|pulls|shop)$/.exec(id);
