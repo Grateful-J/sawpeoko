@@ -42,7 +42,7 @@ import { pullPatch } from "./pulls.js";
 import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, shopPatch, withoutKick } from "./project.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
-import { overRowOffer } from "./overrowplan.js";
+import { overRowOffer, selectedOf } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { frontLines, obstaclesOf } from "./clearance.js";
 
@@ -2109,23 +2109,28 @@ async function setOverDepth(mode, value) {
   await syncOnce();
 }
 
-/** The rows panel's fields for an offer: its note, and, when it can be made, the depth and the button. @param {NonNullable<typeof overRow>} o @returns {Field[]} */
-function overRowFields(o) {
+/** The rows panel's fields for an offer: its note, and, when it can be made, the depth and the button; with the offer for the
+ * selected cabinets (two or more of the row), its button too. @param {NonNullable<typeof overRow>} o @param {typeof overRow} sel @param {number} n the cabinets selected in the row @returns {Field[]} */
+function overRowFields(o, sel, n) {
   /** @type {Field[]} */
   const out = [{ type: "note", id: "overRow", text: "", tone: "info" }];
   if (o.error === undefined) {
     const up = o.mode === "uppers";
     out.push(len(`overDepth_${o.mode}`, up ? "Uppers depth" : "Base depth", o.depth), help(`A starting value: the ${up ? "wall" : "base"} cabinet's own depth. Kept for next time.`), { type: "button", id: `overGo_${o.mode}`, label: o.label });
+    if (sel && sel.error === undefined && sel.mode === o.mode) out.push({ type: "button", id: "overGo_selected", label: `${up ? "Uppers over these" : "Base under these"} ${n}` });
   }
   return out;
 }
 
-/** Make the offer's cabinets for the selected row, all in one undo step, each kept as a cabinet of ours. @param {"uppers" | "base"} mode */
-async function overRowNow(mode) {
+/** Make the offer's cabinets for the selected row, all in one undo step, each kept as a cabinet of ours. With `picked`, for the
+ * row's selected cabinets only (two or more). @param {"uppers" | "base"} mode @param {boolean} [picked] */
+async function overRowNow(mode, picked = false) {
   const snap = await snapshot();
   const v = await rowFocus(snap);
   if (v.kind !== "row") return;
-  const o = await overRowFor(snap, v.row);
+  const row = picked ? selectedOf(v.row, new Set(v.selected.map((c) => c.id))) : v.row;
+  if (picked && row.length < 2) return;
+  const o = await overRowFor(snap, row);
   if (!o || o.mode !== mode) return;
   if (o.error !== undefined) return void (await ui.notify(o.error, { kind: "warning" }));
   // Made in the open context, a new cabinet inside one of ours would go with it at its next rebuild.
@@ -2335,6 +2340,10 @@ const ladderRow = (v) => (v.kind === "row" ? v.floor : v.kind === "base" ? v.row
 let fill = null;
 /** What "Uppers over it" / "Base under it" would make for the selected row, as of the last sync (overrowplan.js); null for none. @type {import("./overrowplan.js").Offer | null} */
 let overRow = null;
+/** The same offer for the row's selected cabinets, when two or more are selected (overrowplan.js selectedOf); null for none. @type {import("./overrowplan.js").Offer | null} */
+let overSel = null;
+/** How many cabinets are selected in the row, for the button's words. */
+let overSelCount = 0;
 /** The depth typed for each, kept for next time; null: the starting point's own depth (12 in / 300 mm for an upper). */
 const overDepths = { uppers: /** @type {number | null} */ (Number(await storage.app.get("overRowUppers")) || null), base: /** @type {number | null} */ (Number(await storage.app.get("overRowBase")) || null) };
 /** The run strips of the Room layout plugin's room: solids named `Run A` on the tag `Room runs`, in the top-level
@@ -2569,7 +2578,7 @@ function rowsBody() {
   if (v.kind === "row" && v.selected.length > 1 && rowOf(v.selected, v.selected[0].id).length < v.selected.length) {
     out.push({ type: "button", id: "lineUp", label: "Line up the selected cabinets" }, help("The longest row among them stays put; the others butt against its ends in the order they stand, backs in line, on its floor."));
   }
-  if (v.kind === "row" && overRow) out.push(...overRowFields(overRow));
+  if (v.kind === "row" && overRow) out.push(...overRowFields(overRow, overSel, overSelCount));
   // An upper hangs on the wall: no ladder base block at all.
   if (v.kind === "row" && !v.floor.length) {
     out.push({ type: "note", id: "noBase", text: NO_BASE, tone: "info" });
@@ -2870,6 +2879,10 @@ async function rowsSync(/** @type {Snapshot} */ snap) {
   rowFixes = rowView.kind === "none" || !rowView.row.length ? [] : blindFixes(rowView.row, (await placed(snap)).list);
   fill = rowView.kind === "row" ? await fillFor(snap, rowView.row) : null;
   overRow = rowView.kind === "row" ? await overRowFor(snap, rowView.row) : null;
+  // Two or more of the row's cabinets selected: the same offer for those only ("Uppers over these").
+  const picked = rowView.kind === "row" ? selectedOf(rowView.row, new Set(rowView.selected.map((c) => c.id))) : [];
+  overSel = picked.length >= 2 ? await overRowFor(snap, picked) : null;
+  overSelCount = picked.length;
   const isBase = rowView.kind === "base" ? rowView.base.id : null;
   // Another frame (a frame rebuilt for a change made here keeps what is typed meanwhile).
   if (isBase !== editingBase) {
@@ -2926,6 +2939,11 @@ const rowsPanel = await ui.registerPanel({
       }
       const fix = /^fix_(\d+)_(kick|facing|height|pulls|shop)$/.exec(id);
       if (fix) return fixCabinet(Number(fix[1]), /** @type {"kick" | "facing" | "height" | "pulls" | "shop"} */ (fix[2]));
+      if (id === "overGo_selected" && v.kind === "row" && overSel && overSel.error === undefined) {
+        await flushEdit();
+        const mode = overSel.mode;
+        return exclusive(() => overRowNow(mode, true));
+      }
       const over = /^overGo_(uppers|base)$/.exec(id);
       if (over && v.kind === "row") {
         await flushEdit();

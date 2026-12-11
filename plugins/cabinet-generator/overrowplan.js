@@ -35,6 +35,10 @@ export function startedOver(draft, preset, project, metric, name, width, depth) 
   return { ...s, name, width, depth: depth ?? started.depth };
 }
 
+/** The cabinets of a row that are selected, in the row's order: the row a selection of some of its cabinets makes its offer from.
+ * @template {{ id: number }} T @param {T[]} row @param {Set<number>} ids @returns {T[]} */
+export const selectedOf = (row, ids) => row.filter((c) => ids.has(c.id));
+
 /** Whether a frame stands upright and square to the model's axes (turned in quarters at most): what a row on a wall is. @param {Frame} w */
 const plain = (w) => Math.abs(w.linear[2][0]) < 1e-6 && Math.abs(w.linear[2][1]) < 1e-6 && Math.abs(w.linear[2][2] - 1) < 1e-6 && w.linear.every((r) => r.every((v) => Math.min(Math.abs(v), Math.abs(Math.abs(v) - 1)) < 1e-6));
 

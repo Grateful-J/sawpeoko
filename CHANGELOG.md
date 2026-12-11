@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Uppers over these, 2026-12-11)
+
+- **Uppers over some of a row.** Select two or more cabinets of a row and the rows panel offers **Uppers over these 2** beside "Uppers over it": one upper per selected base cabinet, over that cabinet only, at the project's upper bottom and height, as "Uppers over it" makes them. A row of uppers gets **Base under these 2** the same way. Each made cabinet is editable like any other; one undo step.
+
 ### Added (Hang an upper on the floor, 2026-12-11)
 
 - **An upper on the floor has one fix.** An upper made before, or moved down onto the floor, stands at its base row's height and the room's check says so: "Wall 53 stands on the floor: an upper hangs at 54 in.", with **Hang it at 54 in**. It moves the upper straight up so its bottom is at the project's upper bottom, in one undo step, "Hang the upper". Without the project's heights it is not offered.

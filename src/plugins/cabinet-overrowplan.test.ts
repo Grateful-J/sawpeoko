@@ -4,7 +4,7 @@
 // overRowOffer returns, in one batch.
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, plan, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { overRowOffer, startedOver, type Offer, type Standing } from "../../plugins/cabinet-generator/overrowplan.js";
+import { overRowOffer, selectedOf, startedOver, type Offer, type Standing } from "../../plugins/cabinet-generator/overrowplan.js";
 import { heightsOf, projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
 import { pullPatch } from "../../plugins/cabinet-generator/pulls.js";
 import { IDENTITY, type Frame } from "../../plugins/cabinet-generator/row.js";
@@ -89,6 +89,26 @@ describe("uppers over a row of base cabinets", () => {
     const o = good(offer([stand(1, "Base 1", "base", 0, 24)], { project: project("toekick", { pulls }) }));
     expect(o.made[0].sizes.doorPullSpacing).toBeCloseTo(96 * MM, 12);
     expect(o.made[0].sizes.doorPullEdge).toBeCloseTo(25 * MM, 12);
+  });
+});
+
+describe("uppers over these: only the selected cabinets of the row", () => {
+  it("the selected cabinets, in the row's order; a selection of one has no offer of its own", () => {
+    const row = row3();
+    expect(selectedOf(row, new Set([3, 1])).map((c) => c.name)).toEqual(["Base 1", "Sink base 3"]);
+    expect(selectedOf(row, new Set([2])).length).toBe(1);
+    expect(selectedOf(row, new Set([9]))).toEqual([]);
+  });
+
+  it("the spans cover only the selected cabinets' x ranges: the unselected one between them gets none", () => {
+    const row = row3();
+    const picked = selectedOf(row, new Set([1, 3]));
+    // Others are the whole row, so a new upper is checked against the drawer base left out of the selection.
+    const o = good(overRowOffer({ row: picked, others: row, project: project(), draft, metric: false, taken: new Set(row.map((c) => c.name)), say }));
+    expect(o.made.map((m) => [inch(m.frame.translation[0]), inch(m.frame.translation[0]) + inch(m.sizes.width)])).toEqual([[0, 24], [42, 72]]);
+    expect(o.made.map((m) => m.over)).toEqual([["Base 1"], ["Sink base 3"]]);
+    expect(o.made.map((m) => m.sizes.name)).toEqual(["Wall 1", "Wall 2"]);
+    expect(o.done).toBe("Made 2 uppers over the row.");
   });
 });
 
