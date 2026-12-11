@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
 import { applyPreset, bandList, defaults, issue, normalize, plan } from "../../plugins/cabinet-generator/cabinet.js";
-import { BASE_LUMBER_MATERIAL, lumberOps, lumberStock, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, withProjectBits, type ProjectSetup } from "./project";
+import { BASE_LUMBER_MATERIAL, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, withProjectBits, type ProjectSetup } from "./project";
+import { lumberOps, lumberStock } from "../nesting/cnc";
 import { pastUpcut } from "./tools";
 import { COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4 } from "./data";
 import { CUSTOM_ROUTER, defaultShop } from "./store";

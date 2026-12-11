@@ -8,6 +8,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Boards leave the CNC files.** A board (lumber) went to the CNC as a job sheet and DXF, with "Rip to 3 1/2 in" on each part. Now the router's share is sheets only; a board is crosscut on the miter saw and ripped by hand, and its title says "· miter saw". `boardShare` lists the boards. Sheets, the track saw's share and every other file are as they were.
 
+### Added (Use 2x4s, 2026-12-11)
+
+- **A ladder ripped from a wide board is named, with one button.** Base lumber cut from a board wider than its parts (a 6 in board for 3 1/2 in parts) is listed, "Base lumber is ripped from 1 3/4 x 6 x 96: buy 2x4s instead." **Use 2x4s** adds the 2x4 x 96 stick when the library lacks it and sets Base lumber to it, as one undo step: "Base lumber now comes from 2x4 x 96."
+
 ### Added (Ladder 2x4 stick, 2026-12-11)
 
 - **Project setup adds a 2x4 x 96 stick for a lumber ladder.** With **Ladder: lumber**, the library gets a board "2x4 x 96" (38 x 89 x 2400 mm in a metric document) if it has none, and Base lumber is cut from it. A stick already there keeps its sizes. The sizes are starting values: the usual dry dressed 2x4, no standard read; measure yours and edit the stock.

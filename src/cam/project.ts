@@ -5,7 +5,7 @@
 // cabinet plugin's store). Pure, so it is tested on its own; the last answers are kept on this
 // device so the next project starts from them.
 import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
-import { THICKNESS_TOLERANCE } from "../nesting/cnc";
+import { BASE_LUMBER_MATERIAL, THICKNESS_TOLERANCE, lumberOps, lumberStock } from "../nesting/cnc";
 import { SAME_THICKNESS, feet, millimetres, same, sawDefaults, sawSheet } from "../nesting/sheetset";
 import { patchSettings, type NestSettingsPatch } from "../nesting/settingsQueue";
 import { renestPatch, trimMin } from "../nesting/spacingFix";
@@ -16,6 +16,8 @@ import { pastUpcut, type Tool } from "./tools";
 
 const IN = 0.0254;
 const MM = 0.001;
+/** The ladder base's lumber material, for the stock plan and the tests. */
+export { BASE_LUMBER_MATERIAL };
 export const PROJECT_KEY = "sawhorse.project-setup";
 export const CABINET_PLUGIN = "com.sawhorse3d.cabinet-generator";
 export const ROOM_PLUGIN = "com.sawhorse3d.room-layout";
@@ -482,34 +484,6 @@ export function starterShop(shop: Shop): Shop {
 }
 
 const fits = (s: StockDef, size: { width: number; length: number }) => s.kind === "sheet" && ((same(s.width, size.width) && same(s.length, size.length)) || (same(s.width, size.length) && same(s.length, size.width)));
-
-/** The ladder base's lumber, named as the cabinet plugin names it (plugins/cabinet-generator/row.js
- * `BASE_LUMBER.name`). It must match that name: the plugin's parts are sent to this material. */
-export const BASE_LUMBER_MATERIAL = "Base lumber";
-
-/** The stick the ladder base is cut from, named by its size. Its sizes are starting values: the
- * usual dry dressed 2x4 (1 1/2 x 3 1/2 in, 96 in long, 38 x 89 x 2400 mm). No standard was read (the
- * PS 20 pages could not be fetched). Measure yours and edit the stock. */
-const LUMBER_STOCK = (metric: boolean): StockDef =>
-  metric
-    ? { name: "38 x 89 x 2400", kind: "board", thickness: 38 * MM, width: 89 * MM, length: 2400 * MM, nominal: null, grain: "length" }
-    : { name: "2x4 x 96", kind: "board", thickness: 1.5 * IN, width: 3.5 * IN, length: 96 * IN, nominal: null, grain: "length" };
-
-/** The 2x4 stick the library has, or the one that would be added when no stock of that name is
- * there. A stock of that name with other sizes is kept as it is: the owner may have typed measured
- * sizes. */
-export function lumberStock(lib: StockLibrary, metric: boolean): { stock: StockDef; add: boolean } {
-  const want = LUMBER_STOCK(metric);
-  const have = lib.stocks.find((x) => x.name.trim().toLowerCase() === want.name.toLowerCase());
-  return have ? { stock: have, add: false } : { stock: want, add: true };
-}
-
-/** The ops that make the ladder base come from the 2x4 stick: the stick added when missing, and
- * `Base lumber` set to it. Shared by Project setup and the fix offered for a ripped ladder. */
-export function lumberOps(lib: StockLibrary, metric: boolean): KernelOp[] {
-  const { stock, add } = lumberStock(lib, metric);
-  return [...(add ? [{ op: "define_stock" as const, stock, replace: null }] : []), { op: "set_material_stock", material: BASE_LUMBER_MATERIAL, stock: stock.name }];
-}
 
 export interface StockPlan {
   op: KernelOp;

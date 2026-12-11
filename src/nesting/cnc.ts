@@ -1,7 +1,7 @@
 // What a CNC export must say before anything is cut: parts drawn at one thickness and nested
 // on a sheet of another (every dado in the design is cut to the drawn thickness), parts closer
 // together than a bit, no margin at the sheet edge, and cuts that were left out.
-import type { KernelOp, Nesting, StockLibrary, StockPiece } from "../kernel/types";
+import type { KernelOp, Nesting, StockDef, StockLibrary, StockPiece } from "../kernel/types";
 import type { BlankFeatures } from "./machine";
 import { diffU, exactU, finePrecision, fineStep, fineSteps, fineU, pieceNumber, sizeUnit, type Units } from "./format";
 import type { MeasuredNest } from "./measure";
@@ -370,7 +370,7 @@ export function cncFileName(n: Nesting, index: number): string {
 }
 
 export interface NestProblem {
-  kind: "unplaced" | "glued" | "material" | "spacing" | "nobit" | "thickness" | "cuts" | "footprint" | "toolfit" | "sheetcheck" | "measure";
+  kind: "unplaced" | "glued" | "material" | "spacing" | "nobit" | "thickness" | "cuts" | "footprint" | "toolfit" | "sheetcheck" | "measure" | "lumber";
   tag: string;
   name: string;
   /** One short line. */
@@ -418,6 +418,12 @@ function thicknessText(m: ThicknessMismatch, units: Units): string {
 export function nestProblems(n: Nesting, units: Units, reason: (u: Nesting["unplaced"][number]) => string): NestProblem[] {
   const out: NestProblem[] = n.unplaced.map((u) => ({ kind: "unplaced" as const, tag: u.tag, name: u.name, text: reason(u) }));
   for (const g of n.glue_ups ?? []) out.push({ kind: "glued", tag: g.tag, name: g.name, text: `glued up from ${g.widths.length} strips of ${g.stock}: its cuts are not on the strips` });
+  // Lumber ripped from a wider board: the ladder's 2x4s are bought, not made from a 6 in board.
+  for (const p of n.pieces) {
+    if (p.kind !== "board" || p.material !== BASE_LUMBER_MATERIAL) continue;
+    const q = p.placements.find((x) => !x.strip && x.size[1] < p.width - 1e-4);
+    if (q) out.push({ kind: "lumber", tag: q.tag, name: q.name, text: `Base lumber is ripped from ${p.stock}: buy 2x4s instead.` });
+  }
   const defaults = n.library.defaults ?? {};
   for (const p of n.pieces) {
     const want = p.material ? defaults[p.material] : undefined;
@@ -430,6 +436,34 @@ export function nestProblems(n: Nesting, units: Units, reason: (u: Nesting["unpl
     }
   }
   return out;
+}
+
+/** The ladder base's lumber, named as the cabinet plugin names it (plugins/cabinet-generator/row.js
+ * `BASE_LUMBER.name`). It must match that name: the plugin's parts are sent to this material. */
+export const BASE_LUMBER_MATERIAL = "Base lumber";
+
+/** The stick the ladder base is cut from, named by its size. Its sizes are starting values: the
+ * usual dry dressed 2x4 (1 1/2 x 3 1/2 in, 96 in long, 38 x 89 x 2400 mm). No standard was read (the
+ * PS 20 pages could not be fetched). Measure yours and edit the stock. */
+const LUMBER_STOCK = (metric: boolean): StockDef =>
+  metric
+    ? { name: "38 x 89 x 2400", kind: "board", thickness: 0.038, width: 0.089, length: 2.4, nominal: null, grain: "length" }
+    : { name: "2x4 x 96", kind: "board", thickness: 1.5 * 0.0254, width: 3.5 * 0.0254, length: 96 * 0.0254, nominal: null, grain: "length" };
+
+/** The 2x4 stick the library has, or the one that would be added when no stock of that name is
+ * there. A stock of that name with other sizes is kept as it is: the owner may have typed measured
+ * sizes. */
+export function lumberStock(lib: StockLibrary, metric: boolean): { stock: StockDef; add: boolean } {
+  const want = LUMBER_STOCK(metric);
+  const have = lib.stocks.find((x) => x.name.trim().toLowerCase() === want.name.toLowerCase());
+  return have ? { stock: have, add: false } : { stock: want, add: true };
+}
+
+/** The ops that make the ladder base come from the 2x4 stick: the stick added when missing, and
+ * `Base lumber` set to it. Shared by Project setup and the fix offered for a ripped ladder. */
+export function lumberOps(lib: StockLibrary, metric: boolean): KernelOp[] {
+  const { stock, add } = lumberStock(lib, metric);
+  return [...(add ? [{ op: "define_stock" as const, stock, replace: null }] : []), { op: "set_material_stock", material: BASE_LUMBER_MATERIAL, stock: stock.name }];
 }
 
 /** Whether anything measured is more than a plain rectangle: a pocket, a hole, an opening or
