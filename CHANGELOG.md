@@ -10,6 +10,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
   How: `src/components/PluginsPane.tsx` (`useJumps`, `jumpLabel`), styles in `src/styles/app.css` (`.jumps`). Tests: `src/components/PluginsPane.test.tsx`.
 - **The plugin list is short.** Each plugin is its name, its state and its buttons; what it does and the permissions it has are folded under **About** (the Enable dialog still shows both before it starts). **Developer: console** is now **Console**. A row was about 230 px of text each.
   How: `src/components/PluginsPane.tsx` (`Row`). Tests: `src/components/PluginsPane.test.tsx`.
+- **The tabs are in the order of the work, and the app opens on the one you used last.** Kitchen, Cut list, Outliner, Materials, Tags, Styles (Render last, when a render service is set). The tab picked last is kept on this device; with none kept, the app opens on the Outliner as before.
+  How: `src/components/SidePanel.tsx` (`TABS`, `storedPane`, `SIDE_PANE_KEY`). Tests: `src/components/SidePanel.test.ts`, `src/App.test.tsx`.
 
 ### Changed (Room kinds and runs: one button for loose cabinets, 2026-12-11)
 
