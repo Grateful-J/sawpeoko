@@ -5,7 +5,7 @@ import { action, boxed, drawRoom, drawRunA, empty, fld, generate, hint, note, pa
 
 // "Uppers over it": select one cabinet of a row of three base cabinets and one wall cabinet per base cabinet is made over the
 // row, the same widths and places, at the project's upper bottom (54 in) and height (to 93 in), in one undo step. They stand on
-// no run: the Room panel says so and "Make run B for them" makes the one run, so the status reads 6 cabinets on 2 runs.
+// no run: the Room panel says so and "Put them on runs" makes the one run, so the status reads 6 cabinets on 2 runs.
 //
 // Room 96 x 30 in. Run A: 72 in along wall 1 (y = 0), its left end (facing the wall) at x = 72, so the row grows toward x = 0:
 // Base 1 (24 in) from x = 48 to 72, Base 2 (18 in) 30 to 48, Base 3 (30 in) 0 to 30, their backs on y = 0.
@@ -68,7 +68,7 @@ test("Uppers over it makes an upper per base cabinet, joints in line, in one und
   // One undo takes the run away; the next takes the three uppers (one step).
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+z");
-  await expect(room(page)).toContainText("3 uppers on wall 1 have no run.");
+  await expect(room(page)).toContainText("3 cabinets stand on no run");
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await topNames(page)).filter((n) => /Wall \d$/.test(n)).length).toBe(0);
   await expect.poll(async () => (await topNames(page)).length).toBe(3);

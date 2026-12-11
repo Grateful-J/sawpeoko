@@ -2,7 +2,7 @@
 // Worked by hand in inches on a 144 x 120 in room. Drawn counter-clockwise (the room is left of each wall): a wall's cabinets run
 // from its LEFT end toward lower distances along it (a "reversed" wall, u = -dir); drawn clockwise they run toward higher ones.
 import { describe, expect, it } from "vitest";
-import { check, emptyRoom, frameOnRun, membership, noRun, runFor, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
+import { check, emptyRoom, frameOnRun, looseRuns, membership, noRun, runFor, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
 
 const IN = 0.0254;
 const inch = (m: number) => Math.round((m / IN) * 1e6) / 1e6;
@@ -21,16 +21,20 @@ const stand = (rm: Room, wall: number | string, id: number, name: string, w: num
   return { id, name, ...box, world: frameOnRun(rm, r, box, t * IN, z * IN) };
 };
 const uppers = (rm: Room, wall: number | string = 0) => [stand(rm, wall, 1, "Wall 1", 24, 12, 39, 0, 54), stand(rm, wall, 2, "Wall 2", 18, 12, 39, 24, 54), stand(rm, wall, 3, "Wall 3", 30, 12, 39, 42, 54)];
-const finding = (rm: Room, cabs: Cab[]) => check(rm, cabs, fmt).find((f) => /have no run|has no run/.test(f.text));
+/** The one finding about cabinets on no run: the button that puts them on runs, or the line that says why not. */
+const finding = (rm: Room, cabs: Cab[]) => check(rm, cabs, fmt).find((f) => /stands? on no run|have no run|has no run/.test(f.text));
+/** The one button's finding (first in the list), for the cabinets it covers. */
+const button = (rm: Room, cabs: Cab[]) => check(rm, cabs, fmt)[0];
 
 describe("uppers against a wall with no run", () => {
   it("a reversed wall: the run spans exactly the three, from the leftmost to the rightmost along the wall", () => {
     const rm = room();
     const cabs = uppers(rm);
-    const f = finding(rm, cabs);
-    expect(f?.text).toBe("3 uppers on wall 1 have no run.");
-    expect(f?.tone).toBe("info");
-    expect(f?.fix).toEqual({ kind: "run", run: "A", wall: 0, cabs: [1, 2, 3] });
+    const f = button(rm, cabs);
+    expect(f?.text).toBe("3 cabinets stand on no run: no countertop, not in the install plan.");
+    expect(f?.tone).toBe("error");
+    expect(f?.fix).toEqual({ kind: "runs", cabs: [1, 2, 3] });
+    // The one run is the one runFor makes for the three.
     const r = runFor(rm, 0, cabs);
     if ("error" in r) throw new Error(r.error);
     // Hand: the left end of a run drawn 20..110 is at 110 (the wall's u is against its direction); the three, 24 + 18 + 30 = 72 in
@@ -43,7 +47,7 @@ describe("uppers against a wall with no run", () => {
   it("a forward wall: the same, the cabinets running the other way", () => {
     const rm = room(true);
     const cabs = uppers(rm);
-    expect(finding(rm, cabs)?.text).toBe("3 uppers on wall 1 have no run.");
+    expect(button(rm, cabs)?.text).toBe("3 cabinets stand on no run: no countertop, not in the install plan.");
     const r = runFor(rm, 0, cabs);
     if ("error" in r) throw new Error(r.error);
     // Hand: drawn clockwise the left end of a run 20..110 is at 20; the three stand from 20 to 20 + 72 = 92.
@@ -64,12 +68,14 @@ describe("uppers against a wall with no run", () => {
     }
   });
 
-  it("the next free letter, and one upper says so in the singular", () => {
+  it("the next free letter, and one cabinet says so in the singular", () => {
     const rm = room();
     rm.runs = [{ id: "A", wall: 1, from: 0, to: 40 * IN, kind: "base", depth: 24 * IN, height: 34.5 * IN, bottom: 0 }];
-    const f = finding(rm, [uppers(rm)[0]]);
-    expect(f?.text).toBe("1 upper on wall 1 has no run.");
-    expect(f?.fix?.run).toBe("B");
+    const cabs = [uppers(rm)[0]];
+    const f = button(rm, cabs);
+    expect(f?.text).toBe("1 cabinet stands on no run: no countertop, not in the install plan.");
+    expect(f?.fix).toEqual({ kind: "runs", cabs: [1] });
+    expect(looseRuns(rm, cabs, fmt).made.map((r) => r.id)).toEqual(["B"]);
   });
 
   it("on a half wall is refused: uppers hang on a full wall, and no button is offered", () => {
@@ -88,9 +94,9 @@ describe("base and tall cabinets against a wall with no run", () => {
   it("two bases on wall 2 (the east wall): one run, from the first to the last, on the floor, the cabinets' depth and height", () => {
     const rm = room();
     const cabs = [stand(rm, 1, 1, "Base 1", 24, 23.25, 34.5, 0), stand(rm, 1, 2, "Base 2", 18, 23.25, 34.5, 24)];
-    const f = finding(rm, cabs);
-    expect(f?.text).toBe("2 cabinets on wall 2 have no run.");
-    expect(f?.fix).toEqual({ kind: "run", run: "A", wall: 1, cabs: [1, 2] });
+    const f = button(rm, cabs);
+    expect(f?.text).toBe("2 cabinets stand on no run: no countertop, not in the install plan.");
+    expect(f?.fix).toEqual({ kind: "runs", cabs: [1, 2] });
     const r = runFor(rm, 1, cabs);
     if ("error" in r) throw new Error(r.error);
     expect([inch(r.run.to - r.run.from), inch(r.run.depth), inch(r.run.height), inch(r.run.bottom), r.run.kind]).toEqual([42, 23.25, 34.5, 0, "base"]);
@@ -104,7 +110,8 @@ describe("base and tall cabinets against a wall with no run", () => {
     expect([r.run.kind, inch(r.run.height)]).toEqual(["tall", 84]);
     rm.openings = [{ id: 1, wall: 0, kind: "door", from: 60 * IN, to: 92 * IN, sill: 0, head: 80 * IN }];
     expect(runFor(rm, 0, cabs)).toEqual({ error: "They are in a door or walkway." });
-    expect(finding(rm, cabs)?.fix).toBeUndefined();
+    // The cabinets in the door are said so, each with its own fix (Place), and no run is offered.
+    expect(check(rm, cabs, fmt).some((f) => f.fix?.kind === "runs")).toBe(false);
   });
 
   it("past the wall's end, or over a run already there, is refused", () => {

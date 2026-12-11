@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Room kinds and runs: one button for loose cabinets, 2026-12-11)
+
+- **Cabinets on no run get one button, first in the list.** A file as opened said "2 cabinets on wall 1 have no run. [Make run E for them]" and "1 cabinet on wall 3 has no run. [Make run E for them]", two buttons naming one run, and "Not on a run: ... Place puts one on a run." with no button. Now the first line is "4 cabinets stand on no run: no countertop, not in the install plan.", with **Put them on runs**: the runs that can take them are made or lengthened in one step, and their countertops are fitted in the same step. The cabinets it does not cover keep their own line, which says why.
+
 ### Fixed (Room kinds and runs, 2026-12-11)
 
 - **The review file's fit check knows the ladder.** The review said every cabinet on a base frame was "3 1/2 in above the floor": its check was given no base frames and no project heights, where the panel gives both. Now a cabinet on a base frame stands on the floor it should, and the heights are read as the panel reads them.

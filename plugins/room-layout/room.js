@@ -1820,20 +1820,23 @@ export function check(room, cabs, fmt, project = null, frames = []) {
       out.push({ tone: "error", text: `${c.name} is not square to run ${r.id}, or faces the wall: Place it again.`, fix: { kind: "place", cab: c.id } });
       break;
     }
-  // Cabinets against a wall with no run: one run could take them (the fix), or the line says why not.
+  // Cabinets against a wall with no run that the runs they can go on take (looseRuns): one finding, first in the list, with the one
+  // button that puts them on runs (and fits their countertops in the same step). The cabinets it does not cover keep their lines,
+  // which say why.
+  const runsOf = looseRuns(room, loose, fmt);
+  const covered = new Set(runsOf.on);
+  if (runsOf.on.length) out.unshift({ tone: "error", text: `${runsOf.on.length === 1 ? "1 cabinet stands" : `${runsOf.on.length} cabinets stand`} on no run: no countertop, not in the install plan.`, fix: { kind: "runs", cabs: [...runsOf.on].sort((a, b) => a - b) } });
   for (const grp of noRun(room, loose)) {
-    const n = grp.cabs.length;
+    const rest = grp.cabs.filter((c) => !covered.has(c.id));
+    if (!rest.length) continue;
+    const n = rest.length;
     const lead = `${n} ${grp.up ? (n === 1 ? "upper" : "uppers") : n === 1 ? "cabinet" : "cabinets"} on wall ${wallName(grp.wall)} ${n === 1 ? "has" : "have"} no run.`;
-    const r = runFor(room, grp.wall, grp.cabs);
-    if (!("error" in r)) {
-      out.push({ tone: "info", text: lead, fix: { kind: "run", run: r.run.id, wall: grp.wall, cabs: grp.cabs.map((c) => c.id) } });
-      continue;
+    for (const x of runsOf.left) if (rest.some((c) => c.id === x.cab)) out.push({ tone: "warning", text: x.text, fix: { kind: "place", cab: x.cab } });
+    const why = rest.filter((c) => !runsOf.left.some((x) => x.cab === c.id));
+    if (why.length) {
+      const r = runFor(room, grp.wall, why);
+      out.push({ tone: "info", text: "error" in r ? `${lead} ${r.error}` : lead });
     }
-    // One run cannot take them all: those that fit still go on runs, and each one left out says why with its number.
-    const part = looseRuns(room, grp.cabs, fmt);
-    if (part.on.length) out.push({ tone: "info", text: `${part.on.length} of the ${n} on wall ${wallName(grp.wall)} with no run can be on ${part.made.length === 1 ? "one" : "runs"}.`, fix: { kind: "runs" } });
-    for (const x of part.left) out.push({ tone: "warning", text: x.text, fix: { kind: "place", cab: x.cab } });
-    if (!part.on.length && !part.left.length) out.push({ tone: "info", text: `${lead} ${r.error}` });
   }
   // Cabinets in each other.
   const fps = cabs.map((c) => ({ c, ...footprint(c) }));
@@ -1898,6 +1901,7 @@ export function check(room, cabs, fmt, project = null, frames = []) {
   for (const list of byRun.values()) for (const m of list) if (!m.cab.name.startsWith(`${m.label} · `)) stale.push(m.label);
   for (const c of loose) if (LABEL.test(c.name)) stale.push(bareName(c.name));
   if (stale.length) out.push({ tone: "warning", text: `Cabinet labels are out of date: ${stale.slice(0, 6).join(", ")}${stale.length > 6 ? ` and ${stale.length - 6} more` : ""}.`, fix: { kind: "relabel" } });
-  if (loose.length && room.runs.length) out.push({ tone: "info", text: `Not on a run: ${loose.slice(0, 6).map((c) => c.name).join(", ")}${loose.length > 6 ? ` and ${loose.length - 6} more` : ""}. Place puts one on a run.` });
+  const stray = loose.filter((c) => !covered.has(c.id));
+  if (stray.length && room.runs.length) out.push({ tone: "info", text: `Not on a run: ${stray.slice(0, 6).map((c) => c.name).join(", ")}${stray.length > 6 ? ` and ${stray.length - 6} more` : ""}. Place puts one on a run.` });
   return out;
 }
