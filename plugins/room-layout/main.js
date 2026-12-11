@@ -424,6 +424,23 @@ async function addToRun(id, runId) {
   await moveOnRuns(`Add ${bareName(c.name)} to run ${runId}`, cabs, new Map([[c.id, spot.frame]]));
 }
 
+/** Hang an upper at the uppers' height (`to`, the project's upper bottom): moved straight up so its bottom is there, one undo step. @param {number} id @param {number} to */
+async function hangUpper(id, to) {
+  const { cabs } = await scan();
+  const c = cabs.find((x) => x.id === id);
+  if (!c) return;
+  const dz = to - footprint(c).z0;
+  if (Math.abs(dz) <= TOL) return void (await ui.notify(`${bareName(c.name)} hangs at ${fmtU(to)} already.`));
+  const b = model.batch("Hang the upper");
+  b.transform([{ node: c.id }], /** @type {import("sawhorse").Transform} */ ({ ...IDENTITY, translation: [0, 0, dz] }));
+  try {
+    await b.commit();
+  } catch (e) {
+    return void (await ui.notify(`Hang it: ${e instanceof Error ? e.message : String(e)}`, { kind: "error" }));
+  }
+  await ui.notify(`${bareName(c.name)} hangs at ${fmtU(to)} now.`);
+}
+
 /** Put a cabinet on the floor, or on its base frame (room.js floorMoves): it and the frame it stands on
  * move straight down (or up) together, one undo step. A plugin's batch is not followed by the cabinet
  * generator (model.followTransforms hears the person's tools only), so the frame is moved here, once.
@@ -691,7 +708,7 @@ function body() {
   findings.slice(0, 12).forEach((f, k) => {
     out.push({ type: "note", id: `f${k}`, text: f.text, tone: f.tone });
     if (f.fill) out.push({ type: "button", id: `gap${k}`, label: `Fill the ${fmtU(f.fill.b - f.fill.a)}` });
-    if (f.fix) out.push({ type: "button", id: `fix${k}`, label: f.fix.kind === "pack" ? `Close gaps in run ${f.fix.run}` : f.fix.kind === "shorten" ? (f.fix.half != null ? `Stop run ${f.fix.run} at half wall H${f.fix.half}` : `Stop run ${f.fix.run} at the ${f.fix.what ?? "door"}`) : f.fix.kind === "place" ? "Place it" : f.fix.kind === "change" ? `Change run ${f.fix.run}` : f.fix.kind === "lower" ? `Make H${f.fix.half} ${fmtU(f.fix.to ?? 0)} high` : f.fix.kind === "heights" ? "Set runs and top to the project's heights" : f.fix.kind === "close" ? "Close the room" : f.fix.kind === "tops" ? "Fit the countertops to the cabinets" : f.fix.kind === "run" ? `Make run ${f.fix.run} for them` : f.fix.kind === "runs" ? "Put them on runs" : f.fix.kind === "floor" ? (f.fix.what === "frame" ? "Put it on its base frame" : "Put it on the floor") : f.fix.kind === "depth" ? `Make run ${f.fix.run} ${fmtU(f.fix.to ?? 0)} deep` : f.fix.kind === "tall" ? tallButton(f.fix.what ?? "it") : "Label cabinets", primary: f.tone === "error" });
+    if (f.fix) out.push({ type: "button", id: `fix${k}`, label: f.fix.kind === "pack" ? `Close gaps in run ${f.fix.run}` : f.fix.kind === "shorten" ? (f.fix.half != null ? `Stop run ${f.fix.run} at half wall H${f.fix.half}` : `Stop run ${f.fix.run} at the ${f.fix.what ?? "door"}`) : f.fix.kind === "place" ? "Place it" : f.fix.kind === "change" ? `Change run ${f.fix.run}` : f.fix.kind === "lower" ? `Make H${f.fix.half} ${fmtU(f.fix.to ?? 0)} high` : f.fix.kind === "heights" ? "Set runs and top to the project's heights" : f.fix.kind === "close" ? "Close the room" : f.fix.kind === "tops" ? "Fit the countertops to the cabinets" : f.fix.kind === "run" ? `Make run ${f.fix.run} for them` : f.fix.kind === "runs" ? "Put them on runs" : f.fix.kind === "floor" ? (f.fix.what === "frame" ? "Put it on its base frame" : "Put it on the floor") : f.fix.kind === "depth" ? `Make run ${f.fix.run} ${fmtU(f.fix.to ?? 0)} deep` : f.fix.kind === "tall" ? tallButton(f.fix.what ?? "it") : f.fix.kind === "hang" ? `Hang it at ${fmtU(f.fix.to ?? 0)}` : "Label cabinets", primary: f.tone === "error" });
   });
   if (settings.tipsOn && hasPlan()) {
     out.push({ type: "note", id: "tipsHead", text: !tipList.length ? "Tips: none for this room." : tipList.length > MOST ? `Tips (first ${MOST} of ${tipList.length})` : "Tips", tone: "info" });
@@ -1126,6 +1143,7 @@ panel = await ui.registerPanel({
       else if (f?.kind === "runs") await adoptLoose();
       else if (f?.kind === "tops") await build(room, "Fit the countertops to the cabinets");
       else if (f?.kind === "floor" && f.cab != null) await putOnFloor(f.cab);
+      else if (f?.kind === "hang" && f.cab != null && f.to != null) await hangUpper(f.cab, f.to);
       else if (f?.kind === "tall" && f.cab != null) await putOnTallRun(f.cab);
       else if (f?.kind === "depth" && f.run && f.to) {
         const to = f.to;

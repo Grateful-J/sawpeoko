@@ -1696,7 +1696,7 @@ export function looseRuns(room, loose, fmt) {
 
 /** One thing the check found. `fix` names a one-click fix the panel offers: `lower` a half wall
  * to `to` high; `floor` puts cabinet `cab` on the floor (`what` "frame": on its base frame).
- * @typedef {{ tone: "error" | "warning" | "info", text: string, fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth", run?: string, half?: number, to?: number, cab?: number, what?: string, wall?: WallKey, cabs?: number[] }, fill?: { run: string, a: number, b: number, where: string } }} Finding */
+ * @typedef {{ tone: "error" | "warning" | "info", text: string, fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "hang", run?: string, half?: number, to?: number, cab?: number, what?: string, wall?: WallKey, cabs?: number[] }, fill?: { run: string, a: number, b: number, where: string } }} Finding */
 
 /** Everything that would not fit, or would not be cut as meant: cabinets past their run's ends,
  * cabinets in each other (in corners too), base and tall cabinets in front of a door or walkway,
@@ -1711,7 +1711,11 @@ export function check(room, cabs, fmt, project = null, frames = []) {
   // Off the floor: a base or tall cabinet whose bottom is not on the floor or on its base frame. A move that
   // carried a height (or a frame left behind) shows here, not three hours later in the cut.
   for (const c of cabs) {
-    if (kindOf(c) === "wall") continue;
+    // An upper standing on the floor (its bottom at or below 12 in, where bandTakes takes it for a base run) hangs at the uppers' height.
+    if (kindOf(c) === "wall") {
+      if (heights && footprint(c).z0 <= 12 * IN) out.push({ tone: "error", text: `${c.name} stands on the floor: an upper hangs at ${fmt(heights.upperBottom)}.`, fix: { kind: "hang", cab: c.id, to: heights.upperBottom } });
+      continue;
+    }
     const moves = floorMoves(c, frames);
     if (!moves.length) continue;
     const want = floorFor(c, frames);

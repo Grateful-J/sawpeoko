@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Hang an upper on the floor, 2026-12-11)
+
+- **An upper on the floor has one fix.** An upper made before, or moved down onto the floor, stands at its base row's height and the room's check says so: "Wall 53 stands on the floor: an upper hangs at 54 in.", with **Hang it at 54 in**. It moves the upper straight up so its bottom is at the project's upper bottom, in one undo step, "Hang the upper". Without the project's heights it is not offered.
+
 ### Fixed (Uppers beside bases, 2026-12-11)
 
 - **Base under it stands on the ladder.** On a ladder-base project, "Base under it" made new bases on the floor, 3 1/2 in below their ladder; they now stand on the ladder's top, as the project's bases do. Uppers over it are unchanged.
