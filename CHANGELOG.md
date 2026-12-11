@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Ladder 2x4 stick, 2026-12-11)
+
+- **Project setup adds a 2x4 x 96 stick for a lumber ladder.** With **Ladder: lumber**, the library gets a board "2x4 x 96" (38 x 89 x 2400 mm in a metric document) if it has none, and Base lumber is cut from it. A stick already there keeps its sizes. The sizes are starting values: the usual dry dressed 2x4, no standard read; measure yours and edit the stock.
+- Nothing changes for a plywood ladder or with heights off: the same ops as before.
+- Sources: `docs/research/kitchen-heights-sources.md`.
+
 ### Changed (Room layout: a fill leaves room to scribe at a wall, 2026-12-07)
 
 - **A fill against a wall keeps 1/2 in there.** **Fill with** split a run's whole length, wall to wall: a 96 1/2 in run made three cabinets 32.1667 in wide with nothing to scribe, and a wall 3/8 in out of plumb (NAHB, as quoted by WoodWorks) stops the last one going in. Now each end that meets a wall or a half wall keeps 1/2 in (12 mm metric, the Cabinet generator's scribe allowance: a starting value), and the note says so: "Run A is empty · 96 1/2 in (1/2 in kept at each wall)".

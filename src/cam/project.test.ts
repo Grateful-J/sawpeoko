@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
 import { applyPreset, bandList, defaults, issue, normalize, plan } from "../../plugins/cabinet-generator/cabinet.js";
-import { readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, withProjectBits, type ProjectSetup } from "./project";
+import { BASE_LUMBER_MATERIAL, lumberOps, lumberStock, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, withProjectBits, type ProjectSetup } from "./project";
 import { pastUpcut } from "./tools";
 import { COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4 } from "./data";
 import { CUSTOM_ROUTER, defaultShop } from "./store";
@@ -575,3 +575,57 @@ describe("a carcass sheet with no grain (laminate both sides)", () => {
 function lib2(extra: StockDef): StockLibrary {
   return { ...lib(), stocks: [...lib().stocks, extra] };
 }
+
+describe("the ladder base's 2x4 stick", () => {
+  const withLumber = (metric: boolean, ladderStock: "plywood" | "lumber" | null = "lumber") => {
+    const heights = ladderStock === null ? null : { ...startHeights(metric), ladderStock };
+    return measured({ heights });
+  };
+
+  it("heights off, or a plywood ladder: no 2x4 op at all, the ops are what they were", () => {
+    const off = opsOf(stockPlan(lib(), withLumber(false, null), false, IN / 4).op);
+    const ply = opsOf(stockPlan(lib(), withLumber(false, "plywood"), false, IN / 4).op);
+    expect(off.some((o) => o.op === "set_material_stock" || (o.op === "define_stock" && o.stock.kind === "board"))).toBe(false);
+    expect(ply).toEqual(off);
+    expect(stockPlan(lib(), withLumber(false, "plywood"), false, IN / 4).lines).toEqual(stockPlan(lib(), withLumber(false, null), false, IN / 4).lines);
+  });
+
+  it("a lumber ladder with no 2x4 in the library: the stick is added and Base lumber is set to it", () => {
+    const plan = stockPlan(lib(), withLumber(false), false, IN / 4);
+    const ops = opsOf(plan.op);
+    const added = ops.find((o) => o.op === "define_stock" && o.stock.kind === "board");
+    expect(added).toEqual({ op: "define_stock", stock: { name: "2x4 x 96", kind: "board", thickness: 1.5 * IN, width: 3.5 * IN, length: 96 * IN, nominal: null, grain: "length" }, replace: null });
+    expect(ops).toContainEqual({ op: "set_material_stock", material: BASE_LUMBER_MATERIAL, stock: "2x4 x 96" });
+    expect(plan.lines).toContainEqual({ name: "2x4 x 96", from: null, to: 1.5 * IN, note: "added for Base lumber" });
+    // The stick comes before the settings, which stay last.
+    expect(ops[ops.length - 1].op).toBe("set_nest_settings");
+  });
+
+  it("a 2x4 stock already there is not added or changed, whatever its sizes; Base lumber is still set to it", () => {
+    const typed = { name: "2x4 x 96", kind: "board" as const, thickness: 1.4 * IN, width: 3.4 * IN, length: 96 * IN, nominal: null, grain: "length" as const };
+    const l = { ...lib(), stocks: [...lib().stocks, typed] };
+    const plan = stockPlan(l, withLumber(false), false, IN / 4);
+    expect(opsOf(plan.op).some((o) => o.op === "define_stock" && o.stock.name === "2x4 x 96")).toBe(false);
+    expect(opsOf(plan.op)).toContainEqual({ op: "set_material_stock", material: "Base lumber", stock: "2x4 x 96" });
+    expect(plan.lines).toContainEqual({ name: "2x4 x 96", from: 1.4 * IN, to: 1.4 * IN, note: "Base lumber comes from it" });
+    const first = opsOf(stockPlan(lib(), withLumber(false), false, IN / 4).op).find((o) => o.op === "define_stock" && o.stock.name === "2x4 x 96") as Extract<KernelOp, { op: "define_stock" }>;
+    const again = stockPlan({ ...lib(), stocks: [...lib().stocks, first.stock] }, withLumber(false), false, IN / 4);
+    expect(opsOf(again.op).some((o) => o.op === "define_stock" && o.stock.name === "2x4 x 96")).toBe(false);
+    expect(opsOf(again.op).some((o) => o.op === "define_stock" && o.stock.name === "2x4 x 96")).toBe(false);
+  });
+
+  it("metric: the stick is 38 x 89 x 2400 mm", () => {
+    const plan = stockPlan({ ...lib(), defaults: {} }, withLumber(true), true, 0.00635);
+    const added = opsOf(plan.op).find((o) => o.op === "define_stock" && o.stock.name === "38 x 89 x 2400");
+    expect(added).toEqual({ op: "define_stock", stock: { name: "38 x 89 x 2400", kind: "board", thickness: 0.038, width: 0.089, length: 2.4, nominal: null, grain: "length" }, replace: null });
+    expect(opsOf(plan.op)).toContainEqual({ op: "set_material_stock", material: "Base lumber", stock: "38 x 89 x 2400" });
+  });
+
+  it("lumberStock and lumberOps: one helper for both the setup and the fix", () => {
+    const empty: StockLibrary = { stocks: [], defaults: {}, settings: lib().settings };
+    expect(lumberStock(empty, false).add).toBe(true);
+    expect(lumberOps(empty, false).map((o) => o.op)).toEqual(["define_stock", "set_material_stock"]);
+    const have = { ...empty, stocks: [{ name: "2x4 x 96", kind: "board" as const, thickness: IN, width: IN, length: IN, nominal: null, grain: "length" as const }] };
+    expect(lumberOps(have, false)).toEqual([{ op: "set_material_stock", material: "Base lumber", stock: "2x4 x 96" }]);
+  });
+});

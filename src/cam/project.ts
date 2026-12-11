@@ -483,11 +483,39 @@ export function starterShop(shop: Shop): Shop {
 
 const fits = (s: StockDef, size: { width: number; length: number }) => s.kind === "sheet" && ((same(s.width, size.width) && same(s.length, size.length)) || (same(s.width, size.length) && same(s.length, size.width)));
 
+/** The ladder base's lumber, named as the cabinet plugin names it (plugins/cabinet-generator/row.js
+ * `BASE_LUMBER.name`). It must match that name: the plugin's parts are sent to this material. */
+export const BASE_LUMBER_MATERIAL = "Base lumber";
+
+/** The stick the ladder base is cut from, named by its size. Its sizes are starting values: the
+ * usual dry dressed 2x4 (1 1/2 x 3 1/2 in, 96 in long, 38 x 89 x 2400 mm). No standard was read (the
+ * PS 20 pages could not be fetched). Measure yours and edit the stock. */
+const LUMBER_STOCK = (metric: boolean): StockDef =>
+  metric
+    ? { name: "38 x 89 x 2400", kind: "board", thickness: 38 * MM, width: 89 * MM, length: 2400 * MM, nominal: null, grain: "length" }
+    : { name: "2x4 x 96", kind: "board", thickness: 1.5 * IN, width: 3.5 * IN, length: 96 * IN, nominal: null, grain: "length" };
+
+/** The 2x4 stick the library has, or the one that would be added when no stock of that name is
+ * there. A stock of that name with other sizes is kept as it is: the owner may have typed measured
+ * sizes. */
+export function lumberStock(lib: StockLibrary, metric: boolean): { stock: StockDef; add: boolean } {
+  const want = LUMBER_STOCK(metric);
+  const have = lib.stocks.find((x) => x.name.trim().toLowerCase() === want.name.toLowerCase());
+  return have ? { stock: have, add: false } : { stock: want, add: true };
+}
+
+/** The ops that make the ladder base come from the 2x4 stick: the stick added when missing, and
+ * `Base lumber` set to it. Shared by Project setup and the fix offered for a ripped ladder. */
+export function lumberOps(lib: StockLibrary, metric: boolean): KernelOp[] {
+  const { stock, add } = lumberStock(lib, metric);
+  return [...(add ? [{ op: "define_stock" as const, stock, replace: null }] : []), { op: "set_material_stock", material: BASE_LUMBER_MATERIAL, stock: stock.name }];
+}
+
 export interface StockPlan {
   op: KernelOp;
   /** One line per sheet: "4 x 4 sheet, 3/4: 23/32 in → 0.752 in". `was` is there when the sheet
    * was also renamed (a carcass sheet given a name); `grain` "none" when it was set to no grain. */
-  lines: { name: string; from: number | null; to: number; was?: string; grain?: "none" }[];
+  lines: { name: string; from: number | null; to: number; was?: string; grain?: "none"; note?: string }[];
   /** The router's sheets as measured (stock name and thickness), for the caliper check. */
   measured: { stock: string; thickness: number }[];
 }
@@ -575,6 +603,12 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       const t = s.thickness[role.id];
       if (t !== null) make(t, role.nominal[metric ? 1 : 0], "", nearest(t), false);
     }
+  }
+  // A ladder of lumber: its 2x4 stick is in the library and the ladder parts come from it.
+  if (s.heights?.ladderStock === "lumber") {
+    const { stock, add } = lumberStock(lib, metric);
+    ops.push(...lumberOps(lib, metric));
+    lines.push({ name: stock.name, from: add ? null : stock.thickness, to: stock.thickness, note: add ? "added for Base lumber" : "Base lumber comes from it" });
   }
   const patch: NestSettingsPatch = { sheetSize: { ...s.sheet } };
   if (s.cnc) {
