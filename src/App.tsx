@@ -32,7 +32,6 @@ import { sheetC2d, sheetTime, type SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
 import { jobSaySaved, saveJob, ZIP_TYPE, type JobFile } from "./io/jobFolder";
 import { reviewFiles } from "./review/exportReview";
-import { planFiles } from "./plans/planFiles";
 import pkg from "../package.json";
 import { loadOptions } from "./c2d/options-store";
 import { assemblyIndex } from "./lib/assembly";
@@ -2168,6 +2167,8 @@ export function App() {
     try {
       const input = await gatherReview();
       if (!input) return;
+      // The plans load when first exported (AGENTS.md, Performance): not in the start download.
+      const { planFiles } = await import("./plans/planFiles");
       const job = await saveJob(input.title, input.now, planFiles(input));
       setMessage({ text: job.ok ? `${jobSaySaved(job)} The install plan, the assembly sheets and the parts checklist are in Plans.` : jobSaySaved(job), error: !job.ok && !job.cancelled });
     } catch (e) {
