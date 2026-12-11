@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { frameOnRun } from "../../plugins/room-layout/room.js";
+import { compose, type Frame } from "../../plugins/cabinet-generator/row.js";
 import { base, IN, kitchen, room12x10, run } from "../review/kitchen.testkit";
 import type { ReviewInput } from "../review/packet";
 import { checklistSections } from "./checklist";
@@ -14,6 +15,7 @@ import { pagesToPdf } from "./pdf";
 import { readPdf } from "../cutlist/pdf";
 
 const FRAME_DEPTH = 3 * IN;
+const r6 = (m: number) => Math.round(m * 1e6) / 1e6;
 const FRAME_HEIGHT = 4 * IN;
 
 /** Two 24 in base cabinets on run A (at 0 and 24 in), standing on the frame's top: a base frame of `length` on the
@@ -38,6 +40,57 @@ const check = (input: ReviewInput) => {
   const plan = installPlan(input, f);
   return frameChecks(input, f, plan, lengths(input));
 };
+
+/** Base cabinets on run A at `t`, each `width` wide, with a base frame of `length` from `frameAt`, all turned `turnDeg` about z (the world origin). */
+function scene(length: number, cabs: { name: string; t: number; width: number }[], frameAt = 0, turnDeg = 0): ReviewInput {
+  const rm = room12x10();
+  const A = run("A", 0, 0, 120);
+  rm.runs = [A];
+  const input = kitchen(rm, cabs.map((c) => ({ sizes: base({ name: c.name, width: c.width }), run: A, t: c.t, z: FRAME_HEIGHT })));
+  const box = { min: [0, 0, 0] as [number, number, number], max: [length, FRAME_DEPTH, FRAME_HEIGHT] as [number, number, number] };
+  input.nodes.push({ id: 60, kind: "instance", name: "Base frame 1", label: "Base frame 1", definition: 60, parent: null, tag: null, visible: true, xform: frameOnRun(rm, A, box, frameAt, 0) });
+  input.definitions.push({ id: 60, name: "Base frame 1", ...box });
+  if (turnDeg) {
+    const t = (turnDeg * Math.PI) / 180;
+    const turn: Frame = { linear: [[Math.cos(t), -Math.sin(t), 0], [Math.sin(t), Math.cos(t), 0], [0, 0, 1]], translation: [0, 0, 0] };
+    input.nodes = input.nodes.map((n) => (n.kind === "instance" && n.definition != null ? { ...n, xform: compose(turn, n.xform) } : n));
+  }
+  return input;
+}
+
+/** What the check says, without the wall and run (a turned scene is off the room's runs, so names are bare), extents to 1e-6 in. */
+const verdict = (input: ReviewInput) => {
+  const [c] = check(input);
+  const r = (m: number) => Math.round(m * 1e6) / 1e6;
+  return { under: c.under.map((x) => [x.name.replace(/^.* · /, ""), r(x.x0), r(x.x1)]), warning: c.warning };
+};
+
+describe("a base frame's fit is measured along its length, however it is turned", () => {
+  const cabs = [
+    { name: "Base 1", t: 0, width: 24 * IN },
+    { name: "Base 2", t: 24 * IN, width: 24 * IN },
+  ];
+  it("(a) turned 90 and 180 degrees, the same frame and cabinets give the same results as at 0", () => {
+    const straight = verdict(scene(48 * IN, cabs));
+    expect(straight.warning).toBeNull();
+    for (const turn of [90, 180]) expect(verdict(scene(48 * IN, cabs, 0, turn))).toEqual(straight);
+    // A frame 26 1/2 in too long gives the same warning turned as straight.
+    const long = verdict(scene(74.5 * IN, cabs));
+    expect(long.warning).toContain("it runs 0 to 74 1/2 in; they need 0 to 48 in");
+    for (const turn of [90, 180]) expect(verdict(scene(74.5 * IN, cabs, 0, turn))).toEqual(long);
+  });
+
+  it("(b) the owner's shape: a 90 degree frame 15 in long under a 15 in cabinet has no warning", () => {
+    const v = verdict(scene(15 * IN, [{ name: "Trash", t: 0, width: 15 * IN }], 0, 90));
+    expect(v.warning).toBeNull();
+    expect(v.under).toEqual([["Trash", 0, r6(15 * IN)]]);
+  });
+
+  it("(c) a 90 degree frame 101 in long under cabinets at 0 to 24 and 61 to 111 1/2 in warns with those numbers", () => {
+    const v = verdict(scene(101 * IN, [{ name: "Base 1", t: 0, width: 24 * IN }, { name: "Base 2", t: 61 * IN, width: 50.5 * IN }], 0, 90));
+    expect(v.warning).toContain("it runs 0 to 101 in; they need 0 to 24 in and 61 to 111 1/2 in");
+  });
+});
 
 describe("a base frame's header and stale check", () => {
   it("a frame exactly under two cabinets gets their names, where they stand, and no warning", () => {

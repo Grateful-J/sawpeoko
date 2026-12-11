@@ -4,6 +4,7 @@
 // are not in the input: the stale check compares the frame's overall start and end with the cabinets'
 // union, and says so. Pure: nothing is changed.
 import { isMetric } from "../../plugins/cabinet-generator/cabinet.js";
+import { apply, invert } from "../../plugins/cabinet-generator/row.js";
 import type { V3 } from "../kernel/types";
 import { boxUnder, cabinetsOf } from "../review/cabinets";
 import type { ReviewInput } from "../review/packet";
@@ -55,10 +56,10 @@ export function frameChecks(input: ReviewInput, f: Facts, plan: InstallPlan, L: 
     .map((fr): FrameCheck => {
       const def = defs.get(fr.definition!)!;
       const fb = boxUnder(fr.xform, def.min, def.max);
-      // The frame's length axis: its local x, as a world direction, and its origin.
-      const u: V3 = [fr.xform.linear[0][0], fr.xform.linear[1][0], fr.xform.linear[2][0]];
-      const o = fr.xform.translation;
-      const along = (p: V3) => (p[0] - o[0]) * u[0] + (p[1] - o[1]) * u[1] + (p[2] - o[2]) * u[2];
+      // Along the frame's own x (its length, however it is turned): each point in the frame's axes, x only.
+      // Depth is never compared: a frame is shallower than the cabinets on it by design (the toe setback).
+      const inv = invert(fr.xform);
+      const along = (p: V3) => apply(inv, p)[0];
       const standing = cabs.filter((c) => Math.abs(c.box.min[2] - fb.max[2]) <= TOL && Math.min(c.box.max[0], fb.max[0]) - Math.max(c.box.min[0], fb.min[0]) > OVERLAP && Math.min(c.box.max[1], fb.max[1]) - Math.max(c.box.min[1], fb.min[1]) > OVERLAP);
       const under: Under[] = standing
         .map((c) => {
@@ -88,7 +89,7 @@ export function frameChecks(input: ReviewInput, f: Facts, plan: InstallPlan, L: 
         const stale = Math.abs(f0 - ranges[0][0]) > TOL || Math.abs(f1 - ranges[ranges.length - 1][1]) > TOL || under.some((x) => x.x0 < f0 - TOL || x.x1 > f1 + TOL);
         if (stale) {
           const at = (m: number) => L.len(m);
-          warning = `This frame no longer fits the cabinets on it (it runs ${at(f0)} to ${at(f1)} ${L.short}; they need ${ranges.map(([a, b]) => `${at(a)} to ${at(b)}`).join(" and ")} ${L.short}). Select one of them, Rows and base frames, Fit the ladder to the row, then nest again.`;
+          warning = `This frame no longer fits the cabinets on it (it runs ${at(f0)} to ${at(f1)} ${L.short}; they need ${ranges.map(([a, b]) => `${at(a)} to ${at(b)} ${L.short}`).join(" and ")}). Select one of them, Rows and base frames, Fit the ladder to the row, then nest again.`;
         }
       }
       return { id: fr.id, label: fr.label, under, heading, warning };
