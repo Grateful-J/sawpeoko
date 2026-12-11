@@ -5,7 +5,7 @@ import { emptyRoom } from "../../plugins/room-layout/room.js";
 import { readPdf } from "../cutlist/pdf";
 import { saveJob, type JobHost } from "../io/jobFolder";
 import { base, IN, kitchen, run, room12x10 } from "../review/kitchen.testkit";
-import { ASSEMBLY_NAME, INSTALL_NAME, planFiles, planPages } from "./planFiles";
+import { ASSEMBLY_NAME, CHECKLIST_NAME, INSTALL_NAME, planFiles, planPages } from "./planFiles";
 import { stretches } from "./installPages";
 import { MIN_PT, type Shape } from "./shapes";
 import { lKitchen } from "./sample.testkit";
@@ -19,10 +19,11 @@ describe("planFiles", () => {
   const input = lKitchen();
   const files = planFiles(input);
 
-  it("returns the two PDFs, named and kinded for the job folder", () => {
-    expect(files.map((f) => [f.kind, f.name])).toEqual([["plan", INSTALL_NAME], ["plan", ASSEMBLY_NAME]]);
+  it("returns the three PDFs, named and kinded for the job folder", () => {
+    expect(files.map((f) => [f.kind, f.name])).toEqual([["plan", INSTALL_NAME], ["plan", ASSEMBLY_NAME], ["plan", CHECKLIST_NAME]]);
     expect(INSTALL_NAME).toBe("Install plan.pdf");
     expect(ASSEMBLY_NAME).toBe("Assembly sheets.pdf");
+    expect(CHECKLIST_NAME).toBe("Parts checklist.pdf");
     for (const f of files) expect(head(f.bytes)).toBe("%PDF-");
   });
 
@@ -51,7 +52,7 @@ describe("planFiles", () => {
     const host: JobHost = { saveZip: async (_n, bytes) => ((zip = bytes), true), downloads: false };
     const r = await saveJob("Kitchen", new Date(2026, 11, 3), files, host);
     expect(r.ok).toBe(true);
-    expect(Object.keys(unzipSync(zip!)).sort()).toEqual(["Kitchen 2026-12-03/Plans/Assembly sheets.pdf", "Kitchen 2026-12-03/Plans/Install plan.pdf"]);
+    expect(Object.keys(unzipSync(zip!)).sort()).toEqual(["Kitchen 2026-12-03/Plans/Assembly sheets.pdf", "Kitchen 2026-12-03/Plans/Install plan.pdf", "Kitchen 2026-12-03/Plans/Parts checklist.pdf"]);
   });
 
   it("writes the sample PDFs where SAWHORSE_PLANS_OUT says (for looking at them)", () => {
@@ -59,6 +60,18 @@ describe("planFiles", () => {
     if (!dir) return;
     mkdirSync(dir, { recursive: true });
     for (const f of files) writeFileSync(`${dir}/${f.name}`, f.bytes);
+  });
+});
+
+describe("the parts checklist", () => {
+  it("is the third PDF: a page of the parts to tick, with its title, and the pieces counted on page 1", () => {
+    const files = planFiles(lKitchen());
+    const doc = readPdf(files[2].bytes);
+    const every = doc.text.flat().join(" ");
+    expect(every).toContain("Kitchen · Parts checklist");
+    expect(every).toContain("Nest the parts first to get their labels and sheets.");
+    expect(every).toContain("Blind base 1");
+    expect(every).toContain("Wall 1, run A");
   });
 });
 
@@ -70,6 +83,7 @@ describe("what is not on a wall", () => {
     expect(doc.text.flat().join(" ")).toContain("The Room layout plugin draws the room this plan needs");
     expect(doc.text.flat().join(" ")).toContain("Base 1");
     expect(readPdf(f[1].bytes).pages).toBe(1);
+    expect(readPdf(f[2].bytes).pages).toBe(1);
   });
 
   it("a cabinet on no run is listed on a last page, not dropped", () => {
