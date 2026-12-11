@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Uppers beside bases, 2026-12-11)
+
+- **An upper made beside a base hangs at the project's upper bottom, and a base made beside an upper stands on the floor.** An upper added right or left of a base row was made at the base's floor, so it joined the row of bases and no longer offered "Uppers over it". Now it hangs at the upper bottom, and a base beside an upper stands on the floor (the ladder's top on a ladder project). With no project heights it is refused: "An upper beside a base needs the project's upper height: set the heights in Project setup." Cabinets beside one of their own kind are as they were.
+
 ### Changed (Room layout: a fill leaves room to scribe at a wall, 2026-12-07)
 
 - **A fill against a wall keeps 1/2 in there.** **Fill with** split a run's whole length, wall to wall: a 96 1/2 in run made three cabinets 32.1667 in wide with nothing to scribe, and a wall 3/8 in out of plumb (NAHB, as quoted by WoodWorks) stops the last one going in. Now each end that meets a wall or a half wall keeps 1/2 in (12 mm metric, the Cabinet generator's scribe allowance: a starting value), and the note says so: "Run A is empty · 96 1/2 in (1/2 in kept at each wall)".

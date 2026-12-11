@@ -197,6 +197,27 @@ export function placeNext(anchor, size, where, filler = 0) {
 }
 
 /**
+ * The height (the world's z, metres) a new cabinet of `kind` stands at beside its row's end of `endKind`, or null for where
+ * placeNext put it (a cabinet beside one of its own kind, or no end kind to go by). An upper beside a base (or a tall one)
+ * hangs at the project's upper bottom; a base or tall beside an upper stands on the floor: the ladder's top under a ladder
+ * base, else 0.
+ * @param {"base" | "wall" | "tall"} kind @param {"base" | "wall" | "tall" | null} endKind
+ * @param {{ base: string, heights?: { upperBottom: number, ladder: number } | null } | null} project @returns {number | null}
+ */
+export function hangZ(kind, endKind, project) {
+  if (endKind === null) return null;
+  if (kind === "wall" && endKind !== "wall") return project?.heights ? project.heights.upperBottom : null;
+  if (kind !== "wall" && endKind === "wall") return project?.base === "frame" && project.heights ? project.heights.ladder : 0;
+  return null;
+}
+
+/** The line that refuses a new upper beside a base when the project has no heights (the upper has no height to hang at), or null.
+ * @param {"base" | "wall" | "tall"} kind @param {"base" | "wall" | "tall" | null} endKind @param {{ heights?: unknown } | null} project */
+export function hangRefusal(kind, endKind, project) {
+  return kind === "wall" && endKind !== null && endKind !== "wall" && !project?.heights ? "An upper beside a base needs the project's upper height: set the heights in Project setup." : null;
+}
+
+/**
  * Line cabinets up into one straight row: the longest row among them stays where it is; the
  * others join it in the order they stand along it (nearest its middle first, outward), each
  * turned its way, backs in line, on its floor. Returns each moved cabinet's new world frame.

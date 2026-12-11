@@ -23,7 +23,7 @@ import { apronOn, apronPull, APRONS, SINK, sinkShown } from "./sinkbase.js";
 import { applyPreset, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
-import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
+import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, hangRefusal, hangZ, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
 import { blindOn } from "./blind.js";
 import { fillerStart } from "./trimsizes.js";
@@ -1767,6 +1767,16 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
       s = corner.sizes;
     }
   }
+  // An upper beside a base hangs at the project's upper bottom (row.js hangZ): with no heights to hang it at, it is refused.
+  if (mode === "new" && !over && anchor && (place === "right" || place === "left")) {
+    const row = rowOf(list, anchor.id);
+    const end = place === "right" ? row[row.length - 1] : row[0];
+    const refusal = end?.sizes ? hangRefusal(heightKind(s), heightKind(end.sizes), snap.project) : null;
+    if (refusal) {
+      await ui.notify(refusal, { kind: "warning" });
+      return;
+    }
+  }
   const planned = planCabinet(s, m);
   if (planned.error) {
     // A live change that cannot be made: the panel's note says why.
@@ -1855,7 +1865,10 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
       // Against the anchor's row, at the end the place names.
       const row = rowOf(list, at.id);
       const end = place === "right" || place === "cornerRight" || place === "deadRight" ? row[row.length - 1] : row[0];
-      frame = compose(invert(await contextFrame()), dead?.frame ?? corner?.frame ?? placeNext(end, { ...made, ends: trimEnds(made) }, /** @type {import("./row.js").Place} */ (place), filler));
+      const next = dead?.frame ?? corner?.frame ?? placeNext(end, { ...made, ends: trimEnds(made) }, /** @type {import("./row.js").Place} */ (place), filler);
+      // Beside a row's end of the other kind: an upper hangs at the upper bottom, a base stands on the floor (hangZ).
+      const hung = place === "right" || place === "left" ? hangZ(heightKind(made), end?.sizes ? heightKind(end.sizes) : null, snap.project) : null;
+      frame = compose(invert(await contextFrame()), hung === null ? next : { ...next, translation: [next.translation[0], next.translation[1], hung] });
       if (place === "cornerRight" || place === "deadRight") turned = "right";
       else if (place === "cornerLeft" || place === "deadLeft") turned = "left";
     } else {
