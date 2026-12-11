@@ -678,6 +678,25 @@ export function kindOf(c) {
   return "base";
 }
 
+/** The kind of a cabinet the Cabinet generator made, from its part names and its box height: the same rule as its `heightKind`
+ * (project.js), read from the parts it has. Nailers top and bottom make a wall cabinet, a top nailer alone a tall one, and a box
+ * 1.5 m (metres) or more high a tall one; any other is a base. Null when there is no "Left side" (not a generator cabinet).
+ * @param {string[]} names the names of the cabinet's parts @param {number} height the box's height (metres) @returns {RunKind | null} */
+export function kindFromParts(names, height) {
+  if (!names.includes("Left side")) return null;
+  const top = names.includes("Top nailer");
+  if (top && names.includes("Bottom nailer")) return "wall";
+  if (top || height >= 1.5) return "tall";
+  return "base";
+}
+
+/** A generator cabinet's kind in the room, by place as well as by parts: a cabinet the parts call a base but that stands above 12 in
+ * (hung, with no nailers) is an upper, as `kindOf` reads its position, so the room does not put it on a base run at the floor. Null
+ * (left to `kindOf`) when the kind is null or that case. @param {Cab} c @param {RunKind | null} kind @returns {RunKind | null} */
+export function kindByPlace(c, kind) {
+  return kind === "base" && footprint(c).z0 > 12 * IN ? null : kind;
+}
+
 /** A base frame (ladder) standing in the model, as the room reads it: its box in its own axes and where it stands.
  * @typedef {{ id: number, name: string, min: V3, max: V3, world: Frame }} FrameBox */
 

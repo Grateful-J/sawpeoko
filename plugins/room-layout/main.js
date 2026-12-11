@@ -18,7 +18,7 @@
 // nesting: Nesting cuts every cabinet in the model and never a wall. Its sizes are kept in the
 // document by the group's id, so an undo brings back the room it undid with its sizes.
 import { events, model, plugin, storage, ui, units } from "sawhorse";
-import { addSpot, alongRun, at, bareName, cabinetFrame, chainAt, chainsOf, check, clearOfDoors, defaults, emptyRoom, face, faces, floorFor, floorMoves, footprint, frameOnRun, frameUnder, halfOf, halvesAcross, IDENTITY, isLine, lineOf, kindOf, KIND_WORD, labelled, LABEL, MARK, membership, MIN_RUN, moveTo, movedBox, nearestWall, nextRunId, packPlan, readHeights, runLeft, readRoom, runEnds, runFor, runRect, seg, segs, snapOnWall, snapRuns, spansLeft, tops, TOL, uppersOver, wallCount, wallName, withProject, isPlain, looseRuns, withRun, applianceBox, withGrid } from "./room.js";
+import { addSpot, alongRun, at, bareName, cabinetFrame, chainAt, chainsOf, check, clearOfDoors, defaults, emptyRoom, face, faces, floorFor, floorMoves, footprint, frameOnRun, frameUnder, halfOf, halvesAcross, IDENTITY, isLine, kindByPlace, kindFromParts, lineOf, kindOf, KIND_WORD, labelled, LABEL, MARK, membership, MIN_RUN, moveTo, movedBox, nearestWall, nextRunId, packPlan, readHeights, runLeft, readRoom, runEnds, runFor, runRect, seg, segs, snapOnWall, snapRuns, spansLeft, tops, TOL, uppersOver, wallCount, wallName, withProject, isPlain, looseRuns, withRun, applianceBox, withGrid } from "./room.js";
 import { MOST, tips } from "./tips.js";
 import { deletedFromRun, REFIT_TITLE, refitLine } from "./refit.js";
 import { aimHeight, faceLines, wallUnderRay } from "./aim.js";
@@ -324,7 +324,10 @@ async function scan() {
     const hull = (/** @type {import("sawhorse").Solid[]} */ list) => (list.length ? { min: /** @type {V3} */ ([0, 1, 2].map((k) => Math.min(...list.map((x) => x.min[k])))), max: /** @type {V3} */ ([0, 1, 2].map((k) => Math.max(...list.map((x) => x.max[k])))) } : undefined);
     const sink = hull(every.filter((x) => x.name === "Farmhouse sink"));
     const f = cabinetFrame(n.transform, d, { left: hull(named("Left side")), right: hull(named("Right side")), all: mine, shown: mine.length < every.length });
-    out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, node: n, ...(sink ? { sink } : {}) });
+    // Its kind is said by its parts (kindFromParts): a 12 in deep base is a base, not an upper that its depth would make it. A cabinet
+    // the parts call a base that hangs above 12 in is an upper by its place (kindByPlace).
+    const kind = kindByPlace({ id: n.id, name: "", min: f.min, max: f.max, world: f.world }, kindFromParts(mine.map((x) => x.name ?? ""), f.max[2] - f.min[2]));
+    out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, node: n, ...(sink ? { sink } : {}), ...(kind ? { kind } : {}) });
   }
   return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)) };
 }

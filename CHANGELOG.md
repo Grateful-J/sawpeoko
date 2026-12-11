@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Room kinds and runs, 2026-12-11)
+
+- **A 12 in deep base is a base.** The room read a cabinet's kind from its depth alone, so the owner's 12 in bar bases ("Base 61", "Base 65") were uppers, and Place refused them on the invisible wall's far side. A cabinet the Cabinet generator made now takes its kind from its own parts (its nailers and height), as the generator does, and the review file says the same.
+
 ### Changed (Room layout: a fill leaves room to scribe at a wall, 2026-12-07)
 
 - **A fill against a wall keeps 1/2 in there.** **Fill with** split a run's whole length, wall to wall: a 96 1/2 in run made three cabinets 32.1667 in wide with nothing to scribe, and a wall 3/8 in out of plumb (NAHB, as quoted by WoodWorks) stops the last one going in. Now each end that meets a wall or a half wall keeps 1/2 in (12 mm metric, the Cabinet generator's scribe allowance: a starting value), and the note says so: "Run A is empty · 96 1/2 in (1/2 in kept at each wall)".

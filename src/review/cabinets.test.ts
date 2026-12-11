@@ -138,7 +138,10 @@ describe("roomCabsOf for a cabinet the generator built turned, under an identity
     const { made } = cabinetsOf(nodes, defs, { n10: entry() }, false);
     const [c] = roomCabsOf(nodes, defs, null, made);
     expect(c).toMatchObject({ min: [0, -0.01, 0], max: [0.6, 0.56, 0.87], world: move(1, 2) });
-    expect(roomCabsOf(nodes, defs, null)[0]).toEqual(c);
+    // The kind is the generator's own (its settings), so a cabinet with no kept entry has none and is read from its box.
+    const { kind, ...plain } = c;
+    expect(kind).toMatch(/^(base|wall|tall)$/);
+    expect(roomCabsOf(nodes, defs, null)[0]).toEqual(plain);
   });
 });
 
