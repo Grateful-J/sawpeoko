@@ -20,6 +20,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
   How: `src/components/PluginsPane.tsx`. Tests: `src/components/PluginsPane.test.tsx`, `e2e/plugins-ui.spec.ts`.
 - **The Cut list tab has a jump bar too: Parts, Nesting, Shopping.** Nesting and the Shopping list were opened by buttons under the whole parts list and drawn under it, out of sight. Now one click on **Nesting** at the top opens it and brings it up; **Nesting ›** and **Shopping list ›** bring up what they open as well, and **Parts** goes back. The chips wait for parts, as the buttons do.
   How: `src/components/CutListPane.tsx`, the bar shared with the Kitchen tab in `src/components/JumpBar.tsx`. Tests: `src/components/CutListPane.test.tsx`; `e2e/cutlist.spec.ts` still finds nothing wider than the 300 px pane.
+- **Rows: Put the row on a ladder base comes first.** The button, Show it in the model and what it makes ("1 ladder, 3 sleepers, 4 in tall…") are under the Ladder base heading; the fifteen sizes to change follow. The button was under all of them. The base frame it makes is the same.
+  How: `plugins/cabinet-generator/main.js` (`rowsBody`).
 
 ### Changed (Room kinds and runs: one button for loose cabinets, 2026-12-11)
 
