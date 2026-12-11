@@ -8,7 +8,7 @@ import { heightKind } from "../../plugins/cabinet-generator/project.js";
 import { apply, compose, IDENTITY, invert, type Frame } from "../../plugins/cabinet-generator/row.js";
 import { sinkShown } from "../../plugins/cabinet-generator/sinkbase.js";
 import { frontProud, trimEnds } from "../../plugins/cabinet-generator/trim.js";
-import { kindByPlace, type Cab as RoomCab } from "../../plugins/room-layout/room.js";
+import { kindByPlace, type Cab as RoomCab, type FrameBox } from "../../plugins/room-layout/room.js";
 
 export type V3 = [number, number, number];
 /** A node as the scene graph has it (kernel types GraphNode: pass `graph.nodes`). */
@@ -119,6 +119,23 @@ export function cabinetsOf(nodes: PacketNode[], defs: PacketDefinition[], store:
     made.push(m);
   }
   return { made, notes };
+}
+
+/**
+ * The base frames (ladders) standing in the model, as the room plugin reads them (its `scan`): a shown instance at the top of the
+ * model whose label starts "Base frame", with a box, and no room or test piece. A cabinet on one stands on it, not on the floor.
+ */
+export function baseFramesOf(nodes: PacketNode[], defs: PacketDefinition[], roomGroup: number | null): FrameBox[] {
+  const byDef = new Map(defs.map((d) => [d.id, d]));
+  const out: FrameBox[] = [];
+  for (const n of nodes) {
+    if (n.kind !== "instance" || n.parent != null || !n.visible || n.id === roomGroup || !finiteFrame(n.xform)) continue;
+    if (n.tag === "Test cuts" || n.tag === "Room walls" || n.tag === "Room runs" || n.tag === "Room tops" || !/^Base frame\b/.test(n.label)) continue;
+    const d = n.definition == null ? undefined : byDef.get(n.definition);
+    if (!d || !(d.max[0] > d.min[0] && d.max[1] > d.min[1] && d.max[2] > d.min[2])) continue;
+    out.push({ id: n.id, name: n.name ?? n.label, min: d.min, max: d.max, world: n.xform });
+  }
+  return out;
 }
 
 /** A cabinet as the generator's row functions see it. */

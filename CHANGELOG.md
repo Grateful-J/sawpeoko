@@ -6,6 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Fixed (Room kinds and runs, 2026-12-11)
 
+- **The review file's fit check knows the ladder.** The review said every cabinet on a base frame was "3 1/2 in above the floor": its check was given no base frames and no project heights, where the panel gives both. Now a cabinet on a base frame stands on the floor it should, and the heights are read as the panel reads them.
+
 - **A 12 in deep base is a base.** The room read a cabinet's kind from its depth alone, so the owner's 12 in bar bases ("Base 61", "Base 65") were uppers, and Place refused them on the invisible wall's far side. A cabinet the Cabinet generator made now takes its kind from its own parts (its nailers and height), as the generator does, and the review file says the same.
 
 ### Changed (Room layout: a fill leaves room to scribe at a wall, 2026-12-07)
