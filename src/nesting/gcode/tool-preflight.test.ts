@@ -13,7 +13,8 @@ import { cncToolProblems } from "../tool-preflight";
 const mm = 0.001;
 function setup() {
   const n = smallNesting();
-  n.pieces = [n.pieces[0]];
+  // The router cuts sheets only (a board is crosscut by hand): the fixture's piece is made a sheet.
+  n.pieces = [{ ...n.pieces[0], kind: "sheet" }];
   n.pieces[0].placements = [n.pieces[0].placements[0]];
   const f: BlankFeatures = {
     profile: null, cutouts: [], skipped: false,
@@ -46,7 +47,7 @@ describe("export checks the assigned shop tools", () => {
     const { n, m, shop } = setup();
     shop.profileTool = null;
     const p = cncToolProblems(n, m, shop, "half_mm").find((x) => x.name === "PROFILE_THRU")!;
-    expect(p.tag).toBe("Board 1 of 1");
+    expect(p.tag).toBe("Sheet 1 of 1");
     expect(p.text).toBe("no bit chosen: choose a bit in CNC setup. Try My 1/8 inch end mill.");
     expect(p.bit).toEqual({ kind: "profile", id: "fit", name: "My 1/8 inch end mill" });
   });

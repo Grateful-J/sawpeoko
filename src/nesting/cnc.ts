@@ -92,10 +92,17 @@ export function openPockets(n: Nesting, features: ReadonlyMap<string, BlankFeatu
   return { drawn, past, left };
 }
 
-/** The CNC router's share of a nesting: every sheet and board but those the track saw cuts
- * (`StockPiece.saw`). The same nesting when nothing goes to the saw. */
+/** The CNC router's share of a nesting: the sheets, but not those the track saw cuts
+ * (`StockPiece.saw`) and not the boards (`kind` "board": lumber is crosscut on a miter saw and
+ * ripped by hand, never routed). The same nesting when nothing is left out. */
 export function routerShare(n: Nesting): Nesting {
-  return n.pieces.some((p) => p.saw) ? { ...n, pieces: n.pieces.filter((p) => !p.saw) } : n;
+  const routed = (p: StockPiece) => !p.saw && p.kind !== "board";
+  return n.pieces.some((p) => !routed(p)) ? { ...n, pieces: n.pieces.filter(routed) } : n;
+}
+
+/** The boards of a nesting (lumber): cut on a miter saw and by hand, with no CNC file. */
+export function boardShare(n: Nesting): Nesting {
+  return { ...n, pieces: n.pieces.filter((p) => p.kind === "board") };
 }
 
 /** The track saw's share: the sheets too large parts went to (none without an overflow). */

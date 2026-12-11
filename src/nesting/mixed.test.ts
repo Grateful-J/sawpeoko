@@ -3,7 +3,7 @@
 // are named, and the one-step switch that turns the saw on and off.
 import { describe, expect, it } from "vitest";
 import type { Nesting, StockLibrary } from "../kernel/types";
-import { cncNotes, handWork, handWorkLegend, handWorkText, HAND_WORK_TYPE, loopRectangles, notchRectangles, routerShare, sawShare, spacingProblem } from "./cnc";
+import { boardShare, cncNotes, handWork, handWorkLegend, handWorkText, HAND_WORK_TYPE, loopRectangles, notchRectangles, routerShare, sawShare, spacingProblem } from "./cnc";
 import { smallNesting } from "./fixture";
 import { nestNote, nestSummary, pieceTitle } from "./format";
 import type { BlankFeatures } from "./machine";
@@ -32,11 +32,14 @@ const rect = (u0: number, v0: number, u1: number, v1: number): [number, number][
 ];
 
 describe("the router's share and the saw's", () => {
-  it("splits the sheets by who cuts them, and is the same nesting with no saw", () => {
+  it("splits the sheets by who cuts them: a board goes to no router, and a sheet with no saw is the same nesting", () => {
     const n = mixed();
-    expect(routerShare(n).pieces.map((p) => p.index)).toEqual([1]);
+    // The board (1) is crosscut by hand on a miter saw; the sheet (2) is the track saw's.
+    expect(routerShare(n).pieces.map((p) => p.index)).toEqual([]);
     expect(sawShare(n).pieces.map((p) => p.index)).toEqual([2]);
+    expect(boardShare(n).pieces.map((p) => p.index)).toEqual([1]);
     const plain = smallNesting();
+    plain.pieces = plain.pieces.filter((p) => p.kind === "sheet");
     expect(routerShare(plain)).toBe(plain);
     expect(sawShare(plain).pieces).toEqual([]);
   });
