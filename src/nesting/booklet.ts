@@ -440,7 +440,7 @@ function shoppingPages(doc: PdfDoc, title: string, shop: BookletShopping) {
     y -= 12;
     for (const r of rows) {
       // The name wraps (a part number is never cut off); the numbers sit on its first line.
-      const lines = wrap(`${r.sku ? `${r.sku} · ` : ""}${r.name}${r.material ? ` · ${r.material}` : ""}${r.saw ? " · track saw" : ""}`, 9, 200);
+      const lines = wrap(`${r.sku ? `${r.sku} · ` : ""}${r.name}${r.material ? ` · ${r.material}` : ""}${r.unit === "board" ? " · miter saw" : r.saw ? " · track saw" : ""}`, 9, 200);
       need(12 * lines.length + 2);
       lines.slice(1).forEach((l, k) => p.text(left, y - 11 * (k + 1), l, 9));
       p.text(left, y, lines[0] ?? "", 9);

@@ -187,7 +187,7 @@ export function pieceNumber(p: StockPiece): string {
 
 /** "Sheet 1 of 2 · 4 x 8 sheet, 3/4 · Oak". */
 export function pieceTitle(p: StockPiece): string {
-  return `${pieceNumber(p)} · ${p.stock}${p.material ? ` · ${p.material}` : ""}${p.saw ? " · track saw" : ""}`;
+  return `${pieceNumber(p)} · ${p.stock}${p.material ? ` · ${p.material}` : ""}${p.kind === "board" ? " · miter saw" : p.saw ? " · track saw" : ""}`;
 }
 
 /** "62.4% used · 12.71 sq ft waste". */

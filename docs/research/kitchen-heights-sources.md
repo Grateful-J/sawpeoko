@@ -24,4 +24,5 @@ Caesarstone, https://us.caesarstoneus.com/about-us/information-inspiration/disco
 | Finished counter 36 in | Unsourced |
 | Quartz 30 mm / 1 3/16 in | Unsourced (no thickness quote found) |
 | Ladder base 2x4 on edge, 3 1/2 in | Unsourced (no PS 20 quote; 3 1/2 in is the usual dressed 2x4 size but not verified here) |
+| 2x4 x 96 stick the ladder is cut from (1 1/2 x 3 1/2 x 96 in; 38 x 89 x 2400 mm) | Starting value: the usual dry dressed 2x4, no standard was read (the PS 20 pages could not be fetched). Measure yours and edit the stock. |
 | Upper bottoms 54 in (18 in above 36 in counter) | Unsourced |
