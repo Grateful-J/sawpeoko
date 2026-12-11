@@ -8,6 +8,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **The Kitchen tab has a jump bar.** Chips at its top (Room, Cabinet, Rows, Plugins) bring that panel up, opened, in one click, and the chip of the panel you are reading is lit. The tab was one long scroll of about 4,000 px: the Cabinet panel sat under the Room panel, and the plugin list under both. The bar stays at the top while the panels scroll. Nothing else in the panels moved.
   How: `src/components/PluginsPane.tsx` (`useJumps`, `jumpLabel`), styles in `src/styles/app.css` (`.jumps`). Tests: `src/components/PluginsPane.test.tsx`.
+- **The plugin list is short.** Each plugin is its name, its state and its buttons; what it does and the permissions it has are folded under **About** (the Enable dialog still shows both before it starts). **Developer: console** is now **Console**. A row was about 230 px of text each.
+  How: `src/components/PluginsPane.tsx` (`Row`). Tests: `src/components/PluginsPane.test.tsx`.
 
 ### Changed (Room kinds and runs: one button for loose cabinets, 2026-12-11)
 

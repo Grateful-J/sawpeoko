@@ -671,6 +671,7 @@ dialog.name-dialog::backdrop{background:#0003}
 .plugin-state.s-starting{color:var(--accent);border-color:var(--accent)}
 .plugin-state.s-unresponsive,.plugin-state.s-crashed,.plugin-state.s-failed,.plugin-state.s-invalid,.plugin-state.s-stopped{color:var(--warn-ink);border-color:var(--warn)}
 .plugin-meta{color:var(--muted);font-size:11px;margin-top:2px}
+.plugin-about>summary{cursor:pointer;margin-top:3px;font-size:11px;color:var(--muted);width:max-content}
 .plugin-desc{margin:5px 0 0;line-height:1.4;color:var(--fg)}
 .plugin-chips{list-style:none;display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;padding:0}
 .plugin-chips li{font:11px var(--mono);padding:1px 5px;border-radius:4px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}

@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PanelState, PluginManager } from "../plugins/manager";
+import type { PanelState, PluginEntry, PluginManager } from "../plugins/manager";
 import { MANAGE, PluginsPane, type PluginsPaneProps } from "./PluginsPane";
 
 afterEach(cleanup);
 
-function pane(panels: Pick<PanelState, "key" | "pluginName" | "title">[]) {
+function pane(panels: Pick<PanelState, "key" | "pluginName" | "title">[], entries: PluginEntry[] = []) {
   const manager = {
-    list: () => [],
+    list: () => entries,
     panels: new Map(panels.map((p) => [p.key, { ...p, plugin: "x", id: p.key, fields: [] } as PanelState])),
     samplesPending: () => false,
     panelEvent: vi.fn(),
@@ -61,5 +61,29 @@ describe("the Kitchen tab's jump bar", () => {
     pane([]);
     expect(screen.queryByRole("navigation", { name: "Go to" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Plugins" })).toBeTruthy();
+  });
+});
+
+describe("a plugin's row", () => {
+  it("folds what it does and its permissions under About; its buttons stay out", () => {
+    const entry = {
+      id: "org.example.a",
+      name: "Example",
+      version: "1.0.0",
+      source: "bundled",
+      status: "disabled",
+      enabled: false,
+      errors: [],
+      logs: [],
+      pkg: { manifest: { author: "Sawhorse", license: "MIT", description: "Does a thing at length.", permissions: ["model.read", "ui"], net: [] } },
+    } as unknown as PluginEntry;
+    const { container } = pane([], [entry]);
+    const about = container.querySelector<HTMLDetailsElement>(".plugin-row details.plugin-about")!;
+    expect(about.open).toBe(false);
+    expect(about.textContent).toContain("Does a thing at length.");
+    expect([...about.querySelectorAll(".plugin-chips li")].map((li) => li.textContent)).toEqual(["model.read", "ui"]);
+    const enable = container.querySelector('.plugin-row [data-do="enable"]')!;
+    expect(about.contains(enable)).toBe(false);
+    expect(container.querySelector('.plugin-row [data-do="console"]')!.textContent).toBe("Console");
   });
 });

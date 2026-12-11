@@ -64,19 +64,23 @@ function Row({ e, props }: { e: PluginEntry; props: PluginsPaneProps }) {
         {SOURCE_WORDS[e.source]}
         {m ? ` · ${m.author} · ${m.license}` : ""}
       </div>
-      {m?.description ? <p className="plugin-desc">{m.description}</p> : null}
       {m ? (
-        <ul className="plugin-chips" aria-label="Permissions">
-          {m.permissions.length ? (
-            m.permissions.map((p) => (
-              <li key={p} title={`${PERMISSION_TEXT[p as Permission].title}: ${PERMISSION_TEXT[p as Permission].detail}${p === "net" ? ` (${m.net.join(", ")})` : p === "plugins" ? ` (${pluginsItems(m).join("; ")})` : ""}`}>
-                {p}
-              </li>
-            ))
-          ) : (
-            <li>no permissions</li>
-          )}
-        </ul>
+        // What it does and may do, folded: the Enable dialog shows both in full before it starts.
+        <details className="plugin-about">
+          <summary>About</summary>
+          {m.description ? <p className="plugin-desc">{m.description}</p> : null}
+          <ul className="plugin-chips" aria-label="Permissions">
+            {m.permissions.length ? (
+              m.permissions.map((p) => (
+                <li key={p} title={`${PERMISSION_TEXT[p as Permission].title}: ${PERMISSION_TEXT[p as Permission].detail}${p === "net" ? ` (${m.net.join(", ")})` : p === "plugins" ? ` (${pluginsItems(m).join("; ")})` : ""}`}>
+                  {p}
+                </li>
+              ))
+            ) : (
+              <li>no permissions</li>
+            )}
+          </ul>
+        </details>
       ) : null}
       {e.errors.length ? (
         <ul className="plugin-errors">
@@ -122,7 +126,7 @@ function Row({ e, props }: { e: PluginEntry; props: PluginsPaneProps }) {
           </button>
         ) : null}
         <button type="button" className="btn" data-do="console" aria-expanded={consoleOpen} onClick={() => setConsoleOpen((o) => !o)}>
-          Developer: console{e.logs.length ? ` (${e.logs.length})` : ""}
+          Console{e.logs.length ? ` (${e.logs.length})` : ""}
         </button>
       </div>
       {consoleOpen ? (
