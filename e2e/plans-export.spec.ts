@@ -13,15 +13,18 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** The text a PDF's pages show, one string per page, from its `(…) Tj` operators (octal escapes are WinAnsi bytes). */
-function pdfPages(bytes: Uint8Array): string[] {
+/** Each page's text strings in drawing order: one per `(…) Tj` operator, so a table cell is one string (octal escapes are WinAnsi bytes). */
+function pdfCells(bytes: Uint8Array): string[][] {
   const src = Buffer.from(bytes).toString("latin1");
   const un = (s: string) => s.replace(/\\(\d{3}|.)/g, (_, e: string) => (/^\d{3}$/.test(e) ? String.fromCharCode(parseInt(e, 8)) : e));
   return [...src.matchAll(/<<[^>]*>>\s*stream\n([\s\S]*?)\nendstream/g)]
     .map((m) => m[1])
     .filter((c) => c.includes(" Tj"))
-    .map((c) => [...c.matchAll(/\(((?:[^()\\]|\\.)*)\) Tj/g)].map((t) => un(t[1])).join(" "));
+    .map((c) => [...c.matchAll(/\(((?:[^()\\]|\\.)*)\) Tj/g)].map((t) => un(t[1])));
 }
+
+/** The text a PDF's pages show, one string per page, the cells joined by spaces. */
+const pdfPages = (bytes: Uint8Array): string[] => pdfCells(bytes).map((cells) => cells.join(" "));
 
 async function exportPlans(page: Page) {
   const [d] = await Promise.all([
@@ -50,6 +53,11 @@ test("build plans: one .zip with the install plan and the assembly sheets, both 
   await generate(page, "Base 2");
   await placeAt(page, 18, 12);
   await expect.poll(async () => await topNames(page)).toEqual(["A1 · Base 1", "A2 · Base 2"]);
+  // The nest has run (Cut list > Nesting ›), so each piece has its label and sheet for the checklist.
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await page.getByRole("button", { name: "Nesting ›" }).click();
+  await expect(page.getByTestId("nesting")).toBeVisible();
+  await expect.poll(async () => (await nestedCount(page))).toBeGreaterThan(0);
 
   const out = await exportPlans(page);
   const folder = `Untitled ${today()}`;
@@ -80,4 +88,25 @@ test("build plans: one .zip with the install plan and the assembly sheets, both 
   // The install plan says what is left over on the run, as the room check does.
   expect(itext).toContain("12 left over");
   await expect(page.getByText(`Saved in ${folder}.zip`, { exact: false }).first()).toBeVisible();
+
+  // The parts checklist: "Left side" of Base 1 has a real nest label, the same tag the assembly sheet's Labels column shows.
+  const cells = pdfCells(checklist).flat();
+  // A row's cells read: label, part, sheet, size, assembly letter; "Left side" is the part.
+  const at = cells.indexOf("Left side");
+  expect(at).toBeGreaterThan(0);
+  const tag = cells[at - 1];
+  // The kernel's tags: a row's number, with a letter when the row has more than one piece ("12a", "12a2" for a strip).
+  expect(tag, "the checklist's label for Left side").toMatch(/^\d+[a-z]?\d?$/);
+  expect(cells[at + 1], "its sheet").toMatch(/^[SB]\d+$/);
+  // The assembly sheet for Base 1 (its first page) shows the same tag in its Labels column.
+  const sheet1 = pdfCells(assembly)[0];
+  expect(sheet1, "Base 1's sheet has the tag in its Labels column").toContain(tag);
 });
+
+/** How many pieces the nest placed (0 when the nest has not run). */
+async function nestedCount(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const n = (await (window as unknown as { __sawhorse: { nest(): Promise<{ totals: { placed: number } }> } }).__sawhorse.nest()) as { totals: { placed: number } };
+    return n.totals.placed;
+  });
+}
