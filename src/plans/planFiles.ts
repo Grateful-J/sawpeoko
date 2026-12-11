@@ -1,10 +1,12 @@
 // The plans, made from the same input as the review file: Plans/Install plan.pdf (one page per
-// wall, an elevation to scale with its dimensions and table) and Plans/Assembly sheets.pdf (one
+// wall, an elevation to scale with its dimensions and table), Plans/Assembly sheets.pdf (one
 // page per cabinet: its front view, parts, hardware, the planner's own rows to do by hand, and the
-// square check). Pure and read only: nothing here changes a cabinet or touches the model.
+// square check) and Plans/Parts checklist.pdf (every piece to tick off, in the order to assemble).
+// Pure and read only: nothing here changes a cabinet or touches the model.
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
 import { assemblyPages } from "./assemblyPages";
+import { checklistPages } from "./checklist";
 import { factsOf } from "./facts";
 import { installPages } from "./installPages";
 import { footers, framed, TOP } from "./pageframe";
@@ -15,10 +17,12 @@ import { installPlan } from "./walls";
 
 export const INSTALL_NAME = "Install plan.pdf";
 export const ASSEMBLY_NAME = "Assembly sheets.pdf";
+export const CHECKLIST_NAME = "Parts checklist.pdf";
 
 export interface PlanPages {
   install: Page[];
   assembly: Page[];
+  checklist: Page[];
 }
 
 /** The pages of both documents, before they are written (the numbers can be read from these). */
@@ -36,16 +40,19 @@ export function planPages(input: ReviewInput): PlanPages {
     p.shapes.push(text(MARGIN, TOP + 14, "There are no cabinets of the Cabinet generator in this document, so there is no sheet to make.", { size: 10 }));
     assemblies.push(p);
   }
+  const checklist = checklistPages(input, f, plan);
   footers(install, L);
   footers(assemblies, L);
-  return { install, assembly: assemblies };
+  footers(checklist, L);
+  return { install, assembly: assemblies, checklist };
 }
 
-/** The two PDFs, named and kinded for `saveJob` (src/io/jobFolder.ts): they go in "Plans". */
+/** The three PDFs, named and kinded for `saveJob` (src/io/jobFolder.ts): they go in "Plans". */
 export function planFiles(input: ReviewInput): { kind: "plan"; name: string; bytes: Uint8Array }[] {
   const p = planPages(input);
   return [
     { kind: "plan", name: INSTALL_NAME, bytes: pagesToPdf(`${input.title} install plan`, p.install) },
     { kind: "plan", name: ASSEMBLY_NAME, bytes: pagesToPdf(`${input.title} assembly sheets`, p.assembly) },
+    { kind: "plan", name: CHECKLIST_NAME, bytes: pagesToPdf(`${input.title} parts checklist`, p.checklist) },
   ];
 }

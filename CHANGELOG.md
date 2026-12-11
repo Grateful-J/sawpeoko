@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Parts checklist, 2026-12-11)
+
+- **`Plans/Parts checklist.pdf`**, a third plan beside the install plan and the assembly sheets. One row per piece, with a tick box to mark it off as it comes off the machine or the saw. Base frames first, then each cabinet in install order (wall by wall, left to right, with its distance from the wall's left end), then the cabinets on no run, then any part that belongs to neither. Each row gives the nest label, the part, its sheet (S or B, as numbered in the nesting), its size and its assembly letter. Without a nesting the labels and sheets read "-" and page 1 says to nest first. A long section continues on the next page with its header repeated.
+  How: `src/plans/checklist.ts` (`checklistPages`), from the same input as the other two plans; `planFiles` returns it as `CHECKLIST_NAME`. The review input takes the model's objects so a placed solid finds its cabinet (`src/review/packet.ts`, not in the packet file). Tests: `src/plans/checklist.test.ts`; file list in `src/plans/planFiles.test.ts` and `e2e/plans-export.spec.ts`.
+
 ### Changed (Room layout: a fill leaves room to scribe at a wall, 2026-12-07)
 
 - **A fill against a wall keeps 1/2 in there.** **Fill with** split a run's whole length, wall to wall: a 96 1/2 in run made three cabinets 32.1667 in wide with nothing to scribe, and a wall 3/8 in out of plumb (NAHB, as quoted by WoodWorks) stops the last one going in. Now each end that meets a wall or a half wall keeps 1/2 in (12 mm metric, the Cabinet generator's scribe allowance: a starting value), and the note says so: "Run A is empty · 96 1/2 in (1/2 in kept at each wall)".

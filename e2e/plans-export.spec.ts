@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { drawRoom, drawRunA, empty, fld, generate, panel, pick, placeAt, start, topNames, type } from "./kitchen";
 
 // File > Export > Build plans (PDF)…: one .zip (a save is a download here) holding the job folder's
-// Plans/Install plan.pdf and Plans/Assembly sheets.pdf, for a room with a base run and two cabinets on
+// Plans/Install plan.pdf, Plans/Assembly sheets.pdf and Plans/Parts checklist.pdf, for a room with a base run and two cabinets on
 // it (the kitchen review-export.spec.ts builds). The PDFs are written uncompressed (src/cutlist/pdf.ts),
 // so their text is read straight from the content streams.
 
@@ -54,7 +54,9 @@ test("build plans: one .zip with the install plan and the assembly sheets, both 
   const out = await exportPlans(page);
   const folder = `Untitled ${today()}`;
   expect(out.zip).toBe(`${folder}.zip`);
-  expect(Object.keys(out.files)).toEqual([`${folder}/Plans/Install plan.pdf`, `${folder}/Plans/Assembly sheets.pdf`]);
+  expect(Object.keys(out.files)).toEqual([`${folder}/Plans/Install plan.pdf`, `${folder}/Plans/Assembly sheets.pdf`, `${folder}/Plans/Parts checklist.pdf`]);
+  const checklist = out.files[`${folder}/Plans/Parts checklist.pdf`];
+  expect(Buffer.from(checklist.subarray(0, 4)).toString()).toBe("%PDF");
   const install = out.files[`${folder}/Plans/Install plan.pdf`];
   const assembly = out.files[`${folder}/Plans/Assembly sheets.pdf`];
   expect(Buffer.from(install.subarray(0, 4)).toString()).toBe("%PDF");
