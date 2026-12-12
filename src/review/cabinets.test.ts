@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize } from "../../plugins/cabinet-generator/cabinet.js";
 import { SINK } from "../../plugins/cabinet-generator/sinkbase.js";
+import { BOWL } from "../../plugins/cabinet-generator/undermount.js";
 import { frontProud } from "../../plugins/cabinet-generator/trim.js";
 import { pack } from "../../plugins/cabinet-generator/keep.js";
 import { IDENTITY } from "../../plugins/cabinet-generator/row.js";
@@ -166,7 +167,9 @@ describe("a farmhouse sink drawn in its cabinet", () => {
     }
   });
 
-  it("has the name the room plugin leaves out", () => {
-    expect(readFileSync("plugins/room-layout/main.js", "utf8")).toContain(`x.name !== "${SINK.name}"`);
+  it("has the names the room plugin leaves out", () => {
+    const leaves = /every\.filter\(\(x\) => !\/(.+?)\/\.test\(x\.name/.exec(readFileSync("plugins/room-layout/main.js", "utf8"));
+    for (const n of [SINK.name, BOWL, `${BOWL} drain`]) expect(n).toMatch(new RegExp(leaves![1]));
+    for (const n of ["Left sink rail", "Left side", "Sink base"]) expect(n).not.toMatch(new RegExp(leaves![1]));
   });
 });

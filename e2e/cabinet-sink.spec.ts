@@ -25,3 +25,30 @@ test("a farmhouse sink base: the apron's place is open over the doors, and rails
   }
   if (process.env.SKETCH_SHOTS) await page.screenshot({ path: `${process.env.SKETCH_SHOTS}/sink.png` });
 });
+
+test("an undermount sink: a base too narrow for it offers the width, and it hangs between narrower stretchers", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page);
+  const field = (id: string) => page.locator(`[data-panel="${panel}"] [data-field="${id}"]`);
+  const press = (id: string) => page.locator(`[data-panel="${panel}"] [data-action="${id}"]`);
+  await field("preset").selectOption("sink");
+  await openSection(page, "secLayout");
+  await field("bowl").selectOption("kwu110-36");
+  // The sink's sheet asks for 39 in and the base is 36: refused, with the one button that mends it.
+  await expect(press("generate")).toBeDisabled();
+  await expect(press("bowlFit")).toContainText("39 in wide");
+  await press("bowlFit").click();
+  await expect(press("bowlFit")).toHaveCount(0);
+  await expect(press("generate")).toBeEnabled();
+  await press("generate").click();
+  await expect.poll(async () => (await solids(page)).length, { timeout: 30_000 }).toBeGreaterThan(8);
+  const all = await solids(page);
+  const high = Math.max(...all.map((x) => x.max[2]));
+  const wide = Math.max(...all.map((x) => x.max[0])) - Math.min(...all.map((x) => x.min[0]));
+  expect(high).toBeCloseTo(34.5, 3);
+  expect(wide).toBeCloseTo(39, 3);
+  // The bowl is a solid of its own, 34 x 16 in inside.
+  expect(all.filter((x) => Math.abs(x.max[0] - x.min[0] - 34.25) < 1e-3 && Math.abs(x.max[1] - x.min[1] - 16.25) < 1e-3)).toHaveLength(1);
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await expect(page.locator("tr", { hasText: "Undermount sink" }).first()).toBeVisible();
+});

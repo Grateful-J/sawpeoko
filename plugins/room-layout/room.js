@@ -36,7 +36,7 @@
  * wall behind it. `u` is along it left to right as you face it from the room (the way a
  * cabinet's width runs). @typedef {{ i: WallKey, a: V2, b: V2, dir: V2, n: V2, u: V2, len: number, t: number }} Seg */
 /** A cabinet as the room sees it: its box in its own axes, where it stands, its name.
- * @typedef {{ id: number, sideDepth?: number, name: string, min: V3, max: V3, world: Frame, sink?: { min: V3, max: V3 }, kind?: RunKind }} Cab `sink`: a farmhouse sink drawn in it, in the model. `kind`: the kind of run it goes on, said and not read from its box (an appliance carried by Place) */
+ * @typedef {{ id: number, sideDepth?: number, name: string, min: V3, max: V3, world: Frame, sink?: { min: V3, max: V3 }, sinkUnder?: boolean, kind?: RunKind }} Cab `sink`: a farmhouse sink drawn in it, in the model. `kind`: the kind of run it goes on, said and not read from its box (an appliance carried by Place) */
 
 import { readAppliances } from "./appliancekinds.js";
 
@@ -1523,13 +1523,38 @@ function sinkGaps(g, cabs, s0, s1, front) {
   if (Math.abs(g.dir[0] * g.dir[1]) > 1e-9) return [];
   return cabs
     .flatMap((c) => {
-      if (!c.sink) return [];
+      if (!c.sink || c.sinkUnder) return [];
       const [p, q] = [c.sink.min, c.sink.max].map((v) => project(g, [v[0], v[1]]));
       return [{ a: Math.min(p.s, q.s) + SINK_END, b: Math.max(p.s, q.s) - SINK_END, back: Math.min(p.d, q.d) + SINK_BACK }];
     })
     .filter((x) => x.a > s0 + TOL && x.b < s1 - TOL && x.b > x.a && x.back > TOL && x.back < front - TOL)
     .sort((m, n) => m.a - n.a);
 }
+
+/** The walls of an undermount sink as drawn: the countertop's hole is inside them (the cabinet generator's undermount.js WALL). */
+const SINK_WALL = 0.125 * IN;
+
+/** The holes in a top over its undermount sinks: each over the bowl, when the top covers it whole (from `s0` to `s1`, `d0` to `d1`
+ * out from the face). As with a farmhouse sink, none on a wall that is not square to the model. For the eye: the stone is cut from
+ * the sink's own template. @param {Seg} g @param {Cab[]} cabs @param {number} s0 @param {number} s1 @param {number} d0 @param {number} d1 */
+function sinkHoles(g, cabs, s0, s1, d0, d1) {
+  if (Math.abs(g.dir[0] * g.dir[1]) > 1e-9) return [];
+  return cabs.flatMap((c) => {
+    if (!c.sink || !c.sinkUnder) return [];
+    const [p, q] = [c.sink.min, c.sink.max].map((v) => project(g, [v[0], v[1]]));
+    const [a, b] = [Math.min(p.s, q.s) + SINK_WALL, Math.max(p.s, q.s) - SINK_WALL];
+    const [near, far] = [Math.min(p.d, q.d) + SINK_WALL, Math.max(p.d, q.d) - SINK_WALL];
+    if (!(a > s0 + TOL && b < s1 - TOL && near > d0 + TOL && far < d1 - TOL && b > a && far > near)) return [];
+    return [{ a, b, near, far, poly: /** @type {V2[]} */ ([at(g, a, near), at(g, b, near), at(g, b, far), at(g, a, far)]) }];
+  });
+}
+
+/** What a top with holes is built as: the holes, and a name that says where each is and its size, so a sink that moves or is
+ * changed is noticed. Nothing for a top without one. @param {string} name @param {ReturnType<typeof sinkHoles>} holes */
+const pierced = (name, holes) => {
+  const n = (/** @type {number} */ m) => Math.round((m / IN) * 8) / 8;
+  return holes.length ? { holes: holes.map((h) => h.poly), solid: `${name} · ${holes.map((h) => `${n(h.b - h.a)} x ${n(h.far - h.near)} in sink at ${n((h.a + h.b) / 2)}, ${n(h.near)} in`).join(" · ")}` } : {};
+};
 
 /** The corners those gaps add to a front edge, walked the way `s` runs. @param {Seg} g @param {{ a: number, b: number, back: number }[]} gaps @param {number} front */
 const gapCorners = (g, gaps, front) => gaps.flatMap((x) => [at(g, x.a, front), at(g, x.a, x.back), at(g, x.b, x.back), at(g, x.b, front)]);
@@ -1637,7 +1662,8 @@ export function tops(room, cabs = []) {
       const name = k ? `Top ${r.id} (${k + 1})` : `Top ${r.id}`;
       const poly = [at(g, s0), at(g, s1), at(g, s1, front), at(g, s0, front)];
       const gaps = sinkGaps(g, (byRun?.get(r.id) ?? []).map((m) => m.cab), s0, s1, front);
-      out.push({ name, poly, z0: x.z, z1: x.z + th, ...opened(name, [...poly.slice(0, 3), ...gapCorners(g, gaps, front).reverse(), poly[3]], gaps) });
+      const cut = opened(name, [...poly.slice(0, 3), ...gapCorners(g, gaps, front).reverse(), poly[3]], gaps);
+      out.push({ name, poly, z0: x.z, z1: x.z + th, ...cut, ...pierced(cut.solid ?? name, sinkHoles(g, (byRun?.get(r.id) ?? []).map((m) => m.cab), s0, s1, 0, front)) });
     });
   }
   const wallTops = out.slice();
@@ -1692,7 +1718,10 @@ export function tops(room, cabs = []) {
         }
       }
       const shape = [poly[0], ...gapCorners(fa, ga, da), poly[1], poly[2], ...gapCorners(fb, gb, db).reverse(), poly[3]];
-      out.push({ name, poly, z0: z, z1: z + th, ...opened(name, shape, [...ga, ...gb]) });
+      const cut = opened(name, shape, [...ga, ...gb]);
+      // Seen from face a, the slab runs from the far side's edge to a's own.
+      const holes = sinkHoles(fa, on.flatMap((r) => (byRun?.get(r.id) ?? []).map((m) => m.cab)), p0, p1, Math.min(...poly.map((p) => project(fa, p).d)), da);
+      out.push({ name, poly, z0: z, z1: z + th, ...cut, ...pierced(cut.solid ?? name, holes) });
       // A separate raised slab over the seating row. A riser and supports require a design.
       const bar = h.bar;
       if (bar?.raised && bar.raised >= z + 2 * th && reaches.some(({ r }) => r.wall === `h${h.id}${bar.side}`)) {

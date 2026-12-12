@@ -3,7 +3,7 @@
 // it (from above it and its clearance up to the project's upper top), and what the check says about them. Pure: main.js
 // reads the model and makes the change as one undo step. The kinds and their starting sizes are appliancekinds.js.
 import { applianceBox, appliancesNamed, downTo, footprint, freeAt, IDENTITY, membership, nextRunId, obstacles, overlaps, packPlan, readHeights, runEnds, spaceAt, spansLeft, TOL, wallCount, withRun } from "./room.js";
-import { aKind, FRIDGE_LABEL, FRIDGE_STYLES, KIND_KEYS, KINDS, OPENS } from "./appliancekinds.js";
+import { aKind, FINISHED, FINISHES, FINISH_LABEL, FRIDGE_LABEL, FRIDGE_STYLES, KIND_KEYS, KINDS, OPENS } from "./appliancekinds.js";
 import { hoodProblem } from "./hood.js";
 import { lookDiff, lookError, lookFor } from "./fridge.js";
 
@@ -388,6 +388,7 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   out.push({ type: "select", id: "appCounter", label: "Countertop", value: a.counter, options: [{ value: "stop", label: "stops at it" }, { value: "over", label: "continues over it" }] });
   out.push({ type: "select", id: "appOpens", label: "Door swings", value: a.opens, options: OPENS.map((v) => ({ value: v, label: v === "front" ? "into the room" : `to the ${v}` })) });
   if (a.kind === "refrigerator") out.push(...fridgeFields(a));
+  if (FINISHED.includes(a.kind)) out.push({ type: "select", id: "appFinish", label: "Color", value: a.finish ?? "white", options: FINISHES.map((v) => ({ value: v, label: FINISH_LABEL[v] })) });
   if (a.hood) {
     out.push({ type: "button", id: "appRemove", label: "Remove range and hood" });
     return out;
@@ -422,6 +423,7 @@ export function applianceChange(room, cabs, id, v, num) {
   else if (id === "appOverDepth" && num != null) st.overDepth = num;
   else if (id === "appCounter" && (v === "over" || v === "stop")) return applianceEdit(room, cabs, { counter: v }, "Countertop");
   else if (id === "appOpens" && typeof v === "string" && (/** @type {string[]} */ (OPENS)).includes(v)) return applianceEdit(room, cabs, { opens: /** @type {Appliance["opens"]} */ (v) }, "Door");
+  else if (id === "appFinish" && typeof v === "string" && (/** @type {string[]} */ (FINISHES)).includes(v)) return applianceEdit(room, cabs, { finish: /** @type {Appliance["finish"]} */ (v) }, "Color");
   else if (id === "appStyle" && typeof v === "string" && (/** @type {string[]} */ (FRIDGE_STYLES)).includes(v)) {
     // A refrigerator's door split (the other kinds have none).
     const a = room.appliances?.find((x) => x.id === st.edit);

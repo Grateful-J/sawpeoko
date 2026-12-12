@@ -3,6 +3,7 @@
 // everything the last cabinet had, so its end pieces, appliance opening, blind corner and sink
 // came along without a word. Now it starts from the project, with the few things a run of
 // cabinets shares carried over. Pure: settings in, settings out.
+import { bowlDefaults } from "./undermount.js";
 import { trimDefaults } from "./trimsizes.js";
 import { pullPatch } from "./pulls.js";
 import { facingPatch, heightKind, projectHeight, shopPatch, withoutKick } from "./project.js";
@@ -32,7 +33,7 @@ export function nextDraft(typed, project, metric) {
   const reset = {};
   for (const k of RESET) reset[k] = start[k];
   /** @type {Sizes} */
-  let s = { ...typed, ...reset };
+  let s = { ...typed, ...reset, ...bowlDefaults() };
   if (!project) return s;
   // The project's main sheet: its thickness for the carcass and the faces, and its name on the materials.
   const sheet = project.stocks[0];
