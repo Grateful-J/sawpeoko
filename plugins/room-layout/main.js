@@ -36,6 +36,7 @@ import { isOpeningKind, isPaintKind, PAINT_KINDS, paintRoom } from "./paint.js";
 /** @typedef {import("./paint.js").PaintKind} PaintKind */
 import { closeGap, lengthChange, sketchFindings } from "./closure.js";
 import { facesOf, lengthOf, pickFrom, pickOf, pickStatus, wallUnder } from "./pick.js";
+import { measureWindow, underWindow, windowOnWall } from "./window.js";
 import { runsAlong } from "./runalong.js";
 import { planPicture } from "./plan.js";
 import { drawPlan } from "./planimage.js";
@@ -722,6 +723,75 @@ const fill = createFill({ ask: (id, request, data) => plugin.ask(id, request, da
 let wallsMode = "full";
 const WALLS_WORD = { full: "Full", low: "Low", hidden: "Hidden" };
 let editOpening = "";
+/** @type {import("./window.js").Measurement | null} */
+let windowDraft = null;
+let fromRight = false;
+let sinkBase = "";
+
+/** @param {import("./window.js").Measurement} m @param {Opening} [o] */
+function windowFields(m, o) {
+  const walls = segs(room.walls);
+  const g = walls.find((x) => x.i === m.wall);
+  /** @param {boolean} right */
+  function corner(right) {
+    const side = right ? "Right" : "Left";
+    if (!g) return side;
+    const forward = g.u[0] * g.dir[0] + g.u[1] * g.dir[1] > 0;
+    const p = right === forward ? g.b : g.a;
+    const next = walls.find((w) => w !== g && [w.a, w.b].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < TOL));
+    return next ? `${side} · wall ${wallName(next.i)}` : side;
+  }
+  const center = m.offset + m.width / 2;
+  /** @type {import("sawhorse").Field[]} */
+  const fields = [];
+  if (!o) fields.push({ type: "select", id: "windowWall", label: "Wall", value: g ? String(m.wall) : "", options: [
+      ...(!g ? [{ value: "", label: "Choose a wall" }] : []),
+      ...walls.map((w) => ({ value: String(w.i), label: faceLabel(w) })),
+    ] });
+  fields.push(
+    { type: "select", id: "windowCorner", label: "Facing wall", value: m.right ? "right" : "left", options: [
+      { value: "left", label: corner(false) }, { value: "right", label: corner(true) },
+    ] },
+    length("windowOffset", "Corner to near edge", m.offset),
+    length("windowWidth", "Width", m.width),
+    length("windowHeight", "Height", m.height),
+    length("windowSill", "Sill above floor", m.sill),
+    help(`Center ${fmtU(center)} from ${m.right ? "right" : "left"} · top ${fmtU(m.sill + m.height)}`,
+      "Face the wall from inside the room. Measure from the chosen corner to the closer edge. Check the center against the plumbing.", "windowCenter"),
+  );
+  if (!o) {
+    const plan = windowOnWall(room, m);
+    fields.push(help("Starting values only. Check the sill and measurements.", undefined, "windowStart"));
+    if ("error" in plan) fields.push({ type: "note", id: "windowError", text: plan.error, tone: "error" });
+    fields.push({ type: "button", id: "addWindow", label: "Place window", primary: true, disabled: "error" in plan },
+      { type: "button", id: "cancelWindow", label: "Cancel" });
+    return fields;
+  }
+
+  const bases = lastCabs.filter((c) => kindOf(c) === "base" && isPlain(c.node.transform));
+  if (!bases.length) {
+    fields.push(help("Make a sink base, then return here to center it.", undefined, "windowBaseHint"));
+    return fields;
+  }
+  const chosen = bases.find((c) => String(c.id) === sinkBase);
+  fields.push({ type: "select", id: "sinkBase", label: "Sink base", value: chosen ? sinkBase : "", options: [
+    { value: "", label: "Choose a base" }, ...bases.map((c) => ({ value: String(c.id), label: c.name })),
+  ] });
+  if (!chosen) return fields;
+  const target = underWindow(room, o, chosen, lastCabs, lastFrames);
+  if ("error" in target) {
+    fields.push({ type: "note", id: "sinkError", text: target.error, tone: "error" });
+    return fields;
+  }
+  const frame = target.spot.frame;
+  const aligned = frame.translation.every((x, i) => Math.abs(x - chosen.world.translation[i]) < 1e-7)
+    && frame.linear.every((row, i) => row.every((x, j) => Math.abs(x - chosen.world.linear[i][j]) < 1e-7));
+  const what = chosen.sink ? "sink" : "base";
+  if (aligned) fields.push(help(`The ${what} is centered under window ${o.id}.`, undefined, "sinkCentered"));
+  else fields.push({ type: "button", id: "centerSink", label: `Center ${what} under window`, primary: true });
+  return fields;
+}
+
 let editHalf = "";
 let editWall = "";
 /** The face "Fill wall 2 with a run" goes on: a room wall's number or a half wall's face ("h1a"), as the select holds it. */
@@ -877,6 +947,7 @@ function body() {
     const walled = wallCount(room.walls) > 0;
     if (room.sketch) out.push({ type: "button", id: "raise", label: "Raise the walls", primary: hasPlan() && !painter });
     else if (hasPlan()) out.push({ type: "button", id: "unraise", label: "Back to the sketch" });
+    if (walled && k === "window" && !editWall) out.push({ type: "button", id: "measureWindow", label: "Measure on an existing wall" });
     if (walled && !room.walls.closed && !room.walls.more) out.push({ type: "button", id: "flip", label: "Room on the other side of the walls" });
     if (hasPlan()) out.push({ type: "button", id: "clearRoom", label: "Remove the room" });
     if (walled) {
@@ -885,6 +956,7 @@ function body() {
       out.push({ type: "select", id: "editWall", label: "Change wall", value: editWall, options: [{ value: "", label: "—" }, ...walls.map((g) => ({ value: `${g.i}`, label: `Wall ${wallName(g.i)} · ${fmtU(g.len)}` }))] });
       const g = walls.find((x) => `${x.i}` === editWall);
       if (g) {
+        out.push({ type: "button", id: "measureWindow", label: `Add window on wall ${wallName(g.i)}` });
         out.push(length("wallLength", "Length", g.len), { type: "button", id: "deleteWall", label: `Remove wall ${wallName(g.i)}` });
         if (room.walls.more && typeof g.i === "number" && !chainAt(room.walls, g.i).chain.closed) out.push({ type: "button", id: "flip", label: `Room on the other side of wall ${wallName(g.i)}` });
       }
@@ -935,7 +1007,9 @@ function body() {
   if (open === "appliances") trimControls(out);
 
   out.push(section("openings", "3 · Doors and windows", room.openings.length ? room.openings.map((o) => `${KIND_LABEL[o.kind]} ${fmtU(o.to - o.from)}`).join(" · ") : "None yet", open === "openings"));
-  if (open === "openings") {
+  if (open === "openings" && windowDraft) out.push(...windowFields(windowDraft));
+  else if (open === "openings") {
+    if (wallCount(room.walls)) out.push({ type: "button", id: "measureWindow", label: "Add window by measurement" });
     const k = settings.openKind;
     out.push({ type: "select", id: "openKind", label: "Kind", value: k, options: [{ value: "door", label: "Door" }, { value: "window", label: "Window" }, { value: "walkway", label: "Walkway" }] });
     if (k === "window") out.push(length("openSill", "Sill above floor", settings.window.sill));
@@ -946,9 +1020,9 @@ function body() {
       out.push({ type: "select", id: "editOpening", label: "Change", value: editOpening, options: [{ value: "", label: "—" }, ...room.openings.map((o) => ({ value: `${o.id}`, label: `${KIND_LABEL[o.kind]} ${o.id}` }))] });
       const o = room.openings.find((x) => `${x.id}` === editOpening);
       if (o) {
-        out.push(length("openFrom", "Starts along the wall", o.from), length("openWidth", "Width", o.to - o.from));
-        if (o.kind === "window") out.push(length("openEditSill", "Sill", o.sill));
-        out.push(length("openEditHead", "Top", o.head), { type: "button", id: "deleteOpening", label: `Remove ${KIND_LABEL[o.kind].toLowerCase()} ${o.id}` });
+        if (o.kind === "window") out.push(...windowFields(measureWindow(room, o, fromRight), o));
+        else out.push(length("openFrom", "Starts along the wall", o.from), length("openWidth", "Width", o.to - o.from), length("openEditHead", "Top", o.head));
+        out.push({ type: "button", id: "deleteOpening", label: `Remove ${KIND_LABEL[o.kind].toLowerCase()} ${o.id}` });
       }
     }
   }
@@ -1206,6 +1280,34 @@ panel = await ui.registerPanel({
       return refresh();
     }
     const num = typeof v === "number" && Number.isFinite(v) ? v : null;
+    if (id === "windowWall" && windowDraft && typeof v === "string" && v !== "") {
+      windowDraft.wall = Number(v);
+      return panel?.setBody(body());
+    }
+    if (id === "windowCorner") {
+      fromRight = v === "right";
+      if (windowDraft) windowDraft.right = fromRight;
+      return panel?.setBody(body());
+    }
+    if (id === "sinkBase" && typeof v === "string") {
+      sinkBase = v;
+      return panel?.setBody(body());
+    }
+    if (["windowOffset", "windowWidth", "windowHeight", "windowSill"].includes(id) && num != null) {
+      const key = id === "windowOffset" ? "offset" : id === "windowWidth" ? "width" : id === "windowHeight" ? "height" : "sill";
+      if (windowDraft) {
+        windowDraft[key] = num;
+        return panel?.setBody(body());
+      }
+      const o = room.openings.find((x) => String(x.id) === editOpening && x.kind === "window");
+      if (!o) return;
+      const plan = windowOnWall(room, { ...measureWindow(room, o, fromRight), [key]: num }, o);
+      if ("error" in plan) {
+        await panel?.setBody(body());
+        return ui.notify(plan.error, { kind: "error" });
+      }
+      return rebuild({ ...room, openings: room.openings.map((x) => x === o ? plan.opening : x) }, `Change window ${o.id}`);
+    }
     if (id === "appEdit") trimDraft = null;
     if ((id === "trimLeft" || id === "trimRight") && num != null && num >= 0) {
       const a = room.appliances?.find((x) => x.id === applianceState.edit);
@@ -1322,8 +1424,10 @@ panel = await ui.registerPanel({
       else settings[settings.openKind].head = num;
       await saveSettings();
     } else if (id === "editRun" && typeof v === "string") editRun = v;
-    else if (id === "editOpening" && typeof v === "string") editOpening = v;
-    else if ((id === "runFrom" || id === "runLength" || id === "runEditDepth") && num != null) {
+    else if (id === "editOpening" && typeof v === "string") {
+      editOpening = v;
+      sinkBase = "";
+    } else if ((id === "runFrom" || id === "runLength" || id === "runEditDepth") && num != null) {
       const r = room.runs.find((x) => x.id === editRun);
       if (!r) return;
       const len = face(room, r.wall).len;
@@ -1334,14 +1438,13 @@ panel = await ui.registerPanel({
       if (!(next.depth > 0)) return ui.notify(`Run ${r.id}'s depth must be more than 0.`, { kind: "error" });
       if (next.from < -TOL || next.to > len + TOL || next.to - next.from <= TOL) return ui.notify(`Run ${r.id} must stay on wall ${wallName(r.wall)} (${fmtU(len)} long).`, { kind: "error" });
       return rebuild({ ...room, runs: room.runs.map((x) => (x.id === r.id ? next : x)) }, `Change run ${r.id}`);
-    } else if ((id === "openFrom" || id === "openWidth" || id === "openEditSill" || id === "openEditHead") && num != null) {
+    } else if ((id === "openFrom" || id === "openWidth" || id === "openEditHead") && num != null) {
       const o = room.openings.find((x) => `${x.id}` === editOpening);
       if (!o) return;
       const len = seg(room.walls, o.wall).len;
       let next = { ...o };
       if (id === "openFrom") next = { ...o, from: num, to: num + (o.to - o.from) };
       else if (id === "openWidth") next = { ...o, to: o.from + num };
-      else if (id === "openEditSill") next = { ...o, sill: num };
       else next = { ...o, head: num };
       if (next.from < -TOL || next.to > len + TOL || next.to - next.from <= TOL || next.head <= next.sill || next.head > room.walls.height + TOL) return ui.notify(`That ${o.kind} would not fit on wall ${o.wall + 1}.`, { kind: "error" });
       return rebuild({ ...room, openings: room.openings.map((x) => (x.id === o.id ? next : x)) }, `Change ${o.kind} ${o.id}`);
@@ -1450,6 +1553,37 @@ panel = await ui.registerPanel({
       if (runs.length === 1) fill.drawn(runs[0].id);
       if (await rebuild({ ...room, runs: [...room.runs, ...runs] }, `Run ${runs.map((r) => r.id).join(", ")}`)) await ui.notify(`Run ${runs.map((r) => `${r.id} ${fmtU(r.to - r.from)}`).join(", ")} on ${faceLabel(g).split(" · ")[0].toLowerCase()}. ${afterRun(runs.length > 1)}`);
       return;
+    }
+    if (id === "measureWindow") {
+      // Shop starting measurements. The sill still needs checking on site.
+      const wall = segs(room.walls).find((w) => String(w.i) === editWall);
+      windowDraft = { wall: wall ? Number(wall.i) : wallCount(room.walls) === 1 ? 0 : -1, right: fromRight,
+        offset: 44 * IN, width: 46 * IN, height: 46 * IN, sill: d0.window.sill };
+      open = "openings";
+      return panel?.setBody(body());
+    }
+    if (id === "cancelWindow") {
+      windowDraft = null;
+      return panel?.setBody(body());
+    }
+    if (id === "addWindow" && windowDraft) {
+      const plan = windowOnWall(room, windowDraft);
+      if ("error" in plan) return ui.notify(plan.error, { kind: "error" });
+      if (await build({ ...room, openings: [...room.openings, plan.opening] }, "Place window")) {
+        editOpening = String(plan.opening.id);
+        windowDraft = null;
+        sinkBase = "";
+      }
+      return refresh();
+    }
+    if (id === "centerSink") {
+      const { cabs, frames } = await scan();
+      const cab = cabs.find((c) => String(c.id) === sinkBase && isPlain(c.node.transform));
+      const o = room.openings.find((x) => String(x.id) === editOpening && x.kind === "window");
+      if (!o || !cab) return refresh();
+      const target = underWindow(room, o, cab, cabs, frames);
+      if ("error" in target) return ui.notify(target.error, { kind: "error" });
+      return drop(cab, target.spot, cabs);
     }
     if (id === "drawOpening") return ui.activateTool("opening");
     if (id === "addUppers" || id === "addUppersOne") return addUppers(id === "addUppers" ? room.runs : room.runs.filter((r) => r.id === editRun));
@@ -2148,9 +2282,9 @@ async function dropAppliance(what, s) {
   if (await rebuildAppliance(x.room, `${what.id == null ? "Add" : "Move"} ${x.appliance.name}`)) await ui.notify(`${x.appliance.name} is on run ${s.run.id}, wall ${wallName(s.run.wall)}.`);
 }
 
-/** @param {import("./room.js").Cab} c @param {NonNullable<typeof spot>} s */
-async function drop(c, s) {
-  const cabs = await cabinets();
+/** @param {import("./room.js").Cab} c @param {NonNullable<typeof spot>} s @param {Cab[]} [checked] */
+async function drop(c, s, checked) {
+  const cabs = checked ?? await cabinets();
   const me = cabs.find((x) => x.id === c.id);
   if (!me) return;
   const title = `Place ${bareName(c.name)} on run ${s.run.id}`;

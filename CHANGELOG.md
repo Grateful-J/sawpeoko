@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Measured windows, 2026-12-12)
+
+- Pick an existing wall and place a window by its distance from either inside corner, width, height and sill. Read the center distance and center a sink or base cabinet under it in one undoable move.
+
 ### Added (Peninsula bars and dishwasher trim, 2026-12-12)
 
 - The bar comparison checks both rows where level boxes meet back to back. Confirm the combined base with the fabricator.
