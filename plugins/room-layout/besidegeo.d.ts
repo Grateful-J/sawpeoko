@@ -3,7 +3,7 @@ export declare function axis(room: Room, wall: Run["wall"]): {
   g: import("./room.js").Seg;
   len: number;
   x: (p: V2) => number;
-  span: (r: Run) => [number, number];
+  span: (r: Pick<Run, "from" | "to">) => [number, number];
   ends: (x0: number, x1: number) => { from: number; to: number };
   poly: (x0: number, x1: number, depth: number) => V2[];
 };

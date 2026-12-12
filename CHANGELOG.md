@@ -9,6 +9,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Start with a narrow spice pull-out, open spice shelves or door baskets, each with a cupboard above. Choose a left or right blind corner wall cabinet from the same picker.
 - Add a range hood in Appliances. Set width, depth, total height and gap above the range. The hood follows the range and automatic upper runs leave room for it.
 
+### Added (Measured windows, 2026-12-12)
+
+- Pick an existing wall and place a window by its distance from either inside corner, width, height and sill. Read the center distance and center a sink or base cabinet under it in one undoable move.
+
 ### Added (Peninsula bars and dishwasher trim, 2026-12-12)
 
 - The bar comparison checks both rows where level boxes meet back to back. Confirm the combined base with the fabricator.
