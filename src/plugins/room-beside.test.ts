@@ -223,8 +223,8 @@ describe("beside an upper cabinet", () => {
     const room = w.room();
     room.runs = [w.run("B", 0, 24, "base")];
     const b = w.cab(room, room.runs[0], 1, "A1 · Base 1", 24, 0);
-    expect(besideKinds(room, [b], 1)).toEqual(["range", "refrigerator", "dishwasher", "wine", "other"]);
-    expect(besideKinds({ ...room, runs: [] }, [b], 1)).toHaveLength(6);
+    expect(besideKinds(room, [b], 1)).toEqual(["range", "refrigerator", "dishwasher", "wine", "winerack", "other"]);
+    expect(besideKinds({ ...room, runs: [] }, [b], 1)).toHaveLength(7);
   });
 });
 

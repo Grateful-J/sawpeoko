@@ -9,7 +9,7 @@
 // 23.4 x 33.1 x 22.4 in (W x H x D, p. 10) in a cut-out of more than 23.8 W x 33.2 H in (p. 13). That leaves 0.4 in
 // across, 0.2 in a side, and 0.1 in over it: room to slide it out for service, under a countertop that runs over it.
 
-/** @typedef {"range" | "refrigerator" | "dishwasher" | "wine" | "microwave" | "other"} ApplianceKind */
+/** @typedef {"range" | "refrigerator" | "dishwasher" | "wine" | "winerack" | "microwave" | "other"} ApplianceKind */
 /** The run kind a kind goes on: base (a floor strip), tall (floor to the upper top) or wall (a microwave in the uppers' band).
  * `counter`: a countertop over a base run passes `over` the appliance (a dishwasher under the counter) or `stop`s at it.
  * Sizes in inches here (starting values); room.js keeps metres. @type {Record<ApplianceKind, { label: string, run: "base" | "tall" | "wall", width: number, height: number, depth: number, left: number, right: number, above: number, counter: "over" | "stop" }>} */
@@ -19,6 +19,8 @@ export const KINDS = {
   dishwasher: { label: "Dishwasher", run: "base", width: 24, height: 34, depth: 24, left: 0, right: 0, above: 0, counter: "over" },
   // TCL TRW052S3AS (above): it slides in under the countertop, which runs over it.
   wine: { label: "Wine fridge", run: "base", width: 23.4, height: 33.1, depth: 22.4, left: 0.2, right: 0.2, above: 0.1, counter: "over" },
+  // A bought rack to stand in the run, its size typed: drawn with cells for 750 ml bottles (appmodels.js), never cut.
+  winerack: { label: "Wine rack", run: "base", width: 12, height: 34, depth: 24, left: 0, right: 0, above: 0, counter: "over" },
   microwave: { label: "Microwave over the range", run: "wall", width: 30, height: 17, depth: 16, left: 0, right: 0, above: 1, counter: "stop" },
   other: { label: "Other appliance", run: "base", width: 24, height: 34, depth: 24, left: 0, right: 0, above: 0, counter: "stop" },
 };
@@ -39,6 +41,13 @@ export const FRIDGE_STYLES = /** @type {FridgeStyle[]} */ (["french", "side", "t
 /** The panel's name for each style. @type {Record<FridgeStyle, string>} */
 export const FRIDGE_LABEL = { french: "French door", side: "Side by side", top: "Top freezer", bottom: "Bottom freezer", single: "Single door" };
 
+/** The kinds drawn in a colour of their own, and the colours: white glass (the start), stainless steel or black. A refrigerator is
+ * not one yet. @typedef {"white" | "stainless" | "black"} Finish */
+export const FINISHES = /** @type {Finish[]} */ (["white", "stainless", "black"]);
+/** @type {Record<Finish, string>} */
+export const FINISH_LABEL = { white: "White glass", stainless: "Stainless steel", black: "Black" };
+export const FINISHED = /** @type {ApplianceKind[]} */ (["range", "dishwasher", "microwave"]);
+
 /** A refrigerator's details, in metres: the door's thickness, the gap between doors, the toe grille's height, a handle's length
  * and how far it stands out, and the freezer's share of the height (a French door, top or bottom freezer) and of the width
  * (side by side). The shares are fractions. @typedef {{ door: number, gap: number, grille: number, handle: number, out: number, freezer: number, sideFreezer: number }} FridgeLook */
@@ -57,7 +66,8 @@ export const KIND_KEYS = /** @type {ApplianceKind[]} */ (Object.keys(KINDS));
  * round it (left and right along the run, above it), `counter` and `opens` as above. `style` is a refrigerator's door
  * split (absent: French door, as drawn before styles existed). `look` is a refrigerator's details (FRIDGE_START), kept only
  * where they differ from the start: absent on a fridge saved before details existed (fridge.js lookFor), `{}` on a new one.
- * @typedef {{ id: number, kind: ApplianceKind, name: string, run: string, at: number, width: number, height: number, depth: number, bottom: number, trim?: { left: number, right: number }, clear: { left: number, right: number, above: number }, counter: "over" | "stop", opens: "front" | "left" | "right", style?: FridgeStyle, look?: Partial<FridgeLook> }} Appliance */
+ * `finish` is the colour of a kind that has one (FINISHED; absent: white).
+ * @typedef {{ id: number, kind: ApplianceKind, name: string, run: string, at: number, width: number, height: number, depth: number, bottom: number, trim?: { left: number, right: number }, clear: { left: number, right: number, above: number }, counter: "over" | "stop", opens: "front" | "left" | "right", style?: FridgeStyle, look?: Partial<FridgeLook>, finish?: Finish }} Appliance */
 
 const finite = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v);
 const nonneg = (/** @type {unknown} */ v) => finite(v) && /** @type {number} */ (v) >= 0;
@@ -94,7 +104,8 @@ export function readAppliance(raw) {
   if (!OPENS.includes(a.opens)) return null;
   const style = a.kind === "refrigerator" && FRIDGE_STYLES.includes(a.style) ? { style: a.style } : {};
   const look = a.kind === "refrigerator" ? readLook(a.look) : undefined;
-  return { id: a.id, kind: a.kind, name: a.name.slice(0, 40), run: a.run, at: a.at, width: a.width, height: a.height, depth: a.depth, bottom: a.bottom, clear: { left: c.left, right: c.right, above: c.above }, counter: a.counter, opens: a.opens, ...style,
+  const finish = FINISHED.includes(a.kind) && FINISHES.includes(a.finish) ? { finish: a.finish } : {};
+  return { id: a.id, kind: a.kind, name: a.name.slice(0, 40), run: a.run, at: a.at, width: a.width, height: a.height, depth: a.depth, bottom: a.bottom, clear: { left: c.left, right: c.right, above: c.above }, counter: a.counter, opens: a.opens, ...style, ...finish,
     ...(a.kind === "dishwasher" && a.trim && nonneg(a.trim.left) && nonneg(a.trim.right) && a.trim.left <= c.left && a.trim.right <= c.right ? { trim: { left:a.trim.left, right:a.trim.right } } : {}), ...(look ? { look } : {}) };
 }
 

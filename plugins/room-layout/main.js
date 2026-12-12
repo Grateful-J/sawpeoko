@@ -81,7 +81,13 @@ const MATERIALS = {
   appliance: { name: "Room appliance", color: /** @type {[number, number, number, number]} */ ([196, 186, 170, 255]) },
   appliance_door: { name: "Room appliance door", color: /** @type {[number, number, number, number]} */ ([208, 210, 214, 255]) },
   appliance_trim: { name: "Room appliance trim", color: /** @type {[number, number, number, number]} */ ([64, 66, 70, 255]) },
+  appliance_white: { name: "Room appliance white", color: /** @type {[number, number, number, number]} */ ([236, 237, 232, 255]) },
+  appliance_steel: { name: "Room appliance steel", color: /** @type {[number, number, number, number]} */ ([176, 179, 183, 255]) },
+  appliance_black: { name: "Room appliance black", color: /** @type {[number, number, number, number]} */ ([27, 28, 30, 255]) },
+  appliance_rack: { name: "Room rack wood", color: /** @type {[number, number, number, number]} */ ([158, 112, 70, 255]) },
 };
+/** The materials only some appliances are drawn in: added to a model when something uses them. @type {(keyof typeof MATERIALS)[]} */
+const WHEN_USED = ["appliance_white", "appliance_steel", "appliance_black", "appliance_rack"];
 const KIND_LABEL = { base: "Base", wall: "Uppers", tall: "Tall", door: "Door", window: "Window", walkway: "Walkway" };
 
 const metric = () => ["mm", "cm", "m"].includes(units.system());
@@ -214,10 +220,11 @@ const syncFinish = async () => {
 };
 await syncFinish();
 
-/** The materials the room uses that the model does not have yet. */
-async function missingMaterials() {
+/** The materials the room uses that the model does not have yet. @param {Set<string>} used the names its solids are in */
+async function missingMaterials(used) {
   const have = new Set((await model.materials()).map((m) => m.name.toLowerCase()));
-  return Object.values(MATERIALS).filter((m) => !have.has(m.name.toLowerCase()));
+  const rare = new Set(WHEN_USED.map((k) => MATERIALS[k].name));
+  return Object.values(MATERIALS).filter((m) => !have.has(m.name.toLowerCase()) && (!rare.has(m.name) || used.has(m.name)));
 }
 
 /** Replace the room in the model with `next`, one undo step named `title`. The old group goes
@@ -257,7 +264,7 @@ async function stageRoom(b, next, mode, cabsNow, more) {
   /** @type {import("sawhorse").Ref | null} */
   let made = null;
   if (items.length) {
-    const mats = await missingMaterials();
+    const mats = await missingMaterials(new Set(items.map((x) => x.material)));
     made = b.op({ op: "import", items, ...(mats.length ? { materials: mats.map((m) => ({ name: m.name, color: m.color })) } : {}) });
     const g = made.get("groups.0");
     b.op({ op: "set_include", part: { node: g }, include: false });

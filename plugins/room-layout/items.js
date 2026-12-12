@@ -6,25 +6,28 @@
 import { applianceBox, halfLines, halfPieces, prism, runMark, tops, wallPieces } from "./room.js";
 import { sketchMarks } from "./sketch.js";
 import { fridgeParts } from "./fridge.js";
+import { modelParts } from "./appmodels.js";
 import { plate } from "./solidplate.js";
 
 /** @typedef {import("./room.js").Room} Room */
-/** @typedef {{ name: string, tag: "walls" | "runs" | "tops" | "appliances", mat: "wall" | "wall_run" | "top" | "base" | "tall" | "appliance" | "appliance_door" | "appliance_trim", positions: import("./room.js").V3[], faces: number[][][] }} Item */
+/** @typedef {{ name: string, tag: "walls" | "runs" | "tops" | "appliances", mat: "wall" | "wall_run" | "top" | "base" | "tall" | "appliance" | "appliance_door" | import("./appmodels.js").Mat, positions: import("./room.js").V3[], faces: number[][][] }} Item */
 
-/** An appliance's solids: a refrigerator's parts (fridge.js), or its one box.
- * @param {Room} room @param {import("./appliancekinds.js").Appliance} a @returns {{ name: string, mat: Item["mat"], poly: import("./room.js").V2[], z0: number, z1: number }[]} */
+/** An appliance's solids: a refrigerator's parts (fridge.js), a drawn kind's (appmodels.js), or its one box.
+ * @param {Room} room @param {import("./appliancekinds.js").Appliance} a @returns {Omit<Item, "tag">[]} */
 function appliancePieces(room, a) {
-  if (a.kind === "refrigerator") return fridgeParts(room, a) ?? [];
+  /** @param {{ name: string, mat: Item["mat"], poly: import("./room.js").V2[], z0: number, z1: number }} p */
+  const solid = ({ name, mat, poly, z0, z1 }) => ({ name, mat, ...prism(poly, z0, z1) });
+  if (a.kind === "refrigerator") return (fridgeParts(room, a) ?? []).map(solid);
   const b = applianceBox(room, a);
   if (!b) return [];
-  const pieces = [{ name: a.name, mat: /** @type {Item["mat"]} */ ("appliance"), ...b.box }];
+  const pieces = /** @type {Omit<Item, "tag">[]} */ (modelParts(room, a) ?? [solid({ name: a.name, mat: "appliance", ...b.box })]);
   // Reserve full-depth strips outside the manufacturer's opening. These are placeholders.
   if (a.trim) for (const side of /** @type {const} */ (["left","right"])) {
     const width = a.trim[side];
     if (!width) continue;
     const at = side === "left" ? a.at - a.clear.left : a.at + a.width + a.clear.right - width;
     const strip = applianceBox(room, { ...a, at, width });
-    if (strip) pieces.push({ name: a.name + " · " + side + " trim allowance", mat:"base", ...strip.box });
+    if (strip) pieces.push(solid({ name: a.name + " · " + side + " trim allowance", mat:"base", ...strip.box }));
   }
   return pieces;
 }
@@ -46,7 +49,7 @@ export function roomItems(room, cabs = []) {
       const m = runMark(room, r);
       return { name: `Run ${r.id}`, tag: /** @type {const} */ ("runs"), mat: r.kind === "wall" ? /** @type {const} */ ("wall_run") : r.kind, ...prism(m.poly, m.z0, m.z1) };
     }),
-    // An appliance is a placeholder box, never cut: its own tag, the room's group is left out of the cut list.
-    ...(room.appliances ?? []).flatMap((a) => appliancePieces(room, a).map((p) => ({ name: p.name, tag: /** @type {const} */ ("appliances"), mat: p.mat, ...prism(p.poly, p.z0, p.z1) }))),
+    // An appliance is drawn to look at, never cut: its own tag, the room's group is left out of the cut list.
+    ...(room.appliances ?? []).flatMap((a) => appliancePieces(room, a).map((p) => ({ ...p, tag: /** @type {const} */ ("appliances") }))),
   ];
 }

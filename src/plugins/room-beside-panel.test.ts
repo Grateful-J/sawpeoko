@@ -58,7 +58,7 @@ describe("the block's fields", () => {
     const f = besideSection(blockFor(room, cab));
     expect(f.map((x) => x.id)).toEqual(["besideKind", "besideLeft"]);
     expect(f[0]).toMatchObject({ type: "select", label: "Appliance", value: "refrigerator" });
-    expect(f[0].options.map((o: { label: string }) => o.label)).toEqual(["Range", "Refrigerator", "Dishwasher", "Wine fridge", "Other appliance"]);
+    expect(f[0].options.map((o: { label: string }) => o.label)).toEqual(["Range", "Refrigerator", "Dishwasher", "Wine fridge", "Wine rack", "Other appliance"]);
     expect(f[1]).toEqual({ type: "button", id: "besideLeft", label: "Add refrigerator left of Pantry 29" });
   });
 
