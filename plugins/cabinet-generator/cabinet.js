@@ -102,7 +102,7 @@ const MM = 0.001;
  *   name: string,
  *   material: string,
  *   blank: V3,
- *   copies: { at: V3, name?: string }[],
+ *   copies: { at: V3, name?: string, turn?: number[][] }[],
  *   mesh: import("./mesh.js").Mesh,
  *   grain: Grain,
  *   bom?: BomItem[],
@@ -1763,10 +1763,12 @@ export function flatImportOp(parts, at, materials = []) {
   const L = place.linear;
   /** @param {V3} p @returns {V3} */
   const apply = (p) => /** @type {V3} */ ([0, 1, 2].map((r) => L[r][0] * p[0] + L[r][1] * p[1] + L[r][2] * p[2] + place.translation[r]));
+  /** A copy turned in the cabinet's own axes (a void filler's upright on an angled wall): the cabinet's turn after it. @param {number[][] | undefined} turn */
+  const turned = (turn) => (turn ? L.map((row) => [0, 1, 2].map((c) => row[0] * turn[0][c] + row[1] * turn[1][c] + row[2] * turn[2][c])) : L);
   /** @type {Record<string, unknown>[]} */
   const nodes = [];
   parts.forEach((p, i) => {
-    for (const c of p.copies) nodes.push({ kind: "instance", definition: i, ...(c.name ? { name: c.name } : {}), xform: { linear: L, translation: apply(c.at) } });
+    for (const c of p.copies) nodes.push({ kind: "instance", definition: i, ...(c.name ? { name: c.name } : {}), xform: { linear: turned(c.turn), translation: apply(c.at) } });
   });
   /** @type {Record<string, unknown>} */
   const op = { op: "import", definitions: parts.map((p) => ({ name: p.name, items: [{ ...p.mesh, material: p.material }] })), nodes };
@@ -3243,7 +3245,7 @@ export function importOp(parts, at, assemblyName, instanceName, materials = []) 
   parts.forEach((p, i) => {
     for (const c of p.copies) {
       /** @type {Record<string, unknown>} */
-      const child = { kind: "instance", definition: i, xform: xform(c.at) };
+      const child = { kind: "instance", definition: i, xform: c.turn ? { linear: c.turn, translation: c.at } : xform(c.at) };
       if (c.name) child.name = c.name;
       children.push(child);
     }
