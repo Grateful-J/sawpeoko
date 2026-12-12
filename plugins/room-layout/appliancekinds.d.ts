@@ -22,7 +22,10 @@ export interface FridgeLook {
 export declare const FRIDGE_START: FridgeLook;
 export declare const FRIDGE_KEYS: (keyof FridgeLook)[];
 export declare function readLook(raw: unknown): Partial<FridgeLook> | undefined;
+export interface Hood { width: number; depth: number; height: number; gap: number }
+export function readHood(raw: unknown): Hood | undefined;
 export interface Appliance {
+  hood?: Hood;
   id: number;
   kind: ApplianceKind;
   name: string;

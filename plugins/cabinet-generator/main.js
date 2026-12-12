@@ -26,6 +26,7 @@ import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft,
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
+import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./specialuppers.js";
 import { blindOn } from "./blind.js";
 import { fillerStart } from "./trimsizes.js";
 import { followXform, framesAfterDelete, offFloor, planFollow, standsOn } from "./follow.js";
@@ -565,7 +566,8 @@ function details() {
     if (project?.heights) out.push(help(`Project: counter ${said(project.heights.counter)}, uppers to ${said(heightsOf(project.heights, project.base, project.grid).upperTop)}.`));
   } else if (view === "secLayout") {
     out.push(pick("layout", "Style", s.layout, [["doors", "Doors and shelves"], ["drawers", "Drawers"], ["mixed", "Drawers over a door"], ["trash", "Trash pull-out"], ["shelves", "Open shelves"], ["sections", "Sections, each its own"]]));
-    if (s.layout === "sections") out.push(...sectionFields(s));
+    if (s.spice) out.push(...shelfTypeFields(s));
+    else if (s.layout === "sections") out.push(...sectionFields(s));
     else if (hasShelves()) {
       out.push({ type: "number", id: "shelves", label: "Shelves", unit: "count", value: s.shelves, min: 0, max: 20 });
       if (s.shelves) out.push(...shelfTypeFields(s));
@@ -1101,10 +1103,19 @@ function body() {
       id: "preset",
       label: "Start from",
       value: presetId,
-      options: [{ value: "", label: "Choose a cabinet..." }, ...PRESETS.map((p) => ({ value: p.id, label: p.label }))],
+      options: [{ value: "", label: "Choose a cabinet..." }, ...[...PRESETS, ...SPECIAL_UPPERS].map((p) => ({ value: p.id, label: p.label }))],
     },
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
   );
+  if (sizes.spice) {
+    out.push(pick("spice", "Spice rack", sizes.spice, [["pullout", "Narrow pull-out"], ["open", "Open rack"], ["door", "Door-mounted"]]),
+      len("sec1High", "Rack opening height", sizes.sec1High),
+      { type: "number", id: "spiceLevels", label: "Spice tiers", unit: "count", value: sizes.spiceLevels, min: 1, max: 12 });
+    if (sizes.spice !== "open") out.push(len("spiceDepth", "Rack depth", sizes.spiceDepth ?? 0),
+      help("Starting sizes. Check your insert before cutting.", "The organizer is shown for planning. Confirm fit, movement, door loading and drilling with its maker. Only the cabinet and storage above are cut."));
+    out.push({ type: "number", id: "sec2Count", label: "Shelves above", unit: "count", value: sizes.sec2Count, min: 0, max: 12 });
+  }
+  if (blindOn(sizes) && sizes.nailers === "both") out.push(help("Corner upper · check the blind width in Ends.", "The blind end goes in the corner. Check the return cabinet depth, fronts and filler before cutting. These widths are starting values."));
   if (anchor) {
     const by = anchor.name;
     out.push(
@@ -1200,7 +1211,7 @@ const panel = await ui.registerPanel({
     if (id === "preset") {
       const p = String(values.preset ?? "");
       if (!p) return;
-      presetId = PRESETS.some((x) => x.id === p) ? p : "";
+      presetId = [...PRESETS, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
       // On a ladder base (the project's) a cabinet starts with no toe kick, its box the kick shorter: the base frame's own arithmetic.
       const typed = read(values);
       let started = applyPreset(typed, p, metric());
@@ -1218,6 +1229,12 @@ const panel = await ui.registerPanel({
       shown = "";
     } else {
       sizes = read(values);
+      if (id === "spice" && sizes.spice) {
+        sizes = spiceStyle(sizes, sizes.spice, planMetric());
+        shown = "";
+      }
+      if (id === "spiceLevels" && sizes.spice === "open") sizes = { ...sizes, sec1Count: (sizes.spiceLevels ?? 1) - 1 };
+      if (id === "layout" && sizes.spice) sizes = plainUpper(sizes);
       if (id === "width") typedWidth = true;
       // A sheet of the project: its thickness for the carcass and the drawer faces, and its name on the materials.
       if (id === "sheet") {
@@ -1567,9 +1584,10 @@ async function materialsToAdd() {
 }
 
 /** The materials a cabinet's parts are in, with its sink's. @param {import("./cabinet.js").Sizes} s */
-const sheetsOf = (s) => [...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...bowlMaterials(s)];
-/** The sink drawn in a cabinet, whichever kind it has: to look at, never cut. @param {import("./cabinet.js").Sizes} s */
-const sinksOf = (s) => [...sinkShown(s), ...bowlShown(s)];
+const sheetsOf = (s) => [...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...bowlMaterials(s)];
+
+/** What a cabinet shows that is bought, never cut: its rack, or its sink of either kind. @param {Sizes} s */
+const boughtParts = (s) => s.spice ? spiceShown(s) : [...sinkShown(s), ...bowlShown(s)];
 
 /** Add parts to a batch at `frame`, each part's grain and hardware (its `bom`, for the shopping
  * list) set through its first copy; returns the copies, to wrap into a component. Set on the
@@ -1942,7 +1960,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     }
   }
   const need = await materialsToAdd();
-  const items = addParts(batch, [...planned.parts, ...sinksOf(made)], frame, need(sheetsOf(made)));
+  const items = addParts(batch, [...planned.parts, ...boughtParts(made)], frame, need(sheetsOf(made)));
   // The old parts or the old cabinet go last: deleted first, their ids would be free for the
   // new parts, and the batch would number them differently from the same ops one by one.
   /** @type {import("sawhorse").Ref | null} */
@@ -1966,7 +1984,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   /** @type {import("sawhorse").Ref | null} */
   let anchorRef = null;
   if (rebuild) {
-    const parts = addParts(batch, [...rebuild.planned.parts, ...sinksOf(rebuild.sizes)], rebuild.frame, need(sheetsOf(rebuild.sizes)));
+    const parts = addParts(batch, [...rebuild.planned.parts, ...boughtParts(rebuild.sizes)], rebuild.frame, need(sheetsOf(rebuild.sizes)));
     anchorRef = batch.makeComponent(parts, rebuild.label);
     batch.rename({ node: anchorRef.node }, rebuild.sizes.name);
     carryOver(batch, anchorRef, rebuild.own);
@@ -2238,7 +2256,7 @@ async function overRowNow(mode) {
   const ctx = invert(await contextFrame());
   const refs = o.made.map((m) => {
     const frame = compose(ctx, m.frame);
-    const items = addParts(batch, [...m.planned.parts, ...sinksOf(m.sizes)], frame, add(sheetsOf(m.sizes)));
+    const items = addParts(batch, [...m.planned.parts, ...boughtParts(m.sizes)], frame, add(sheetsOf(m.sizes)));
     const ref = batch.makeComponent(items, `${m.sizes.name} ${f(m.sizes.width)} x ${f(m.sizes.height)} x ${f(m.sizes.depth)}`);
     batch.rename({ node: ref.node }, m.sizes.name);
     return { m, frame, ref };
@@ -2282,7 +2300,7 @@ function makeOnRun(data) {
     const ctx = invert(await contextFrame());
     const refs = run.made.map((m) => {
       const frame = compose(ctx, m.frame);
-      const items = addParts(batch, [...m.planned.parts, ...sinksOf(m.sizes)], frame, add(sheetsOf(m.sizes)));
+      const items = addParts(batch, [...m.planned.parts, ...boughtParts(m.sizes)], frame, add(sheetsOf(m.sizes)));
       const ref = batch.makeComponent(items, `${m.sizes.name} ${f(m.sizes.width)} x ${f(m.sizes.height)} x ${f(m.sizes.depth)}`);
       batch.rename({ node: ref.node }, m.name);
       return { m, frame, ref };
@@ -3431,7 +3449,7 @@ async function buildBaseNow(job) {
       if (planned.error) return refuse(`${c.name} without its toe kick: ${planned.error}`);
       // Its origin goes from the floor to the frame's top: the box stays put when the frame is its kick tall.
       const frame = compose(invert(ctx), compose(translation(up), c.world));
-      const items = addParts(batch, [...planned.parts, ...sinksOf(s)], frame, add(sheetsOf(s)));
+      const items = addParts(batch, [...planned.parts, ...boughtParts(s)], frame, add(sheetsOf(s)));
       const ref = batch.makeComponent(items, `${s.name} ${f(s.width)} x ${f(s.height)} x ${f(s.depth)}`);
       batch.rename({ node: ref.node }, c.name);
       carryOver(batch, ref, c.node);

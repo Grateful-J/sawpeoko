@@ -11,6 +11,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **The countertop opens over an undermount sink**, in its place and its size, and is fitted again when the sink moves or is changed. A window centers on the sink, and the design tips measure from it. The area for an estimate stays whole, and the stone is cut from the sink's own template.
 - **An undermount sink in a sink base.** In **2 · Layout**, pick **Undermount sink**: Kraus Kore KWU110-36 or KWU110-32, Ruvati RVG2080, or another whose sizes you type, in the colors it is sold in. The stretchers are built narrower so the sink goes between them, and the shop sheet says so. A base too narrow for the sink has one button that makes it wide enough. A cabinet with no undermount sink is cut as before.
 
+### Added (Kitchen options, 2026-12-12)
+
+- Plan an open or doored diagonal upper at either end of a wall. Both adjoining walls reserve its space.
+- Start with a narrow spice pull-out, open spice shelves or door baskets, each with a cupboard above. Choose a left or right blind corner wall cabinet from the same picker.
+- Add a range hood in Appliances. Set width, depth, total height and gap above the range. The hood follows the range and automatic upper runs leave room for it.
+
 ### Added (Measured windows, 2026-12-12)
 
 - Pick an existing wall and place a window by its distance from either inside corner, width, height and sill. Read the center distance and center a sink or base cabinet under it in one undoable move.

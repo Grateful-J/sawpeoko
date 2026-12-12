@@ -4,6 +4,7 @@
 // reads the model and makes the change as one undo step. The kinds and their starting sizes are appliancekinds.js.
 import { applianceBox, appliancesNamed, downTo, footprint, freeAt, IDENTITY, membership, nextRunId, obstacles, overlaps, packPlan, readHeights, runEnds, spaceAt, spansLeft, TOL, wallCount, withRun } from "./room.js";
 import { aKind, FINISHED, FINISHES, FINISH_LABEL, FRIDGE_LABEL, FRIDGE_STYLES, KIND_KEYS, KINDS, OPENS } from "./appliancekinds.js";
+import { hoodProblem } from "./hood.js";
 import { lookDiff, lookError, lookFor } from "./fridge.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -107,6 +108,8 @@ export function placeAppliance(room, cabs, what, run, t) {
   if (!spanFree(next, run, cabs, t, at + old.width + old.clear.right)) return { error: `${old.name} at that place on run ${run.id} would stand in a cabinet or another appliance.` };
   /** @type {Appliance} */
   const appliance = { ...old, run: run.id, at, bottom: KINDS[old.kind].run === "wall" ? run.bottom : 0 };
+  const why = hoodProblem(next, appliance, cabs);
+  if (why) return { error: why };
   const moved = { ...next, appliances: [...(next.appliances ?? []), appliance] };
   // The run it left, with nothing on it now: gone with the move, not left to ask what fills it.
   const empty = old.run !== run.id && !moved.appliances.some((a) => a.run === old.run) && !(membership(moved, cabs).byRun.get(old.run) ?? []).length;
@@ -178,6 +181,9 @@ export function changeAppliance(room, cabs, id, patch) {
   const a = (room.appliances ?? []).find((x) => x.id === id);
   if (!a) return { error: "That appliance is gone." };
   const next = { ...a, ...patch, clear: { ...a.clear, ...(patch.clear ?? {}) } };
+  if (patch.hood === undefined && "hood" in patch) delete next.hood;
+  const why = hoodProblem(room, next, cabs);
+  if (why) return { error: why };
   if (next.clear.left < (next.trim?.left ?? 0) || next.clear.right < (next.trim?.right ?? 0)) return {error:"Keep installation clearances at zero or above."};
   if (!(next.width > 0 && next.height > 0 && next.depth > 0)) return { error: `${a.name}'s width, height and depth must be more than 0.` };
   const r = room.runs.find((x) => x.id === a.run);
@@ -207,6 +213,7 @@ export function removeAppliance(room, id) {
 export function overAppliance(room, id, depth, heights) {
   const a = (room.appliances ?? []).find((x) => x.id === id);
   if (!a) return { error: "Pick the appliance first." };
+  if (a.hood) return { error: "Remove the range hood before adding uppers over this range." };
   const r = room.runs.find((x) => x.id === a.run);
   if (!r) return { error: `${a.name} is on run ${a.run}, which is gone: remove it.` };
   if (typeof r.wall !== "number") return { error: `Uppers go on the room's walls only: ${a.name} is on a half wall.` };
@@ -250,6 +257,8 @@ export function applianceFindings(room, cabs, fmt) {
       out.push({ tone: "error", text: `${a.name} is on run ${a.run}, which is gone: remove it.` });
       continue;
     }
+    const hood = hoodProblem(room, a, cabs);
+    if (hood) out.push({ tone: "error", text: hood });
     if (a.at < -TOL || a.at + a.width > r.to - r.from + TOL) out.push({ tone: "error", text: `${a.name} sticks out past run ${r.id}'s end: move it (Change appliance).` });
     const b = applianceBox(room, a);
     if (!b) continue;
@@ -306,6 +315,16 @@ function fridgeFields(a) {
   return out;
 }
 
+/** Editable starting envelope in inches. No installation clearances are inferred.
+ * @param {Appliance} a */
+const hoodStart = (a) => ({ width: a.width, height: 24 * IN, depth: 20 * IN, gap: Math.max(30 * IN, a.clear.above) });
+/** @type {{id: number, sizes: import("./appliancekinds.js").Hood} | null} */
+let draft = null;
+const hoodFields = /** @type {const} */ ([
+  ["appHoodWidth", "Hood width", "width"], ["appHoodDepth", "Hood depth", "depth"],
+  ["appHoodHeight", "Total hood height", "height"], ["appHoodGap", "Above range top", "gap"],
+]);
+
 /** The panel's appliance group: the list, the next one's kind and run, the one being changed (its sizes, clearances,
  * counter and doors), and the cabinet run over it. The section's own items, for main.js to add to its panel.
  * @param {Room} room @param {boolean} open @param {Cab[]} [cabs] the cabinets on the runs (for the gap note) @param {ReturnType<typeof readHeights>} [heights] the project's heights (for the space above) @returns {any[]} */
@@ -341,6 +360,22 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   const a = list.find((x) => x.id === st.edit);
   if (!a) return out;
   const r = room.runs.find((x) => x.id === a.run);
+  if (a.kind === "range") {
+    const h = draft?.id === a.id ? draft.sizes : a.hood;
+    if (!h) out.push({ type: "button", id: "appHoodStart", label: "Add range hood" });
+    else {
+      for (const [id, label, key] of hoodFields) out.push({ type: "number", id, label, unit: "length", value: h[key], min: 0 });
+      const bottom = a.bottom + a.height + h.gap;
+      const error = hoodProblem(room, { ...a, hood: h }, cabs);
+      out.push({ type: "note", id: "appHoodSize", text: error || `Centered · bottom ${fmtIn(bottom)} · top ${fmtIn(bottom + h.height)}`, tone: error ? "error" : "info" });
+      out.push({ type: "note", id: "appHoodNote", text: "Planning sizes only. Check both installation manuals.", more: "Use the cooking surface for the range height. Measure the hood including its flue. This drawing reserves the full envelope. No shroud or duct parts are cut.", tone: "warning" });
+      if (draft?.id === a.id) {
+        out.push({ type: "button", id: "appHoodApply", label: a.hood ? "Update hood" : "Place hood", primary: true, disabled: !!error });
+        out.push({ type: "button", id: "appHoodCancel", label: "Cancel hood changes" });
+      }
+      if (a.hood) out.push({ type: "button", id: "appHoodRemove", label: "Remove hood" });
+    }
+  }
   out.push({ type: "button", id: "appMove", label: `Move ${a.name.toLowerCase()}` });
   out.push({ type: "number", id: "appAt", label: "Starts from the left end", unit: "length", value: a.at, min: 0 });
   out.push({ type: "number", id: "appWidth", label: "Width", unit: "length", value: a.width, min: 0 });
@@ -354,6 +389,10 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   out.push({ type: "select", id: "appOpens", label: "Door swings", value: a.opens, options: OPENS.map((v) => ({ value: v, label: v === "front" ? "into the room" : `to the ${v}` })) });
   if (a.kind === "refrigerator") out.push(...fridgeFields(a));
   if (FINISHED.includes(a.kind)) out.push({ type: "select", id: "appFinish", label: "Color", value: a.finish ?? "white", options: FINISHES.map((v) => ({ value: v, label: FINISH_LABEL[v] })) });
+  if (a.hood) {
+    out.push({ type: "button", id: "appRemove", label: "Remove range and hood" });
+    return out;
+  }
   out.push({ type: "number", id: "appOverDepth", label: "Cabinet over it: depth", unit: "length", value: st.overDepth, min: 0 });
   const sp = overSpace(room, a.id, heights);
   if (!heights) out.push({ type: "note", id: "appOverSpace", text: "Set the project's heights to see the space above it.", tone: "warning" });
@@ -369,6 +408,15 @@ export function applianceSection(room, open, cabs = [], heights = null) {
  * @returns {{ room?: Room, title?: string, error?: string }} */
 export function applianceChange(room, cabs, id, v, num) {
   const st = applianceState;
+  if (id === "appEdit") draft = null;
+  const field = hoodFields.find(([key]) => key === id);
+  if (field && num != null) {
+    const a = room.appliances?.find((x) => x.id === st.edit);
+    if (a?.kind !== "range") return {};
+    const h = draft?.id === a.id ? draft.sizes : a.hood;
+    if (h) draft = { id: a.id, sizes: { ...h, [field[2]]: num } };
+    return {};
+  }
   if (id === "appKind" && typeof v === "string" && v in KINDS) st.kind = /** @type {ApplianceKind} */ (v);
   else if (id === "appRun" && typeof v === "string") st.run = v;
   else if (id === "appEdit" && typeof v === "string") st.edit = Number(v) || 0;
@@ -436,6 +484,7 @@ function applianceEdit(room, cabs, patch, what) {
  * @returns {{ room?: Room, title?: string, error?: string }} */
 export function applianceAction(room, cabs, id, heights) {
   const st = applianceState;
+  if (!id.startsWith("appHood")) draft = null;
   if (id === "appAdd") {
     const runId = runFor(room, st.kind, st.run);
     if (!runId) return { error: room.runs.some((r) => r.kind === KINDS[st.kind].run) ? PICK_RUN : `Draw ${A_RUN[KINDS[st.kind].run]} first: ${aKind(st.kind)} goes on one.` };
@@ -455,6 +504,20 @@ export function applianceAction(room, cabs, id, heights) {
   }
   const a = (room.appliances ?? []).find((x) => x.id === st.edit);
   if (!a) return { error: "Pick an appliance first." };
+  if (a.kind === "range" && id.startsWith("appHood")) {
+    if (id === "appHoodStart") draft = { id: a.id, sizes: a.hood ?? hoodStart(a) };
+    if (id === "appHoodCancel") draft = null;
+    if (id === "appHoodApply" && draft?.id === a.id) {
+      const x = applianceEdit(room, cabs, { hood: draft.sizes }, "Set range hood");
+      if ("room" in x) draft = null;
+      return x;
+    }
+    if (id === "appHoodRemove") {
+      draft = null;
+      return applianceEdit(room, cabs, { hood: undefined }, "Remove hood");
+    }
+    return {};
+  }
   if (id === "appRemove") {
     st.edit = 0;
     return { room: removeAppliance(room, a.id), title: `Remove ${a.name}` };

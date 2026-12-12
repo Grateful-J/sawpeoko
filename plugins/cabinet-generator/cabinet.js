@@ -19,6 +19,7 @@
 // another is its own part with its own holes, and the DXF draws it from the face it is cut on.
 import { matchFronts } from "./match.js";
 import { partMesh } from "./mesh.js";
+import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
 import { normalizeTrim, trimDefaults } from "./trimsizes.js";
 import { hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsText } from "./sections.js";
@@ -91,7 +92,7 @@ const MM = 0.001;
  *   bandPremill: number, bandWasteEnd: number,
  *   stock: string,
  *   doorThickness: number, doorStock: string,
- * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./sections.js").SectionSizes} Sizes
+ * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes} Sizes
  */
 /** @typedef {import("./mesh.js").Prism} Prism */
 /** @typedef {import("./mesh.js").Hole} Hole */
@@ -661,13 +662,14 @@ export const PRESETS = [
  * @param {Sizes} s @param {string} id @param {boolean} metric @returns {Sizes}
  */
 export function applyPreset(s, id, metric) {
+  if (SPECIAL_UPPERS.some((option) => option.id === id)) return specialUpper(applyPreset(s, "wall", metric), id, metric);
   const p = PRESETS.find((x) => x.id === id);
   if (!p) return s;
   const d = defaults(metric);
   const [w, h, dp] = metric ? p.mm.map((v) => v * MM) : p.in.map((v) => v * IN);
   const n = /(\d+)$/.exec(s.name)?.[1] ?? "1";
   /** @type {Sizes} */
-  const out = { ...s, name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
+  const out = { ...plainUpper(s), name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
   out.doorPullFrom = p.doorPullFrom ?? d.doorPullFrom;
   out.doorPullEnd = p.doorPullEnd ? (metric ? p.doorPullEnd[1] * MM : p.doorPullEnd[0] * IN) : d.doorPullEnd;
   out.nailers = p.nailers ?? d.nailers;
@@ -942,6 +944,7 @@ export function normalize(saved, metric) {
     ...normalizeApron(s),
     ...normalizeBowl(s),
     ...normalizeSections(s, metric),
+    ...readSpice(s),
     // The project sheet this cabinet is cut from, named in its materials: a bad name is none.
     stock: cleanName(s.stock) ?? "",
     // The doors' and drawer fronts' own sheet, when it is not the box's: its thickness (0 is the box's) and name.
@@ -1846,6 +1849,10 @@ function build(s, metric) {
   const fit = openings(s);
   if (typeof fit === "string") throw new Error(fit);
   const { t, kick, innerW, innerD, floor, ceiling, bands, zones = [], dividers = [], seams = [] } = fit;
+  if (s.spice) {
+    const problem = spiceIssue(s, innerD);
+    if (problem) throw new Error(problem);
+  }
   /** Stacked boxes (sections.js): each section a box of its own, and `seams` the planes they meet at. */
   const stackOn = seams.length > 0;
   /** Each box, bottom to top: the underside of its bottom (`z0`), the top of its top (`z1`), where its sides start (`edge`: the
@@ -1881,6 +1888,7 @@ function build(s, metric) {
   const parts = [];
   /** @type {string[][]} */
   const rows = [];
+  if (s.spice && s.spice !== "open") rows.push(["Spice rack", "Check the actual insert and its mounting template before cutting. No organizer mounting holes are drilled.", "-", "-", "Check"]);
   /** Each part copy's outline cuts (outlineCuts), for the shop sheet's list of non-rectangles. @type {{ who: string, why: string, fix: string, notch: boolean }[]} */
   const outlines = [];
 
