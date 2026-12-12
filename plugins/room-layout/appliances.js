@@ -178,6 +178,7 @@ export function changeAppliance(room, cabs, id, patch) {
   const a = (room.appliances ?? []).find((x) => x.id === id);
   if (!a) return { error: "That appliance is gone." };
   const next = { ...a, ...patch, clear: { ...a.clear, ...(patch.clear ?? {}) } };
+  if (next.clear.left < (next.trim?.left ?? 0) || next.clear.right < (next.trim?.right ?? 0)) return {error:"Keep installation clearances at zero or above."};
   if (!(next.width > 0 && next.height > 0 && next.depth > 0)) return { error: `${a.name}'s width, height and depth must be more than 0.` };
   const r = room.runs.find((x) => x.id === a.run);
   if (r) {
@@ -346,8 +347,8 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   out.push({ type: "number", id: "appHeight", label: "Height", unit: "length", value: a.height, min: 0 });
   out.push({ type: "number", id: "appDepth", label: "Depth", unit: "length", value: a.depth, min: 0 });
   if (r?.kind === "wall") out.push({ type: "number", id: "appBottom", label: "Bottom above floor", unit: "length", value: a.bottom, min: 0 });
-  out.push({ type: "number", id: "appLeft", label: "Space on the left", unit: "length", value: a.clear.left, min: 0 });
-  out.push({ type: "number", id: "appRight", label: "Space on the right", unit: "length", value: a.clear.right, min: 0 });
+  out.push({ type: "number", id: "appLeft", label: "Space on the left", unit: "length", value: a.clear.left - (a.trim?.left ?? 0), min: 0 });
+  out.push({ type: "number", id: "appRight", label: "Space on the right", unit: "length", value: a.clear.right - (a.trim?.right ?? 0), min: 0 });
   out.push({ type: "number", id: "appAbove", label: "Space above", unit: "length", value: a.clear.above, min: 0 });
   out.push({ type: "select", id: "appCounter", label: "Countertop", value: a.counter, options: [{ value: "stop", label: "stops at it" }, { value: "over", label: "continues over it" }] });
   out.push({ type: "select", id: "appOpens", label: "Door swings", value: a.opens, options: OPENS.map((v) => ({ value: v, label: v === "front" ? "into the room" : `to the ${v}` })) });
@@ -384,10 +385,11 @@ export function applianceChange(room, cabs, id, v, num) {
   }
   else if (num != null && id in FRIDGE_FIELDS) return fridgeEdit(room, cabs, id, num);
   else if (num != null && /^app(At|Width|Height|Depth|Bottom|Left|Right|Above)$/.test(id)) {
+    const trim = room.appliances?.find((x) => x.id === st.edit)?.trim;
     /** @type {Record<string, Patch>} */
     const key = {
       appAt: { at: num }, appWidth: { width: num }, appHeight: { height: num }, appDepth: { depth: num }, appBottom: { bottom: num },
-      appLeft: { clear: { left: num } }, appRight: { clear: { right: num } }, appAbove: { clear: { above: num } },
+      appLeft: { clear: { left: num + (trim?.left ?? 0) } }, appRight: { clear: { right: num + (trim?.right ?? 0) } }, appAbove: { clear: { above: num } },
     };
     return applianceEdit(room, cabs, key[id], "Appliance");
   }

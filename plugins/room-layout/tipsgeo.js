@@ -3,7 +3,7 @@
 // the design tips (tips.js). Read from room.js's own helpers (membership, obstacleCabs, frontLine, sSpan): no geometry of
 // its own except the merging of spans. Pure.
 
-import { face, frontLine, kindOf, membership, obstacleCabs, overlaps, sSpan, TOL } from "./room.js";
+import { halfOf, face, frontLine, kindOf, membership, obstacleCabs, overlaps, sSpan, TOL } from "./room.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").Run} Run */
@@ -24,7 +24,9 @@ export function layout(room, cabs) {
     .filter((r) => r.kind !== "wall")
     .map((r) => {
       const list = byRun.get(r.id) ?? [];
-      const over = room.top.on && r.kind === "base" ? room.top.overhang : 0;
+      const h = halfOf(room, r.wall);
+      const lip = h && h.half.bar?.side === h.side ? Math.max(h.half.bar.raised ? room.top.overhang : 0, h.half.bar.past) : r.edge?.front ?? room.top.overhang;
+      const over = room.top.on && r.kind === "base" ? lip : 0;
       return {
         run: r,
         g: face(room, r.wall),

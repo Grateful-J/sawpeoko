@@ -4,6 +4,12 @@ A sample Sawhorse plugin (plugin API 1). Draw a kitchen on the floor (its walls,
 
 ## Use it
 
+**Dishwasher spacing.** In **Appliances → Change**, choose the dishwasher. Keep its required side clearances separate from **Extra trim left** and **Extra trim right**. **Preview 1″ each side** shows the opening before you commit. If needed, **Select cabinet to resize**, change **Cabinet → Size**, then return to **Appliances**. Apply shifts the adjacent row and its base together, holding the left edge of the opening fixed as you face it. Set both extras to zero to remove the strips. These are planning allowances in the room group. Specify any actual fillers and supports separately.
+
+**Peninsula bar.** In **Countertops**, choose the seating run under **Bar on H1**. Compare 12″ and 15″ level lips or a second slab at 42″. The level presets marked **all tops** change the room slab thickness. Type your own thickness, lip or raised height as needed. The lip starts at closed fronts. Check projection beyond the actual side panels, door and stool access, and standing space at a perpendicular return. A raised bar needs its own riser and support design. Its area is counted separately. Select **No bar** to restore ordinary overhangs.
+
+**Wall top.** Pick **Adjust wall top** to change one run’s front overhang and extend its ends up to the wall. **Use standard edges** restores the shared settings. Check the final range opening against its manual. These are estimates for the fabricator. [Planning references](../../docs/research/peninsula-seating-hood-bench-sources.md) cover counter support and seating.
+
 **Fit runs and tops to cabinets** repairs stale runs in an open model. Check Rows for appliance openings and base frames. A cabinet edit can add a Room undo step for the fitted runs and tops. With Snap on, a blocked corner tries the other wall and the bold edge shows the cabinet front.
 
 Enable **Room layout** in the Plugins pane (it asks to read and change the model, add a panel and tools, and keep settings). Its panel has six numbered groups, one open at a time, and above them the **check**.

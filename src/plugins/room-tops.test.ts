@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { roomItems } from "../../plugins/room-layout/items.js";
+import { barMeasure, sideDepth } from "../../plugins/room-layout/bar.js";
 import { apply, emptyRoom, frameOnRun, readRoom, tops, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
 import { sayArea, SQ_FT, topAreas, topsStale, unionArea } from "../../plugins/room-layout/countertops.js";
 
@@ -182,5 +183,53 @@ describe("tops built in the model", () => {
     const near = want.map(solid);
     near[0].max[0] += 0.0005;
     expect(topsStale(want, near)).toBe(false);
+  });
+});
+
+describe("bar on the shelf side only", () => {
+  function peninsula() {
+    const room = emptyRoom(false);
+    room.halves = [{id:1,a:P(0,0),b:P(70,0),height:34.5*IN,thickness:0}];
+    const shelf = base("E","h1b",0,70,12+D);
+    const drawers = base("F","h1a",0,70,24+D);
+    room.runs = [shelf,drawers];
+    const cabinets = [0,35].map((t,k) => ({...cab(room,shelf,k+1,box(35,12),t),sideDepth:12*IN}));
+    return {room,cabinets};
+  }
+  it("retains the ordinary top and measures beyond the panel, including the doors", () => {
+    const {room,cabinets} = peninsula();
+    const before = JSON.stringify(tops(room,cabinets));
+    const h = room.halves[0];
+    h.bar = {side:"b",past:15*IN};
+    const m = barMeasure(readRoom(room)!,cabinets,"h1b")!;
+    expect(m.complete).toBe(true);
+    expect(m.width / IN).toBeCloseTo(70);
+    expect(m.depth / IN).toBeCloseTo(24 + D + 1 + 12 + D + 15);
+    expect(m.limiting!.over / IN).toBeCloseTo(15+D);
+    expect(m.limiting!.limit / IN).toBeCloseTo(4);
+    expect(m.clear! / IN).toBeCloseTo(15);
+    expect(barMeasure(room,[cabinets[0]],"h1b")!.complete).toBe(false);
+    h.bar.past = -1;
+    expect(JSON.stringify(tops(readRoom(room)!,cabinets))).toBe(before);
+    expect(sideDepth([[.6,.8],[-.8,.6]], {min:[0,0],max:[1,1]})).toBeUndefined();
+  });
+  it("adds a 42 inch high slab over the original worktop, including both in area", () => {
+    const {room,cabinets} = peninsula();
+    const original = tops(room,cabinets);
+    room.halves[0].bar = {side:"b",past:12*IN,raised:42*IN};
+    const slabs = tops(readRoom(room)!,cabinets);
+    expect(slabs[0]).toEqual(original[0]);
+    expect(slabs[1].z1/IN).toBeCloseTo(42);
+    expect(sqin(topAreas(slabs).total - topAreas(original).total)).toBeCloseTo(70*(12+D+12));
+    room.halves[0].bar.raised = 35*IN;
+    expect(tops(room,cabinets)).toEqual(original);
+  });
+  it("adjusts a wall slab left and right as seen from the room, limited by the wall", () => {
+    const r = lKitchen();
+    r.runs = [{...base("I",0,10,143),edge:{front:0,left:2*IN,right:3*IN}}];
+    const b = bounds(tops(readRoom(r)!)[0].poly);
+    expect(b.x[0]).toBeCloseTo(7);
+    expect(b.x[1]).toBeCloseTo(144);
+    expect(b.y[1]).toBeCloseTo(24);
   });
 });

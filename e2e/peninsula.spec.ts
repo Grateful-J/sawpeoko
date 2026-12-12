@@ -148,6 +148,20 @@ test("an invisible wall, back to back runs, and a deep cabinet that passes the l
   expect(Math.min(...ss.map((s) => s.min[0]))).toBeGreaterThanOrEqual(50 - 13 - 0.01);
   expect(Math.max(...ss.map((s) => s.max[0]))).toBeLessThanOrEqual(50 + 25 + 0.01);
 
+  // The shelf edge gets the bar. The drawer overhang stays at one inch.
+  await openRoomSection(page, "tops");
+  const side = fld(page, roomPanel, "barSide_1");
+  await side.selectOption({ label: "Run B side" });
+  const preset = fld(page, roomPanel, "barPreset_1");
+  await expect(room(page)).toContainText("Cambria example limit");
+  await preset.selectOption("15");
+  await expect.poll(async () => boxed(await solidsNow(page), [23, 0, 34.5, 75, 75, 34.5 + 30 / 25.4]).length).toBe(1);
+  await preset.selectOption("raised");
+  await expect.poll(async () => boxed(await solidsNow(page), [26, 0, 42 - 30 / 25.4, 50, 75, 42]).length).toBe(1);
+  await expect(room(page)).toContainText("separate riser");
+  await side.selectOption("");
+  await expect(preset).toHaveCount(0);
+
   // Select the whole island, including the three cabinets hidden on the far side.
   await openRoomSection(page, "runs");
   await fld(page, roomPanel, "editRun").selectOption("A");

@@ -49,3 +49,21 @@ test("with two spaces that hold a range, Add is a button for each, and the range
   await expect.poll(() => ranges(page)).toEqual([[30, 60]]);
   await expect(action(page, roomPanel, "appAdd_1")).toBeVisible();
 });
+
+test("dishwasher trim keeps installation clearance separate and can be undone", async ({ page }) => {
+  await start(page, true);
+  await drawRoom(page, 96, 30);
+  await drawRunA(page, "90");
+  await page.keyboard.press("Escape");
+  await openRoomSection(page, "appliances");
+  await fld(page, roomPanel, "appKind").selectOption("dishwasher");
+  await action(page, roomPanel, "appAdd").click();
+  await action(page, roomPanel, "trimPair").click();
+  await expect(room(page)).toContainText("24 in opening · 26 in with trim");
+  const count = async () => (await solids(page)).filter(s => Math.abs(s.max[0]-s.min[0]-1)<0.01 && Math.abs(s.max[2]-34)<0.01).length;
+  expect(await count()).toBe(0);
+  await action(page, roomPanel, "trimApply").click();
+  await expect.poll(count).toBe(2);
+  await page.keyboard.press("Control+z");
+  await expect.poll(count).toBe(0);
+});

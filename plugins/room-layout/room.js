@@ -20,12 +20,12 @@
 /** A free-standing wall (a half wall, a pony wall, a panel spine): its centre line from `a` to
  * `b`, `thickness` across it, `height` tall. Runs go on either face: a peninsula is a half wall
  * with base runs back to back, one top over both.
- * @typedef {{ id: number, a: V2, b: V2, thickness: number, height: number }} Half */
+ * @typedef {{ id: number, bar?: { side: "a" | "b", past: number, raised?: number }, a: V2, b: V2, thickness: number, height: number }} Half */
 /** The countertops drawn over base runs: `thickness`, `overhang` past the cabinets' fronts.
  * @typedef {{ on: boolean, thickness: number, overhang: number }} Top */
 /** A cabinet run on a wall. `bottom`: how high its cabinets' bottoms are (wall runs); `height` its cabinets' height, for the picture and the window check.
  * `over`: the appliance (its id) this wall run is made over, from above it and its clearance (appliances.js): absent on any other run.
- * @typedef {{ id: string, wall: WallKey, from: number, to: number, kind: RunKind, depth: number, height: number, bottom: number, over?: number, cleared?: boolean }} Run */
+ * @typedef {{ id: string, edge?: { front: number, left: number, right: number }, wall: WallKey, from: number, to: number, kind: RunKind, depth: number, height: number, bottom: number, over?: number, cleared?: boolean }} Run */
 /** A door, window or walkway on a wall: `sill` the bottom of the hole (0 for a door), `head` its top.
  * @typedef {{ id: number, wall: number, from: number, to: number, kind: OpeningKind, sill: number, head: number }} Opening */
 /** `sketch: true` while the walls are not raised: only flat marks on the floor (sketch.js). Absent in a room saved before
@@ -35,7 +35,7 @@
  * wall behind it. `u` is along it left to right as you face it from the room (the way a
  * cabinet's width runs). @typedef {{ i: WallKey, a: V2, b: V2, dir: V2, n: V2, u: V2, len: number, t: number }} Seg */
 /** A cabinet as the room sees it: its box in its own axes, where it stands, its name.
- * @typedef {{ id: number, name: string, min: V3, max: V3, world: Frame, sink?: { min: V3, max: V3 }, kind?: RunKind }} Cab `sink`: a farmhouse sink drawn in it, in the model. `kind`: the kind of run it goes on, said and not read from its box (an appliance carried by Place) */
+ * @typedef {{ id: number, sideDepth?: number, name: string, min: V3, max: V3, world: Frame, sink?: { min: V3, max: V3 }, kind?: RunKind }} Cab `sink`: a farmhouse sink drawn in it, in the model. `kind`: the kind of run it goes on, said and not read from its box (an appliance carried by Place) */
 
 import { readAppliances } from "./appliancekinds.js";
 
@@ -175,7 +175,8 @@ export function readRoom(raw) {
   const n = wallCount(walls);
   const pt = (/** @type {unknown} */ p) => Array.isArray(p) && p.length === 2 && finite(p[0]) && finite(p[1]);
   /** @type {Half[]} */
-  const halves = (Array.isArray(r.halves) ? r.halves : []).filter((/** @type {any} */ h) => h && Number.isInteger(h.id) && pt(h.a) && pt(h.b) && finite(h.thickness) && h.thickness >= 0 && pos(h.height)).map((/** @type {Half} */ h) => ({ id: h.id, a: /** @type {V2} */ ([h.a[0], h.a[1]]), b: /** @type {V2} */ ([h.b[0], h.b[1]]), thickness: h.thickness, height: h.height }));
+  const halves = (Array.isArray(r.halves) ? r.halves : []).filter((/** @type {any} */ h) => h && Number.isInteger(h.id) && pt(h.a) && pt(h.b) && finite(h.thickness) && h.thickness >= 0 && pos(h.height)).map((/** @type {Half} */ h) => ({ id: h.id, a: /** @type {V2} */ ([h.a[0], h.a[1]]), b: /** @type {V2} */ ([h.b[0], h.b[1]]), thickness: h.thickness, height: h.height,
+    ...(h.bar && ["a", "b"].includes(h.bar.side) && finite(h.bar.past) && h.bar.past >= 0 ? { bar: { side: h.bar.side, past: h.bar.past, ...(pos(h.bar.raised) ? { raised: h.bar.raised } : {}) } } : {}) }));
   const t = r.top;
   /** @type {Top} */
   const top = t && typeof t === "object" && pos(t.thickness) && finite(t.overhang) && t.overhang >= 0 ? { on: !!t.on, thickness: t.thickness, overhang: t.overhang } : { ...defaults(false).top, ...(t && typeof t === "object" && typeof t.on === "boolean" ? { on: t.on } : {}) };
@@ -185,7 +186,8 @@ export function readRoom(raw) {
   const runs = (Array.isArray(r.runs) ? r.runs : []).filter((/** @type {any} */ x) => span(x) && isKey(x.wall) && typeof x.id === "string" && ["base", "wall", "tall"].includes(x.kind) && pos(x.depth) && pos(x.height) && finite(x.bottom) && (x.over === undefined || Number.isInteger(x.over)));
   const appliances = readAppliances(r.appliances);
   const openings = (Array.isArray(r.openings) ? r.openings : []).filter((/** @type {any} */ x) => span(x) && isRoomWall(x.wall) && Number.isInteger(x.id) && ["door", "window", "walkway"].includes(x.kind) && finite(x.sill) && pos(x.head) && x.head > x.sill);
-  return { v: 1, ...(r.sketch === true ? { sketch: /** @type {const} */ (true) } : {}), walls, halves, top, runs: runs.map((/** @type {Run} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, depth: x.depth, height: x.height, bottom: x.bottom, ...(x.cleared === true ? { cleared: true } : {}), ...(x.over !== undefined ? { over: x.over } : {}) })), openings: openings.map((/** @type {Opening} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, sill: x.sill, head: x.head })), ...(appliances.length ? { appliances } : {}) };
+  return { v: 1, ...(r.sketch === true ? { sketch: /** @type {const} */ (true) } : {}), walls, halves, top, runs: runs.map((/** @type {Run} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, depth: x.depth, height: x.height, bottom: x.bottom,
+    ...(x.cleared === true ? { cleared: true } : {}), ...(x.edge && [x.edge.front, x.edge.left, x.edge.right].every((v) => finite(v) && v >= 0) ? { edge: { front: x.edge.front, left: x.edge.left, right: x.edge.right } } : {}), ...(x.over !== undefined ? { over: x.over } : {}) })), openings: openings.map((/** @type {Opening} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, sill: x.sill, head: x.head })), ...(appliances.length ? { appliances } : {}) };
 }
 
 // --- 2D ---------------------------------------------------------------------------------
@@ -1411,7 +1413,10 @@ function applianceCuts(room, runs) {
   /** @type {[number, number][]} */
   const over = [];
   for (const r of runs)
-    for (const a of room.appliances ?? []) if (a.run === r.id) (a.counter === "over" ? over : stop).push(sSpan(room, r, a.at, a.at + a.width));
+    for (const a of room.appliances ?? []) if (a.run === r.id) {
+      if (a.counter === "over" && a.trim) over.push(sSpan(room, r, a.at - a.clear.left, a.at + a.width + a.clear.right));
+      else (a.counter === "over" ? over : stop).push(sSpan(room, r, a.at, a.at + a.width));
+    }
   return { stop, over };
 }
 
@@ -1484,10 +1489,19 @@ export function tops(room, cabs = []) {
     if (halfOf(room, r.wall) || (r.cleared && !occupied(r))) continue;
     const g = face(room, r.wall);
     const x = reach(r);
-    const front = x.front + oh;
+    const front = x.front + (r.edge?.front ?? oh);
     const { stop, over } = applianceCuts(room, [r]);
     const tall = tallCuts(room, [r], byRun ?? new Map());
-    cutTop(x.s0, x.s1, [...stop, ...tall], over).forEach(([s0, s1], k) => {
+    // Extend the occupied span before clipping so a stop at the end remains open.
+    let { s0: a, s1: b } = x;
+    if (r.edge) {
+      const leftFirst = runEnds(room, r).forward;
+      const span = cutTop(a, b, [], over)[0];
+      if (!span) continue;
+      a = Math.max(0, span[0] - (leftFirst ? r.edge.left : r.edge.right));
+      b = Math.min(g.len, span[1] + (leftFirst ? r.edge.right : r.edge.left));
+    }
+    cutTop(a, b, [...stop, ...tall], r.edge ? [] : over).forEach(([s0, s1], k) => {
       const name = k ? `Top ${r.id} (${k + 1})` : `Top ${r.id}`;
       const poly = [at(g, s0), at(g, s1), at(g, s1, front), at(g, s0, front)];
       const gaps = sinkGaps(g, (byRun?.get(r.id) ?? []).map((m) => m.cab), s0, s1, front);
@@ -1514,7 +1528,7 @@ export function tops(room, cabs = []) {
     const out1 = (side) => {
       const rs = reaches.filter((x) => x.r.wall === `h${h.id}${side}`);
       const reachOut = Math.max(rs.length ? Math.max(...rs.map((x) => x.front)) : 0, passing ? passed(side === "a" ? "b" : "a") : 0);
-      return reachOut > TOL ? reachOut + oh : 0;
+      return reachOut > TOL ? reachOut + (h.bar?.side === side && !h.bar.raised ? h.bar.past : oh) : 0;
     };
     const fa = halfFace(h, "a");
     const fb = halfFace(h, "b");
@@ -1547,6 +1561,13 @@ export function tops(room, cabs = []) {
       }
       const shape = [poly[0], ...gapCorners(fa, ga, da), poly[1], poly[2], ...gapCorners(fb, gb, db).reverse(), poly[3]];
       out.push({ name, poly, z0: z, z1: z + th, ...opened(name, shape, [...ga, ...gb]) });
+      // A separate raised slab over the seating row. A riser and supports require a design.
+      const bar = h.bar;
+      if (bar?.raised && bar.raised >= z + 2 * th && reaches.some(({ r }) => r.wall === `h${h.id}${bar.side}`)) {
+        const g = bar.side === "a" ? fa : fb;
+        const edge = (bar.side === "a" ? da : db) - oh + bar.past;
+        out.push({ name: name.replace("Top ", "Bar "), poly: [at(g, p0), at(g, p1), at(g, p1, edge), at(g, p0, edge)], z0: bar.raised - th, z1: bar.raised });
+      }
     });
   }
   return out;

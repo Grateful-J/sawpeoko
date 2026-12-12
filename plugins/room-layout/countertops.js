@@ -59,7 +59,7 @@ const polyArea = (p) => Math.abs(p.reduce((s, q, i) => s + q[0] * p[(i + 1) % p.
 /** Each top's area, their sum and the total with overlaps counted once (square metres). @param {Top[]} list */
 export function topAreas(list) {
   const lines = list.map((t) => ({ name: t.name, area: polyArea(t.poly) }));
-  return { lines, sum: lines.reduce((s, l) => s + l.area, 0), total: unionArea(list.map((t) => t.poly)) };
+  return { lines, sum: lines.reduce((s, l) => s + l.area, 0), total: unionArea(list.filter((t) => !t.name.startsWith("Bar ")).map((t) => t.poly)) + lines.reduce((s, l) => l.name.startsWith("Bar ") ? s + l.area : s, 0) };
 }
 
 /** An area as the document writes it: square feet to a tenth, or square metres to a hundredth. @param {number} m2 @param {boolean} metric */

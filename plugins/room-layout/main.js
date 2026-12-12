@@ -18,13 +18,15 @@
 // nesting: Nesting cuts every cabinet in the model and never a wall. Its sizes are kept in the
 // document by the group's id, so an undo brings back the room it undid with its sizes.
 import { events, model, plugin, storage, ui, units } from "sawhorse";
-import { addSpot, alongRun, at, bareName, cabinetFrame, chainAt, chainsOf, check, clearOfDoors, defaults, emptyRoom, face, faces, floorFor, floorMoves, footprint, frameOnRun, frameUnder, halfOf, halvesAcross, IDENTITY, isLine, kindByPlace, kindFromParts, lineOf, kindOf, KIND_WORD, labelled, LABEL, MARK, membership, MIN_RUN, moveTo, movedBox, nearestWall, nextRunId, packPlan, readHeights, runLeft, readRoom, runEnds, runFor, runRect, seg, segs, snapOnWall, snapRuns, spansLeft, tops, TOL, uppersOver, wallCount, wallLabel, wallName, withProject, isPlain, looseRuns, withRun, applianceBox, withGrid } from "./room.js";
+import { overlaps, addSpot, alongRun, at, bareName, cabinetFrame, chainAt, chainsOf, check, clearOfDoors, defaults, emptyRoom, face, faces, floorFor, floorMoves, footprint, frameOnRun, frameUnder, halfOf, halvesAcross, IDENTITY, isLine, kindByPlace, kindFromParts, lineOf, kindOf, KIND_WORD, labelled, LABEL, MARK, membership, MIN_RUN, moveTo, movedBox, nearestWall, nextRunId, packPlan, readHeights, runLeft, readRoom, runEnds, runFor, runRect, seg, segs, snapOnWall, snapRuns, spansLeft, tops, TOL, uppersOver, wallCount, wallLabel, wallName, withProject, isPlain, looseRuns, withRun, applianceBox, withGrid } from "./room.js";
 import { checkSlide, fitRuns, followUpper } from "./fit.js";
 import { MOST, tips } from "./tips.js";
 import { deletedFromRun, REFIT_TITLE, refitLine } from "./refit.js";
 import { aimHeight, faceLines, wallUnderRay } from "./aim.js";
 import { LOW_TAG, lowItems, lowWall } from "./lowwall.js";
 import { roomItems } from "./items.js";
+import { reserveTrim, returnGap } from "./spacing.js";
+import { barMeasure, sideDepth } from "./bar.js";
 import { applianceAction, applianceChange, applianceFindings, applianceSection, applianceState, placeAppliance, standIn, withoutCarried } from "./appliances.js";
 import { beside, besideKinds, besideOffers, besideSection } from "./beside.js";
 import { besidePick, besidePress, besideSelect } from "./besidepanel.js";
@@ -334,11 +336,12 @@ async function scan() {
     const named = (/** @type {string} */ nm) => mine.filter((x) => x.name === nm || (x.name ?? "").replace(/^Box \d+ (.)/, (_m, /** @type {string} */ c) => c.toUpperCase()) === nm);
     const hull = (/** @type {import("sawhorse").Solid[]} */ list) => (list.length ? { min: /** @type {V3} */ ([0, 1, 2].map((k) => Math.min(...list.map((x) => x.min[k])))), max: /** @type {V3} */ ([0, 1, 2].map((k) => Math.max(...list.map((x) => x.max[k])))) } : undefined);
     const sink = hull(every.filter((x) => x.name === "Farmhouse sink"));
-    const f = cabinetFrame(n.transform, d, { left: hull(named("Left side")), right: hull(named("Right side")), all: mine, shown: mine.length < every.length });
+    const left = hull(named("Left side"));
+    const f = cabinetFrame(n.transform, d, { left, right: hull(named("Right side")), all: mine, shown: mine.length < every.length });
     // Its kind is said by its parts (kindFromParts): a 12 in deep base is a base, not an upper that its depth would make it. A cabinet
     // the parts call a base that hangs above 12 in is an upper by its place (kindByPlace).
     const kind = kindByPlace({ id: n.id, name: "", min: f.min, max: f.max, world: f.world }, kindFromParts(mine.map((x) => x.name ?? ""), f.max[2] - f.min[2]));
-    out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, node: n, ...(sink ? { sink } : {}), ...(kind ? { kind } : {}) });
+    out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, sideDepth: sideDepth(f.world.linear, left), node: n, ...(sink ? { sink } : {}), ...(kind ? { kind } : {}) });
   }
   return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)) };
 }
@@ -635,6 +638,72 @@ let painter = null;
 /** Whether the Pick tool is the active tool (its button is lit). */
 let picking = false;
 let open = /** @type {"room" | "runs" | "appliances" | "openings" | "cabinets" | "tops" | "lights" | null} */ ("room");
+/** @type {{id:number,left:number,right:number} | null} */
+let trimDraft = null;
+/** @param {any[]} out */
+function trimControls(out) {
+  const a = room.appliances?.find((x) => x.id === applianceState.edit);
+  if (a?.kind !== "dishwasher") return;
+  const t = trimDraft?.id === a.id ? trimDraft : a.trim ?? {left:0,right:0};
+  const plan = reserveTrim(room, lastCabs, a.id, t.left, t.right, fmtU, lastFrames);
+  const size = a.width + a.clear.left + a.clear.right - (a.trim?.left ?? 0) - (a.trim?.right ?? 0);
+  const gap = "room" in plan ? returnGap(plan.room, plan.after, a.id) : Infinity;
+  out.splice(out.findIndex((x) => x.id === "appAbove") + 1, 0,
+    length("trimLeft","Extra trim left",t.left),length("trimRight","Extra trim right",t.right),
+    {type:"button",id:"trimPair",label:"Preview 1″ each side"},
+    help(`${fmtU(size)} opening · ${fmtU(size + t.left + t.right)} with trim`, "Space on each side stays clear inside the trim. Check the model’s installation instructions and door swing. NKBA recommends 21″ standing room at a right-angle return. Trim is planning space only.", "trimNote"),
+    ...(gap < 21 * IN - TOL ? [{ type: "note", id: "trimGap", tone: "warning", text: `${fmtU(gap)} to the peninsula top. NKBA recommends 21″ of standing room. Check the open door against drawer pulls.` }] : []),
+    ...("error" in plan ? [{ type: "note", id: "trimError", text: plan.error, tone: "warning" },
+      ...("target" in plan && plan.target != null ? [{ type: "button", id: "trimSelect", label: "Select cabinet to resize" }] : [])] :
+      trimDraft?.id === a.id ? [{type:"button",id:"trimApply",label:plan.ids.length ? `Apply and shift ${plan.ids.length} by ${fmtU(Math.abs(plan.delta))} ${plan.delta > 0 ? "right" : "left"}` : "Apply dishwasher trim",primary:true}] : []));
+}
+let edgeRun = "";
+/** @param {any[]} out */
+function edgeControls(out) {
+  for (const h of room.halves) {
+    const options = ["a","b"].flatMap((side) => {
+      const rows = room.runs.filter((r) => r.kind === "base" && r.wall === `h${h.id}${side}`);
+      return rows.length ? [{ value: side, label: `Run ${rows.map((r) => r.id).join(", ")} side` }] : [];
+    });
+    if (!options.length) continue;
+    const b = h.bar;
+    out.push({ type: "select", id: "barSide_" + h.id, label: `Bar on H${h.id}`, value: b?.side ?? "", options: [{value:"",label:"No bar"}, ...options] });
+    if (!b) continue;
+    let mode = "";
+    if (b.raised) {
+      if (b.raised === 42 * IN && b.past === 12 * IN) mode = "raised";
+    } else if (room.top.thickness === .03) {
+      if (b.past === 15 * IN) mode = "15";
+      if (b.past === 12 * IN) mode = "12";
+    } else if (b.past === 12 * IN && Math.abs(room.top.thickness - 1.5 * IN) < 1e-8) mode = "keep";
+    out.push({ type: "select", id: "barPreset_" + h.id, label: "Bar layout", value: mode, options: [
+      {value:"", label:"Custom"},
+      {value:"15", label:"Level · 15″ · all tops 30 mm"},
+      {value:"12", label:"Level · 12″ · all tops 30 mm"},
+      {value:"keep", label:"Level · 12″ · all tops 1½″"},
+      {value:"raised",label:"Raised · 42″ high · 12″ lip"},
+    ] });
+    out.push(length("barPast_" + h.id, "Past closed fronts", b.past));
+    if (b.raised) out.push(length("barHeight_" + h.id, "Bar height", b.raised));
+    const m = barMeasure(room, lastCabs, `h${h.id}${b.side}`);
+    if (m) out.push(help(`${fmtU(m.width)} × ${fmtU(m.depth)} at ${fmtU(m.height)} high`, "NKBA knee space per person is 24″ wide by 15″ deep at 36″ high, or 12″ deep at 42″. Check traffic and shelf door access.", "barSize_"+h.id));
+    const c = m?.limiting;
+    const note = b.raised ? m ? "Plan a separate riser and supports with the fabricator." : "Check for a continuous row and raise the bar clear of the lower top."
+      : !m?.complete || !c ? "Support unverified. Check the full row and slab with the fabricator."
+      : `${c.label} · ${fmtU(c.over)} beyond the panel. Cambria example limit ${fmtU(c.limit)}. ${c.margin < 0 ? "Reduce the lip or redesign the support." : "Confirm support with the fabricator."}`;
+    out.push({type:"note",id:"barCheck_"+h.id,text:note,tone:"warning",more:"Cambria limits projection to one third of base depth, even with corbels. Uses the shallowest supporting panel at the edge. Other products differ. No support or hardware is generated."});
+  }
+  const rows = room.runs.filter((r) => r.kind === "base" && typeof r.wall === "number");
+  if (!rows.length) return;
+  const row = rows.find((r) => r.id === edgeRun);
+  out.push({type:"select",id:"edgeRun",label:"Adjust wall top",value:row?.id ?? "",options:[{value:"",label:"Choose a run"}, ...rows.map((r) => ({value:r.id,label:"Top "+r.id}))]});
+  if (row) {
+    out.push(length("edgeFront","Past fronts",row.edge?.front ?? room.top.overhang),length("edgeLeft","Extend left",row.edge?.left ?? 0),length("edgeRight","Extend right",row.edge?.right ?? 0));
+    out.push(help("Face the cabinets to read left and right.", "Allow the appliance opening and check end support with the fabricator. Extensions stop at the wall ends.", "edgeHelp"));
+    if (row.edge) out.push({type:"button",id:"edgeReset",label:"Use standard edges"});
+  }
+}
+
 let editRun = "";
 /** The block at the top of the panel that asks what to fill an empty run with (fillblock.js). */
 const fill = createFill({ ask: (id, request, data) => plugin.ask(id, request, data), notify: (text, kind) => ui.notify(text, kind ? { kind } : undefined), fmt: fmtU, redraw: () => refresh(), metric, wall: () => settings.wall, after: settleRun, uppers: { can: (rm, run) => uppersOver(rm, rm.runs.filter((r) => r.id === run), settings.wall).length > 0, add: (run) => addUppers(room.runs.filter((r) => r.id === run)) } });
@@ -854,6 +923,7 @@ function body() {
   }
 
   out.push(...applianceSection(room, open === "appliances", lastCabs, readHeights(proj)));
+  if (open === "appliances") trimControls(out);
 
   out.push(section("openings", "3 · Doors and windows", room.openings.length ? room.openings.map((o) => `${KIND_LABEL[o.kind]} ${fmtU(o.to - o.from)}`).join(" · ") : "None yet", open === "openings"));
   if (open === "openings") {
@@ -898,6 +968,7 @@ function body() {
   if (open === "tops") {
     out.push({ type: "checkbox", id: "topOn", label: "Countertops on base runs", value: room.top.on });
     if (room.top.on) out.push(length("topThickness", "Top thickness", room.top.thickness), length("topOverhang", "Overhang past the fronts", room.top.overhang));
+    if (room.top.on) edgeControls(out);
     if (slabs.lines.length) {
       out.push({ type: "table", id: "topTable", columns: ["Top", "Area"], rows: [...slabs.lines.map((l) => [l.name.replace(/^Top /, ""), say(l.area)]), ["Total", say(slabs.total)]], align: ["left", "right"] });
       out.push(help("A rough area for an estimate: cut-outs for a sink or cooktop are not taken off.", slabs.sum - slabs.total > 1e-6 ? `Where two tops overlap at a corner it counts once: the lines add to ${say(slabs.sum)}, the total is ${say(slabs.total)}.` : undefined, "areaNote"));
@@ -1051,7 +1122,14 @@ function refresh() {
           console.error("Room layout: the design tips could not be worked out:", e instanceof Error ? e.message : String(e));
         }
       // The tops in the model are as the cabinets stand when the room was last built: say so when they have moved since.
-      if (groupId != null && topsStale(tops(room, lastCabs), solids.filter((x) => x.tag === TOPS_TAG))) findings.push({ tone: "info", text: "The countertops do not match the cabinets as they stand now.", fix: { kind: "tops" } });
+      const slabs = tops(room, lastCabs);
+      for (const a of room.appliances ?? []) {
+        if (a.counter !== "stop") continue;
+        const opening = applianceBox(room, a)?.space;
+        if (!opening) continue;
+        for (const s of slabs) if (s.z0 < opening.z1 && s.z1 > opening.z0 && overlaps(s.poly, opening.poly, 1e-6)) findings.push({tone:"error", text:`${s.name} crosses the ${a.name.toLowerCase()} opening. Adjust its edges in Countertops.`});
+      }
+      if (groupId != null && topsStale(slabs, solids.filter((x) => x.tag === TOPS_TAG))) findings.push({ tone: "info", text: "The countertops do not match the cabinets as they stand now.", fix: { kind: "tops" } });
       const loose = membership(room, lastCabs).loose.filter((c) => isPlain(c.node.transform));
       adds = { offers: [], none: [] };
       for (const c of await addCandidates(loose)) {
@@ -1122,6 +1200,44 @@ panel = await ui.registerPanel({
       return refresh();
     }
     const num = typeof v === "number" && Number.isFinite(v) ? v : null;
+    if (id === "appEdit") trimDraft = null;
+    if ((id === "trimLeft" || id === "trimRight") && num != null && num >= 0) {
+      const a = room.appliances?.find((x) => x.id === applianceState.edit);
+      if (!a) return;
+      const t = trimDraft?.id === a.id ? trimDraft : a.trim;
+      trimDraft = { id:a.id, left:t?.left ?? 0, right:t?.right ?? 0, [id === "trimLeft" ? "left" : "right"]:num };
+      return panel?.setBody(body());
+    }
+    if (id.startsWith("bar")) {
+      const [key, which] = id.split("_");
+      const h = room.halves.find((x) => x.id === Number(which));
+      if (!h) return;
+      let bar = h.bar;
+      let top = room.top;
+      if (key === "barSide") {
+        bar = v === "a" || v === "b" ? { past: 12*IN, ...bar, side: v } : undefined;
+      } else if (bar && key === "barPreset") {
+        if (v === "12" || v === "15") top = { ...top, thickness: .03 };
+        if (v === "keep") top = { ...top, thickness: 1.5*IN };
+        if (!v) return panel?.setBody(body());
+        bar = { side: bar.side, past: (v === "15" ? 15 : 12)*IN, ...(v === "raised" ? {raised:42*IN} : {}) };
+      } else if (bar && num != null && num >= 0) {
+        bar = key === "barHeight" ? { ...bar, raised:num } : { ...bar, past:num };
+      }
+      const next = { ...room, top, halves: room.halves.map((x) => x === h ? { ...x, bar } : x) };
+      if (bar?.raised != null && !barMeasure(next, lastCabs, `h${h.id}${bar.side}`)) return ui.notify("Raise the bar above the worktop or choose a continuous row.", {kind:"warning"});
+      return rebuild(next, "Change peninsula bar");
+    }
+    if (id === "edgeRun") {
+      edgeRun = String(v);
+      return panel?.setBody(body());
+    }
+    if (id.startsWith("edge") && num != null && num >= 0) {
+      const row = room.runs.find((r) => r.id === edgeRun);
+      if (!row) return;
+      const edge = { front:room.top.overhang, left:0, right:0, ...row.edge, [id === "edgeLeft" ? "left" : id === "edgeRight" ? "right" : "front"]: num };
+      return rebuild(withRun(room, { ...row, edge }), "Change countertop edge");
+    }
     if (id === "besideKind") {
       besidePick(besideNow, v);
       return panel?.setBody(body());
@@ -1286,6 +1402,26 @@ panel = await ui.registerPanel({
     if (id === "pick") return ui.activateTool("pick");
     if (id === "besideLeft" || id === "besideRight") return pressBeside(id === "besideLeft" ? "left" : "right");
     if (id === "besideFit_left" || id === "besideFit_right") return pressBeside(id === "besideFit_left" ? "left" : "right", true);
+    if (id === "trimPair") {
+      trimDraft = {id:applianceState.edit,left:IN,right:IN};
+      return panel?.setBody(body());
+    }
+    if ((id === "trimApply" || id === "trimSelect") && trimDraft?.id === applianceState.edit) {
+      const {cabs,frames} = await scan();
+      const plan = reserveTrim(room,cabs,trimDraft.id,trimDraft.left,trimDraft.right,fmtU,frames);
+      if (id === "trimSelect") {
+        if ("target" in plan && plan.target != null) await model.select([{ kind: "instance", id: plan.target }]);
+        return ui.notify("Open Cabinet → Size to change the width, then return to Appliances.");
+      }
+      if ("error" in plan) return ui.notify(plan.error,{kind:"warning"});
+      if (await build(plan.room, "Reserve dishwasher trim", (b) => {
+        const nodes = [...plan.ids,...plan.supports].map((node) => ({node}));
+        if (nodes.length) b.transform(nodes,/** @type {import("sawhorse").Transform} */ ({...IDENTITY, translation:plan.translation}));
+        relabel(b,plan.after,plan.room);
+      },plan.after)) trimDraft = null;
+      return refresh();
+    }
+    if (id === "edgeReset") return rebuild({ ...room, runs:room.runs.map((r) => r.id === edgeRun ? { ...r, edge:undefined } : r) }, "Reset countertop edge");
     if (id === "appPlace") return carryAppliance({ kind: applianceState.kind });
     if (id === "appMove") {
       const a = (room.appliances ?? []).find((x) => x.id === applianceState.edit);
@@ -2238,6 +2374,8 @@ const later = () => {
 events.on("documentChanged", later);
 events.on("selectionChanged", later);
 events.on("documentOpened", () => {
+  trimDraft = null;
+  edgeRun = "";
   // Walls half drawn belong to the document that closed.
   chain = [];
   kinds = [];
