@@ -15,7 +15,7 @@ export interface Kept extends Stamp {
 export function pack(s: Sizes, metric: boolean): { d: Record<string, unknown>; m?: 1 };
 export function unpack(kept: Kept | null | undefined, metric: boolean): Sizes | null;
 export function validFrame(f: unknown): Frame | null;
-export function prune<T>(all: Record<string, T>, live: Set<string>, budget: number): Record<string, T>;
+export function prune<T>(all: Record<string, T>, live: Set<string>, budget: number, gone?: string[]): Record<string, T>;
 export function stampOf(kids: number[]): Stamp;
 export function madeWith(kept: Stamp, id: number): boolean;
 export function describes(kept: Stamp | null | undefined, kids: number[]): boolean;

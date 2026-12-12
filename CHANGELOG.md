@@ -11,6 +11,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Generate** and **Add another like this** no longer make a cabinet inside one that stands there already: they name it, and nothing is made.
 - Changing a base frame's settings makes it again under its own cabinets only. It took in the rest of the row, so a cabinet beside it on another frame got a second ladder in the same place, and both were in the cut list.
 - A ladder under a row with a filler narrower than its stock (1 in on 2x4s) no longer has two sleepers in one place: each stands under its own cabinet's side.
+- Undo after a change to a base frame gives the frame back as a base frame, however full the document's store is. On a large kitchen it was forgotten, and the next change built a second ladder through it. Cabinets are kept the same way.
 
 ### Fixed (Kitchen review, 2026-12-12)
 

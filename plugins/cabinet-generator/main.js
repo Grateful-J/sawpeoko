@@ -150,16 +150,16 @@ function childrenOf(nodes) {
 const entry = (s, m, frame, kids) => ({ ...pack(s, m), frame, ...stampOf(kids) });
 /** Keep cabinets' entries, in one write. Rejects when the document's store is full even after
  * the entries for cabinets no longer in the model went: the caller says so, as a warning.
- * @param {[number, Kept][]} list */
-async function remember(list) {
+ * @param {[number, Kept][]} list @param {number[]} [gone] the cabinets these replaced: the next Undo brings them back */
+async function remember(list, gone = []) {
   const all = await cabinets();
   for (const [id, e] of list) keep(all, id, e);
-  await storage.document.set(CABINETS, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.cabinets));
+  await storage.document.set(CABINETS, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.cabinets, gone.map((id) => `n${id}`)));
 }
-/** Keep them, and say so if they cannot be kept (the cabinet is made either way). @param {string} name @param {[number, Kept][]} list */
-async function rememberOrWarn(name, list) {
+/** Keep them, and say so if they cannot be kept (the cabinet is made either way). @param {string} name @param {[number, Kept][]} list @param {number[]} [gone] the cabinets these replaced */
+async function rememberOrWarn(name, list, gone = []) {
   try {
-    await remember(list);
+    await remember(list, gone);
     return true;
   } catch (e) {
     await ui.notify(`${name} is made, but its settings could not be kept in the document (${e instanceof Error ? e.message : String(e)}): it will not be edited as a cabinet. Delete cabinets you no longer need, or save and reopen.`, { kind: "warning" });
@@ -1989,7 +1989,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     if (rebuild.f0.kept) for (const c of rebuild.adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
     retarget(rebuild.own.id, aid);
   }
-  await rememberOrWarn(name, keepList);
+  await rememberOrWarn(name, keepList, [own?.id, rebuild?.own.id].flatMap((x) => x ?? []));
   if (afterFrames) await afterFrames(result);
   if (own) {
     retarget(own.id, id);
@@ -2301,12 +2301,12 @@ async function bases() {
   const all = await storage.document.get(BASES);
   return /** @type {Record<string, KeptBase>} */ (all && typeof all === "object" && !Array.isArray(all) ? all : {});
 }
-/** @param {number} id @param {KeptBase} kept */
-async function rememberBase(id, kept) {
+/** @param {number} id @param {KeptBase} kept @param {number[]} [gone] the frames it replaced: the next Undo brings them back */
+async function rememberBase(id, kept, gone = []) {
   const all = await bases();
   delete all[`n${id}`];
   all[`n${id}`] = kept;
-  await storage.document.set(BASES, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.bases));
+  await storage.document.set(BASES, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.bases, gone.map((x) => `n${x}`)));
 }
 /** What is kept for an instance, if it is a base frame of ours (made with the parts it holds).
  * @param {Snapshot} snap @param {import("sawhorse").Node} node @returns {KeptBase | null} */
@@ -3459,9 +3459,9 @@ async function buildBaseNow(job) {
     const { p: _p, n: _n, k: _k, ...rest } = was;
     if (kids.has(x)) keepList.push([x, { ...rest, ...stampOf(kids.get(x) ?? []) }]);
   }
-  if (keepList.length) await rememberOrWarn(rebuilt.map((r) => r.c.name).join(", ") || "The cabinet", keepList);
+  if (keepList.length) await rememberOrWarn(rebuilt.map((r) => r.c.name).join(", ") || "The cabinet", keepList, rebuilt.map((r) => r.c.id));
   try {
-    await rememberBase(id, { sizes: b, frame, length: p.length, depth: p.depth, fit: fingerprint(row), ...stampOf(kids.get(id) ?? []) });
+    await rememberBase(id, { sizes: b, frame, length: p.length, depth: p.depth, fit: fingerprint(row), ...stampOf(kids.get(id) ?? []) }, [...(old ? [old.id] : []), ...dropped.map((d) => d.id)]);
   } catch (e) {
     await ui.notify(`${name} is made, but its settings could not be kept in the document (${e instanceof Error ? e.message : String(e)}): it will not be edited as a base frame.`, { kind: "warning" });
   }
@@ -3678,7 +3678,7 @@ async function rebuildLadders(batch, bases_, rebuild, add, deleted = new Set()) 
     for (const m of made) {
       const id = /** @type {number} */ (result.value(m.ref.node));
       try {
-        await rememberBase(id, { sizes: m.b, frame: m.frame, length: m.p.length, depth: m.p.depth, fit: fingerprint(m.row), ...stampOf(kids.get(id) ?? []) });
+        await rememberBase(id, { sizes: m.b, frame: m.frame, length: m.p.length, depth: m.p.depth, fit: fingerprint(m.row), ...stampOf(kids.get(id) ?? []) }, [...replaced]);
       } catch (e) {
         await ui.notify(`${m.name} is made, but its settings could not be kept in the document (${e instanceof Error ? e.message : String(e)}): it will not be edited as a base frame.`, { kind: "warning" });
       }
