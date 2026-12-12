@@ -43,7 +43,7 @@ import { sayArea, topAreas, topCost, topFinish, topsStale } from "./countertops.
 import { planLights, STRIPS, TIED_WHY } from "./lights.js";
 import { afterRun, NO_WALL, NO_WALL_TO_PLACE, noRoomLine, onlyLeftLine, overlapLine, placeLabel, placeMore, placeNo, roomStatus, spanStatus, topSetLine, uppersMadeLine } from "./words.js";
 import { createFill } from "./fillblock.js";
-import { emptyLine, emptySpans, runNeeds, spanFree, withUnit } from "./fillrun.js";
+import { emptyLine, emptySpans, filledRuns, runNeeds, spanFree, withUnit } from "./fillrun.js";
 import { against } from "./against.js";
 import { tallButton, toTallRun } from "./tallrun.js";
 import { spotFor as placeSpotFor } from "./placespot.js";
@@ -298,8 +298,8 @@ async function stageRoom(b, next, mode, cabsNow, more) {
 const cabinets = async () => (await scan()).cabs;
 
 /** The cabinets, and the base frames (ladders) standing at the top of the model, in one read: a
- * cabinet's floor is its frame's top (room.js floorFor). `ids`: every node in the model, shown or not.
- * @returns {Promise<{ cabs: Cab[], frames: import("./room.js").FrameBox[], ids: Set<number> }>} */
+ * cabinet's floor is its frame's top (room.js floorFor). `ids`: every node in the model, shown or not. `solids`: every solid as read.
+ * @returns {Promise<{ cabs: Cab[], frames: import("./room.js").FrameBox[], ids: Set<number>, solids: import("sawhorse").Solid[] }>} */
 async function scan() {
   const [nodes, defs, solids] = await Promise.all([model.nodes(), model.definitions(), model.solids()]);
   const byDef = new Map(defs.map((d) => [d.id, d]));
@@ -314,7 +314,10 @@ async function scan() {
       if (up == null) break;
       top = up;
     }
-    if (top != null) parts.set(top, [...(parts.get(top) ?? []), s]);
+    if (top == null) continue;
+    const mine = parts.get(top);
+    if (mine) mine.push(s);
+    else parts.set(top, [s]);
   }
   /** @type {Cab[]} */
   const out = [];
@@ -343,7 +346,7 @@ async function scan() {
     const kind = kindByPlace({ id: n.id, name: "", min: f.min, max: f.max, world: f.world }, kindFromParts(mine.map((x) => x.name ?? ""), f.max[2] - f.min[2]));
     out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, sideDepth: sideDepth(f.world.linear, left), node: n, ...(sink ? { sink } : {}), ...(kind ? { kind } : {}) });
   }
-  return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)) };
+  return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)), solids };
 }
 
 /** Name each run's cabinets by their place, and take the place off loose ones. @param {import("sawhorse").FollowBatch} b @param {Cab[]} cabs @param {Room} r */
@@ -478,12 +481,7 @@ async function putOnFloor(id) {
 async function settleRun(id, paired) {
   if (paired) {
     const cabs = await cabinets();
-    const runs = paired.runs.map((r) => {
-      if (r.id !== id && room.runs.includes(r)) return r;
-      const depth = runNeeds(paired, r, cabs);
-      return depth == null ? r : { ...r, depth };
-    });
-    const next = { ...paired, runs };
+    const next = { ...paired, runs: filledRuns(paired, room, id, cabs) };
     if (!await build(next, "Fit the room to the new rows", (b) => void relabel(b, cabs, next), cabs))
       throw new Error("The cabinets were built. Undo the cabinets before trying this run again.");
     return "";
@@ -1096,15 +1094,12 @@ function refresh() {
       await load();
       const previous = lastCabs;
       const look = await scan();
-      ({ cabs: lastCabs, frames: lastFrames } = look);
+      let solids;
+      ({ cabs: lastCabs, frames: lastFrames, solids } = look);
       // A cabinet deleted from a run: the room fits itself to the ones left, and is read again as it then stands.
-      if (await refitAfterDelete(look.ids)) ({ cabs: lastCabs, frames: lastFrames } = await scan());
+      if (await refitAfterDelete(look.ids)) ({ cabs: lastCabs, frames: lastFrames, solids } = await scan());
       // A cabinet made or moved against a wall with no run: the room makes its run, and is read again as it then stands.
-      let solids = await model.solids();
-      if (await adoptNew(previous, solids)) {
-        ({ cabs: lastCabs, frames: lastFrames } = await scan());
-        solids = await model.solids();
-      }
+      if (await adoptNew(previous, solids)) ({ cabs: lastCabs, frames: lastFrames, solids } = await scan());
       fitAvailable = fitRuns(room, lastCabs) !== room;
       // As the model has it (an undo or the Tags pane may have changed it).
       const walls = solids.filter((x) => x.tag === WALLS_TAG);

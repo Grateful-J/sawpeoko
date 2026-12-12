@@ -9,6 +9,13 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Set a bar on one side of a peninsula, compare a raised slab with a level top, and see how much projects beyond the shelf panels. Adjust the front and ends of one wall countertop.
 - Preview a dishwasher opening with trim on either side. If space is tight, select the cabinet to narrow. Apply the spacing to move the row and its base in one undo.
 
+### Fixed (Kitchen review, 2026-12-12)
+
+- The **Parts checklist** and the **Assembly sheets** name the right piece for every part. In drawer bases a part could carry another drawer's label, left for right, or none. Print them again if you printed them before this.
+- A base with a stretcher top is a base whatever nailers it has, and a tall cabinet with nailers top and bottom is tall: Room layout now reads a cabinet's kind as Cabinet generator does, so Place offers the right run.
+- Building **Uppers** or **Both** on one run no longer changes the depth of other runs.
+- Selecting a cabinet takes the Kitchen panels less work: each cabinet's settings are read once for a click, and a drawer base is planned again only when its settings change.
+
 ### Fixed (Cabinet deletion, 2026-12-12)
 
 - Delete a cabinet and its generated base shortens, splits or disappears with it. The countertop, guides and labels follow in the same undo step. Select a whole run or both sides of a peninsula under **Change run**. Measurements stay available for refilling.
@@ -18,6 +25,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - A cabinet in sections can be built as stacked boxes: in **2 · Layout**, set **Boxes** to **One per section, stacked**. Each section gets its own sides, top, bottom, back and nailer, so a tall cabinet's parts are short enough for the sheet or the bed. A door shared with the section below covers the seam.
 - The cut list names each box's parts ("Box 2 left side") and gives hinge plate heights on that piece. A box too short for its nailers is refused with what to change. No fastener between boxes is named or drilled for.
 - A cabinet that is one box is cut exactly as before.
+
 ### Fixed (Peninsula corners, 2026-12-12)
 
 - Extend a shallow shelf row with a deep cabinet. **Place** lines up the fronts and shows how far the back crosses the invisible wall.
