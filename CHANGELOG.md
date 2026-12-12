@@ -10,6 +10,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - The room check says a cabinet at a corner that stands in front of the door or window on the next wall. Up to 1 1/2 in of it is a warning with how much.
 - **Generate** and **Add another like this** no longer make a cabinet inside one that stands there already: they name it, and nothing is made.
 - Changing a base frame's settings makes it again under its own cabinets only. It took in the rest of the row, so a cabinet beside it on another frame got a second ladder in the same place, and both were in the cut list.
+- A ladder under a row with a filler narrower than its stock (1 in on 2x4s) no longer has two sleepers in one place: each stands under its own cabinet's side.
 
 ### Fixed (Kitchen review, 2026-12-12)
 

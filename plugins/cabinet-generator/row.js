@@ -412,15 +412,33 @@ export function sections(x0, x1, joints, max) {
   return out;
 }
 
+/** The least wood kept between two sleepers' dados: 3 mm, as between any two cuts (cabinet.js WEB, a starting value). */
+const SLEEPER_WEB = 3 * MM;
+
 /**
  * The sleepers of one ladder (their left edges): one at each end, one centred under each
  * joint between cabinets inside it, and more between so none are further apart than the
- * spacing, centre to centre.
+ * spacing, centre to centre. Two joints nearer than a sleeper is thick (a filler narrower than the stock
+ * between two cabinets) would put two sleepers in one place: they stand outside the pair instead, each wholly under
+ * its own cabinet's side, or are one sleeper under both when the joints are nearly one.
  * @param {number} a @param {number} b @param {number[]} joints @param {number} T @param {number} spacing
  */
 export function sleepers(a, b, joints, T, spacing) {
-  const xs = [a, b - T];
-  for (const j of joints) if (j - T / 2 >= a + T + TOUCH && j + T / 2 <= b - T - TOUCH) xs.push(j - T / 2);
+  const clear = (/** @type {number} */ x) => x >= a + T + TOUCH && x + T <= b - T - TOUCH;
+  /** Joints one sleeper, or one pair, stands under: the first and the last of them, with the left edges of the sleepers. */
+  const under = (/** @type {number} */ first, /** @type {number} */ last) => ({ first, last, at: last - first < SLEEPER_WEB ? [(first + last) / 2 - T / 2] : [first - T, last] });
+  /** @type {ReturnType<typeof under>[]} */
+  const groups = [];
+  for (const j of joints.filter((x) => clear(x - T / 2)).sort((p, q) => p - q)) {
+    let g = under(j, j);
+    // The last sleeper before it reaches into this one: the two joints share, and may then reach the ones before.
+    for (let last = groups[groups.length - 1]; last && last.at[last.at.length - 1] + T - g.at[0] > TOUCH; last = groups[groups.length - 1]) {
+      g = under(last.first, g.last);
+      groups.pop();
+    }
+    groups.push(g);
+  }
+  const xs = [a, b - T, ...groups.flatMap((g) => g.at).filter(clear)];
   xs.sort((p, q) => p - q);
   const out = [xs[0]];
   for (let i = 1; i < xs.length; i++) {
