@@ -7,6 +7,8 @@ export interface Shape { outline: V2[]; width: number; gaps: number[]; t: number
 export function sub(a: V2, b: V2): V2;
 export function dot(a: V2, b: V2): number;
 export function left(d: V2): V2;
+export function along(a: V2, b: V2, k: number): V2;
+export function edge(p: V2[], i: number): Line & { len: number };
 export function area(p: V2[]): number;
 export function inside(p: V2[], x: V2, tol?: number): boolean;
 export function outlineProblem(p: V2[]): string;

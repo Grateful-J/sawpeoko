@@ -13,12 +13,23 @@ export interface VoidAsk {
   hinge: "left" | "right" | null;
   replace: number | null;
 }
-/** What a planned filler is: its doors, the width between its posts, its depth, its floor (m²), whether it is wider behind than in front, its filler strips. */
-export interface VoidInfo { doors: number; opening: number; deep: number; floor: number; before: boolean; strips: { left: number; right: number } }
+/** What a planned filler is: its doors, the width between its posts, its depth, its floor (m²), its filler strips, and how it goes in: any time, before what stands beside it, or put together where it stands. */
+export interface VoidInfo { doors: number; opening: number; deep: number; floor: number; goes: "any" | "first" | "built"; strips: { left: number; right: number } }
+/** One step of putting it together: the pieces that go on together, and the way they come from (cabinet axes; null: laid down first). */
+export interface VoidStep {
+  kind: "lay" | "decks" | "upright" | "post" | "kick" | "filler" | "door";
+  pieces: string[];
+  from: [number, number, number] | null;
+  pass?: { right: number; left: number };
+  to?: string;
+}
+/** `sizes` as built; `from` the settings its front was planned with, to keep. */
+export interface PlannedVoid { name: string; sizes: Sizes; from: Sizes; parts: Part[]; frame: Frame; info: VoidInfo; steps: VoidStep[] }
 export const VOID_NAME: string;
 export const VOID_BOTTOM: string;
 export const MAX_SHELVES: number;
 export function wallGap(metric: boolean): number;
 export function besideGap(metric: boolean): number;
 export function readVoid(data: unknown): VoidAsk;
-export function planVoid(ask: VoidAsk, at: { draft: Sizes; project: Project | null; metric: boolean; taken?: Set<string> }): { name: string; sizes: Sizes; parts: Part[]; frame: Frame; info: VoidInfo };
+export function planVoid(ask: VoidAsk, at: { draft: Sizes; project: Project | null; metric: boolean; taken?: Set<string> }): PlannedVoid;
+export function buildVoid(ask: VoidAsk, sizes: Sizes, metric: boolean): PlannedVoid;

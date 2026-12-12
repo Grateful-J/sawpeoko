@@ -48,6 +48,12 @@ export function pieces(parts: Part[]): Piece[] {
   }));
 }
 
+/** A piece somewhere else (inches). */
+export const moved = (p: Piece, by: P3): Piece => {
+  const go = (x: P3) => x.map((v, k) => v + by[k]) as P3;
+  return { ...p, faces: p.faces.map((f) => f.map((l) => l.map(go))), lo: go(p.lo), hi: go(p.hi) };
+};
+
 /** Whether a point is in a piece: how many of its faces a slanted ray crosses. */
 export function holds(p: Piece, x: P3): boolean {
   if (x.some((v, k) => v <= p.lo[k] || v >= p.hi[k])) return false;

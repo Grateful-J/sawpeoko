@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { besideGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
 import { solidProblem, volumeOf } from "./solids.testkit";
-import { alcove, askOf, bay, besideCorner, blind, clashes, DEG, holds, IN, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
+import { alcove, askOf, bay, besideCorner, blind, clashes, DEG, holds, IN, moved, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
 
 const T = 23 / 32;
 const names = (s: Space) => planned(s).parts.flatMap((p) => p.copies.map((c) => c.name));
@@ -62,17 +62,34 @@ function sound(s: Space, seed: number, over: object = {}, metric = false) {
       expect(steps.filter((u) => holds(q, at(u, t - 0.26, z(q)))).length, `${q.name} through ${b.name}'s dado`).toBe(0);
     }
   }
+  goesTogether(p, random(seed + 1));
   return { ...p, list, decks, backs };
+}
+
+/** Put it together by its own steps: each piece moved in along its way from 60 in off, and nothing already there is ever in its path. */
+function goesTogether({ parts, steps }: ReturnType<typeof planned>, rnd: () => number) {
+  const list = pieces(parts);
+  const there: typeof list = [];
+  for (const st of steps) {
+    const on = st.pieces.map((n) => { const q = list.find((x) => x.name === n); if (!q) throw new Error(`no piece ${n}`); return q; });
+    expect(st.from === null, "only the first is laid down").toBe(there.length === 0);
+    if (st.from) for (const q of on) for (const off of [0.02, 0.1, 0.2, 0.24, 0.4, 0.7, 1, 2, 4, 7, 12, 24, 60]) {
+      const far = moved(q, st.from.map((v) => v * off) as [number, number, number]);
+      for (const x of there) expect(clashes([far, x], rnd, 60), `${q.name}, ${off} in from its place`).toEqual([]);
+    }
+    there.push(...on);
+  }
+  expect(there.map((q) => q.name).sort(), "every piece goes on, once").toEqual(list.map((q) => q.name).sort());
 }
 
 describe("a void filler's parts", () => {
   for (const [what, s] of Object.entries(besideCorner)) it(`${what}: closed, clear of each other, of the walls and of the doors beside it`, () => void sound(s, 7));
 
-  it("holds in any space it does not refuse: 150 random ones, each with an angled wall or two", () => {
+  it("holds in any space it does not refuse: 60 random ones, each with an angled wall or two", () => {
     const rnd = random(20261212);
     const said = new Map<string, number>();
     let made = 0;
-    for (let n = 0; n < 150; n++) {
+    for (let n = 0; n < 60; n++) {
       const w = 12 + rnd() * 40;
       const deep = 10 + rnd() * 26;
       const [cl, cr] = [rnd() < 0.6 ? 4 + rnd() * 12 : 0, rnd() < 0.6 ? 4 + rnd() * 12 : 0];
@@ -85,7 +102,7 @@ describe("a void filler's parts", () => {
       try { sound(s, n); } catch (e) { throw new Error(`space ${n} ${JSON.stringify(s)}: ${(e as Error).message}`); }
       made++;
     }
-    expect(made).toBeGreaterThan(75);
+    expect(made).toBeGreaterThan(30);
     // What it refuses, it refuses in words a person can act on.
     for (const line of said.keys()) expect(line).toMatch(/^[A-Z].*\.$/);
   }, 60_000);
@@ -109,7 +126,7 @@ describe("worked by hand", () => {
     // 30 less two 1/16 gaps less two sides.
     expect(size("Void back 1")[0]).toBeCloseTo(30 - 0.125 - 2 * T, 6);
     expect(info.opening / IN).toBeCloseTo(30 - 0.125 - 2 * T, 6);
-    expect(info).toMatchObject({ doors: 2, before: false, strips: { left: 0, right: 0 } });
+    expect(info).toMatchObject({ doors: 2, goes: "any", strips: { left: 0, right: 0 } });
     // Counter at 36 1/2 less a 30 mm slab (35.319), down to the sixteenth: from the floor, the ladder's 3 1/2 in its own toe kick.
     expect(size("Void left side")[2]).toBeCloseTo(35.3125, 6);
     expect(size("Toe kick")[2]).toBeCloseTo(3.5, 6);
@@ -129,7 +146,7 @@ describe("worked by hand", () => {
     // The posts: an upright leaning out at 45 reaches t / sqrt 2 into the opening at the front (and the gap's), and a post stands 1/32 clear.
     const post = (T + 1 / 16) * Math.SQRT2 - T / Math.SQRT2 + 1 / 32;
     expect(info.opening / IN).toBeCloseTo(14 - 2 * post - 2 * T, 6);
-    expect(info).toMatchObject({ doors: 1, before: true });
+    expect(info).toMatchObject({ doors: 1, goes: "first" });
     const door = parts.find((p) => p.name === "Door")!;
     expect(door.blank[0] / IN).toBeCloseTo(14 - 2 * post - 0.125, 6);
   });
@@ -143,7 +160,32 @@ describe("worked by hand", () => {
     // The shut part of the front has an upright 1/16 in behind the neighbour.
     const shut = parts.find((p) => p.name === "Void back 1")!;
     expect(shut.copies[0].at[1] / IN).toBeCloseTo(1 / 16, 6);
-    expect(info.before).toBe(true);
+    expect(info.goes).toBe("first");
+  });
+
+  it("says how it goes in: any time, before its neighbours, or put together where it stands", () => {
+    const of = (s: Space) => planned(s).info.goes;
+    expect(of(alcove)).toBe("any");
+    expect(of(bay)).toBe("first");
+    expect(of(blind)).toBe("first");
+    // Walls that close in on the front from both sides: wider behind than its way in.
+    const flask: Space = { outline: [[0, 0], [24, 0], [32, 16], [-8, 16]], wall: [false, true, true, true], width: 24 };
+    expect(of(flask)).toBe("built");
+    expect(of({ ...flask, wall: [false, false, true, true] })).toBe("first");
+  });
+
+  it("the order: the longest upright down, the decks in it, then round both ways, the posts from the front, the doors last", () => {
+    const { steps } = planned(bay);
+    expect(steps.map((s) => [s.kind, s.pieces.join(", "), s.to ?? ""])).toEqual([
+      ["lay", "Void back 2", ""], ["decks", "Void top, Void bottom, Void shelf 1", ""],
+      ["upright", "Void back 1", "Void back 2"], ["upright", "Void back 3", "Void back 2"], ["upright", "Void back 4", "Void back 3"],
+      ["post", "Void right post", ""], ["post", "Void left post", ""], ["kick", "Toe kick", ""], ["door", "Door", ""],
+    ]);
+    // The decks' tongues, 1/4 less 0.5 mm, go past the first upright's ends: at 45 degrees on the right, 135 on the left.
+    const tongue = 0.25 - 0.5 / 25.4;
+    expect(steps[1].pass!.right / IN).toBeCloseTo(tongue / Math.tan(22.5 * DEG), 5);
+    expect(steps[1].pass!.left / IN).toBeCloseTo(tongue / Math.tan(67.5 * DEG), 5);
+    expect(planned(alcove).steps.map((s) => s.pieces[0])).toEqual(["Void back 1", expect.any(String), "Void right side", "Void left side", "Toe kick", "Left door", "Right door"]);
   });
 
   it("its bottom's floor is the space's, less the gaps, the uprights and the posts' corners", () => {

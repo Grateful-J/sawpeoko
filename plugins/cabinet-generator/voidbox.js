@@ -14,7 +14,7 @@ import { startedOver } from "./overrowplan.js";
 import { freeName } from "./row.js";
 import { planCabinet } from "./trim.js";
 import { fillerStart } from "./trimsizes.js";
-import { area, dot, layout, left, mouth, outlineProblem, plate, reach, seated, squareSides, sub, uprightsOf } from "./voidplan.js";
+import { along, area, dot, edge, layout, left, mouth, outlineProblem, plate, reach, seated, squareSides, sub, uprightsOf } from "./voidplan.js";
 
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./cabinet.js").Part} Part */
@@ -25,8 +25,14 @@ import { area, dot, layout, left, mouth, outlineProblem, plate, reach, seated, s
  * front beside each end turns in toward this one (radians, 0 in line), `fillers` the strips asked for (null: worked out here).
  * @typedef {{ outline: V2[], wall: boolean[], width: number, frame: Frame, turn: { left: number, right: number },
  *   fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null, replace: number | null }} VoidAsk */
-/** What a planned filler is, for the room to say: its doors, how wide they open, its floor (m²), whether it is wider behind than in front (it goes in before its neighbours).
- * @typedef {{ doors: number, opening: number, deep: number, floor: number, before: boolean, strips: { left: number, right: number } }} VoidInfo */
+/** What a planned filler is, for the room to say: its doors, how wide they open, its floor (m²), and how it goes in: "any" time, "first" (before what stands
+ * beside it), or "built" (no straight way in past the walls: put together where it stands).
+ * @typedef {{ doors: number, opening: number, deep: number, floor: number, goes: "any" | "first" | "built", strips: { left: number, right: number } }} VoidInfo */
+
+/** One step of putting it together: the pieces (by name) that go on together, and the way they come from (a direction in the cabinet's axes, null for
+ * the first, laid down). `pass`: how far the decks go past the right and left ends of the piece they are set in (less than 0: stop short of it),
+ * facing its dados; `to`: the piece the end of this one meets.
+ * @typedef {{ kind: "lay" | "decks" | "upright" | "post" | "kick" | "filler" | "door", pieces: string[], from: V3 | null, pass?: { right: number, left: number }, to?: string }} VoidStep */
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -147,15 +153,25 @@ function endOf({ turn, strip, own, reach: r, start, td, gap, metric }) {
 /** Parts moved across the cabinet. @param {Part} p @param {number} x @param {string} [name] @returns {Part} */
 const moved = (p, x, name = p.name) => ({ ...p, name, mesh: { ...p.mesh, name }, copies: p.copies.map((c) => ({ ...c, at: /** @type {V3} */ ([c.at[0] + x, c.at[1], c.at[2]]), name: name === p.name ? c.name : name })) });
 
+/** The filler for a checked question, named and planned as a new one. @param {VoidAsk} ask
+ * @param {{ draft: Sizes, project: import("./project.js").Project | null, metric: boolean, taken?: Set<string> }} at */
+export const planVoid = (ask, at) => buildVoid(ask, frontSizes(at.draft, at.project, at.metric, ask, freeName(VOID_NAME, at.taken ?? new Set())), at.metric);
+
+/** Whether a piece can leave in a straight line past edges with these inward normals, and so come in by it. @param {V2[]} normals */
+function wayOut(normals) {
+  const ways = normals.flatMap((n) => /** @type {V2[]} */ ([n, [-n[1], n[0]], [n[1], -n[0]]]));
+  return !normals.length || ways.some((w) => normals.every((n) => dot(w, n) >= -1e-6));
+}
+
 /**
- * The filler for a checked question, planned. Throws the one line that says what stops it.
- * @param {VoidAsk} ask @param {{ draft: Sizes, project: import("./project.js").Project | null, metric: boolean, taken?: Set<string> }} at
- * @returns {{ name: string, sizes: Sizes, parts: Part[], frame: Frame, info: VoidInfo }}
+ * The filler with the settings its front is planned with (frontSizes; kept in the document, so it is planned again the same). Throws the
+ * one line that says what stops it.
+ * @param {VoidAsk} ask @param {Sizes} s @param {boolean} metric
+ * @returns {{ name: string, sizes: Sizes, from: Sizes, parts: Part[], frame: Frame, info: VoidInfo, steps: VoidStep[] }} `sizes` as built (its front's width and its
+ * toe kick's setback worked out), `from` the settings given, to keep
  */
-export function planVoid(ask, at) {
-  const { metric } = at;
-  const name = freeName(VOID_NAME, at.taken ?? new Set());
-  const s = frontSizes(at.draft, at.project, metric, ask, name);
+export function buildVoid(ask, s, metric) {
+  const name = s.name;
   const t = s.thickness;
   const gaps = ask.outline.map((_, i) => (i && ask.wall[i] ? wallGap(metric) : besideGap(metric)));
   const shape = { outline: ask.outline, width: ask.width, gaps, t };
@@ -232,14 +248,18 @@ export function planVoid(ask, at) {
     // The space's own uprights, each with the decks' dados run right across it: both their ends are out of sight.
     const high = s.height;
     let no = 0;
+    /** The uprights that are made, in order round the space from the front's right end, with their names. @type {{ u: import("./voidplan.js").Upright, name: string }[]} */
+    const round = [];
     uprights.forEach((u, i) => {
-      if ((i === 0 && ownR) || (i === uprights.length - 1 && ownL)) return;
+      if (i === 0 && ownR) return void round.push({ u, name: "Void right side" });
+      if (i === uprights.length - 1 && ownL) return void round.push({ u, name: "Void left side" });
       // A side so short that its post stands in front of all of it holds nothing: it is left out.
       if (!decks.every((d) => seated(d.deck, u, d.deep) >= LEAST_DECK)) return;
       no++;
       const size = /** @type {V3} */ ([u.length, t, high]);
       const cuts = rails.map((r) => ({ min: /** @type {V3} */ ([0, t - s.dadoDepth, r.at[2] - s.fit / 2]), max: /** @type {V3} */ ([u.length, t, r.at[2] + t + s.fit / 2]) }));
       const n = `Void back ${no}`;
+      round.push({ u, name: n });
       parts.push({
         name: n, material: sideL.material, blank: size, mesh: partMesh(n, size, cuts), grain: grainFor(s, "Void back", size),
         copies: [{ at: [u.start[0], u.start[1], 0], name: n, turn: [[u.dir[0], -u.dir[1], 0], [u.dir[1], u.dir[0], 0], [0, 0, 1]] }],
@@ -252,16 +272,56 @@ export function planVoid(ask, at) {
     const tall = (door.finished ?? door.blank)[2];
     for (const [strip, right] of /** @type {const} */ ([[stripL, false], [stripR, true]]))
       if (strip) parts.push(stripPart(s, metric, door.material, [strip.width, doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, -td, z0], right ? "Void right filler" : "Void left filler"));
-    const xs = ask.outline.map((p) => p[0]);
+    const normals = ask.outline.map((p, i) => ({ n: left(edge(ask.outline, i).d), wall: i > 0 && ask.wall[i] })).slice(1);
+    // Behind a blind end the neighbour stands in front of it.
+    const shut = ask.outline[0][0] < -1e-6 || ask.outline[1][0] > ask.width + 1e-6;
+    /** @type {VoidInfo["goes"]} */
+    const goes = !wayOut(normals.filter((x) => x.wall).map((x) => x.n)) ? "built" : wayOut([...normals.map((x) => x.n), ...(shut ? [/** @type {V2} */ ([0, 1])] : [])]) ? "any" : "first";
     return {
-      name, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, frame: ask.frame,
+      steps: stepsOf(round, decks[0], parts, { posts: [...(ownR ? [] : ["Void right post"]), ...(ownL ? [] : ["Void left post"])] }),
+      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, frame: ask.frame,
       info: {
         doors: doors.length, opening: width - 2 * t, deep: Math.max(...ask.outline.map((p) => p[1])), floor: area(ask.outline),
-        before: Math.min(...xs) < -IN / 4 || Math.max(...xs) > ask.width + IN / 4,
+        goes,
         strips: { left: stripL?.width ?? 0, right: stripR?.width ?? 0 },
       },
     };
   }
+}
+
+/**
+ * The order it goes together in, one straight move a step. The decks are cut to the space's shape, so they set every angle: the longest
+ * upright is laid down, the decks stand in its dados, and each next upright is pressed square onto their edges, working both ways round
+ * from it. A post slides in from the front, its dados open at the back; then the kick, the filler strips and the doors. No step needs a
+ * piece bent, tilted or left out until later (tested: each piece moved in along its way, past every piece already there).
+ * @param {{ u: import("./voidplan.js").Upright, name: string }[]} round @param {{ deck: V2[], deep: number }} d a deck, and how far behind the uprights' outer faces its edge is
+ * @param {Part[]} parts @param {{ posts: string[] }} o @returns {VoidStep[]}
+ */
+function stepsOf(round, d, parts, { posts }) {
+  const names = (/** @type {RegExp} */ re) => parts.flatMap((p) => p.copies.map((c) => c.name ?? p.name)).filter((n) => re.test(n));
+  const backs = round.filter((r) => r.name.startsWith("Void back"));
+  const first = (backs.length ? backs : round).reduce((a, b) => (b.u.length > a.u.length + 1e-9 ? b : a));
+  const at = round.indexOf(first);
+  const inward = (/** @type {{ u: import("./voidplan.js").Upright }} */ r) => left(r.u.dir);
+  /** @param {V2} n @param {1 | -1} k @returns {V3} */
+  const way = (n, k) => [n[0] * k || 0, n[1] * k || 0, 0];
+  // How far the decks' edge in the first upright's dados goes past its ends.
+  const seat = along(first.u.start, inward(first), d.deep);
+  const on = d.deck.filter((p) => Math.abs(dot(sub(p, seat), inward(first))) < 1e-6).map((p) => dot(sub(p, first.u.start), first.u.dir));
+  const pass = { right: -Math.min(...on), left: Math.max(...on) - first.u.length };
+  const FRONT = /** @type {V3} */ ([0, -1, 0]);
+  /** @param {number} i @param {number} from @returns {VoidStep} */
+  const press = (i, from) => ({ kind: "upright", pieces: [round[i].name], from: way(inward(round[i]), -1), to: round[from].name });
+  return [
+    { kind: "lay", pieces: [first.name], from: null },
+    { kind: "decks", pieces: names(/^Void (bottom|top|shelf)/), from: way(inward(first), 1), pass },
+    ...Array.from({ length: at }, (_, k) => press(at - 1 - k, at - k)),
+    ...Array.from({ length: round.length - 1 - at }, (_, k) => press(at + 1 + k, at + k)),
+    ...posts.map((n) => /** @type {VoidStep} */ ({ kind: "post", pieces: [n], from: FRONT })),
+    ...names(/^Toe kick$/).map((n) => /** @type {VoidStep} */ ({ kind: "kick", pieces: [n], from: FRONT })),
+    ...names(/^Void (left|right) filler$/).map((n) => /** @type {VoidStep} */ ({ kind: "filler", pieces: [n], from: FRONT })),
+    ...names(/door$/i).map((n) => /** @type {VoidStep} */ ({ kind: "door", pieces: [n], from: FRONT })),
+  ];
 }
 
 /** A filler strip in door stock, banded as the doors are. @param {Sizes} s @param {boolean} metric @param {string} material @param {V3} size @param {V3} at @param {string} name @returns {Part} */
