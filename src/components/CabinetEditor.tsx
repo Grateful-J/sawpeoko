@@ -21,7 +21,7 @@ function CabinetEditor(props: PluginPanelProps) {
   const basics: PanelField[] = [];
   for (const field of props.fields) {
     if (field.type === "section") sections.push(field);
-    else if (field.id && actions.has(field.id)) footer.push(field);
+    else if (field.id && (actions.has(field.id) || field.id === "sinkPicker")) footer.push(field);
     else if (field.id === "overFridge" || field.id === "overDepth") fridge.push(field);
     else if (!sections.length) basics.push(field);
     else body.push(field);
@@ -29,10 +29,11 @@ function CabinetEditor(props: PluginPanelProps) {
   const active = sections.find((s) => s.value);
   const scroll = useRef<HTMLDivElement>(null);
   const name = basics.find((f) => f.id === "name");
+  const sinkShown = basics.some(f => f.id === "apron" || f.id === "bowl");
   const editing = footer.some((f) => f.id === "newCabinet");
   useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;
-  }, [active?.id, editing]);
+  }, [active?.id, editing, sinkShown]);
   return (
     <div className="kitchen-body cabinet-editor">
       <div className="cabinet-sections" role="group" aria-label="Cabinet settings">

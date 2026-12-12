@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Editing existing kitchens, 2026-12-12)
+
+- Click an appliance in a saved room to edit or move it. Add a hood from the range, make or edit a cabinet above the refrigerator, and open the sink choices from a selected sink base.
+
 ### Added (Kitchen options, 2026-12-12)
 
 - Plan an open or doored diagonal upper at either end of a wall. Both adjoining walls reserve its space.

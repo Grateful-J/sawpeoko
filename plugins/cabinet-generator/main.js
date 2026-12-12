@@ -78,6 +78,7 @@ let editingKey = /** @type {string | null} */ (null);
 let typedWidth = false;
 /** The Start from pick this cabinet's settings began as ("" for none yet, or for a cabinet that was selected): the select keeps showing it. */
 let presetId = "";
+let sinkOpen = false;
 /** The edited cabinet's settings as built (null when they were never kept), and its units. */
 let kept = /** @type {Sizes | null} */ (null);
 let keptUnits = false;
@@ -1076,6 +1077,14 @@ function body() {
   const out = [];
   // While a cabinet is selected the panel edits it: New cabinet leaves it and starts the next one.
   if (editing !== null) out.push({ type: "button", id: "newCabinet", label: "New cabinet" });
+  if (editing !== null && kept && !blindOn(sizes) && sizes.layout === "doors" && ((sizes.top === "stretchers" && !sizes.shelves) || apronOn(sizes))) {
+    // Use the generator's own sink choices and ordinary live edit, including the
+    // undermount choices when installed. Selecting a cabinet changes no parts.
+    const sinks = sinkFields(sizes);
+    const fitted = sinks.some(f => f.type === "select" && (f.id === "apron" || f.id === "bowl") && f.value !== "none");
+    out.push({ type: "button", id: "sinkPicker", label: sinkOpen ? "Close sink options" : fitted ? "Edit sink" : "Add sink", primary: true });
+    if (sinkOpen) out.push(...sinks);
+  }
   out.push(
     {
       type: "select",
@@ -1148,6 +1157,7 @@ const panel = await ui.registerPanel({
   onChange: (id, values) => {
     // A group's heading: open it (closing the one that was), or close it.
     if (SECTIONS.some((x) => x.id === id)) {
+      sinkOpen = false;
       view = values[id] ? id : "";
       void storage.app.set("view", view);
       return refresh();
@@ -1188,6 +1198,7 @@ const panel = await ui.registerPanel({
     }
     const before = sizes;
     if (id === "preset") {
+      sinkOpen = false;
       const p = String(values.preset ?? "");
       if (!p) return;
       presetId = [...PRESETS, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
@@ -1271,6 +1282,12 @@ const panel = await ui.registerPanel({
         await flushEdit();
         return generate("new", sizes);
       }
+      if (id === "sinkPicker" && editing !== null && kept) {
+        sinkOpen = !sinkOpen;
+        view = "";
+        shown = "";
+        return refresh();
+      }
       if (id === "newCabinet") return startNew();
       if (id === "makeTest") {
         sizes = read(values);
@@ -1278,6 +1295,11 @@ const panel = await ui.registerPanel({
         const s = sizes;
         const kind = testKind;
         return exclusive(() => makeTestNow(kind, s));
+      }
+      const direct = /^overFridge_(\d+)$/.exec(id);
+      if (direct) {
+        await flushEdit();
+        return exclusive(() => overFridgeNow(overDepth, draft, Number(direct[1])));
       }
       if (id === "overFridge") {
         sizes = read(values);
@@ -1498,6 +1520,7 @@ async function syncOnce() {
   // Another cabinet, or the same one with other parts (an edit in place undone or redone).
   if (id !== editing || key !== editingKey) {
     const same = id !== null && id === editing;
+    if (!same) sinkOpen = false;
     // A change still waiting for the cabinet the panel showed is made to that cabinet now.
     if (pending && pending.id !== id) void flushEdit();
     editing = id;
@@ -2056,7 +2079,7 @@ async function openings(snap) {
   const group = snap.nodes.find((n) => n.kind === "group" && n.parent == null && (n.name === "Room" || n.label === "Room"));
   if (!group) return [];
   const raw = await plugin.ask("com.sawhorse3d.room-layout", "openings", group.id).catch(() => null);
-  /** @type {{ name: string, kind: string, width: number, left: number, right: number, above: number, before: number | null, after: number | null, uppers: number[] }[]} */
+  /** @type {{ id?: number, overDepth?: number, name: string, kind: string, width: number, left: number, right: number, above: number, before: number | null, after: number | null, uppers: number[] }[]} */
   const valid = [];
   if (Array.isArray(raw)) for (const a of raw) {
     if (!a || typeof a.name !== "string" || typeof a.kind !== "string" || !(a.width > 0)) continue;
@@ -2086,9 +2109,14 @@ const FRONT_PART = /, (door|drawer) \d+$/;
 
 /** The refrigerator to go over: the one selected (or one of its parts), else the only one in the room. Null with the reason. */
 /** @returns {Promise<{ error: string } | { case: import("sawhorse").Solid, parts: import("sawhorse").Solid[] }>} */
-async function refrigeratorNow() {
+async function refrigeratorNow(wanted = "") {
   const solids = (await model.solids()).filter((x) => x.tag === APPLIANCE_TAG);
   const cases = solids.filter((x) => x.name !== null && FRIDGE_CASE.test(x.name));
+  if (wanted) {
+    const matches = cases.filter(c => c.name === wanted);
+    if (matches.length !== 1) return { error: "Choose a refrigerator with a unique name." };
+    return { case: matches[0], parts: solids.filter(x => x.name === wanted || x.name?.startsWith(wanted + ", ")) };
+  }
   const sel = (await model.selection()).flatMap((it) => (it.kind === "solid" ? solids.filter((x) => x.id === it.id) : []));
   const picked = cases.find((c) => sel.some((x) => x.name !== null && (x.name === c.name || x.name.startsWith(`${c.name}, `))));
   if (picked) return { case: picked, parts: solids.filter((x) => x.name === picked.name || (x.name ?? "").startsWith(`${picked.name}, `)) };
@@ -2112,15 +2140,25 @@ const extentOf = (b, a) => {
 /**
  * A new cabinet over the room's refrigerator, `depth` deep, made from `s` (the wall preset's layout). Refused with one line
  * saying what to change when the project has no heights, the fridge is not found or not upright, or there is no room above it.
- * @param {number} depth @param {Sizes} s
+ * @param {number} depth @param {Sizes} s @param {number} [id] from the Room appliance editor
  */
-async function overFridgeNow(depth, s) {
+async function overFridgeNow(depth, s, id) {
   const snap = await snapshot();
   const warn = (/** @type {string} */ text) => ui.notify(text, { kind: "warning" });
   const proj = snap.project;
   if (!proj?.heights) return warn("Set the project's heights first (Project setup): the cabinet over the fridge goes up to the upper top.");
+  const gaps = await openings(snap);
+  let wanted = "";
+  if (id != null) {
+    const matches = gaps.filter(a => a.id === id && a.kind === "refrigerator");
+    const picked = matches[0];
+    if (matches.length !== 1 || !picked.name || typeof picked.overDepth !== "number" || !Number.isFinite(picked.overDepth))
+      return warn("Choose the refrigerator again in Appliances.");
+    depth = picked.overDepth;
+    wanted = picked.name;
+  }
   if (!(depth > 0)) return warn("The depth over the fridge must be more than 0: type a depth.");
-  const fridge = await refrigeratorNow();
+  const fridge = await refrigeratorNow(wanted);
   if ("error" in fridge) return warn(fridge.error);
   const caseBox = await model.bounds([{ kind: "solid", id: fridge.case.id }]);
   if (!caseBox) return warn("The refrigerator has no box to go over: draw it again in Room layout.");
@@ -2162,7 +2200,7 @@ async function overFridgeNow(depth, s) {
       z1: c.world.translation[2] + c.height,
     }));
   const heights = heightsOf(proj.heights, proj.base, proj.grid);
-  const matching = (await openings(snap)).filter((a) => a.kind === "refrigerator" && a.name === fridge.case.name);
+  const matching = gaps.filter((a) => a.kind === "refrigerator" && a.name === fridge.case.name);
   const a = matching[0];
   if (matching.length !== 1 || Math.abs(right - left - a.width) > TOUCH) return warn("Enable Room layout and check the refrigerator dimensions before adding its upper.");
   const space = overFridgeSpace({ left: left - a.left, right: right + a.right, top, side: 0, above: a.above, upperTop: heights.upperTop, beside, fmt: said });

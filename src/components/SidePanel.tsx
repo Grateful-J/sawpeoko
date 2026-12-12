@@ -120,6 +120,11 @@ export interface SidePanelProps {
 export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, outliner, tags, focusTags = 0, cutlist, materials, styles, focusMaterials = 0, plugins, focusPlugins = 0, onPane }: SidePanelProps) {
   const [pane, setPane] = useState<PaneId>(storedPane);
   const [kitchenRequest, setKitchenRequest] = useState<PluginsPaneProps["request"]>();
+  useEffect(() => {
+    if (!plugins.pick) return;
+    setKitchenRequest(plugins.pick);
+    setPane("plugins");
+  }, [plugins.pick]);
   const fromStart: OutlinerProps["goPane"] = (destination) => {
     if (destination === "cutlist") return setPane("cutlist");
     setKitchenRequest({ destination });

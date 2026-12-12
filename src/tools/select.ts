@@ -136,6 +136,15 @@ export class SelectTool extends Tool {
           if (mode === "replace") h.setSelection([]);
           return;
         }
+        if (mode === "replace" && ent.kind === "node" && raw) {
+          const part = objectOf(raw);
+          const editing = part !== null && h.inspectPart?.(ent.node, part);
+          if (editing) {
+            h.setSelection([]);
+            h.status(editing);
+            return;
+          }
+        }
         h.setSelection(applySelection(h.selection(), [ent], mode));
         h.status(this.say(ent));
         return;
