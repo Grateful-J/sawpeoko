@@ -27,7 +27,7 @@ import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow,
 import { APPLIANCES, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
 import { blindOn } from "./blind.js";
 import { fillerStart } from "./trimsizes.js";
-import { followXform, framesAfterDelete, offFloor, planFollow, standsOn } from "./follow.js";
+import { followXform, framesAfterDelete, offFloor, ownRow, planFollow, standsOn } from "./follow.js";
 import { fingerprint, ladderNote, ladderState } from "./ladderfit.js";
 import { blindFixes, checksAround, cornerPlace, stripDefault } from "./blindrow.js";
 import { deadCorner, deadSide } from "./deadcorner.js";
@@ -2379,7 +2379,7 @@ async function rowFocus(/** @type {Snapshot} */ snap) {
   }
   const base = frames.find((b) => ids.has(b.id));
   if (base) {
-    return { kind: "base", base, row: ladderRowOf(base, list) };
+    return { kind: "base", base, row: ladderRowOf(base, list, frames) };
   }
   const selected = list.filter((c) => ids.has(c.id));
   if (!selected.length) return { kind: "none" };
@@ -2390,11 +2390,12 @@ async function rowFocus(/** @type {Snapshot} */ snap) {
 }
 
 /** The row a ladder base runs under, as the frame has it: the floor part of the row of a cabinet standing on it that is not
- * an upper. Empty when none stands on it (a frame made around uppers before they were left out is not refit).
- * @param {PlacedBase} base @param {Placed[]} list @returns {Placed[]} */
-function ladderRowOf(base, list) {
+ * an upper, as far as the cabinets that stand on another of the `frames` (follow.js ownRow). Empty when none stands on it (a frame
+ * made around uppers before they were left out is not refit).
+ * @param {PlacedBase} base @param {Placed[]} list @param {PlacedBase[]} frames @returns {Placed[]} */
+function ladderRowOf(base, list, frames) {
   const on = list.find((c) => heightKind(c.sizes) !== "wall" && standsOn(base, c));
-  return on ? floorRow(rowOf(list, on.id), on.id) : [];
+  return on ? ownRow(floorRow(rowOf(list, on.id), on.id), base, frames) : [];
 }
 
 /** The cabinets a ladder base is planned for in this view (empty: none, or an upper). @param {RowView} v @returns {Placed[]} */
@@ -3327,9 +3328,12 @@ async function buildBaseNow(job) {
     row = v.floor;
     if (!row.length) return void (await ui.notify(NO_BASE, { kind: "warning" }));
   } else {
-    old = (await placedBases(byId, snap)).find((x) => x.id === job.id) ?? null;
+    const all = await placedBases(byId, snap);
+    old = all.find((x) => x.id === job.id) ?? null;
     if (!old) return;
-    row = ladderRowOf(old, list);
+    // A frame going in the same step (Make it one ladder) leaves its cabinets to this one.
+    const going = job.kind === "refit" ? (job.drop ?? []) : [];
+    row = ladderRowOf(old, list, all.filter((x) => !going.includes(x.id)));
   }
   if (!row.length) return;
   /** @param {string} text */
