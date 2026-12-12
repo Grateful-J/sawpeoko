@@ -2,7 +2,7 @@
 // The tape starts at an inside corner, facing the wall. Saved openings still
 // measure from the first point drawn, even on a reversed or flipped wall.
 import { axis, inOpening } from "./besidegeo.js";
-import { apply, at, footprint, halfPieces, invert, isPlain, kindOf, overlaps, wallCount, wallName, wallPieces, TOL } from "./room.js";
+import { apply, at, upperSpans, footprint, halfPieces, invert, isPlain, kindOf, overlaps, wallCount, wallName, wallPieces, TOL } from "./room.js";
 import { spotFor } from "./placespot.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -31,6 +31,7 @@ export function windowOnWall(room, m, edit) {
   if (sill + height > room.walls.height + 1e-9) return { error: "Lower the sill or reduce the height to fit the wall." };
   const left = right ? ax.len - offset - width : offset;
   const { from, to } = ax.ends(left, left + width);
+  if (upperSpans(room, wall, sill, sill + height).some(([a, b]) => a < to - TOL && b > from + TOL)) return { error: "Move the window clear of the hood or diagonal upper." };
   const hit = room.openings.find((o) => o !== edit && o.wall === wall && o.from < to - 1e-9 && o.to > from + 1e-9);
   if (hit) return { error: `Move the window clear of ${hit.kind} ${hit.id}.` };
   const id = edit?.id ?? room.openings.reduce((n, o) => Math.max(n, o.id), 0) + 1;

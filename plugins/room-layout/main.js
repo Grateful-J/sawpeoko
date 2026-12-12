@@ -24,6 +24,7 @@ import { MOST, tips } from "./tips.js";
 import { deletedFromRun, REFIT_TITLE, refitLine } from "./refit.js";
 import { aimHeight, faceLines, wallUnderRay } from "./aim.js";
 import { LOW_TAG, lowItems, lowWall } from "./lowwall.js";
+import { cornerAt, cornerIssue, cornerProblem } from "./room.js";
 import { roomItems } from "./items.js";
 import { reserveTrim, returnGap } from "./spacing.js";
 import { barMeasure, sideDepth } from "./bar.js";
@@ -233,6 +234,13 @@ async function build(next, title, more, cabsNow, mode = wallsMode) {
   if (doc.context != null) {
     await ui.notify("Leave the cabinet you are inside first: click empty space with Select.", { kind: "warning" });
     return false;
+  }
+  for (const c of next.corners ?? []) {
+    const issue = cornerIssue(next.walls, c);
+    if (issue) {
+      await ui.notify(issue + " Edit or remove the diagonal upper first.", { kind: "warning" });
+      return false;
+    }
   }
   const b = model.batch(title);
   const save = await stageRoom(b, next, mode, cabsNow, () => more?.(b));
@@ -794,6 +802,53 @@ function windowFields(m, o) {
 
 let editHalf = "";
 let editWall = "";
+/** @typedef {import("./room.js").Corner} Corner */
+/** @type {Corner | null} */
+let diagonal = null;
+/** @param {number} wall @param {number} other */
+function existingCorner(wall, other) {
+  return room.corners?.find(c => c.wall === wall && c.other === other || c.wall === other && c.other === wall);
+}
+
+/** @param {Corner} c @param {boolean} remove @returns {Room} */
+function cornerRoom(c, remove) {
+  const old = existingCorner(c.wall, c.other);
+  const { corners = [], ...rest } = room;
+  const kept = corners.filter(x => x !== old);
+  if (!remove) kept.push(c);
+  return kept.length ? { ...rest, corners: kept } : rest;
+}
+
+/** @param {number} wall @returns {import("sawhorse").Field[]} */
+function diagonalFields(wall) {
+  /** @type {import("sawhorse").Field[]} */
+  const fields = [];
+  for (const right of [false, true]) {
+    const corner = cornerAt(room.walls, wall, right);
+    if (!corner) continue;
+    const edit = existingCorner(wall, corner.other);
+    fields.push({ type: "button", id: right ? "diagonalRight" : "diagonalLeft",
+      label: `${edit ? "Edit" : "Add"} diagonal upper · ${right ? "right" : "left"} · wall ${wallName(corner.other)}` });
+  }
+  const c = diagonal;
+  if (!c || c.wall !== wall) return fields;
+  const old = existingCorner(wall, c.other);
+  const problem = cornerProblem(cornerRoom(c, false), c, lastCabs);
+  fields.push(help(`Walls ${wallName(wall)} and ${wallName(c.other)} · planning only`,
+    "Left and right as you face the wall. Starting sizes follow your upper run. This preview reserves both walls. No diagonal parts or drilling enter the cut list."),
+    length("diagonalReach", "Reach on each wall", c.reach), length("diagonalDepth", "Side depth", c.depth),
+    length("diagonalHeight", "Height", c.height), length("diagonalBottom", "Bottom above floor", c.bottom),
+    { type: "number", unit: "count", id: "diagonalShelves", label: "Shelves", min: 0, max: 12, value: c.shelves },
+    { type: "checkbox", id: "diagonalOpen", label: "Open front", value: c.open });
+  if (problem) fields.push({ type: "note", id: "diagonalProblem", tone: "error", text: problem });
+  else fields.push(help(`Diagonal face ${fmtU((c.reach - c.depth) * Math.SQRT2)}`, "Overall face span before door reveals and edge details."));
+  fields.push({ type: "button", id: "diagonalApply", label: old ? "Update diagonal upper" : "Place diagonal upper", primary: true, disabled: !!problem });
+  if (old) fields.push({ type: "button", id: "diagonalRemove", label: "Remove diagonal upper" });
+  fields.push({ type: "button", id: "diagonalCancel", label: "Cancel" });
+  return fields;
+}
+
+
 /** The face "Fill wall 2 with a run" goes on: a room wall's number or a half wall's face ("h1a"), as the select holds it. */
 let alongKey = "";
 /** A face as the panel names it. @param {import("./room.js").Seg} g */
@@ -957,6 +1012,7 @@ function body() {
       const g = walls.find((x) => `${x.i}` === editWall);
       if (g) {
         out.push({ type: "button", id: "measureWindow", label: `Add window on wall ${wallName(g.i)}` });
+        if (!room.sketch) out.push(...diagonalFields(Number(g.i)));
         out.push(length("wallLength", "Length", g.len), { type: "button", id: "deleteWall", label: `Remove wall ${wallName(g.i)}` });
         if (room.walls.more && typeof g.i === "number" && !chainAt(room.walls, g.i).chain.closed) out.push({ type: "button", id: "flip", label: `Room on the other side of wall ${wallName(g.i)}` });
       }
@@ -1280,6 +1336,18 @@ panel = await ui.registerPanel({
       return refresh();
     }
     const num = typeof v === "number" && Number.isFinite(v) ? v : null;
+    if (id === "editWall") diagonal = null;
+    if (diagonal && id.startsWith("diagonal")) {
+      if (id === "diagonalOpen") diagonal.open = v === true;
+      else if (num != null) {
+        if (id === "diagonalReach") diagonal.reach = num;
+        if (id === "diagonalDepth") diagonal.depth = num;
+        if (id === "diagonalHeight") diagonal.height = num;
+        if (id === "diagonalBottom") diagonal.bottom = num;
+        if (id === "diagonalShelves") diagonal.shelves = num;
+      }
+      return panel?.setBody(body());
+    }
     if (id === "windowWall" && windowDraft && typeof v === "string" && v !== "") {
       windowDraft.wall = Number(v);
       return panel?.setBody(body());
@@ -1452,6 +1520,29 @@ panel = await ui.registerPanel({
     return panel?.setBody(body());
   },
   async onAction(id) {
+    if (id === "diagonalLeft" || id === "diagonalRight") {
+      const wall = Number(editWall), right = id === "diagonalRight";
+      const at = cornerAt(room.walls, wall, right);
+      if (!at || !editWall) return;
+      const other = at.other;
+      const current = existingCorner(wall, other);
+      diagonal = { reach: metric() ? 0.6 : 24 * IN, shelves: 2, open: false,
+        ...settings.wall, ...current, wall, other, right };
+      return panel?.setBody(body());
+    }
+    if (id === "diagonalCancel") {
+      diagonal = null;
+      return panel?.setBody(body());
+    }
+    if ((id === "diagonalApply" || id === "diagonalRemove") && diagonal && String(diagonal.wall) === editWall) {
+      const c = diagonal;
+      const remove = id === "diagonalRemove";
+      const next = cornerRoom(c, remove);
+      const problem = !remove && cornerProblem(next, c, await cabinets());
+      if (problem) return ui.notify(problem, { kind: "warning" });
+      if (await build(next, remove ? "Remove diagonal upper" : "Place diagonal upper")) diagonal = null;
+      return refresh();
+    }
     if (id === "fitRuns") {
       const cabs = await cabinets();
       const next = fitRuns(room, cabs);

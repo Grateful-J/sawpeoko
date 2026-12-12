@@ -119,13 +119,15 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 
 ## 2c. The corner suite and the feature pieces
 
-Nothing here is built until its numbers are quoted from a maker's own sheet. What was read and what the owner needs to look up is in `docs/research/corner-suite-sources.md`, `blum-blind-corner-hinge.md`, `lazy-susan-sources.md`, `floating-shelf-sources.md`, `bottle-and-stemware-sources.md` and `feature-pieces-sources.md`.
+**In the app.** Start from a blind upper, left or right, or a spice rack with storage above. The default narrow pull-out and the door baskets model purchased organizers. The open rack cuts the shelves. Room layout includes an adjustable hood over a range and an open or closed diagonal upper at either end of a wall.
+
+**Waiting on specifications.** The hood and diagonal upper are for room planning. Cutting a shroud, machining the diagonal cabinet and drilling for a purchased organizer still need maker details. What was read and what the owner needs to look up is in `docs/research/corner-suite-sources.md`, `blum-blind-corner-hinge.md`, `lazy-susan-sources.md`, `floating-shelf-sources.md`, `bottle-and-stemware-sources.md` and `feature-pieces-sources.md`.
 
 | Piece | Waiting on |
 |---|---|
 | Blind corner door hinged from the blind panel | Blum's blind corner hinge: the panel's least width, the overlay, the plate (catalogue pages 96 and 144) |
 | Corner base with a lazy susan | Rev-A-Shelf's own minimum cabinet for each shelf size; Blum's bi-fold hinge sheet |
-| Diagonal corner, corner drawers, blind corner pull-outs | Each maker's planning sheet |
+| Diagonal corner cuts, corner drawers, blind corner pull-outs | Each maker's planning sheet |
 | Wine cubbies, a tall liquor cabinet, a stemware rack | Bottle and glass sizes from makers; a rack maker's cell and rail spacing |
 | Floating shelves | A bracket maker's rod, hole, least shelf thickness and load |
 | A coffee station; a hidden air fryer shelf | The appliances' model numbers. An air fryer must be pulled clear of the cabinet to run: makers ask for 5 to 6 in on all sides and above (`appliance-clearance-sources.md`). Blum prints 100 lb for TANDEM; the 563H's own shelf rating was not found (`appliance-pullout-runner-sources.md`). Lift-up doors are the best sourced; their boring diagrams were not readable (`station-door-hardware-sources.md`). |
@@ -133,7 +135,7 @@ Nothing here is built until its numbers are quoted from a maker's own sheet. Wha
 | A range hood shroud | The hood. Makers differ: 20 to 36 in over the cooktop. The liner's cut-out and clearance to wood were not found (same file). |
 | Glass fronts, light channels, finger pulls, fluting, drawer pegs | The glass rabbet, the groove for an LED profile, the bit's stock thickness, the peg spacing (`inserts-glass-led-fluting-sources.md`). |
 | A bench base | Seat 18 in high and 18 in deep, from one trade article; the table height was not found (`peninsula-seating-hood-bench-sources.md`). |
-| Drawer inserts, tray dividers, curved end shelves, a finished back for the peninsula, an appliance garage, a spice pull-out | Not started. |
+| Drawer inserts, tray dividers, curved end shelves, a finished back for the peninsula, an appliance garage | Not started. |
 
 ## 2b. The hardware on hand
 
