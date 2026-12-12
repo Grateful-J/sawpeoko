@@ -7,6 +7,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Editing existing kitchens, 2026-12-12)
 
 - Click an appliance in a saved room to edit or move it. Add a hood from the range, make or edit a cabinet above the refrigerator, and open the sink choices from a selected sink base.
+### Added (Sinks and appliances drawn, 2026-12-12)
+
+- **Wine rack**, a new kind of appliance: a bought rack in a run, drawn with its cells, its size typed.
+- **A range, a dishwasher, a wine fridge and a microwave look like themselves**, not gray boxes: knobs, oven door, burners and grates; a pocket handle and a kick plate; shelves behind a framed door. **Color** makes a range, a dishwasher or a microwave white glass (the start), stainless steel or black. A room drawn before shows them the next time it is redrawn.
+- **The countertop opens over an undermount sink**, in its place and its size, and is fitted again when the sink moves or is changed. A window centers on the sink, and the design tips measure from it. The area for an estimate stays whole, and the stone is cut from the sink's own template.
+- **An undermount sink in a sink base.** In **2 · Layout**, pick **Undermount sink**: Kraus Kore KWU110-36 or KWU110-32, Ruvati RVG2080, or another whose sizes you type, in the colors it is sold in. The stretchers are built narrower so the sink goes between them, and the shop sheet says so. A base too narrow for the sink has one button that makes it wide enough. A cabinet with no undermount sink is cut as before.
 
 ### Added (Kitchen options, 2026-12-12)
 

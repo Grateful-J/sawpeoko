@@ -82,7 +82,13 @@ const MATERIALS = {
   appliance: { name: "Room appliance", color: /** @type {[number, number, number, number]} */ ([196, 186, 170, 255]) },
   appliance_door: { name: "Room appliance door", color: /** @type {[number, number, number, number]} */ ([208, 210, 214, 255]) },
   appliance_trim: { name: "Room appliance trim", color: /** @type {[number, number, number, number]} */ ([64, 66, 70, 255]) },
+  appliance_white: { name: "Room appliance white", color: /** @type {[number, number, number, number]} */ ([236, 237, 232, 255]) },
+  appliance_steel: { name: "Room appliance steel", color: /** @type {[number, number, number, number]} */ ([176, 179, 183, 255]) },
+  appliance_black: { name: "Room appliance black", color: /** @type {[number, number, number, number]} */ ([27, 28, 30, 255]) },
+  appliance_rack: { name: "Room rack wood", color: /** @type {[number, number, number, number]} */ ([158, 112, 70, 255]) },
 };
+/** The materials only some appliances are drawn in: added to a model when something uses them. @type {(keyof typeof MATERIALS)[]} */
+const WHEN_USED = ["appliance_white", "appliance_steel", "appliance_black", "appliance_rack"];
 const KIND_LABEL = { base: "Base", wall: "Uppers", tall: "Tall", door: "Door", window: "Window", walkway: "Walkway" };
 
 const metric = () => ["mm", "cm", "m"].includes(units.system());
@@ -215,10 +221,11 @@ const syncFinish = async () => {
 };
 await syncFinish();
 
-/** The materials the room uses that the model does not have yet. */
-async function missingMaterials() {
+/** The materials the room uses that the model does not have yet. @param {Set<string>} used the names its solids are in */
+async function missingMaterials(used) {
   const have = new Set((await model.materials()).map((m) => m.name.toLowerCase()));
-  return Object.values(MATERIALS).filter((m) => !have.has(m.name.toLowerCase()));
+  const rare = new Set(WHEN_USED.map((k) => MATERIALS[k].name));
+  return Object.values(MATERIALS).filter((m) => !have.has(m.name.toLowerCase()) && (!rare.has(m.name) || used.has(m.name)));
 }
 
 /** Replace the room in the model with `next`, one undo step named `title`. The old group goes
@@ -265,7 +272,7 @@ async function stageRoom(b, next, mode, cabsNow, more) {
   /** @type {import("sawhorse").Ref | null} */
   let made = null;
   if (items.length) {
-    const mats = await missingMaterials();
+    const mats = await missingMaterials(new Set(items.map((x) => x.material)));
     made = b.op({ op: "import", items, ...(mats.length ? { materials: mats.map((m) => ({ name: m.name, color: m.color })) } : {}) });
     const g = made.get("groups.0");
     b.op({ op: "set_include", part: { node: g }, include: false });
@@ -341,19 +348,20 @@ async function scan() {
       continue;
     }
     // Where it really stands: its parts say, since the generator builds a cabinet beside a neighbour already turned.
-    // A farmhouse sink is drawn in its cabinet and is no part of it (the cabinet generator's SINK).
+    // A sink is drawn in its cabinet and is no part of it (the cabinet generator's SINK and BOWL).
     const every = parts.get(n.id) ?? [];
-    const mine = every.filter((x) => x.name !== "Farmhouse sink");
+    const mine = every.filter((x) => !/^(Farmhouse|Undermount) sink( drain)?$/.test(x.name ?? ""));
     // A stacked cabinet has a side a box ("Box 2 left side"): all of them are its side.
     const named = (/** @type {string} */ nm) => mine.filter((x) => x.name === nm || (x.name ?? "").replace(/^Box \d+ (.)/, (_m, /** @type {string} */ c) => c.toUpperCase()) === nm);
     const hull = (/** @type {import("sawhorse").Solid[]} */ list) => (list.length ? { min: /** @type {V3} */ ([0, 1, 2].map((k) => Math.min(...list.map((x) => x.min[k])))), max: /** @type {V3} */ ([0, 1, 2].map((k) => Math.max(...list.map((x) => x.max[k])))) } : undefined);
-    const sink = hull(every.filter((x) => x.name === "Farmhouse sink"));
+    const under = every.filter((x) => x.name === "Undermount sink");
+    const sink = hull(under.length ? under : every.filter((x) => x.name === "Farmhouse sink"));
     const left = hull(named("Left side"));
     const f = cabinetFrame(n.transform, d, { left, right: hull(named("Right side")), all: mine, shown: mine.length < every.length });
     // Its kind is said by its parts (kindFromParts): a 12 in deep base is a base, not an upper that its depth would make it. A cabinet
     // the parts call a base that hangs above 12 in is an upper by its place (kindByPlace).
     const kind = kindByPlace({ id: n.id, name: "", min: f.min, max: f.max, world: f.world }, kindFromParts(mine.map((x) => x.name ?? ""), f.max[2] - f.min[2]));
-    out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, sideDepth: sideDepth(f.world.linear, left), node: n, ...(sink ? { sink } : {}), ...(kind ? { kind } : {}) });
+    out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, sideDepth: sideDepth(f.world.linear, left), node: n, ...(sink ? { sink } : {}), ...(under.length ? { sinkUnder: true } : {}), ...(kind ? { kind } : {}) });
   }
   return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)), solids };
 }

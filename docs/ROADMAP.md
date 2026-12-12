@@ -153,6 +153,7 @@ Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pair
 | Step | What you get | Status |
 |---|---|---|
 | Farmhouse sink base | **Farmhouse sink base · apron shows**: three Kohler Whitehaven sinks, or another's five sizes typed; rails on posts carry it, doors clear the apron, and the sink is drawn in place. Sources in `docs/research/sink-base-sources.md`. No maker's frameless instructions were found. | Built |
+| Undermount sink | **Undermount sink** in a sink base: two Kraus Kore sinks, a Ruvati, or another's sizes typed. The stretchers clear it, the countertop opens over the bowl. Sources in `docs/research/undermount-sink-specs-sources.md`. The clips' room is not printed by either maker. | Built |
 | Sections | One cabinet split bottom to top: pull-out trays with no faces, shelves or drawers, each with its own door, a shared one or none. | Built |
 | Stacked boxes | A cabinet in sections built as one box a section, stacked: shorter sides and backs for a cabinet taller than the sheet or the bed. A shared door covers a seam. No fastener between boxes is named: no maker's instructions were found. | Built |
 | Pull-out pantry | A tall cabinet to start from: trays below, shelves over them. Sources in `docs/research/pullout-pantry-sources.md`; Blum has no rule for a TANDEM box with no front, so cut one tray first. | Built |

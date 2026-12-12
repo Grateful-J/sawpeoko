@@ -53,3 +53,5 @@ export function drawerHit(front: Front, travel: number, obstacles: Obstacle[]): 
 export function doorHit(leaf: Leaf, obstacles: Obstacle[]): { ob: Obstacle; dist: number; radius: number } | null;
 export function sideGap(leaf: Front, side: "left" | "right", obstacles: Obstacle[], turned: boolean): { ob: Obstacle; gap: number } | null;
 export function frontLines(self: Self, obstacles: Obstacle[], say: (m: number) => string): Line[];
+/** The room's solids with each drawn appliance as one box of its own size. */
+export function wholeAppliances<T extends { name: string; min: number[]; max: number[] }>(solids: T[]): T[];

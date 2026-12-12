@@ -93,6 +93,8 @@ export interface Cab {
   world: Frame;
   /** A farmhouse sink drawn in it, in the model. */
   sink?: { min: V3; max: V3 };
+  /** That sink is an undermount one: the countertop has a hole over its bowl, and not a notch from the front. */
+  sinkUnder?: boolean;
   /** The kind of run it goes on, said and not read from its box (an appliance carried by Place). */
   kind?: RunKind;
 }
@@ -219,7 +221,7 @@ export function looseRuns(room: Room, loose: Cab[], fmt: (m: number) => string):
 export function nextRunId(runs: Run[]): string;
 export function clearOfDoors(room: Room, r: Run, keep: number): Run | null;
 export function uppersOver(room: Room, under: Run[], sz: Sizes): Run[];
-export function tops(room: Room, cabs?: Cab[]): { name: string; poly: V2[]; z0: number; z1: number; shape?: V2[]; solid?: string }[];
+export function tops(room: Room, cabs?: Cab[]): { name: string; poly: V2[]; z0: number; z1: number; shape?: V2[]; solid?: string; holes?: V2[][] }[];
 export function noRun(room: Room, loose: Cab[]): { wall: WallKey; up: boolean; cabs: Cab[] }[];
 export function runFor(room: Room, wall: WallKey, cabs: Cab[]): { run: Run } | { error: string };
 export function check(room: Room, cabs: Cab[], fmt: (m: number) => string, project?: unknown, frames?: FrameBox[]): Finding[];

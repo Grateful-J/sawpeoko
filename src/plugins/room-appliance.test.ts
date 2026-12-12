@@ -492,8 +492,12 @@ describe("dishwasher trim outside the installation opening", () => {
     expect(membership(r,p.after).byRun.get("G")!.map(m => [inch(m.t0),inch(m.t1)])).toEqual([[26,66],[66,114]]);
     expect(tops(r,p.after)[0].poly.map(([x])=>inch(x))).toEqual([0,114,114,0]);
     const items = roomItems(r,p.after).filter(i=>i.tag === "appliances");
-    expect(items).toHaveLength(3);
-    expect(items.map(i=>inch(Math.min(...i.positions.map(p=>p[0]))))).toEqual([89,113,88]);
+    // The dishwasher's own parts stay in its 24 in; the strips stand outside them.
+    const low = (i: (typeof items)[number]) => inch(Math.min(...i.positions.map(p=>p[0])));
+    const strips = items.filter(i=>i.name.includes("trim allowance"));
+    expect(strips.map(low)).toEqual([113,88]);
+    expect(low(items[0])).toBe(89);
+    for (const i of items) if (!strips.includes(i)) for (const p of i.positions) { expect(inch(p[0])).toBeGreaterThanOrEqual(89); expect(inch(p[0])).toBeLessThanOrEqual(113); }
     const back = reserveTrim(r,p.after,id,0,0,fmt);
     if ("error" in back) throw new Error(back.error);
     expect(inch(back.delta)).toBe(-2);

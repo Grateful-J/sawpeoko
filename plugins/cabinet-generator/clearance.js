@@ -39,6 +39,33 @@ export const CLEARANCE = 2.5 * IN;
 
 const lap = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ b0, /** @type {number} */ b1) => Math.min(a1, b1) - Math.max(a0, b0);
 
+/** The parts a drawn appliance has past its own box (room-layout's appmodels.js): pulls, knobs and grates, which no check counts. */
+const PAST_BOX = /, (door pull|knob \d+|dial|handle|window|oven window|burner \d+|grates)$/;
+
+/** The room's solids with each drawn appliance (a range, a dishwasher, a wine fridge, a wine rack, a microwave: a case, and parts
+ * named for it) as one box of its own size, so a check reads the same whatever is drawn on its front. A refrigerator's parts, a
+ * plain box and a wall stay as they are. @template {{ name: string, min: number[], max: number[] }} T @param {T[]} solids @returns {T[]} */
+export function wholeAppliances(solids) {
+  /** @type {Map<string, T>} */
+  const whole = new Map();
+  /** @type {T[]} */
+  const out = [];
+  for (const x of solids) {
+    const base = x.name.replace(/, [^,]+$/, "");
+    const own = base === x.name ? null : whole.get(base);
+    if (own) {
+      if (PAST_BOX.test(x.name)) continue;
+      own.min = own.min.map((v, k) => Math.min(v, x.min[k]));
+      own.max = own.max.map((v, k) => Math.max(v, x.max[k]));
+      continue;
+    }
+    const copy = { ...x };
+    if (!/^Refrigerator\b/.test(x.name)) whole.set(x.name, copy);
+    out.push(copy);
+  }
+  return out;
+}
+
 /**
  * Everything in one cabinet's way, in its own axes: the other cabinets (their boxes with what
  * stands beside them and their fronts), and the room's solids (walls, appliance boxes: `min`,

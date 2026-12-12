@@ -32,5 +32,5 @@ test("size a range hood, move the range and remove just the hood", async ({ page
   await expect.poll(() => lip(21)).toBe(1);
   await press("appHoodRemove");
   await expect.poll(() => lip(21)).toBe(0);
-  expect(boxed(await solidsNow(page), [24, 0, 0, 54, 25, 36])).toHaveLength(1);
+  expect(boxed(await solidsNow(page), [24, 0, 35.5, 54, 25, 36])).toHaveLength(1);
 });
