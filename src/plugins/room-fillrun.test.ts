@@ -50,7 +50,8 @@ describe("where each cabinet of a fill stands on a run", () => {
     const seen = new Set<boolean>();
     for (const cw of [false, true]) {
       for (const wall of [0, 1, 2, 3]) {
-        const len = [144, 96, 144, 96][wall];
+        // Drawn clockwise the room starts up its short side.
+        const len = (cw ? [96, 144, 96, 144] : [144, 96, 144, 96])[wall];
         for (const kind of ["base", "wall", "tall"] as const) {
           const r = room({}, undefined, cw);
           seen.add(runEnds(r, run(wall, 0, 60)).forward);

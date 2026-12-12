@@ -1010,13 +1010,24 @@ export function packHeld(length, items, blocked) {
 }
 
 /** What Pack does to a run: its cabinets (`list`, as `membership` gives them), the obstacles, and
- * `packHeld`'s answer. The one function the check and the Pack button both use.
+ * `packHeld`'s answer; `into`: what it would have put a cabinet in, when that is why nothing moves. The one function the check and the Pack button both use.
  * @param {Room} room @param {Run} r @param {Cab[]} cabs @param {Map<string, { cab: Cab, t0: number, t1: number, label: string }[]>} byRun @param {Set<number>} [held] */
 export function packPlan(room, r, cabs, byRun, held = heldIds(room, cabs, byRun)) {
   const list = byRun.get(r.id) ?? [];
   const block = obstacles(room, r, cabs, list.map((m) => m.cab));
   const p = packHeld(r.to - r.from, list.map((m) => ({ w: m.t1 - m.t0, t0: m.t0, held: held.has(m.cab.id) })), block);
-  return { list, block, held, ...p };
+  // A cabinet clear of everything fixed is not slid into it: then nothing is packed, and `into` says why.
+  let into = "";
+  // (An appliance of the next wall's run, too: the run's own are in `block`.)
+  const inWay = (/** @type {Cab} */ c) => fixedIn(room, c, r.wall) || inAppliance(room, footprint(c));
+  if (p.moves)
+    for (const [k, m] of list.entries()) {
+      if (into || held.has(m.cab.id) || Math.abs(p.t[k] - m.t0) <= TOL || inWay(m.cab)) continue;
+      const a = alongRun(room, r, m.cab);
+      const why = inWay({ ...m.cab, world: frameOnRun(room, r, m.cab, p.t[k], a.z0, a.back) });
+      if (why) into = `${bareName(m.cab.name)} ${why}`;
+    }
+  return { list, block, held, ...p, ...(into ? { moves: false, into } : {}) };
 }
 
 /** What a snap caught, for the status line: a `wall` (its end, a door's or window's edge, a half wall's end), a `cabinet`'s side, a
@@ -1089,12 +1100,45 @@ export function whyNot(room, r, moved, others) {
     if (Math.min(f.z1, fp.z1) - Math.max(f.z0, fp.z0) > TOL && overlaps(f.corners, fp.corners)) return `in ${o.name}`;
   }
   // An appliance and the space it needs round it: nothing is put there to be found by the check afterwards.
+  return inAppliance(room, fp);
+}
+
+/** The appliance whose space a box stands in, in words, or "". @param {Room} room @param {ReturnType<typeof footprint>} fp */
+function inAppliance(room, fp) {
   for (const a of room.appliances ?? []) {
     const b = applianceBox(room, a)?.space;
     if (b && Math.min(b.z1, fp.z1) - Math.max(b.z0, fp.z0) > TOL && overlaps(b.poly, fp.corners)) return `in the space ${a.name.toLowerCase()} needs`;
   }
   return "";
 }
+
+/** The fixed parts of the room a box stands in, each in words: a half wall, a room wall, and what must stay open: a door or walkway
+ * under its head, a window between its sill and its head, from the wall's face to ON_WALL into the room, so a cabinet at a corner
+ * that covers one on the next wall counts. @param {Room} room @param {ReturnType<typeof footprint>} fp
+ * @returns {{ wall: WallKey | null, by: number, text: string }[]} `wall`: the wall an opening is on (else null), and `by` how much of its width is covered */
+function fixedAt(room, fp) {
+  const meets = (/** @type {V2[]} */ poly, /** @type {number} */ z0, /** @type {number} */ z1) => Math.min(z1, fp.z1) - Math.max(z0, fp.z0) > TOL && overlaps(poly, fp.corners);
+  /** @type {{ wall: WallKey | null, by: number, text: string }[]} */
+  const out = halfPieces(room).filter((h) => meets(h.poly, h.z0, h.z1)).map((h) => ({ wall: null, by: Infinity, text: `in half wall H${h.half}` }));
+  for (const o of room.openings) {
+    const g = face(room, o.wall);
+    if (!meets([at(g, o.from), at(g, o.to), at(g, o.to, ON_WALL), at(g, o.from, ON_WALL)], o.kind === "window" ? o.sill : 0, o.head)) continue;
+    const along = fp.corners.map((p) => project(g, p).s);
+    out.push({ wall: o.wall, by: Math.min(o.to, Math.max(...along)) - Math.max(o.from, Math.min(...along)), text: `${o.kind === "window" ? "over" : "in"} the ${o.kind} on wall ${wallName(o.wall)}` });
+  }
+  for (const w of new Set(wallPieces(room).filter((x) => meets(x.poly, x.z0, x.z1)).map((x) => x.wall))) out.push({ wall: null, by: Infinity, text: `in wall ${wallName(w)}` });
+  return out;
+}
+
+/** Whether a cabinet on `wall` is in the way of one of `fixedAt`'s: an opening on another wall, round the corner, only when more of it is
+ * covered than a cabinet may stand off a wall (ON_WALL): a door's thickness past its edge is said (check), not refused.
+ * @param {{ wall: WallKey | null, by: number }} x @param {WallKey} wall */
+const inTheWay = (x, wall) => x.wall === null || x.wall === wall || x.by > ON_WALL + TOL;
+
+/** What is fixed in the room that a cabinet on `wall` stands in where it is ("in half wall H2", "over the window on wall 1"), or ""
+ * when it is clear of all of it: said before a cabinet is put there, so the check does not find it afterwards.
+ * @param {Room} room @param {{ min: V3, max: V3, world: Frame }} c @param {WallKey} wall */
+export const fixedIn = (room, c, wall) => fixedAt(room, footprint(/** @type {Cab} */ (c))).find((x) => inTheWay(x, wall))?.text ?? "";
 
 /** What stands against a wall face, as something placed there can catch it: each cabinet with its back on the face (within
  * ON_WALL of it, square to it) and each appliance of the face's runs with the space it needs, by its two ends along the wall
@@ -1168,7 +1212,7 @@ export function withRun(room, run) {
 /** Where "Add to run" puts a cabinet: at the first space on the run that fits it, its back on the wall and
  * its doors to the room (on a peninsula line, a cabinet deeper than the run has its front in line with the run's
  * fronts and its back past the line). Null when the run does not take it by kind, it is tilted or scaled, nothing
- * fits, or it would stand in another cabinet. @param {Room} room @param {Run} r @param {Cab} c @param {Cab[]} cabs every cabinet
+ * fits, or it would stand in another cabinet or something fixed (fixedIn). @param {Room} room @param {Run} r @param {Cab} c @param {Cab[]} cabs every cabinet
  * @param {FrameBox[]} [frames] the base frames standing in the model (its floor is one's top, or 0)
  * @returns {{ t: number, frame: Frame } | null} */
 export function addSpot(room, r, c, cabs, frames = []) {
@@ -1193,7 +1237,8 @@ export function addSpot(room, r, c, cabs, frames = []) {
   // On the floor, or on a base frame (floorFor): never at whatever height it was left at.
   const z0 = r.kind === "wall" ? r.bottom : floorFor(c, frames, frameOnRun(room, r, c, t, 0, back));
   const frame = frameOnRun(room, r, c, t, z0, back);
-  return whyNot(room, r, { ...c, world: frame }, others) ? null : { t, frame };
+  const there = { ...c, world: frame };
+  return whyNot(room, r, there, others) || fixedIn(room, there, r.wall) ? null : { t, frame };
 }
 
 /** Where a run point snaps on its wall (from the wall's first point): the wall's ends, openings'
@@ -1906,6 +1951,15 @@ export function check(room, cabs, fmt, project = null, frames = []) {
         else if (r.kind === "base" && a.z1 + room.top.thickness > o.sill + TOL) out.push({ tone: "warning", text: `The countertop over ${m.label} (${fmt(a.z1 + room.top.thickness)} up with a ${fmt(room.top.thickness)} top) is above the window's sill (${fmt(o.sill)}).` });
       }
     }
+  // Round the corner from its own wall, and through a wall (a peninsula too near one).
+  for (const r of room.runs)
+    for (const m of byRun.get(r.id) ?? [])
+      for (const x of fixedAt(room, footprint(m.cab))) {
+        // Its own wall's openings are said above, a half wall below.
+        if (x.wall === r.wall || x.text.startsWith("in half wall")) continue;
+        if (inTheWay(x, r.wall)) out.push({ tone: "error", text: `${m.cab.name} stands ${x.text}: move it (Place).`, fix: { kind: "place", cab: m.cab.id } });
+        else out.push({ tone: "warning", text: `${m.cab.name} covers ${fmt(x.by)} of ${x.text.replace(/^(in|over) /, "")}.` });
+      }
   // Half walls: nothing stands in one, and one under a shared top is no higher than its cabinets.
   for (const h of halfPieces(room)) {
     const name = `half wall H${h.half}`;

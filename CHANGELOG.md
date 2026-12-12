@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Flaw hunt, 2026-12-12)
+
+- **Place**, **Add to run**, a run's fill and **Close gaps** no longer put a cabinet in a half wall, a doorway, over a window or through a wall. They say which, and nothing moves.
+- The room check says a cabinet at a corner that stands in front of the door or window on the next wall. Up to 1 1/2 in of it is a warning with how much.
+
 ### Fixed (Kitchen review, 2026-12-12)
 
 - The **Parts checklist** and the **Assembly sheets** name the right piece for every part. In drawer bases a part could carry another drawer's label, left for right, or none. Print them again if you printed them before this.

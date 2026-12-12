@@ -1,7 +1,7 @@
 // @ts-check
 // A cabinet edit replaces an instance. Compare the occupied edges in wall coordinates,
 // independent of instance ids. Never move an appliance when a run's left edge changes.
-import { alongRun, applianceRunSpans, face, frameOnRun, whyNot, halvesAcross, kindOf, lineOf, membership, overLinked, TOL, withRun } from "./room.js";
+import { alongRun, applianceRunSpans, face, fixedIn, frameOnRun, whyNot, halvesAcross, kindOf, lineOf, membership, overLinked, TOL, withRun } from "./room.js";
 import { axis, inOpening, shares } from "./besidegeo.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -123,6 +123,8 @@ export function checkSlide(room, cabs, ids, delta) {
       if (start < -TOL || end > ax.len + TOL) return `Make more room on the wall for ${cab.name}.`;
       if (why) return `Move ${cab.name} first. It would land ${why}.`;
       if (typeof r.wall !== "number" || r.over != null || inOpening(room, ax, r.wall, start, end, a.z0, a.z1) || halvesAcross(room, { ...r, ...ax.ends(start, end) }).length) return `Place ${cab.name} clear of the opening first.`;
+      const there = fixedIn(room, { ...cab, world }, r.wall);
+      if (there && !fixedIn(room, cab, r.wall)) return `Move ${cab.name} first. It would land ${there}.`;
     }
   }
   return count === ids.length ? null : "Place the row on its wall before fitting the opening.";

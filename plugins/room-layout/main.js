@@ -417,6 +417,7 @@ async function packRun(id) {
   // Around what stands in the run's way, and never moving a cabinet that is in another run's way (a corner cabinet).
   const p = plan;
   if (!p.fits) return void (await ui.notify(`Run ${id}: its cabinets do not fit around the others, ${fmtU(p.short)} short: make one narrower.`, { kind: "error" }));
+  if (p.into) return void (await ui.notify(`Run ${id}: closing its gaps would put ${p.into}. Place the cabinets one by one.`, { kind: "warning" }));
   if (!p.moves) return void (await ui.notify(`Run ${id}: nothing to pack.`));
   /** @type {Map<number, import("./room.js").Frame>} */
   const moves = new Map();
