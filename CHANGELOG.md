@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Sinks and appliances drawn, 2026-12-12)
 
+- **The countertop opens over an undermount sink**, in its place and its size, and is fitted again when the sink moves or is changed. A window centers on the sink, and the design tips measure from it. The area for an estimate stays whole, and the stone is cut from the sink's own template.
 - **An undermount sink in a sink base.** In **2 · Layout**, pick **Undermount sink**: Kraus Kore KWU110-36 or KWU110-32, Ruvati RVG2080, or another whose sizes you type, in the colors it is sold in. The stretchers are built narrower so the sink goes between them, and the shop sheet says so. A base too narrow for the sink has one button that makes it wide enough. A cabinet with no undermount sink is cut as before.
 
 ### Added (Measured windows, 2026-12-12)

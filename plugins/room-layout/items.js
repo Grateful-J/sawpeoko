@@ -6,6 +6,7 @@
 import { applianceBox, halfLines, halfPieces, prism, runMark, tops, wallPieces } from "./room.js";
 import { sketchMarks } from "./sketch.js";
 import { fridgeParts } from "./fridge.js";
+import { plate } from "./solidplate.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {{ name: string, tag: "walls" | "runs" | "tops" | "appliances", mat: "wall" | "wall_run" | "top" | "base" | "tall" | "appliance" | "appliance_door" | "appliance_trim", positions: import("./room.js").V3[], faces: number[][][] }} Item */
@@ -40,7 +41,7 @@ export function roomItems(room, cabs = []) {
       ];
   return [
     ...walls,
-    ...tops(room, cabs).map((t) => ({ name: t.solid ?? t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...prism(t.shape ?? t.poly, t.z0, t.z1) })),
+    ...tops(room, cabs).map((t) => ({ name: t.solid ?? t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...(t.holes ? plate(t.shape ?? t.poly, t.holes, t.z0, t.z1) : prism(t.shape ?? t.poly, t.z0, t.z1)) })),
     ...room.runs.filter((r) => !r.cleared).map((r) => {
       const m = runMark(room, r);
       return { name: `Run ${r.id}`, tag: /** @type {const} */ ("runs"), mat: r.kind === "wall" ? /** @type {const} */ ("wall_run") : r.kind, ...prism(m.poly, m.z0, m.z1) };
