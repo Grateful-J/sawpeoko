@@ -1,0 +1,192 @@
+// A void filler (plugins/cabinet-generator/voidplan.js, voidbox.js): a base cabinet cut to the shape of a space. Its parts are read
+// back as solids from their meshes (void.testkit.ts) and held to what a person would check with a tape: no part in another, none at
+// a wall, every deck in its dados, the doors clear of the doors beside them. The sizes of two spaces are worked by hand below.
+import { describe, expect, it } from "vitest";
+import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
+import { besideGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
+import { solidProblem, volumeOf } from "./solids.testkit";
+import { alcove, askOf, bay, besideCorner, blind, clashes, DEG, holds, IN, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
+
+const T = 23 / 32;
+const names = (s: Space) => planned(s).parts.flatMap((p) => p.copies.map((c) => c.name));
+const thrown = (f: () => unknown) => { try { f(); } catch (e) { return (e as Error).message; } return null; };
+/** How far a point is from edge `i` of an outline, from one end of it to the other (inches, less than 0 outside). */
+const inBy = (o: P2[], i: number, x: number, y: number) => {
+  const [a, b] = [o[i], o[(i + 1) % o.length]];
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [off, on] = [((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / l, ((b[0] - a[0]) * (x - a[0]) + (b[1] - a[1]) * (y - a[1])) / l];
+  return Math.sign(off) * Math.hypot(off, Math.max(0, -on, on - l));
+};
+
+/** Everything that must be so of any filler in any space. */
+function sound(s: Space, seed: number, over: object = {}, metric = false) {
+  const p = planned(s, over, metric);
+  for (const part of p.parts) expect(solidProblem(part.mesh), part.name).toBeNull();
+  const list = pieces(p.parts);
+  expect(clashes(list, random(seed)), "one part stands in another").toEqual([]);
+  // Nothing at a wall, or at what stands beside the space, but its gap.
+  const gap = (i: number) => (i && s.wall[i] ? wallGap(metric) : besideGap(metric)) / IN;
+  for (const q of list) for (const f of q.faces) for (const l of f) for (const [x, y] of l) {
+    for (let i = 1; i < s.outline.length; i++) if (y >= 0) expect(inBy(s.outline, i, x, y), `${q.name} at edge ${i}`).toBeGreaterThan(gap(i) - 1e-4);
+    if (y < -1e-6) expect(/door|filler/i.test(q.name), `${q.name} is in front`).toBe(true);
+  }
+  // The fronts beside a front that turns in: their doors, as thick as ours, do not touch ours.
+  const door = metric ? 18 / 25.4 : T;
+  for (const side of ["left", "right"] as const) {
+    const turn = (s.turn?.[side] ?? 0) * DEG;
+    if (!turn) continue;
+    const sign = side === "left" ? -1 : 1;
+    const from = side === "left" ? 0 : s.width;
+    for (const q of list.filter((x) => x.hi[1] <= 1e-6 && x.lo[1] < -1e-6)) for (const f of q.faces) for (const l of f) for (const [x, y] of l) {
+      // In the neighbour's axes: along its front from the corner, and out from it.
+      const [dx, dy] = [(x - from) * sign, y];
+      const out = Math.sin(turn) * -dx + Math.cos(turn) * -dy;
+      const on = Math.cos(turn) * dx - Math.sin(turn) * dy;
+      expect(out < -1e-6 || out > door - 1e-6 || on < -1e-6 || out > door + 1e-9 || on <= 1e-6 + Math.tan(turn / 2) * door - 1e-9, `${q.name} in the door beside it (${on.toFixed(3)}, ${out.toFixed(3)})`).toBe(true);
+    }
+  }
+  // Every deck reaches into the dado of every upright it meets, and no deeper than the dado is.
+  const decks = list.filter((q) => /^Void (bottom|top|shelf)/.test(q.name));
+  const z = (q: (typeof list)[number]) => (q.lo[2] + q.hi[2]) / 2;
+  const backs = p.parts.filter((x) => x.name.startsWith("Void back"));
+  for (const b of backs) {
+    const c = b.copies[0];
+    const d = c.turn!.map((r) => r[0]);
+    const n = c.turn!.map((r) => r[1]);
+    const [len, t] = [b.blank[0] / IN, b.blank[1] / IN];
+    const at = (u: number, v: number, h: number): [number, number, number] => [c.at[0] / IN + d[0] * u + n[0] * v, c.at[1] / IN + d[1] * u + n[1] * v, h];
+    // Along it in 24 steps: the part of a side in front of a post's back has no deck beside it, the rest has.
+    const steps = Array.from({ length: 24 }, (_, i) => (len * (i + 0.5)) / 24);
+    for (const q of decks) {
+      expect(steps.filter((u) => holds(q, at(u, t - 0.1, z(q)))).length, `${q.name} in ${b.name}`).toBeGreaterThan(0);
+      expect(steps.filter((u) => holds(q, at(u, t - 0.26, z(q)))).length, `${q.name} through ${b.name}'s dado`).toBe(0);
+    }
+  }
+  return { ...p, list, decks, backs };
+}
+
+describe("a void filler's parts", () => {
+  for (const [what, s] of Object.entries(besideCorner)) it(`${what}: closed, clear of each other, of the walls and of the doors beside it`, () => void sound(s, 7));
+
+  it("holds in any space it does not refuse: 150 random ones, each with an angled wall or two", () => {
+    const rnd = random(20261212);
+    const said = new Map<string, number>();
+    let made = 0;
+    for (let n = 0; n < 150; n++) {
+      const w = 12 + rnd() * 40;
+      const deep = 10 + rnd() * 26;
+      const [cl, cr] = [rnd() < 0.6 ? 4 + rnd() * 12 : 0, rnd() < 0.6 ? 4 + rnd() * 12 : 0];
+      const [ol, or] = [(rnd() - 0.4) * 14, (rnd() - 0.4) * 14];
+      const back: P2[] = [...(cr ? [[w + or, deep - cr], [w + or - cr * (0.4 + rnd()), deep]] : [[w + or, deep]]), ...(cl ? [[-ol + cl * (0.4 + rnd()), deep], [-ol, deep - cl]] : [[-ol, deep]])] as P2[];
+      const outline: P2[] = [[0, 0], [w, 0], ...back];
+      const s: Space = { outline, wall: outline.map((_, i) => i > 0 && rnd() < 0.6), width: w, turn: { left: [0, 0, 22, 45, 90][Math.floor(rnd() * 5)], right: [0, 0, 22, 45, 90][Math.floor(rnd() * 5)] }, shelves: Math.floor(rnd() * 3) };
+      const line = thrown(() => planned(s));
+      if (line) { said.set(line.replace(/[\d./ ]+(in|mm)/g, "#"), (said.get(line) ?? 0) + 1); continue; }
+      try { sound(s, n); } catch (e) { throw new Error(`space ${n} ${JSON.stringify(s)}: ${(e as Error).message}`); }
+      made++;
+    }
+    expect(made).toBeGreaterThan(75);
+    // What it refuses, it refuses in words a person can act on.
+    for (const line of said.keys()) expect(line).toMatch(/^[A-Z].*\.$/);
+  }, 60_000);
+
+  it("is cut in a metric document, with bands on, and with thicker stock", () => {
+    for (const s of Object.values(besideCorner)) {
+      sound(s, 3, {}, true);
+      sound(s, 4, { band: true });
+      sound(s, 5, { thickness: 0.752 * IN, frontThickness: 0.752 * IN });
+    }
+  }, 60_000);
+});
+
+describe("worked by hand", () => {
+  it("an alcove 30 x 24: 1/16 in at each cabinet, 1/2 in at the wall, and its sides carry the doors", () => {
+    const { parts, info } = planned(alcove);
+    const size = (n: string) => parts.find((p) => p.name === n)!.blank.map((v) => v / IN);
+    // 24 less 1/2 at the wall: the sides run the whole depth and cover the back's ends.
+    expect(size("Void left side")[1]).toBeCloseTo(23.5, 6);
+    expect(size("Void right side")[1]).toBeCloseTo(23.5, 6);
+    // 30 less two 1/16 gaps less two sides.
+    expect(size("Void back 1")[0]).toBeCloseTo(30 - 0.125 - 2 * T, 6);
+    expect(info.opening / IN).toBeCloseTo(30 - 0.125 - 2 * T, 6);
+    expect(info).toMatchObject({ doors: 2, before: false, strips: { left: 0, right: 0 } });
+    // Counter at 36 1/2 less a 30 mm slab (35.319), down to the sixteenth: from the floor, the ladder's 3 1/2 in its own toe kick.
+    expect(size("Void left side")[2]).toBeCloseTo(35.3125, 6);
+    expect(size("Toe kick")[2]).toBeCloseTo(3.5, 6);
+    expect(names(alcove)).not.toContain("Void left filler");
+  });
+
+  it("a bay's corner: its back as long as the wall's inside line, its door between two posts", () => {
+    const { parts, info } = planned(bay);
+    const back = parts.find((p) => p.name === "Void back 2")!;
+    // Opposite the front (depth 16, less 1/2 in and the sheet): it meets the uprights at either end at their inside corners. On the right
+    // the wine row's side runs up at 45 degrees, x = y + 14 less (1/16 + t) square off it, and the two meet at 45: the acute corner.
+    const y = 16 - 0.5 - T;
+    const xr = 14 + y - (1 / 16 + T) * Math.SQRT2;
+    // On the left the wall from (-1, 16) to (-8 1/2, 8 1/2) runs at 45 degrees too: x = y - 17, plus its 1/2 in and the sheet.
+    const xl = y - 17 + (0.5 + T) * Math.SQRT2;
+    expect(back.blank[0] / IN).toBeCloseTo(xr - xl, 6);
+    // The posts: an upright leaning out at 45 reaches t / sqrt 2 into the opening at the front (and the gap's), and a post stands 1/32 clear.
+    const post = (T + 1 / 16) * Math.SQRT2 - T / Math.SQRT2 + 1 / 32;
+    expect(info.opening / IN).toBeCloseTo(14 - 2 * post - 2 * T, 6);
+    expect(info).toMatchObject({ doors: 1, before: true });
+    const door = parts.find((p) => p.name === "Door")!;
+    expect(door.blank[0] / IN).toBeCloseTo(14 - 2 * post - 0.125, 6);
+  });
+
+  it("a blind end: a 3 in filler where the fronts meet square, and a finished panel behind the neighbour", () => {
+    const { parts, info } = planned(blind);
+    expect(info.strips.right / IN).toBeCloseTo(3, 6);
+    const strip = parts.find((p) => p.name === "Void right filler")!;
+    // From the neighbour's front: its door's thickness, then the gap (1/8).
+    expect(strip.copies[0].at[0] / IN + 3).toBeCloseTo(36 - T - 0.125, 6);
+    // The shut part of the front has an upright 1/16 in behind the neighbour.
+    const shut = parts.find((p) => p.name === "Void back 1")!;
+    expect(shut.copies[0].at[1] / IN).toBeCloseTo(1 / 16, 6);
+    expect(info.before).toBe(true);
+  });
+
+  it("its bottom's floor is the space's, less the gaps, the uprights and the posts' corners", () => {
+    const { parts } = planned(alcove, { dadoStop: 0.5 * IN });
+    const bottom = parts.find((p) => p.name === VOID_BOTTOM)!;
+    const tongue = 0.25 - 0.5 / 25.4;
+    const [w, d] = [30 - 0.125 - 2 * T, 23.5 - T];
+    // Tongues on three sides; notched at the front corners for the dado's stop, the 1/4 in bit and 1/32.
+    const floor = (w + 2 * tongue) * (d + tongue) - 2 * tongue * (0.5 + 0.25 + 1 / 32);
+    expect(volumeOf(bottom.mesh) / IN ** 3).toBeCloseTo(floor * T, 5);
+  });
+});
+
+describe("what it is asked", () => {
+  const ok = askOf(alcove);
+  it("takes a good question, and turns it to where the space is", () => {
+    const at = { ...ok, outline: ok.outline.map(([x, y]) => [2 - y, 3 + x]), front: { at: [2, 3], dir: [0, 1], width: 30 * IN } };
+    const ask = readVoid(at);
+    expect(ask.frame.linear).toEqual([[0, -1, 0], [1, 0, 0], [0, 0, 1]]);
+    expect(ask.frame.translation).toEqual([2, 3, 0]);
+    expect(ask.outline[2][0] / IN).toBeCloseTo(30, 6);
+    expect(ask.outline[2][1] / IN).toBeCloseTo(24, 6);
+  });
+  it("refuses anything else in one line", () => {
+    const bad: [string, object | null][] = [
+      ["nothing", null], ["no outline", { ...ok, outline: undefined }], ["two corners", { ...ok, outline: ok.outline.slice(0, 2) }],
+      ["a corner that is not a number", { ...ok, outline: [[0, NaN], ...ok.outline.slice(1)] }], ["walls for another shape", { ...ok, wall: [true] }],
+      ["no front", { ...ok, front: undefined }], ["a front that is no direction", { ...ok, front: { ...ok.front, dir: [2, 0] } }],
+      ["clockwise", { ...ok, outline: [...ok.outline].reverse() }], ["a corner that turns back", { ...ok, outline: [[0, 0], [1, 0], [1, 1], [0.5, 0.2], [0, 1]], wall: Array(5).fill(false), front: { ...ok.front, width: 1 } }],
+      ["shelves past the most", { ...ok, shelves: MAX_SHELVES + 1 }], ["half a shelf", { ...ok, shelves: 0.5 }], ["a filler less than nothing", { ...ok, fillers: { left: -1 } }],
+      ["a hinge on top", { ...ok, hinge: "top" }], ["something else to replace", { ...ok, replace: "n1" }],
+    ];
+    for (const [what, data] of bad) expect(thrown(() => readVoid(data)), what).toMatch(/^[A-Z].*\.$/);
+  });
+  it("says why a space is no cabinet", () => {
+    expect(thrown(() => planned({ ...alcove, outline: [[0, 0], [30, 0], [30, 3], [0, 3]] }))).toMatch(/shallow|tight/);
+    expect(thrown(() => planned({ ...alcove, outline: [[0, 0], [3, 0], [3, 24], [0, 24]], width: 3 }))).toMatch(/narrow|tight/);
+    expect(thrown(() => planned({ ...alcove, turn: { left: 120 } }))).toMatch(/closes over/);
+  });
+  it("is named after the last one, and takes nothing from the panel's own cabinet but its stock", () => {
+    const over = { ...defaults(false), layout: "drawers" as const, blind: "left" as const, endLeft: "panel" as const, dados: false };
+    const p = planVoid(readVoid(ok), { draft: over, project: project(), metric: false, taken: new Set(["Void filler 1"]) });
+    expect(p.name).toBe("Void filler 2");
+    expect(p.parts.map((x) => x.name).sort()).toEqual(planned(alcove).parts.map((x) => x.name).sort());
+  });
+});
