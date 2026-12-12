@@ -20,6 +20,7 @@
 import { events, model, plugin, storage, ui, units } from "sawhorse";
 import { fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, sinkShown } from "./sinkbase.js";
+import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
 import { applyPreset, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
@@ -524,6 +525,7 @@ function trimSummary() {
   if (blindOn(s)) out.push(`blind ${s.blind} ${said(s.blindWidth)}`);
   if (s.base === "toekick" && s.kickSkin !== "none") out.push("kick skin");
   if (apronOn(s)) out.push("farmhouse sink");
+  else if (bowlOn(s)) out.push("undermount sink");
   else if (s.sinkWidth > 0 || s.sinkApron) out.push(s.sinkApron ? "farmhouse sink" : `${said(s.sinkWidth)} sink`);
   if (s.otr) out.push("over a microwave");
   if (!out.length) return "Nothing beside it: no end panels, fillers or openings";
@@ -576,7 +578,7 @@ function details() {
       out.push(pick("doors", "Doors", s.doors, [["auto", `Automatic: a pair over ${metric() ? "609.6 mm" : "24 in"}`], ["one", "Single"], ["two", "Double"]]));
       if (s.doors !== "two") out.push(pick("hingeSide", "Hinge side", s.hingeSide, [["left", "Left"], ["right", "Right"]]));
     }
-    if (s.layout === "doors" && (s.top === "stretchers" || apronOn(s))) out.push(...sinkFields(s));
+    if (bowlOn(s) || (s.layout === "doors" && (s.top === "stretchers" || apronOn(s)))) out.push(...sinkFields(s));
     if (isTrash()) out.push(pick("trashUnit", "Pull-out", s.trashUnit, [["built", "Built here · Blum runners"], ...Object.entries(TRASH_KITS).map(([k, x]) => /** @type {[string, string]} */ ([k, `${x.label} · bought, ${x.open.width} in inside`]))]));
     if (isKit()) {
       const k = TRASH_KITS[/** @type {keyof typeof TRASH_KITS} */ (s.trashUnit)];
@@ -739,14 +741,33 @@ function sectionFields(s) {
   return out;
 }
 
+/** An undermount sink under the countertop: which one, its colour, and another's sizes. @param {import("./cabinet.js").Sizes} s @returns {Field[]} */
+function bowlFields(s) {
+  /** @type {Field[]} */
+  const out = [pick("bowl", "Undermount sink", s.bowl, [["none", "None"], ...Object.entries(BOWLS).map(([k, b]) => /** @type {[string, string]} */ ([k, b.label])), ["other", "Another: type its sizes"]])];
+  if (!bowlOn(s)) return out;
+  const colors = finishesOf(s.bowl);
+  if (colors.length > 1) out.push(pick("bowlFinish", "Sink color", s.bowlFinish, colors.map((k) => /** @type {[string, string]} */ ([k, FINISHES[k].label]))));
+  if (s.bowl === "other") out.push(len("bowlWide", "Sink width", s.bowlWide), len("bowlDeep", "Sink front to back", s.bowlDeep), len("bowlHigh", "Bowl depth", s.bowlHigh), len("bowlBase", "Narrowest cabinet", s.bowlBase));
+  const need = bowlWidth(s, planMetric());
+  if (bowlShort(s)) out.push({ type: "button", id: "bowlFit", label: `Make it ${said(need)} wide` });
+  out.push(help("Drawn, never cut. The countertop opens over it.", "Sizes are the maker's spec sheet's. The stretchers are made narrower when the sink needs the room. Kraus also asks for a cabinet 24 in front to back: a 23 1/4 in box with a 3/4 in door. Have the sink in hand before the stone is cut."));
+  return out;
+}
+
+/** Whether the cabinet is narrower than its undermount sink takes. @param {import("./cabinet.js").Sizes} s */
+const bowlShort = (s) => bowlOn(s) && bowlWidth(s, planMetric()) > s.width + 0.0005;
+
 /** A farmhouse sink over the doors: which one, and another's sizes. @param {import("./cabinet.js").Sizes} s @returns {Field[]} */
 function sinkFields(s) {
+  if (bowlOn(s)) return bowlFields(s);
   /** @type {Field[]} */
   const out = [pick("apron", "Farmhouse sink", s.apron, [["none", "None"], ...Object.entries(APRONS).map(([k, a]) => /** @type {[string, string]} */ ([k, a.label])), ["other", "Another: type its sizes"]])];
   if (s.apron === "other") {
     out.push(len("apronBody", "Body width", s.apronBody), len("apronDeep", "Body depth", s.apronDeep), len("apronHigh", "Sink height", s.apronHigh), len("apronDoors", "Top to doors", s.apronDoors), len("apronRail", "Rail below top", s.apronRail));
     out.push(help("From the sink's own sheet.", "Body: the part behind the apron, side to side and front to back. Top to doors: the least the maker asks from the cabinet's top to the doors. Rail below top: the rim's thickness and a little, so the rim is not above the cabinet."));
   } else if (apronOn(s)) out.push(help("The apron shows over the doors. Two rails and four posts carry the sink.", "Sizes from Kohler's spec sheets and installation guides. Have the sink in hand before the rails are fixed."));
+  if (!apronOn(s)) out.push(...bowlFields(s));
   return out;
 }
 
@@ -797,7 +818,7 @@ function trimFields() {
   }
   out.push(heading("Sink and microwave"));
   // A farmhouse sink's own sizes are checked where it is picked.
-  if (!apronOn(s)) {
+  if (!apronOn(s) && !bowlOn(s)) {
     out.push(len("sinkWidth", "Sink width (0: no sink)", s.sinkWidth), { type: "checkbox", id: "sinkApron", label: "Farmhouse (apron-front) sink", value: s.sinkApron });
     out.push(help("Narrower than the sink needs is warned of.", "Kohler's spec sheets: a 24 to 25 in sink needs a base at least 27 in (686 mm) wide; 32 to 33 in, 36 in; its 35 in sink, 36 in (which may need modifications); a farmhouse sink, at least 36 in (914 mm). A narrower cabinet is warned of. Check your sink's own spec sheet."));
   }
@@ -1232,12 +1253,15 @@ const panel = await ui.registerPanel({
         sizes = { ...sizes, shelves: 0, top: "stretchers", sinkWidth: 0, sinkApron: false, hingeInset: p.hingeInset, doorPullFrom: p.doorPullFrom };
       }
       if (id === "apron" && apronOn(sizes)) sizes = { ...sizes, doorPullEnd: apronPull(sizes) * (planMetric() ? 0.0255 : 0.0254) };
+      // An undermount sink hangs in an open cabinet over its doors: no shelf, two stretchers.
+      if (id === "bowl" && bowlOn(sizes) && !bowlOn(before)) sizes = { ...sizes, shelves: 0, top: "stretchers", sinkWidth: 0, sinkApron: false };
+      if (bowlShort(sizes) !== bowlShort(before)) shown = "";
       // A new opening starts at its preset's width (the maker's), or none to type.
       if (id === "openLeft" && sizes.openLeft !== before.openLeft) sizes = { ...sizes, openLeftWidth: openingStart(sizes.openLeft, planMetric()) };
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {
@@ -1255,6 +1279,16 @@ const panel = await ui.registerPanel({
         return generate("new", sizes);
       }
       if (id === "newCabinet") return startNew();
+      if (id === "bowlFit") {
+        sizes = read(values);
+        if (bowlShort(sizes)) sizes = { ...sizes, width: bowlWidth(sizes, planMetric()) };
+        shown = "";
+        if (editing === null) {
+          draft = sizes;
+          void storage.app.set("sizes", sizes);
+        } else if (!why) liveUpdate();
+        return refresh();
+      }
       if (id === "makeTest") {
         sizes = read(values);
         await flushEdit();
@@ -1533,7 +1567,9 @@ async function materialsToAdd() {
 }
 
 /** The materials a cabinet's parts are in, with its sink's. @param {import("./cabinet.js").Sizes} s */
-const sheetsOf = (s) => [...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : [])];
+const sheetsOf = (s) => [...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...bowlMaterials(s)];
+/** The sink drawn in a cabinet, whichever kind it has: to look at, never cut. @param {import("./cabinet.js").Sizes} s */
+const sinksOf = (s) => [...sinkShown(s), ...bowlShown(s)];
 
 /** Add parts to a batch at `frame`, each part's grain and hardware (its `bom`, for the shopping
  * list) set through its first copy; returns the copies, to wrap into a component. Set on the
@@ -1906,7 +1942,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     }
   }
   const need = await materialsToAdd();
-  const items = addParts(batch, [...planned.parts, ...sinkShown(made)], frame, need(sheetsOf(made)));
+  const items = addParts(batch, [...planned.parts, ...sinksOf(made)], frame, need(sheetsOf(made)));
   // The old parts or the old cabinet go last: deleted first, their ids would be free for the
   // new parts, and the batch would number them differently from the same ops one by one.
   /** @type {import("sawhorse").Ref | null} */
@@ -1930,7 +1966,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   /** @type {import("sawhorse").Ref | null} */
   let anchorRef = null;
   if (rebuild) {
-    const parts = addParts(batch, [...rebuild.planned.parts, ...sinkShown(rebuild.sizes)], rebuild.frame, need(sheetsOf(rebuild.sizes)));
+    const parts = addParts(batch, [...rebuild.planned.parts, ...sinksOf(rebuild.sizes)], rebuild.frame, need(sheetsOf(rebuild.sizes)));
     anchorRef = batch.makeComponent(parts, rebuild.label);
     batch.rename({ node: anchorRef.node }, rebuild.sizes.name);
     carryOver(batch, anchorRef, rebuild.own);
@@ -2202,7 +2238,7 @@ async function overRowNow(mode) {
   const ctx = invert(await contextFrame());
   const refs = o.made.map((m) => {
     const frame = compose(ctx, m.frame);
-    const items = addParts(batch, [...m.planned.parts, ...sinkShown(m.sizes)], frame, add(sheetsOf(m.sizes)));
+    const items = addParts(batch, [...m.planned.parts, ...sinksOf(m.sizes)], frame, add(sheetsOf(m.sizes)));
     const ref = batch.makeComponent(items, `${m.sizes.name} ${f(m.sizes.width)} x ${f(m.sizes.height)} x ${f(m.sizes.depth)}`);
     batch.rename({ node: ref.node }, m.sizes.name);
     return { m, frame, ref };
@@ -2246,7 +2282,7 @@ function makeOnRun(data) {
     const ctx = invert(await contextFrame());
     const refs = run.made.map((m) => {
       const frame = compose(ctx, m.frame);
-      const items = addParts(batch, [...m.planned.parts, ...sinkShown(m.sizes)], frame, add(sheetsOf(m.sizes)));
+      const items = addParts(batch, [...m.planned.parts, ...sinksOf(m.sizes)], frame, add(sheetsOf(m.sizes)));
       const ref = batch.makeComponent(items, `${m.sizes.name} ${f(m.sizes.width)} x ${f(m.sizes.height)} x ${f(m.sizes.depth)}`);
       batch.rename({ node: ref.node }, m.name);
       return { m, frame, ref };
@@ -3395,7 +3431,7 @@ async function buildBaseNow(job) {
       if (planned.error) return refuse(`${c.name} without its toe kick: ${planned.error}`);
       // Its origin goes from the floor to the frame's top: the box stays put when the frame is its kick tall.
       const frame = compose(invert(ctx), compose(translation(up), c.world));
-      const items = addParts(batch, [...planned.parts, ...sinkShown(s)], frame, add(sheetsOf(s)));
+      const items = addParts(batch, [...planned.parts, ...sinksOf(s)], frame, add(sheetsOf(s)));
       const ref = batch.makeComponent(items, `${s.name} ${f(s.width)} x ${f(s.height)} x ${f(s.depth)}`);
       batch.rename({ node: ref.node }, c.name);
       carryOver(batch, ref, c.node);

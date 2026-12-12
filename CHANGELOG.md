@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Sinks and appliances drawn, 2026-12-12)
+
+- **An undermount sink in a sink base.** In **2 · Layout**, pick **Undermount sink**: Kraus Kore KWU110-36 or KWU110-32, Ruvati RVG2080, or another whose sizes you type, in the colors it is sold in. The stretchers are built narrower so the sink goes between them, and the shop sheet says so. A base too narrow for the sink has one button that makes it wide enough. A cabinet with no undermount sink is cut as before.
+
 ### Added (Measured windows, 2026-12-12)
 
 - Pick an existing wall and place a window by its distance from either inside corner, width, height and sill. Read the center distance and center a sink or base cabinet under it in one undoable move.

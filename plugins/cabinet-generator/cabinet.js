@@ -22,6 +22,7 @@ import { partMesh } from "./mesh.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
 import { normalizeTrim, trimDefaults } from "./trimsizes.js";
 import { hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsText } from "./sections.js";
+import { bowlDefaults, bowlIssue, bowlRows, bowlStretcher, normalizeBowl } from "./undermount.js";
 import { apronDefaults, apronDoorTop, apronIssue, apronLayout, apronOn, apronRows, normalizeApron } from "./sinkbase.js";
 import { trayPlan } from "./trays.js";
 import { cleanName } from "./project.js";
@@ -90,7 +91,7 @@ const MM = 0.001;
  *   bandPremill: number, bandWasteEnd: number,
  *   stock: string,
  *   doorThickness: number, doorStock: string,
- * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./sections.js").SectionSizes} Sizes
+ * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./sections.js").SectionSizes} Sizes
  */
 /** @typedef {import("./mesh.js").Prism} Prism */
 /** @typedef {import("./mesh.js").Hole} Hole */
@@ -682,7 +683,7 @@ export function applyPreset(s, id, metric) {
   out.blind = p.blind ?? "none";
   out.blindWidth = d.blindWidth;
   out.blindPanel = d.blindPanel;
-  Object.assign(out, apronDefaults(), p.apron ? { apron: p.apron } : {}, sectionDefaults(metric));
+  Object.assign(out, apronDefaults(), bowlDefaults(), p.apron ? { apron: p.apron } : {}, sectionDefaults(metric));
   return out;
 }
 
@@ -779,6 +780,7 @@ export function defaults(metric) {
         ...bandDefaults(23 * MM),
         ...trimDefaults(true),
         ...apronDefaults(),
+        ...bowlDefaults(),
         ...sectionDefaults(true),
         stock: "", doorThickness: 0, doorStock: "",
       }
@@ -816,6 +818,7 @@ export function defaults(metric) {
         ...bandDefaults((15 / 16) * IN),
         ...trimDefaults(false),
         ...apronDefaults(),
+        ...bowlDefaults(),
         ...sectionDefaults(false),
         stock: "", doorThickness: 0, doorStock: "",
       };
@@ -937,6 +940,7 @@ export function normalize(saved, metric) {
     // Row features (trimsizes.js): what covers its sides, an opening beside it, a toe-kick skin, its sink.
     ...normalizeTrim(s, d),
     ...normalizeApron(s),
+    ...normalizeBowl(s),
     ...normalizeSections(s, metric),
     // The project sheet this cabinet is cut from, named in its materials: a bad name is none.
     stock: cleanName(s.stock) ?? "",
@@ -1265,6 +1269,8 @@ export function validate(s, metric) {
   if (sectionsWrong) return sectionsWrong;
   const apronWrong = apronIssue(s, s.back && s.backMount !== "groove" ? s.depth - s.backThickness : s.depth, stretcherWidth(s, metric), stretcherWidth({ ...s, stretcher: metric ? 50 * MM : 2 * IN }, metric), both);
   if (apronWrong) return apronWrong;
+  const bowlWrong = bowlIssue(s, stretcherWidth(s, metric), metric, both);
+  if (bowlWrong) return bowlWrong;
   return bandIssue(s, metric);
 }
 
@@ -1396,10 +1402,17 @@ export function dowelLayout(d) {
  * The stretchers' width as built (metres). With dowels or Confirmat screws, at least the least
  * joint that takes Häfele's fewest dowels (DOWEL.upTo[0]): 37 mm from each edge, those between on
  * the 32 mm grid, 3 mm of wood to the rear one. Rounded up to a millimetre (metric) or a
- * sixteenth (inches). Blind dados and butt joints keep the width as set.
+ * sixteenth (inches). Blind dados and butt joints keep the width as set. An undermount sink between
+ * them makes them narrower, down to that least (undermount.js).
  * @param {Sizes} s @param {boolean} metric @returns {number}
  */
 export function stretcherWidth(s, metric) {
+  const narrowest = jointedWidth({ ...s, stretcher: 0 }, metric);
+  return bowlStretcher(s, jointedWidth(s, metric), narrowest, metric);
+}
+
+/** The stretchers' width their joints take, with no sink between them. @param {Sizes} s @param {boolean} metric */
+function jointedWidth(s, metric) {
   if (s.dados || s.fastener === "none") return s.stretcher;
   const n = DOWEL.upTo[0][1];
   const need = (2 * DOWEL.setback + (n - 2) * DOWEL.pitch + DOWEL.dia + WEB_MM) * MM;
@@ -3023,6 +3036,7 @@ function build(s, metric) {
     }
     if (apron) note("Stretchers", `The front one is under the sink, its top ${both(apron.under + t)} from the floor; the rear one is at the top, behind the sink`, "-", "-", "Hand");
     else note("Stretchers", `Two ${both(sw)} wide in place of a top, front and rear${s.dados ? (throughDados ? ": in the rabbet along each side's top (a dado open at the top and the front); the front one is a plain rectangle, the rear one held by the back's groove" : ": in the rabbet along each side's top (a dado open at the top), stopped at the front like the others; the front one notched to the stop, the rear one held by the back's groove") : fastener === "dowels" ? ", dowelled between the sides" : fastener === "confirmat" ? ", screwed between the sides with Confirmat screws" : ", butted between the sides"}`, "-", "-", "CNC (profile)");
+    for (const r of bowlRows(s, sw, jointedWidth(s, metric), both)) note(...r);
     if (sw > s.stretcher + 1e-9) note("Stretchers", `Widened from ${both(s.stretcher)} to ${both(sw)}, the least that takes Häfele's ${DOWEL.upTo[0][1]} ${fastener === "dowels" ? "dowels" : "Confirmat screws"} (${DOWEL.setback} mm from each edge, one between on the ${DOWEL.pitch} mm grid). The Stretcher width setting is kept as you set it.`, "-", "-", "Check");
   } else addRail(s.height - t, "Top", inBox(stackOn ? boxSpans.length : 0, "Top"), "top");
   addRail(kick, "Bottom", inBox(stackOn ? 1 : 0, "Bottom"), "bottom");
