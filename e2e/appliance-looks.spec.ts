@@ -51,7 +51,7 @@ test("a range, a dishwasher, a wine fridge and a wine rack are drawn in their pa
     expect((await solids(page)).length - before).toBeLessThanOrEqual(24);
   }
   // The colour picked redraws the same parts, and Undo is one step back.
-  await field(page, "appEdit").selectOption({ label: "Range" });
+  await field(page, "appEdit").selectOption({ label: "Range · run A" });
   await expect(field(page, "appFinish")).toHaveValue("white");
   const count = (await solids(page)).length;
   await field(page, "appFinish").selectOption("black");
