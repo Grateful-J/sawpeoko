@@ -680,17 +680,18 @@ export function kindOf(c) {
 }
 
 /** The kind of a cabinet the Cabinet generator made, from its part names and its box height: the same rule as its `heightKind`
- * (project.js), read from the parts it has. Nailers top and bottom make a wall cabinet, a top nailer alone a tall one, and a box
- * 1.5 m (metres) or more high a tall one; any other is a base. Null when there is no "Left side" (not a generator cabinet).
+ * (project.js), read from the parts it has and in its order: two stretchers for a top make a base whatever else it has, a top nailer
+ * alone or a box 1.5 m (metres) or more high a tall one, nailers top and bottom a wall one; any other is a base. Null when there is no "Left side" (not a generator cabinet).
  * @param {string[]} names the names of the cabinet's parts @param {number} height the box's height (metres) @returns {RunKind | null} */
 export function kindFromParts(names, height) {
   // A stacked cabinet's parts carry their box ("Box 2 left side", "Box 3 top nailer").
   const has = (/** @type {string} */ nm) => names.some((x) => x === nm || x.replace(/^Box \d+ (.)/, (_m, /** @type {string} */ c) => c.toUpperCase()) === nm);
   if (!has("Left side")) return null;
+  if (has("Rear stretcher")) return "base";
   const top = has("Top nailer");
-  if (top && has("Bottom nailer")) return "wall";
-  if (top || height >= 1.5) return "tall";
-  return "base";
+  const both = top && has("Bottom nailer");
+  if (height >= 1.5 || (top && !both)) return "tall";
+  return both ? "wall" : "base";
 }
 
 /** A generator cabinet's kind in the room, by place as well as by parts: a cabinet the parts call a base but that stands above 12 in
