@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Cabinet deletion, 2026-12-12)
+
+- Delete a cabinet and its generated base shortens, splits or disappears with it. The countertop, guides and labels follow in the same undo step. Select a whole run or both sides of a peninsula under **Change run**. Measurements stay available for refilling.
+
 ### Fixed (Peninsula corners, 2026-12-12)
 
 - Extend a shallow shelf row with a deep cabinet. **Place** lines up the fronts and shows how far the back crosses the invisible wall.

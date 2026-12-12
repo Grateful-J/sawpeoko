@@ -45,6 +45,7 @@ export const METHODS: Record<string, Permission | null> = {
   "model.cutList": "model.read",
   "model.batch": "model.write",
   "model.followTransforms": "model.write",
+  "model.followDeletes": "model.write",
   "ui.registerCommand": "ui",
   "ui.registerPanel": "ui",
   "ui.updatePanel": "ui",

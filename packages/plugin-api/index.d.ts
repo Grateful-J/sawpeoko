@@ -408,6 +408,8 @@ declare module "sawhorse" {
      * with the reason in the status line. Copies (Ctrl) and sketch geometry do not call it.
      */
     followTransforms(handler: TransformFollower): Promise<void>;
+    /** model.read + model.write. Join an editor deletion in the same undo step. Plugin rebuilds are excluded. */
+    followDeletes(handler: (nodes: number[], batch: FollowBatch) => unknown): Promise<void>;
   };
 
   // ---- the window ------------------------------------------------------------------------

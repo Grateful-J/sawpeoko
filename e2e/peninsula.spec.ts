@@ -147,4 +147,17 @@ test("an invisible wall, back to back runs, and a deep cabinet that passes the l
   expect(boxed(tops, [50 - 13, 0, 34.5, 50 + 25, 75, 36]).length, JSON.stringify(tops.map((t) => [...t.min, ...t.max]))).toBe(1);
   expect(Math.min(...ss.map((s) => s.min[0]))).toBeGreaterThanOrEqual(50 - 13 - 0.01);
   expect(Math.max(...ss.map((s) => s.max[0]))).toBeLessThanOrEqual(50 + 25 + 0.01);
+
+  // Select the whole island, including the three cabinets hidden on the far side.
+  await openRoomSection(page, "runs");
+  await fld(page, roomPanel, "editRun").selectOption("A");
+  const both = roomAction(page, "selectHalf");
+  await expect(both).toHaveText("Select all 5 on H1 (both sides)");
+  await both.click();
+  await expect(page.locator("#hint")).toContainText("5 cabinets selected");
+  await page.keyboard.press("Delete");
+  await expect.poll(() => topNames(page)).toEqual([]);
+  await expect.poll(() => parts(page)).toEqual([]);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => topNames(page)).toHaveLength(5);
 });

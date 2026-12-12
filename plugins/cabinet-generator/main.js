@@ -27,7 +27,7 @@ import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow,
 import { APPLIANCES, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
 import { blindOn } from "./blind.js";
 import { fillerStart } from "./trimsizes.js";
-import { followXform, offFloor, planFollow, standsOn } from "./follow.js";
+import { followXform, framesAfterDelete, offFloor, planFollow, standsOn } from "./follow.js";
 import { fingerprint, ladderNote, ladderState } from "./ladderfit.js";
 import { blindFixes, checksAround, cornerPlace, stripDefault } from "./blindrow.js";
 import { deadCorner, deadSide } from "./deadcorner.js";
@@ -3489,6 +3489,41 @@ events.on("unitsChanged", () => {
   lastSent.clear();
   return sync();
 });
+/** @param {Snapshot} snap @param {number[]} nodes */
+function withChildren(snap, nodes) {
+  const all = new Set();
+  const stack = [...nodes];
+  while (stack.length) {
+    const id = /** @type {number} */ (stack.pop());
+    if (all.has(id)) continue;
+    all.add(id);
+    for (const k of snap.kids.get(id) ?? []) stack.push(k);
+  }
+  return all;
+}
+
+/** Only frames supporting a deleted cabinet change. Split at holes, keep separate bases independent.
+ * @param {number[]} nodes @param {import("sawhorse").FollowBatch} batch */
+async function followDelete(nodes, batch) {
+  if (!Object.keys(await bases()).length) return null;
+  const snap = await snapshot();
+  const gone = withChildren(snap, nodes);
+  const { list } = await placed(snap);
+  if (!list.some((c) => gone.has(c.id))) return null;
+  const frames = await placedBases(snap.byId, snap);
+  /** @type {ReturnType<typeof planFollow>["rebuild"]} */
+  const rebuild = [];
+  for (const { base, rows } of framesAfterDelete(list, frames, gone)) {
+    const name = base.node.name ?? base.node.label;
+    if (base.node.locked || base.node.parent !== snap.context) throw new Error(`Unlock ${name} and delete from the same group.`);
+    const extra = await strangersIn(snap, base.kept, base.id, true);
+    if (extra.length) throw new Error(holdsText(name, extra, "separate the frame from the row first"));
+    if (!rows.length) batch.delete({ node: base.id });
+    for (const row of rows) rebuild.push({ cabs: row, old: { base, world: base.world } });
+  }
+  return rebuild.length ? rebuildLadders(batch, frames, rebuild, undefined, gone) : null;
+}
+
 // A transform the person commits (Move, Rotate ...) carries the base frames under the cabinets it
 // moves: they go with them, in the same undo step (the app asks followers before it applies one,
 // see docs/PLUGINS.md "Following a transform"). A frame under cabinets that did not move is refit
@@ -3503,14 +3538,7 @@ async function followMove(move, batch) {
   if (!bases_.length) return null;
   const { list: cabs } = await placed(snap);
   // What moves: the nodes the transform names and everything inside them (a cabinet in a moved group moves too).
-  const moved = new Set();
-  const stack = [...move.nodes];
-  while (stack.length) {
-    const id = /** @type {number} */ (stack.pop());
-    if (moved.has(id)) continue;
-    moved.add(id);
-    for (const k of snap.kids.get(id) ?? []) stack.push(k);
-  }
+  const moved = withChildren(snap, move.nodes);
   // The transform is in the moved nodes' parent's axes (the open context's).
   const axes = worldOf(snap.byId, snap.byId.get(move.nodes[0])?.parent);
   const xform = /** @type {Frame} */ (move.transform);
@@ -3567,7 +3595,7 @@ async function resizeFrames(snap, list, id, sizes, frame, moved, batch, need) {
 /** Shared by Move and live cabinet edits. Frame parts and the box are committed together.
  * @param {import("sawhorse").FollowBatch} batch @param {PlacedBase[]} bases_
  * @param {ReturnType<typeof planFollow>["rebuild"]} rebuild @param {Awaited<ReturnType<typeof materialsToAdd>>} [add] */
-async function rebuildLadders(batch, bases_, rebuild, add) {
+async function rebuildLadders(batch, bases_, rebuild, add, deleted = new Set()) {
   const materials = add ?? await materialsToAdd();
   const ctx = await contextFrame();
   /** @type {{ ref: import("sawhorse").Ref, name: string, frame: Frame, b: BaseSizes, p: ReturnType<typeof planBase>, row: Placed[], was: PlacedBase | null }[]} */
@@ -3613,7 +3641,7 @@ async function rebuildLadders(batch, bases_, rebuild, add) {
     }
     made.push({ ref, name, frame, b, p, row, was: old?.base ?? null });
   }
-  for (const id of replaced) batch.delete({ node: id });
+  for (const id of replaced) if (!deleted.has(id)) batch.delete({ node: id });
   if (!made.length) return null;
   // What the document keeps once the step is applied: each new frame's settings, by its new id.
   return async (/** @type {import("sawhorse").BatchResult} */ result) => {
@@ -3630,4 +3658,5 @@ async function rebuildLadders(batch, bases_, rebuild, add) {
   };
 }
 await model.followTransforms(followMove);
+await model.followDeletes(followDelete);
 await sync();

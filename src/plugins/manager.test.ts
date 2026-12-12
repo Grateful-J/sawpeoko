@@ -973,6 +973,31 @@ describe("transforms a plugin follows (model.followTransforms)", () => {
     expect(c.posted.some((p) => p.t === "call")).toBe(false);
   });
 
+  it("only editor deletions notify delete followers, including all nodes in a mixed selection", async () => {
+    const { m, c, req } = await running(writer);
+    expect(m.hasDeleteFollowers()).toBe(false);
+    expect(await req(c, "model.followDeletes")).toMatchObject({ ok: true });
+    expect(m.hasDeleteFollowers()).toBe(true);
+    expect(await m.planBatch([{ op: "delete_node", node: 4 }], "other-plugin")).toBeNull();
+    expect(c.posted.some((p) => p.t === "call")).toBe(false);
+    const promise = m.planDelete([4, 6]);
+    await flush();
+    const ask = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    expect(ask).toMatchObject({ fn: "delete.plan", args: [[4, 6]] });
+    const drop = { op: "delete_node", node: 9 };
+    const make = { op: "import", items: [] };
+    const name = (index: number) => ({ op: "rename", item: { node: { $ref: index, path: "groups.0" } } });
+    c.fromPlugin({ t: "done", id: ask.id, ok: true, value: { id: 1, ops: [drop, make, name(1)] } });
+    const plan = await promise;
+    expect(plan?.ops).toEqual([make, name(0), drop]);
+    const done = plan!.after(["made", "named", "gone", "user"]);
+    await flush();
+    const hear = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    expect(hear).toMatchObject({ fn: "transform.after", args: [1, ["gone", "made", "named"]] });
+    c.fromPlugin({ t: "done", id: hear.id, ok: true, value: null });
+    await done;
+  });
+
   it("a follower's ops come after the transform, with their placeholders moved along, and hear the outcomes", async () => {
     const { m, c, req } = await running(writer);
     expect(await req(c, "model.followTransforms")).toMatchObject({ ok: true });

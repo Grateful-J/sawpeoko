@@ -764,18 +764,25 @@ export function App() {
       // nodes in one batch are not followed (no tool builds such a batch today: xform.ts makes one).
       const ops = op.op === "batch" ? op.ops : [op];
       const manager = pluginsRef.current?.manager;
+      const deleted = ops.flatMap((o) => o.op === "delete_node" ? [o.node] : []);
+      const before = live.current.scene;
       let plan: Awaited<ReturnType<NonNullable<typeof manager>["planBatch"]>>;
       try {
-        plan = (await manager?.planBatch(ops)) ?? null;
+        plan = (await (deleted.length ? manager?.planDelete(deleted) : manager?.planBatch(ops))) ?? null;
+        if (deleted.length && before !== live.current.scene) {
+          await plan?.after(null);
+          throw new Error("The model changed. Select the items again.");
+        }
       } catch (err) {
         // A follower that refused: the transform is not made, and the reason says why.
-        setMessage({ text: `Not moved: ${err instanceof Error ? err.message : String(err)}`, error: true });
+        setMessage({ text: `Not ${deleted.length ? "deleted" : "moved"}: ${err instanceof Error ? err.message : String(err)}`, error: true });
         return null;
       }
       if (!plan) return run((k) => k.apply(op), op, describe);
       const planned = plan;
       let outcomes: unknown[] | null = null;
-      const r = await run((k) => k.namedBatch("Move", [...ops, ...planned.ops]), op, describe);
+      const batch = deleted.length ? [...planned.ops, ...ops] : [...ops, ...planned.ops];
+      const r = await run((k) => k.namedBatch(deleted.length ? "Delete" : "Move", batch), op, describe);
       if (r) outcomes = r.outcome.kind === "batch" ? r.outcome.outcomes : null;
       await planned.after(r ? outcomes : null);
       return r;
@@ -785,7 +792,9 @@ export function App() {
   );
   const apply = useCallback(
     (op: KernelOp, describe?: (r: EditResult) => string) => {
-      if ((op.op === "transform" || op.op === "batch") && pluginsRef.current?.manager.hasFollowers()) return applyFollowed(op, describe);
+      const manager = pluginsRef.current?.manager;
+      if ((op.op === "delete_node" || op.op === "batch") && manager?.hasDeleteFollowers()) return applyFollowed(op, describe);
+      if ((op.op === "transform" || op.op === "batch") && manager?.hasFollowers()) return applyFollowed(op, describe);
       return run((k) => k.apply(op), op, describe);
     },
     [run, applyFollowed],
