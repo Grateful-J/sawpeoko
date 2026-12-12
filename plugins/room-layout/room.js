@@ -496,6 +496,33 @@ export function applianceRect(room, a, t0, t1, d0, d1, z0, z1) {
   return { poly: [at(g, s0, d0), at(g, s1, d0), at(g, s1, d1), at(g, s0, d1)], z0, z1 };
 }
 
+/** The hood is centered on the cooking surface. Its edges may extend beyond
+ * the base run, so all clearance checks use wall coordinates.
+ * @param {Room} room @param {Appliance} a */
+export function hoodBox(room, a) {
+  const h = a.hood;
+  if (!h || a.kind !== "range") return null;
+  const r = room.runs.find((q) => q.id === a.run);
+  if (!r) return null;
+  const t = a.at + (a.width - h.width) / 2;
+  const [from, to] = sSpan(room, r, t, t + h.width);
+  const z = a.bottom + a.height + h.gap;
+  const box = applianceRect(room, a, t, t + h.width, 0, h.depth, z, z + h.height);
+  return box && { ...box, wall: r.wall, from, to, t };
+}
+
+/** Wall intervals occupied by hoods within the upper row's height.
+ * @param {Room} room @param {WallKey} wall @param {number} bottom @param {number} top @returns {[number, number][]} */
+export function hoodSpans(room, wall, bottom, top) {
+  /** @type {[number, number][]} */
+  const out = [];
+  for (const a of room.appliances ?? []) {
+    const box = a.hood && hoodBox(room, a);
+    if (box && box.wall === wall && box.z0 < top - TOL && box.z1 > bottom + TOL) out.push([box.from, box.to]);
+  }
+  return out;
+}
+
 /** A run's marking: a strip on the floor as deep as the run (base and tall), or on the wall's face
  * where its cabinets hang (wall runs). @param {Room} room @param {Run} r */
 export function runMark(room, r) {
@@ -919,7 +946,12 @@ export function obstacleCabs(room, r, cabs, mine) {
  * them (obstacles), and the leftover space and the check count them as taken. None on a run without appliances.
  * @param {Room} room @param {Run} r @returns {[number, number][]} */
 export function applianceRunSpans(room, r) {
-  return (room.appliances ?? []).filter((a) => a.run === r.id).map((a) => /** @type {[number, number]} */ ([a.at - a.clear.left, a.at + a.width + a.clear.right]));
+  const taken = (room.appliances ?? []).filter((a) => a.run === r.id).map((a) => /** @type {[number, number]} */ ([a.at - a.clear.left, a.at + a.width + a.clear.right]));
+  if (r.kind === "wall") for (const [u, v] of hoodSpans(room, r.wall, r.bottom, r.bottom + r.height)) {
+    const a = Math.max(r.from, u), b = Math.min(r.to, v);
+    if (b - a > TOL) taken.push(runEnds(room, r).forward ? [a - r.from, b - r.from] : [r.to - b, r.to - a]);
+  }
+  return taken;
 }
 
 /** What is left on a run: its length less its cabinets (`list`, its members) and its appliances with their clearances, never under 0.
@@ -1092,6 +1124,8 @@ export function whyNot(room, r, moved, others) {
   }
   // An appliance and the space it needs round it: nothing is put there to be found by the check afterwards.
   for (const a of room.appliances ?? []) {
+    const hood = a.hood && hoodBox(room, a);
+    if (hood && hood.z0 < fp.z1 - TOL && hood.z1 > fp.z0 + TOL && overlaps(hood.poly, fp.corners)) return "in the range hood";
     const b = applianceBox(room, a)?.space;
     if (b && Math.min(b.z1, fp.z1) - Math.max(b.z0, fp.z0) > TOL && overlaps(b.poly, fp.corners)) return `in the space ${a.name.toLowerCase()} needs`;
   }
@@ -1355,6 +1389,7 @@ export function uppersOver(room, under, sz) {
     if (r.kind !== "base" || typeof r.wall !== "number") continue;
     /** @type {[number, number][]} */
     const cut = [];
+    for (const [a, b] of hoodSpans(room, r.wall, sz.bottom, top)) cut.push([a - r.from, b - r.from]);
     for (const o of room.openings) if (o.wall === r.wall && o.sill < top - TOL && o.head > sz.bottom + TOL) cut.push([o.from - r.from, o.to - r.from]);
     for (const x of all) if (x.wall === r.wall && x.kind !== "base") cut.push([x.from - r.from, x.to - r.from]);
     for (const [a, b] of spansLeft(r.to - r.from, cut)) {

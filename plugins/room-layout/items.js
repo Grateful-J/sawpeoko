@@ -5,6 +5,7 @@
 // walls instead. Pure: no app calls.
 import { applianceBox, halfLines, halfPieces, prism, runMark, tops, wallPieces } from "./room.js";
 import { sketchMarks } from "./sketch.js";
+import { hoodItems } from "./hood.js";
 import { fridgeParts } from "./fridge.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -47,5 +48,6 @@ export function roomItems(room, cabs = []) {
     }),
     // An appliance is a placeholder box, never cut: its own tag, the room's group is left out of the cut list.
     ...(room.appliances ?? []).flatMap((a) => appliancePieces(room, a).map((p) => ({ name: p.name, tag: /** @type {const} */ ("appliances"), mat: p.mat, ...prism(p.poly, p.z0, p.z1) }))),
+    ...(room.appliances ?? []).flatMap((a) => a.hood ? hoodItems(room, a) : []),
   ];
 }

@@ -190,6 +190,8 @@ export function spaceAt(a: number, b: number, length: number, list: { t0: number
 export function appliancesNamed(room: Room, r: Run): { t0: number; t1: number; label: string }[];
 export function runLeft(room: Room, r: Run, list: { t0: number; t1: number }[]): number;
 export function applianceBox(room: Room, a: Appliance): { box: { poly: V2[]; z0: number; z1: number }; space: { poly: V2[]; z0: number; z1: number }; opens: Appliance["opens"] } | null;
+export function hoodBox(room: Room, a: Appliance): { poly: V2[]; z0: number; z1: number; wall: WallKey; from: number; to: number; t: number } | null;
+export function hoodSpans(room: Room, wall: WallKey, bottom: number, top: number): [number, number][];
 export function applianceRect(room: Room, a: Appliance, t0: number, t1: number, d0: number, d1: number, z0: number, z1: number): { poly: V2[]; z0: number; z1: number } | null;
 export function cutTop(s0: number, s1: number, stop: [number, number][], over: [number, number][]): [number, number][];
 export function overLinked(room: Room, a: Run, b: Run): boolean;

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Kitchen options, 2026-12-12)
+
+- Add a range hood in Appliances. Set width, depth, total height and gap above the range. The hood follows the range and automatic upper runs leave room for it.
+
 ### Added (Peninsula bars and dishwasher trim, 2026-12-12)
 
 - The bar comparison checks both rows where level boxes meet back to back. Confirm the combined base with the fabricator.
