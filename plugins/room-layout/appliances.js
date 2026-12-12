@@ -35,8 +35,21 @@ export function startSize(kind) {
  * @param {Room} room @param {ApplianceKind} kind */
 function nameFor(room, kind) {
   const label = KINDS[kind].label;
-  const same = (room.appliances ?? []).filter((a) => a.kind === kind).length;
-  return same ? `${label} ${same + 1}` : label;
+  const names = new Set(room.appliances?.map(a => a.name));
+  if (!names.has(label)) return label;
+  let n = 2;
+  while (names.has(`${label} ${n}`)) n++;
+  return `${label} ${n}`;
+}
+
+/** A current or legacy room part. Names distinguish stacked appliances, a
+ * projecting hood and handles outside the case. Never guess on duplicate names.
+ * @param {Room} room @param {string | null} name */
+export function applianceForPart(room, name) {
+  if (!name) return null;
+  const matches = (room.appliances ?? []).filter(a => name === a.name || name.startsWith(a.name + ", ") ||
+    name.startsWith(a.name + " · ") || (a.hood && name.startsWith(a.name + " hood · ")));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 /** Whether a span (from the run's left end) is free of the run's cabinets and what stands in its way. @param {Room} room @param {Run} r @param {Cab[]} cabs @param {number} t0 @param {number} t1 */
@@ -334,6 +347,12 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   const out = [{ type: "section", id: "appliances", label: "2b · Appliances", summary: list.length ? list.map((a) => `${a.name} · run ${a.run}`).join(" · ") : "None yet", value: open }];
   if (!open) return out;
   const st = applianceState;
+  if (list.length) {
+    const current = list.find(a => a.id === st.edit);
+    out.push({ type: "select", id: "appEdit", label: "Edit appliance", value: current ? String(current.id) : "",
+      options: [{ value: "", label: current ? "Add another appliance" : "Choose or click in the room" }, ...list.map(a => ({ value: String(a.id), label: `${a.name} · run ${a.run}` }))] });
+    if (current) out.push(...editFields(room, current, cabs, heights));
+  }
   out.push({ type: "select", id: "appKind", label: "New", value: st.kind, options: KIND_KEYS.map((k) => ({ value: k, label: KINDS[k].label })) });
   // Carried by Place: against a wall or beside a cabinet, with no run to draw or pick first.
   out.push({ type: "button", id: "appPlace", label: `Place ${aKind(st.kind)}`, primary: true });
@@ -355,14 +374,18 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   const sz = startSize(st.kind);
   if (gaps.length > 1) out.push({ type: "note", id: "appGap", text: `${aKind(st.kind, true)} needs ${fmtIn(sz.clear.left + sz.width + sz.clear.right)} with its sides.`, tone: "info" });
   else if (gap) out.push({ type: "note", id: "appGap", text: gap.text, tone: gap.tone });
-  if (!list.length) return out;
-  out.push({ type: "select", id: "appEdit", label: "Change", value: st.edit ? `${st.edit}` : "", options: [{ value: "", label: "—" }, ...list.map((a) => ({ value: `${a.id}`, label: a.name }))] });
-  const a = list.find((x) => x.id === st.edit);
-  if (!a) return out;
+  return out;
+}
+
+/** @param {Room} room @param {Appliance} a @param {Cab[]} cabs @param {ReturnType<typeof readHeights>} heights */
+function editFields(room, a, cabs, heights) {
+  const st = applianceState;
+  /** @type {any[]} */
+  const out = [{ type: "button", id: "appMove", label: `Move ${a.name.toLowerCase()}` }];
   const r = room.runs.find((x) => x.id === a.run);
   if (a.kind === "range") {
     const h = draft?.id === a.id ? draft.sizes : a.hood;
-    if (!h) out.push({ type: "button", id: "appHoodStart", label: "Add range hood" });
+    if (!h) out.push({ type: "button", id: "appHoodStart", label: "Add range hood", primary: true });
     else {
       for (const [id, label, key] of hoodFields) out.push({ type: "number", id, label, unit: "length", value: h[key], min: 0 });
       const bottom = a.bottom + a.height + h.gap;
@@ -376,7 +399,23 @@ export function applianceSection(room, open, cabs = [], heights = null) {
       if (a.hood) out.push({ type: "button", id: "appHoodRemove", label: "Remove hood" });
     }
   }
-  out.push({ type: "button", id: "appMove", label: `Move ${a.name.toLowerCase()}` });
+  /** @type {any[]} */
+  const above = [];
+  const linked = room.runs.find(x => x.over === a.id);
+  if (linked) {
+    const members = membership(room, cabs).byRun.get(linked.id) ?? [];
+    above.push({ type: "note", id: "appLinked", text: `Upper run ${linked.id} above ${a.name.toLowerCase()}`, tone: "info" });
+    for (const m of members) above.push({ type: "button", id: `appUpper_${m.cab.id}`, label: `Edit ${m.cab.name} above ${a.name.toLowerCase()}` });
+  }
+  if (!a.hood && !above.some(f => f.type === "button")) {
+    above.push({ type: "number", id: "appOverDepth", label: "Upper cabinet depth", unit: "length", value: st.overDepth, min: 0 });
+    const sp = overSpace(room, a.id, heights);
+    if (!heights) above.push({ type: "note", id: "appOverSpace", text: "Set the project's heights to see the space above it.", tone: "warning" });
+    else if (sp && sp.height > TOL) above.push({ type: "note", id: "appOverSpace", text: `Above it: ${fmtIn(sp.width)} wide, ${fmtIn(sp.height)} high.`, tone: "info" });
+    else if (sp) above.push({ type: "note", id: "appOverSpace", text: `No room above it: its top with its clearance is ${fmtIn(sp.bottom)}.`, tone: "warning" });
+    if (!linked) above.push({ type: "button", id: "appOver", label: `Add upper run over ${a.name.toLowerCase()}` });
+  }
+  if (a.kind === "refrigerator") out.push(...above);
   out.push({ type: "number", id: "appAt", label: "Starts from the left end", unit: "length", value: a.at, min: 0 });
   out.push({ type: "number", id: "appWidth", label: "Width", unit: "length", value: a.width, min: 0 });
   out.push({ type: "number", id: "appHeight", label: "Height", unit: "length", value: a.height, min: 0 });
@@ -393,12 +432,7 @@ export function applianceSection(room, open, cabs = [], heights = null) {
     out.push({ type: "button", id: "appRemove", label: "Remove range and hood" });
     return out;
   }
-  out.push({ type: "number", id: "appOverDepth", label: "Cabinet over it: depth", unit: "length", value: st.overDepth, min: 0 });
-  const sp = overSpace(room, a.id, heights);
-  if (!heights) out.push({ type: "note", id: "appOverSpace", text: "Set the project's heights to see the space above it.", tone: "warning" });
-  else if (sp && sp.height > TOL) out.push({ type: "note", id: "appOverSpace", text: `Above it: ${fmtIn(sp.width)} wide, ${fmtIn(sp.height)} high.`, tone: "info" });
-  else if (sp) out.push({ type: "note", id: "appOverSpace", text: `No room above it: its top with its clearance is ${fmtIn(sp.bottom)}.`, tone: "warning" });
-  out.push({ type: "button", id: "appOver", label: `Add uppers over ${a.name.toLowerCase()}` });
+  if (a.kind !== "refrigerator") out.push(...above);
   out.push({ type: "button", id: "appRemove", label: `Remove ${a.name.toLowerCase()}` });
   return out;
 }

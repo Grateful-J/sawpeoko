@@ -459,6 +459,7 @@ export function App() {
    * the measurements box shows its default again. */
   const afterHistoryRef = useRef<() => void>(() => undefined);
   const [selection, setSelection] = useState<Entity[]>([]);
+  const [kitchenPick, setKitchenPick] = useState<{ destination: "cabinet" | "room"; appliance?: number }>();
   const [hover, setHover] = useState<Entity | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   /** Lane 43 (#7): where the last op that landed went from and to ({@link stepKey}), and
@@ -1748,6 +1749,24 @@ export function App() {
       setSelection: (es) => {
         live.current.selection = es;
         setSelection(es);
+      },
+      inspectPart: (node, part) => {
+        const manager = pluginsRef.current?.manager;
+        const state = live.current.scene?.state;
+        if (!manager || !state || state.graph.context != null) return;
+        const owner = nodeById(state.graph, node);
+        if (owner?.kind === "group" && manager.get(ROOM_PLUGIN)?.source === "bundled" && manager.panels.has(`${ROOM_PLUGIN}/room`)) {
+          const rooms = manager.doc.get(ROOM_PLUGIN, "rooms");
+          if (!rooms || typeof rooms !== "object" || !Object.hasOwn(rooms, `g${node}`)) return;
+          const picked = state.object_info.find(s => s.id === part);
+          if (picked?.tag === "Room appliances" && objectParent(state.graph, part) === node) {
+            setKitchenPick({ destination: "room", appliance: part });
+            return "Edit in Appliances. Choose Move to place it elsewhere.";
+          }
+        } else if (owner?.kind === "instance" && manager.get(CABINET_PLUGIN)?.source === "bundled" && manager.panels.has(`${CABINET_PLUGIN}/cabinet`)) {
+          const cabinets = manager.doc.get(CABINET_PLUGIN, "cabinets");
+          if (cabinets && typeof cabinets === "object" && Object.hasOwn(cabinets, `n${node}`)) setKitchenPick({ destination: "cabinet" });
+        }
       },
       hover: (e) => setHover(e),
       changed: () => setToolView(activeRef.current?.view() ?? EMPTY_VIEW),
@@ -4471,7 +4490,7 @@ export function App() {
         focusRender={renderFocus}
         focusTags={focusTags}
         onPane={setPane}
-        plugins={plugins.pane}
+        plugins={{ ...plugins.pane, pick: kitchenPick }}
         focusPlugins={focusPlugins}
         cutlist={{
           list: cutList,

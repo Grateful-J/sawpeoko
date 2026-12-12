@@ -303,3 +303,7 @@ MIT (see `LICENSE`). Author: Sawhorse.
 In **Start from**, choose **Spice rack · storage above**. The lower opening starts as a narrow pull-out. Choose Open rack to cut shelves for the jars or Door-mounted for baskets behind a second door. Set the rack opening height, tier count and number of shelves above. One divider separates the rack from the closed cupboard. The pull-out and door organizers are bought items shown for fit. Check the manufacturer’s actual envelope, fasteners, hinge swing and load before committing to a size.
 
 **Corner upper · blind left** and **Corner upper · blind right** put the blind end on the named side as you face the cabinet. Use the one that puts that end against the return wall. Adjust the blind width for your return, fronts and filler, then place on an upper run like any wall cabinet.
+
+### Edit a sink base in the room
+
+Press Space for Select and click an existing open-top sink base. **Add sink** shows the same models and dimensions as Layout. Pick the actual model to update the selected cabinet in place. **Edit sink** lets you change it or choose None. The bowl is a bought part. Check the resulting cabinet parts and support details before cutting.
