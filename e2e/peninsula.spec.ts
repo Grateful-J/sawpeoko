@@ -154,6 +154,7 @@ test("an invisible wall, back to back runs, and a deep cabinet that passes the l
   await side.selectOption({ label: "Run B side" });
   const preset = fld(page, roomPanel, "barPreset_1");
   await expect(room(page)).toContainText("Cambria example limit");
+  await expect(room(page)).toContainText("if joined as one base");
   await preset.selectOption("15");
   await expect.poll(async () => boxed(await solidsNow(page), [23, 0, 34.5, 75, 75, 34.5 + 30 / 25.4]).length).toBe(1);
   await preset.selectOption("raised");

@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Peninsula bars and dishwasher trim, 2026-12-12)
 
+- The bar comparison checks both rows where level boxes meet back to back. Confirm the combined base with the fabricator.
 - Set a bar on one side of a peninsula, compare a raised slab with a level top, and see how much projects beyond the shelf panels. Adjust the front and ends of one wall countertop.
 - Preview a dishwasher opening with trim on either side. If space is tight, select the cabinet to narrow. Apply the spacing to move the row and its base in one undo.
 

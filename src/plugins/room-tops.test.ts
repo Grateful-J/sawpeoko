@@ -213,6 +213,29 @@ describe("bar on the shelf side only", () => {
     expect(JSON.stringify(tops(readRoom(room)!,cabinets))).toBe(before);
     expect(sideDepth([[.6,.8],[-.8,.6]], {min:[0,0],max:[1,1]})).toBeUndefined();
   });
+  it("checks both rows across the whole width, even when their seams differ", () => {
+    const {room,cabinets} = peninsula();
+    room.halves[0].bar = { side: "b", past: 12 * IN };
+    const opposite = room.runs[1];
+    const drawer = (t: number, w: number) => ({ ...cab(room, opposite, t + 3, box(w, 24), t), sideDepth: 24 * IN });
+    const check = (...more: Cab[]) => barMeasure(room, [...cabinets, ...more], "h1b")!;
+    const m = check(drawer(0, 20), drawer(20, 50));
+    expect(m.limiting!.partner).toBeTruthy();
+    expect(m.limiting!.depth / IN).toBeCloseTo(36);
+    expect(m.limiting!.limit / IN).toBeCloseTo(12);
+    expect(m.limiting!.single / IN).toBeCloseTo(4);
+    expect(m.lip! / IN).toBeCloseTo(12 - D);
+    // The gap lies within the span of a shelf, not on its seam.
+    expect(check(drawer(0, 20), drawer(21, 49)).limiting!.limit / IN).toBeCloseTo(4);
+    const low = drawer(0, 70);
+    low.world.translation[2] -= IN;
+    expect(check(low).limiting!.partner).toBeNull();
+    const gap = drawer(0, 70);
+    gap.world = frameOnRun(room, opposite, gap, 0, 0, IN);
+    expect(check(gap).limiting!.partner).toBeNull();
+    room.halves[0].bar.raised = 42 * IN;
+    expect(check(drawer(0, 70)).lip).toBeNull();
+  });
   it("adds a 42 inch high slab over the original worktop, including both in area", () => {
     const {room,cabinets} = peninsula();
     const original = tops(room,cabinets);

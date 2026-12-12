@@ -686,10 +686,21 @@ function edgeControls(out) {
     const m = barMeasure(room, lastCabs, `h${h.id}${b.side}`);
     if (m) out.push(help(`${fmtU(m.width)} × ${fmtU(m.depth)} at ${fmtU(m.height)} high`, "NKBA knee space per person is 24″ wide by 15″ deep at 36″ high, or 12″ deep at 42″. Check traffic and shelf door access.", "barSize_"+h.id));
     const c = m?.limiting;
-    const note = b.raised ? m ? "Plan a separate riser and supports with the fabricator." : "Check for a continuous row and raise the bar clear of the lower top."
-      : !m?.complete || !c ? "Support unverified. Check the full row and slab with the fabricator."
-      : `${c.label} · ${fmtU(c.over)} beyond the panel. Cambria example limit ${fmtU(c.limit)}. ${c.margin < 0 ? "Reduce the lip or redesign the support." : "Confirm support with the fabricator."}`;
-    out.push({type:"note",id:"barCheck_"+h.id,text:note,tone:"warning",more:"Cambria limits projection to one third of base depth, even with corbels. Uses the shallowest supporting panel at the edge. Other products differ. No support or hardware is generated."});
+    let text = "Support unverified. Check the full row and slab with the fabricator.";
+    let more = "Cambria limits projection to one third of base depth, even with corbels. Other products differ. No supports are generated.";
+    if (b.raised) {
+      text = m ? "Plan a separate riser and supports with the fabricator." : "Check for a continuous row and raise the bar clear of the lower top.";
+    } else if (m?.complete && c && m.lip != null) {
+      const support = c.partner ? `${c.label} + ${c.partner} if joined as one base` : `${c.label} alone`;
+      text = `${support} · ${fmtU(c.depth)} deep. Cambria example limit ${fmtU(c.limit)} from the panel. Current projection ${fmtU(c.over)}.`;
+      if (m.lip >= 0) text += ` About ${fmtU(m.lip)} available past closed fronts.`;
+      text += c.margin < 0 ? " Shorten the lip or review supports." : " Confirm support with the fabricator.";
+      if (m.paired) {
+        if (!c.partner) text = `Paired rows · ${fmtU(m.paired.depth)} if joined as one base. ` + text;
+        more = `Confirm the rows act as a single supported base. The seating row alone gives ${fmtU(m.paired.single)} at the paired section. ` + more;
+      }
+    }
+    out.push({ type: "note", id: "barCheck_" + h.id, text, tone: "warning", more });
   }
   const rows = room.runs.filter((r) => r.kind === "base" && typeof r.wall === "number");
   if (!rows.length) return;

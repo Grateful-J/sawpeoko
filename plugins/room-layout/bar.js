@@ -1,7 +1,7 @@
 // @ts-check
 // A seating edge belongs to one face only. All readings are planning dimensions.
 // See docs/research/peninsula-seating-hood-bench-sources.md for the maker comparison.
-import { alongRun, face, halfOf, membership, project, sSpan, TOL, tops } from "./room.js";
+import { alongRun, backOf, face, halfOf, isLine, membership, project, sSpan, TOL, tops } from "./room.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").Cab} Cab */
@@ -14,7 +14,7 @@ export function sideDepth(axes, side) {
   return side && k != null ? side.max[k] - side.min[k] : undefined;
 }
 
-/** Compare each cabinet separately. Never add the drawer row to the supporting depth.
+/** Compare the continuous base footprint under a single slab, conditional on structural connection.
  * @param {Room} room @param {Cab[]} cabs @param {string} wall */
 export function barMeasure(room, cabs, wall) {
   const h = halfOf(room, wall);
@@ -30,17 +30,43 @@ export function barMeasure(room, cabs, wall) {
   const end = Math.max(...points.map((p) => p.s));
   const depth = edge - Math.min(...points.map((p) => p.d));
   const { byRun } = membership(room, cabs);
-  const members = room.runs.filter((r) => r.kind === "base" && r.wall === wall).flatMap((r) =>
-    (byRun.get(r.id) ?? []).map(({ cab, label }) => ({ cab, label, r, pos: alongRun(room, r, cab) })));
-  const cases = members.flatMap(({ cab, label, pos }) => {
-    const d = cab.sideDepth;
-    if (!d || !(d > 0 && d <= pos.front - pos.back + TOL) || (!h.half.bar?.raised && Math.abs(pos.z1 - slab.z0) > TOL)) return [];
-    const over = edge - pos.back - d;
-    return [{ label, over, limit: d / 3, depth: d, margin: d / 3 - over }];
-  });
+  /** Each side has its own run coordinates. Both share the divider's station axis.
+   * @param {import("./room.js").WallKey} side */
+  const row = (side) => room.runs.filter((r) => r.kind === "base" && r.wall === side).flatMap((r) =>
+    (byRun.get(r.id) ?? []).map(({ cab, label }) => {
+      const pos = alongRun(room, r, cab);
+      const [a, b] = sSpan(room, r, pos.t0, pos.t1);
+      const d = cab.sideDepth;
+      const valid = d && d > 0 && d <= pos.front - pos.back + TOL && Math.abs(pos.z1 - slab.z0) <= TOL;
+      return { a, b, label, pos, depth: valid ? d : 0 };
+    }));
+  const members = row(wall);
+  const back = backOf(wall);
+  const opposite = back && isLine(h.half) ? row(back) : [];
+  // Split at every cabinet edge on either face. A partial return cannot lend its
+  // depth to a gap, and a deep corner box crossing the divider counts just once.
+  const cuts = [start, end, ...[...members, ...opposite].flatMap(({ a, b }) => [a, b])]
+    .filter((s) => s >= start && s <= end).sort((a, b) => a - b);
+  let complete = !h.half.bar?.raised;
+  const cases = [];
+  for (let i = 1; i < cuts.length; i++) {
+    if (cuts[i] - cuts[i - 1] <= TOL) continue;
+    const mid = (cuts[i] + cuts[i - 1]) / 2;
+    const here = members.filter((m) => m.a <= mid && mid < m.b);
+    if (here.length !== 1 || !here[0].depth) {
+      complete = false;
+      continue;
+    }
+    const m = here[0];
+    const across = opposite.filter((x) => x.a <= mid && mid < x.b);
+    const other = across.length === 1 && Math.abs(m.pos.back + across[0].pos.back) <= TOL ? across[0] : null;
+    const depth = m.depth + (other?.depth ?? 0);
+    const over = edge - m.pos.back - m.depth;
+    cases.push({ label: m.label, partner: other?.depth ? other.label : null, depth, over,
+      limit: depth / 3, margin: depth / 3 - over, single: m.depth / 3 });
+  }
   const limiting = cases.sort((a, b) => a.margin - b.margin)[0];
-  const spans = members.map(({ r, pos }) => sSpan(room, r, pos.t0, pos.t1)).sort((a,b) => a[0] - b[0]);
-  const covered = spans.reduce((s, [a,b]) => a <= s + TOL ? Math.max(b, s) : s, start);
-  const complete = cases.length === members.length && covered >= end - TOL;
-  return { width: end - start, depth, height: slab.z1, limiting, complete: !!complete, clear: members.length ? edge - Math.max(...members.map((m) => m.pos.front)) : null };
+  const clear = members.length ? edge - Math.max(...members.map((m) => m.pos.front)) : null;
+  const lip = complete && limiting && clear != null ? clear + limiting.margin : null;
+  return { width: end - start, depth, height: slab.z1, limiting, paired: cases.find((x) => x.partner), complete, clear, lip };
 }
