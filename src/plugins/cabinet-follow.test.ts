@@ -2,7 +2,7 @@
 // (plugins/cabinet-generator/follow.js). The numbers here are worked out by hand, not with the
 // plugin's own compose: a rotation of t degrees about z is [[c, -s, 0], [s, c, 0], [0, 0, 1]].
 import { describe, expect, it } from "vitest";
-import { afterWorld, followXform, offFloor, planFollow, SEAT, SEAT_TURN, standsOn } from "../../plugins/cabinet-generator/follow.js";
+import { afterWorld, followXform, framesAfterDelete, offFloor, planFollow, SEAT, SEAT_TURN, standsOn } from "../../plugins/cabinet-generator/follow.js";
 import { baseDefaults, planBase } from "../../plugins/cabinet-generator/row.js";
 
 type V = [number, number, number];
@@ -30,6 +30,36 @@ function frame(id: number, length: number, at: V = [0, 0, 0], name = `Base frame
   return { id, node, sizes: { height: H }, world: move(at), parent: ID, frame: ID, kept: { length, depth: D } } as unknown as Parameters<typeof planFollow>[0]["bases"][number];
 }
 const near = (a: readonly number[], b: readonly number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+
+describe("deleting cabinets on generated frames", () => {
+  const row = [cab(1, 0), cab(2, W), cab(3, 2 * W)];
+  const shared = frame(10, 3 * W);
+  const beside = frame(11, W, [3 * W, 0, 0]);
+  const neighbour = cab(4, 3 * W);
+  const plan = (...ids: number[]) => framesAfterDelete([...row, neighbour], [shared, beside], new Set(ids));
+
+  it("splits at the middle and keeps neighbouring parts identical", () => {
+    const cuts = () => JSON.stringify(planBase([neighbour], baseDefaults(false)).parts);
+    const before = cuts();
+    expect(plan(2)).toEqual([{ base: shared, rows: [[row[0]], [row[2]]] }]);
+    expect(plan(1)).toEqual([{ base: shared, rows: [[row[1], row[2]]] }]);
+    expect(cuts()).toBe(before);
+  });
+
+  it("does not delete a selected frame twice or strand its unselected cabinets", () => {
+    expect(plan(10)).toEqual([]);
+    expect(plan(1, 2, 3)).toEqual([{ base: shared, rows: [] }]);
+    expect(plan(1, 2, 3, 10)).toEqual([]);
+    expect(plan(1, 2, 10)).toEqual([{ base: shared, rows: [[row[2]]] }]);
+    expect(plan(1, 2, 3, 4)).toEqual([{ base: shared, rows: [] }, { base: beside, rows: [] }]);
+  });
+
+  it("keeps a hidden survivor and refuses ambiguous supports", () => {
+    const hidden = { ...row[1], node: { ...row[1].node, visible: false } };
+    expect(framesAfterDelete([row[0], hidden], [shared], new Set([1]))[0].rows).toEqual([[hidden]]);
+    expect(() => framesAfterDelete(row, [shared, frame(12, W)], new Set([1]))).toThrow(/Overlapping/);
+  });
+});
 
 describe("a frame under cabinets that all moved goes with them", () => {
   it("turned about z and moved: the frame and each cabinet land where the same transform puts them", () => {

@@ -47,6 +47,32 @@ export function landsFlush(base, c) {
 /** A cabinet that hangs on the wall: it never joins a frame, gets one, or is part of the row a frame is made for. @param {PlacedCab} c */
 const isUpper = (c) => heightKind(c.sizes) === "wall";
 
+/** The generated supports a deletion changes. Group the survivors on each original frame
+ * separately so a gap never gets a rail and adjacent independent frames keep their own settings.
+ * @param {PlacedCab[]} cabs @param {PlacedBase[]} bases @param {Set<number>} gone */
+export function framesAfterDelete(cabs, bases, gone) {
+  const floor = cabs.filter((c) => !isUpper(c));
+  const changes = [];
+  for (const base of bases) {
+    const was = floor.filter((c) => standsOn(base, c));
+    if (!was.some((c) => gone.has(c.id))) continue;
+    const left = was.filter((c) => !gone.has(c.id));
+    if (!left.length && gone.has(base.id)) continue;
+    if (was.some((c) => bases.some((b) => b !== base && standsOn(b, c)))) throw new Error("Overlapping base frames. Select the row and join its ladders first.");
+    if (!rigid(base.world) || was.some((c) => !rigid(c.world))) throw new Error("Undo the scale or mirror on the base frame and its cabinets first.");
+    const rows = [];
+    const seen = new Set();
+    for (const c of left) {
+      if (seen.has(c.id)) continue;
+      const row = rowOf(left, c.id);
+      for (const item of row) seen.add(item.id);
+      rows.push(row);
+    }
+    changes.push({ base, rows });
+  }
+  return changes;
+}
+
 /** Whether two places of a cabinet are the same on frame `f` (along it, across it and up).
  * @param {PlacedBase} f @param {PlacedCab} a @param {PlacedCab} b */
 function sameSpot(f, a, b) {

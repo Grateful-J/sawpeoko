@@ -231,8 +231,22 @@ async function build(next, title, more, cabsNow, mode = wallsMode) {
     await ui.notify("Leave the cabinet you are inside first: click empty space with Select.", { kind: "warning" });
     return false;
   }
-  await syncFinish();
   const b = model.batch(title);
+  const save = await stageRoom(b, next, mode, cabsNow, () => more?.(b));
+  try {
+    await save(await b.commit());
+    return true;
+  } catch (e) {
+    await ui.notify(`${title}: ${e instanceof Error ? e.message : String(e)}`, { kind: "error" });
+    return false;
+  }
+}
+
+/** Stage the same room replacement for a standalone build or an editor deletion.
+ * @param {import("sawhorse").FollowBatch} b @param {Room} next @param {WallsMode} mode
+ * @param {Cab[]} [cabsNow] @param {() => void} [more] */
+async function stageRoom(b, next, mode, cabsNow, more) {
+  await syncFinish();
   const tagOf = { walls: WALLS_TAG, runs: RUNS_TAG, tops: TOPS_TAG, appliances: APPLIANCES_TAG, low: LOW_TAG };
   const standIns = mode === "low" ? lowItems(next, lowWall(metric())) : [];
   const staleLow = !standIns.length && groupId != null && (await model.solids()).some((x) => x.tag === LOW_TAG);
@@ -252,15 +266,14 @@ async function build(next, title, more, cabsNow, mode = wallsMode) {
       b.op({ op: "define_material", name: MATERIALS.top.name, color: finish.color, texture: path, size, rotation: 0, offset: [0, 0], stock: null });
     }
   }
-  more?.(b);
+  more?.();
   if (groupId != null) {
     b.op({ op: "set_locked", items: [{ node: groupId }], locked: false });
     b.op({ op: "delete_node", node: groupId });
     // The stand-ins' tag goes with them: a room that is not in Low leaves no trace of it.
     if (staleLow) b.op({ op: "delete_tag", tag: LOW_TAG });
   }
-  try {
-    const result = await b.commit();
+  return async (/** @type {import("sawhorse").BatchResult} */ result) => {
     const id = made ? /** @type {number} */ (result.value(made.get("groups.0"))) : null;
     room = next;
     groupId = id;
@@ -273,11 +286,7 @@ async function build(next, title, more, cabsNow, mode = wallsMode) {
       for (const k of keys.slice(0, Math.max(0, keys.length - KEEP))) delete all[k];
       await storage.document.set(ROOMS, all).catch((e) => ui.notify(`The room is drawn, but its sizes could not be kept in the document (${e instanceof Error ? e.message : String(e)}).`, { kind: "warning" }));
     }
-    return true;
-  } catch (e) {
-    await ui.notify(`${title}: ${e instanceof Error ? e.message : String(e)}`, { kind: "error" });
-    return false;
-  }
+  };
 }
 
 // --- Cabinets ----------------------------------------------------------------------------
@@ -334,7 +343,7 @@ async function scan() {
   return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)) };
 }
 
-/** Name each run's cabinets by their place, and take the place off loose ones. @param {import("sawhorse").Batch} b @param {Cab[]} cabs @param {Room} r */
+/** Name each run's cabinets by their place, and take the place off loose ones. @param {import("sawhorse").FollowBatch} b @param {Cab[]} cabs @param {Room} r */
 function relabel(b, cabs, r) {
   const { byRun, loose } = membership(r, cabs);
   let n = 0;
@@ -713,6 +722,14 @@ async function readBeside() {
   return { id: c.id, name: c.name, tall: kindOf(c) === "tall", kinds, offers: besideOffers(room, lastCabs, c.id, kinds, fmtU, settings) };
 }
 
+/** Choose a whole row or both faces without picking through the slab or selecting the locked room.
+ * @param {Run} run @param {boolean} both @param {ReturnType<typeof membership>["byRun"]} byRun */
+function rowMembers(run, both, byRun) {
+  const half = halfOf(room, run.wall);
+  const rows = both ? room.runs.filter((x) => half && halfOf(room, x.wall)?.half.id === half.half.id) : [run];
+  return rows.flatMap((x) => byRun.get(x.id) ?? []);
+}
+
 let fitAvailable = false;
 function body() {
   const { byRun, loose } = membership(room, lastCabs);
@@ -728,6 +745,21 @@ function body() {
   else if (loose.length) {
     loose.slice(0, 3).forEach((c, k) => out.push({ type: "button", id: `placeIt_${c.id}`, label: placeLabel(bareName(c.name)), primary: k === 0 }));
     if (loose.length > 3) out.push({ type: "note", id: "placeMore", text: placeMore(loose.length - 3), tone: "info" });
+  }
+  /** @param {Run} r @param {boolean} near */
+  const choices = (r, near) => {
+    const count = byRun.get(r.id)?.length ?? 0;
+    const half = halfOf(room, r.wall);
+    const suffix = near ? "Here" : "";
+    if (count > (near ? 1 : 0)) out.push({ type: "button", id: `selectRun${suffix}`, label: `Select ${count} cabinet${count === 1 ? "" : "s"} on run ${r.id}` });
+    if (half) {
+      const all = rowMembers(r, true, byRun).length;
+      if (all > count) out.push({ type: "button", id: `selectHalf${suffix}`, label: `Select all ${all} on H${half.half.id} (both sides)` });
+    }
+  };
+  if (besideNow) {
+    const here = room.runs.find((r) => byRun.get(r.id)?.some((m) => m.cab.id === besideNow?.id));
+    if (here && !(open === "runs" && here.id === editRun)) choices(here, true);
   }
   out.push(...besideSection(besideNow));
   out.push({ type: "checkbox", id: "tips", label: "Tips", value: settings.tipsOn }, help("Tips from kitchen guidelines, woodwork standards and makers; Why? says who. Off: nothing changes.", undefined, "tipsNote"));
@@ -812,6 +844,10 @@ function body() {
       if (r) {
         out.push(length("runFrom", "Starts along the wall", r.from), length("runLength", "Length", r.to - r.from), length("runEditDepth", `Depth of run ${r.id}`, r.depth));
         if (uppersOver(room, [r], settings.wall).length) out.push({ type: "button", id: "addUppersOne", label: `Add uppers over run ${r.id}` });
+        const count = byRun.get(r.id)?.length ?? 0;
+        const preview = r.kind === "base" && !count && room.top.on ? "guide and empty top" : "guide";
+        out.push({ type: "button", id: "toggleGuide", label: `${r.cleared ? "Show" : "Hide"} run ${r.id} ${preview}` });
+        choices(r, false);
         out.push({ type: "button", id: "deleteRun", label: `Remove run ${r.id} (its cabinets stay, off any run)` });
       }
     }
@@ -858,7 +894,7 @@ function body() {
 
   const slabs = topAreas(tops(room, lastCabs));
   const say = (/** @type {number} */ m2) => sayArea(m2, metric());
-  out.push(section("tops", "5 · Countertops", slabs.lines.length ? say(slabs.total) : room.top.on ? "No base runs yet" : "Off", open === "tops"));
+  out.push(section("tops", "5 · Countertops", slabs.lines.length ? say(slabs.total) : room.top.on ? "No countertops yet" : "Off", open === "tops"));
   if (open === "tops") {
     out.push({ type: "checkbox", id: "topOn", label: "Countertops on base runs", value: room.top.on });
     if (room.top.on) out.push(length("topThickness", "Top thickness", room.top.thickness), length("topOverhang", "Overhang past the fronts", room.top.overhang));
@@ -919,6 +955,37 @@ function lightsBody(out, byRun) {
   if (p.buy.length) out.push({ type: "table", id: "lightBuy", columns: ["Buy", "How much"], rows: p.buy.map((b) => [b.item, b.qty]), align: ["left", "right"] });
   out.push({ type: "note", id: "lightHow", text: "Put the power supply in a cabinet you can open, on a lighting circuit.", more: "Not a counter outlet. Use CL2-rated cable in the wall, out just under each cabinet at its feed end.", tone: "info" });
 }
+
+// The editor asks before committing. Only touch the room if a cabinet on a run is going.
+await model.followDeletes(async (nodes, batch) => {
+  if ((await model.document()).context != null) return;
+  await load();
+  if (groupId == null || nodes.includes(groupId)) return;
+  const before = await cabinets();
+  const gone = new Set(nodes);
+  const { byRun } = membership(room, before);
+  const changed = room.runs.filter((r) => byRun.get(r.id)?.some((m) => gone.has(m.cab.id)));
+  if (!changed.length) return;
+  const left = before.filter((c) => !gone.has(c.id));
+  const after = membership(room, left).byRun;
+  const sides = new Set(changed.filter((r) => r.kind === "base").map((r) => halfOf(room, r.wall)?.half.id));
+  const runs = room.runs.map((r) => {
+    const h = halfOf(room, r.wall);
+    const emptyOtherSide = h && sides.has(h.half.id) && r.kind === "base" && !after.get(r.id)?.length;
+    return !r.cleared && (changed.includes(r) || emptyOtherSide) ? { ...r, cleared: true } : r;
+  });
+  const next = { ...room, runs };
+  const labels = relabel(batch, left, next);
+  const stale = topsStale(tops(next, left), (await model.solids()).filter((x) => x.tag === TOPS_TAG));
+  const save = stale || runs.some((r, i) => r !== room.runs[i]) ? await stageRoom(batch, next, wallsMode, left) : null;
+  return async (/** @type {import("sawhorse").BatchResult} */ result) => {
+    await save?.(result);
+    const line = refitLine(stale, labels);
+    const count = before.length - left.length;
+    if (count > 1) await ui.notify(`Removed ${count} cabinets. Run measurements kept for refilling.`);
+    else if (line) await ui.notify(line);
+  };
+});
 
 /** The cabinets as the room last saw them (refit.js): null until the first look at a document. @type {(import("./refit.js").Seen & { name: string | null }) | null} */
 let seen = null;
@@ -1295,6 +1362,19 @@ panel = await ui.registerPanel({
     if (id === "clearRoom") {
       if (!(await ui.confirm({ title: "Remove the room?", text: removeRoomLine(room), ok: "Remove" }))) return;
       return rebuild({ ...emptyRoom(metric()), walls: { ...emptyRoom(metric()).walls, thickness: room.walls.thickness, height: room.walls.height }, top: room.top }, "Remove the room");
+    }
+    if (id === "toggleGuide") {
+      const runs = room.runs.map((r) => r.id === editRun ? { ...r, cleared: !r.cleared } : r);
+      return rebuild({ ...room, runs }, `Toggle run ${editRun} guide`);
+    }
+    if (/^select(Run|Half)(Here)?$/.test(id)) {
+      const { byRun } = membership(room, await cabinets());
+      const run = room.runs.find((x) => id.endsWith("Here") ? byRun.get(x.id)?.some((m) => m.cab.id === besideNow?.id) : x.id === editRun);
+      if (!run || (await model.document()).context != null) return ui.notify("Leave the open group and choose the run again.");
+      const items = rowMembers(run, id.startsWith("selectHalf"), byRun);
+      if (!items.length) return ui.notify("No cabinets on this run.");
+      await model.select(items.map((m) => ({ kind: "instance", id: m.cab.id })));
+      return ui.notify(`${items.length} cabinet${items.length === 1 ? "" : "s"} selected. Press Delete to clear them and keep the measurements.`);
     }
     if (id === "deleteRun") {
       const runs = room.runs.filter((r) => r.id !== editRun);

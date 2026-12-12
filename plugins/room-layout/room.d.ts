@@ -42,6 +42,8 @@ export interface Run {
   bottom: number;
   /** The appliance (its id) this wall run is made over: absent on any other run. */
   over?: number;
+  /** A cleared run keeps its dimensions for a refill without a bare countertop. */
+  cleared?: boolean;
 }
 export interface Opening {
   id: number;

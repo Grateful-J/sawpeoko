@@ -23,6 +23,8 @@ export function afterWorld(x: { parent: Frame; world: Frame }, xform: Frame, axe
 /** The transform, in `x`'s parent's axes, that moves `x` the way `xform` in `axes` moves things. */
 export function followXform(x: { parent: Frame }, xform: Frame, axes: Frame): Frame;
 
+export function framesAfterDelete(cabs: PlacedCab[], bases: PlacedFrame[], gone: Set<number>): { base: PlacedFrame; rows: PlacedCab[][] }[];
+
 export interface FollowPlan {
   refused: string | null;
   /** Frames that go with the transform, unchanged. */

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Cabinet deletion, 2026-12-12)
+
+- Delete a cabinet and its generated base shortens, splits or disappears with it. The countertop, guides and labels follow in the same undo step. Select a whole run or both sides of a peninsula under **Change run**. Measurements stay available for refilling.
+
 ### Added (Stacked boxes, 2026-12-12)
 
 - A cabinet in sections can be built as stacked boxes: in **2 · Layout**, set **Boxes** to **One per section, stacked**. Each section gets its own sides, top, bottom, back and nailer, so a tall cabinet's parts are short enough for the sheet or the bed. A door shared with the section below covers the seam.
