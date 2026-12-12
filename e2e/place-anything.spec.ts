@@ -52,7 +52,8 @@ test("a cabinet generated beside one on a run is put on that run by the room", a
 
   // The next one goes against the last, as the Cabinet generator puts it: no Place, no run to lengthen by hand.
   await empty(page);
-  await generate(page, "Cabinet 2");
+  // Not `generate`: the room says it put the cabinet on the run, often before "Made Cabinet 2" is read.
+  await action(page, "com.sawhorse3d.cabinet-generator/cabinet", "generate").click();
   await expect.poll(async () => (await topNames(page)).some((n) => /^A\d · Cabinet 2$/.test(n))).toBe(true);
   await expect(runRow(page, "Base").locator("td").nth(3)).toHaveText("48 in");
 });
