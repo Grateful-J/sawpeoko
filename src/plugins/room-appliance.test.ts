@@ -1,3 +1,4 @@
+import { reserveTrim, returnGap } from "../../plugins/room-layout/spacing.js";
 import { describe, expect, it } from "vitest";
 import { addAppliance, applianceAction, applianceFindings, applianceSection, applianceState, changeAppliance, gapsFor, overAppliance, PICK_RUN, removeAppliance, runFor, startSize } from "../../plugins/room-layout/appliances.js";
 import { aKind, KINDS } from "../../plugins/room-layout/appliancekinds.js";
@@ -457,5 +458,66 @@ describe("a cabinet run over an appliance that has moved", () => {
     const f = applianceFindings(moved, [], fmt);
     expect(f.map((g) => g.text).join(" ")).toContain("no longer spans the space");
     expect(applianceFindings(x.room, [], fmt).some((g) => g.text.includes("no longer spans"))).toBe(false);
+  });
+});
+
+describe("dishwasher trim outside the installation opening", () => {
+  function row(width: number) {
+    const r = wall(114);
+    const g = run("G", 0, 114, "base", 24, 34.5);
+    r.runs = [g];
+    const a = addAppliance(r, [], "dishwasher", "G");
+    if ("error" in a) throw new Error(a.error);
+    const boxes = [cab(r, g, 1, "Sink", 40, 24, 34.5, 24), cab(r, g, 2, "Blind", width, 24, 34.5, 64)];
+    return { room: a.room, id: a.appliance.id, boxes, g };
+  }
+  it("reports the shortage before moving anything and accepts a narrower blind", () => {
+    const { room, id, boxes } = row(50);
+    const before = JSON.stringify(roomItems(room, boxes));
+    expect(reserveTrim(room, boxes, id, IN, IN, fmt)).toEqual({target: 2, error: expect.stringContaining("Blind to 48 in")});
+    expect(JSON.stringify(roomItems(readRoom(room)!, boxes))).toBe(before);
+    expect(reserveTrim(room, boxes, id, -IN, IN, fmt)).toHaveProperty("error");
+  });
+  it("keeps one inch each side, follows the row, covers the full opening and reverses", () => {
+    const { room, id, boxes, g } = row(48);
+    const frame = cab(room, g, 8, "Frame", 88, 22, 3.5, 24, -3.5);
+    const p = reserveTrim(room, boxes, id, IN, IN, fmt, [frame]);
+    if ("error" in p) throw new Error(p.error);
+    expect(p.supports).toEqual([8]);
+    expect(p.ids).toEqual([1,2]);
+    expect(p.translation.map(x => inch(x) || 0)).toEqual([-2,0,0]);
+    const r = readRoom(p.room)!;
+    expect(r.appliances![0].at).toBeCloseTo(IN);
+    expect(r.appliances![0].trim).toEqual({left:IN, right:IN});
+    expect(membership(r,p.after).byRun.get("G")!.map(m => [inch(m.t0),inch(m.t1)])).toEqual([[26,66],[66,114]]);
+    expect(tops(r,p.after)[0].poly.map(([x])=>inch(x))).toEqual([0,114,114,0]);
+    const items = roomItems(r,p.after).filter(i=>i.tag === "appliances");
+    expect(items).toHaveLength(3);
+    expect(items.map(i=>inch(Math.min(...i.positions.map(p=>p[0]))))).toEqual([89,113,88]);
+    const back = reserveTrim(r,p.after,id,0,0,fmt);
+    if ("error" in back) throw new Error(back.error);
+    expect(inch(back.delta)).toBe(-2);
+    expect(back.room.appliances![0].trim).toBeUndefined();
+  });
+  it("accounts for the return countertop consuming the inch next to the door", () => {
+    const {room, id, boxes} = row(48);
+    room.halves = [{id:1, a:[138*IN,0], b:[138*IN,70*IN], height:34.5*IN, thickness:0}];
+    room.runs.push({...run("F",0,70,"base",24,34.5),wall:"h1a"});
+    const p = reserveTrim(room, boxes, id, IN, IN, fmt);
+    if ("error" in p) throw new Error(p.error);
+    expect(returnGap(p.room,p.after,id)).toBeCloseTo(0);
+    p.room.top.overhang = 0;
+    expect(returnGap(p.room,p.after,id)).toBeCloseTo(IN);
+  });
+  it("takes existing space first and preserves the required clearance", () => {
+    const {room, id, boxes, g} = row(46);
+    const a = room.appliances![0];
+    a.clear.right = IN;
+    boxes[0] = cab(room,g,1,"Sink",38,24,34.5,26);
+    const p = reserveTrim(room,boxes,id,IN,0,fmt);
+    if ("error" in p) throw new Error(p.error);
+    expect(p.ids).toEqual([]);
+    expect(p.room.appliances![0].clear.right).toBe(IN);
+    expect(readRoom({...room,appliances:[{...a,trim:{left:IN,right:-1}}]})!.appliances![0].trim).toBeUndefined();
   });
 });

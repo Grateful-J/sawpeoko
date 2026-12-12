@@ -20,6 +20,7 @@ export interface Walls {
 }
 export type WallKey = number | string;
 export interface Half {
+  bar?: { side: "a" | "b", past: number, raised?: number };
   id: number;
   a: V2;
   b: V2;
@@ -32,6 +33,7 @@ export interface Top {
   overhang: number;
 }
 export interface Run {
+  edge?: { front: number, left: number, right: number };
   id: string;
   wall: WallKey;
   from: number;
@@ -76,6 +78,7 @@ export interface Seg {
   t: number;
 }
 export interface Cab {
+  sideDepth?: number;
   id: number;
   name: string;
   min: V3;

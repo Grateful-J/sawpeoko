@@ -57,7 +57,7 @@ export const KIND_KEYS = /** @type {ApplianceKind[]} */ (Object.keys(KINDS));
  * round it (left and right along the run, above it), `counter` and `opens` as above. `style` is a refrigerator's door
  * split (absent: French door, as drawn before styles existed). `look` is a refrigerator's details (FRIDGE_START), kept only
  * where they differ from the start: absent on a fridge saved before details existed (fridge.js lookFor), `{}` on a new one.
- * @typedef {{ id: number, kind: ApplianceKind, name: string, run: string, at: number, width: number, height: number, depth: number, bottom: number, clear: { left: number, right: number, above: number }, counter: "over" | "stop", opens: "front" | "left" | "right", style?: FridgeStyle, look?: Partial<FridgeLook> }} Appliance */
+ * @typedef {{ id: number, kind: ApplianceKind, name: string, run: string, at: number, width: number, height: number, depth: number, bottom: number, trim?: { left: number, right: number }, clear: { left: number, right: number, above: number }, counter: "over" | "stop", opens: "front" | "left" | "right", style?: FridgeStyle, look?: Partial<FridgeLook> }} Appliance */
 
 const finite = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v);
 const nonneg = (/** @type {unknown} */ v) => finite(v) && /** @type {number} */ (v) >= 0;
@@ -94,7 +94,8 @@ export function readAppliance(raw) {
   if (!OPENS.includes(a.opens)) return null;
   const style = a.kind === "refrigerator" && FRIDGE_STYLES.includes(a.style) ? { style: a.style } : {};
   const look = a.kind === "refrigerator" ? readLook(a.look) : undefined;
-  return { id: a.id, kind: a.kind, name: a.name.slice(0, 40), run: a.run, at: a.at, width: a.width, height: a.height, depth: a.depth, bottom: a.bottom, clear: { left: c.left, right: c.right, above: c.above }, counter: a.counter, opens: a.opens, ...style, ...(look ? { look } : {}) };
+  return { id: a.id, kind: a.kind, name: a.name.slice(0, 40), run: a.run, at: a.at, width: a.width, height: a.height, depth: a.depth, bottom: a.bottom, clear: { left: c.left, right: c.right, above: c.above }, counter: a.counter, opens: a.opens, ...style,
+    ...(a.kind === "dishwasher" && a.trim && nonneg(a.trim.left) && nonneg(a.trim.right) && a.trim.left <= c.left && a.trim.right <= c.right ? { trim: { left:a.trim.left, right:a.trim.right } } : {}), ...(look ? { look } : {}) };
 }
 
 /** The appliances a saved room holds, the valid ones. Absent in a room saved before appliances existed: [].

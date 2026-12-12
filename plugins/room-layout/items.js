@@ -15,7 +15,17 @@ import { fridgeParts } from "./fridge.js";
 function appliancePieces(room, a) {
   if (a.kind === "refrigerator") return fridgeParts(room, a) ?? [];
   const b = applianceBox(room, a);
-  return b ? [{ name: a.name, mat: "appliance", poly: b.box.poly, z0: b.box.z0, z1: b.box.z1 }] : [];
+  if (!b) return [];
+  const pieces = [{ name: a.name, mat: /** @type {Item["mat"]} */ ("appliance"), ...b.box }];
+  // Reserve full-depth strips outside the manufacturer's opening. These are placeholders.
+  if (a.trim) for (const side of /** @type {const} */ (["left","right"])) {
+    const width = a.trim[side];
+    if (!width) continue;
+    const at = side === "left" ? a.at - a.clear.left : a.at + a.width + a.clear.right - width;
+    const strip = applianceBox(room, { ...a, at, width });
+    if (strip) pieces.push({ name: a.name + " · " + side + " trim allowance", mat:"base", ...strip.box });
+  }
+  return pieces;
 }
 
 /** @param {Room} room @param {import("./room.js").Cab[]} [cabs] the cabinets the tops follow @returns {Item[]} */

@@ -28,6 +28,7 @@ export interface Appliance {
   height: number;
   depth: number;
   bottom: number;
+  trim?: { left: number; right: number };
   clear: { left: number; right: number; above: number };
   counter: "over" | "stop";
   opens: "front" | "left" | "right";
