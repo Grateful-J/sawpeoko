@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apply, emptyRoom, frameOnRun, tops, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
+import { roomItems } from "../../plugins/room-layout/items.js";
+import { apply, emptyRoom, frameOnRun, readRoom, tops, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
 import { sayArea, SQ_FT, topAreas, topsStale, unionArea } from "../../plugins/room-layout/countertops.js";
 
 const IN = 0.0254;
@@ -94,6 +95,25 @@ describe("tops follow the cabinets", () => {
     expect(t[0].z0 / IN).toBeCloseTo(36, 9);
     expect(t[0].z1 / IN).toBeCloseTo(37.5, 9);
   });
+  it("a cleared peninsula keeps the measurement, drops both guides and tops, and covers only a refilled side", () => {
+    const rm = room();
+    rm.halves = [{ id: 1, a: P(129, 139), b: P(59, 139), thickness: 0, height: 34.5 * IN }];
+    rm.runs = [base("E", "h1b", 0, 70), base("F", "h1a", 22, 70)];
+    const original = roomItems(rm);
+    const saved = readRoom({ ...rm, runs: rm.runs.map((r) => ({ ...r, cleared: true })) })!;
+    expect(saved.runs[0].to / IN).toBeCloseTo(70, 9);
+    expect(roomItems(saved)).toEqual(original.filter((i) => i.tag !== "runs" && i.tag !== "tops"));
+    const shelf = cab(saved, saved.runs[0], 26, box(24, 12), 46);
+    const [top] = tops(saved, [shelf]);
+    const b = bounds(top.poly);
+    expect(b.x[0]).toBeCloseTo(59, 9);
+    expect(b.x[1]).toBeCloseTo(83, 9);
+    expect(b.y[0]).toBeCloseTo(139, 9);
+    expect(b.y[1]).toBeCloseTo(139 + 12 + D + 1, 9);
+    const invalid = readRoom({ ...rm, runs: rm.runs.map((r) => ({ ...r, cleared: "yes" })) })!;
+    expect(JSON.stringify(roomItems(invalid))).toBe(JSON.stringify(original));
+  });
+
   it("on a half wall, a run with cabinets follows them and one without keeps its drawn length", () => {
     const rm = room();
     rm.halves = [{ id: 1, a: P(72, 0), b: P(72, 80), thickness: 0, height: 34.5 * IN }];

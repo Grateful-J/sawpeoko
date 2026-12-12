@@ -356,6 +356,7 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
   const tools = new Map<string, { handlers: ToolHandlers; handle: unknown }>();
   const listeners = new Map<string, Set<Handler>>();
   /** The transform follower the plugin registered (model.followTransforms), and the after-steps of the plans it made. */
+  let deleteFollower: ((nodes: unknown, batch: Batch) => unknown) | null = null;
   let follower: ((move: unknown, batch: Batch) => unknown) | null = null;
   const afters = new Map<number, (result: unknown) => unknown>();
   let planSeq = 0;
@@ -422,6 +423,11 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
       // plugin's code at that line: it throws (apply() rejects on anything the host refuses).
       if (typeof name !== "string" || !name.trim() || name.length > 80) throw new TypeError("a batch needs a name of 1 to 80 characters (it names the undo step)");
       return new Batch(name, async (n, ops) => (await request("model.batch", { name: n, ops: ops as unknown as Data[] })) as unknown[]);
+    },
+    followDeletes: (handler: (nodes: unknown, batch: Batch) => unknown) => {
+      if (typeof handler !== "function") throw new TypeError("followDeletes takes a function");
+      deleteFollower = handler;
+      return request("model.followDeletes");
     },
     followTransforms: (handler: (move: unknown, batch: Batch) => unknown) => {
       if (typeof handler !== "function") throw new TypeError("followTransforms takes a function: (move, batch) => ...");
@@ -604,12 +610,14 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
       }
       // A transform the person is making (Move, Rotate ...) is about to be committed: the
       // follower adds its ops to it, so it is one undo step. Its after-step gets the outcomes.
+      case "delete.plan":
       case "transform.plan": {
-        if (!follower) return null;
+        const handler = fn === "delete.plan" ? deleteFollower : follower;
+        if (!handler) return null;
         const batch = new Batch("follow", async () => {
           throw new Error("a follow batch is applied with its transform, not committed");
         }, true);
-        const after = await follower(args[0], batch);
+        const after = await handler(args[0], batch);
         if (!batch.length) return null;
         const id = ++planSeq;
         if (typeof after === "function") afters.set(id, after as (result: unknown) => unknown);

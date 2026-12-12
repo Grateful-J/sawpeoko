@@ -45,8 +45,8 @@ test("a cabinet placed on a run: the countertop is fitted in the same step, and 
 });
 
 // Deleting a cabinet left the countertop over the hole, with the same line and button. The room now fits itself to the cabinets
-// left as a step of its own, right after the delete. Run A is 57 in from x = 0; filled with two, A1 stands x 28 1/2 to 57 and A2 x 0 to 28 1/2.
-test("a cabinet deleted from a run: the countertop and the labels fit the ones left by themselves, and two undos bring it all back", async ({ page }) => {
+// left in the same step as the delete. Run A is 57 in from x = 0; filled with two, A1 stands x 28 1/2 to 57 and A2 x 0 to 28 1/2.
+test("a cabinet deleted from a run: the countertop and the labels fit the ones left by themselves, and one undo brings it all back", async ({ page }) => {
   test.setTimeout(180_000);
   await start(page, true);
   await drawRoom(page, 96, 30);
@@ -69,26 +69,24 @@ test("a cabinet deleted from a run: the countertop and the labels fit the ones l
   await expect(room(page)).not.toContainText("The countertops do not match");
   await expect(room(page)).not.toContainText("labels are out of date");
 
-  // The first undo takes the room's step back and it is not made again: the line and its button are there to press.
+  // One undo restores the cabinet, names and slab together.
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Control+z");
-  await expect(hint(page)).toContainText("Undone: Fit the room to the cabinets left");
-  await expect.poll(names).toEqual(["A2 · Base 2"]);
-  await expect(room(page)).toContainText("The countertops do not match the cabinets as they stand now.");
-  await page.waitForTimeout(1200);
-  expect(await tops(page)).toEqual(both);
-  expect(await names()).toEqual(["A2 · Base 2"]);
-
-  // The second brings the cabinet back, under the top it had.
   await page.keyboard.press("Control+z");
   await expect.poll(names).toEqual(["A1 · Base 1", "A2 · Base 2"]);
   await expect(room(page)).not.toContainText("The countertops do not match");
   expect(await tops(page)).toEqual(both);
 
-  // Two redos: the delete, then the room's step, as they were.
-  await page.keyboard.press("Control+Shift+z");
   await page.keyboard.press("Control+Shift+z");
   await expect.poll(names).toEqual(["A1 · Base 2"]);
+  await expect.poll(() => tops(page)).toEqual(one);
+
+  await selectCabinet(page, "Base 2");
+  await page.keyboard.press("Backspace");
+  await expect.poll(names).toEqual([]);
+  await expect.poll(() => tops(page)).toEqual([]);
+  await expect(room(page)).toContainText("Run A · 57 in");
+  await expect(action(page, roomPanel, "fillRun_2")).toBeVisible();
+  await page.keyboard.press("Control+z");
   await expect.poll(() => tops(page)).toEqual(one);
 });
 
