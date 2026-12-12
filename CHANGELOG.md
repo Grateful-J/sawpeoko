@@ -15,6 +15,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **The room is kept however large it grows.** The document kept the last 20 rooms whatever their size; in a finished kitchen they passed the 64 KB a plugin may keep, the write was refused, and the room could no longer be changed. Earlier rooms are kept as far as there is space, and the room as it is always.
 - Names with ñ, ç, à, å, É and the other letters of Western Europe are printed as typed on cut lists, part labels and plans. They came out as "?".
 - Lengths typed in words are read: "6 ft 2 in", "2 feet". A length a hair under zero shows as 0 in feet and inches, not -0.
+- A damaged half wall in a saved room is left out, and the rest of the room still opens.
 
 ### Fixed (Kitchen review, 2026-12-12)
 

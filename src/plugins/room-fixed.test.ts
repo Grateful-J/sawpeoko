@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { fillPlan } from "../../plugins/room-layout/fillrun.js";
 import { spotFor } from "../../plugins/room-layout/placespot.js";
-import { addSpot, check, emptyRoom, fixedIn, frameOnRun, membership, packPlan, type Cab, type Half, type Opening, type Room, type Run, type RunKind } from "../../plugins/room-layout/room.js";
+import { addSpot, check, emptyRoom, fixedIn, frameOnRun, membership, packPlan, readRoom, type Cab, type Half, type Opening, type Room, type Run, type RunKind } from "../../plugins/room-layout/room.js";
 
 const IN = 0.0254;
 const P = (x: number, y: number): [number, number] => [x * IN, y * IN];
@@ -163,5 +163,17 @@ describe("fixedIn", () => {
     const rm = room({ halves: [half([40, 60], [100, 60])] });
     expect(fixedIn(rm, on(rm, run("A", 0, 0, 144), 0, 24), 0)).toBe("");
     for (const side of ["h2a", "h2b"]) expect(fixedIn(rm, on(rm, run("H", side, 0, 60), 0, 24), side)).toBe("");
+  });
+});
+
+describe("a damaged document", () => {
+  // A half wall of id -1 was read, and the check then stopped with "No wall h-1a": the panel showed nothing of the room.
+  it("a half wall whose id cannot name a wall is left out with its runs, and the rest of the room is checked", () => {
+    const good = room({ halves: [half([40, 60], [100, 60])], runs: [run("A", 0, 0, 60), run("H", "h2a", 0, 30)] });
+    const bad = { ...good, halves: [...good.halves, { ...good.halves[0], id: -1 }], runs: [...good.runs, run("X", "h-1a", 0, 30)] };
+    const read = readRoom(JSON.parse(JSON.stringify(bad)))!;
+    expect(read.halves.map((h) => h.id)).toEqual([2]);
+    expect(read.runs.map((r) => r.id)).toEqual(["A", "H"]);
+    expect(() => check(read, [], fmt)).not.toThrow();
   });
 });
