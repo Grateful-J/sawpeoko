@@ -38,11 +38,20 @@ export function startedOver(draft, preset, project, metric, name, width, depth) 
 /** Whether a frame stands upright and square to the model's axes (turned in quarters at most): what a row on a wall is. @param {Frame} w */
 const plain = (w) => Math.abs(w.linear[2][0]) < 1e-6 && Math.abs(w.linear[2][1]) < 1e-6 && Math.abs(w.linear[2][2] - 1) < 1e-6 && w.linear.every((r) => r.every((v) => Math.min(Math.abs(v), Math.abs(Math.abs(v) - 1)) < 1e-6));
 
-/** The box a cabinet takes in the model, min and max per axis. @param {Frame} w @param {Sizes | import("./row.js").Cab} c */
-const box = (w, c) => {
-  const pts = [0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, 1].map((z) => apply(w, [x * c.width, y * c.depth, z * c.height]))));
-  return [0, 1, 2].map((i) => /** @type {[number, number]} */ ([Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))]));
-};
+/**
+ * Whether two cabinets' boxes share space: more than TOUCH along z and along each box's own sides (the axes that can part two
+ * upright boxes), so a row standing at any angle is measured as it stands.
+ * @param {Frame} v @param {{ width: number, depth: number, height: number }} a @param {Frame} w @param {{ width: number, depth: number, height: number }} b
+ */
+function share(v, a, w, b) {
+  const corners = (/** @type {Frame} */ f, /** @type {{ width: number, depth: number, height: number }} */ c) => [0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, 1].map((z) => apply(f, [x * c.width, y * c.depth, z * c.height]))));
+  const [p, q] = [corners(v, a), corners(w, b)];
+  const axes = [[0, 0, 1], ...[v, w].flatMap((f) => [0, 1].map((k) => { const l = Math.hypot(f.linear[0][k], f.linear[1][k]) || 1; return [f.linear[0][k] / l, f.linear[1][k] / l, 0]; }))];
+  return axes.every((u) => {
+    const [s, t] = [p, q].map((pts) => pts.map((x) => x[0] * u[0] + x[1] * u[1] + x[2] * u[2]));
+    return Math.min(Math.max(...s), Math.max(...t)) - Math.max(Math.min(...s), Math.min(...t)) > TOUCH;
+  });
+}
 
 /**
  * The line that refuses, when a new cabinet would stand in one already in the model, else "". A box that only touches does not count.
@@ -50,8 +59,7 @@ const box = (w, c) => {
  */
 export function standingIn(made, others) {
   for (const m of made) {
-    const b = box(m.frame, m.sizes);
-    const hit = others.find((o) => box(o.world, o).every(([lo, hi], i) => Math.min(hi, b[i][1]) - Math.max(lo, b[i][0]) > TOUCH));
+    const hit = others.find((o) => share(m.frame, m.sizes, o.world, o));
     if (hit) return `${hit.name} already stands where ${m.sizes.name} would go: move it, or delete it first.`;
   }
   return "";

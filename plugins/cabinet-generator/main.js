@@ -42,7 +42,7 @@ import { pullPatch } from "./pulls.js";
 import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, shopPatch, withoutKick } from "./project.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
-import { overRowOffer } from "./overrowplan.js";
+import { overRowOffer, standingIn } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { frontLines, obstaclesOf } from "./clearance.js";
 
@@ -1898,6 +1898,9 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
           if (!reserved) frame = compose(frame, translation([place === "right" ? gap.width : -gap.width, 0, 0]));
         }
       }
+      // Nothing is made in a cabinet that stands there already (one that ends its row short of touching, or stands round a corner).
+      const stuck = standingIn([{ sizes: made, frame: compose(await contextFrame(), frame) }], list.filter((c) => c.id !== rebuild?.own.id));
+      if (stuck) return void (await ui.notify(`${stuck} Or pick another place in Where it goes.`, { kind: "warning" }));
       if (place === "cornerRight" || place === "deadRight") turned = "right";
       else if (place === "cornerLeft" || place === "deadLeft") turned = "left";
     } else {
