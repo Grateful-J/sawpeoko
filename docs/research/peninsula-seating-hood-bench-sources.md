@@ -25,7 +25,9 @@ Status: started 18:57. Updated after the second round of fetches. Fetched 2026-1
 
 **Caesarstone general rule (blog, read via WebFetch summary).** Source: https://www.caesarstoneus.com/?p=37177. Quoted text: "The maximum overhang for a quartz countertop should not be more than 1/3 of the countertop depth." and "Also, it should not exceed 15 inches." Also: "70% of your countertop needs support." and "Overhangs over 24 inches can only be supported by posts or substrates." Not thickness-specific. Confidence: Medium (maker blog, extracted by a model).
 
-**Cambria (comparison only, not the owner's brand).** Cambria Countertop Installation Technical Guideline PDF (https://cambriausa.com/content/dam/cusa/sales-marketing-collateral/sops/countertop-installation-technical-guideline.pdf) was not readable: WebFetch got compressed PDF data. Not read. The 12 in (2 cm) and 15 in (3 cm) figures came from a search summary only and are not counted as a source.
+[Cambria Countertop Installation Technical Guideline](https://www.cambriausa.com/content/dam/cusa/sales-marketing-collateral/sops/countertop-installation-technical-guideline.pdf), page 1, Cambria Support Considerations, sets a maximum of “1/3 of the depth of the base cabinet” including corbel support. Additional support thresholds for 2 cm and 3 cm material do not waive that limit. Check the separate support spacing, level, seams and cutout rules with the installer.
+
+The level preview uses a conservative comparison. For each cabinet on the chosen side, subtract the distance to its back and its measured side-panel depth from the distance to the top edge. Compare that projection with one third of the panel depth. Use the smallest remaining margin. A 12-inch panel gives a 4-inch reference. With a ¾-inch door and a 15-inch lip, projection is 15¾ inches. For one continuous level top, split its width at every cabinet edge on either side. Where the two backs meet and both reach the underside, also show a conditional comparison using their combined side depths. A 12-inch box backed by a 24-inch box gives 36 inches, or 12 inches of projection from the panel and 11¼ inches past a ¾-inch front. A deep corner spanning the divider counts once. Doors, gaps, low boxes and corbels add no depth. Cambria does not specify whether two rows qualify as one base in this guideline. Have the fabricator confirm the support assembly before using the combined figure. A missing panel, unsupported stretch or uncertain rotation leaves support unverified. The actual material supplier and fabricator must specify the structure, especially for a raised slab.
 
 **Not used:** a flooring site's 6 in / 12 in figures, attributed to Caesarstone, could not be checked against any Caesarstone document. Not cited.
 
@@ -41,9 +43,9 @@ Status: started 18:57. Updated after the second round of fetches. Fetched 2026-1
 
 **MSI Q Premium quality assurance agreement (2010), PDF.** https://cdn.msisurfaces.com/files/downloads/q-premium-natural-quartz-quality-assurance-agreement-2010.pdf: PDF binary, not read. The search summary (not counted) said 12 in for 2 cm and 15 in for 3 cm, with legs or columns beyond 18 in and 21 in, and vertical support every 36 in. Not usable until verified.
 
-**Cambria and Caesarstone 12 in / 15 in (search summary only).** Cambria PDF not read. The 12 in / 15 in figure is in a search summary and is not counted as a source.
 
-**Still needed:** Silestone or Cambria table read as text, and the MSI tables for 12 in deep cabinets (not found).
+
+**Still needed** — product-specific details from the selected supplier for the shallow base row.
 
 ## 3. Range hood height above cooktop, duct, liner cut-out, clearance
 
@@ -90,7 +92,7 @@ Status: started 18:57. Updated after the second round of fetches. Fetched 2026-1
 | Seating clearance behind | 36 in from edge to wall; 65 in total with walkway | Quoted (reprint) | Yahoo NKBA reprint | Medium |
 | Stool height for 36 in counter | 24 to 26 in stool | Quoted | RTA Cabinet Store blog | Medium |
 | Quartz overhang 2 cm / 3 cm | no support under 8 in (2 cm) / 16 in (3 cm); brackets 8-16 in (2 cm), 16-24 in (3 cm) at 24 in intervals; legs/columns over 16 in / 24 in; 24 in deep cabinets | Quoted | MSI Installation Guide, Overhangs | High |
-| Bar side 12 in deep cabinet overhang | none printed | Missing | none | n/a |
+| Bar side 12 in deep cabinet overhang | 4 in derived comparison, subject to additional support checks | Calculated | Cambria guideline page 1 | Product specific |
 | Quartz general rule | overhang max 1/3 of depth; max 15 in; overhangs over 24 in need posts or substrates | Quoted (summary) | caesarstoneus.com/?p=37177 | Medium |
 | Hood height above electric | 20 in min (Broan); 24 in min (Elisa); 30 in min for rangetop (Thermador) | Quoted | Broan ESB10 p.4; Elisa p.5; Thermador p.8 | High |
 | Hood height above gas | 24 in min (Broan); 27 in min (Elisa); 30 in min (Thermador); 36 in if hood has combustible parts (Thermador) | Quoted | Broan p.4; Elisa p.5; Thermador p.8 | High |
@@ -109,7 +111,7 @@ Status: started 18:57. Updated after the second round of fetches. Fetched 2026-1
 
 1. NKBA Kitchen Planning Guidelines PDF (kb.nkba.org, HTTP 403 here): confirm the 15 in knee space and the seating clearance text.
 2. Stool height for 36 in counter from a read source (Wayfair guide returned 429; retry later).
-3. Caesarstone and Cambria overhang tables read as text (Caesarstone PDF 404, Cambria PDF binary); the MSI table above covers 24 in cabinets only. Need the 12 in deep bar-side answer.
+3. Confirm the actual slab and support design with the fabricator. The MSI table above is for 24-inch cabinets.
 4. Hood liner or insert cut-out drawings and combustible clearance for the chosen model (not found in any read source).
 5. Rev-A-Shelf 448 tray divider or filler spec sheet (product page or install sheet).
 6. Gas hood height: the Broan 24 in is a minimum, but Elisa, Miele and Monogram print higher values. Use the chosen hood's own manual.
@@ -118,3 +120,17 @@ Status: started 18:57. Updated after the second round of fetches. Fetched 2026-1
 ---
 
 Retry log, 19:07: NKBA PDF still HTTP 403; Wayfair stool guide still HTTP 429; Caesarstone guide PDF still HTTP 404. These stay "not read".
+
+## Room planner comparisons
+
+Reviewed 2026-12-12. All dimensions in these controls are planning dimensions. No generated wood part, drilling, fastener, sink opening or slab cut follows from a bar or trim allowance.
+
+### Choosing an edge
+
+[NKBA Kitchen Planning Guidelines](https://media.nkba.org/uploads/2022/05/Kitchen-Planning-Guidelines.pdf), guidelines 8, 9 and 13, pages 8–11 and 15, transcribed in [design tips](design-tips-sources.md). Allow 24 inches of clear width per seat. The 36-inch counter example uses 15 inches of knee depth. The 42-inch example uses 12 inches. Measure to closed fronts, and check access with the doors open. A 70-inch edge fits two 24-inch places before end supports. Check traffic behind the seats separately.
+
+The 12-inch level projection, 30 mm and 1½-inch slab options and paired one-inch trim are editable starting values for comparing a layout. The raised preview is a second slab running from the seating face of the divider out over that row. It needs an independently specified support system.
+
+### Appliance opening
+
+Guideline 13 recommends 21 inches of standing room to a right-angle return. The peninsula calculation projects the worktop onto the dishwasher wall where the slab passes the front of the dishwasher. A one-inch lip can consume the whole inch reserved next to the cabinet. The appliance installation manual controls the clear opening and door clearance. In a 114-inch row, 1 + 24 + 1 + 40 leaves 48 inches for a blind base before any further required clearances.

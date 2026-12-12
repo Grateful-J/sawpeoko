@@ -4,12 +4,19 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Peninsula bars and dishwasher trim, 2026-12-12)
+
+- The bar comparison checks both rows where level boxes meet back to back. Confirm the combined base with the fabricator.
+- Set a bar on one side of a peninsula, compare a raised slab with a level top, and see how much projects beyond the shelf panels. Adjust the front and ends of one wall countertop.
+- Preview a dishwasher opening with trim on either side. If space is tight, select the cabinet to narrow. Apply the spacing to move the row and its base in one undo.
+
 ### Fixed (Kitchen review, 2026-12-12)
 
 - The **Parts checklist** and the **Assembly sheets** name the right piece for every part. In drawer bases a part could carry another drawer's label, left for right, or none. Print them again if you printed them before this.
 - A base with a stretcher top is a base whatever nailers it has, and a tall cabinet with nailers top and bottom is tall: Room layout now reads a cabinet's kind as Cabinet generator does, so Place offers the right run.
 - Building **Uppers** or **Both** on one run no longer changes the depth of other runs.
 - Selecting a cabinet takes the Kitchen panels less work: each cabinet's settings are read once for a click, and a drawer base is planned again only when its settings change.
+
 ### Fixed (Cabinet deletion, 2026-12-12)
 
 - Delete a cabinet and its generated base shortens, splits or disappears with it. The countertop, guides and labels follow in the same undo step. Select a whole run or both sides of a peninsula under **Change run**. Measurements stay available for refilling.
