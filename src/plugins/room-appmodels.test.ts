@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addAppliance, applianceChange, applianceSection, applianceState } from "../../plugins/room-layout/appliances.js";
 import { applianceBox, emptyRoom, readRoom, type Room, type Run } from "../../plugins/room-layout/room.js";
 import { FINISHED, KIND_KEYS, KINDS, type ApplianceKind } from "../../plugins/room-layout/appliancekinds.js";
+import { wholeAppliances } from "../../plugins/cabinet-generator/clearance.js";
 import { roomItems } from "../../plugins/room-layout/items.js";
 import { solidProblem } from "./solids.testkit.js";
 
@@ -86,6 +87,24 @@ describe("an appliance drawn as what it is", () => {
       odd.appliances[0].finish = "plaid";
       expect(readRoom(odd)!.appliances![0]).not.toHaveProperty("finish");
     }
+  });
+
+  it("the cabinet checks read each as its typed box, whatever is drawn on its front", () => {
+    const boxOf = (i: { name: string; positions: number[][] }) => ({ name: i.name, min: [0, 1, 2].map((k) => Math.min(...i.positions.map((p) => p[k]))), max: [0, 1, 2].map((k) => Math.max(...i.positions.map((p) => p[k]))) });
+    for (const kind of [...DRAWN, "other" as const]) for (const wall of [0, 1, 2, 3]) {
+      const { room } = roomWith(kind, wall);
+      const a = room.appliances![0];
+      const { box } = applianceBox(room, a)!;
+      const seen = wholeAppliances(partsOf(room).map(boxOf));
+      expect(seen.map((x) => x.name)).toEqual([a.name]);
+      const want = [...[0, 1].map((k) => Math.min(...box.poly.map((p) => p[k]))), box.z0, ...[0, 1].map((k) => Math.max(...box.poly.map((p) => p[k]))), box.z1];
+      [...seen[0].min, ...seen[0].max].forEach((v, k) => expect(v, `${kind} on wall ${wall + 1}`).toBeCloseTo(want[k], 9));
+    }
+    // A refrigerator keeps its parts, as before; two of a kind stay two.
+    const fridge = partsOf(roomWith("refrigerator").room).map(boxOf);
+    expect(wholeAppliances(fridge)).toEqual(fridge);
+    const one = partsOf(roomWith("range").room).map(boxOf);
+    expect(wholeAppliances([...one, ...one.map((x) => ({ ...x, name: x.name.replace("Range", "Range 2") }))]).map((x) => x.name)).toEqual(["Range", "Range 2"]);
   });
 
   it("another appliance is still one box, and no kind is left undrawn by mistake", () => {

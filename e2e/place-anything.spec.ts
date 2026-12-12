@@ -8,7 +8,7 @@ import { action, drawRoom, empty, fld, generate, hint, openRoomSection, placeAt,
 const panel = (page: Page) => page.locator(`[data-panel="${roomPanel}"]`);
 const runRow = (page: Page, kind: string) => panel(page).locator('[data-table="runTable"] tbody tr', { hasText: kind });
 /** The range's box: 30 in wide, 36 in high, standing on the floor. */
-const range = async (page: Page) => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 30) < 0.01 && Math.abs(s.max[2] - 36) < 0.01 && Math.abs(s.min[2]) < 0.01);
+const range = async (page: Page) => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 30) < 0.01 && Math.abs(s.max[2] - 36) < 0.01 && Math.abs(s.min[2] - 35.5) < 0.01);
 
 test("a range is placed against a wall that has no run: its run is made with it, and one undo takes both", async ({ page }) => {
   await start(page, true);

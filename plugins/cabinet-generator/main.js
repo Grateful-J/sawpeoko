@@ -46,7 +46,7 @@ import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
-import { frontLines, obstaclesOf } from "./clearance.js";
+import { frontLines, obstaclesOf, wholeAppliances } from "./clearance.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -2472,7 +2472,7 @@ async function fillFor(snap, row) {
     const strips = solids.filter((x) => x.tag === "Room runs" && x.parent === room.id && /^Run [A-Z]{1,2}$/.test(x.name ?? ""));
     if (!strips.length) return null;
     // The room's appliances (placeholder boxes, never cut) stand in a run's way too: the space stops at them.
-    const blockers = solids.filter((x) => x.tag === "Room appliances" && x.parent === room.id).map((x) => solidBlocker(row[0].world, x, x.name ?? "Appliance"));
+    const blockers = wholeAppliances(solids.filter((x) => x.tag === "Room appliances" && x.parent === room.id).map((x) => ({ name: x.name ?? "Appliance", min: x.min, max: x.max }))).map((x) => solidBlocker(row[0].world, x, x.name));
     /** @type {(import("./runfill.js").RunBox)[]} */
     const runs = [];
     for (const x of strips) {
@@ -2628,13 +2628,14 @@ async function clashesOf(snap) {
         for (const x of await model.solids()) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.name ?? (x.tag === "Room walls" ? "a wall" : "an appliance"), min: x.min, max: x.max });
     }
     const say = said;
+    const inWay = wholeAppliances(solids);
     return list.flatMap((c) => {
       const zones = frontZones(c.sizes, c.metric);
       if (!zones) return [];
       const runner = zones.drawers.length ? runnerOf(c.sizes, c.metric) : null;
       const s = c.sizes;
       const blind = blindOn(s) ? (s.blind === "right" ? { x0: s.width - s.blindWidth, x1: s.width } : { x0: 0, x1: s.blindWidth }) : null;
-      const lines = frontLines({ name: c.name, zones, travel: runner ? runner.nl * MM : 0, runner: runner ? `${runner.part}, ${runner.nl} mm` : "", blind }, obstaclesOf(c, list, solids), say);
+      const lines = frontLines({ name: c.name, zones, travel: runner ? runner.nl * MM : 0, runner: runner ? `${runner.part}, ${runner.nl} mm` : "", blind }, obstaclesOf(c, list, inWay), say);
       const hinge = /** @type {"left" | "right"} */ (s.hingeSide === "left" ? "right" : "left");
       return lines.length ? [{ id: c.id, name: c.name, hinge, lines }] : [];
     });

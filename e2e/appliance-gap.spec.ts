@@ -6,10 +6,10 @@ import { action, drawRoom, drawRunA, fld, openRoomSection, roomPanel, start } fr
 // wall 1 (y = 0) from x = 0, so its left end, facing the wall, is x = 90: a thing `t` in from the left end stands at x = 90 - t.
 
 const room = (page: Page) => page.locator(`[data-panel="${roomPanel}"]`);
-/** The ranges' boxes (30 in wide, 36 in high), as [x0, x1] in inches, left to right in the model. */
+/** The ranges' cooktops (30 in wide, their top 36 in up), as [x0, x1] in inches, left to right in the model. */
 const ranges = async (page: Page) =>
   (await solids(page))
-    .filter((s) => Math.abs(s.max[0] - s.min[0] - 30) < 0.01 && Math.abs(s.max[2] - 36) < 0.01 && s.min[2] < 0.01)
+    .filter((s) => Math.abs(s.max[0] - s.min[0] - 30) < 0.01 && Math.abs(s.max[2] - 36) < 0.01 && Math.abs(s.min[2] - 35.5) < 0.01)
     .map((s) => [Math.round(s.min[0] * 100) / 100, Math.round(s.max[0] * 100) / 100])
     .sort((p, q) => p[0] - q[0]);
 
