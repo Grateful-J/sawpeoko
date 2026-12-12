@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+import { boxed, cutRows, drawRoom, fld, roomAction, roomPanel, solidsNow, start } from "./kitchen";
+
+test("place a diagonal upper and edit it from the return wall", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page, true);
+  await drawRoom(page, 72, 60);
+  await page.keyboard.press("Escape");
+  const field = (id: string) => fld(page, roomPanel, id);
+  const button = (id: string) => roomAction(page, "diagonal" + id);
+  const before = await cutRows(page);
+  await field("editWall").selectOption("0");
+  await button("Left").click();
+  const reach = field("diagonalReach");
+  await reach.fill("65");
+  await reach.press("Enter");
+  await expect(button("Apply")).toBeDisabled();
+  await reach.fill("27");
+  await reach.press("Enter");
+  await button("Apply").click();
+  const base = async () => boxed(await solidsNow(page), [45, 0, 54, 72, 27, null]).length;
+  await expect.poll(base).toBe(1);
+  expect(await cutRows(page)).toEqual(before);
+  await field("editWall").selectOption("1");
+  await expect(button("Right")).toContainText("Edit");
+  await button("Right").click();
+  await field("diagonalOpen").click();
+  await expect(field("diagonalOpen")).toBeChecked();
+  const count = (await solidsNow(page)).length;
+  await button("Apply").click();
+  await expect.poll(async () => (await solidsNow(page)).length).toBe(count - 1);
+  await button("Right").click();
+  await button("Remove").click();
+  await expect.poll(base).toBe(0);
+  expect(await cutRows(page)).toEqual(before);
+});

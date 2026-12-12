@@ -28,9 +28,10 @@
  * @typedef {{ id: string, edge?: { front: number, left: number, right: number }, wall: WallKey, from: number, to: number, kind: RunKind, depth: number, height: number, bottom: number, over?: number, cleared?: boolean }} Run */
 /** A door, window or walkway on a wall: `sill` the bottom of the hole (0 for a door), `head` its top.
  * @typedef {{ id: number, wall: number, from: number, to: number, kind: OpeningKind, sill: number, head: number }} Opening */
+/** @typedef {{ wall: number, other: number, right: boolean, reach: number, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
 /** `sketch: true` while the walls are not raised: only flat marks on the floor (sketch.js). Absent in a room saved before
  * the sketch existed, and in a raised room: those build solid walls. `appliances`: absent in a room saved before they existed (none).
- * @typedef {{ v: 1, sketch?: true, walls: Walls, halves: Half[], top: Top, runs: Run[], openings: Opening[], appliances?: Appliance[] }} Room */
+ * @typedef {{ v: 1, sketch?: true, walls: Walls, halves: Half[], top: Top, runs: Run[], openings: Opening[], appliances?: Appliance[], corners?: Corner[] }} Room */
 /** A wall's inside face: from `a` to `b`, `dir` along it, `n` into the room, `len` long, `t` of
  * wall behind it. `u` is along it left to right as you face it from the room (the way a
  * cabinet's width runs). @typedef {{ i: WallKey, a: V2, b: V2, dir: V2, n: V2, u: V2, len: number, t: number }} Seg */
@@ -185,9 +186,17 @@ export function readRoom(raw) {
   const span = (/** @type {any} */ x) => x && finite(x.from) && finite(x.to) && x.to - x.from > TOL;
   const runs = (Array.isArray(r.runs) ? r.runs : []).filter((/** @type {any} */ x) => span(x) && isKey(x.wall) && typeof x.id === "string" && ["base", "wall", "tall"].includes(x.kind) && pos(x.depth) && pos(x.height) && finite(x.bottom) && (x.over === undefined || Number.isInteger(x.over)));
   const appliances = readAppliances(r.appliances);
+  /** @type {Corner[]} */
+  const corners = [];
+  if (Array.isArray(r.corners)) for (const x of r.corners) {
+    if (!x || !isRoomWall(x.wall) || !isRoomWall(x.other) || typeof x.right !== "boolean" || typeof x.open !== "boolean") continue;
+    const { wall, other, right, reach, depth, bottom, height, shelves, open } = x;
+    const c = { wall, other, right, reach, depth, bottom, height, shelves, open };
+    if (!cornerIssue(walls, c) && !corners.some(y => (y.wall === wall && y.other === other) || (y.wall === other && y.other === wall))) corners.push(c);
+  }
   const openings = (Array.isArray(r.openings) ? r.openings : []).filter((/** @type {any} */ x) => span(x) && isRoomWall(x.wall) && Number.isInteger(x.id) && ["door", "window", "walkway"].includes(x.kind) && finite(x.sill) && pos(x.head) && x.head > x.sill);
   return { v: 1, ...(r.sketch === true ? { sketch: /** @type {const} */ (true) } : {}), walls, halves, top, runs: runs.map((/** @type {Run} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, depth: x.depth, height: x.height, bottom: x.bottom,
-    ...(x.cleared === true ? { cleared: true } : {}), ...(x.edge && [x.edge.front, x.edge.left, x.edge.right].every((v) => finite(v) && v >= 0) ? { edge: { front: x.edge.front, left: x.edge.left, right: x.edge.right } } : {}), ...(x.over !== undefined ? { over: x.over } : {}) })), openings: openings.map((/** @type {Opening} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, sill: x.sill, head: x.head })), ...(appliances.length ? { appliances } : {}) };
+    ...(x.cleared === true ? { cleared: true } : {}), ...(x.edge && [x.edge.front, x.edge.left, x.edge.right].every((v) => finite(v) && v >= 0) ? { edge: { front: x.edge.front, left: x.edge.left, right: x.edge.right } } : {}), ...(x.over !== undefined ? { over: x.over } : {}) })), openings: openings.map((/** @type {Opening} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, sill: x.sill, head: x.head })), ...(appliances.length ? { appliances } : {}), ...(corners.length ? { corners } : {}) };
 }
 
 // --- 2D ---------------------------------------------------------------------------------
@@ -494,6 +503,119 @@ export function applianceRect(room, a, t0, t1, d0, d1, z0, z1) {
   const g = face(room, r.wall);
   const [s0, s1] = sSpan(room, r, t0, t1);
   return { poly: [at(g, s0, d0), at(g, s1, d0), at(g, s1, d1), at(g, s0, d1)], z0, z1 };
+}
+
+/** The hood is centered on the cooking surface. Its edges may extend beyond
+ * the base run, so all clearance checks use wall coordinates.
+ * @param {Room} room @param {Appliance} a */
+export function hoodBox(room, a) {
+  const h = a.hood;
+  if (!h || a.kind !== "range") return null;
+  const r = room.runs.find((q) => q.id === a.run);
+  if (!r) return null;
+  const t = a.at + (a.width - h.width) / 2;
+  const [from, to] = sSpan(room, r, t, t + h.width);
+  const z = a.bottom + a.height + h.gap;
+  const box = applianceRect(room, a, t, t + h.width, 0, h.depth, z, z + h.height);
+  return box && { ...box, wall: r.wall, from, to, t };
+}
+
+/** A corner has two wall numbers. Their inward normals form the local axes,
+ * so switching walls gives the same pentagon even on a reversed chain.
+ * @param {Walls} walls @param {number} wall @param {boolean} right */
+export function cornerAt(walls, wall, right) {
+  if (!Number.isInteger(wall) || wall < 0 || wall >= wallCount(walls)) return null;
+  const g = seg(walls, wall);
+  const end = right === (dot(g.u, g.dir) > 0);
+  const p = end ? g.b : g.a;
+  const x = mul(g.u, right ? -1 : 1);
+  for (const h of segs(walls)) {
+    if (typeof h.i !== "number" || h.i === wall || dot(h.n, x) < 1 - 1e-9) continue;
+    const far = len2(sub(p, h.a)) <= TOL ? h.b : len2(sub(p, h.b)) <= TOL ? h.a : null;
+    if (!far || dot(sub(far, p), g.n) <= TOL) continue;
+    /** @param {number} u @param {number} v */
+    const point = (u, v) => add(p, add(mul(x, u), mul(g.n, v)));
+    return { other: h.i, point, limit: Math.min(g.len, h.len) };
+  }
+  return null;
+}
+
+/** @param {Walls} walls @param {Corner} c */
+export function cornerBox(walls, c) {
+  const frame = cornerAt(walls, c.wall, c.right);
+  if (!frame || frame.other !== c.other) return null;
+  const { point: p, limit } = frame;
+  const { reach: r, depth: d } = c;
+  const spans = [c.wall, c.other].map(wall => {
+    const g = seg(walls, wall);
+    const from = len2(sub(g.a, p(0, 0))) <= TOL ? 0 : g.len - r;
+    return { wall, from, to: from + r };
+  });
+  return { spans, limit, point: p, poly: [p(0, 0), p(r, 0), p(r, d), p(d, r), p(0, r)], z0: c.bottom, z1: c.bottom + c.height };
+}
+
+/** @param {Walls} walls @param {Corner} c */
+export function cornerIssue(walls, c) {
+  const b = cornerBox(walls, c);
+  if (!b) return "Choose a square inside corner with two connected walls.";
+  if (![c.reach, c.depth, c.bottom, c.height].every(Number.isFinite) || c.depth <= TOL || c.reach <= c.depth + TOL)
+    return "Use a positive depth shorter than the reach on each wall.";
+  if (c.reach > b.limit + 1e-9) return "Shorten the reach to fit both walls.";
+  if (c.bottom < 0 || c.height <= TOL || b.z1 > walls.height + 1e-9) return "Adjust the bottom or height to fit below the ceiling.";
+  if (!Number.isInteger(c.shelves) || c.shelves < 0 || c.shelves > 12) return "Choose 0 to 12 shelves.";
+  return "";
+}
+
+/** @param {Room} room @param {V2[]} poly @param {number} bottom @param {number} top @param {Corner} [skip] */
+export function hitsCorner(room, poly, bottom, top, skip) {
+  return room.corners?.some(c => {
+    if (c === skip || c.bottom >= top - TOL || c.bottom + c.height <= bottom + TOL) return false;
+    const b = cornerBox(room.walls, c);
+    return b && overlaps(b.poly, poly);
+  }) ?? false;
+}
+
+/** @param {Room} room @param {Corner} c @param {Cab[]} cabs */
+export function cornerProblem(room, c, cabs) {
+  const issue = cornerIssue(room.walls, c);
+  const b = cornerBox(room.walls, c);
+  if (issue || !b) return issue || "Choose an inside corner.";
+  if (hitsCorner(room, b.poly, b.z0, b.z1, c)) return "Shorten the reach to clear the other diagonal upper.";
+  for (const s of b.spans) {
+    const o = room.openings.find(o => o.wall === s.wall && o.sill < b.z1 - TOL && o.head > b.z0 + TOL && o.from < s.to - TOL && o.to > s.from + TOL);
+    if (o) return `Keep the diagonal upper clear of ${o.kind} ${o.id}.`;
+  }
+  /** @param {V2[]} poly @param {number} z0 @param {number} z1 */
+  const hit = (poly, z0, z1) => z0 < b.z1 - TOL && z1 > b.z0 + TOL && overlaps(b.poly, poly);
+  for (const cab of cabs) {
+    const f = footprint(cab);
+    if (hit(f.corners, f.z0, f.z1)) return `Move ${cab.name} clear of the diagonal upper.`;
+  }
+  for (const a of room.appliances ?? []) {
+    const box = applianceBox(room, a)?.space;
+    const hood = a.hood && hoodBox(room, a);
+    if (hood && hit(hood.poly, hood.z0, hood.z1)) return "Leave room for the range hood.";
+    if (box && hit(box.poly, box.z0, box.z1)) return `Leave room for ${a.name}.`;
+  }
+  return "";
+}
+
+/** Wall intervals occupied by diagonal cabinets and hoods within the upper row's height.
+ * @param {Room} room @param {WallKey} wall @param {number} bottom @param {number} top @returns {[number, number][]} */
+export function upperSpans(room, wall, bottom, top) {
+  /** @type {[number, number][]} */
+  const out = [];
+  for (const c of room.corners ?? []) {
+    if (wall !== c.wall && wall !== c.other) continue;
+    if (c.bottom + c.height <= bottom + TOL || c.bottom >= top - TOL) continue;
+    const span = cornerBox(room.walls, c)?.spans.find(s => s.wall === wall);
+    if (span) out.push([span.from, span.to]);
+  }
+  for (const a of room.appliances ?? []) {
+    const box = a.hood && hoodBox(room, a);
+    if (box && box.wall === wall && box.z0 < top - TOL && box.z1 > bottom + TOL) out.push([box.from, box.to]);
+  }
+  return out;
 }
 
 /** A run's marking: a strip on the floor as deep as the run (base and tall), or on the wall's face
@@ -919,7 +1041,12 @@ export function obstacleCabs(room, r, cabs, mine) {
  * them (obstacles), and the leftover space and the check count them as taken. None on a run without appliances.
  * @param {Room} room @param {Run} r @returns {[number, number][]} */
 export function applianceRunSpans(room, r) {
-  return (room.appliances ?? []).filter((a) => a.run === r.id).map((a) => /** @type {[number, number]} */ ([a.at - a.clear.left, a.at + a.width + a.clear.right]));
+  const taken = (room.appliances ?? []).filter((a) => a.run === r.id).map((a) => /** @type {[number, number]} */ ([a.at - a.clear.left, a.at + a.width + a.clear.right]));
+  if (r.kind !== "base") for (const [u, v] of upperSpans(room, r.wall, r.bottom, r.bottom + r.height)) {
+    const a = Math.max(r.from, u), b = Math.min(r.to, v);
+    if (b - a > TOL) taken.push(runEnds(room, r).forward ? [a - r.from, b - r.from] : [r.to - b, r.to - a]);
+  }
+  return taken;
 }
 
 /** What is left on a run: its length less its cabinets (`list`, its members) and its appliances with their clearances, never under 0.
@@ -1086,12 +1213,15 @@ export function whyNot(room, r, moved, others) {
   const a = alongRun(room, r, moved);
   if (a.t0 < -TOL || a.t1 > r.to - r.from + TOL) return `past run ${r.id}'s end`;
   const fp = footprint(moved);
+  if (room.corners && hitsCorner(room, fp.corners, fp.z0, fp.z1)) return "in the diagonal upper";
   for (const o of others) {
     const f = footprint(o);
     if (Math.min(f.z1, fp.z1) - Math.max(f.z0, fp.z0) > TOL && overlaps(f.corners, fp.corners)) return `in ${o.name}`;
   }
   // An appliance and the space it needs round it: nothing is put there to be found by the check afterwards.
   for (const a of room.appliances ?? []) {
+    const hood = a.hood && hoodBox(room, a);
+    if (hood && hood.z0 < fp.z1 - TOL && hood.z1 > fp.z0 + TOL && overlaps(hood.poly, fp.corners)) return "in the range hood";
     const b = applianceBox(room, a)?.space;
     if (b && Math.min(b.z1, fp.z1) - Math.max(b.z0, fp.z0) > TOL && overlaps(b.poly, fp.corners)) return `in the space ${a.name.toLowerCase()} needs`;
   }
@@ -1355,6 +1485,7 @@ export function uppersOver(room, under, sz) {
     if (r.kind !== "base" || typeof r.wall !== "number") continue;
     /** @type {[number, number][]} */
     const cut = [];
+    for (const [a, b] of upperSpans(room, r.wall, sz.bottom, top)) cut.push([a - r.from, b - r.from]);
     for (const o of room.openings) if (o.wall === r.wall && o.sill < top - TOL && o.head > sz.bottom + TOL) cut.push([o.from - r.from, o.to - r.from]);
     for (const x of all) if (x.wall === r.wall && x.kind !== "base") cut.push([x.from - r.from, x.to - r.from]);
     for (const [a, b] of spansLeft(r.to - r.from, cut)) {
@@ -1781,6 +1912,10 @@ export function check(room, cabs, fmt, project = null, frames = []) {
   /** @type {Finding[]} */
   const out = [];
   const heights = readHeights(project);
+  for (const c of room.corners ?? []) {
+    const problem = cornerProblem(room, c, cabs);
+    if (problem) out.push({ tone: "error", text: problem });
+  }
   // Off the floor: a base or tall cabinet whose bottom is not on the floor or on its base frame. A move that
   // carried a height (or a frame left behind) shows here, not three hours later in the cut.
   for (const c of cabs) {

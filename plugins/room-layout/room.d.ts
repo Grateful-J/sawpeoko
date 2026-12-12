@@ -56,7 +56,14 @@ export interface Opening {
   sill: number;
   head: number;
 }
+export type Corner = { wall: number, other: number, right: boolean, reach: number, depth: number, bottom: number, height: number, shelves: number, open: boolean };
+export function cornerAt(walls: Walls, wall: number, right: boolean): { other: number, limit: number, point: (u:number, v:number) => V2 } | null;
+export function cornerBox(walls: Walls, c: Corner): { spans: {wall: number, from: number, to: number}[], poly: V2[], point: (u:number,v:number)=>V2, z0: number, z1: number, limit: number } | null;
+export function cornerIssue(walls: Walls, c: Corner): string;
+export function cornerProblem(room: Room, c: Corner, cabs: Cab[]): string;
+export function hitsCorner(room: Room, poly: V2[], bottom: number, top: number, skip?: Corner): boolean;
 export interface Room {
+  corners?: Corner[];
   v: 1;
   /** True while the walls are not raised: flat marks on the floor only. */
   sketch?: true;
@@ -190,6 +197,8 @@ export function spaceAt(a: number, b: number, length: number, list: { t0: number
 export function appliancesNamed(room: Room, r: Run): { t0: number; t1: number; label: string }[];
 export function runLeft(room: Room, r: Run, list: { t0: number; t1: number }[]): number;
 export function applianceBox(room: Room, a: Appliance): { box: { poly: V2[]; z0: number; z1: number }; space: { poly: V2[]; z0: number; z1: number }; opens: Appliance["opens"] } | null;
+export function hoodBox(room: Room, a: Appliance): { poly: V2[]; z0: number; z1: number; wall: WallKey; from: number; to: number; t: number } | null;
+export function upperSpans(room: Room, wall: WallKey, bottom: number, top: number): [number, number][];
 export function applianceRect(room: Room, a: Appliance, t0: number, t1: number, d0: number, d1: number, z0: number, z1: number): { poly: V2[]; z0: number; z1: number } | null;
 export function cutTop(s0: number, s1: number, stop: [number, number][], over: [number, number][]): [number, number][];
 export function overLinked(room: Room, a: Run, b: Run): boolean;

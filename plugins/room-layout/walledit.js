@@ -46,14 +46,18 @@ function withPieces(room, list) {
     });
   const [a, ...more] = list.map(({ pts, closed, flip }) => ({ pts, closed, flip }));
   const { more: _, ...own } = room.walls;
-  return { ...room, walls: { ...own, ...(a ?? { pts: [], closed: false, flip: false }), ...(more.length ? { more } : {}) }, runs: follow(room.runs), openings: follow(room.openings) };
+  const corners = room.corners?.flatMap(c => {
+    const wall = to.get(c.wall), other = to.get(c.other);
+    return wall && other ? [{ ...c, wall: wall.now, other: other.now }] : [];
+  });
+  return { ...room, ...(corners ? { corners } : {}), walls: { ...own, ...(a ?? { pts: [], closed: false, flip: false }), ...(more.length ? { more } : {}) }, runs: follow(room.runs), openings: follow(room.openings) };
 }
 
 /** An open piece walked the other way: the room stays on the same side of it. @param {Piece} p @returns {Piece} */
 const reverse = (p) => ({ pts: [...p.pts].reverse(), closed: false, flip: !p.flip, was: [...p.was].reverse().map((w) => ({ old: w.old, rev: !w.rev })) });
 
 /** Whether a run, door or window stands on a piece: then its room side must not change. @param {Room} room @param {Piece} p */
-const used = (room, p) => [...room.runs, ...room.openings].some((x) => p.was.some((w) => w.old === x.wall));
+const used = (room, p) => [...room.runs, ...room.openings, ...(room.corners ?? []).flatMap(c => [c, { wall: c.other }])].some((x) => p.was.some((w) => w.old === x.wall));
 
 /** Which side of a new wall on its own the room is: toward what else is drawn; left of it when nothing is. @param {Room} room @param {V2[]} pts */
 function flipFor(room, pts) {
@@ -119,7 +123,7 @@ export function flipWalls(room, i) {
   if (!p || p.closed) return room;
   const on = (/** @type {{ wall: import("./room.js").WallKey }} */ x) => p.was.some((w) => w.old === x.wall);
   p.flip = !p.flip;
-  return withPieces({ ...room, runs: room.runs.filter((x) => !on(x)), openings: room.openings.filter((x) => !on(x)) }, list);
+  return withPieces({ ...room, ...(room.corners ? { corners: room.corners.filter(c => !on(c) && !on({wall: c.other})) } : {}), runs: room.runs.filter((x) => !on(x)), openings: room.openings.filter((x) => !on(x)) }, list);
 }
 
 /** A list in words: "run A", "run A and run B", "run A, run B and the door on wall 3". @param {string[]} xs */
@@ -131,14 +135,14 @@ export function standingOn(room, i, only = false) {
   const p = pieces(room).find((x) => x.was.some((w) => w.old === i));
   const walls = only || !p ? [i] : p.was.map((w) => w.old);
   const on = (/** @type {{ wall: import("./room.js").WallKey }} */ x) => typeof x.wall === "number" && walls.includes(x.wall);
-  return { runs: room.runs.filter(on), openings: room.openings.filter(on) };
+  return { runs: room.runs.filter(on), openings: room.openings.filter(on), ...(room.corners ? { corners: room.corners.filter(c => on(c) || on({ wall: c.other })) } : {}) };
 }
 
 /** The line a confirm shows before a wall is removed (`only`) or its piece turned round: what goes with it, and that Undo
  * brings it back. "" when nothing stands on it, so no confirm is needed. @param {Room} room @param {number} i @param {boolean} [only] */
 export function goesLine(room, i, only = false) {
-  const { runs, openings } = standingOn(room, i, only);
-  const names = [...runs.map((r) => `run ${r.id}`), ...openings.map((o) => `the ${o.kind} on wall ${wallName(o.wall)}`)];
+  const { runs, openings, corners } = standingOn(room, i, only);
+  const names = [...(corners ?? []).map(c => `the diagonal upper on walls ${wallName(c.wall)} and ${wallName(c.other)}`), ...runs.map((r) => `run ${r.id}`), ...openings.map((o) => `the ${o.kind} on wall ${wallName(o.wall)}`)];
   if (!names.length) return "";
   const list = listOf(names);
   const many = names.length > 1;
@@ -148,7 +152,7 @@ export function goesLine(room, i, only = false) {
 /** The line a confirm shows before the whole room is removed: what goes, the appliances by name. @param {Room} room */
 export function removeRoomLine(room) {
   const apps = (room.appliances ?? []).map((a) => a.name);
-  return `Walls, half walls, runs, doors and windows${apps.length ? `, and ${listOf(apps)},` : ""} go. Undo brings them back. Cabinets stay.`;
+  return `Walls, half walls, runs, doors and windows${room.corners?.length ? ", diagonal uppers" : ""}${apps.length ? `, and ${listOf(apps)},` : ""} go. Undo brings them back. Cabinets stay.`;
 }
 
 /** The free ends of what is drawn (open walls, half and invisible walls), for a new wall to start or end on. @param {Room} room @returns {V2[]} */

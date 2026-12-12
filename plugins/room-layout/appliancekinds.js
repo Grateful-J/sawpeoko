@@ -52,16 +52,27 @@ export const FRIDGE_KEYS = /** @type {(keyof FridgeLook)[]} */ (Object.keys(FRID
 /** The kinds, in the order the panel lists them. @type {ApplianceKind[]} */
 export const KIND_KEYS = /** @type {ApplianceKind[]} */ (Object.keys(KINDS));
 
+/** Dimensions of the range hood envelope and the air gap above the cooking surface, in metres.
+ * @typedef {{ width: number, depth: number, height: number, gap: number }} Hood */
+
 /** An appliance placed on a run: `at` its left side from the run's left end (metres), `width`, `height`, `depth` its box
  * (depth from the wall), `bottom` its floor height (wall-run appliances: their own height), `clear` the space it needs
  * round it (left and right along the run, above it), `counter` and `opens` as above. `style` is a refrigerator's door
  * split (absent: French door, as drawn before styles existed). `look` is a refrigerator's details (FRIDGE_START), kept only
  * where they differ from the start: absent on a fridge saved before details existed (fridge.js lookFor), `{}` on a new one.
- * @typedef {{ id: number, kind: ApplianceKind, name: string, run: string, at: number, width: number, height: number, depth: number, bottom: number, trim?: { left: number, right: number }, clear: { left: number, right: number, above: number }, counter: "over" | "stop", opens: "front" | "left" | "right", style?: FridgeStyle, look?: Partial<FridgeLook> }} Appliance */
+ * @typedef {{ id: number, kind: ApplianceKind, name: string, run: string, at: number, width: number, height: number, depth: number, bottom: number, hood?: Hood, trim?: { left: number, right: number }, clear: { left: number, right: number, above: number }, counter: "over" | "stop", opens: "front" | "left" | "right", style?: FridgeStyle, look?: Partial<FridgeLook> }} Appliance */
 
 const finite = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v);
 const nonneg = (/** @type {unknown} */ v) => finite(v) && /** @type {number} */ (v) >= 0;
 const pos = (/** @type {unknown} */ v) => finite(v) && /** @type {number} */ (v) > 0;
+
+/** Read only complete planning dimensions. Never fill missing dimensions on load.
+ * @param {unknown} raw @returns {Hood | undefined} */
+export function readHood(raw) {
+  if (!raw || typeof raw !== "object") return;
+  const { width, depth, height, gap } = /** @type {Hood} */ (raw);
+  if ([width, depth, height, gap].every((n) => pos(n) && n > 0.001 && n < 100)) return { width, depth, height, gap };
+}
 
 /** A refrigerator's details as saved: the keys that are numbers in range (a share strictly between 0 and 1, the others more
  * than 0 or none at all), the rest dropped. Absent (a fridge saved before details) stays absent; a non-object is absent too.
@@ -92,9 +103,10 @@ export function readAppliance(raw) {
   if (!c || typeof c !== "object" || !nonneg(c.left) || !nonneg(c.right) || !nonneg(c.above)) return null;
   if (a.counter !== "over" && a.counter !== "stop") return null;
   if (!OPENS.includes(a.opens)) return null;
+  const hood = a.kind === "range" ? readHood(a.hood) : undefined;
   const style = a.kind === "refrigerator" && FRIDGE_STYLES.includes(a.style) ? { style: a.style } : {};
   const look = a.kind === "refrigerator" ? readLook(a.look) : undefined;
-  return { id: a.id, kind: a.kind, name: a.name.slice(0, 40), run: a.run, at: a.at, width: a.width, height: a.height, depth: a.depth, bottom: a.bottom, clear: { left: c.left, right: c.right, above: c.above }, counter: a.counter, opens: a.opens, ...style,
+  return { id: a.id, kind: a.kind, name: a.name.slice(0, 40), run: a.run, at: a.at, width: a.width, height: a.height, depth: a.depth, bottom: a.bottom, clear: { left: c.left, right: c.right, above: c.above }, counter: a.counter, opens: a.opens, ...style, ...(hood ? { hood } : {}),
     ...(a.kind === "dishwasher" && a.trim && nonneg(a.trim.left) && nonneg(a.trim.right) && a.trim.left <= c.left && a.trim.right <= c.right ? { trim: { left:a.trim.left, right:a.trim.right } } : {}), ...(look ? { look } : {}) };
 }
 
