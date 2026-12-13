@@ -10,6 +10,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Picking a round thing lights its real edges, not every facet.
 - The floor grid fades out far off instead of shimmering.
 - **Real depth.** When the view is still, the insides of sinks, cubbies and gaps go darker, so a bowl looks like a bowl. **View > Corner Shading** turns it off. Orbiting is as quick as it was.
+- Sinks are drawn with round corners, a curved floor, ledges, a rim and a drain, and the countertop opens to match. Cuts and sizes are what they were.
 
 ### Added (Handles and pulls, 2026-12-13)
 

@@ -51,8 +51,10 @@ describe("the countertop over an undermount sink", () => {
     const item = roomItems(room, [cab]).find((i) => i.tag === "tops")!;
     expect(solidProblem(item)).toBeNull();
     expect(item.name).toBe(top.solid);
+    // Its corners are drawn round, 3/4 in, in four facets each: what a square leaves round a 16-sided shape.
+    const round = 0.75 ** 2 * (4 - 8 * Math.sin(Math.PI / 8));
     const whole = roomItems(room, [{ ...cab, sink: undefined, sinkUnder: undefined }]).find((i) => i.tag === "tops")!;
-    expect((volumeOf(whole) - volumeOf(item)) / IN ** 3).toBeCloseTo(34 * 16 * (top.z1 - top.z0) / IN, 4);
+    expect((volumeOf(whole) - volumeOf(item)) / IN ** 3).toBeCloseTo((34 * 16 - round) * (top.z1 - top.z0) / IN, 4);
   });
 
   it("is named for where the sink is and its size, so a sink that moves or changes is noticed", () => {
