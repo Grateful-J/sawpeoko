@@ -5,6 +5,8 @@
 import { defOf } from "../components/MaterialsPane";
 import type { KernelOp, MaterialInfo } from "../kernel/types";
 import { hexRgb, rgbHex } from "../lib/looks";
+import type { ProjectPulls } from "../cam/project";
+import { PLACES, styleOf } from "../../plugins/cabinet-generator/pullstyle.js";
 import { MARBLE_JPEG } from "./marble";
 
 const IN = 0.0254;
@@ -125,6 +127,11 @@ export function finishOps(f: Finishes, materials: MaterialInfo[], textures: stri
     }
   }
   return ops;
+}
+
+/** What the project's pulls are to the Finishes window: edge pulls on every front, or some on the face. */
+export function projectPullKind(p: ProjectPulls | null): "edge" | "face" | null {
+  return !p ? null : PLACES.every((k) => styleOf(p)[k] === "edge") ? "edge" : "face";
 }
 
 /** What `need` pulls cost, in whole packs. */
