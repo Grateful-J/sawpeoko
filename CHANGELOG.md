@@ -22,6 +22,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Hood storage)
 
+- Check an item above the range, see how high you’ll need to reach and try a shelf count that leaves more room.
+
 - Try a compact hood below a cabinet. Compare rear discharge, a boxed turn below a shelf bay or a vertical duct between bays. Check clear dimensions and show the interior before changing the room.
 
 ### Added (Pan base)

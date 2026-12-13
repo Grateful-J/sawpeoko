@@ -1945,7 +1945,7 @@ panel = await ui.registerPanel({
       const a = (room.appliances ?? []).find((x) => x.id === applianceState.edit);
       return a ? carryAppliance({ kind: a.kind, id: a.id }) : refresh();
     }
-    if (/^app(Add|Add_\d+|Over|Remove|HoodStart|HoodUnder|HoodChimney|HoodApply|HoodCancel|HoodRemove)$/.test(id)) {
+    if (/^app(Add|Add_\d+|Over|Remove|HoodStart|HoodUnder|HoodChimney|HoodFewer|HoodApply|HoodCancel|HoodRemove)$/.test(id)) {
       const x = applianceAction(room, lastCabs, id, readHeights(proj));
       if (x.room) return rebuild(x.room, x.title ?? "Appliance");
       if (x.error) await ui.notify(x.error, { kind: "error" });

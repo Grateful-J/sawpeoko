@@ -349,6 +349,50 @@ const cabinetFields = /** @type {const} */ ([
  * @param {number} m */
 const sizeIn = (m) => Math.round(m/IN*1000)/1000+" in";
 
+// Measurements belong to the current appliance editor only. Never serialize them
+// or start a hood edit just because someone wants to check a container.
+/** @typedef {{id:number,width:number,depth:number,height:number}} ShelfItem */
+/** @type {ShelfItem | null} */
+let item = null;
+const itemFields = /** @type {const} */ ([
+  ["appHoodItemWidth", "Item width", "width"],
+  ["appHoodItemDepth", "Item depth", "depth"],
+  ["appHoodItemHeight", "Item height", "height"],
+]);
+
+/** @param {ReturnType<typeof hoodSpace>} space
+ * @param {import("./appliancekinds.js").HoodCabinet} c @param {ShelfItem} p
+ * @returns {{text:string, warn?:boolean, shelves?:number}} */
+function checkItem(space,c,p) {
+  if (![p.width,p.depth,p.height].every(v=>Number.isFinite(v) && v>0))
+    return {text:"Enter all three sizes including lids, handles and lifting room."};
+  // Half a display step, not a hardware allowance. Compare raw measurements
+  // so a small deficit or a zero gap can never read as a successful fit.
+  const halfStep = IN/2000;
+  const straight = [space.width-p.width, space.depth-p.depth];
+  const sideways = [space.width-p.depth, space.depth-p.width];
+  const rotate = Math.min(...straight)<halfStep && Math.min(...sideways)>=halfStep;
+  const [w,d] = rotate ? sideways : straight;
+  const h = space.high-p.height;
+  const prefix = rotate ? "Turn sideways. " : "";
+  /** @param {number} v */
+  const amount = v => v < halfStep ? "under 0.001 in" : sizeIn(v);
+  const short = [w,d,h].flatMap((v,i)=>v < -1e-12 ?
+    [["Width","Depth","Height"][i]+" short by "+amount(-v)] : []);
+  if (Math.min(w,d,h)<halfStep) {
+    const text = prefix+(short.length ? short.join(" · ")+".":"Too close to call. Allow more clearance.");
+    if (w>=halfStep && d>=halfStep) {
+      // Remove as few shelves as possible. Each removed shelf also frees its stock.
+      const span = (c.shelves+1)*space.high + c.shelves*c.stock;
+      for (let n=c.shelves-1;n>=0;n--) {
+        if ((span-n*c.stock)/(n+1)-p.height>=halfStep) return {text,warn:true,shelves:n};
+      }
+    }
+    return {text,warn:true};
+  }
+  return {text:prefix+"Space left · "+sizeIn(w)+" wide × "+sizeIn(d)+" deep × "+sizeIn(h)+" high."};
+}
+
 /** @param {Appliance} a @param {import("./appliancekinds.js").Hood} h @param {string} error */
 function storageFields(a,h,error) {
   const c = h.cabinet;
@@ -370,7 +414,18 @@ function storageFields(a,h,error) {
     const count = (c.shelves+1)*(space.split ? 2 : 1);
     out.push({type:"note",id:"appHoodClear",tone:"info",
       text:count+(count===1 ? " opening" : " openings")+" · "+sizeIn(space.width)+" wide × "+sizeIn(space.depth)+" deep × "+sizeIn(space.high)+" high",
-      more:"Clear boxes before hinges, fasteners and wiring. Storage starts "+sizeIn(space.start+c.stock)+" above the floor. The finished cabinet is "+sizeIn(c.depth+c.stock)+" deep. Allow room for access and any trim."});
+      more:"Clear boxes before hinges, fasteners and wiring. The finished cabinet is "+sizeIn(c.depth+c.stock)+" deep. Allow room for access and any trim."});
+    out.push({type:"note",id:"appHoodReach",tone:"info",
+      text:"Lowest shelf "+sizeIn(space.start+c.stock)+" from floor · hood projects "+sizeIn(Math.max(0,h.depth-c.depth-c.stock))+" past doors."});
+    out.push({type:"checkbox",id:"appHoodCheck",label:"Check an item",value:item?.id===a.id});
+    if (item?.id===a.id) {
+      for (const [id,label,key] of itemFields) out.push({type:"number",id,label,unit:"length",min:0,value:item[key]});
+      const fit = checkItem(space,c,item);
+      out.push({type:"note",id:"appHoodFit",tone:fit.warn ? "warning" : "info",text:fit.text,
+        more:"One upright item in a single opening before hardware. Check the door swing, access and shelf load separately. Uncheck to clear these temporary sizes."});
+      if (fit.shelves!=null) out.push({type:"button",id:"appHoodFewer",
+        label:(fit.shelves===0 ? "Try no shelves" : "Try "+fit.shelves+(fit.shelves===1 ? " shelf" : " shelves"))+(space.split ? " per side" : "")});
+    }
   }
   for (const [id,label,key] of cabinetFields) out.push({type:"number",id,label,unit:"length",min:0,value:c[key]});
   out.push({type:"note",id:"appHoodRouteNote",tone:"warning",
@@ -485,11 +540,20 @@ function editFields(room, a, cabs, heights) {
  * @returns {{ room?: Room, title?: string, error?: string }} */
 export function applianceChange(room, cabs, id, v, num) {
   const st = applianceState;
-  if (id === "appEdit") draft = null;
+  if (id === "appEdit") { draft = null; item = null; }
   if (id.startsWith("appHood")) {
     const a = room.appliances?.find(x=>x.id===st.edit);
     const h = draft?.id===st.edit ? draft.sizes : a?.hood;
     if (a && h?.cabinet) {
+      if (id==="appHoodCheck") {
+        item = v===true ? {id:a.id,width:0,depth:0,height:0} : null;
+        return {};
+      }
+      const dimension = itemFields.find(([key])=>key===id);
+      if (dimension) {
+        if (item?.id===a.id) item[dimension[2]]=num!=null && Number.isFinite(num) && num>0 ? num : 0;
+        return {};
+      }
       const cabinet = {...h.cabinet};
       const setting = cabinetFields.find(([key])=>key===id);
       if (setting && num!=null) cabinet[setting[2]]=num;
@@ -577,6 +641,7 @@ function applianceEdit(room, cabs, patch, what) {
 export function applianceAction(room, cabs, id, heights) {
   const st = applianceState;
   if (!id.startsWith("appHood")) draft = null;
+  if (id!=="appHoodFewer" && id!=="appHoodApply") item = null;
   if (id === "appAdd") {
     const runId = runFor(room, st.kind, st.run);
     if (!runId) return { error: room.runs.some((r) => r.kind === KINDS[st.kind].run) ? PICK_RUN : `Draw ${A_RUN[KINDS[st.kind].run]} first: ${aKind(st.kind)} goes on one.` };
@@ -597,6 +662,13 @@ export function applianceAction(room, cabs, id, heights) {
   const a = (room.appliances ?? []).find((x) => x.id === st.edit);
   if (!a) return { error: "Pick an appliance first." };
   if (a.kind === "range" && id.startsWith("appHood")) {
+    if (id === "appHoodFewer") {
+      const h = draft?.id===a.id ? draft.sizes : a.hood;
+      if (!h?.cabinet || item?.id!==a.id || hoodProblem(room,{...a,hood:h},cabs)) return {};
+      const fit = checkItem(hoodSpace(a,h,h.cabinet),h.cabinet,item);
+      if (fit.shelves!=null) draft={id:a.id,sizes:{...h,cabinet:{...h.cabinet,shelves:fit.shelves}}};
+      return {};
+    }
     if (id === "appHoodUnder") {
       const gap = (draft?.id===a.id ? draft.sizes : a.hood ?? hoodStart(a)).gap;
       const wall = room.runs.find(r=>r.id===a.run)?.wall;
