@@ -1,5 +1,6 @@
 import { readPilot } from "../../plugins/cabinet-generator/edgepilot.js";
 import { readStyle, styleOf, type PullStyle } from "../../plugins/cabinet-generator/pullstyle.js";
+import { GAP_MAX, readShared, type Shared } from "../../plugins/cabinet-generator/shared.js";
 // Project setup: the questions asked once at the start of a project (which machines, router or
 // spindle, the sheet and its caliper thickness, the bits in hand), and what each answer
 // changes. One answer sets every place that used to be set by hand: the stock library and the
@@ -189,6 +190,8 @@ export interface ProjectSetup {
   facing: { thickness: number | null; name: string } | null;
   /** The pulls for doors and drawers (null: not used; each cabinet says). */
   pulls: ProjectPulls | null;
+  /** Fronts, hinges and shelves said once for every cabinet (a field that is absent, or null: each cabinet says). */
+  shared: Shared | null;
   /** New cabinets' parts on a whole 1/32 in (1 mm metric), what a person can measure and set a saw to (the cabinet's Shop
    * sizes). On unless turned off: a setup saved before it reads as on. */
   shopSizes: boolean;
@@ -269,6 +272,7 @@ export function defaultSetup(): ProjectSetup {
     heights: null,
     facing: null,
     pulls: null,
+    shared: null,
     shopSizes: true,
     ...defaultBits("router"),
   };
@@ -396,6 +400,7 @@ export function readSetup(x: unknown): ProjectSetup {
     heights: readHeights(o.heights),
     facing: o.facing && typeof o.facing === "object" ? { thickness: facingThickness((o.facing as Record<string, unknown>).thickness), name: nameOf((o.facing as Record<string, unknown>).name) || FACING_NAME } : null,
     pulls: readPulls(o.pulls),
+    shared: readShared(o.shared),
     shopSizes: bool(o.shopSizes, d.shopSizes),
     owned: Array.isArray(o.owned) ? o.owned.filter((v): v is string => typeof v === "string").slice(0, 100) : d.owned,
     profile: idOr(o.profile, d.profile),
@@ -463,6 +468,7 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
   const hp = s.heights ? heightsProblem(s.heights, s.base) : null;
   if (hp) return hp;
   if (s.pulls?.goldenwarm && !readPilot(s.pulls.goldenwarm)) return "Goldenwarm needs the measured setback, pilot diameter and depth. Keep the hole inside the 20 mm rear flange.";
+  if (s.shared?.gap !== undefined && s.shared.gap > GAP_MAX) return "The gap between fronts is at most 1/2 in (12.7 mm).";
   if (s.pulls && !readPulls(s.pulls)) return "Pulls: each hole spacing more than 0, the hole at most 12 mm (1/2 in), each distance 0 or more.";
   if (!s.cnc) return null;
   const owned = (id: string | null) => id !== null && s.owned.includes(id) && tools.some((t) => t.id === id && t.diameter !== null);
@@ -643,6 +649,8 @@ export interface CabinetProject {
   heights: ProjectHeights | null;
   /** The pulls, null when the project does not set them. */
   pulls: ProjectPulls | null;
+  /** Fronts, hinges and shelves for every cabinet; absent: each says. */
+  shared?: Shared;
   /** New cabinets take Shop sizes (the plugin picks the step by the document's units); absent: they do not. */
   shop?: true;
 }
@@ -651,7 +659,7 @@ export interface CabinetProject {
  * store (new documents start from it) and its document store (saved in the .shz). Empty `stocks`
  * when the main carcass thickness is not typed; a facing not yet measured is null. */
 export function cabinetProject(s: ProjectSetup): CabinetProject {
-  return { v: 1, stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shopSizes ? { shop: true as const } : {}) };
+  return { v: 1, stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
 }
 
 /** A setting of the cabinet panel for new cabinets (`sizes` in its app store). */
@@ -678,6 +686,7 @@ export function cabinetDraft(s: ProjectSetup, tools: Tool[]): Record<string, Dra
   if (s.cnc && bit !== null && bit >= 3 * MM - 1e-9 && bit <= IN / 2) out.bit = bit;
   const facing = usableFacing(s);
   if (facing) Object.assign(out, { band: true, bandCount: 1, band1Size: "custom", band1Thick: facing.thickness, band1Name: facing.name, bandFronts: "1", bandCarcass: "1", bandShelves: "1" });
+  if (s.shared) Object.assign(out, s.shared, { ownShared: false });
   // The pulls for a base cabinet (the panel's starting kind) and for drawers; a wall or tall one takes its rule when the plugin makes it (pulls.js).
   if (s.pulls) {
     const p = s.pulls;

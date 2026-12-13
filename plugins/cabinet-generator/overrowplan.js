@@ -10,6 +10,7 @@ import { framesOverRow, spansOverRow } from "./overrow.js";
 import { specialUpper } from "./specialuppers.js";
 import { facingPatch, heightKind, projectHeight, shopPatch, withoutKick } from "./project.js";
 import { pullPatch } from "./pulls.js";
+import { sharedPatch } from "./shared.js";
 import { apply, freeName, TOUCH } from "./row.js";
 import { planCabinet } from "./trim.js";
 
@@ -31,6 +32,7 @@ export function startedOver(draft, preset, project, metric, name, width, depth) 
   let s = project?.base === "frame" ? withoutKick(started) : started;
   const h = projectHeight(project, heightKind(started));
   if (h !== null) s = { ...s, height: h };
+  s = { ...s, ...sharedPatch(s, project?.shared), ownShared: false };
   s = { ...s, ...pullPatch(s, project?.pulls ?? null), ownPulls: false };
   s = { ...s, ...shopPatch(project) };
   return { ...s, name, width, depth: depth ?? started.depth };

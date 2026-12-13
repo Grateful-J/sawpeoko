@@ -7,6 +7,7 @@ import { microDefaults } from "./microwave.js";
 import { bowlDefaults } from "./undermount.js";
 import { trimDefaults } from "./trimsizes.js";
 import { pullPatch } from "./pulls.js";
+import { sharedPatch } from "./shared.js";
 import { facingPatch, heightKind, projectHeight, shopPatch, withoutKick } from "./project.js";
 
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
@@ -47,7 +48,8 @@ export function nextDraft(typed, project, metric) {
   if (project.base === "frame") s = withoutKick(s);
   const h = projectHeight(project, heightKind(s));
   if (h !== null) s = { ...s, height: h };
-  // The last cabinet's own pulls were its own: the next has the project's.
+  // What the last cabinet had of its own, its fronts, hinges, shelves or pulls, was its own: the next has the project's.
+  if (project.shared) s = { ...s, ...sharedPatch(s, project.shared), ownShared: false };
   if (project.pulls) s = { ...s, ...pullPatch(s, project.pulls), ownPulls: false };
   s = { ...s, ...shopPatch(project) };
   if (project.facing) s = { ...s, ...facingPatch(project.facing) };
