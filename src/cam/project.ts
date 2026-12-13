@@ -1,3 +1,4 @@
+import { readPilot } from "../../plugins/cabinet-generator/edgepilot.js";
 // Project setup: the questions asked once at the start of a project (which machines, router or
 // spindle, the sheet and its caliper thickness, the bits in hand), and what each answer
 // changes. One answer sets every place that used to be set by hand: the stock library and the
@@ -118,6 +119,7 @@ export interface SavedPull {
 /** The project's pulls (metres): the hole for every pull, one rule for each kind of door and for
  * drawers, and the saved pulls. `null` in the setup: the project does not set pulls. */
 export interface ProjectPulls {
+  goldenwarm?: import("../../plugins/cabinet-generator/edgepilot.js").EdgePilot;
   hole: number;
   base: DoorPull;
   wall: DoorPull;
@@ -325,6 +327,10 @@ export function readPulls(v: unknown): ProjectPulls | null {
       if (name && spacing !== null && !saved.some((s) => s.name === name)) saved.push({ name, spacing });
     }
   }
+  if ("goldenwarm" in o) {
+    const goldenwarm = readPilot(o.goldenwarm);
+    return goldenwarm ? { hole, base, wall, tall, drawer, saved, goldenwarm } : null;
+  }
   return { hole, base, wall, tall, drawer, saved };
 }
 
@@ -438,6 +444,7 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
   if (s.facing && !(s.facing.thickness !== null && s.facing.thickness >= FACING_MIN - 1e-9 && s.facing.thickness <= FACING_MAX + 1e-9)) return "Facing: measure it, from 0.1 mm to 1/4 in.";
   const hp = s.heights ? heightsProblem(s.heights, s.base) : null;
   if (hp) return hp;
+  if (s.pulls?.goldenwarm && !readPilot(s.pulls.goldenwarm)) return "Goldenwarm needs the measured setback, pilot diameter and depth. Keep the hole inside the 20 mm rear flange.";
   if (s.pulls && !readPulls(s.pulls)) return "Pulls: each hole spacing more than 0, the hole at most 12 mm (1/2 in), each distance 0 or more.";
   if (!s.cnc) return null;
   const owned = (id: string | null) => id !== null && s.owned.includes(id) && tools.some((t) => t.id === id && t.diameter !== null);
@@ -656,7 +663,8 @@ export function cabinetDraft(s: ProjectSetup, tools: Tool[]): Record<string, Dra
   // The pulls for a base cabinet (the panel's starting kind) and for drawers; a wall or tall one takes its rule when the plugin makes it (pulls.js).
   if (s.pulls) {
     const p = s.pulls;
-    Object.assign(out, { pullHole: p.hole, doorPull: p.base.type, doorPullFrom: "top", doorPullEnd: p.base.end, doorPullEdge: p.base.edge, doorPullSpacing: p.base.spacing, drawerPull: p.drawer.type, drawerPullFromTop: p.drawer.fromTop, pullSpacing: p.drawer.spacing, drawerTwoAt: p.drawer.twoAt });
+    if (p.goldenwarm) Object.assign(out, p.goldenwarm, { doorPull: "goldenwarm", drawerPull: "goldenwarm", drawerTwoAt: p.drawer.twoAt });
+    else Object.assign(out, { pullHole: p.hole, doorPull: p.base.type, doorPullFrom: "top", doorPullEnd: p.base.end, doorPullEdge: p.base.edge, doorPullSpacing: p.base.spacing, drawerPull: p.drawer.type, drawerPullFromTop: p.drawer.fromTop, pullSpacing: p.drawer.spacing, drawerTwoAt: p.drawer.twoAt });
   }
   return out;
 }

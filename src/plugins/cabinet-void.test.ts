@@ -3,6 +3,7 @@
 // a wall, every deck in its dados, the doors clear of the doors beside them. The sizes of two spaces are worked by hand below.
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
+import { startPulls } from "../cam/project";
 import { besideGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
 import { solidProblem, volumeOf } from "./solids.testkit";
 import { alcove, askOf, bay, bearing, besideCorner, blind, clashes, DEG, holds, IN, moved, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
@@ -247,6 +248,25 @@ describe("what it is asked", () => {
     expect(inches(of({}))).toEqual([expect.stringContaining("Laminated"), 0.752]);
     expect(inches(of({ stock: "Birch", thickness: 0.7 * IN, frontThickness: 0.7 * IN }))).toEqual([expect.stringContaining("Birch"), 0.7]);
     expect(inches(of({ stock: "Birch", thickness: 0.6 * IN }))[1]).toBe(0.752);
+  });
+  it("its doors take the project's edge pulls as any cabinet's do: the pilots cut in the door, the pull drawn on it and never cut", () => {
+    const pulls = { ...startPulls(false), goldenwarm: { edgeSetback: 0.009, edgeDepth: 0.011, edgeDiameter: 0.0025 } };
+    for (const s of [bay, blind]) {
+      const p = planVoid(readVoid(askOf(s)), { draft: defaults(false), project: { ...project(), pulls }, metric: false });
+      const doors = pieces(p.parts).filter((q) => /door$/i.test(q.name));
+      expect(p.shown).toHaveLength(doors.length);
+      expect(p.parts.some((x) => x.bought)).toBe(false);
+      pieces(p.shown).forEach((pull, i) => {
+        expect(p.shown[i].bought).toBe(true);
+        const at = (pull.lo[0] + pull.hi[0]) / 2;
+        expect(doors.some((d) => at > d.lo[0] && at < d.hi[0]), `pull ${i} on a door`).toBe(true);
+      });
+      // Two pilots more in each door than the same door with none.
+      const plainDoor = planned(s).parts.find((x) => /door$/i.test(x.name))!;
+      const door = p.parts.find((x) => /door$/i.test(x.name))!;
+      expect(JSON.stringify(door.mesh)).not.toBe(JSON.stringify(plainDoor.mesh));
+      expect(door.blank).toEqual(plainDoor.blank);
+    }
   });
   it("is named after the last one, and takes nothing from the panel's own cabinet but its stock", () => {
     const over = { ...defaults(false), layout: "drawers" as const, blind: "left" as const, endLeft: "panel" as const, dados: false };

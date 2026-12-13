@@ -30,7 +30,7 @@ import { cornerAt, cornerIssue, cornerProblem } from "./room.js";
 import { roomItems } from "./items.js";
 import { reserveTrim, returnGap } from "./spacing.js";
 import { barMeasure, sideDepth } from "./bar.js";
-import { applianceAction, applianceChange, applianceFindings, applianceSection, applianceState, placeAppliance, standIn, withoutCarried } from "./appliances.js";
+import { applianceForPart, applianceAction, applianceChange, applianceFindings, applianceSection, applianceState, placeAppliance, standIn, withoutCarried } from "./appliances.js";
 import { beside, besideKinds, besideOffers, besideSection } from "./beside.js";
 import { besidePick, besidePress, besideSelect } from "./besidepanel.js";
 import { flipWalls, goesLine, removeRoomLine, removeWall } from "./walledit.js";
@@ -353,13 +353,13 @@ async function scan() {
       continue;
     }
     // Where it really stands: its parts say, since the generator builds a cabinet beside a neighbour already turned.
-    // A sink is drawn in its cabinet and is no part of it (the cabinet generator's SINK and BOWL).
+    // Bought hardware and sinks must never extend the cabinet footprint.
     const every = parts.get(n.id) ?? [];
     if (every.some((x) => x.name === VOID_BOTTOM)) {
       odd.push(n.id);
       continue;
     }
-    const mine = every.filter((x) => !/^(Farmhouse|Undermount) sink( drain)?$/.test(x.name ?? ""));
+    const mine = every.filter((x) => !/^(Goldenwarm edge pull|(Farmhouse|Undermount) sink( drain)?)$/.test(x.name ?? ""));
     // A stacked cabinet has a side a box ("Box 2 left side"): all of them are its side.
     const named = (/** @type {string} */ nm) => mine.filter((x) => x.name === nm || (x.name ?? "").replace(/^Box \d+ (.)/, (_m, /** @type {string} */ c) => c.toUpperCase()) === nm);
     const hull = (/** @type {import("sawhorse").Solid[]} */ list) => (list.length ? { min: /** @type {V3} */ ([0, 1, 2].map((k) => Math.min(...list.map((x) => x.min[k])))), max: /** @type {V3} */ ([0, 1, 2].map((k) => Math.max(...list.map((x) => x.max[k])))) } : undefined);
@@ -1677,6 +1677,22 @@ panel = await ui.registerPanel({
       return refresh();
     }
     if (id === "edgeReset") return rebuild({ ...room, runs:room.runs.map((r) => r.id === edgeRun ? { ...r, edge:undefined } : r) }, "Reset countertop edge");
+    const inspect = /^inspectAppliance_(\d+)$/.exec(id);
+    if (inspect) {
+      const a = await applianceOf({ kind: "solid", id: Number(inspect[1]) });
+      open = "appliances";
+      trimDraft = null;
+      applianceChange(room, lastCabs, "appEdit", a ? String(a.id) : "", null);
+      if (!a) await ui.notify("Choose the appliance by run in Edit appliance.", { kind: "warning" });
+      return panel?.setBody(body());
+    }
+    const upper = /^appUpper_(\d+)$/.exec(id);
+    if (upper) {
+      const run = room.runs.find(r => r.over === applianceState.edit);
+      const member = run && membership(room, await cabinets()).byRun.get(run.id)?.find(m => m.cab.id === Number(upper[1]));
+      if (member) return model.select([{ kind: "instance", id: member.cab.id }]);
+      return refresh();
+    }
     if (id === "appPlace") return carryAppliance({ kind: applianceState.kind });
     if (id === "appMove") {
       const a = (room.appliances ?? []).find((x) => x.id === applianceState.edit);
@@ -2357,21 +2373,7 @@ async function carryAppliance(what) {
 async function applianceOf(it) {
   if (!it || (it.kind !== "solid" && it.kind !== "face")) return null;
   const sd = await model.solid(it.kind === "solid" ? it.id : it.solid);
-  if (!sd || sd.tag !== APPLIANCES_TAG) return null;
-  const mid = /** @type {V2} */ ([(sd.min[0] + sd.max[0]) / 2, (sd.min[1] + sd.max[1]) / 2]);
-  const dot2 = (/** @type {V2} */ a, /** @type {V2} */ b) => a[0] * b[0] + a[1] * b[1];
-  for (const a of room.appliances ?? []) {
-    const poly = applianceBox(room, a)?.space.poly;
-    if (!poly) continue;
-    // Inside the rectangle: between its two pairs of sides.
-    const u = /** @type {V2} */ ([poly[1][0] - poly[0][0], poly[1][1] - poly[0][1]]);
-    const v = /** @type {V2} */ ([poly[3][0] - poly[0][0], poly[3][1] - poly[0][1]]);
-    const d = /** @type {V2} */ ([mid[0] - poly[0][0], mid[1] - poly[0][1]]);
-    const x = dot2(d, u) / dot2(u, u);
-    const y = dot2(d, v) / dot2(v, v);
-    if (x >= -1e-6 && x <= 1 + 1e-6 && y >= -1e-6 && y <= 1 + 1e-6) return a;
-  }
-  return null;
+  return sd && sd.parent === groupId && sd.tag === APPLIANCES_TAG ? applianceForPart(room, sd.name) : null;
 }
 
 /** Where the carried cabinet goes for the cursor at `p` (placespot.js: over a run, or against a wall it starts or lengthens a run).
@@ -2676,7 +2678,7 @@ await plugin.answer("openings", async (data, from) => {
     const left = a.at - a.clear.left;
     const right = a.at + a.width + a.clear.right;
     return {
-      name: a.name, kind: a.kind, width: a.width, ...a.clear,
+      id: a.id, name: a.name, kind: a.kind, width: a.width, ...a.clear, overDepth: applianceState.overDepth,
       uppers: room.runs.filter((r) => r.over === a.id).flatMap((r) => (byRun.get(r.id) ?? []).filter((m) => {
         const b = alongRun(room, r, m.cab);
         return Math.abs(b.z0 - a.bottom - a.height - a.clear.above) <= TOL && Math.abs(b.z1 - r.bottom - r.height) <= TOL;
@@ -2700,6 +2702,11 @@ const later = () => {
 events.on("documentChanged", later);
 events.on("selectionChanged", later);
 events.on("documentOpened", () => {
+  applianceChange(room, [], "appEdit", "", null);
+  applianceState.run = "";
+  windowDraft = null;
+  diagonal = null;
+  editWall = "";
   trimDraft = null;
   edgeRun = "";
   // Walls half drawn belong to the document that closed.

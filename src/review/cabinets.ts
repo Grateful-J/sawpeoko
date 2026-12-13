@@ -175,7 +175,7 @@ export function roomCabsOf(nodes: PacketNode[], defs: PacketDefinition[], roomGr
       if (kind) c.kind = kind;
     }
     // A farmhouse sink is drawn in its cabinet, its apron in front of the doors, and is no part of it: the box starts at the doors.
-    if (m?.sizes && upright && sinkShown(m.sizes).length) {
+    if (m?.sizes && upright && (sinkShown(m.sizes).length || m.sizes.doorPull === "goldenwarm" || m.sizes.drawerPull === "goldenwarm")) {
       const c = out[out.length - 1];
       const front = apply(invert(c.world), m.world.translation)[1] - frontProud(m.sizes);
       c.min = [c.min[0], Math.max(c.min[1], front), c.min[2]];

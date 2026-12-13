@@ -19,7 +19,7 @@ import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
-import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
+import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, loadSetup, orderedRunner, readPulls, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
 import { cabinetFinish, finishOps, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
 import { renestPatch } from "./nesting/spacingFix";
@@ -459,6 +459,7 @@ export function App() {
    * the measurements box shows its default again. */
   const afterHistoryRef = useRef<() => void>(() => undefined);
   const [selection, setSelection] = useState<Entity[]>([]);
+  const [kitchenPick, setKitchenPick] = useState<{ destination: "cabinet" | "room"; appliance?: number }>();
   const [hover, setHover] = useState<Entity | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   /** Lane 43 (#7): where the last op that landed went from and to ({@link stepKey}), and
@@ -1748,6 +1749,24 @@ export function App() {
       setSelection: (es) => {
         live.current.selection = es;
         setSelection(es);
+      },
+      inspectPart: (node, part) => {
+        const manager = pluginsRef.current?.manager;
+        const state = live.current.scene?.state;
+        if (!manager || !state || state.graph.context != null) return;
+        const owner = nodeById(state.graph, node);
+        if (owner?.kind === "group" && manager.get(ROOM_PLUGIN)?.source === "bundled" && manager.panels.has(`${ROOM_PLUGIN}/room`)) {
+          const rooms = manager.doc.get(ROOM_PLUGIN, "rooms");
+          if (!rooms || typeof rooms !== "object" || !Object.hasOwn(rooms, `g${node}`)) return;
+          const picked = state.object_info.find(s => s.id === part);
+          if (picked?.tag === "Room appliances" && objectParent(state.graph, part) === node) {
+            setKitchenPick({ destination: "room", appliance: part });
+            return "Edit in Appliances. Choose Move to place it elsewhere.";
+          }
+        } else if (owner?.kind === "instance" && manager.get(CABINET_PLUGIN)?.source === "bundled" && manager.panels.has(`${CABINET_PLUGIN}/cabinet`)) {
+          const cabinets = manager.doc.get(CABINET_PLUGIN, "cabinets");
+          if (cabinets && typeof cabinets === "object" && Object.hasOwn(cabinets, `n${node}`)) setKitchenPick({ destination: "cabinet" });
+        }
       },
       hover: (e) => setHover(e),
       changed: () => setToolView(activeRef.current?.view() ?? EMPTY_VIEW),
@@ -3071,6 +3090,13 @@ export function App() {
     },
     [applyFromStock, units],
   );
+  const projectWithPulls = () => {
+    const initial = loadSetup() ?? shopSetup();
+    const saved = pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project");
+    if (!saved || typeof saved !== "object" || !("pulls" in saved)) return initial;
+    return { ...initial, pulls: readPulls(saved.pulls) };
+  };
+
   /** Keep the finishes on this device, and give the plugins their part of them. */
   const changeFinishes = useCallback(
     (next: Finishes) => {
@@ -4306,7 +4332,7 @@ export function App() {
       ) : null}
       {finishesOpen ? (
         <Deferred what="Finishes" fail={(text) => { setFinishesOpen(false); setMessage({ text, error: true }); }}>
-          <FinishesDialog value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
+          <FinishesDialog edgeHardware={!!projectWithPulls().pulls?.goldenwarm} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
         </Deferred>
       ) : null}
       {projectOpen ? (
@@ -4316,7 +4342,7 @@ export function App() {
             rounding={nestUnits}
             nesting={nesting}
             tools={withProjectBits(loadShop().tools)}
-            initial={loadSetup() ?? shopSetup()}
+            initial={projectWithPulls()}
             onApply={applyProject}
             onClose={() => setProjectOpen(false)}
           />
@@ -4472,7 +4498,7 @@ export function App() {
         focusRender={renderFocus}
         focusTags={focusTags}
         onPane={setPane}
-        plugins={plugins.pane}
+        plugins={{ ...plugins.pane, pick: kitchenPick }}
         focusPlugins={focusPlugins}
         cutlist={{
           list: cutList,

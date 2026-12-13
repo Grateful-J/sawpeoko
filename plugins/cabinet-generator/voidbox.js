@@ -9,6 +9,7 @@
 // uprights and the decks (bottom, top, shelves) are worked out here, from voidplan.js. Tested in src/plugins/cabinet-void.test.ts.
 import { bandFor, bandList, bandPart, doorStandOff, doorThick, grainFor } from "./cabinet.js";
 import { blindStile } from "./blind.js";
+import { bronzePart } from "./goldenwarm.js";
 import { partMesh } from "./mesh.js";
 import { startedOver } from "./overrowplan.js";
 import { freeName } from "./row.js";
@@ -175,8 +176,8 @@ function wayOut(normals) {
  * The filler with the settings its front is planned with (frontSizes; kept in the document, so it is planned again the same). Throws the
  * one line that says what stops it.
  * @param {VoidAsk} ask @param {Sizes} s @param {boolean} metric
- * @returns {{ name: string, sizes: Sizes, from: Sizes, parts: Part[], frame: Frame, info: VoidInfo, steps: VoidStep[] }} `sizes` as built (its front's width and its
- * toe kick's setback worked out), `from` the settings given, to keep
+ * @returns {{ name: string, sizes: Sizes, from: Sizes, parts: Part[], shown: Part[], frame: Frame, info: VoidInfo, steps: VoidStep[] }} `sizes` as built (its front's width and its
+ * toe kick's setback worked out), `from` the settings given, to keep; `shown` what is bought and only drawn (the doors' edge pulls)
  */
 export function buildVoid(ask, s, metric) {
   const name = s.name;
@@ -232,10 +233,10 @@ export function buildVoid(ask, s, metric) {
     /** The front as a plain cabinet, its sides `depth` deep. @param {number} depth */
     const front = (depth) => {
       const p = planCabinet({ ...s, width, depth, toeSetback }, metric);
-      return p.error ? refuse(p.error) : p.parts;
+      return p.error ? refuse(p.error) : p;
     };
-    const L = front(deepL);
-    const R = Math.abs(deepL - deepR) < 1e-9 ? L : front(deepR);
+    const { parts: L, grips = [] } = front(deepL);
+    const R = Math.abs(deepL - deepR) < 1e-9 ? L : front(deepR).parts;
     /** @param {Part[]} parts @param {string} n */
     const one = (parts, n) => parts.find((p) => p.name === n) ?? refuse(`The planner made no ${n.toLowerCase()}.`);
     const sideL = one(L, "Left side");
@@ -297,7 +298,7 @@ export function buildVoid(ask, s, metric) {
     const goes = !wayOut(normals.filter((x) => x.wall).map((x) => x.n)) ? "built" : wayOut([...normals.map((x) => x.n), ...(shut.left || shut.right ? [/** @type {V2} */ ([0, 1])] : [])]) ? "any" : "first";
     return {
       steps: stepsOf(round, decks[0], parts, { posts: [...(ownR ? [] : ["Void right post"]), ...(ownL ? [] : ["Void left post"])] }),
-      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, frame: ask.frame,
+      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, shown: grips.map((g) => moved(bronzePart(g), posts.left)), frame: ask.frame,
       info: {
         doors: doors.length, opening: width - 2 * t, deep: Math.max(...ask.outline.map((p) => p[1])), floor: area(ask.outline),
         goes,

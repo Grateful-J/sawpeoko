@@ -60,7 +60,7 @@ You also need one drilling template for the shop, **Blum T65.1600.01**: [WW Hard
 
 A pull listed only as "5 in" can be 127 or 128 mm between the holes. Measure it before drilling.
 
-The Goldenwarm aluminum edge pull (LS7030, 128 mm centres, champagne bronze) is in Project setup > Cabinets > pulls, under "Use a saved pull" > "Known pulls". Its maker's page gives 40 mm by 20 mm and 150 mm long, M4 screws of 25 and 40 mm, and not where the screw holes sit: [docs/research/pulls-sources.md](research/pulls-sources.md). Measure the pull you have before drilling.
+**Goldenwarm champagne bronze finger edge pulls** are available in Shop → Project setup → Hardware. The 5-inch listing has a 150 mm grip and 128 mm screw centers. Enter the three measured pilot dimensions once. Existing door and drawer fronts can be updated in Kitchen. Match the test piece to the actual metal, screw and stock before machining the kitchen. See [the measurements](research/pulls-sources.md) and [project setup](PROJECT-DEFAULTS.md).
 
 ## Under-cabinet lights
 

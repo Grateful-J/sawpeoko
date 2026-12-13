@@ -4,6 +4,8 @@ import { LAMINATE_URL, PRICED, PULLS, TOPS, pullCost, type Finishes } from "../f
 
 export interface FinishesDialogProps {
   value: Finishes;
+  edgeHardware?: boolean;
+  onHardware?: () => void;
   /** Pulls the model's cabinets need (null: not known yet). */
   pulls: number | null;
   onChange: (f: Finishes) => void;
@@ -15,7 +17,7 @@ export interface FinishesDialogProps {
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
-export function FinishesDialog({ value: f, pulls, onChange, onModel, onLink, onClose }: FinishesDialogProps) {
+export function FinishesDialog({ value: f, pulls, edgeHardware, onHardware, onChange, onModel, onLink, onClose }: FinishesDialogProps) {
   const link = (url: string, what: string) => (
     <button type="button" className="btn" onClick={() => onLink(url)} title={url} aria-label={`Open ${what}`}>
       View
@@ -59,7 +61,14 @@ export function FinishesDialog({ value: f, pulls, onChange, onModel, onLink, onC
           </div>
         ))}
         <h5>Pulls, champagne bronze{pulls ? `: ${pulls} needed` : ""}</h5>
-        {PULLS.map((p) => {
+        <div className="finish-row">
+          <span>Goldenwarm 5″ finger edge pulls
+            <small>128 mm centers · champagne bronze · 10 per pack</small>
+          </span>
+          {edgeHardware && pulls ? <b>{Math.ceil(pulls/10)} packs</b> : null}
+          <button className="btn" type="button" onClick={onHardware}>{edgeHardware ? "Edit project hardware" : "Set up rear pilots"}</button>
+        </div>
+        {!edgeHardware && PULLS.map((p) => {
           const c = pulls ? pullCost(p, pulls) : null;
           return (
             <div className="finish-row" key={p.id}>
@@ -78,7 +87,8 @@ export function FinishesDialog({ value: f, pulls, onChange, onModel, onLink, onC
             </div>
           );
         })}
-        <p className="note">New cabinets are drilled for the pull when its holes are in mm. Prices seen {PRICED}; check before buying.</p>
+        {edgeHardware ? <p className="note">Goldenwarm is the project default. Apply it to existing cabinets in Kitchen.</p> :
+          <p className="note">Face pulls use the listed spacing when available. Prices seen {PRICED}. Check before buying.</p>}
       </div>
       <div className="btnrow">
         <button type="button" className="btn primary" onClick={onModel}>

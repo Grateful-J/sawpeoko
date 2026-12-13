@@ -40,7 +40,8 @@ import { nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { sheetNamed } from "./sheetname.js";
 import { differences } from "./differ.js";
-import { pullPatch } from "./pulls.js";
+import { BRONZE, bronzePart } from "./goldenwarm.js";
+import { pullPatch, pullsDiffer } from "./pulls.js";
 import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, shopPatch, withoutKick } from "./project.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
@@ -66,7 +67,16 @@ let project = await projectNow();
 // The remembered draft, moved to the current clearance default once (keep.js migrateDraft).
 const draftStamp = Number(await storage.app.get("sizesVersion")) || 0;
 const migrated = migrateDraft(await storage.app.get("sizes"), draftStamp, metric());
-let draft = migrated.draft;
+// A document can carry different hardware from the last one on this device.
+function projectDraft(/** @type {Sizes} */ s) {
+  const rule = project?.pulls;
+  if (rule?.goldenwarm) return { ...s, ...rule.goldenwarm, doorPull: /** @type {const} */ ("goldenwarm"), drawerPull: /** @type {const} */ ("goldenwarm"), drawerTwoAt:rule.drawer.twoAt };
+  if (s.doorPull !== "goldenwarm" && s.drawerPull !== "goldenwarm") return s;
+  return normalize({ ...s, ...(s.doorPull === "goldenwarm" ? {doorPull:"none"} : {}),
+    ...(s.drawerPull === "goldenwarm" ? {drawerPull:"none"} : {}), ...pullPatch(s,rule ?? null) }, metric());
+}
+let draft = projectDraft(migrated.draft);
+let edgeCount = 0;
 if (migrated.changed) void storage.app.set("sizes", draft);
 if (draftStamp < migrated.version) void storage.app.set("sizesVersion", migrated.version);
 /** What the panel shows: the draft, or the selected cabinet's settings. */
@@ -80,6 +90,7 @@ let editingKey = /** @type {string | null} */ (null);
 let typedWidth = false;
 /** The Start from pick this cabinet's settings began as ("" for none yet, or for a cabinet that was selected): the select keeps showing it. */
 let presetId = "";
+let sinkOpen = false;
 /** The edited cabinet's settings as built (null when they were never kept), and its units. */
 let kept = /** @type {Sizes | null} */ (null);
 let keptUnits = false;
@@ -613,11 +624,13 @@ function details() {
           )
         : help("Off: each front is nested on its own."),
     );
+    const edge = project?.pulls?.goldenwarm || s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm";
+    const options = /** @type {[string,string][]} */ (edge ? [["goldenwarm", "Goldenwarm · champagne bronze"]] : []);
     if (hasDoors()) {
       out.push(heading("Door pull"));
       if (s.hingeClose === "push") out.push(help("Handleless · Push to open is selected in Hardware."));
-      else out.push(pick("doorPull", "Pull", s.doorPull, [["vertical", "Vertical"], ["horizontal", "Horizontal"], ["none", "None"]]));
-      if (s.hingeClose !== "push" && s.doorPull !== "none") {
+      else out.push(pick("doorPull", "Pull", s.doorPull, [...options, ["vertical", "Vertical"], ["horizontal", "Horizontal"], ["none", "None"]]));
+      if (s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
         const several = sectionsOf(s).filter((x) => x.inside !== "drawers" && x.front === "door").length > 1;
         if (several) out.push(help("The top door is pulled at its bottom, the ones under it at their tops."));
         else out.push(pick("doorPullFrom", "Measure from", s.doorPullFrom, [["top", "Top (base cabinets)"], ["bottom", "Bottom (wall cabinets)"]]));
@@ -627,7 +640,7 @@ function details() {
     }
     if (hasDrawers()) {
       out.push(heading("Drawer pull"));
-      out.push(pick("drawerPull", "Pull", s.drawerPull, [["center", "Centred"], ["top", "Near the top"], ["notch", "Finger notch"], ["none", "None"]]));
+      out.push(pick("drawerPull", "Pull", s.drawerPull, [...options, ["center", "Centred"], ["top", "Near the top"], ["notch", "Finger notch"], ["none", "None"]]));
       if (s.drawerPull === "notch") out.push(len("notchWidth", "Notch width", s.notchWidth), len("notchDepth", "Notch depth", s.notchDepth));
       else if (drawerHoles()) {
         if (s.drawerPull === "top") out.push(len("drawerPullFromTop", "From the top", s.drawerPullFromTop));
@@ -635,7 +648,10 @@ function details() {
         out.push(len("drawerTwoAt", "Two pulls from (0: never)", s.drawerTwoAt));
       }
     }
-    if ((hasDoors() && s.hingeClose !== "push" && s.doorPull !== "none") || (hasDrawers() && drawerHoles())) {
+    if (s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm") {
+      out.push(help(s.hardware ? "Goldenwarm · 128 mm centers · blind pilots on the back" : "Goldenwarm · turn on hardware drilling to cut the pilots."));
+    }
+    if ((hasDoors() && s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") || (hasDrawers() && drawerHoles())) {
       out.push(len("pullHole", "Pull hole", s.pullHole));
       if (!s.hardware) out.push(help("Pull holes are drilled when Drill hinge, runner and pull holes (6 · Hardware) is on."));
     }
@@ -1100,6 +1116,17 @@ function body() {
   const out = [];
   // While a cabinet is selected the panel edits it: New cabinet leaves it and starts the next one.
   if (editing !== null) out.push({ type: "button", id: "newCabinet", label: "New cabinet" });
+  if (editing !== null && kept && project?.pulls?.goldenwarm && pullsDiffer(sizes, project.pulls))
+    out.push({ type:"button", id:"projectEdge", label:"Use Goldenwarm pulls", primary:true });
+  if (edgeCount > 1) out.push({type:"button", id:"edgeAll", label:`Apply Goldenwarm to ${edgeCount} cabinets`});
+  if (editing !== null && kept && !blindOn(sizes) && sizes.layout === "doors" && ((sizes.top === "stretchers" && !sizes.shelves) || apronOn(sizes))) {
+    // Use the generator's own sink choices and ordinary live edit, including the
+    // undermount choices when installed. Selecting a cabinet changes no parts.
+    const sinks = sinkFields(sizes);
+    const fitted = sinks.some(f => f.type === "select" && (f.id === "apron" || f.id === "bowl") && f.value !== "none");
+    out.push({ type: "button", id: "sinkPicker", label: sinkOpen ? "Close sink options" : fitted ? "Edit sink" : "Add sink", primary: true });
+    if (sinkOpen) out.push(...sinks);
+  }
   out.push(
     {
       type: "select",
@@ -1156,7 +1183,7 @@ const idsOf = (/** @type {Field[]} */ fields) => fields.map((x) => ("id" in x &&
 /** Rebuild the panel when what it shows changes, then say what Generate will do. */
 async function refresh() {
   const b = body();
-  const ids = idsOf(b);
+  const ids = idsOf(b) + edgeCount;
   if (ids !== shown) {
     shown = ids;
     lastSent.delete("cabinet");
@@ -1172,6 +1199,7 @@ const panel = await ui.registerPanel({
   onChange: (id, values) => {
     // A group's heading: open it (closing the one that was), or close it.
     if (SECTIONS.some((x) => x.id === id)) {
+      sinkOpen = false;
       view = values[id] ? id : "";
       void storage.app.set("view", view);
       return refresh();
@@ -1212,6 +1240,7 @@ const panel = await ui.registerPanel({
     }
     const before = sizes;
     if (id === "preset") {
+      sinkOpen = false;
       const p = String(values.preset ?? "");
       if (!p) return;
       presetId = [...PRESETS, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
@@ -1232,6 +1261,8 @@ const panel = await ui.registerPanel({
       shown = "";
     } else {
       sizes = read(values);
+      if ((id === "doorPull" || id === "drawerPull") && sizes[id] === "goldenwarm" && project?.pulls?.goldenwarm)
+        sizes = { ...sizes, ...project.pulls.goldenwarm };
       if (id === "spice" && sizes.spice) {
         sizes = spiceStyle(sizes, sizes.spice, planMetric());
         shown = "";
@@ -1298,6 +1329,17 @@ const panel = await ui.registerPanel({
         await flushEdit();
         return generate("new", sizes);
       }
+      if (id === "edgeAll") {
+        await flushEdit();
+        return exclusive(applyEdgeHardware);
+      }
+      if (id === "projectEdge" && editing !== null && kept && project?.pulls?.goldenwarm) return fixCabinet(editing, "pulls");
+      if (id === "sinkPicker" && editing !== null && kept) {
+        sinkOpen = !sinkOpen;
+        view = "";
+        shown = "";
+        return refresh();
+      }
       if (id === "newCabinet") return startNew();
       if (id === "bowlFit") {
         sizes = read(values);
@@ -1315,6 +1357,11 @@ const panel = await ui.registerPanel({
         const s = sizes;
         const kind = testKind;
         return exclusive(() => makeTestNow(kind, s));
+      }
+      const direct = /^overFridge_(\d+)$/.exec(id);
+      if (direct) {
+        await flushEdit();
+        return exclusive(() => overFridgeNow(overDepth, draft, Number(direct[1])));
       }
       if (id === "overFridge") {
         sizes = read(values);
@@ -1335,7 +1382,7 @@ const panel = await ui.registerPanel({
       }
     }),
 });
-shown = idsOf(body());
+shown = idsOf(body()) + edgeCount;
 
 /** Whether the filler strip is on: as ticked, else on when the cabinet the new one goes round the corner of is blind at that end. */
 function stripOn() {
@@ -1500,6 +1547,8 @@ async function syncOnce() {
   // A project changed in the app since the last sync: the panels are drawn again.
   if (JSON.stringify(snap.project) !== JSON.stringify(project)) {
     project = snap.project;
+    draft = projectDraft(draft);
+    if (editing === null) sizes = draft;
     shown = "";
     if (rowsReady) rowsShown = "";
   }
@@ -1507,6 +1556,7 @@ async function syncOnce() {
   const id = f ? f.node.id : null;
   const key = f ? f.key : null;
   const { list } = await placed(snap);
+  edgeCount = project?.pulls?.goldenwarm ? list.filter(c => pullsDiffer(c.sizes, project?.pulls ?? null)).length : 0;
   taken = new Set(list.map((c) => c.name));
   roomHolds = await roomOf(snap);
   // What the cabinets around the edited one's openings, and over them, say (Ends, fillers and openings).
@@ -1535,6 +1585,7 @@ async function syncOnce() {
   // Another cabinet, or the same one with other parts (an edit in place undone or redone).
   if (id !== editing || key !== editingKey) {
     const same = id !== null && id === editing;
+    if (!same) sinkOpen = false;
     // A change still waiting for the cabinet the panel showed is made to that cabinet now.
     if (pending && pending.id !== id) void flushEdit();
     editing = id;
@@ -1587,10 +1638,58 @@ async function materialsToAdd() {
 }
 
 /** The materials a cabinet's parts are in, with its sink's. @param {import("./cabinet.js").Sizes} s */
-const sheetsOf = (s) => [...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...bowlMaterials(s)];
+const sheetsOf = (s) => [...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ? [BRONZE] : []), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...bowlMaterials(s)];
 
 /** What a cabinet shows that is bought, never cut: its rack, or its sink of either kind. @param {Sizes} s */
 const boughtParts = (s) => s.spice ? spiceShown(s) : [...sinkShown(s), ...bowlShown(s)];
+
+/** @param {ReturnType<typeof plan>} planned @param {Sizes} s */
+const assemblyParts = (planned, s) => [...planned.parts, ...(planned.grips ?? []).map(bronzePart), ...boughtParts(s)];
+
+/** Replace only the fronts' hardware settings. Plan and check the whole batch
+ * before committing it, so an incompatible leaf leaves the entire room alone. */
+async function applyEdgeHardware() {
+  const snap = await snapshot();
+  const rule = snap.project?.pulls;
+  if (!rule?.goldenwarm) return;
+  const warn = (/** @type {string} */ text) => ui.notify(text, {kind:"warning"});
+  if (snap.context != null) return warn("Leave the open cabinet or group first (Esc).");
+  const changed = (await placed(snap)).list.filter(c=>pullsDiffer(c.sizes,rule));
+  if (!changed.length || changed.length !== edgeCount) return syncOnce();
+  const parents = new Set((await model.solids()).map(x=>x.parent));
+  const batch = model.batch("Apply Goldenwarm pulls");
+  const need = await materialsToAdd();
+  const built = [];
+  for (const c of changed) {
+    if (c.node.parent != null || c.node.locked || !rigid(c.world)) return warn(`Unlock ${c.name} and check its group and scale first.`);
+    if (strangers(c.kept,snap.kids.get(c.owner) ?? []).length || parents.has(c.owner))
+      return warn(`Move the extra parts out of ${c.name} first.`);
+    if (!c.sizes.hardware) return warn(`Turn on hardware drilling for ${c.name} first.`);
+    const s = { ...c.sizes,...pullPatch(c.sizes,rule) };
+    const planned = planCabinet(s,c.metric);
+    if (planned.error) return warn(c.name + ": " + planned.error);
+    const items = addParts(batch,assemblyParts(planned,s),c.world,need(sheetsOf(s)));
+    const ref = batch.makeComponent(items,`${s.name} ${f(s.width)} x ${f(s.height)} x ${f(s.depth)}`);
+    batch.rename({node:ref.node},c.name);
+    carryOver(batch,ref,c.node);
+    built.push({ c, s, ref });
+  }
+  for (const {c} of built) batch.delete({node:c.id});
+  const result = await batch.commit().catch(() => null);
+  if (!result) return warn("Could not apply Goldenwarm pulls. Try the selected cabinet first.");
+  const kids = childrenOf(await model.nodes());
+  /** @type {[number,Kept][]} */
+  const entries = [];
+  for (const {c,s,ref} of built) {
+    const id = /** @type {number} */ (result.value(ref.node));
+    entries.push([id,entry(s,c.metric,c.world,kids.get(id) ?? [])]);
+    retarget(c.id,id);
+    if (snap.last === c.id) await storage.document.set(LAST,id);
+  }
+  const keptAll = await rememberOrWarn("Goldenwarm pulls", entries);
+  await syncOnce();
+  if (keptAll) await ui.notify(`Goldenwarm pulls on ${built.length} cabinets. Undo restores them together.`);
+}
 
 /** Add parts to a batch at `frame`, each part's grain and hardware (its `bom`, for the shopping
  * list) set through its first copy; returns the copies, to wrap into a component. Set on the
@@ -1963,7 +2062,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     }
   }
   const need = await materialsToAdd();
-  const items = addParts(batch, [...planned.parts, ...boughtParts(made)], frame, need(sheetsOf(made)));
+  const items = addParts(batch, assemblyParts(planned, made), frame, need(sheetsOf(made)));
   // The old parts or the old cabinet go last: deleted first, their ids would be free for the
   // new parts, and the batch would number them differently from the same ops one by one.
   /** @type {import("sawhorse").Ref | null} */
@@ -1987,7 +2086,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   /** @type {import("sawhorse").Ref | null} */
   let anchorRef = null;
   if (rebuild) {
-    const parts = addParts(batch, [...rebuild.planned.parts, ...boughtParts(rebuild.sizes)], rebuild.frame, need(sheetsOf(rebuild.sizes)));
+    const parts = addParts(batch, assemblyParts(rebuild.planned, rebuild.sizes), rebuild.frame, need(sheetsOf(rebuild.sizes)));
     anchorRef = batch.makeComponent(parts, rebuild.label);
     batch.rename({ node: anchorRef.node }, rebuild.sizes.name);
     carryOver(batch, anchorRef, rebuild.own);
@@ -2093,7 +2192,7 @@ async function openings(snap) {
   const group = snap.nodes.find((n) => n.kind === "group" && n.parent == null && (n.name === "Room" || n.label === "Room"));
   if (!group) return [];
   const raw = await plugin.ask("com.sawhorse3d.room-layout", "openings", group.id).catch(() => null);
-  /** @type {{ name: string, kind: string, width: number, left: number, right: number, above: number, before: number | null, after: number | null, uppers: number[] }[]} */
+  /** @type {{ id?: number, overDepth?: number, name: string, kind: string, width: number, left: number, right: number, above: number, before: number | null, after: number | null, uppers: number[] }[]} */
   const valid = [];
   if (Array.isArray(raw)) for (const a of raw) {
     if (!a || typeof a.name !== "string" || typeof a.kind !== "string" || !(a.width > 0)) continue;
@@ -2123,9 +2222,14 @@ const FRONT_PART = /, (door|drawer) \d+$/;
 
 /** The refrigerator to go over: the one selected (or one of its parts), else the only one in the room. Null with the reason. */
 /** @returns {Promise<{ error: string } | { case: import("sawhorse").Solid, parts: import("sawhorse").Solid[] }>} */
-async function refrigeratorNow() {
+async function refrigeratorNow(wanted = "") {
   const solids = (await model.solids()).filter((x) => x.tag === APPLIANCE_TAG);
   const cases = solids.filter((x) => x.name !== null && FRIDGE_CASE.test(x.name));
+  if (wanted) {
+    const matches = cases.filter(c => c.name === wanted);
+    if (matches.length !== 1) return { error: "Choose a refrigerator with a unique name." };
+    return { case: matches[0], parts: solids.filter(x => x.name === wanted || x.name?.startsWith(wanted + ", ")) };
+  }
   const sel = (await model.selection()).flatMap((it) => (it.kind === "solid" ? solids.filter((x) => x.id === it.id) : []));
   const picked = cases.find((c) => sel.some((x) => x.name !== null && (x.name === c.name || x.name.startsWith(`${c.name}, `))));
   if (picked) return { case: picked, parts: solids.filter((x) => x.name === picked.name || (x.name ?? "").startsWith(`${picked.name}, `)) };
@@ -2149,15 +2253,25 @@ const extentOf = (b, a) => {
 /**
  * A new cabinet over the room's refrigerator, `depth` deep, made from `s` (the wall preset's layout). Refused with one line
  * saying what to change when the project has no heights, the fridge is not found or not upright, or there is no room above it.
- * @param {number} depth @param {Sizes} s
+ * @param {number} depth @param {Sizes} s @param {number} [id] from the Room appliance editor
  */
-async function overFridgeNow(depth, s) {
+async function overFridgeNow(depth, s, id) {
   const snap = await snapshot();
   const warn = (/** @type {string} */ text) => ui.notify(text, { kind: "warning" });
   const proj = snap.project;
   if (!proj?.heights) return warn("Set the project's heights first (Project setup): the cabinet over the fridge goes up to the upper top.");
+  const gaps = await openings(snap);
+  let wanted = "";
+  if (id != null) {
+    const matches = gaps.filter(a => a.id === id && a.kind === "refrigerator");
+    const picked = matches[0];
+    if (matches.length !== 1 || !picked.name || typeof picked.overDepth !== "number" || !Number.isFinite(picked.overDepth))
+      return warn("Choose the refrigerator again in Appliances.");
+    depth = picked.overDepth;
+    wanted = picked.name;
+  }
   if (!(depth > 0)) return warn("The depth over the fridge must be more than 0: type a depth.");
-  const fridge = await refrigeratorNow();
+  const fridge = await refrigeratorNow(wanted);
   if ("error" in fridge) return warn(fridge.error);
   const caseBox = await model.bounds([{ kind: "solid", id: fridge.case.id }]);
   if (!caseBox) return warn("The refrigerator has no box to go over: draw it again in Room layout.");
@@ -2199,7 +2313,7 @@ async function overFridgeNow(depth, s) {
       z1: c.world.translation[2] + c.height,
     }));
   const heights = heightsOf(proj.heights, proj.base, proj.grid);
-  const matching = (await openings(snap)).filter((a) => a.kind === "refrigerator" && a.name === fridge.case.name);
+  const matching = gaps.filter((a) => a.kind === "refrigerator" && a.name === fridge.case.name);
   const a = matching[0];
   if (matching.length !== 1 || Math.abs(right - left - a.width) > TOUCH) return warn("Enable Room layout and check the refrigerator dimensions before adding its upper.");
   const space = overFridgeSpace({ left: left - a.left, right: right + a.right, top, side: 0, above: a.above, upperTop: heights.upperTop, beside, fmt: said });
@@ -2208,6 +2322,7 @@ async function overFridgeNow(depth, s) {
   const wall = (space.left ?? space.right)?.back ?? wallFridge;
   const frame = frameOver(/** @type {[number, number, number]} */ (F), space.x0, wall, depth, space.z0);
   const made = { ...applyPreset(s, "wall", metric()), width: space.width, height: space.height, depth };
+  if (proj.pulls?.goldenwarm) Object.assign(made, pullPatch(made, proj.pulls));
   return generateNow("new", made, null, false, null, { frame });
 }
 
@@ -2259,7 +2374,7 @@ async function overRowNow(mode) {
   const ctx = invert(await contextFrame());
   const refs = o.made.map((m) => {
     const frame = compose(ctx, m.frame);
-    const items = addParts(batch, [...m.planned.parts, ...boughtParts(m.sizes)], frame, add(sheetsOf(m.sizes)));
+    const items = addParts(batch, assemblyParts(m.planned, m.sizes), frame, add(sheetsOf(m.sizes)));
     const ref = batch.makeComponent(items, `${m.sizes.name} ${f(m.sizes.width)} x ${f(m.sizes.height)} x ${f(m.sizes.depth)}`);
     batch.rename({ node: ref.node }, m.sizes.name);
     return { m, frame, ref };
@@ -2303,7 +2418,7 @@ function makeOnRun(data) {
     const ctx = invert(await contextFrame());
     const refs = run.made.map((m) => {
       const frame = compose(ctx, m.frame);
-      const items = addParts(batch, [...m.planned.parts, ...boughtParts(m.sizes)], frame, add(sheetsOf(m.sizes)));
+      const items = addParts(batch, assemblyParts(m.planned, m.sizes), frame, add(sheetsOf(m.sizes)));
       const ref = batch.makeComponent(items, `${m.sizes.name} ${f(m.sizes.width)} x ${f(m.sizes.height)} x ${f(m.sizes.depth)}`);
       batch.rename({ node: ref.node }, m.name);
       return { m, frame, ref };
@@ -2376,7 +2491,7 @@ function makeVoid(data) {
     const name = old?.name ?? p.name;
     const batch = model.batch(old ? `Refit ${name}` : `Make ${name}`);
     const frame = compose(invert(await contextFrame()), p.frame);
-    const items = addParts(batch, p.parts, frame, (await materialsToAdd())(sheetsOf(p.sizes)));
+    const items = addParts(batch, [...p.parts, ...p.shown], frame, (await materialsToAdd())(sheetsOf(p.sizes)));
     const ref = batch.makeComponent(items, `${p.name} ${f(p.sizes.width)} x ${f(p.sizes.height)} x ${f(p.sizes.depth)}`);
     batch.rename({ node: ref.node }, name);
     if (old) {
@@ -3542,7 +3657,7 @@ async function buildBaseNow(job) {
       if (planned.error) return refuse(`${c.name} without its toe kick: ${planned.error}`);
       // Its origin goes from the floor to the frame's top: the box stays put when the frame is its kick tall.
       const frame = compose(invert(ctx), compose(translation(up), c.world));
-      const items = addParts(batch, [...planned.parts, ...boughtParts(s)], frame, add(sheetsOf(s)));
+      const items = addParts(batch, assemblyParts(planned, s), frame, add(sheetsOf(s)));
       const ref = batch.makeComponent(items, `${s.name} ${f(s.width)} x ${f(s.height)} x ${f(s.depth)}`);
       batch.rename({ node: ref.node }, c.name);
       carryOver(batch, ref, c.node);

@@ -23,8 +23,8 @@ export interface VoidStep {
   pass?: { right: number; left: number };
   to?: string;
 }
-/** `sizes` as built; `from` the settings its front was planned with, to keep. */
-export interface PlannedVoid { name: string; sizes: Sizes; from: Sizes; parts: Part[]; frame: Frame; info: VoidInfo; steps: VoidStep[] }
+/** `sizes` as built; `from` the settings its front was planned with, to keep; `shown` what is bought and only drawn (the doors' edge pulls). */
+export interface PlannedVoid { name: string; sizes: Sizes; from: Sizes; parts: Part[]; shown: Part[]; frame: Frame; info: VoidInfo; steps: VoidStep[] }
 export const VOID_NAME: string;
 export const VOID_BOTTOM: string;
 export const MAX_SHELVES: number;
