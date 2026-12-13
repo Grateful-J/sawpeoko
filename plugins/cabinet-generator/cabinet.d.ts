@@ -1,3 +1,4 @@
+import type { PanSizes } from "./panbase.js";
 import type { SpiceSizes } from "./specialuppers.js";
 import type { Mesh, V3 } from "./mesh.js";
 import type { SectionSizes } from "./sections.js";
@@ -74,7 +75,7 @@ export interface BomItem {
   /** Bought once for the shop, however many parts carry it (a drilling template). */
   once?: boolean;
 }
-export interface Sizes extends SpiceSizes, TrimSizes, ApronSizes, BowlSizes, SectionSizes, MicroSizes {
+export interface Sizes extends PanSizes, SpiceSizes, TrimSizes, ApronSizes, BowlSizes, SectionSizes, MicroSizes {
   /** The cabinet's name: its instance in the model, and its files. */
   name: string;
   width: number;

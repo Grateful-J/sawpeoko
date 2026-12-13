@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Pan base)
+
+- Build a removable rack for pans beside deep cookware with a shelf above. See clear widths and choose a door or open front. Replace an end-of-row blind base while keeping its accessible edge fixed.
+
 ### Added (Handles and pulls, 2026-12-13)
 
 - **See the handles.** Doors and drawers show their pulls: bar, arch, knob or cup, in champagne bronze, matte black, brushed nickel, polished chrome or oil-rubbed bronze. Each sits on the holes the cabinet drills. The shopping list names the style, the finish and the hole spacing.

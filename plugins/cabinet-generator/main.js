@@ -27,6 +27,7 @@ import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft,
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
+import { PAN, panRoom, replaceBlind, withoutPan } from "./panbase.js";
 import { insert, JARS, onTracks } from "./spiceinserts.js";
 import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./specialuppers.js";
 import { blindOn } from "./blind.js";
@@ -657,7 +658,8 @@ function details() {
     if (project?.heights) out.push(help(`Project: counter ${said(project.heights.counter)}, uppers to ${said(heightsOf(project.heights, project.base, project.grid).upperTop)}.`));
   } else if (view === "secLayout") {
     out.push(pick("layout", "Style", s.layout, [["doors", "Doors and shelves"], ["drawers", "Drawers"], ["mixed", "Drawers over a door"], ["trash", "Trash pull-out"], ["shelves", "Open shelves"], ["sections", "Sections, each its own"]]));
-    if (s.spice) out.push(...shelfTypeFields(s));
+    if (s.panSide) out.push(help("Edit pan storage above. Change Style to remove the rack."));
+    else if (s.spice) out.push(...shelfTypeFields(s));
     else if (s.layout === "sections") out.push(...sectionFields(s));
     else if (hasShelves()) {
       out.push({ type: "number", id: "shelves", label: "Shelves", unit: "count", value: s.shelves, min: 0, max: 20 });
@@ -1200,6 +1202,7 @@ function body() {
   if (editing !== null && kept && !blindOn(sizes) && sizes.layout === "doors" && ((sizes.top === "stretchers" && !sizes.shelves) || apronOn(sizes))) {
     // Use the generator's own sink choices and ordinary live edit, including the
     // undermount choices when installed. Selecting a cabinet changes no parts.
+    out.push(help(`To keep ${kept.name}, choose New cabinet before picking another build.`));
     const sinks = sinkFields(sizes);
     const fitted = sinks.some(f => f.type === "select" && (f.id === "apron" || f.id === "bowl") && f.value !== "none");
     out.push({ type: "button", id: "sinkPicker", label: sinkOpen ? "Close sink options" : fitted ? "Edit sink" : "Add sink", primary: true });
@@ -1209,12 +1212,21 @@ function body() {
     {
       type: "select",
       id: "preset",
-      label: "Start from",
+      label: editing === null ? "Start from" : "Replace selected",
       value: presetId,
-      options: [{ value: "", label: "Choose a cabinet..." }, ...[...PRESETS, ...SPECIAL_UPPERS].map((p) => ({ value: p.id, label: p.label }))],
+      options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...[...PRESETS, PAN, ...SPECIAL_UPPERS].map((p) => ({ value: p.id, label: p.label }))],
     },
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
   );
+  if (sizes.panSide) {
+    out.push(pick("panSide","Pan rack",sizes.panSide,[["left","Left"],["right","Right"]]),
+      pick("sec1Front","Front",sizes.sec1Front,[["door","One door"],["open","Open shelves"]]),
+      len("panBay","Pan bay",sizes.panBay ?? 0),
+      {type:"number",unit:"count",id:"panSlots",label:"Pan slots",min:1,max:8,value:sizes.panSlots},
+      len("panDepth","Rack depth",sizes.panDepth ?? 0), len("panHeight","Divider height",sizes.panHeight ?? 0),
+      len("sec1High","Below shelf",sizes.sec1High),
+      {type:"note",id:"panRoom",tone:"info",text:panLine(sizes),more:"The pan bay includes the internal dividers and one end. The outer end adds one sheet thickness. Measure pans across the rim and pots across handles. The rack lifts out in one piece. The full-width shelf is fixed when built."});
+  }
   if (sizes.spice) {
     const tracked = onTracks(sizes.spice);
     out.push(pick("spice", "Spice rack", sizes.spice, [["pullout", "Narrow pull-out"], ["open", "Open rack"], ["door", "Door-mounted"],
@@ -1264,6 +1276,14 @@ function body() {
   if (editing !== null && replace) out.push({ type: "button", id: "replace", label: replace });
   out.push({ type: "note", id: "status", text: "" }, { type: "note", id: "summary", text: "" });
   return out;
+}
+
+/** @param {Sizes} s */
+function panLine(s) {
+  const {left,right} = laminateOf(s);
+  const r = panRoom({...s,width:s.width-left-right});
+  if (Math.min(r.slot,r.pots,r.tall,r.above) <= 0) return "Adjust the bay, slots or shelf height.";
+  return `Each slot ${exactSaid(r.slot)} wide × ${exactSaid(r.tall)} high · Pots ${exactSaid(r.pots)} wide after hinges · Above ${exactSaid(r.above)} high`;
 }
 
 /** @param {Sizes} s */
@@ -1350,7 +1370,7 @@ const panel = await ui.registerPanel({
       sinkOpen = false;
       const p = String(values.preset ?? "");
       if (!p) return;
-      presetId = [...PRESETS, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
+      presetId = [...PRESETS, PAN, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
       // On a ladder base (the project's) a cabinet starts with no toe kick, its box the kick shorter: the base frame's own arithmetic.
       const typed = read(values);
       let started = applyPreset(typed, p, metric());
@@ -1387,6 +1407,8 @@ const panel = await ui.registerPanel({
         shown = "";
       }
       if (id === "spiceLevels" && sizes.spice === "open") sizes = { ...sizes, sec1Count: (sizes.spiceLevels ?? 1) - 1 };
+      if (id === "sec1Front" && sizes.panSide) sizes = {...sizes,sec2Front:sizes.sec1Front === "open" ? "open" : "shared"};
+      if (id === "layout" && sizes.panSide) sizes = withoutPan(sizes);
       if (id === "layout" && sizes.spice) sizes = plainUpper(sizes);
       if (id === "width") typedWidth = true;
       // A sheet of the project: its thickness for the carcass and the drawer faces, and its name on the materials.
@@ -1555,6 +1577,7 @@ async function explain() {
   const planned = wrong ? null : all;
   /** @type {Record<string, Record<string, unknown>>} */
   const fields = {
+    ...(sizes.panSide ? {panRoom:{text:panLine(sizes)}} : {}),
     ...(onTracks(sizes.spice) || sizes.spice === "angled" ? {spiceClear:{text:spiceRoom(sizes).text}} : {}),
     generate: { label: generateLabel(place, anchor?.name ?? null, editing !== null), disabled: !!wrong },
     status:
@@ -2288,7 +2311,8 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     if (editing === own.id) {
       // Still the cabinet the panel shows: it is what was built (what is typed meanwhile stays).
       editing = id;
-      editingKey = `n${holder}|${mine.p ?? ""}`;
+      // A row action replaces the whole blind base. Reload its new controls on selection.
+      editingKey = made.panSide && f0?.sizes && blindOn(f0.sizes) ? null : `n${holder}|${mine.p ?? ""}`;
       kept = made;
       why = null;
       replace = null;
@@ -3073,6 +3097,12 @@ function rowsBody() {
   // One placed cabinet with one hinge side (not two doors, not blind): its hinges on the other side in one step.
   if (v.kind === "row" && v.selected.length === 1) {
     const c = v.selected[0];
+    const replacement = replaceBlind(c.sizes,c.metric);
+    if (replacement && (c.sizes.blind === "left" ? v.row[0] : v.row.at(-1))?.id === c.id) {
+      out.push({type:"button",id:"panFromBlind_"+c.id,label:`Replace ${c.name} with ${exactSaid(replacement.sizes.width)} pan base`},
+        help(`Leave ${exactSaid(c.sizes.blindWidth)} empty on the ${c.sizes.blind}.`,
+          "Only the selected end cabinet changes. Keep its accessible edge, depth and height. Plan corner filler, floor frame and countertop support separately."));
+    }
     // Not twice: the Cannot open list above may already show this cabinet's hinge button.
     if (doorsIn(c.sizes) && c.sizes.doors !== "two" && !blindOn(c.sizes) && !out.some((f) => f.id === `hinge_${c.id}`)) out.push({ type: "button", id: `hinge_${c.id}`, label: `Hinges on the ${c.sizes.hingeSide === "left" ? "right" : "left"}` });
   }
@@ -3438,6 +3468,22 @@ const rowsPanel = await ui.registerPanel({
       const v = rowView;
       const show = gapFixes.find((x) => x.overlap && id === `showFrames_${x.id}_${x.side}`);
       if (show) return model.select([{ kind: "instance", id: show.id }]);
+      if (id.startsWith("panFromBlind_")) {
+        await flushEdit();
+        return exclusive(async () => {
+          const snap = await snapshot();
+          const current = await rowFocus(snap);
+          if (current.kind !== "row" || current.selected.length !== 1) return syncOnce();
+          const c = current.selected[0];
+          const proposal = replaceBlind(c.sizes,c.metric);
+          if (!proposal || id !== "panFromBlind_"+c.id ||
+            (c.sizes.blind === "left" ? current.row[0] : current.row.at(-1))?.id !== c.id) return syncOnce();
+          if (snap.context === c.id) return ui.notify("Close the cabinet before replacing it.",{kind:"warning"});
+          const problem = planCabinet(proposal.sizes,c.metric).error;
+          if (problem) return ui.notify(problem,{kind:"warning"});
+          return generateNow("update",proposal.sizes,c.id,false,{rowShift:proposal.rowShift});
+        });
+      }
       if (id.startsWith("fitOpening_")) {
         await flushEdit();
         return exclusive(async () => {
