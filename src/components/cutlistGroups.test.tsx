@@ -6,6 +6,8 @@ import { cutListCsv } from "../cutlist/csv";
 import { row } from "../cutlist/fixture";
 import { CutListPane, groupRows, type CutListPaneProps } from "./CutListPane";
 import { bookshelf } from "../cutlist/fixture";
+import { gluedNesting } from "../nesting/fixture";
+import { NestingSection } from "./NestingSection";
 
 afterEach(cleanup);
 
@@ -82,6 +84,62 @@ describe("Cut list pane: by assembly", () => {
     onPrint: vi.fn(),
     onLabels: vi.fn(),
     ...over,
+  });
+
+  it("finds the exact copy, including its glue strips, even with identical assembly and part names", () => {
+    const n = gluedNesting();
+    const list = { ...bookshelf(), rows: [
+      row("Shelf", 2, [12, 176, 552], { occurrences: [occ(3), occ(4)], total: 2 }),
+      row("Back", 1, [12, 176, 552], { occurrences: [occ(7)] }),
+      row("Top", 1, [12, 176, 552], { occurrences: [occ(9)] }),
+    ] };
+    const before = JSON.stringify({ list, n });
+    const p = props({
+      list, byAssembly: true, ownerOf: () => "Twin",
+      ownerKeyOf: (item) => "node" in item && item.node === 4 ? "b" : "a",
+      onNest: vi.fn(), nestOpen: true,
+      nesting: (focus) => <NestingSection focus={focus} nesting={n} rounding="sixteenth" units="frac-in"
+        onStock={vi.fn()} onSettings={vi.fn()} onHover={vi.fn()} onSelect={vi.fn()} />,
+    });
+    const { rerender } = render(<CutListPane {...p} />);
+    const tags = () => Array.from(document.querySelectorAll("g.part.on"), (e) => e.getAttribute("data-tag"));
+    fireEvent.change(screen.getByLabelText("Find diagrams"), { target: { value: "#2" } });
+    expect(tags()).toEqual(["2"]);
+    const shelves = screen.getAllByRole("button", { name: "Find cuts for Twin · Shelf" });
+    fireEvent.click(shelves[0]);
+    expect(tags()).toEqual(["1a.1", "1a.2"]);
+    expect(document.querySelectorAll("g.part")).toHaveLength(3);
+    expect(screen.getByLabelText("Matching parts").textContent).not.toContain("1b");
+    fireEvent.click(screen.getByText("Back to parts"));
+    expect(document.activeElement).toBe(shelves[0]);
+    expect(tags()).toEqual(["2"]);
+    fireEvent.click(shelves[1]);
+    expect(tags()).toEqual(["1b"]);
+    fireEvent.click(screen.getByText("Clear"));
+    expect(tags()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Find cuts for Twin · Top" }));
+    expect(document.querySelector(".cut-focus")?.textContent).toContain("only with its grain across");
+    expect(document.querySelector("figure.nest-piece")).toBeNull();
+    expect(p.onSelectRows).not.toHaveBeenCalled();
+    expect(JSON.stringify({ list, n })).toBe(before);
+    rerender(<CutListPane {...p} list={{ ...list }} />);
+    expect(screen.queryByText("Back to parts")).toBeNull();
+  });
+
+  it("only locates counted, visible copies in the matching assembly rows", () => {
+    const list = { ...bookshelf(), visible_only: true, rows: [
+      row("Shelf", 1, [12, 176, 552], { occurrences: [occ(3), occ(4, false)], hidden: 1, total: 2 }),
+      row("Shelf pin", 1, [12, 10, 10], { occurrences: [occ(7)], included: false }),
+      row("Top", 1, [12, 176, 552], { occurrences: [occ(9)] }),
+    ] };
+    render(<CutListPane {...props({
+      list, visibleOnly: true, byAssembly: true, ownerOf, onNest: vi.fn(), nestOpen: true,
+      nesting: (focus) => focus && <output>{[3, 4, 7, 9].filter((node) => focus.includes({ node })).join(",")}</output>,
+    })} />);
+    expect(screen.queryByRole("button", { name: "Find cuts for Base 1 · Shelf pin" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Find parts"), { target: { value: "Shelf" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find cuts for Base 1" }));
+    expect(document.querySelector("output")?.textContent).toBe("3");
   });
 
   it("draws a heading per assembly with its pieces, and the switch says so", () => {

@@ -5,7 +5,8 @@
 // labelled with its tag (hover: its name and size, and the part lights up in the model;
 // click: select it), the cuts in order underneath; the SVG, DXF and PDF exports; and a check of
 // a Carbide Create file before it is cut (C2dCheck).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CutFocus } from "./CutListPane";
 import { cabinetLabel, cutMatch } from "../lib/assembly";
 import { onShop } from "../cam/shop";
 import { C2dCheck } from "./C2dCheck";
@@ -23,6 +24,7 @@ import { ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueTe
 
 export interface NestingSectionProps {
   nesting: Nesting | null;
+  focus?: CutFocus | null;
   ownerOf?: (item: Placement["item"]) => string | null;
   instanceOf?: (item: Placement["item"]) => string | null;
   /** Why there is no nesting (the kernel refused, or is not loaded). */
@@ -490,30 +492,41 @@ const GRAIN_OPTIONS: [Grain, string][] = [
 ];
 
 // A view of the original pieces. Jobs, exports and warnings always use the complete nesting.
+type DiagramView = { route: string; at: number; all?: boolean };
+const initialView: DiagramView = { route: "", at: 0 };
 const routeOf = (piece: StockPiece) => piece.kind === "board" ? "Boards" : piece.saw ? "Track saw" : "Sheets";
 
-function useDiagrams({ nesting, ownerOf, instanceOf }: NestingSectionProps) {
+function useDiagrams({ nesting, ownerOf, instanceOf, focus, busy, blocked, problem }: NestingSectionProps) {
+  const navRef = useRef<HTMLDivElement>(null);
+  const waiting = !!(busy || blocked || problem || !nesting);
   const [search, find] = useState("");
-  const [route, choose] = useState("");
-  const [at, move] = useState(0);
-  const [all, showAll] = useState<boolean>();
+  const [normal, setNormal] = useState(initialView);
+  // Keep the user's place in the full layout while following a link from Parts.
+  const [linked, setLinked] = useState<DiagramView & { target: CutFocus }>();
+  const long = (nesting?.pieces.length ?? 0) > 12;
+  const view = !focus ? normal : linked?.target === focus ? linked : { ...initialView, all: false };
+  const { route, at } = view;
+  const together = view.all ?? !long;
+  const change = (patch: Partial<DiagramView>) => {
+    if (focus) setLinked({ ...view, ...patch, target: focus });
+    else setNormal({ ...view, ...patch });
+  };
   useEffect(() => {
+    if (!focus) setLinked(undefined);
     if (!nesting) {
       find("");
-      choose("");
-      move(0);
-      showAll(undefined);
+      setNormal(initialView);
     }
-  }, [nesting]);
-  const long = (nesting?.pieces.length ?? 0) > 12;
-  const together = all ?? !long;
+  }, [nesting, focus]);
+  useLayoutEffect(() => {
+    if (!focus || waiting) return;
+    navRef.current?.focus({ preventScroll: true });
+    navRef.current?.scrollIntoView?.({ block: "start" });
+  }, [focus, waiting]);
   const index = useMemo(() => {
     const names = new Map<Placement, string>();
     const text = new Map<Placement, string>();
-    const counts = new Map<string, number>();
     for (const piece of nesting?.pieces ?? []) {
-      const k = routeOf(piece);
-      counts.set(k, (counts.get(k) ?? 0) + 1);
       for (const q of piece.placements) {
         const owner = ownerOf?.(q.item);
         const instance = instanceOf?.(q.item);
@@ -522,49 +535,72 @@ function useDiagrams({ nesting, ownerOf, instanceOf }: NestingSectionProps) {
         text.set(q, [q.tag, q.name, owner, instance, piece.stock, piece.material].join(" ").toLowerCase());
       }
     }
-    return { names, text, counts };
+    return { names, text };
   }, [nesting, ownerOf, instanceOf]);
+  const { matches, counts, unplaced } = useMemo(() => {
+    const counts = new Map<string, number>();
+    const matches = (nesting?.pieces ?? []).filter((piece) => {
+      if (focus && !piece.placements.some((q) => focus.includes(q.item))) return false;
+      const k = routeOf(piece);
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+      return true;
+    });
+    const unplaced = focus ? nesting?.unplaced.filter((u) => focus.includes(u.item)) ?? [] : [];
+    return { matches, counts, unplaced };
+  }, [nesting, focus]);
+  const active = counts.has(route) ? route : "";
   const { pieces, hits } = useMemo(() => {
     const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const hits = new Set<Placement>();
-    const pieces = (nesting?.pieces ?? []).filter((piece) => {
-      if (route && route !== routeOf(piece)) return false;
-      if (!terms.length) return true;
+    const pieces = matches.filter((piece) => {
+      if (active && active !== routeOf(piece)) return false;
+      if (!focus && !terms.length) return true;
       const before = hits.size;
       for (const q of piece.placements) {
-        if (terms.every((t) => t.startsWith("#") ? q.tag.toLowerCase() === t.slice(1) : cutMatch(index.text.get(q)!, t))) hits.add(q);
+        const found = focus ? focus.includes(q.item) : terms.every((t) => t.startsWith("#") ? q.tag.toLowerCase() === t.slice(1) : cutMatch(index.text.get(q)!, t));
+        if (found) hits.add(q);
       }
       return hits.size > before;
     });
     return { pieces, hits };
-  }, [nesting, index, route, search]);
+  }, [matches, index, focus, active, search]);
   const pos = Math.max(0, Math.min(at, pieces.length - 1));
-  const nav = nesting?.pieces.length ? (
-    <div className="diagrams" role="group" aria-label="Browse diagrams">
-      <div className="cut-find">
-        <input type="search" aria-label="Find diagrams" placeholder="Cabinet, part, #tag or stock" value={search} onChange={(e) => { find(e.currentTarget.value); move(0); }} />
-        {search || route ? <button type="button" className="btn" onClick={() => { find(""); choose(""); move(0); }}>Clear</button> : null}
-      </div>
-      <div className="cut-find routes">
-        {["", "Sheets", "Track saw", "Boards"].filter((k) => !k || index.counts.has(k)).map((k) => (
-          <button key={k} type="button" className="btn" aria-pressed={route === k} onClick={() => { choose(k); move(0); }}>
-            {k === "Sheets" && nesting.settings.overflow ? "CNC" : k || "All"} {index.counts.get(k) ?? nesting.pieces.length}
+  if (focus && waiting) return { nav: null, long, hits, names: index.names, shown: [] };
+  const nav = nesting && (nesting.pieces.length || focus) ? (
+    <div className="diagrams" role="group" aria-label="Browse diagrams" ref={navRef} tabIndex={-1}>
+      {focus ? (
+        <div className="cut-focus">
+          <button type="button" className="linkish" onClick={focus.back}>Back to parts</button>
+          <strong>{focus.label}</strong>
+          <button type="button" className="btn" onClick={() => { focus.clear(); find(""); setNormal(initialView); }}>Clear</button>
+          {unplaced.map((u) => <span key={u.tag} className="note err">#{u.tag} {u.name} · {reasonText(u)}</span>)}
+        </div>
+      ) : (
+        <div className="cut-find">
+          <input type="search" aria-label="Find diagrams" placeholder="Cabinet, part, #tag or stock" value={search} onChange={(e) => { find(e.currentTarget.value); change({ at: 0 }); }} />
+          {search || route ? <button type="button" className="btn" onClick={() => { find(""); change({ route: "", at: 0 }); }}>Clear</button> : null}
+        </div>
+      )}
+      {counts.size > 1 ? <div className="cut-find routes">
+        {["", "Sheets", "Track saw", "Boards"].filter((k) => !k || counts.has(k)).map((k) => (
+          <button key={k} type="button" className="btn" aria-pressed={active === k} onClick={() => { change({ route: k, at: 0 }); }}>
+            {k === "Sheets" && nesting.settings.overflow ? "CNC" : k || "All"} {counts.get(k) ?? matches.length}
           </button>
         ))}
-      </div>
+      </div> : null}
       {pieces.length ? (
         <div className="cut-find">
-          {!together ? <>
-            <button type="button" className="btn" aria-label="Previous diagram" disabled={!pos} onClick={() => move(pos - 1)}>‹</button>
-            <select aria-label="Diagram" value={pos} onChange={(e) => move(Number(e.currentTarget.value))}>
-              {pieces.map((piece, i) => <option key={piece.index} value={i}>{i + 1}/{pieces.length} · {piece.material || piece.stock} · #{piece.index}</option>)}
+          {!together && pieces.length > 1 ? <>
+            <button type="button" className="btn" aria-label="Previous diagram" disabled={!pos} onClick={() => change({ at: pos - 1 })}>‹</button>
+            <select aria-label="Diagram" value={pos} onChange={(e) => change({ at: Number(e.currentTarget.value) })}>
+              {pieces.map((piece, i) => <option key={piece.index} value={i}>{pieceNumber(piece)} · {piece.material || piece.stock}{piece.saw ? " · Track saw" : ""}</option>)}
             </select>
-            <button type="button" className="btn" aria-label="Next diagram" disabled={pos + 1 >= pieces.length} onClick={() => move(pos + 1)}>›</button>
+            <button type="button" className="btn" aria-label="Next diagram" disabled={pos + 1 >= pieces.length} onClick={() => change({ at: pos + 1 })}>›</button>
           </> : null}
-          {pieces.length > 1 ? <button className="btn" type="button" onClick={() => showAll(!together)}>{together ? "One at a time" : "Show all"}</button> : null}
+          {pieces.length > 1 ? <button className="btn" type="button" onClick={() => change({ all: !together })}>{together ? "One at a time" : "Show all"}</button> : null}
         </div>
-      ) : <p className="note">No matching diagrams. Clear the filter to see all.</p>}
-      {search || route || !together ? <small role="status">{pieces.length} of {nesting.pieces.length} diagrams · Files cover the full job.</small> : null}
+      ) : unplaced.length ? null : <p className="note">No matching diagrams. Clear the filter to see all.</p>}
+      {focus || search || active || !together ? <small role="status">{together || !pieces.length ? pieces.length + " of " + nesting.pieces.length + " diagrams" : "Viewing " + (pos + 1) + " of " + pieces.length} · Files cover the full job.</small> : null}
     </div>
   ) : null;
   return { nav, long, hits, names: index.names, shown: together ? pieces : pieces.slice(pos, pos + 1) };
@@ -882,6 +918,15 @@ export function NestingSection(p: NestingSectionProps) {
                   p.onSelect(q);
                 }}
               />
+              {p.focus ? (
+                <ul className="nest-parts cut-matches" aria-label="Matching parts">
+                  {piece.placements.filter((q) => browse.hits.has(q)).map((q) => (
+                    <li key={q.tag}>
+                      <span className="tag">{q.tag}</span> {p.instanceOf?.(q.item) || q.name}{stripText(q)} · {dimsU(...placedSize(q), r)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {(() => {
                 const q = p.onGrain ? piece.placements.find((x) => x.tag === picked) : undefined;
                 return q ? (

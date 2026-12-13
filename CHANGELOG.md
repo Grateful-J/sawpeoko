@@ -10,7 +10,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - It goes together. The bottom, top and shelves are cut to the space's shape and set every angle, every upright has square ends and plain dados, and the doors hang on ordinary hinges. Each filler has an assembly sheet: the cabinet from above with a letter on every piece, and the build order, one straight move a step. The parts checklist has a section for each.
 - **It follows the room.** Move a wall, a cabinet or a run beside it and the check says it no longer fits, with one button that makes it again. Select it to change its shelves, hinge side, filler strips or front.
 - Room layout now asks the Cabinet generator for three more things, so the Plugins pane asks you to enable it again, once.
+
 ### Changed (Cut list and CNC setup, 2026-12-13)
+
+- Choose **Cuts** beside a cabinet or part to see its pieces highlighted on their cutting diagrams. **Back to parts** returns to the same row with your search intact.
 
 - Browse a large kitchen by cabinet position, search for parts and view one diagram or all of them. CNC setup takes you straight to missing outline bit settings. Searches leave totals, cut sizes and exported files unchanged.
 

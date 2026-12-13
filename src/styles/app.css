@@ -803,6 +803,11 @@ dialog.name-dialog::backdrop{background:#0003}
 .cut-find input,.cut-find select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:5px;flex:1 1 0;min-width:0;padding:5px 7px;font:12px var(--body)}
 .cut-find input+.btn,.cut-find select~.btn{flex:none}
 .cutlist table.fit tbody tr.group td{padding:0;border:0}
+.cut-heading{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.cut-heading .cut-group{min-width:0;flex:1;border-bottom:0}
+.locate-cuts{flex:none;padding:4px 6px;font:600 11px var(--body);color:var(--accent);border-radius:4px}
+.locate-cuts:hover,.locate-cuts:focus-visible{background:var(--hover);text-decoration:underline}
+td.part .locate-cuts{float:right;padding:1px 4px;margin-left:4px}
 .cut-group{display:flex;align-items:center;gap:5px;width:100%;padding:8px 5px;text-align:left;font:12px var(--body);color:var(--fg);border-bottom:1px solid var(--line)}
 .cut-group b{overflow-wrap:anywhere}
 .cut-group:before{content:"";width:6px;height:6px;flex:none;transform:rotate(-45deg);border:solid var(--muted);border-width:0 1.5px 1.5px 0;margin:0 6px 0 2px}
@@ -810,7 +815,11 @@ dialog.name-dialog::backdrop{background:#0003}
 .cut-group[aria-expanded=true]:before{transform:rotate(45deg)}
 .cut-group:disabled{opacity:1;cursor:default}
 .cut-group small{margin-left:auto;white-space:nowrap}
-.diagrams{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+.cut-focus{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px}
+.cut-focus strong{flex:auto;overflow-wrap:anywhere}
+.cut-focus .btn{padding:3px 6px}
+.cut-focus .note{flex-basis:100%}
+.diagrams{scroll-margin-top:48px;margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
 .routes{flex-wrap:wrap}
 .diagrams small{color:var(--muted);font-size:11px}
 .diagrams .cut-find:has(select) .btn{flex:none;min-width:28px}

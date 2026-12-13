@@ -53,7 +53,7 @@ export interface CutListPaneProps {
   nestOpen?: boolean;
   onNest?: () => void;
   /** The Nesting section itself, drawn under the cut list while open. */
-  nesting?: ReactNode;
+  nesting?: ReactNode | ((focus: CutFocus | null) => ReactNode);
   /** The Shopping list section is open. */
   shopOpen?: boolean;
   onShop?: () => void;
@@ -86,8 +86,18 @@ export interface CutListPaneProps {
   pieceSelected?: (item: Item) => boolean;
 }
 
+/** One trip from Parts to Nesting. Names, row positions and tags cannot
+ * identify a specific copy of a part across different layouts. */
+export interface CutFocus {
+  label: string;
+  includes: (item: Item) => boolean;
+  clear: () => void;
+  back: () => void;
+}
+
+const pieceKey = (item: Item) => "node" in item ? "n" + item.node : "o" + item.object;
 const counted = (x: CutRow) => (x.included === false || x.uncounted ? 0 : x.qty);
-type Entry = { kind: "head"; owner: string | null; gk: string; pieces: number; open: boolean } | { kind: "row"; row: CutRow; gk: string };
+type Entry = { kind: "head"; owner: string | null; gk: string; pieces: number; open: boolean; rows: CutRow[] } | { kind: "row"; row: CutRow; gk: string; owner: string | null };
 
 /**
  * The rows by assembly: each piece goes under the assembly it is in, in the order assemblies
@@ -339,6 +349,10 @@ export function CutListPane(p: CutListPaneProps) {
   // exports, Print and selecting rows in the model always cover every row. (Every row is
   // drawn as part of the page, and a model of 100,000 loose solids is 100,000 rows.)
   const [shown, setShown] = useState(CUT_ROWS_SHOWN);
+  const [trip, setTrip] = useState<{ list: CutList; focus: CutFocus } | null>(null);
+  useEffect(() => {
+    if (trip && (trip.list !== list || !p.nestOpen)) setTrip(null);
+  }, [list, trip, p.nestOpen]);
   const [query, setQuery] = useState("");
   const [fold, setFold] = useState<{ open?: boolean; changed: Set<string> }>({ changed: new Set() });
   useEffect(() => {
@@ -396,13 +410,13 @@ export function CutListPane(p: CutListPaneProps) {
       if (!rows.length) continue;
       matches += rows.length;
       const open = !groups || !!words || expanded !== fold.changed.has(gk);
-      if (groups && rowCount < shown) visible.push({ kind: "head", owner: g.owner, gk, pieces: rows.reduce((n, x) => n + counted(x), 0), open });
+      if (groups && rowCount < shown) visible.push({ kind: "head", owner: g.owner, gk, rows, pieces: rows.reduce((n, x) => n + counted(x), 0), open });
       if (!open) {
         rowCount++; // Bound even a list of thousands of closed headings.
         continue;
       }
       for (const row of rows) {
-        if (rowCount++ < shown) visible.push({ kind: "row", row, gk });
+        if (rowCount++ < shown) visible.push({ kind: "row", row, gk, owner: g.owner });
         drawn.push(row);
         if (groups) drawnKeys.set(row, gk + "|" + rowKey(row));
       }
@@ -499,8 +513,30 @@ export function CutListPane(p: CutListPaneProps) {
   }, [measure, list === null, empty]);
   const tableStyle = { "--cut-q": widths[0], "--cut-t": widths[1], "--cut-w": widths[2], "--cut-l": widths[3] } as CSSProperties;
 
+  // Only resolve copies on request. The grouping has already separated the
+  // cabinets. Exclude the same occurrences that the nester leaves out.
+  const locate = (source: HTMLButtonElement, label: string, rows: CutRow[]) => {
+    if (!list) return;
+    const keys = new Set<string>();
+    for (const row of rows) {
+      if (!counted(row)) continue;
+      for (const o of row.occurrences) {
+        if (!list.visible_only || o.visible) keys.add(pieceKey(o.item));
+      }
+    }
+    const clear = () => setTrip(null);
+    const back = () => {
+      clear();
+      if (!source.isConnected) return go("parts");
+      source.focus({ preventScroll: true });
+      source.scrollIntoView?.({ block: "center" });
+    };
+    setTrip({ list, focus: { label, includes: (item) => keys.has(pieceKey(item)), clear, back } });
+    if (!p.nesting) toggleNest();
+  };
+
   /** One part's row (and its reason line), keyed within its group. */
-  const renderRow = (row: CutRow, gk: string) => {
+  const renderRow = (row: CutRow, gk: string, owner: string | null) => {
     const k = rowKey(row);
     // Lane 20: the reason a part counts nowhere is written in full on a line of
     // its own under the row, the table's whole width (not only in a tooltip);
@@ -510,6 +546,7 @@ export function CutListPane(p: CutListPaneProps) {
     if (row.sheet) notes.unshift("sheet");
     const instances = groups && p.instanceOf ? row.occurrences.map((o) => p.instanceOf!(o.item)) : [];
     const instance = instances.length === 1 ? instances[0] : null;
+    const label = (owner ? cabinetLabel(owner) + " · " : "") + (instance || row.name);
     if (instances.length > 1) {
       const names = [...new Set(instances.filter((name) => name && name !== row.name))];
       if (names.length) notes.unshift(names.slice(0, 3).join(", ") + (names.length > 3 ? " + " + (names.length - 3) : ""));
@@ -547,6 +584,12 @@ export function CutListPane(p: CutListPaneProps) {
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => p.onInclude?.([row], e.currentTarget.checked)}
               />
+            ) : null}
+            {p.onNest && counted(row) > 0 && row.occurrences.length ? (
+              <button type="button" className="locate-cuts" aria-label={"Find cuts for " + label} title="Find this part in Nesting"
+                onClick={(e) => { e.stopPropagation(); locate(e.currentTarget, label, [row]); }}>
+                Cuts
+              </button>
             ) : null}
             <span className="name">
               <Wrapped text={instance || row.name} />
@@ -783,13 +826,22 @@ export function CutListPane(p: CutListPaneProps) {
                     e.kind === "head" ? (
                       <tr key={`group:${e.gk}`} role="row" className="group" data-group={e.owner ?? ""}>
                         <td role="cell" colSpan={6}>
-                          <button type="button" className="cut-group" aria-expanded={e.open} disabled={!!words} title={e.owner ?? undefined} onClick={() => toggleGroup(e.gk)}>
-                            <b>{e.owner ? cabinetLabel(e.owner) : "Not in an assembly"}</b> <small>· {e.pieces} {e.pieces === 1 ? "piece" : "pieces"}</small>
-                          </button>
+                          <div className="cut-heading">
+                            <button type="button" className="cut-group" aria-expanded={e.open} disabled={!!words} title={e.owner ?? undefined} onClick={() => toggleGroup(e.gk)}>
+                              <b>{e.owner ? cabinetLabel(e.owner) : "Not in an assembly"}</b> <small>· {e.pieces} {e.pieces === 1 ? "piece" : "pieces"}</small>
+                            </button>
+                            {p.onNest && e.pieces > 0 ? (
+                              <button type="button" className="locate-cuts" aria-label={"Find cuts for " + (e.owner ?? "ungrouped parts")}
+                                title={words ? "Find these matching parts in Nesting" : "Find this assembly in Nesting"}
+                                onClick={(event) => locate(event.currentTarget, (e.owner ? cabinetLabel(e.owner) : "Ungrouped parts") + (words ? " · matching rows" : ""), e.rows)}>
+                                Cuts
+                              </button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     ) : (
-                      renderRow(e.row, e.gk)
+                      renderRow(e.row, e.gk, e.owner)
                     ),
                   )}
                 </tbody>
@@ -833,7 +885,7 @@ export function CutListPane(p: CutListPaneProps) {
       </div>
       {p.nesting ? (
         <div data-jump="nesting" ref={place("nesting")}>
-          {p.nesting}
+          {typeof p.nesting === "function" ? p.nesting(trip && trip.list === list ? trip.focus : null) : p.nesting}
         </div>
       ) : null}
       {p.shopping ? (
