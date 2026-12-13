@@ -8,10 +8,10 @@ describe("known pulls", () => {
     expect(k.name).toBe("Goldenwarm edge pull 128 mm, champagne bronze (LS7030)");
     expect(k.maker).toBe("Goldenwarm");
     expect(Math.round(k.spacing * 1e6)).toBe(128000); // 5'' (128 mm) hole centers
-    expect(Math.round((k.hole ?? 0) * 1e6)).toBe(4500); // ISO 273 medium clearance for M4
+    expect(k.hole).toBeUndefined(); // The rear pilot size comes from the user.
     expect(k.mount).toBe("edge");
     expect(k.note.length).toBeLessThan(220);
-    expect(k.note).toContain("M4");
+    expect(k.note).toContain("blind pilots");
   });
   it("has unique ids and names, and sane numbers", () => {
     expect(new Set(KNOWN_PULLS.map((k) => k.id)).size).toBe(KNOWN_PULLS.length);

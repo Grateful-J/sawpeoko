@@ -12,11 +12,13 @@
 //
 // Hardware is Blum: CLIP top cup hinges on System 32 mounting plates, and TANDEM 563H or
 // MOVENTO 763H undermount runners, sized and drilled from Blum's own tables (RUNNERS). Pulls
-// are two through holes, placed as asked, or a finger notch in a drawer front. Every hole is
+// use rear pilots, through holes or a finger notch in a drawer front. Every hole is
 // listed in `rows`, with whether the router drills it or a jig must (an edge bore).
 //
 // The parts are built in place (left side, right side, ...), so a part that is the mirror of
 // another is its own part with its own holes, and the DXF draws it from the face it is cut on.
+import { fitPull } from "./goldenwarm.js";
+import { heightKind } from "./project.js";
 import { matchFronts } from "./match.js";
 import { partMesh } from "./mesh.js";
 import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
@@ -56,8 +58,8 @@ const MM = 0.001;
  * (butt joints), 8 mm dowels, or Confirmat screws. @typedef {"none" | "dowels" | "confirmat"} Fastener */
 /** Shelf-pin rows: a band around each shelf, or the full height on Blum Process 32's grid.
  * @typedef {"shelves" | "full"} LineBoring */
-/** @typedef {"center" | "top" | "notch" | "none"} DrawerPull */
-/** @typedef {"vertical" | "horizontal" | "none"} DoorPull */
+/** @typedef {"center" | "top" | "notch" | "goldenwarm" | "none"} DrawerPull */
+/** @typedef {"vertical" | "horizontal" | "goldenwarm" | "none"} DoorPull */
 /** @typedef {"top" | "bottom"} DoorPullFrom */
 /** Blum CLIP top hinges with BLUMOTION, self-closing or free swing with TIP-ON.
  * @typedef {"soft" | "self" | "push"} HingeClose */
@@ -81,6 +83,7 @@ const MM = 0.001;
  *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose,
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
+ *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
  *   pullHole: number, drawerTwoAt: number,
  *   doors: DoorCount, hingeSide: HingeSide, nailers: Nailers, nailerHeight: number,
  *   trashBins: TrashBins, trashUnit: TrashUnit, bin: Bin, binWidth: number, binLength: number, binHeight: number, trayHeight: number,
@@ -105,6 +108,7 @@ const MM = 0.001;
  *   copies: { at: V3, name?: string }[],
  *   mesh: import("./mesh.js").Mesh,
  *   grain: Grain,
+ *   bought?: boolean,
  *   bom?: BomItem[],
  *   finished?: V3,
  *   offset?: V3,
@@ -886,16 +890,18 @@ export function normalize(saved, metric) {
     hingeInset: num("hingeInset"),
     cupDistance: num("cupDistance"),
     hingeClose: pick("hingeClose", /** @type {const} */ (["soft", "self", "push"])),
-    drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "none"])),
+    drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "goldenwarm", "none"])),
     drawerPullFromTop: num("drawerPullFromTop"),
     pullSpacing: num("pullSpacing"),
     notchWidth: num("notchWidth"),
     notchDepth: num("notchDepth"),
-    doorPull: pick("doorPull", /** @type {const} */ (["vertical", "horizontal", "none"])),
+    doorPull: pick("doorPull", /** @type {const} */ (["vertical", "horizontal", "goldenwarm", "none"])),
     doorPullFrom: pick("doorPullFrom", /** @type {const} */ (["top", "bottom"])),
     doorPullEnd: num("doorPullEnd"),
     doorPullEdge: num("doorPullEdge"),
     doorPullSpacing: num("doorPullSpacing"),
+    ...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ?
+      {edgeSetback:num("edgeSetback") ?? 0, edgeDiameter:num("edgeDiameter") ?? 0, edgeDepth:num("edgeDepth") ?? 0} : {}),
     pullHole: num("pullHole"),
     drawerTwoAt: num("drawerTwoAt"),
     doors: pick("doors", /** @type {const} */ (["auto", "one", "two"])),
@@ -1113,7 +1119,7 @@ export function issue(s, metric) {
 /**
  * @param {Sizes} s
  * @param {boolean} metric
- * @returns {{ error: string | null, parts: Part[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
+ * @returns {{ error: string | null, parts: Part[], grips?: import("./goldenwarm.js").Placement[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
  */
 export function plan(s, metric) {
   try {
@@ -1841,7 +1847,7 @@ export function frontZones(s, metric) {
 /**
  * @param {Sizes} s
  * @param {boolean} metric
- * @returns {{ parts: Part[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
+ * @returns {{ parts: Part[], grips?: import("./goldenwarm.js").Placement[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
  */
 function build(s, metric) {
   const wrong = validate(s, metric);
@@ -2336,6 +2342,8 @@ function build(s, metric) {
   /** @type {number[]} */
   const hingeAt = [];
 
+  /** @type {import("./goldenwarm.js").Placement[]} */
+  const grips = [];
   const doorBands = bands.filter((x) => x.kind === "door");
   for (const doorBand of doorBands) {
     const doorNo = doorBands.indexOf(doorBand) + 1;
@@ -2475,7 +2483,7 @@ function build(s, metric) {
           const side = leaf.hinge === "left" ? "right" : "left";
           note(who, `TIP-ON 956.1201 on the ${side} side at the press point, clear of shelves. Set screws 20 and 37 mm from the finished front edge.`, "606N", "Use adapter", "By hand");
           note(who, "Transfer the screw-on catch position from the opener. Set 2 mm behind the door and test release before fixing.", "956.1004", "Use catch", "By hand");
-        } else if (s.doorPull !== "none") {
+        } else if (s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
           const ox = (/** @type {number} */ d) => (leaf.hinge === "left" ? fw - d : d);
           const end = pullFrom === "top" ? fh - s.doorPullEnd : s.doorPullEnd;
           const toward = pullFrom === "top" ? -1 : 1;
@@ -2499,7 +2507,12 @@ function build(s, metric) {
           note(who, `Pull, 2 holes ${both(s.doorPullSpacing)} apart, ${s.doorPull}, the nearer ${both(s.doorPullEnd)} from the ${pullFrom} and ${both(s.doorPullEdge)} from the opening edge`, fmtMm(s.pullHole), "through", "CNC");
         }
       }
-      add(name, doorsName, size, [], holes, { at: [leaf.x0, fb.y, fb.z0], name: who }, [...hingeBom(count), ...pullBom(!push && s.doorPull !== "none", s.doorPullSpacing, td)], edgesIn(bandFronts, FRONT_EDGES));
+      const kind = s.doorPull === "goldenwarm" ? heightKind(s) : null;
+      const edge = doorBands.length > 1 ? pullFrom : kind === "tall" ? (leaf.hinge === "left" ? "right" : "left") : kind === "wall" ? "bottom" : "top";
+      const doorHardware = !push && s.doorPull === "goldenwarm"
+        ? fitPull(s, size, edge, leaf.hinge === "left" ? "left" : "right", [leaf.x0, fb.y, fb.z0], holes, grips, rows, who)
+        : pullBom(!push && s.doorPull !== "none", s.doorPullSpacing, td);
+      add(name, doorsName, size, [], holes, { at: [leaf.x0, fb.y, fb.z0], name: who }, [...hingeBom(count), ...doorHardware], edgesIn(bandFronts, FRONT_EDGES));
     }
 
     // A blind corner base: the fixed panel in door plywood beside the door (the door's z-range,
@@ -2580,7 +2593,7 @@ function build(s, metric) {
       if (!(D > 0 && D < fh / 2)) throw new Error("The pull-out's finger notch must be more than 0 and under half the front's height deep.");
       fPrisms.push({ min: [fw / 2 - W / 2, 0, fh - D], max: [fw / 2 + W / 2, tf, fh], why: "finger notch in the top edge", fix: "choose Drawer pull > Centred, Near the top or None" });
       note("Drawer front", `Finger notch ${both(W)} wide, ${both(D)} deep, centred in the top edge`, "-", "through", "CNC (profile)");
-    } else if (s.hardware && s.drawerPull !== "none") {
+    } else if (s.hardware && s.drawerPull !== "none" && s.drawerPull !== "goldenwarm") {
       const z = s.drawerPull === "center" ? fh / 2 : fh - s.drawerPullFromTop;
       const c = pullCentres(fw, s.pullSpacing);
       if (!c) throw new Error(`The pull-out's front is too narrow for pull holes ${both(s.pullSpacing)} apart.`);
@@ -2589,7 +2602,10 @@ function build(s, metric) {
     }
     /** @type {BomItem[]} */
     const kitBom = [{ item: kit.item, sku: kit.sku, qty: 1, unit: "each" }];
-    add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: "Drawer 1 front" }, [...kitBom, ...pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw))], edgesIn(bandFronts, FRONT_EDGES));
+    const pulls = s.drawerPull === "goldenwarm"
+      ? fitPull(s, fSize, "top", undefined, [fb.x0, fb.y, fb.z0], fHoles, grips, rows, "Drawer front")
+      : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw));
+    add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: "Drawer 1 front" }, [...kitBom, ...pulls], edgesIn(bandFronts, FRONT_EDGES));
   } else if (drawerBands.length) {
     const R = runnerLine(s);
     const ds = s.drawerThickness;
@@ -2675,7 +2691,7 @@ function build(s, metric) {
         const sx = fb.x0 + fw / 2 - (x0 + ds);
         subNotch.push({ min: [sx - W / 2, 0, subTop], max: [sx + W / 2, ds, boxH], why: "finger notch behind the front", fix: "choose Drawer pull > Centred, Near the top or None" });
         if (i === 0) note("Drawer front", `Finger notch ${both(W)} wide, ${both(D)} deep, centred in the top edge; the sub-front behind is cut ${both(FINGER_ROOM)} lower`, "-", "through", "CNC (profile)");
-      } else if (s.hardware && s.drawerPull !== "none") {
+      } else if (s.hardware && s.drawerPull !== "none" && s.drawerPull !== "goldenwarm") {
         const z = s.drawerPull === "center" ? fh / 2 : fh - s.drawerPullFromTop;
         const c = pullCentres(fw, s.pullSpacing);
         if (!c) throw new Error(`Drawer ${n}'s front is too narrow for pull holes ${both(s.pullSpacing)} apart.`);
@@ -2694,7 +2710,10 @@ function build(s, metric) {
         }
         note("Drawer front", `${c.n === 2 ? "Two pulls, 2 holes" : "Pull, 2 holes"} ${both(s.pullSpacing)} apart${c.n === 2 ? " each" : ""}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
       }
-      add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: `Drawer ${n} front` }, [...drawerBom, ...binBom, ...pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw))], edgesIn(bandFronts, FRONT_EDGES));
+      const pulls = s.drawerPull === "goldenwarm"
+        ? fitPull(s, fSize, "top", undefined, [fb.x0, fb.y, fb.z0], fHoles, grips, rows, `Drawer ${n} front`)
+        : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw));
+      add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: `Drawer ${n} front` }, [...drawerBom, ...binBom, ...pulls], edgesIn(bandFronts, FRONT_EDGES));
 
       // Box: sides run the full length; the sub-front and back sit between them. The bottom
       // slides in under the back, in grooves in the sides and the sub-front.
@@ -3178,7 +3197,8 @@ function build(s, metric) {
     note(g.names.join(", "), `${what}: ${g.fix}`, "-", "-", "Check");
   }
 
-  return { parts, rows, runner, holes: drilled, room };
+  if (grips.length) note("Goldenwarm", "Dry-fit the rear flange and check the reveal and closing clearance.", "-", "-", "Check");
+  return { parts, rows, runner, holes: drilled, room, ...(grips.length ? { grips } : {}) };
 }
 
 /**

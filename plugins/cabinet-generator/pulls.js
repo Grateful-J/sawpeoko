@@ -30,6 +30,11 @@ export function pullPatch(s, pulls) {
   const out = {};
   const doors = hasDoors(s) && s.hingeClose !== "push";
   const drawers = hasDrawerPulls(s);
+  if (pulls.goldenwarm) {
+    if (!doors && !hasFaces(s)) return out;
+    return { ...pulls.goldenwarm, ...(doors ? { doorPull: "goldenwarm" } : {}),
+      ...(hasFaces(s) ? { drawerPull: "goldenwarm", drawerTwoAt: pulls.drawer.twoAt } : {}) };
+  }
   if (!doors && !drawers) return out;
   out.pullHole = pulls.hole;
   if (doors) {
@@ -60,6 +65,6 @@ export function pullsDiffer(s, pulls) {
   const what = [];
   if (DOOR_KEYS.some((k) => k in want && !same(want[k], at(s, k)))) what.push("door pulls");
   if (DRAWER_KEYS.some((k) => k in want && !same(want[k], at(s, k)))) what.push("drawer pulls");
-  if (!same(want.pullHole, at(s, "pullHole"))) what.push("the pull hole");
+  if (["pullHole", "edgeSetback", "edgeDiameter", "edgeDepth"].some(k => k in want && (k === "pullHole" ? !same(want[k], at(s, k)) : want[k] !== at(s,k)))) what.push("the pull hole");
   return what.length ? `${what.join(" and ")} not the project's` : null;
 }

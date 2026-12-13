@@ -23,14 +23,9 @@ thickness nobody typed stays empty and nothing is cut from it.
 - **Facing**: laminate on the plywood edges instead of edge banding: its measured thickness
   (0.1 mm to 6.35 mm, the plugin's limits for a measured band) and a name (default "Laminate").
   `null` when each cabinet says how its edges are done. A facing not yet measured is `null` here.
-- **Pulls** (`pulls`, `null`: not used; Project setup › Cabinets). One hole size for every pull
-  (at most 1/2 in), one rule each for base, wall and tall doors (type, hole spacing, the nearer
-  hole's distance from the door's end, from its edge) and for drawers (type, spacing, the holes'
-  distance from the top, and the front width from which a drawer takes two pulls, 0 for never),
-  and saved pulls (a name and a spacing, so the next rule takes it without retyping). Under "Use a saved pull", after the saved ones, "Known pulls" lists the pulls the app knows (`src/cam/pulls.ts`, sources in [research/pulls-sources.md](research/pulls-sources.md)): the Goldenwarm edge pull, 128 mm centres, champagne bronze (LS7030). Picking it sets that rule's hole spacing (128 mm) and the project's pull hole (4.5 mm, the ISO 273 medium clearance hole for its M4 screws), and shows one line about mounting while the rule keeps that spacing. A known pull is never stored in the project; only the numbers it set are. Starting
-  values only: the cabinet panel's own starting numbers (3 in, 96 mm, 2 1/2 in, 1 1/2 in, 38 mm,
-  3/16 in, 5 mm), and a tall door's nearer hole 30 in (760 mm) up from its bottom, as the tall
-  pantry preset has it (2 1/2 in would sit at the floor). No maker's figure. Read by `readPulls` on both sides; a bad set is ignored whole.
+- **Project pulls** live under Hardware and Cabinets in Project setup. Select **Use Goldenwarm 5″ finger edge pulls** to make them the default. Measure the distance from the finished edge to the rear screw centerline, the pilot diameter and the blind depth in your stock. Apply saves those measurements with the project and on this device for the next project. Enter a unit suffix such as `mm` in an inch document.
+- New cabinets use the selected hardware. For an existing model choose **Use Goldenwarm pulls** on the selected cabinet or **Apply Goldenwarm to … cabinets** in Kitchen. The latter replans the cabinets together and makes one undo step. Check the front and back in **Cuts & holes** before machining. A front with hardware drilling turned off needs it enabled for CNC pilots.
+- **Set the pulls** under Cabinets still supports custom face hardware. Base, upper and tall doors have separate settings. Drawers can take two pulls at a chosen width. Manual face rules retain their own spacing and hole diameter. Selecting Goldenwarm through the known pull list opens the same rear pilot controls. Previously saved face rules keep their drilling until explicitly replaced.
 - **Drawer box and back** thicknesses (`null`: the project has none).
 - **Sizes to 1/32 in** (`shopSizes`, on to start; a setup saved before reads as on). New cabinets
   take the cabinet's Shop sizes (`shopStep`: 1/32 in, 1 mm in a metric document): every part a

@@ -1,7 +1,8 @@
 // @ts-check
+import { readPilot } from "./edgepilot.js";
 // The project Project setup stores for this plugin (docs/PROJECT-DEFAULTS.md): the carcass sheets,
 // the base, the laminate facing. A document can come from anyone, so nothing read is used before it
-// is checked here. Pure; no imports (cabinet.js reads `cleanName`).
+// is checked here. Also read by cabinet.js.
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -67,7 +68,7 @@ function readHeights(raw, base) {
 const PULL_HOLE_MAX = 12 * MM;
 /** @typedef {{ type: "vertical" | "horizontal" | "none", spacing: number, end: number, edge: number }} DoorPull */
 /** @typedef {{ type: "center" | "top" | "none", spacing: number, fromTop: number, twoAt: number }} DrawerPull */
-/** @typedef {{ hole: number, base: DoorPull, wall: DoorPull, tall: DoorPull, drawer: DrawerPull, saved: { name: string, spacing: number }[] }} ProjectPulls */
+/** @typedef {{ goldenwarm?: import("./edgepilot.js").EdgePilot, hole: number, base: DoorPull, wall: DoorPull, tall: DoorPull, drawer: DrawerPull, saved: { name: string, spacing: number }[] }} ProjectPulls */
 
 /** A length from 0 up to under 10 m, or null. @param {unknown} v */
 const dist = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 10 ? v : null);
@@ -109,6 +110,10 @@ export function readPulls(raw) {
       const sp = r ? spacing(r.spacing) : null;
       if (name && sp !== null && !saved.some((k) => k.name === name)) saved.push({ name, spacing: sp });
     }
+  }
+  if ("goldenwarm" in o) {
+    const goldenwarm = readPilot(o.goldenwarm);
+    return goldenwarm ? { hole, base, wall, tall, drawer, saved, goldenwarm } : null;
   }
   return { hole, base, wall, tall, drawer, saved };
 }

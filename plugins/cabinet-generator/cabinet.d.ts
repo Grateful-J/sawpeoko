@@ -22,8 +22,8 @@ export type DadoEnd = "stopped" | "through";
 export type Fastener = "none" | "dowels" | "confirmat";
 /** Shelf-pin rows: a band around each shelf, or the full height on Blum Process 32's grid. */
 export type LineBoring = "shelves" | "full";
-export type DrawerPull = "center" | "top" | "notch" | "none";
-export type DoorPull = "vertical" | "horizontal" | "none";
+export type DrawerPull = "center" | "top" | "notch" | "goldenwarm" | "none";
+export type DoorPull = "vertical" | "horizontal" | "goldenwarm" | "none";
 export type DoorPullFrom = "top" | "bottom";
 export type Top = "full" | "stretchers";
 export type ShelfType = "fixed" | "adjustable" | "slots";
@@ -152,6 +152,7 @@ export interface Sizes extends SpiceSizes, TrimSizes, ApronSizes, BowlSizes, Sec
   doorPullEnd: number;
   doorPullEdge: number;
   doorPullSpacing: number;
+  edgeSetback?: number; edgeDepth?: number; edgeDiameter?: number;
   pullHole: number;
   drawerTwoAt: number;
   doors: DoorCount;
@@ -357,7 +358,7 @@ export interface BinRoom {
   across: number;
   deep: number;
 }
-export function plan(s: Sizes, metric: boolean): { error: string | null; parts: Part[]; rows: string[][]; runner: RunnerLength | null; holes: number; room: BinRoom | null };
+export function plan(s: Sizes, metric: boolean): { error: string | null; parts: Part[]; grips?: import("./goldenwarm.js").Placement[]; rows: string[][]; runner: RunnerLength | null; holes: number; room: BinRoom | null };
 export function binRoom(s: Sizes, metric: boolean): BinRoom | null;
 export interface FrontLeaf { hinge: HingeSide; x0: number; x1: number; z0: number; z1: number; y: number; pair: boolean; blind: boolean; no: number }
 export interface FrontDrawer { x0: number; x1: number; z0: number; z1: number; y: number }

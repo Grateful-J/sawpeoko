@@ -169,7 +169,7 @@ describe("a farmhouse sink drawn in its cabinet", () => {
 
   it("has the names the room plugin leaves out", () => {
     const leaves = /every\.filter\(\(x\) => !\/(.+?)\/\.test\(x\.name/.exec(readFileSync("plugins/room-layout/main.js", "utf8"));
-    for (const n of [SINK.name, BOWL, `${BOWL} drain`]) expect(n).toMatch(new RegExp(leaves![1]));
+    for (const n of [SINK.name, BOWL, `${BOWL} drain`, "Goldenwarm edge pull"]) expect(n).toMatch(new RegExp(leaves![1]));
     for (const n of ["Left sink rail", "Left side", "Sink base"]) expect(n).not.toMatch(new RegExp(leaves![1]));
   });
 });

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Project edge pulls, 2026-12-12)
+
+- Set Goldenwarm champagne bronze edge pulls in Project setup. Measure the rear pilots once, then apply the hardware to one existing cabinet or the whole kitchen in one undo step. Pulls appear in 3D and on the hardware list. The back face gets the CNC drills.
+
 ### Added (Editing existing kitchens, 2026-12-12)
 
 - Click an appliance in a saved room to edit or move it. Add a hood from the range, make or edit a cabinet above the refrigerator, and open the sink choices from a selected sink base.

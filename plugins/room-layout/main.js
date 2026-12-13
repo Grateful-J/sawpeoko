@@ -348,9 +348,9 @@ async function scan() {
       continue;
     }
     // Where it really stands: its parts say, since the generator builds a cabinet beside a neighbour already turned.
-    // A sink is drawn in its cabinet and is no part of it (the cabinet generator's SINK and BOWL).
+    // Bought hardware and sinks must never extend the cabinet footprint.
     const every = parts.get(n.id) ?? [];
-    const mine = every.filter((x) => !/^(Farmhouse|Undermount) sink( drain)?$/.test(x.name ?? ""));
+    const mine = every.filter((x) => !/^(Goldenwarm edge pull|(Farmhouse|Undermount) sink( drain)?)$/.test(x.name ?? ""));
     // A stacked cabinet has a side a box ("Box 2 left side"): all of them are its side.
     const named = (/** @type {string} */ nm) => mine.filter((x) => x.name === nm || (x.name ?? "").replace(/^Box \d+ (.)/, (_m, /** @type {string} */ c) => c.toUpperCase()) === nm);
     const hull = (/** @type {import("sawhorse").Solid[]} */ list) => (list.length ? { min: /** @type {V3} */ ([0, 1, 2].map((k) => Math.min(...list.map((x) => x.min[k])))), max: /** @type {V3} */ ([0, 1, 2].map((k) => Math.max(...list.map((x) => x.max[k])))) } : undefined);
