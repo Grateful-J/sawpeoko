@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { roomItems } from "../../plugins/room-layout/items.js";
 import { addAppliance, changeAppliance } from "../../plugins/room-layout/appliances.js";
-import { cornerAt, cornerBox, cornerProblem, defaults, emptyRoom, IDENTITY, readRoom, upperSpans, uppersOver, type Corner, type V2 } from "../../plugins/room-layout/room.js";
+import { cornerAt, cornerBox, cornerGaps, hitsCorner, cornerProblem, defaults, emptyRoom, IDENTITY, readRoom, upperSpans, uppersOver, type Corner, type V2 } from "../../plugins/room-layout/room.js";
 import { windowOnWall } from "../../plugins/room-layout/window.js";
 import { removeWall, goesLine } from "../../plugins/room-layout/walledit.js";
 
@@ -73,4 +73,54 @@ it("keeps the corner through save and wall renumbering, removes it with either w
     expect(invalid.corners).toBeUndefined();
     expect(JSON.stringify(roomItems(invalid))).toBe(original);
   }
+});
+
+it("checks both arms of one cabinet and leaves the inside elbow free", () => {
+  const room = kitchen();
+  const l: Corner = { ...c, reach: 2.25, wrap: { reach: 1.2, levels: ["susan", "glasses", "tray"] } };
+  room.corners = [l];
+  expect(cornerProblem(room, l, [])).toBe("");
+  expect(upperSpans(room, 0, 1.5, 2)).toEqual([[0.75, 3]]);
+  expect(upperSpans(room, 1, 1.5, 2)).toEqual([[0, 1.2]]);
+  const touches = (x: number, y: number) => hitsCorner(room, [[x,y],[x+.1,y],[x+.1,y+.1],[x,y+.1]], 1.6, 1.8);
+  expect(touches(.8,.1)).toBe(true);
+  expect(touches(2.8,1)).toBe(true);
+  expect(touches(2.4,.4)).toBe(false);
+  const items = roomItems(room).filter(i => i.name.startsWith("L-shaped upper"));
+  const names = items.map(i => i.name).join(" ");
+  for (const name of ["Lazy Susan", "Glass rail", "Pull-out tray", "Door"]) expect(names).toContain(name);
+  for (const {positions} of items) for (const [x,y,z] of positions) {
+    expect(x >= .75 && x <= 3 && y >= 0 && y <= 1.2 && (x >= 2.7 || y <= .3)).toBe(true);
+    expect(z >= l.bottom && z <= l.bottom+l.height).toBe(true);
+  }
+  // Shoelace area against two rectangles minus their intersection.
+  const pts = cornerBox(room.walls,l)!.poly;
+  expect(Math.abs(pts.reduce((a,[x,y],i) => a+x*pts[(i+1)%6][1]-y*pts[(i+1)%6][0],0))/2).toBeCloseTo((2.25+1.2)*.3-.3**2,10);
+  expect(readRoom(JSON.parse(JSON.stringify(room)))!.corners).toEqual([l]);
+  for (const wrap of [null, {}, { reach: 1.2, levels: ["tray"] }, { reach: 1.2, levels: ["tray","shelf","bogus"] },
+    { ...l.wrap, reach: "1" }, { ...l.wrap, reach: 2.5 }, { ...l.wrap, reach: .3 }]) {
+    expect(readRoom({ ...room, corners: [{...l, wrap}] })!.corners).toBeUndefined();
+  }
+});
+
+it("reports gaps from the end of the hood wall and start of the window wall", () => {
+  const room = kitchen();
+  const inch = .0254;
+  room.walls.pts = [[0,0],[128*inch,0],[128*inch,139*inch]];
+  room.walls.closed = false;
+  const l: Corner = { ...c, bottom: 55*inch, height: 38*inch, depth: 12.75*inch, reach: 22.25*inch,
+    wrap: { reach: 46.75*inch, levels: ["susan","shelf","shelf"] } };
+  room.corners = [l];
+  room.openings = [{ id: 1, kind: "window", wall: 1, from: 49*inch, to: 95*inch, sill: 42*inch, head: 88*inch }];
+  room.runs = [{ id: "A", wall: 0, from: 73.5*inch, to: 103.5*inch, kind: "base", ...defaults(false).base }];
+  const range = addAppliance(room, [], "range", "A", { at: 0 });
+  if ("error" in range) throw Error(range.error);
+  const hood = changeAppliance(range.room, [], range.appliance.id, { hood: { gap: 30*inch, width: 30*inch, depth: 20*inch, height: 24*inch } });
+  if ("error" in hood) throw Error(hood.error);
+  const gaps = cornerGaps(hood.room,l);
+  expect(gaps.map(g => g.name)).toEqual(["hood","window"]);
+  for (const g of gaps) expect(g.gap/inch).toBeCloseTo(2.25,9);
+  delete hood.room.corners;
+  expect(cornerProblem(hood.room,{...l, reach: 25*inch},[])).toMatch(/hood/);
+  expect(cornerProblem(hood.room,{...l, wrap: {...l.wrap!, reach: 50*inch}},[])).toMatch(/window/);
 });

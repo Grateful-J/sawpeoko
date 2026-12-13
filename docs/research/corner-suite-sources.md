@@ -175,3 +175,9 @@ Confidence:
 ## Diagonal wall cabinet preview
 
 An editable starting reach of 24 in (600 mm) along each wall and two shelves illustrate the size. Depth, height and bottom start at the project’s upper run settings. These are layout starting values. The thin display panels show the shape only. The face spans the hypotenuse of a right triangle with each leg equal to reach minus side depth. At 24 in reach and 12 in depth this is about 16.97 in. Door overlay, hardware, joinery and installation still need a construction drawing. No parts from this preview enter a cut file.
+
+## L-shaped wall cabinet preview
+
+Both lengths start at the existing diagonal reach and may be edited separately. Depth includes the front. In plan, two rectangles share a square of side equal to that depth. Each front spans its wall length less the depth. Gaps use the hood and opening edges in the room at the cabinet's height, without trim allowances.
+
+The skins, splits, shelf spacing, three-quarter tray, paired pull-outs and hanging rails are illustrations. All proportions in wrap.js are display starting values. The tray is shown at rest. No moving clearance, mounting pattern, hinge selection, sheet thickness or safe load is inferred from this model. It produces no cut parts.

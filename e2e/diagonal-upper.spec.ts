@@ -34,3 +34,37 @@ test("place a diagonal upper and edit it from the return wall", async ({ page })
   await expect.poll(base).toBe(0);
   expect(await cutRows(page)).toEqual(before);
 });
+
+test("wrap a corner, mix storage levels and edit from either end without adding cuts", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page, true);
+  await drawRoom(page, 72, 60);
+  await page.keyboard.press("Escape");
+  const field = (id: string) => fld(page, roomPanel, id);
+  const press = (id: string) => roomAction(page, "diagonal" + id).click();
+  const before = await cutRows(page);
+  await field("editWall").selectOption("0");
+  await press("Left");
+  await field("diagonalShape").selectOption("wrap");
+  await field("diagonalReturn").fill("46.75");
+  await field("diagonalReturn").press("Enter");
+  await field("diagonalOpen").click();
+  for (const [i, style] of ["susan", "glasses", "tray"].entries()) {
+    await field("diagonalLevel"+i).selectOption(style);
+  }
+  await press("Apply");
+  await expect.poll(async () => boxed(await solidsNow(page), [48,0,54,72,46.75,null]).length).toBe(1);
+  await field("editWall").selectOption("1");
+  await press("Right");
+  await expect(field("diagonalReach")).toHaveValue(/46(\.75| 3\/4)/);
+  await expect(field("diagonalReturn")).toHaveValue(/^24\b/);
+  await expect(field("diagonalLevel1")).toHaveValue("glasses");
+  await field("diagonalLevel1").selectOption("shelf");
+  await press("Cancel");
+  await press("Right");
+  await expect(field("diagonalLevel1")).toHaveValue("glasses");
+  await field("diagonalOpen").click();
+  await press("Apply");
+  await expect(roomAction(page,"diagonalApply")).toHaveCount(0);
+  expect(await cutRows(page)).toEqual(before);
+});

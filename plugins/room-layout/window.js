@@ -31,7 +31,7 @@ export function windowOnWall(room, m, edit) {
   if (sill + height > room.walls.height + 1e-9) return { error: "Lower the sill or reduce the height to fit the wall." };
   const left = right ? ax.len - offset - width : offset;
   const { from, to } = ax.ends(left, left + width);
-  if (upperSpans(room, wall, sill, sill + height).some(([a, b]) => a < to - TOL && b > from + TOL)) return { error: "Move the window clear of the hood or diagonal upper." };
+  if (upperSpans(room, wall, sill, sill + height).some(([a, b]) => a < to - TOL && b > from + TOL)) return { error: "Move the window clear of the hood, diagonal or L-shaped upper." };
   const hit = room.openings.find((o) => o !== edit && o.wall === wall && o.from < to - 1e-9 && o.to > from + 1e-9);
   if (hit) return { error: `Move the window clear of ${hit.kind} ${hit.id}.` };
   const id = edit?.id ?? room.openings.reduce((n, o) => Math.max(n, o.id), 0) + 1;

@@ -16,6 +16,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The project's pulls no longer refuse a farmhouse sink base: its short doors keep their pull below the front stretcher.
 
+### Added (Corner uppers, 2026-12-13)
+
+- Choose **Spice rack above** for a selected base cabinet to match its width and position, with a pull-out and closed storage above.
+- Plan one L-shaped upper with different lengths along the two walls. See the gaps to a window or hood and choose shelves, a Lazy Susan, pull-out trays or hanging glass rails at each level. The preview stays out of cutting.
+
 ### Added (Built-in microwave, 2026-12-13)
 
 - **Build a tall cabinet around a microwave.** Pick the starting cabinet **Tall · built-in microwave**, or set a section's **Inside** to **Built-in microwave**. Choose Frigidaire Gallery GMBS3068B (27 or 30 in trim), Whirlpool WMBT7030, Summit SMBI24, or type another's sizes.
