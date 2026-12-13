@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Corner uppers, 2026-12-13)
+
+- Plan one L-shaped upper with different lengths along the two walls. See the gaps to a window or hood and choose shelves, a Lazy Susan, pull-out trays or hanging glass rails at each level. The preview stays out of cutting.
+
 ### Added (Void fillers, 2026-12-12)
 
 - **Make a cabinet that fills an odd corner.** Pick **Void** and click the empty space between two cabinets or runs: behind an angled wall, round a corner, in a bay. It lights up as the shape a cabinet is cut to. Pick where its front goes, then **Make it**. The countertop runs over it, from one neighbour's to the next.

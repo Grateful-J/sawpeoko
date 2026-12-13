@@ -15,7 +15,7 @@ export function hoodProblem(room, a, cabs) {
   if (room.runs.some((r) => r.over === a.id)) return "Remove the linked upper run before adding the hood.";
   const b = hoodBox(room, a);
   if (!b || typeof b.wall !== "number") return "Place the range against a full wall for a wall hood.";
-  if (hitsCorner(room, b.poly, b.z0, b.z1)) return "Move the range hood clear of the diagonal upper.";
+  if (hitsCorner(room, b.poly, b.z0, b.z1)) return "Move the range hood clear of the diagonal or L-shaped upper.";
   if (b.from < -TOL || b.to > face(room, b.wall).len + TOL) return "Move the range or narrow the hood to fit the wall.";
   if (b.z1 > room.walls.height + TOL) return "Reduce the hood height or check the ceiling height.";
   if (a.hood.gap < a.clear.above - TOL) return "Increase the hood gap to leave the space specified above the range.";

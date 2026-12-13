@@ -28,7 +28,12 @@
  * @typedef {{ id: string, edge?: { front: number, left: number, right: number }, wall: WallKey, from: number, to: number, kind: RunKind, depth: number, height: number, bottom: number, over?: number, cleared?: boolean }} Run */
 /** A door, window or walkway on a wall: `sill` the bottom of the hole (0 for a door), `head` its top.
  * @typedef {{ id: number, wall: number, from: number, to: number, kind: OpeningKind, sill: number, head: number }} Opening */
-/** @typedef {{ wall: number, other: number, right: boolean, reach: number, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
+/** @typedef {"shelf" | "susan" | "tray" | "glasses"} CornerLevel */
+/** @type {Record<CornerLevel, string>} */
+export const LEVELS = { shelf: "Shelf", susan: "Lazy Susan", tray: "Pull-out trays", glasses: "Hanging glasses" };
+/** @param {unknown} v @returns {v is CornerLevel} */
+export const isLevel = (v) => typeof v === "string" && Object.hasOwn(LEVELS, v);
+/** @typedef {{ wall: number, other: number, right: boolean, reach: number, wrap?: { reach: number, levels: CornerLevel[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
 /** `sketch: true` while the walls are not raised: only flat marks on the floor (sketch.js). Absent in a room saved before
  * the sketch existed, and in a raised room: those build solid walls. `appliances`: absent in a room saved before they existed (none).
  * @typedef {{ v: 1, sketch?: true, walls: Walls, halves: Half[], top: Top, runs: Run[], openings: Opening[], appliances?: Appliance[], corners?: Corner[] }} Room */
@@ -191,7 +196,8 @@ export function readRoom(raw) {
   if (Array.isArray(r.corners)) for (const x of r.corners) {
     if (!x || !isRoomWall(x.wall) || !isRoomWall(x.other) || typeof x.right !== "boolean" || typeof x.open !== "boolean") continue;
     const { wall, other, right, reach, depth, bottom, height, shelves, open } = x;
-    const c = { wall, other, right, reach, depth, bottom, height, shelves, open };
+    const c = { wall, other, right, reach, depth, bottom, height, shelves, open,
+      ...(x.wrap !== undefined ? { wrap: { reach: x.wrap?.reach, levels: x.wrap?.levels } } : {}) };
     if (!cornerIssue(walls, c) && !corners.some(y => (y.wall === wall && y.other === other) || (y.wall === other && y.other === wall))) corners.push(c);
   }
   const openings = (Array.isArray(r.openings) ? r.openings : []).filter((/** @type {any} */ x) => span(x) && isRoomWall(x.wall) && Number.isInteger(x.id) && ["door", "window", "walkway"].includes(x.kind) && finite(x.sill) && pos(x.head) && x.head > x.sill);
@@ -546,23 +552,50 @@ export function cornerBox(walls, c) {
   if (!frame || frame.other !== c.other) return null;
   const { point: p, limit } = frame;
   const { reach: r, depth: d } = c;
-  const spans = [c.wall, c.other].map(wall => {
+  const q = c.wrap?.reach ?? r;
+  const spans = [c.wall, c.other].map((wall, i) => {
     const g = seg(walls, wall);
-    const from = len2(sub(g.a, p(0, 0))) <= TOL ? 0 : g.len - r;
-    return { wall, from, to: from + r };
+    const reach = i ? q : r;
+    const from = len2(sub(g.a, p(0, 0))) <= TOL ? 0 : g.len - reach;
+    return { wall, from, to: from + reach };
   });
-  return { spans, limit, point: p, poly: [p(0, 0), p(r, 0), p(r, d), p(d, r), p(0, r)], z0: c.bottom, z1: c.bottom + c.height };
+  const poly = [p(0, 0), p(r, 0), p(r, d), ...(c.wrap ? [p(d, d)] : []), p(d, q), p(0, q)];
+  // Separating axes require convex inputs. Both arms include the shared corner.
+  const zones = c.wrap ? [[poly[0], poly[1], poly[2], p(0,d)], [poly[0], p(d,0), poly[4], poly[5]]] : [poly];
+  return { spans, limit, point: p, poly, zones, z0: c.bottom, z1: c.bottom + c.height };
+}
+
+/** Distance along each wall to the nearest opening or hood at this height. A layout measurement only.
+ * @param {Room} room @param {Corner} c */
+export function cornerGaps(room, c) {
+  const b = cornerBox(room.walls, c);
+  if (!b) return [];
+  const stops = [
+    ...room.openings.map(o => ({ ...o, name: o.kind, z0: o.sill, z1: o.head })),
+    ...(room.appliances ?? []).flatMap(a => {
+      const h = hoodBox(room, a);
+      return h ? [{ ...h, name: "hood" }] : [];
+    }),
+  ];
+  return b.spans.flatMap(s => {
+    const gaps = stops.filter(o => o.wall === s.wall && o.z0 < b.z1 - TOL && o.z1 > b.z0 + TOL)
+      .map(o => ({ wall: s.wall, name: o.name, gap: s.from === 0 ? o.from - s.to : s.from - o.to }));
+    return gaps.sort((a, b) => a.gap - b.gap).slice(0, 1);
+  });
 }
 
 /** @param {Walls} walls @param {Corner} c */
 export function cornerIssue(walls, c) {
+  if (![c.reach, c.depth, c.bottom, c.height].every(Number.isFinite) || c.depth <= TOL || c.reach <= c.depth + TOL ||
+      (c.wrap && (!Number.isFinite(c.wrap.reach) || c.wrap.reach <= c.depth + TOL)))
+    return "Use a positive depth shorter than the reach on each wall.";
+  if (!Number.isInteger(c.shelves) || c.shelves < 0 || c.shelves > 12) return "Choose 0 to 12 shelves.";
+  if (c.wrap && (!Array.isArray(c.wrap.levels) || c.wrap.levels.length !== c.shelves + 1 || !c.wrap.levels.every(isLevel)))
+    return "Choose storage for each level.";
   const b = cornerBox(walls, c);
   if (!b) return "Choose a square inside corner with two connected walls.";
-  if (![c.reach, c.depth, c.bottom, c.height].every(Number.isFinite) || c.depth <= TOL || c.reach <= c.depth + TOL)
-    return "Use a positive depth shorter than the reach on each wall.";
-  if (c.reach > b.limit + 1e-9) return "Shorten the reach to fit both walls.";
+  if (b.spans.some(s => s.from < -1e-9 || s.to > seg(walls, s.wall).len + 1e-9)) return "Shorten the reach to fit both walls.";
   if (c.bottom < 0 || c.height <= TOL || b.z1 > walls.height + 1e-9) return "Adjust the bottom or height to fit below the ceiling.";
-  if (!Number.isInteger(c.shelves) || c.shelves < 0 || c.shelves > 12) return "Choose 0 to 12 shelves.";
   return "";
 }
 
@@ -571,7 +604,7 @@ export function hitsCorner(room, poly, bottom, top, skip) {
   return room.corners?.some(c => {
     if (c === skip || c.bottom >= top - TOL || c.bottom + c.height <= bottom + TOL) return false;
     const b = cornerBox(room.walls, c);
-    return b && overlaps(b.poly, poly);
+    return b && b.zones.some(z => overlaps(z, poly));
   }) ?? false;
 }
 
@@ -580,16 +613,17 @@ export function cornerProblem(room, c, cabs) {
   const issue = cornerIssue(room.walls, c);
   const b = cornerBox(room.walls, c);
   if (issue || !b) return issue || "Choose an inside corner.";
-  if (hitsCorner(room, b.poly, b.z0, b.z1, c)) return "Shorten the reach to clear the other diagonal upper.";
+  const upper = c.wrap ? "L-shaped upper" : "diagonal upper";
+  if (b.zones.some(z => hitsCorner(room, z, b.z0, b.z1, c))) return "Shorten the reach to clear the other corner upper.";
   for (const s of b.spans) {
     const o = room.openings.find(o => o.wall === s.wall && o.sill < b.z1 - TOL && o.head > b.z0 + TOL && o.from < s.to - TOL && o.to > s.from + TOL);
-    if (o) return `Keep the diagonal upper clear of ${o.kind} ${o.id}.`;
+    if (o) return `Keep the ${upper} clear of ${o.kind} ${o.id}.`;
   }
   /** @param {V2[]} poly @param {number} z0 @param {number} z1 */
-  const hit = (poly, z0, z1) => z0 < b.z1 - TOL && z1 > b.z0 + TOL && overlaps(b.poly, poly);
+  const hit = (poly, z0, z1) => z0 < b.z1 - TOL && z1 > b.z0 + TOL && b.zones.some(z => overlaps(z, poly));
   for (const cab of cabs) {
     const f = footprint(cab);
-    if (hit(f.corners, f.z0, f.z1)) return `Move ${cab.name} clear of the diagonal upper.`;
+    if (hit(f.corners, f.z0, f.z1)) return `Move ${cab.name} clear of the ${upper}.`;
   }
   for (const a of room.appliances ?? []) {
     const box = applianceBox(room, a)?.space;
@@ -1213,7 +1247,7 @@ export function whyNot(room, r, moved, others) {
   const a = alongRun(room, r, moved);
   if (a.t0 < -TOL || a.t1 > r.to - r.from + TOL) return `past run ${r.id}'s end`;
   const fp = footprint(moved);
-  if (room.corners && hitsCorner(room, fp.corners, fp.z0, fp.z1)) return "in the diagonal upper";
+  if (room.corners && hitsCorner(room, fp.corners, fp.z0, fp.z1)) return "in the corner upper";
   for (const o of others) {
     const f = footprint(o);
     if (Math.min(f.z1, fp.z1) - Math.max(f.z0, fp.z0) > TOL && overlaps(f.corners, fp.corners)) return `in ${o.name}`;
