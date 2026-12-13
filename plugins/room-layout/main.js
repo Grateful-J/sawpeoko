@@ -22,6 +22,7 @@ import { VOID_BOTTOM } from "./voidspace.js";
 import { events, model, plugin, storage, ui, units } from "sawhorse";
 import { overlaps, addSpot, alongRun, at, bareName, cabinetFrame, chainAt, chainsOf, check, clearOfDoors, defaults, emptyRoom, face, faces, floorFor, floorMoves, footprint, frameOnRun, frameUnder, halfOf, halvesAcross, IDENTITY, isLine, kindByPlace, kindFromParts, lineOf, kindOf, KIND_WORD, labelled, LABEL, MARK, membership, MIN_RUN, moveTo, movedBox, nearestWall, nextRunId, packPlan, readHeights, runLeft, readRoom, runEnds, runFor, runRect, seg, segs, snapOnWall, snapRuns, spansLeft, tops, TOL, uppersOver, wallCount, wallLabel, wallName, withProject, isPlain, looseRuns, withRun, applianceBox, withGrid } from "./room.js";
 import { checkSlide, fitRuns, followUpper } from "./fit.js";
+import { baseSpaces, spaceRows } from "./support.js";
 import { MOST, tips } from "./tips.js";
 import { deletedFromRun, REFIT_TITLE, refitLine } from "./refit.js";
 import { aimHeight, faceLines, wallUnderRay } from "./aim.js";
@@ -662,6 +663,7 @@ let askedKind = null;
 let painter = null;
 /** Whether the Pick tool is the active tool (its button is lit). */
 let picking = false;
+let showSpaces = false;
 let open = /** @type {"room" | "runs" | "appliances" | "openings" | "cabinets" | "tops" | "lights" | null} */ ("room");
 /** @type {{id:number,left:number,right:number} | null} */
 let trimDraft = null;
@@ -1120,6 +1122,15 @@ function body() {
   });
   out.push(section("runs", "2 · Runs", room.runs.length ? room.runs.map((r) => `${r.id} ${fmtU(r.to - r.from)}`).join(" · ") : "None yet", open === "runs"));
   if (open === "runs") {
+    if (room.runs.some(r=>r.kind==="base")) {
+      out.push({type:"checkbox",id:"showSpaces",label:"Check gaps and corner support",value:showSpaces});
+      if (showSpaces) {
+        const rows = spaceRows(baseSpaces(room,byRun),fmtU);
+        if (rows.length) out.push({type:"table",id:"spaceRows",columns:["Where","Space","Review"],rows});
+        out.push(help(rows.length ? "Check fillers, toe frames and countertop support before cutting." : "No gaps found on occupied base runs.",
+          "Wall pairs show distances from the corner to the first base or appliance allowance on each wall. Run gaps are measured from the left as you face the cabinets. These may overlap. Check the neighboring return, access, scribes and slab support on site. No filler size or supported span is assumed.","spaceHelp"));
+      }
+    }
     const k = settings.runKind;
     out.push({ type: "select", id: "runKind", label: "New run", value: k, options: [{ value: "base", label: "Base" }, { value: "wall", label: "Uppers" }, { value: "tall", label: "Tall" }] });
     out.push(length("runDepth", "Depth of new runs", settings[k].depth), length("runHeight", "Cabinet height", settings[k].height));
@@ -1431,6 +1442,10 @@ panel = await ui.registerPanel({
       return panel?.setBody(body());
     }
     if (id === "walls") return typeof v === "string" && v in WALLS_WORD ? setWalls(/** @type {WallsMode} */ (v)) : undefined;
+    if (id === "showSpaces") {
+      showSpaces = v === true;
+      return panel?.setBody(body());
+    }
     if (id === "tips") {
       settings.tipsOn = v === true;
       await saveSettings();

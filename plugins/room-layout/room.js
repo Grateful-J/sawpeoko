@@ -1105,7 +1105,7 @@ export function obstacleCabs(room, r, cabs, mine) {
  * @param {Room} room @param {Run} r @returns {[number, number][]} */
 export function applianceRunSpans(room, r) {
   const taken = (room.appliances ?? []).filter((a) => a.run === r.id).map((a) => /** @type {[number, number]} */ ([a.at - a.clear.left, a.at + a.width + a.clear.right]));
-  if (r.kind !== "base") for (const [u, v] of upperSpans(room, r.wall, r.bottom, r.bottom + r.height)) {
+  if (r.kind !== "base" || room.corners?.length) for (const [u, v] of upperSpans(room, r.wall, r.bottom, r.bottom + r.height)) {
     const a = Math.max(r.from, u), b = Math.min(r.to, v);
     if (b - a > TOL) taken.push(runEnds(room, r).forward ? [a - r.from, b - r.from] : [r.to - b, r.to - a]);
   }
