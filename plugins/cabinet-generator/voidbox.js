@@ -9,7 +9,7 @@
 // uprights and the decks (bottom, top, shelves) are worked out here, from voidplan.js. Tested in src/plugins/cabinet-void.test.ts.
 import { bandFor, bandList, bandPart, doorStandOff, doorThick, grainFor } from "./cabinet.js";
 import { blindStile } from "./blind.js";
-import { bronzePart } from "./goldenwarm.js";
+import { gripParts } from "./handles.js";
 import { partMesh } from "./mesh.js";
 import { startedOver } from "./overrowplan.js";
 import { freeName } from "./row.js";
@@ -298,7 +298,7 @@ export function buildVoid(ask, s, metric) {
     const goes = !wayOut(normals.filter((x) => x.wall).map((x) => x.n)) ? "built" : wayOut([...normals.map((x) => x.n), ...(shut.left || shut.right ? [/** @type {V2} */ ([0, 1])] : [])]) ? "any" : "first";
     return {
       steps: stepsOf(round, decks[0], parts, { posts: [...(ownR ? [] : ["Void right post"]), ...(ownL ? [] : ["Void left post"])] }),
-      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, shown: grips.map((g) => moved(bronzePart(g), posts.left)), frame: ask.frame,
+      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, shown: gripParts(grips).map((g) => moved(g, posts.left)), frame: ask.frame,
       info: {
         doors: doors.length, opening: width - 2 * t, deep: Math.max(...ask.outline.map((p) => p[1])), floor: area(ask.outline),
         goes,

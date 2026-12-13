@@ -41,7 +41,8 @@ import { nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { sheetNamed } from "./sheetname.js";
 import { differences } from "./differ.js";
-import { BRONZE, bronzePart } from "./goldenwarm.js";
+import { gripMaterials, gripParts } from "./handles.js";
+import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
 import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, shopPatch, withoutKick } from "./project.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
@@ -566,6 +567,9 @@ function bandSummary() {
   return on.length ? on.map(([p, w]) => `${w} ${mm(p)}`).join(" · ") : "On · no part picked";
 }
 
+/** How a pull is drawn. @param {"doorLook" | "drawerLook"} id @param {string} value @param {import("./pullstyle.js").Look[]} looks */
+const lookField = (id, value, looks) => pick(id, "Style", value, [["", "Holes only, not drawn"], ...looks.map((k) => /** @type {[string, string]} */ ([k, LOOKS[k]]))]);
+
 /** The fields of the open group. @returns {Field[]} */
 function details() {
   const s = sizes;
@@ -632,10 +636,11 @@ function details() {
       if (s.hingeClose === "push") out.push(help("Handleless · Push to open is selected in Hardware."));
       else out.push(pick("doorPull", "Pull", s.doorPull, [...options, ["vertical", "Vertical"], ["horizontal", "Horizontal"], ["none", "None"]]));
       if (s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
+        out.push(lookField("doorLook", s.doorLook, DOOR_LOOKS));
         const several = sectionsOf(s).filter((x) => x.inside !== "drawers" && x.front === "door").length > 1;
         if (several) out.push(help("The top door is pulled at its bottom, the ones under it at their tops."));
         else out.push(pick("doorPullFrom", "Measure from", s.doorPullFrom, [["top", "Top (base cabinets)"], ["bottom", "Bottom (wall cabinets)"]]));
-        out.push(len("doorPullEnd", several ? "From that end" : s.doorPullFrom === "top" ? "From the top" : "From the bottom", s.doorPullEnd), len("doorPullEdge", "From the edge", s.doorPullEdge), len("doorPullSpacing", "Hole spacing", s.doorPullSpacing));
+        out.push(len("doorPullEnd", several ? "From that end" : s.doorPullFrom === "top" ? "From the top" : "From the bottom", s.doorPullEnd), len("doorPullEdge", "From the edge", s.doorPullEdge), ...(s.doorLook === "knob" ? [] : [len("doorPullSpacing", "Hole spacing", s.doorPullSpacing)]));
         out.push(help("To the nearer hole, on the edge away from the hinges. Spacing is centre to centre."));
       }
     }
@@ -644,8 +649,9 @@ function details() {
       out.push(pick("drawerPull", "Pull", s.drawerPull, [...options, ["center", "Centred"], ["top", "Near the top"], ["notch", "Finger notch"], ["none", "None"]]));
       if (s.drawerPull === "notch") out.push(len("notchWidth", "Notch width", s.notchWidth), len("notchDepth", "Notch depth", s.notchDepth));
       else if (drawerHoles()) {
+        out.push(lookField("drawerLook", s.drawerLook, DRAWER_LOOKS));
         if (s.drawerPull === "top") out.push(len("drawerPullFromTop", "From the top", s.drawerPullFromTop));
-        out.push(len("pullSpacing", "Hole spacing", s.pullSpacing));
+        if (s.drawerLook !== "knob") out.push(len("pullSpacing", "Hole spacing", s.pullSpacing));
         out.push(len("drawerTwoAt", "Two pulls from (0: never)", s.drawerTwoAt));
       }
     }
@@ -653,6 +659,7 @@ function details() {
       out.push(help(s.hardware ? "Goldenwarm · 128 mm centers · blind pilots on the back" : "Goldenwarm · turn on hardware drilling to cut the pilots."));
     }
     if ((hasDoors() && s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") || (hasDrawers() && drawerHoles())) {
+      if ((hasDoors() && s.doorLook) || (hasDrawers() && s.drawerLook)) out.push(pick("pullFinish", "Finish", s.pullFinish, Object.entries(PULL_FINISHES).map(([k, f]) => /** @type {[string, string]} */ ([k, f.label]))));
       out.push(len("pullHole", "Pull hole", s.pullHole));
       if (!s.hardware) out.push(help("Pull holes are drilled when Drill hinge, runner and pull holes (6 · Hardware) is on."));
     }
@@ -1348,7 +1355,7 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {
@@ -1684,13 +1691,13 @@ async function materialsToAdd() {
 }
 
 /** The materials a cabinet's parts are in, with its sink's. @param {import("./cabinet.js").Sizes} s */
-const sheetsOf = (s) => [...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ? [BRONZE] : []), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...bowlMaterials(s), ...microMaterials(s)];
+const sheetsOf = (s) => [...gripMaterials(s, doorsIn(s), hasFaces(s)), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...bowlMaterials(s), ...microMaterials(s)];
 
 /** What a cabinet shows that is bought, never cut: its rack, its microwave, or its sink of either kind. @param {Sizes} s */
 const boughtParts = (s) => s.spice ? spiceShown(s) : [...sinkShown(s), ...bowlShown(s), ...(microOn(s) ? microShown(s, microFloor(s, sectionsOf(s), between(s))) : [])];
 
 /** @param {ReturnType<typeof plan>} planned @param {Sizes} s */
-const assemblyParts = (planned, s) => [...planned.parts, ...(planned.grips ?? []).map(bronzePart), ...boughtParts(s)];
+const assemblyParts = (planned, s) => [...planned.parts, ...gripParts(planned.grips ?? []), ...boughtParts(s)];
 
 /** Replace only the fronts' hardware settings. Plan and check the whole batch
  * before committing it, so an incompatible leaf leaves the entire room alone. */

@@ -261,6 +261,7 @@ Only the System 32 screw holes are drilled; Blum's chipboard-only holes (4 x 15 
   - two through holes, centred or a set distance down from the top, at the spacing you set; or
   - **no pull:** a finger notch in the front's top edge, its width and depth yours to set. The sub-front behind it is cut 25 mm lower, so fingers reach behind the front. The notch needs no hardware ticked.
 - **Pull hole** is 3/16 in to start (5 mm in a metric document), 12 mm at most.
+- **Style and finish:** a bar, an arch, a knob (one hole) or a cup (drawers) is drawn on the holes in `handles.js`, in one of five finishes. It is bought, so it is never cut, and the shopping list names it. The hole spacing is the cabinet's; the rest of its shape is drawn by eye and nothing is cut from it. **Holes only** draws nothing, as every cabinet did before.
 - **Runner screws:** 5 mm x 13 mm holes in both sides, for Blum system screws.
 - **Rear hook holes:** 6 mm x 10 mm in the rear face of each drawer back, 7 mm from each end (the sides' inside faces) and 24 mm above the bottom of the box (Blum: 11 above the 13 mm notch line). The table says how thin the wood is under each and at its floor (about 2 mm with the starting sizes).
 - **Locking devices**, drilled by hand: with Blum Inc. runners, T51.1901 (TANDEM) or T51.7601 (MOVENTO), each needing two 2.5 mm pilot holes 10 mm deep at 75 degrees, with the T65.1600.01 template; with Blum Europe runners, T51.1700.04 (TANDEM 560H) or T51.7601 (MOVENTO 760H), placed with Blum's T65.1000.02 drilling template (TD-127/3 and TD-132/1, p. 3 and p. 5).

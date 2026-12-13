@@ -47,7 +47,7 @@ export function bronzePart(p) {
 }
 
 /** @param {Sizes} s @param {V3} size @param {Side} side @param {"left"|"right"|undefined} hinge
- * @param {V3} at @param {Hole[]} holes @param {Placement[]} shown @param {string[][]} rows @param {string} who
+ * @param {V3} at @param {Hole[]} holes @param {import("./handles.js").Grip[]} shown @param {string[][]} rows @param {string} who
  * @returns {import("./cabinet.js").BomItem[]} */
 export function fitPull(s, size, side, hinge, at, holes, shown, rows, who) {
   const [w,t,h] = size;

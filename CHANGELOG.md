@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Handles and pulls, 2026-12-13)
+
+- **See the handles.** Doors and drawers show their pulls: bar, arch, knob or cup, in champagne bronze, matte black, brushed nickel, polished chrome or oil-rubbed bronze. Each sits on the holes the cabinet drills. The shopping list names the style, the finish and the hole spacing.
+
 ### Fixed (Pulls, 2026-12-13)
 
 - The project's pulls no longer refuse a farmhouse sink base: its short doors keep their pull below the front stretcher.
