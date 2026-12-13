@@ -24,7 +24,8 @@ import { partMesh } from "./mesh.js";
 import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
 import { normalizeTrim, trimDefaults } from "./trimsizes.js";
-import { hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsText } from "./sections.js";
+import { between, hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsOf, sectionsText } from "./sections.js";
+import { microDefaults, microIssue, microRows, microStrip, normalizeMicro } from "./microwave.js";
 import { bowlDefaults, bowlIssue, bowlRows, bowlStretcher, normalizeBowl } from "./undermount.js";
 import { apronDefaults, apronDoorTop, apronIssue, apronLayout, apronOn, apronRows, normalizeApron } from "./sinkbase.js";
 import { trayPlan } from "./trays.js";
@@ -95,7 +96,7 @@ const MM = 0.001;
  *   bandPremill: number, bandWasteEnd: number,
  *   stock: string,
  *   doorThickness: number, doorStock: string,
- * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes} Sizes
+ * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./microwave.js").MicroSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes} Sizes
  */
 /** @typedef {import("./mesh.js").Prism} Prism */
 /** @typedef {import("./mesh.js").Hole} Hole */
@@ -689,7 +690,7 @@ export function applyPreset(s, id, metric) {
   out.blind = p.blind ?? "none";
   out.blindWidth = d.blindWidth;
   out.blindPanel = d.blindPanel;
-  Object.assign(out, apronDefaults(), bowlDefaults(), p.apron ? { apron: p.apron } : {}, sectionDefaults(metric));
+  Object.assign(out, apronDefaults(), bowlDefaults(), p.apron ? { apron: p.apron } : {}, sectionDefaults(metric), microDefaults());
   return out;
 }
 
@@ -788,6 +789,7 @@ export function defaults(metric) {
         ...apronDefaults(),
         ...bowlDefaults(),
         ...sectionDefaults(true),
+        ...microDefaults(),
         stock: "", doorThickness: 0, doorStock: "",
       }
     : {
@@ -826,6 +828,7 @@ export function defaults(metric) {
         ...apronDefaults(),
         ...bowlDefaults(),
         ...sectionDefaults(false),
+        ...microDefaults(),
         stock: "", doorThickness: 0, doorStock: "",
       };
 }
@@ -950,6 +953,7 @@ export function normalize(saved, metric) {
     ...normalizeApron(s),
     ...normalizeBowl(s),
     ...normalizeSections(s, metric),
+    ...normalizeMicro(s),
     ...readSpice(s),
     // The project sheet this cabinet is cut from, named in its materials: a bad name is none.
     stock: cleanName(s.stock) ?? "",
@@ -1276,6 +1280,8 @@ export function validate(s, metric) {
   if (blindWrong) return blindWrong;
   const sectionsWrong = sectionsIssue(s);
   if (sectionsWrong) return sectionsWrong;
+  const microWrong = microIssue(s, sectionsOf(s), between(s), metric, both);
+  if (microWrong) return microWrong;
   const apronWrong = apronIssue(s, s.back && s.backMount !== "groove" ? s.depth - s.backThickness : s.depth, stretcherWidth(s, metric), stretcherWidth({ ...s, stretcher: metric ? 50 * MM : 2 * IN }, metric), both);
   if (apronWrong) return apronWrong;
   const bowlWrong = bowlIssue(s, stretcherWidth(s, metric), metric, both);
@@ -1287,7 +1293,7 @@ export function validate(s, metric) {
  * @param {Sizes} s
  * @returns {string | {
  *   t: number, kick: number, innerW: number, innerD: number, floor: number, ceiling: number,
- *   bands: import("./sections.js").Band[], zones?: { z0: number, z1: number, inside: string, count: number, door: boolean }[], dividers?: number[], seams?: number[],
+ *   bands: import("./sections.js").Band[], zones?: { z0: number, z1: number, inside: string, count: number, door: boolean }[], dividers?: number[], seams?: number[], rails?: { name: string, z0: number, z1: number }[],
  * }}
  */
 function openings(s) {
@@ -1740,11 +1746,11 @@ export function grainFor(s, name, blank) {
     : name === "Drawer front"
       ? // A trash pull-out's front is door-sized and reads as a door: it follows the doors.
         s.layout === "trash" ? s.grainDoors : s.grainFronts
-      : name === "Blind stile"
+      : name === "Blind stile" || name === "Microwave side strip"
         ? "vertical"
       : name === "Left side" || name === "Right side"
         ? s.grainSides
-        : name === "Shelf"
+        : name === "Shelf" || name === "Microwave rail"
           ? "horizontal"
           : s.grainHidden;
   if (want === "any") return "none";
@@ -1856,7 +1862,7 @@ function build(s, metric) {
   if (wrong) throw new Error(wrong);
   const fit = openings(s);
   if (typeof fit === "string") throw new Error(fit);
-  const { t, kick, innerW, innerD, floor, ceiling, bands, zones = [], dividers = [], seams = [] } = fit;
+  const { t, kick, innerW, innerD, floor, ceiling, bands, zones = [], dividers = [], seams = [], rails: microRails = [] } = fit;
   if (s.spice) {
     const problem = spiceIssue(s, innerD);
     if (problem) throw new Error(problem);
@@ -3072,6 +3078,14 @@ function build(s, metric) {
   // Stacked: the lower box's top and the upper box's bottom, each as the cabinet's own (front to back, with the back's groove).
   if (stackOn) dividers.forEach((z, i) => (addRail(z, "Top", inBox(i + 1, "Top"), "top"), addRail(z + t, "Bottom", inBox(i + 2, "Bottom"), "bottom")));
   else dividers.forEach((z, i) => addRail(z, "Shelf", `Divider ${i + 1}`, "shelf"));
+  // A built-in microwave's opening: a rail to the next front over and under it, and a strip each side of a wider cabinet (microwave.js).
+  const oven = zones.find((z) => z.inside === "microwave");
+  if (oven) {
+    for (const r of microRails) add("Microwave rail", carcassName, [shopDown(innerW, step), t, r.z1 - r.z0], [], [], { at: [t + spare(innerW), 0, r.z0], name: r.name });
+    const side = microStrip(s);
+    if (side) for (const [word, x] of /** @type {[string, number][]} */ ([["left", t], ["right", s.width - t - side]])) add("Microwave side strip", carcassName, [side, t, shopDown(oven.z1 - oven.z0, step)], [], [], { at: [x, 0, oven.z0], name: `Microwave side strip, ${word}` });
+    for (const r of microRows(s, oven.z0, both)) note(...r);
+  }
   if (fixedShelves) shelfZs.forEach((z, i) => addRail(z, "Shelf", `Shelf ${i + 1}`, "shelf"));
   else if (slotted) {
     // Loose shelves in slots: a tongue in each side, square ends, banded on the front only.

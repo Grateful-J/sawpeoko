@@ -3,6 +3,7 @@ import type { Mesh, V3 } from "./mesh.js";
 import type { SectionSizes } from "./sections.js";
 import type { ApronSizes } from "./sinkbase.js";
 import type { BowlSizes } from "./undermount.js";
+import type { MicroSizes } from "./microwave.js";
 import type { TrimSizes } from "./trimsizes.js";
 
 export type Layout = "shelves" | "doors" | "drawers" | "mixed" | "trash" | "sections";
@@ -73,7 +74,7 @@ export interface BomItem {
   /** Bought once for the shop, however many parts carry it (a drilling template). */
   once?: boolean;
 }
-export interface Sizes extends SpiceSizes, TrimSizes, ApronSizes, BowlSizes, SectionSizes {
+export interface Sizes extends SpiceSizes, TrimSizes, ApronSizes, BowlSizes, SectionSizes, MicroSizes {
   /** The cabinet's name: its instance in the model, and its files. */
   name: string;
   width: number;
