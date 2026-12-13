@@ -261,6 +261,29 @@ describe("Project setup", () => {
     expect(got.style).toEqual({ finish: "champagne", upperDoor: "edge", upperDrawer: "edge", lowerDoor: "edge", lowerDrawer: "edge" });
   });
 
+  it("Cabinets: fronts, gap, hinges and shelves start at Each cabinet says; a pick is listed at Check, passed, and can be taken back", () => {
+    const onApply = open();
+    tab("5 · Cabinets");
+    expect(["Fronts", "Gap between fronts", "Hinges", "Shelves"].map(val)).toEqual(["", "", "", ""]);
+    pick("Fronts", "inset");
+    expect(screen.getByText(/stay full overlay/)).toBeTruthy();
+    commit("Gap between fronts", "3");
+    pick("Hinges", "self");
+    pick("Shelves", "fixed");
+    pick("Hinges", "");
+    tab("6 · Check");
+    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toContain("Every cabinet: inset fronts, 3 mm gaps, fixed shelves");
+    tab("5 · Cabinets");
+    commit("Gap between fronts", "20");
+    tab("6 · Check");
+    expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+    tab("5 · Cabinets");
+    commit("Gap between fronts", "3");
+    tab("6 · Check");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply.mock.calls[0][0].shared).toEqual({ front: "inset", gap: 0.003, shelfType: "fixed" });
+  });
+
   it("Hardware: a project saved before the styles shows what it had and is applied as it was", () => {
     const { style: _style, ...old } = startPulls(true);
     for (const [pulls, shown] of [[old, "holes"], [{ ...old, goldenwarm: { edgeSetback: 0.009, edgeDiameter: 0.0025, edgeDepth: 0.011 } }, "edge"]] as const) {

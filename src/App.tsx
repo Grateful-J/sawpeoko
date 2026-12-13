@@ -18,6 +18,7 @@ import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
+import { readShared } from "../plugins/cabinet-generator/shared.js";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, loadSetup, orderedRunner, readPulls, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
 import { cabinetFinish, finishOps, projectPullKind, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
@@ -3095,7 +3096,7 @@ export function App() {
     const initial = loadSetup() ?? shopSetup();
     const saved = pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project");
     if (!saved || typeof saved !== "object" || !("pulls" in saved)) return initial;
-    return { ...initial, pulls: readPulls(saved.pulls) };
+    return { ...initial, pulls: readPulls(saved.pulls), shared: "shared" in saved ? readShared(saved.shared) : null };
   };
 
   /** Keep the finishes on this device, and give the plugins their part of them. */

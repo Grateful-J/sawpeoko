@@ -29,6 +29,9 @@ thickness nobody typed stays empty and nothing is cut from it.
 - New cabinets take them. **Use the project's pulls** changes the selected cabinet, and **Use the project's pulls on … cabinets** changes every one that is off, in one undo step. For one cabinet, open **3 · Fronts and pulls** and set **Pulls** to **This cabinet's own**. It is then left alone.
 - **Edge pull · Goldenwarm** needs three sizes measured in your stock: from the finished edge to the rear screw's center, the pilot's diameter and its blind depth. Add a unit such as `mm` in an inch document. Check the front and back in **Cuts & holes** before machining. A front with hardware drilling turned off needs it on for the pilots.
 - A project saved before there were styles shows as **Holes only** (or the edge pull) and cuts what it did until you change it.
+- **Every cabinet** (`shared`), under Cabinets: fronts (full overlay or inset), the gap between them, hinges (soft close or self-closing) and shelves (on pins or fixed). Each starts at **Each cabinet says**. New cabinets take what is set. **Use the project's settings on … cabinets** changes the ones made before, in one undo step. One of these changed by hand on a cabinet is that cabinet's own, and is left alone.
+  - Blind corners, farmhouse sinks and cabinets in sections take full overlay fronts only, so they keep them. Push-to-open hinges, shelf slots and a spice rack's shelves stay as the cabinet has them.
+  - Inset drawer fronts sit inside the box, so a runner of the same length needs a deeper cabinet. The panel says so when one does not fit.
 - **Drawer box and back** thicknesses (`null`: the project has none).
 - **Sizes to 1/32 in** (`shopSizes`, on to start; a setup saved before reads as on). New cabinets
   take the cabinet's Shop sizes (`shopStep`: 1/32 in, 1 mm in a metric document): every part a
