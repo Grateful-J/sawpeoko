@@ -32,6 +32,7 @@ import { insert, JARS, onTracks } from "./spiceinserts.js";
 import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./specialuppers.js";
 import { blindOn } from "./blind.js";
 import { fillerStart } from "./trimsizes.js";
+import { compareCabinets, measurements, sinkSpace } from "./review.js";
 import { followXform, framesAfterDelete, offFloor, planFollow, standsOn } from "./follow.js";
 import { fingerprint, ladderNote, ladderState } from "./ladderfit.js";
 import { blindFixes, checksAround, cornerPlace, stripDefault } from "./blindrow.js";
@@ -108,6 +109,48 @@ let editingKey = /** @type {string | null} */ (null);
 let typedWidth = false;
 /** The Start from pick this cabinet's settings began as ("" for none yet, or for a cabinet that was selected): the select keeps showing it. */
 let presetId = "";
+let reviewOpen = false;
+/** @type {{ preset:string, sizes:Sizes, error:string|null, shift?:number } | null} */
+let proposal = null;
+/** @type {string[]} */
+let following = [];
+let previousName = "";
+/** @type {Map<number,{key:string,done:Set<string>}>} */
+const verified = new Map();
+let rowKey = "";
+const previewOn = () => !!kept && editing !== null && (reviewOpen || sinkSpace(kept));
+
+/** @param {Field[]} out @param {Sizes} built @param {number} id */
+function reviewFields(out,built,id) {
+  const checks = measurements(built);
+  const entry = verified.get(id);
+  const done = entry?.key===rowKey ? entry.done : new Set();
+  const left = checks.filter(x=>!done.has(x)).length;
+  out.push({type:"section",id:"reviewOpen",label:"Before cutting",value:reviewOpen,
+    summary:left ? left+" to check · Preview replacements" : "Marked by you · Preview replacements"});
+  if (reviewOpen && !proposal) {
+    out.push(help("Mark site checks here. Pick a preset below to preview changes.",
+      "Session only. Checks apply to this cabinet as built. They reset after changes to the cabinet or its row. Check the room for new obstacles. This list does not approve hardware or cuts."));
+    checks.forEach((label,i)=>out.push({type:"checkbox",id:"siteCheck"+i,label,value:done.has(label)}));
+  }
+}
+
+/** Keep the preview with the preset on Overview, independent of the open section.
+ * @param {Field[]} out @param {Sizes} built */
+function previewFields(out,built) {
+  if (!proposal) return;
+  const {rows,edges,motion} = compareCabinets(built,proposal.sizes,following,exactSaid,proposal.shift,previousName);
+  out.push({type:"note",id:"reviewName",tone:sinkSpace(built)?"warning":"info",
+      text:built.name+" → "+proposal.sizes.name+(sinkSpace(built) ? ". Check the sink, plumbing and disposal first." : ".")},
+    {type:"table",id:"newSize",columns:["Box","Now","Proposed"],rows},
+    {type:"note",id:"rowMotion",text:edges+" "+motion,tone:"info",
+      more:"Facing the fronts. Includes attached fillers, panels and openings. Check walls, appliances, frame and countertop separately."});
+  if (proposal.shift!==undefined) out.push(help("Keep the accessible edge. Check support over the unused corner."));
+  const problem = why || proposal.error;
+  if (problem) out.push({type:"note",text:problem,tone:"warning"});
+  out.push({type:"button",id:"discardPreview",label:"Keep current cabinet"},
+    {type:"button",id:"applyPreview",label:"Apply replacement",disabled:!!problem});
+}
 let sinkOpen = false;
 // Measurements belong to the person comparing cabinets. Never persist them on a part.
 let measurePans = false;
@@ -423,6 +466,7 @@ const runnerOptions = () => [
 /** Panel values into sizes: a select's value is text, and two selects stand for two settings. @param {Record<string, unknown>} values */
 const read = (values) => {
   const v = { ...values };
+  for (const k of Object.keys(v)) if (k === "reviewOpen" || k.startsWith("siteCheck")) delete v[k];
   if (typeof v.runner === "string") v.runner = Number(v.runner) || 0;
   if (typeof v.bandCount === "string") v.bandCount = Number(v.bandCount) || 1;
   // Blum's boring distance is in millimetres whatever the document's units.
@@ -1214,12 +1258,13 @@ function body() {
     out.push({ type: "button", id: "sinkPicker", label: sinkOpen ? "Close sink options" : fitted ? "Edit sink" : "Add sink", primary: true });
     if (sinkOpen) out.push(...sinks);
   }
+  if (editing !== null && kept) previewFields(out,kept);
   out.push(
     {
       type: "select",
       id: "preset",
-      label: editing === null ? "Start from" : "Replace selected",
-      value: presetId,
+      label: previewOn() ? "Preview replacement" : editing === null ? "Start from" : "Replace selected",
+      value: proposal?.preset ?? presetId,
       options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...[...PRESETS, PAN, ...SPECIAL_UPPERS].map((p) => ({ value: p.id, label: p.label }))],
     },
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
@@ -1280,6 +1325,7 @@ function body() {
     if (place === "cornerRight" || place === "cornerLeft") out.push(len("filler", "Corner filler", filler), help("From the corner cabinet's carcass front to the new one's side, for its doors and pulls to clear."), { type: "checkbox", id: "stripOn", label: "Add the filler strip", value: stripOn() });
     else if (deadSide(place)) out.push(len("filler", "Corner filler", filler), help("Each row's fronts stop this far short of the other's."));
   }
+  if (editing !== null && kept) reviewFields(out,kept,editing);
   for (const sec of SECTIONS) {
     if (!sec.applies()) continue;
     out.push({ type: "section", id: sec.id, label: sec.label, summary: capSummary(sec.summary()), value: view === sec.id });
@@ -1353,9 +1399,29 @@ const panel = await ui.registerPanel({
   title: "Cabinet",
   body: body(),
   onChange: (id, values) => {
+    if (id === "reviewOpen" || id.startsWith("siteCheck")) {
+      if (editing === null || !kept) return;
+      if (id === "reviewOpen") {
+        reviewOpen = values[id] === true;
+        if (reviewOpen) view = "";
+        proposal = null;
+      } else {
+        const item = measurements(kept)[Number(id.slice("siteCheck".length))];
+        if (!item) return;
+        const saved = verified.get(editing);
+        const done = saved?.key===rowKey ? saved.done : new Set();
+        if (values[id] === true) done.add(item);
+        else done.delete(item);
+        verified.set(editing,{key:rowKey,done});
+      }
+      shown = "";
+      return refresh();
+    }
+    if (proposal) { proposal = null; shown = ""; }
     // A group's heading: open it (closing the one that was), or close it.
     if (SECTIONS.some((x) => x.id === id)) {
       sinkOpen = false;
+      reviewOpen = false;
       view = values[id] ? id : "";
       void storage.app.set("view", view);
       return refresh();
@@ -1408,22 +1474,44 @@ const panel = await ui.registerPanel({
     if (id === "preset") {
       sinkOpen = false;
       const p = String(values.preset ?? "");
-      if (!p) return;
-      presetId = [...PRESETS, PAN, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
+      if (!p) return refresh();
+      const chosen = [...PRESETS, PAN, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
+      if (!chosen) return;
+      // The pan conversion keeps the accessible edge. Offer it only for an eligible end cabinet.
+      if (p === "pan" && editing !== null && kept && blindOn(kept)) {
+        const conversion = replaceBlind(kept,keptUnits);
+        const end = rowView.kind==="row" && (kept.blind==="left" ? rowView.row[0] : rowView.row.at(-1));
+        if (!conversion || !end || end.id!==editing) {
+          shown = "";
+          void ui.notify("Select the blind cabinet at the end of its row or start a new pan base.",{kind:"warning"});
+        } else {
+          const {sizes:after,rowShift} = conversion;
+          proposal = {preset:p,sizes:after,shift:rowShift,error:planCabinet(after,keptUnits).error};
+          shown = "";
+        }
+        return refresh();
+      }
       // On a ladder base (the project's) a cabinet starts with no toe kick, its box the kick shorter: the base frame's own arithmetic.
       const typed = read(values);
       let started = applyPreset(typed, p, metric());
       // A width typed before the pick stays: the pick sets the rest.
       if (typedWidth) started = { ...started, width: typed.width };
-      typedWidth = false;
-      sizes = project?.base === "frame" ? withoutKick(started) : started;
+      let next = project?.base === "frame" ? withoutKick(started) : started;
       // With the project's heights, it starts at the height the project gives its kind (wall, tall or base); the planner then takes or refuses it as always.
       const h = projectHeight(project, heightKind(started));
-      if (h !== null) sizes = { ...sizes, height: h };
+      if (h !== null) next = { ...next, height: h };
       // The project's pulls for its kind (pulls.js), when it sets them.
-      if (project?.shared) sizes = { ...sizes, ...sharedPatch(sizes, project.shared), ownShared: false };
-      sizes = { ...sizes, ...pullPatch(sizes, project?.pulls ?? null), ownPulls: false };
-      sizes = { ...sizes, ...shopPatch(project) };
+      if (project?.shared) next = { ...next, ...sharedPatch(next, project.shared), ownShared: false };
+      next = { ...next, ...pullPatch(next, project?.pulls ?? null), ownPulls: false };
+      next = { ...next, ...shopPatch(project) };
+      if (previewOn()) {
+        proposal = {preset:chosen,sizes:next,error:planCabinet(next,planMetric()).error};
+        shown = "";
+        return refresh();
+      }
+      presetId = chosen;
+      typedWidth = false;
+      sizes = next;
       // Its values are new: rebuild with them.
       shown = "";
     } else {
@@ -1508,6 +1596,26 @@ const panel = await ui.registerPanel({
   },
   onAction: (id, values) =>
     press(async () => {
+      if (id === "discardPreview" || id === "applyPreview") {
+        const proposed = proposal;
+        if (id === "applyPreview" && proposed && !proposed.error && !why && editing !== null && kept) {
+          if (pending || queued.size) return ui.notify("Let the previous edit finish and preview again.",{kind:"warning"});
+          if (proposed.shift!==undefined) {
+            proposal = null;
+            shown = "";
+            await convertBlind("panFromBlind_"+editing);
+            return refresh();
+          }
+          sizes = proposed.sizes;
+          presetId = proposed.preset;
+          typedWidth = false;
+          if (!SECTIONS.some(x=>x.id===view && x.applies())) view = "";
+          liveUpdate();
+        }
+        proposal = null;
+        shown = "";
+        return refresh();
+      }
       if (id === "swapPan" || id === "clearCookware") {
         if (id === "clearCookware") cookware = {};
         else if (fitReport(sizes).canTurn) [cookware.fitPanHigh,cookware.fitPanDeep] = [cookware.fitPanDeep,cookware.fitPanHigh];
@@ -1726,6 +1834,25 @@ async function exclusive(fn) {
 /** A button press (or the frame tool's click, or the command) being handled: a second one
  * meanwhile is dropped, so a double-click does it once. */
 let pressing = false;
+/** Recheck the current selection and row before applying the preview or the Rows shortcut.
+ * @param {string} id */
+async function convertBlind(id) {
+  await flushEdit();
+  return exclusive(async () => {
+    const snap = await snapshot();
+    const current = await rowFocus(snap);
+    if (current.kind !== "row" || current.selected.length !== 1) return syncOnce();
+    const c = current.selected[0];
+    const proposal = replaceBlind(c.sizes,c.metric);
+    if (!proposal || id !== "panFromBlind_"+c.id ||
+      (c.sizes.blind === "left" ? current.row[0] : current.row.at(-1))?.id !== c.id) return syncOnce();
+    if (snap.context === c.id) return ui.notify("Close the cabinet before replacing it.",{kind:"warning"});
+    const problem = planCabinet(proposal.sizes,c.metric).error;
+    if (problem) return ui.notify(problem,{kind:"warning"});
+    return generateNow("update",proposal.sizes,c.id,false,{rowShift:proposal.rowShift});
+  });
+}
+
 /** @template T @param {() => Promise<T>} fn @returns {Promise<T | undefined>} */
 async function press(fn) {
   if (pressing) return undefined;
@@ -1750,6 +1877,7 @@ async function syncOnce() {
   const snap = await snapshot();
   // A project changed in the app since the last sync: the panels are drawn again.
   if (JSON.stringify(snap.project) !== JSON.stringify(project)) {
+    proposal = null;
     project = snap.project;
     draft = projectDraft(draft);
     if (editing === null) sizes = draft;
@@ -1767,6 +1895,19 @@ async function syncOnce() {
   roomHolds = await roomOf(snap);
   // What the cabinets around the edited one's openings, and over them, say (Ends, fillers and openings).
   const around = id !== null && list.some((c) => c.id === id) ? rowOf(list, id) : [];
+  const pos = around.findIndex(c=>c.id===id);
+  previousName = pos>0 ? around[pos-1].name : "";
+  following = pos<0 ? [] : around.slice(pos+1).map(c=>c.name);
+  const currentKey = id===null ? "" : JSON.stringify([key,around.map(c=>[c.id,c.world,c.width,c.depth,c.height,c.name,c.ends])]);
+  if (currentKey!==rowKey) {
+    rowKey = currentKey;
+    if (proposal) shown = "";
+    proposal = null;
+    if (id!==null && verified.has(id)) {
+      if (verified.get(id)?.key!==rowKey) verified.delete(id);
+      shown = "";
+    }
+  }
   aroundChecks = around.length ? checksAround(around, list, metric(), said) : [];
   aroundFixes = around.length ? blindFixes(around, list) : [];
   // The last joint ladders added, while they are in the model: what the picks name. This session's
@@ -1791,7 +1932,8 @@ async function syncOnce() {
   // Another cabinet, or the same one with other parts (an edit in place undone or redone).
   if (id !== editing || key !== editingKey) {
     const same = id !== null && id === editing;
-    if (!same) sinkOpen = false;
+    if (!same) { sinkOpen = false; reviewOpen = false; }
+    proposal = null;
     // A change still waiting for the cabinet the panel showed is made to that cabinet now.
     if (pending && pending.id !== id) void flushEdit();
     editing = id;
@@ -2018,6 +2160,8 @@ function flushEdit() {
  * on empty space does the same through the selection).
  */
 async function startNew() {
+  proposal = null;
+  reviewOpen = false;
   await flushEdit();
   if (editing !== null) {
     editing = null;
@@ -2354,6 +2498,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   if (afterFrames) await afterFrames(result);
   if (own) {
     retarget(own.id, id);
+    verified.delete(own.id);
     if (editing === own.id) {
       // Still the cabinet the panel shows: it is what was built (what is typed meanwhile stays).
       editing = id;
@@ -3145,7 +3290,11 @@ function rowsBody() {
     const c = v.selected[0];
     const replacement = replaceBlind(c.sizes,c.metric);
     if (replacement && (c.sizes.blind === "left" ? v.row[0] : v.row.at(-1))?.id === c.id) {
-      out.push({type:"button",id:"panFromBlind_"+c.id,label:`Replace ${c.name} with ${exactSaid(replacement.sizes.width)} pan base`},
+      const pos = v.row.findIndex(item=>item.id===c.id);
+      const motion = compareCabinets(c.sizes,replacement.sizes,v.row.slice(pos+1).map(x=>x.name),
+        exactSaid,replacement.rowShift,v.row[pos-1]?.name);
+      out.push({type:"note",id:"panMovement",tone:"info",text:motion.edges+" "+motion.motion},
+        {type:"button",id:"panFromBlind_"+c.id,label:`Replace ${c.name} with ${exactSaid(replacement.sizes.width)} pan base`},
         help(`Leave ${exactSaid(c.sizes.blindWidth)} empty on the ${c.sizes.blind}.`,
           "Only the selected end cabinet changes. Keep its accessible edge, depth and height. Plan corner filler, floor frame and countertop support separately."));
     }
@@ -3514,22 +3663,7 @@ const rowsPanel = await ui.registerPanel({
       const v = rowView;
       const show = gapFixes.find((x) => x.overlap && id === `showFrames_${x.id}_${x.side}`);
       if (show) return model.select([{ kind: "instance", id: show.id }]);
-      if (id.startsWith("panFromBlind_")) {
-        await flushEdit();
-        return exclusive(async () => {
-          const snap = await snapshot();
-          const current = await rowFocus(snap);
-          if (current.kind !== "row" || current.selected.length !== 1) return syncOnce();
-          const c = current.selected[0];
-          const proposal = replaceBlind(c.sizes,c.metric);
-          if (!proposal || id !== "panFromBlind_"+c.id ||
-            (c.sizes.blind === "left" ? current.row[0] : current.row.at(-1))?.id !== c.id) return syncOnce();
-          if (snap.context === c.id) return ui.notify("Close the cabinet before replacing it.",{kind:"warning"});
-          const problem = planCabinet(proposal.sizes,c.metric).error;
-          if (problem) return ui.notify(problem,{kind:"warning"});
-          return generateNow("update",proposal.sizes,c.id,false,{rowShift:proposal.rowShift});
-        });
-      }
+      if (id.startsWith("panFromBlind_")) return convertBlind(id);
       if (id.startsWith("fitOpening_")) {
         await flushEdit();
         return exclusive(async () => {
@@ -3995,6 +4129,10 @@ events.on("documentChanged", () => sync());
 events.on("documentOpened", () => {
   // Ids start over in another document: nothing of this one's is carried into it.
   docCount++;
+  proposal = null;
+  reviewOpen = false;
+  rowKey = "";
+  verified.clear();
   pending = null;
   pendingBase = null;
   if (timer) clearTimeout(timer);
