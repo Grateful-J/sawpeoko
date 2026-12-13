@@ -24,6 +24,7 @@ import { clippedEdges, partClipPlanes, pickSection, sectionArrows, sectionCorner
 import { fullStyle, sunDirection, type FullStyle } from "../lib/looks";
 import { TextureCache, edgeInk, edgeSets, gridTones, endpointSegments, extendedSegments, faceMode, makeBackdrop, profileSegments, rgbCss, setBackdrop, toneWeights, type EdgeSets } from "./looks";
 import type { UnitSystem } from "../lib/units";
+import { onlyProfiles } from "./softprofile";
 import { CameraController, type NavMode } from "./controls";
 import {
   AXIS_COLORS,
@@ -53,6 +54,13 @@ export const GRID_DEPTH_OFFSET = -5e-5;
  * edge this close (lane 21). */
 export const NAV_VERTEX_PX = 6;
 export const NAV_EDGE_PX = 4;
+
+/** A triangle's three corners share one normal, along an axis. */
+function squareFace(n: Float32Array, a: number, b: number, c: number): boolean {
+  const [x, y, z] = [n[3 * a], n[3 * a + 1], n[3 * a + 2]];
+  if (x !== 1 && x !== -1 && y !== 1 && y !== -1 && z !== 1 && z !== -1) return false;
+  return n[3 * b] === x && n[3 * b + 1] === y && n[3 * b + 2] === z && n[3 * c] === x && n[3 * c + 1] === y && n[3 * c + 2] === z;
+}
 
 /** The default back-face colour: the inner sides of imported meshes that are not closed. */
 export const BACK_FACE_COLOUR = "#7f93ad";
@@ -279,6 +287,9 @@ export class ViewportEngine {
   private previewParts = new Set<number>();
   /** Profiles and endpoints (fat lines), rebuilt when the camera moves. */
   private styledEdges = new THREE.Group();
+  private softLines: LineSegments2 | null = null;
+  private softKey = "";
+  private softOf: EdgeSets | null = null;
   private styledEdgesKey = "";
   /** The mesh's edges by how they are drawn (lane 15: soft and hidden edges apart). */
   private edgeSet: EdgeSets | null = null;
@@ -573,7 +584,9 @@ export class ViewportEngine {
       }
       // Imported geometry that is not a solid reads amber-tinted: it cannot be pushed or printed.
       if (info?.kind === "mesh" && !mode.paper) col = col.clone().lerp(warn, 0.3);
-      if (!smooth || lit || mode.paper) {
+      // Square to the axes with a normal of its own (nearly every face of a cabinet): the blend below would give this same tone.
+      const square = smooth && squareFace(vn!, ia, ib, ic);
+      if (!smooth || lit || mode.paper || square) {
         for (const i of [ia, ib, ic]) col.toArray(colors, i * 3);
         continue;
       }
@@ -923,6 +936,24 @@ export class ViewportEngine {
     (this.groundShadow.material as THREE.ShadowMaterial).opacity = 0.18 + (1 - s.dark / 100) * 0.3;
   }
 
+  /** Lane 15: the silhouette of a smoothed surface, drawn as a plain line (heavier with profiles on), so a softened cylinder still
+   * has its outline. Built once; which of them show is decided as they are drawn (softprofile.ts). */
+  private updateSoftProfiles(): void {
+    const e = this.style.edges;
+    const sets = this.edgeSet;
+    const key = sets?.soft.length ? `${this.size.w}x${this.size.h}|${this.ink()}|${e.edges}|${e.profiles}|${this.style.face}` : "";
+    if (key === this.softKey && sets === this.softOf) return;
+    this.softKey = key;
+    this.softOf = sets;
+    disposeObject(this.softLines);
+    this.softLines = null;
+    if (!e.edges || !sets?.soft.length || sets.softNormals.length !== sets.soft.length) return;
+    const l = onlyProfiles(this.fatLinesFlat(sets.soft, this.ink(), e.profiles ? 2.6 : 1.2, false, !faceMode(this.style).hiddenEdges), sets.softNormals);
+    l.renderOrder = 3.5;
+    this.softLines = l;
+    this.scene.add(l);
+  }
+
   /** Profile, extension and endpoint lines depend on the camera: rebuilt when it moves. */
   private updateStyledEdges(): void {
     const e = this.style.edges;
@@ -930,9 +961,7 @@ export class ViewportEngine {
     const sets = this.edgeSet;
     const hard = sets?.hard ?? mesh?.edges;
     const showSoft = !!e.soft && !!sets && (sets.soft.length > 0 || sets.hidden.length > 0);
-    // Soft edges turn into profiles where a smoothed surface turns away (lane 15).
-    const softProfiles = !!sets && sets.soft.length > 0;
-    const need = !!mesh && e.edges && (e.profiles || e.extensions || e.endpoints || showSoft || softProfiles);
+    const need = !!mesh && e.edges && (e.profiles || e.extensions || e.endpoints || showSoft);
     const cam = this.camera;
     const key = need ? `${cam.position.toArray().join()}|${(cam as THREE.OrthographicCamera).zoom}|${this.size.w}x${this.size.h}|${mesh?.edges.length}|${this.sectionKey}` : "";
     if (key === this.styledEdgesKey) return;
@@ -958,16 +987,6 @@ export class ViewportEngine {
       const segs = profileSegments(hard ?? mesh.edges, sets ? sets.hardNormals : mesh.normals, this.camera);
       if (segs.length) {
         const l = this.fatLines(pairs(segs), this.ink(), 2.6, false, !mode.hiddenEdges);
-        l.renderOrder = 3.5;
-        this.styledEdges.add(l);
-      }
-    }
-    // Lane 15: the silhouette of a smoothed surface, drawn as a plain line (heavier with
-    // profiles on), so a softened cylinder still has its outline.
-    if (softProfiles && sets) {
-      const segs = profileSegments(sets.soft, sets.softNormals, this.camera);
-      if (segs.length) {
-        const l = this.fatLines(pairs(segs), this.ink(), e.profiles ? 2.6 : 1.2, false, !mode.hiddenEdges);
         l.renderOrder = 3.5;
         this.styledEdges.add(l);
       }
@@ -1757,6 +1776,7 @@ varying float vOwnerState;`,
     setBackdrop(this.backdrop, this.style, this.theme.vp, this.camera, this.controls.target);
     this.renderer.setClearColor(new THREE.Color(this.style.background ? rgbCss(this.style.background) : this.theme.vp), 1);
     this.updateStyledEdges();
+    this.updateSoftProfiles();
   }
 
   /** Project a world point to canvas CSS pixels. */
@@ -1984,6 +2004,7 @@ varying float vOwnerState;`,
     disposeObject(this.gridMinor);
     disposeObject(this.gridMajor);
     disposeObject(this.axes);
+    disposeObject(this.softLines);
     this.renderer.dispose();
   }
 }

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Sinks and appliances that look real, 2026-12-13)
+
+- Round handles, knobs and bowls cost nothing while you orbit: the graphics chip picks their outline. Sorting the model's lines after an edit is quicker.
+
 ### Added (Handles and pulls, 2026-12-13)
 
 - **See the handles.** Doors and drawers show their pulls: bar, arch, knob or cup, in champagne bronze, matte black, brushed nickel, polished chrome or oil-rubbed bronze. Each sits on the holes the cabinet drills. The shopping list names the style, the finish and the hole spacing.
