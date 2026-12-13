@@ -124,3 +124,28 @@ it("reports gaps from the end of the hood wall and start of the window wall", ()
   expect(cornerProblem(hood.room,{...l, reach: 25*inch},[])).toMatch(/hood/);
   expect(cornerProblem(hood.room,{...l, wrap: {...l.wrap!, reach: 50*inch}},[])).toMatch(/window/);
 });
+
+it("fits the V12 turn circle and routes measured glass rows along just the window wall", () => {
+  const r = kitchen(), inch = .0254;
+  const rows = { pitch: 4.25*inch, drop: 8*inch, arms: [{ rows: 0, start: 0 }, { rows: 3, start: 10*inch }] };
+  const v: Corner = { ...c, reach: 22*inch, depth: 12.752*inch, height: 38*inch,
+    wrap: { reach: 46.75*inch, stock: .752*inch, diameter: 18*inch, levels: ["susan","glasses","shelf"], rails: [null,rows,null] } };
+  r.corners = [v];
+  expect(cornerProblem(r,v,[])).toBe("");
+  expect(readRoom(JSON.parse(JSON.stringify(r)))!.corners).toEqual([v]);
+  const parts = roomItems(r);
+  const rails = parts.filter(p => p.name.endsWith("Glass rail"));
+  expect(rails).toHaveLength(6);
+  const points = rails.flatMap(p => p.positions);
+  const xs = points.map(p=>p[0]), ys = points.map(p=>p[1]);
+  expect((Math.max(...xs)-Math.min(...xs))/inch).toBeCloseTo(9.0625,8);
+  expect((Math.max(...ys)+Math.min(...ys))/2/inch).toBeCloseTo(12.752+10+3*4.25/2,8);
+  const tray = parts.find(p=>p.name.endsWith("Lazy Susan"))!;
+  const reach = Math.max(...tray.positions.map(p=>3-p[0]));
+  expect((v.reach-v.wrap!.stock!-reach)/inch).toBeCloseTo(.248,8);
+  for (const patch of [{stock:null},{stock:-1},{diameter:18.5*inch},{diameter:"18"},{rails:{}},
+    {rails:[null,{}]}, {rails:[rows]}, ...[{pitch:4*inch},{drop:12*inch},{arms:[rows.arms[0],{rows:6,start:10*inch}]},
+      {arms:[null,null]},{arms:[{rows:1.5,start:0},rows.arms[0]]}].map(p=>({rails:[null,{...rows,...p}]}))]) {
+    expect(readRoom({...r,corners:[{...v,wrap:{...v.wrap,...patch}}]})!.corners).toBeUndefined();
+  }
+});

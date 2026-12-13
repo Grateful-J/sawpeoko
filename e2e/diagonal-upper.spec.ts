@@ -52,6 +52,13 @@ test("wrap a corner, mix storage levels and edit from either end without adding 
   for (const [i, style] of ["susan", "glasses", "tray"].entries()) {
     await field("diagonalLevel"+i).selectOption(style);
   }
+  await field("diagonalSizeTray").click();
+  await field("diagonalRails1").click();
+  for (const [id, value] of [["Rows1_1","3"],["Start1_1","36"],["Start1_1","10"]]) {
+    await field("diagonal"+id).fill(value);
+    await field("diagonal"+id).press("Enter");
+    if (value === "36") await expect(roomAction(page,"diagonalApply")).toBeDisabled();
+  }
   await press("Apply");
   await expect.poll(async () => boxed(await solidsNow(page), [48,0,54,72,46.75,null]).length).toBe(1);
   await field("editWall").selectOption("1");
@@ -59,10 +66,15 @@ test("wrap a corner, mix storage levels and edit from either end without adding 
   await expect(field("diagonalReach")).toHaveValue(/46(\.75| 3\/4)/);
   await expect(field("diagonalReturn")).toHaveValue(/^24\b/);
   await expect(field("diagonalLevel1")).toHaveValue("glasses");
+  await expect(field("diagonalRows1_0")).toHaveValue("3");
+  await expect(field("diagonalStart1_0")).toHaveValue(/^10\b/);
+  await expect(field("diagonalDiameter")).toHaveValue(/^18\b/);
+  await field("diagonalRails1").click();
   await field("diagonalLevel1").selectOption("shelf");
   await press("Cancel");
   await press("Right");
   await expect(field("diagonalLevel1")).toHaveValue("glasses");
+  await expect(field("diagonalRows1_0")).toHaveValue("3");
   await field("diagonalOpen").click();
   await press("Apply");
   await expect(roomAction(page,"diagonalApply")).toHaveCount(0);

@@ -1,4 +1,5 @@
 // @ts-check
+import { copyWrap, storageIssue } from "./cornerstorage.js";
 // Room layout: the pure part (no app calls), so it can be tested on its own.
 //
 // A room is drawn on the floor (world XY, z up, metres). Its walls are a chain of points on
@@ -33,7 +34,7 @@
 export const LEVELS = { shelf: "Shelf", susan: "Lazy Susan", tray: "Pull-out trays", glasses: "Hanging glasses" };
 /** @param {unknown} v @returns {v is CornerLevel} */
 export const isLevel = (v) => typeof v === "string" && Object.hasOwn(LEVELS, v);
-/** @typedef {{ wall: number, other: number, right: boolean, reach: number, wrap?: { reach: number, levels: CornerLevel[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
+/** @typedef {{ wall: number, other: number, right: boolean, reach: number, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
 /** `sketch: true` while the walls are not raised: only flat marks on the floor (sketch.js). Absent in a room saved before
  * the sketch existed, and in a raised room: those build solid walls. `appliances`: absent in a room saved before they existed (none).
  * @typedef {{ v: 1, sketch?: true, walls: Walls, halves: Half[], top: Top, runs: Run[], openings: Opening[], appliances?: Appliance[], corners?: Corner[] }} Room */
@@ -197,8 +198,8 @@ export function readRoom(raw) {
     if (!x || !isRoomWall(x.wall) || !isRoomWall(x.other) || typeof x.right !== "boolean" || typeof x.open !== "boolean") continue;
     const { wall, other, right, reach, depth, bottom, height, shelves, open } = x;
     const c = { wall, other, right, reach, depth, bottom, height, shelves, open,
-      ...(x.wrap !== undefined ? { wrap: { reach: x.wrap?.reach, levels: x.wrap?.levels } } : {}) };
-    if (!cornerIssue(walls, c) && !corners.some(y => (y.wall === wall && y.other === other) || (y.wall === other && y.other === wall))) corners.push(c);
+      ...(x.wrap !== undefined ? { wrap: { reach: x.wrap?.reach, levels: x.wrap?.levels, stock: x.wrap?.stock, diameter: x.wrap?.diameter, rails: x.wrap?.rails } } : {}) };
+    if (!cornerIssue(walls, c) && !corners.some(y => (y.wall === wall && y.other === other) || (y.wall === other && y.other === wall))) corners.push(c.wrap ? { ...c, wrap: copyWrap(c.wrap) } : c);
   }
   const openings = (Array.isArray(r.openings) ? r.openings : []).filter((/** @type {any} */ x) => span(x) && isRoomWall(x.wall) && Number.isInteger(x.id) && ["door", "window", "walkway"].includes(x.kind) && finite(x.sill) && pos(x.head) && x.head > x.sill);
   return { v: 1, ...(r.sketch === true ? { sketch: /** @type {const} */ (true) } : {}), walls, halves, top, runs: runs.map((/** @type {Run} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, depth: x.depth, height: x.height, bottom: x.bottom,
@@ -596,7 +597,7 @@ export function cornerIssue(walls, c) {
   if (!b) return "Choose a square inside corner with two connected walls.";
   if (b.spans.some(s => s.from < -1e-9 || s.to > seg(walls, s.wall).len + 1e-9)) return "Shorten the reach to fit both walls.";
   if (c.bottom < 0 || c.height <= TOL || b.z1 > walls.height + 1e-9) return "Adjust the bottom or height to fit below the ceiling.";
-  return "";
+  return c.wrap ? storageIssue(c,c.wrap) : "";
 }
 
 /** @param {Room} room @param {V2[]} poly @param {number} bottom @param {number} top @param {Corner} [skip] */
