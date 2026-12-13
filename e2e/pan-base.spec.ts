@@ -24,12 +24,14 @@ test("convert the blind neighbor without resizing the sink",async({page})=>{
   const button=page.locator(`[data-panel="${rows}"] [data-action^="panFromBlind_"]`);
   await expect(button).toHaveCount(0);
   await action(page,panel,"newCabinet").click();
+  await expect(action(page,panel,"newCabinet")).toHaveCount(0);
   await pick(page,"preset","blind");
+  await type(page,"name","Blind base 42");
   await type(page,"width","50");
-  await generate(page,"Blind base 1");
+  await generate(page,"Blind base 42");
   await button.click();
   await expect(fld(page,panel,"panSide")).toHaveValue("right");
-  await expect.poll(()=>topNames(page)).toEqual(["Pan base 1","Sink base 1"]);
+  await expect.poll(()=>topNames(page)).toEqual(["Pan base 42","Sink base 1"]);
   await selectCabinet(page,"Sink base 1");
   await openSection(page,"secSize");
   await expect(fld(page,panel,"width")).toHaveValue(/^40\b/);

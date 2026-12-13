@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Room layout)
+
+- Try a two-tier Lazy Susan below an independent corner upper. Check both wall lengths, the post height and the turning circle before committing any floor space. The preview stays out of the cut list.
+
 ### Added (Pan base)
 
 - Build a removable rack for pans beside deep cookware with a shelf above. See clear widths and choose a door or open front. Replace an end-of-row blind base while keeping its accessible edge fixed.
