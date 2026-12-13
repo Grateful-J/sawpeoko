@@ -271,18 +271,18 @@ export function applianceFindings(room, cabs, fmt) {
       continue;
     }
     const hood = hoodProblem(room, a, cabs);
-    if (hood) out.push({ tone: "error", text: hood });
-    if (a.at < -TOL || a.at + a.width > r.to - r.from + TOL) out.push({ tone: "error", text: `${a.name} sticks out past run ${r.id}'s end: move it (Change appliance).` });
+    if (hood) out.push({ tone: "error", spot:{appliance:a.id}, text: hood });
+    if (a.at < -TOL || a.at + a.width > r.to - r.from + TOL) out.push({ tone: "error", spot:{appliance:a.id}, text: `${a.name} sticks out past run ${r.id}'s end: move it (Change appliance).` });
     const b = applianceBox(room, a);
     if (!b) continue;
-    if (wallCount(room.walls) && b.box.z1 > room.walls.height + TOL) out.push({ tone: "error", text: `${a.name} is ${fmt(b.box.z1 - room.walls.height)} higher than the walls (${fmt(room.walls.height)}).` });
+    if (wallCount(room.walls) && b.box.z1 > room.walls.height + TOL) out.push({ tone: "error", spot:{appliance:a.id}, text: `${a.name} is ${fmt(b.box.z1 - room.walls.height)} higher than the walls (${fmt(room.walls.height)}).` });
     for (const c of cabs) {
       const f = footprint(c);
       if (Math.min(f.z1, b.box.z1) - Math.max(f.z0, b.box.z0) > TOL && overlaps(f.corners, b.box.poly)) {
         const onRun = (byRun.get(r.id) ?? []).some((m) => m.cab.id === c.id);
         const plan = onRun && packPlan(room, r, cabs, byRun);
         const canPack = plan && plan.fits && plan.moves && !plan.held.has(c.id);
-        out.push(canPack ? { tone: "error", text: `${c.name} stands in ${a.name.toLowerCase()}: click Close gaps in run ${r.id} to clear it.`, fix: { kind: "pack", run: r.id } } : { tone: "error", text: `${c.name} stands in ${a.name.toLowerCase()}: move it (Place).`, fix: { kind: "place", cab: c.id } });
+        out.push(canPack ? { tone: "error", spot:{cabs:[c.id], appliance:a.id}, text: `${c.name} stands in ${a.name.toLowerCase()}: click Close gaps in run ${r.id} to clear it.`, fix: { kind: "pack", run: r.id } } : { tone: "error", spot:{cabs:[c.id], appliance:a.id}, text: `${c.name} stands in ${a.name.toLowerCase()}: move it (Place).`, fix: { kind: "place", cab: c.id } });
       } else if (Math.min(f.z1, b.space.z1) - Math.max(f.z0, b.space.z0) > TOL && overlaps(f.corners, b.space.poly)) out.push({ tone: "warning", text: `${c.name} is in the space ${a.name.toLowerCase()} needs (${fmt(a.clear.left)} left, ${fmt(a.clear.right)} right, ${fmt(a.clear.above)} above).`, fix: { kind: "place", cab: c.id } });
     }
   }

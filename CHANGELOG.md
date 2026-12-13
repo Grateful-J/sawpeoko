@@ -6,6 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Room layout)
 
+- **Inspect before cutting** walks through every Room layout error. See the affected cabinets on the plan, follow them in 3D and check how much of a window or doorway a cabinet covers. Jump to the relevant measurements or use an existing repair.
+
 - Try a two-tier Lazy Susan below an independent corner upper. Check both wall lengths, the post height and the turning circle before committing any floor space. The preview stays out of the cut list.
 
 ### Added (Pan base)

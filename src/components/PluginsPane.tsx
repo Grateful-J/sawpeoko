@@ -230,6 +230,18 @@ export function PluginsPane(props: PluginsPaneProps) {
   const run = room?.fields[0];
   const offer = run?.type === "note" && (run.id === "fillRun" || run.id === "fillNext") ? run.text : null;
   const roomBody = useRef<HTMLDivElement>(null);
+  const inspectingRoom = run?.id === "inspectBack";
+  const reviewTarget = useRef<string | null>(null);
+  useEffect(() => {
+    const body = roomBody.current;
+    if (inspectingRoom && body) body.scrollTop = 0;
+    if (!inspectingRoom && reviewTarget.current) {
+      const field = body?.querySelector<HTMLElement>(`[data-field="${reviewTarget.current}"]`);
+      reviewTarget.current = null;
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: "center" });
+    }
+  }, [inspectingRoom]);
   // Reveal each new measurement once. Redraws and visits to Cabinet keep their scroll position.
   const lastOffer = useRef<string | null>(null);
   useEffect(() => {
@@ -320,9 +332,15 @@ export function PluginsPane(props: PluginsPaneProps) {
             onChange: (id, v) => void manager.panelEvent(p.key, "change", id, v),
             onAction: (id) => manager.panelEvent(p.key, "action", id),
           } : null;
+          if (editor && p.key === room?.key && inspectingRoom) {
+            editor.onAction = (id) => {
+              reviewTarget.current = id === "inspectRun" ? "editRun" : id === "inspectOpening" ? "editOpening" : null;
+              return manager.panelEvent(p.key, "action", id);
+            };
+          }
           // Keep both actions in the same editor. The room owns the appliance
           // and upper run. Only the bundled generator can build the cabinet.
-          if (editor && p.key === room?.key && cabinet) {
+          if (editor && p.key === room?.key && cabinet && !inspectingRoom) {
             const edit = editor.fields.find(f => f.id === "appEdit");
             const depth = editor.fields.findIndex(f => f.id === "appOverDepth");
             if (depth >= 0 && edit?.type === "select" && editor.fields.some(f => f.id === "appStyle")) {

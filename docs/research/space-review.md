@@ -16,3 +16,13 @@ Choose **Preview replacement** to compare presets. A sink or an empty sink-ready
 Facing the cabinet, take the change in its left end allowance as the left edge movement. Add the width change to get the right edge movement and the right end allowance change to get the movement of connected cabinets to its right. A 40 in case becoming 35 in with 2 in more trim on the left and 1 in more on the right moves the next cabinet 2 in left. Its total row width including trim goes from 41 to 39 in when it starts with a 1 in left filler. Check loose items, appliances and countertops separately.
 
 For an end blind base, picking **Pan base** previews the accessible width. The dedicated action in Rows shows the edge movement as well. Both paths recheck the selected end before replacing it. Removing a left blind end moves the left edge right by the blind width, keeping the right edge fixed. A right blind end leaves the left edge fixed.
+
+## Inspecting a room
+
+When Room layout reports errors, choose **Inspect before cutting**. Pick a problem or use **Next problem** to see them all, including ones past the first twelve messages. The solid outline marks the affected area. A dashed outline shows an obstruction when the check identifies one. **Follow in model** selects the affected cabinets in 3D. Browsing leaves cabinet positions, parts and cuts alone. A separate repair button or an edit to a measurement can change the project.
+
+For an opening, check its number and the count of problems that share it before moving a cabinet. **Review opening measurements** and **Review run** take you to the existing controls. Recheck the actual location from the same end of the wall, the sill and head above the finished floor, and any trim. One incorrect opening can account for several collisions.
+
+The hatched area shows the intersection in a front view. For example, a cabinet occupying 12–48 in along a wall and 54–84 in above the floor covers a window spanning 19–36 in and 35–73 in by 17 in horizontally and 19 in vertically. The whole window width is inside the case span, and 73 minus 54 gives the covered height. Measuring the same arrangement from the other end of a 144 in wall puts the case at 96–132 in and the opening at 108–125 in. The overlap stays the same.
+
+These are projections of the modeled boxes. Handle and hinge travel, trim and installation clearances need separate checks. A missing plan or location leaves the text of the problem available. Warnings and tips remain in Room layout. A room with no errors still needs site measurements and hardware checks.
