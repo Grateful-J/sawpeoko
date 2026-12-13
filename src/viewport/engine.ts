@@ -24,6 +24,7 @@ import { clippedEdges, partClipPlanes, pickSection, sectionArrows, sectionCorner
 import { fullStyle, sunDirection, type FullStyle } from "../lib/looks";
 import { TextureCache, edgeInk, edgeSets, gridTones, endpointSegments, extendedSegments, faceMode, makeBackdrop, profileSegments, rgbCss, setBackdrop, toneWeights, type EdgeSets } from "./looks";
 import type { UnitSystem } from "../lib/units";
+import { fadeFarGrid, type GridView } from "./gridfade";
 import { onlyProfiles } from "./softprofile";
 import { CameraController, type NavMode } from "./controls";
 import {
@@ -301,6 +302,7 @@ export class ViewportEngine {
   private sectionView: SectionView | null = null;
   private sectionPlanes: GraphSection[] = [];
   private sectionGroup = new THREE.Group();
+  private gridView: GridView = { uGridEye: { value: new THREE.Vector3() }, uGridPx: { value: new THREE.Vector2(1, -1) } };
   private sectionKey = "";
   // Lane 16b: highlight state on the GPU. The faces' shader tints a part by its byte in
   // `partState`; `ownerLines` draws the edges of solids whose byte in `ownerState` is set
@@ -399,10 +401,10 @@ export class ViewportEngine {
     const box = this.contentBox();
     const r = box.getBoundingSphere(new THREE.Sphere()).radius + box.getCenter(new THREE.Vector3()).length();
     this.gridHalf = Math.max(gridHalfExtent(this.spec, r), this.gridSeen);
-    const mk = (pts: Float32Array, color: string, order: number) => {
+    const mk = (pts: Float32Array, color: string, order: number, spacing: number) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(pts, 3));
-      const mat = new THREE.LineBasicMaterial({ color, transparent: true, depthWrite: false });
+      const mat = fadeFarGrid(new THREE.LineBasicMaterial({ color, transparent: true, depthWrite: false }), spacing, this.gridView);
       const l = new THREE.LineSegments(g, mat);
       l.renderOrder = order;
       l.position.z = GRID_DEPTH_OFFSET;
@@ -410,8 +412,8 @@ export class ViewportEngine {
       return l;
     };
     const tones = gridTones(this.style.background, this.theme);
-    this.gridMinor = mk(gridLines(this.spec.minor, this.gridHalf, this.spec.ratio), tones.minor, -2);
-    this.gridMajor = mk(gridLines(this.spec.major, this.gridHalf), tones.major, -1);
+    this.gridMinor = mk(gridLines(this.spec.minor, this.gridHalf, this.spec.ratio), tones.minor, -2, this.spec.minor);
+    this.gridMajor = mk(gridLines(this.spec.major, this.gridHalf), tones.major, -1, this.spec.major);
     (this.gridMajor.material as THREE.LineBasicMaterial).opacity = 0.55;
     this.scene.add(this.gridMinor, this.gridMajor);
     this.updateGridVisibility();
@@ -1771,6 +1773,9 @@ varying float vOwnerState;`,
 
   /** What follows the camera: the backdrop's horizon and the profile / extension lines. */
   private beforeRender(): void {
+    const px = this.pixelScale();
+    this.gridView.uGridEye.value.set(...px.eye);
+    this.gridView.uGridPx.value.set(px.scale, px.ortho ? Math.abs(px.forward[2]) : -1);
     setBackdrop(this.backdrop, this.style, this.theme.vp, this.camera, this.controls.target);
     this.renderer.setClearColor(new THREE.Color(this.style.background ? rgbCss(this.style.background) : this.theme.vp), 1);
     this.updateStyledEdges();
