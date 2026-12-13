@@ -10,9 +10,10 @@ import { fridgeParts } from "./fridge.js";
 import { modelParts } from "./appmodels.js";
 import { wrapItems } from "./wrap.js";
 import { plate } from "./solidplate.js";
+import { softened } from "./drawn.js";
 
 /** @typedef {import("./room.js").Room} Room */
-/** @typedef {{ name: string, tag: "walls" | "runs" | "tops" | "appliances", mat: "wall" | "wall_run" | "top" | "base" | "tall" | "appliance" | "appliance_door" | import("./appmodels.js").Mat, positions: import("./room.js").V3[], faces: number[][][] }} Item */
+/** @typedef {{ name: string, tag: "walls" | "runs" | "tops" | "appliances", mat: "wall" | "wall_run" | "top" | "base" | "tall" | "appliance" | "appliance_door" | import("./appmodels.js").Mat, positions: import("./room.js").V3[], faces: number[][][], edge_flags?: [number, number, number][] }} Item */
 
 /** Illustrative skins inside the footprint. Nothing here is machining stock.
  * @param {Room} room @param {import("./room.js").Corner} c @returns {Item[]} */
@@ -48,7 +49,12 @@ function cornerItems(room, c) {
 function appliancePieces(room, a) {
   /** @param {{ name: string, mat: Item["mat"], poly: import("./room.js").V2[], z0: number, z1: number }} p */
   const solid = ({ name, mat, poly, z0, z1 }) => ({ name, mat, ...prism(poly, z0, z1) });
-  if (a.kind === "refrigerator") return (fridgeParts(room, a) ?? []).map(solid);
+  if (a.kind === "refrigerator")
+    return (fridgeParts(room, a) ?? []).map((p) => {
+      if (!p.mesh) return solid(p);
+      const { positions, faces, edge_flags } = p.mesh;
+      return { name: p.name, mat: p.mat, positions, faces, ...(edge_flags ? { edge_flags } : {}) };
+    });
   const b = applianceBox(room, a);
   if (!b) return [];
   const pieces = /** @type {Omit<Item, "tag">[]} */ (modelParts(room, a) ?? [solid({ name: a.name, mat: "appliance", ...b.box })]);
@@ -77,7 +83,7 @@ export function roomItems(room, cabs = [], more = []) {
   return [
     ...walls,
     ...(room.corners?.flatMap(c => cornerItems(room, c)) ?? []),
-    ...tops(room, cabs).map((t) => ({ name: t.solid ?? t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...(t.holes ? plate(t.shape ?? t.poly, t.holes, t.z0, t.z1) : prism(t.shape ?? t.poly, t.z0, t.z1)) })),
+    ...tops(room, cabs).map((t) => ({ name: t.solid ?? t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...(t.holes ? softened(plate(t.shape ?? t.poly, t.holes, t.z0, t.z1), 25) : prism(t.shape ?? t.poly, t.z0, t.z1)) })),
     ...more.map((t) => ({ name: t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...prism(t.poly, t.z0, t.z1) })),
     ...room.runs.filter((r) => !r.cleared).map((r) => {
       const m = runMark(room, r);

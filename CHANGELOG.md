@@ -12,6 +12,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Real depth.** When the view is still, the insides of sinks, cubbies and gaps go darker, so a bowl looks like a bowl. **View > Corner Shading** turns it off. Orbiting is as quick as it was.
 - Sinks are drawn with round corners, a curved floor, ledges, a rim and a drain, and the countertop opens to match. Cuts and sizes are what they were.
 - Arch, knob and cup pulls read as smooth, not as strips.
+- **Better appliances.** Ranges have round knobs, real burners and three grate sections; doors have eased edges; handles are round bars; the wine fridge shows its racks. A kitchen saved before shows them the next time its room is changed.
 
 ### Added (Handles and pulls, 2026-12-13)
 

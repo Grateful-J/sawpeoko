@@ -6,13 +6,16 @@
 // STARTING VALUE: the owner's models are not known, and no brand's look is copied.
 import { applianceRect, TOL } from "./room.js";
 import { FRIDGE_KEYS, FRIDGE_START } from "./appliancekinds.js";
+import { placer, pull } from "./appmodels.js";
+import { eased } from "./drawn.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").V2} V2 */
 /** @typedef {import("./appliancekinds.js").Appliance} Appliance */
 /** @typedef {import("./appliancekinds.js").FridgeLook} FridgeLook */
-/** A part of a fridge: its name (the case keeps the appliance's own), its material, and its outline and height.
- * @typedef {{ name: string, mat: "appliance" | "appliance_door" | "appliance_trim", poly: V2[], z0: number, z1: number }} Part */
+/** A part of a fridge: its name (the case keeps the appliance's own), its material, its outline and height, and its own shape where it is
+ * not a plain box (a door's eased edges, a round handle).
+ * @typedef {{ name: string, mat: "appliance" | "appliance_door" | "appliance_trim", poly: V2[], z0: number, z1: number, mesh?: import("./drawn.js").Mesh }} Part */
 
 const IN = 0.0254;
 /** Fixed proportions of the drawing (inches), not panel fields. */
@@ -21,6 +24,8 @@ const GRILLE_SLAB = 0.25;
 const HANDLE_W = 0.75;
 const HANDLE_IN = 2;
 const HANDLE_UP = 4;
+const DOOR_ROUND = 0.375 * IN;
+const DOOR_EASE = 0.25 * IN;
 
 /** A refrigerator's details: the one saved with it, its starting values where it does not say. A fridge saved before details
  * existed (no `look` key) draws a side-by-side's doors at half the width, as it always did; any other starts at the values.
@@ -113,8 +118,16 @@ export function fridgeParts(room, a) {
   const out = [];
   const add = (/** @type {string} */ name, /** @type {Part["mat"]} */ mat, /** @type {number} */ t0, /** @type {number} */ t1, /** @type {number} */ d0, /** @type {number} */ d1, /** @type {number} */ z0, /** @type {number} */ z1) => {
     const p = applianceRect(room, a, a.at + t0, a.at + t1, d0, d1, z0, z1);
-    if (!p) return false;
-    out.push({ name, mat, ...p });
+    const to = placer(room, a);
+    if (!p || !to) return false;
+    // A front's edges are eased; a handle is a round bar, bent back to the door at both ends.
+    const mesh =
+      mat === "appliance_door"
+        ? eased(name, [t0, t1, z0, z1], d0, d1, DOOR_ROUND, DOOR_EASE, (t, z, d) => to(t, d, z))
+        : /, handle \d/.test(name)
+          ? pull(name, to, { t: (t0 + t1) / 2, z: (z0 + z1) / 2, len: Math.max(t1 - t0, z1 - z0), upright: z1 - z0 > t1 - t0, d: d0, out: d1 - d0, thick: Math.min(t1 - t0, z1 - z0) })
+          : undefined;
+    out.push({ name, mat, ...p, ...(mesh ? { mesh } : {}) });
     return true;
   };
   // The case: the body to the front, and under it the toe kick set back by the recess; the grille is a dark slab in the recess.
