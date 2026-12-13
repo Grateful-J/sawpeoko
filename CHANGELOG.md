@@ -33,6 +33,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Say it once.** Project setup > **Cabinets** has fronts (full overlay or inset), the gap between them, hinges and shelves for the whole project. Each starts at **Each cabinet says**.
 - Cabinets made before take them with one button, in one undo. One you change by hand is its own and is left alone. Blind corners, farmhouse sinks and sectioned cabinets keep the full overlay fronts they need.
 
+### Fixed (Saving cabinets)
+
+- Save immediately after editing a cabinet or base frame and reopen it with the changed parts and settings together.
+
 ### Fixed (Pulls, 2026-12-13)
 
 - The project's pulls no longer refuse a farmhouse sink base: its short doors keep their pull below the front stretcher.

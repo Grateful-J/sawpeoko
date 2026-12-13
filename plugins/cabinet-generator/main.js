@@ -1594,7 +1594,8 @@ const panel = await ui.registerPanel({
     } else if (!why) liveUpdate();
     return refresh();
   },
-  onAction: (id, values) =>
+  // A save must wait even when a double-click would be ignored by press().
+  onAction: (id, values) => id === "prepareSave" ? prepareSave(values.queued === true) :
     press(async () => {
       if (id === "discardPreview" || id === "applyPreview") {
         const proposed = proposal;
@@ -2131,6 +2132,21 @@ function retarget(from, to) {
   if (pending && pending.id === from) pending.id = to;
   for (const q of queued) if (q.id === from) q.id = to;
 }
+/** Both the model batch and its settings write run inside exclusive(). A save
+ * requested from inside the app's edit queue cannot wait on a batch behind it.
+ * @param {boolean} queuedSave */
+async function prepareSave(queuedSave) {
+  const doc = docCount;
+  const busy = () => pending || pendingBase || holds || pressing;
+  if (!busy()) return;
+  const retry = "Finish the cabinet edit, then save again.";
+  if (queuedSave) throw new Error(retry);
+  await flushEdit();
+  await flushBase();
+  await chain;
+  if (doc !== docCount || busy()) throw new Error(retry);
+}
+
 /** Rebuild the cabinet being edited a moment after the last change. */
 function liveUpdate() {
   if (editing === null) return;

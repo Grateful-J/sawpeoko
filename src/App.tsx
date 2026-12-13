@@ -1347,6 +1347,10 @@ export function App() {
         // the file the model has (#71); in a browser with no picker it asks the name (never a
         // download under a name nobody chose).
         const res = await saveFileLate(name, SHZ, as ? undefined : fileHandle.current, { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, async () => {
+          // Keep the picker on the click. The worker may still be waiting to build
+          // the last typed value or recording the settings of a replacement part.
+          const manager = pluginsRef.current?.manager;
+          await manager?.finishCabinetEdits(CABINET_PLUGIN, !!o.queued);
           if (!o.queued) await queue.current;
           const png = (await engineRef.current?.snapshotThumbnail(512)) ?? new Uint8Array();
           // Plugins' document-scoped stores ride along as plugin-data.json (lane 11), written by

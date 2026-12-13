@@ -724,6 +724,15 @@ export class PluginManager {
     }
   }
 
+  /** Ask only our bundled cabinet editor to finish its live edits before serializing.
+   * Unlike an ordinary panel click, a refusal has to reach the file writer. */
+  async finishCabinetEdits(plugin: string, queued: boolean): Promise<void> {
+    if (this.entries.get(plugin)?.source !== "bundled" || !this.panels.has(`${plugin}/cabinet`)) return;
+    const host = this.hosts.get(plugin);
+    if (!host) throw new Error("The cabinet editor stopped. Check the last edit and save again.");
+    await host.call("panel.action", ["cabinet", "prepareSave", { queued }], "Finish cabinet edits");
+  }
+
   /** A panel field changed (by the person) or a button was pressed. */
   async panelEvent(key: string, kind: "change" | "action", fieldId: string, value?: FieldValue): Promise<void> {
     const p = this.panels.get(key);

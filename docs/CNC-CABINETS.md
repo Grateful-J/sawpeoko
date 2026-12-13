@@ -132,6 +132,8 @@ In the Nesting section, click **CNC setup…**. Pick your machine, router and co
 
 ## Make and edit a cabinet
 
+After editing an existing cabinet or base frame, press Enter or leave the field to commit the value. **Save** and **Save As** wait for the live rebuild and its settings. If the app asks you to finish an edit, check the panel and save again. An unbuilt draft or an invalid measurement stays out of the saved model.
+
 ### Choose a starting cabinet
 
 **Start from** is a clean start: a Base picked after a Tall pantry is the same Base as one picked first.
