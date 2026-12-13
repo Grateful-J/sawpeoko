@@ -7,7 +7,7 @@ import type { Facing } from "./facing";
 import type { Joint } from "./joints";
 import { pieceBounds, type Piece } from "./pieces";
 
-export type JointKind = "rail-dado" | "back-groove" | "bottom-groove" | "nailer-dado" | "other" | "unrecognised";
+export type JointKind = "rail-dado" | "back-groove" | "bottom-groove" | "nailer-dado" | "wall-step" | "other" | "unrecognised";
 export type GapKind = "reveal" | "shelf-side" | "runner-space" | "gap";
 export interface Num {
   value: number;
@@ -132,6 +132,22 @@ export function expectedFor(j: Joint, pieces: Piece[], s: Sizes): JointExpected 
     const inside = l && r ? pieceBounds(r).lo[0] - pieceBounds(l).hi[0] : 0;
     const floorGap = across && l && r ? withShop(PANEL_GAP, PANEL_GAP_WORDS, s, inside + 2 * (gd - PANEL_GAP)) : { value: PANEL_GAP, source: PANEL_GAP_WORDS };
     return { kind: "bottom-groove", cheekAxis: 2, cheeks: [fit, fit], floorGap, depth: { value: gd, source: "the planner's own starting value: half the drawer side's thickness or 1/4 in, whichever is less; no maker's or standard's figure was found" }, ends: [] };
+  }
+  // Drawer box corners > Step in the sides (cabinet.js drawerStep, stepCuts): each side's inside face is stepped at both ends, as
+  // wide as the wall is thick, and the box's front and back walls are two steps longer than the box is wide inside. Not on a
+  // trash pull-out (cabinet.js: its bin frame's dado would show past the frame).
+  const wall = /^(?:Drawer \d+ (sub-front|back)|Tray \d+ (front|back))$/.exec(tongue);
+  if (wall && s.drawerCorner === "step" && s.layout !== "trash" && /^(Drawer|Tray) \d+ (left|right)$/.test(socket)) {
+    const rear = (wall[1] ?? wall[2]) === "back";
+    // cabinet.js: the step is as deep as the bottom's groove (gd), half the side or 1/4 in, the less.
+    const depth: Num = { value: Math.min(s.drawerThickness / 2, 0.25 * IN), source: "the planner's step: half the drawer side's thickness or 1/4 in, whichever is less (Popular Woodworking's drawer box article cuts it 1/4 in deep in 1/2 in sides)" };
+    const floorGap: Num = { value: 0, source: "the box's front and back walls are cut the inside width and two steps long, so each end bears on the bottom of its step: the glue face" };
+    const shoulder: Num = { value: 0, source: "the step is cut as wide as the wall is thick, so the wall's inside face bears on the step's shoulder" };
+    // The back stands over the bottom, which slides in under it: below the back the step runs into the bottom's groove, whose
+    // lower side is the bottom's thickness (the back's stock) and the Fit below (cabinet.js gz).
+    const under: Num = { value: s.backThickness + s.fit, source: "the bottom's groove, which the step runs into under the back: its lower side is the bottom's thickness and the cabinet's Fit below the back" };
+    const ends = j.ends.map((e) => (rear && e.axis === 2 && e.low === socket ? under : null));
+    return { kind: "wall-step", cheekAxis: 1, cheeks: rear ? [shoulder, null] : [null, shoulder], floorGap, depth, ends };
   }
   if (tg === "Back" && s.back && s.backMount === "groove") {
     const c = backClearance(s) / 2;
