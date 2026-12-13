@@ -139,4 +139,6 @@ Every change rebuilds the group, one undo step each ("Run A", "Mark a door", "Pl
 
 In **Appliances**, edit a range. Choose **Add range hood** if needed and **Try storage over a 30″ hood**. Edit the body and gap. Choose the duct route and reserve enough room for the full fittings. Set the cabinet top from the floor, box depth, stock and shelves. **Show interior** hides the two fronts. Place or update the hood to see the new storage. Cancel keeps the saved layout.
 
+**Check an item** compares its upright dimensions with one opening, including a sideways turn. Include handles and space to lift the item out. A suggested shelf count keeps as many shelves as possible with equal spacing. Try the change, then update the hood or cancel. The measurements are temporary. Uncheck to clear them. The lowest storage surface is measured from the floor and the hood projection from the finished doors. Verify access, hinges and shelf loads separately.
+
 The [source review and dimensional checks](../../docs/research/hood-storage.md) explain the model mismatch and planning assumptions. This option changes the room preview only. No cabinet parts, holes or duct patterns are sent to the shop.

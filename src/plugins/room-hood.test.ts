@@ -3,7 +3,7 @@ import {hoodSpace} from "../../plugins/room-layout/hoodstorage.js";
 import type {Cab} from "../../plugins/room-layout/room.js";
 import type {HoodCabinet} from "../../plugins/room-layout/appliancekinds.js";
 import { describe, expect, it } from "vitest";
-import { addAppliance, changeAppliance, removeAppliance } from "../../plugins/room-layout/appliances.js";
+import { addAppliance, applianceAction, applianceChange, applianceSection, changeAppliance, removeAppliance } from "../../plugins/room-layout/appliances.js";
 import { readAppliance } from "../../plugins/room-layout/appliancekinds.js";
 import { roomItems } from "../../plugins/room-layout/items.js";
 import { applianceRunSpans, defaults, emptyRoom, hoodBox, IDENTITY, readRoom, uppersOver } from "../../plugins/room-layout/room.js";
@@ -70,8 +70,13 @@ describe("under-cabinet hood", () => {
   it("keeps the existing chimney room byte for byte", () => {
     const {room,appliance} = kitchen();
     appliance.hood=hood;
-    expect(createHash("sha256").update(JSON.stringify(roomItems(room))).digest("hex"))
-      .toBe("f9783851188dbb8b6d1ebcbc16db1d69a88260d6ce5bc720d9a8372007206f1a");
+    const items=roomItems(room);
+    const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+    // The detailed range added two grate pieces. Compare the full room with
+    // dev and the chimney itself with the original hood fixture independently.
+    expect(hash(items)).toBe("aca92976b379f033122802227d3839835459bd7f74be40c324e40db72daefda0");
+    expect(hash(items.filter(i=>i.name.startsWith("Range hood"))))
+      .toBe("0e3b72d79376b031e34cea6db2ca50d8790296416aadd5e865992cf75e4760d8");
   });
 
   for (const route of ["rear","turn","rise"] as const) it("reserves the complete "+route+" route and saves the shelves", () => {
@@ -103,6 +108,48 @@ describe("under-cabinet hood", () => {
     const highCab:Cab={id:7,name:"Small upper",min:[2,.05,2.2],max:[2.2,.2,2.3],world:IDENTITY};
     expect(changeAppliance(room,[highCab],appliance.id,{hood:h})).toHaveProperty("error",expect.stringContaining("Small upper"));
     expect(JSON.stringify(roomItems(removeAppliance(restored,range.id)))).toBe(JSON.stringify(roomItems(removeAppliance(room,range.id))));
+  });
+
+  it("checks one upright item without changing the room or drafting a hood until requested", () => {
+    const {room,appliance} = kitchen();
+    appliance.hood={...body,cabinet:{...cabinet,shelves:3}};
+    const before=JSON.stringify([room,roomItems(room)]);
+    const edit=(id:string,v:string|boolean|number)=>applianceChange(room,[],id,v,typeof v==="number"?v:null);
+    const field=(id:string)=>applianceSection(room,true).find(f=>f.id==="appHood"+id);
+    try {
+      edit("appEdit",String(appliance.id));
+      expect(field("Reach").text).toContain("72.852 in from floor");
+      expect(field("Reach").text).toContain("6.948 in past doors");
+      edit("appHoodCheck",true);
+      for(const v of [NaN,Infinity,-1,0]) {
+        edit("appHoodItemWidth",v);
+        expect(field("ItemWidth").value).toBe(0);
+        expect(field("Fit").text).toContain("Enter all three");
+      }
+      edit("appHoodItemWidth",7*I);
+      edit("appHoodItemDepth",16*I);
+      edit("appHoodItemHeight",8*I);
+      expect(field("Fit").text).toContain("Turn sideways");
+      expect(field("Fewer").label).toBe("Try 1 shelf");
+      expect(field("Apply")).toBeUndefined();
+      expect(applianceAction(room,[],"appHoodFewer",null)).toEqual({});
+      // Two 9.322 in openings plus three .752 panels fill the 20.9 in box.
+      expect(field("Fit").text).toContain("12.496 in wide × 4.248 in deep × 1.322 in high");
+      expect(field("Fewer")).toBeUndefined();
+      expect(field("Apply")).toBeDefined();
+      edit("appHoodItemHeight",9.322*I);
+      expect(field("Fit").text).toContain("Too close");
+      edit("appHoodItemHeight",9.3221*I);
+      expect(field("Fit").text).toContain("short by under 0.001 in");
+      edit("appHoodRoute","rise");
+      expect(field("Fewer")).toBeUndefined();
+      expect(field("Fit").text).toContain("Depth short by 4.752 in");
+      edit("appHoodZone",30*I);
+      expect(field("Fit")).toBeUndefined();
+      applianceAction(room,[],"appHoodCancel",null);
+      expect(field("Check").value).toBe(false);
+      expect(JSON.stringify([room,roomItems(room)])).toBe(before);
+    } finally { edit("appEdit",""); }
   });
 
   it("refuses a cabinet that cannot contain its storage and treats invalid saved options as untrusted", () => {
