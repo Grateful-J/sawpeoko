@@ -3,6 +3,7 @@ import type { Filler, Space } from "./voidspace.js";
 export const OFFERS: string;
 export const MAKE: string;
 export const LIST: string;
+export const ASK_AGAIN: number[];
 export function readFillers(a: unknown): Filler[];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Field = { type: string; id?: string; text?: string; [k: string]: any };

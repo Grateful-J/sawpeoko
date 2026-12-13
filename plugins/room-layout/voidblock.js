@@ -22,6 +22,9 @@ export const LIST = "voids";
 /** The most shelves offered (the Cabinet generator's own most). */
 const SHELVES = 6;
 const IN = 0.0254;
+/** When the Cabinet generator did not answer about the fillers in the model, how long until it is asked again, each time: it may be starting, as
+ * when a file opens with the app. After the last it is taken to be off, until something changes. Timing only: nothing is cut from it. */
+export const ASK_AGAIN = [500, 1000, 2000, 4000, 8000];
 const OFF = "Enable Cabinet generator to make it.";
 
 /** What came back as a list of fillers, each checked: a plugin's answer is data. @param {unknown} a @returns {Filler[]} */
@@ -43,6 +46,8 @@ export function createVoid(host) {
   let fillers = [];
   /** Fillers in the model nothing is known of: copied or changed by hand (how many), or all of them while the Cabinet generator is off. */
   let unknown = { count: 0, off: false };
+  /** How often it has been asked in vain, and the next time it will be. @type {{ n: number, timer: ReturnType<typeof setTimeout> | null }} */
+  const again = { n: 0, timer: null };
   /** @type {Target | null} */
   let target = null;
   /** The filler selected in the model when it was last looked at. @type {number | null} */
@@ -85,6 +90,7 @@ export function createVoid(host) {
     reset() {
       fillers = [];
       unknown = { count: 0, off: false };
+      again.n = 0;
       target = under = chosen = null;
       asked.clear();
     },
@@ -93,6 +99,13 @@ export function createVoid(host) {
       const listed = ids.length ? await host.ask(CABINETS, LIST, null).catch(() => null) : [];
       fillers = readFillers(listed).filter((f) => ids.includes(f.id));
       unknown = { count: ids.length - fillers.length, off: listed === null };
+      if (listed !== null) again.n = 0;
+      else if (!again.timer && again.n < ASK_AGAIN.length) {
+        again.timer = setTimeout(() => {
+          again.timer = null;
+          void host.redraw();
+        }, ASK_AGAIN[again.n++]);
+      }
       if (target?.edit && !fillers.some((f) => f.id === target?.edit?.id)) target = null;
     },
     /** What is selected now: a filler newly selected shows its block, and anything else puts a filler's block away. One that stays selected

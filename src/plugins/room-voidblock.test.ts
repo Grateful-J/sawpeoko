@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planMakeVoid, voidOffers } from "../../plugins/cabinet-generator/voidkeep.js";
 import { emptyRoom, type Cab, type Room } from "../../plugins/room-layout/room.js";
-import { createVoid, LIST, MAKE, OFFERS, readFillers, type Field } from "../../plugins/room-layout/voidblock.js";
+import { ASK_AGAIN, createVoid, LIST, MAKE, OFFERS, readFillers, type Field } from "../../plugins/room-layout/voidblock.js";
 import { refitOf, type Filler } from "../../plugins/room-layout/voidspace.js";
 import { checkBody } from "./panel";
 import { project } from "./void.testkit";
@@ -193,6 +193,42 @@ describe("a filler in the model", () => {
     const off = stand(false);
     await off.v.read([3, 4]);
     expect(off.v.findings(bay, cabs)).toEqual([{ tone: "warning", text: "Enable Cabinet generator to check the void fillers against their spaces." }]);
+  });
+
+  it("a Cabinet generator still starting is asked again a few times, then taken to be off; a file with no filler never waits", async () => {
+    vi.useFakeTimers();
+    try {
+      const { v, asks, redraw } = stand(false);
+      await v.read([]);
+      await vi.runAllTimersAsync();
+      expect(asks).toEqual([]);
+      expect(redraw).not.toHaveBeenCalled();
+      // Each redraw reads the model again, as the room's refresh does.
+      redraw.mockImplementation(() => v.read([7]));
+      await v.read([7]);
+      await v.read([7]);
+      await vi.runAllTimersAsync();
+      expect(redraw).toHaveBeenCalledTimes(ASK_AGAIN.length);
+      await v.read([7]);
+      await vi.runAllTimersAsync();
+      expect(redraw).toHaveBeenCalledTimes(ASK_AGAIN.length);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("selected before the Cabinet generator could answer, its block comes when it does", async () => {
+    const { v, id, fields, here } = await made();
+    const kept = here.splice(0, here.length);
+    v.reset();
+    await v.read([id]);
+    v.selected(bay, cabs, id);
+    expect(fields()).toEqual([]);
+    here.push(...kept);
+    await v.read([id]);
+    v.selected(bay, cabs, id);
+    await settle();
+    expect(fields()[0].text).toMatch(/^Void filler 1 · /);
   });
 
   it("what the Cabinet generator answers is read as data", () => {
