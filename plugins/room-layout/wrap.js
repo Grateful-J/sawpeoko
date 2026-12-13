@@ -1,6 +1,7 @@
 // @ts-check
 // Display geometry only. Keep every insert inside the closed envelope. No
 // runner travel, hinge motion, shelf loading or drilling inferred from it.
+import { turnItems } from "./turnbase.js";
 import { STEM, skin } from "./cornerstorage.js";
 import { prism } from "./room.js";
 import { rect } from "./solidplate.js";
@@ -22,7 +23,7 @@ export function wrapItems(c, b) {
   const pitch = (c.height - t) / levels.length;
   /** @param {string} name @param {V2[]} poly @param {number} lo @param {number} hi @param {Item["mat"]} [mat] */
   function add(name, poly, lo, hi, mat = "wall_run") {
-    out.push({ name: "L-shaped upper · " + name, tag: "runs", mat, ...prism(poly.map(([u,v]) => p(u,v)), lo, hi) });
+    out.push({ name: (c.turn ? "Lazy Susan base · " : "L-shaped upper · ") + name, tag: "runs", mat, ...prism(poly.map(([u,v]) => p(u,v)), lo, hi) });
   }
   /** @param {number} inset @returns {V2[]} */
   const deck = inset => [[inset,inset], [r-inset,inset], [r-inset,front], [front,front], [front,q-inset], [inset,q-inset]];
@@ -72,6 +73,10 @@ export function wrapItems(c, b) {
         }
       }
     }
+  }
+  if (c.turn) {
+    turnItems(c,c.turn,t,add);
+    return out;
   }
   for (const [i, level] of levels.entries()) {
     const z = z0 + i*pitch;

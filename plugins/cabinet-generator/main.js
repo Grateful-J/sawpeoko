@@ -27,6 +27,7 @@ import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft,
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
+import { PAN, cookwareFit, panRoom, replaceBlind, withoutPan } from "./panbase.js";
 import { insert, JARS, onTracks } from "./spiceinserts.js";
 import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./specialuppers.js";
 import { blindOn } from "./blind.js";
@@ -109,10 +110,11 @@ let typedWidth = false;
 /** The Start from pick this cabinet's settings began as ("" for none yet, or for a cabinet that was selected): the select keeps showing it. */
 let presetId = "";
 let reviewOpen = false;
-/** @type {{ preset:string, sizes:Sizes, error:string|null } | null} */
+/** @type {{ preset:string, sizes:Sizes, error:string|null, shift?:number } | null} */
 let proposal = null;
 /** @type {string[]} */
 let following = [];
+let previousName = "";
 /** @type {Map<number,{key:string,done:Set<string>}>} */
 const verified = new Map();
 let rowKey = "";
@@ -131,19 +133,31 @@ function reviewFields(out,built,id) {
       "Session only. Checks apply to this cabinet as built. They reset after changes to the cabinet or its row. Check the room for new obstacles. This list does not approve hardware or cuts."));
     checks.forEach((label,i)=>out.push({type:"checkbox",id:"siteCheck"+i,label,value:done.has(label)}));
   }
+}
+
+/** Keep the preview with the preset on Overview, independent of the open section.
+ * @param {Field[]} out @param {Sizes} built */
+function previewFields(out,built) {
   if (!proposal) return;
-  const {rows,edges,motion} = compareCabinets(built,proposal.sizes,following,exactSaid);
+  const {rows,edges,motion} = compareCabinets(built,proposal.sizes,following,exactSaid,proposal.shift,previousName);
   out.push({type:"note",id:"reviewName",tone:sinkSpace(built)?"warning":"info",
       text:built.name+" → "+proposal.sizes.name+(sinkSpace(built) ? ". Check the sink, plumbing and disposal first." : ".")},
     {type:"table",id:"newSize",columns:["Box","Now","Proposed"],rows},
     {type:"note",id:"rowMotion",text:edges+" "+motion,tone:"info",
       more:"Facing the fronts. Includes attached fillers, panels and openings. Check walls, appliances, frame and countertop separately."});
+  if (proposal.shift!==undefined) out.push(help("Keep the accessible edge. Check support over the unused corner."));
   const problem = why || proposal.error;
   if (problem) out.push({type:"note",text:problem,tone:"warning"});
   out.push({type:"button",id:"discardPreview",label:"Keep current cabinet"},
     {type:"button",id:"applyPreview",label:"Apply replacement",disabled:!!problem});
 }
 let sinkOpen = false;
+// Measurements belong to the person comparing cabinets. Never persist them on a part.
+let measurePans = false;
+/** @type {Record<string,number>} */
+let cookware = {};
+const cookwareFields = {fitRim:"Pan rim thickness",fitPanHigh:"Pan upright height",fitPanDeep:"Pan front to back",
+  fitHandles:"Pot across handles",fitPotHigh:"Pot with lid",fitPotDeep:"Pot front to back",fitGap:"Extra space per dimension"};
 /** The edited cabinet's settings as built (null when they were never kept), and its units. */
 let kept = /** @type {Sizes | null} */ (null);
 let keptUnits = false;
@@ -465,7 +479,7 @@ const read = (values) => {
   else if (v.joinery === "dowels" || v.joinery === "confirmat") Object.assign(v, { dados: false, fastener: v.joinery });
   if (v.backType === "groove" || v.backType === "butt") Object.assign(v, { back: true, backMount: v.backType });
   else if (v.backType === "none") v.back = false;
-  for (const k of ["preset", "sheet", "pullsFrom", "view", "joinery", "backType", "shopOn", "place", "filler", "stripOn", ...TEST_FIELDS, ...SECTIONS.map((x) => x.id)]) delete v[k];
+  for (const k of ["preset", "sheet", "pullsFrom", "view", "joinery", "backType", "shopOn", "place", "filler", "stripOn", "measurePans", ...Object.keys(cookwareFields), ...TEST_FIELDS, ...SECTIONS.map((x) => x.id)]) delete v[k];
   return normalize({ ...sizes, .../** @type {Partial<Sizes>} */ (v) }, metric());
 };
 
@@ -694,7 +708,8 @@ function details() {
     if (project?.heights) out.push(help(`Project: counter ${said(project.heights.counter)}, uppers to ${said(heightsOf(project.heights, project.base, project.grid).upperTop)}.`));
   } else if (view === "secLayout") {
     out.push(pick("layout", "Style", s.layout, [["doors", "Doors and shelves"], ["drawers", "Drawers"], ["mixed", "Drawers over a door"], ["trash", "Trash pull-out"], ["shelves", "Open shelves"], ["sections", "Sections, each its own"]]));
-    if (s.spice) out.push(...shelfTypeFields(s));
+    if (s.panSide) out.push(help("Edit pan storage above. Change Style to remove the rack."));
+    else if (s.spice) out.push(...shelfTypeFields(s));
     else if (s.layout === "sections") out.push(...sectionFields(s));
     else if (hasShelves()) {
       out.push({ type: "number", id: "shelves", label: "Shelves", unit: "count", value: s.shelves, min: 0, max: 20 });
@@ -1237,22 +1252,41 @@ function body() {
   if (editing !== null && kept && !blindOn(sizes) && sizes.layout === "doors" && ((sizes.top === "stretchers" && !sizes.shelves) || apronOn(sizes))) {
     // Use the generator's own sink choices and ordinary live edit, including the
     // undermount choices when installed. Selecting a cabinet changes no parts.
+    out.push(help(`To keep ${kept.name}, choose New cabinet before picking another build.`));
     const sinks = sinkFields(sizes);
     const fitted = sinks.some(f => f.type === "select" && (f.id === "apron" || f.id === "bowl") && f.value !== "none");
     out.push({ type: "button", id: "sinkPicker", label: sinkOpen ? "Close sink options" : fitted ? "Edit sink" : "Add sink", primary: true });
     if (sinkOpen) out.push(...sinks);
   }
-  if (editing !== null && kept) reviewFields(out,kept,editing);
+  if (editing !== null && kept) previewFields(out,kept);
   out.push(
     {
       type: "select",
       id: "preset",
-      label: previewOn() ? "Preview replacement" : "Start from",
+      label: previewOn() ? "Preview replacement" : editing === null ? "Start from" : "Replace selected",
       value: proposal?.preset ?? presetId,
-      options: [{ value: "", label: "Choose a cabinet..." }, ...[...PRESETS, ...SPECIAL_UPPERS].map((p) => ({ value: p.id, label: p.label }))],
+      options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...[...PRESETS, PAN, ...SPECIAL_UPPERS].map((p) => ({ value: p.id, label: p.label }))],
     },
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
   );
+  if (sizes.panSide) {
+    out.push(pick("panSide","Pan rack",sizes.panSide,[["left","Left"],["right","Right"]]),
+      pick("sec1Front","Front",sizes.sec1Front,[["door","One door"],["open","Open shelves"]]),
+      len("panBay","Pan bay",sizes.panBay ?? 0),
+      {type:"number",unit:"count",id:"panSlots",label:"Pan slots",min:1,max:8,value:sizes.panSlots},
+      len("panDepth","Rack depth",sizes.panDepth ?? 0), len("panHeight","Divider height",sizes.panHeight ?? 0),
+      len("sec1High","Below shelf",sizes.sec1High),
+      {type:"note",id:"panRoom",tone:"info",text:panLine(sizes),more:"The pan bay includes the internal dividers and one end. The outer end adds one sheet thickness. Measure pans across the rim and pots across handles. The rack lifts out in one piece. The full-width shelf is fixed when built."});
+    out.push({type:"checkbox",id:"measurePans",label:"Check my cookware",value:measurePans});
+    if (measurePans) {
+      const {text,tone,canTurn} = fitReport(sizes);
+      for (const [id,label] of Object.entries(cookwareFields)) out.push(len(id,label,cookware[id] ?? 0));
+      out.push({type:"note",id:"cookwareResult",text,tone,
+        more:"Session only. Zero skips a measurement. The extra gap is total on each axis. Measure the full thickness across the rolled edges. The pan must sit fully on the rack. Check the open door and the approach by hand."},
+        {type:"button",id:"swapPan",label:"Turn pan onto its other edge",disabled:!canTurn},
+        {type:"button",id:"clearCookware",label:"Clear measurements"});
+    }
+  }
   if (sizes.spice) {
     const tracked = onTracks(sizes.spice);
     out.push(pick("spice", "Spice rack", sizes.spice, [["pullout", "Narrow pull-out"], ["open", "Open rack"], ["door", "Door-mounted"],
@@ -1291,6 +1325,7 @@ function body() {
     if (place === "cornerRight" || place === "cornerLeft") out.push(len("filler", "Corner filler", filler), help("From the corner cabinet's carcass front to the new one's side, for its doors and pulls to clear."), { type: "checkbox", id: "stripOn", label: "Add the filler strip", value: stripOn() });
     else if (deadSide(place)) out.push(len("filler", "Corner filler", filler), help("Each row's fronts stop this far short of the other's."));
   }
+  if (editing !== null && kept) reviewFields(out,kept,editing);
   for (const sec of SECTIONS) {
     if (!sec.applies()) continue;
     out.push({ type: "section", id: sec.id, label: sec.label, summary: capSummary(sec.summary()), value: view === sec.id });
@@ -1302,6 +1337,28 @@ function body() {
   if (editing !== null && replace) out.push({ type: "button", id: "replace", label: replace });
   out.push({ type: "note", id: "status", text: "" }, { type: "note", id: "summary", text: "" });
   return out;
+}
+
+/** @param {Sizes} s */
+function fitReport(s) {
+  const {left,right} = laminateOf(s);
+  const back = s.back ? s.backThickness+(s.backMount==="groove" ? backInsetOf(s) : 0) : s.nailers==="none" ? 0 : s.thickness;
+  const fit = cookwareFit({...s,width:s.width-left-right},back,cookware,exactSaid);
+  return {text:fit.text,tone:fit.warning ? /** @type {const} */ ("warning") : /** @type {const} */ ("info"),canTurn:fit.swap};
+}
+
+/** @param {Sizes} s */
+function fitUpdates(s) {
+  const {text,tone,canTurn} = fitReport(s);
+  return {cookwareResult:{text,tone},swapPan:{disabled:!canTurn}};
+}
+
+/** @param {Sizes} s */
+function panLine(s) {
+  const {left,right} = laminateOf(s);
+  const r = panRoom({...s,width:s.width-left-right});
+  if (Math.min(r.slot,r.pots,r.tall,r.above) <= 0) return "Adjust the bay, slots or shelf height.";
+  return `Each slot ${exactSaid(r.slot)} wide × ${exactSaid(r.tall)} high · Pots ${exactSaid(r.pots)} wide after hinges · Above ${exactSaid(r.above)} high`;
 }
 
 /** @param {Sizes} s */
@@ -1346,6 +1403,7 @@ const panel = await ui.registerPanel({
       if (editing === null || !kept) return;
       if (id === "reviewOpen") {
         reviewOpen = values[id] === true;
+        if (reviewOpen) view = "";
         proposal = null;
       } else {
         const item = measurements(kept)[Number(id.slice("siteCheck".length))];
@@ -1363,6 +1421,7 @@ const panel = await ui.registerPanel({
     // A group's heading: open it (closing the one that was), or close it.
     if (SECTIONS.some((x) => x.id === id)) {
       sinkOpen = false;
+      reviewOpen = false;
       view = values[id] ? id : "";
       void storage.app.set("view", view);
       return refresh();
@@ -1374,6 +1433,16 @@ const panel = await ui.registerPanel({
       void storage.app.set("testKind", testKind);
       shown = "";
       return refresh();
+    }
+    if (id === "measurePans") {
+      measurePans = values[id] === true;
+      return refresh();
+    }
+    if (Object.hasOwn(cookwareFields,id)) {
+      const v = values[id];
+      cookware[id] = typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
+      lastSent.delete("cabinet");
+      return panel.update({fields:fitUpdates(sizes)});
     }
     if (id.startsWith("fit_")) {
       picks = { ...picks, [id.slice(4)]: String(values[id] ?? "") };
@@ -1406,8 +1475,22 @@ const panel = await ui.registerPanel({
       sinkOpen = false;
       const p = String(values.preset ?? "");
       if (!p) return refresh();
-      const chosen = [...PRESETS, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
+      const chosen = [...PRESETS, PAN, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
       if (!chosen) return;
+      // The pan conversion keeps the accessible edge. Offer it only for an eligible end cabinet.
+      if (p === "pan" && editing !== null && kept && blindOn(kept)) {
+        const conversion = replaceBlind(kept,keptUnits);
+        const end = rowView.kind==="row" && (kept.blind==="left" ? rowView.row[0] : rowView.row.at(-1));
+        if (!conversion || !end || end.id!==editing) {
+          shown = "";
+          void ui.notify("Select the blind cabinet at the end of its row or start a new pan base.",{kind:"warning"});
+        } else {
+          const {sizes:after,rowShift} = conversion;
+          proposal = {preset:p,sizes:after,shift:rowShift,error:planCabinet(after,keptUnits).error};
+          shown = "";
+        }
+        return refresh();
+      }
       // On a ladder base (the project's) a cabinet starts with no toe kick, its box the kick shorter: the base frame's own arithmetic.
       const typed = read(values);
       let started = applyPreset(typed, p, metric());
@@ -1451,6 +1534,8 @@ const panel = await ui.registerPanel({
         shown = "";
       }
       if (id === "spiceLevels" && sizes.spice === "open") sizes = { ...sizes, sec1Count: (sizes.spiceLevels ?? 1) - 1 };
+      if (id === "sec1Front" && sizes.panSide) sizes = {...sizes,sec2Front:sizes.sec1Front === "open" ? "open" : "shared"};
+      if (id === "layout" && sizes.panSide) sizes = withoutPan(sizes);
       if (id === "layout" && sizes.spice) sizes = plainUpper(sizes);
       if (id === "width") typedWidth = true;
       // A sheet of the project: its thickness for the carcass and the drawer faces, and its name on the materials.
@@ -1515,6 +1600,12 @@ const panel = await ui.registerPanel({
         const proposed = proposal;
         if (id === "applyPreview" && proposed && !proposed.error && !why && editing !== null && kept) {
           if (pending || queued.size) return ui.notify("Let the previous edit finish and preview again.",{kind:"warning"});
+          if (proposed.shift!==undefined) {
+            proposal = null;
+            shown = "";
+            await convertBlind("panFromBlind_"+editing);
+            return refresh();
+          }
           sizes = proposed.sizes;
           presetId = proposed.preset;
           typedWidth = false;
@@ -1522,6 +1613,12 @@ const panel = await ui.registerPanel({
           liveUpdate();
         }
         proposal = null;
+        shown = "";
+        return refresh();
+      }
+      if (id === "swapPan" || id === "clearCookware") {
+        if (id === "clearCookware") cookware = {};
+        else if (fitReport(sizes).canTurn) [cookware.fitPanHigh,cookware.fitPanDeep] = [cookware.fitPanDeep,cookware.fitPanHigh];
         shown = "";
         return refresh();
       }
@@ -1633,6 +1730,8 @@ async function explain() {
   const planned = wrong ? null : all;
   /** @type {Record<string, Record<string, unknown>>} */
   const fields = {
+    ...(sizes.panSide ? {panRoom:{text:panLine(sizes)}} : {}),
+    ...(sizes.panSide && measurePans ? fitUpdates(sizes) : {}),
     ...(onTracks(sizes.spice) || sizes.spice === "angled" ? {spiceClear:{text:spiceRoom(sizes).text}} : {}),
     generate: { label: generateLabel(place, anchor?.name ?? null, editing !== null), disabled: !!wrong },
     status:
@@ -1735,6 +1834,25 @@ async function exclusive(fn) {
 /** A button press (or the frame tool's click, or the command) being handled: a second one
  * meanwhile is dropped, so a double-click does it once. */
 let pressing = false;
+/** Recheck the current selection and row before applying the preview or the Rows shortcut.
+ * @param {string} id */
+async function convertBlind(id) {
+  await flushEdit();
+  return exclusive(async () => {
+    const snap = await snapshot();
+    const current = await rowFocus(snap);
+    if (current.kind !== "row" || current.selected.length !== 1) return syncOnce();
+    const c = current.selected[0];
+    const proposal = replaceBlind(c.sizes,c.metric);
+    if (!proposal || id !== "panFromBlind_"+c.id ||
+      (c.sizes.blind === "left" ? current.row[0] : current.row.at(-1))?.id !== c.id) return syncOnce();
+    if (snap.context === c.id) return ui.notify("Close the cabinet before replacing it.",{kind:"warning"});
+    const problem = planCabinet(proposal.sizes,c.metric).error;
+    if (problem) return ui.notify(problem,{kind:"warning"});
+    return generateNow("update",proposal.sizes,c.id,false,{rowShift:proposal.rowShift});
+  });
+}
+
 /** @template T @param {() => Promise<T>} fn @returns {Promise<T | undefined>} */
 async function press(fn) {
   if (pressing) return undefined;
@@ -1778,6 +1896,7 @@ async function syncOnce() {
   // What the cabinets around the edited one's openings, and over them, say (Ends, fillers and openings).
   const around = id !== null && list.some((c) => c.id === id) ? rowOf(list, id) : [];
   const pos = around.findIndex(c=>c.id===id);
+  previousName = pos>0 ? around[pos-1].name : "";
   following = pos<0 ? [] : around.slice(pos+1).map(c=>c.name);
   const currentKey = id===null ? "" : JSON.stringify([key,around.map(c=>[c.id,c.world,c.width,c.depth,c.height,c.name,c.ends])]);
   if (currentKey!==rowKey) {
@@ -2383,7 +2502,8 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     if (editing === own.id) {
       // Still the cabinet the panel shows: it is what was built (what is typed meanwhile stays).
       editing = id;
-      editingKey = `n${holder}|${mine.p ?? ""}`;
+      // A row action replaces the whole blind base. Reload its new controls on selection.
+      editingKey = made.panSide && f0?.sizes && blindOn(f0.sizes) ? null : `n${holder}|${mine.p ?? ""}`;
       kept = made;
       why = null;
       replace = null;
@@ -3168,6 +3288,16 @@ function rowsBody() {
   // One placed cabinet with one hinge side (not two doors, not blind): its hinges on the other side in one step.
   if (v.kind === "row" && v.selected.length === 1) {
     const c = v.selected[0];
+    const replacement = replaceBlind(c.sizes,c.metric);
+    if (replacement && (c.sizes.blind === "left" ? v.row[0] : v.row.at(-1))?.id === c.id) {
+      const pos = v.row.findIndex(item=>item.id===c.id);
+      const motion = compareCabinets(c.sizes,replacement.sizes,v.row.slice(pos+1).map(x=>x.name),
+        exactSaid,replacement.rowShift,v.row[pos-1]?.name);
+      out.push({type:"note",id:"panMovement",tone:"info",text:motion.edges+" "+motion.motion},
+        {type:"button",id:"panFromBlind_"+c.id,label:`Replace ${c.name} with ${exactSaid(replacement.sizes.width)} pan base`},
+        help(`Leave ${exactSaid(c.sizes.blindWidth)} empty on the ${c.sizes.blind}.`,
+          "Only the selected end cabinet changes. Keep its accessible edge, depth and height. Plan corner filler, floor frame and countertop support separately."));
+    }
     // Not twice: the Cannot open list above may already show this cabinet's hinge button.
     if (doorsIn(c.sizes) && c.sizes.doors !== "two" && !blindOn(c.sizes) && !out.some((f) => f.id === `hinge_${c.id}`)) out.push({ type: "button", id: `hinge_${c.id}`, label: `Hinges on the ${c.sizes.hingeSide === "left" ? "right" : "left"}` });
   }
@@ -3533,6 +3663,7 @@ const rowsPanel = await ui.registerPanel({
       const v = rowView;
       const show = gapFixes.find((x) => x.overlap && id === `showFrames_${x.id}_${x.side}`);
       if (show) return model.select([{ kind: "instance", id: show.id }]);
+      if (id.startsWith("panFromBlind_")) return convertBlind(id);
       if (id.startsWith("fitOpening_")) {
         await flushEdit();
         return exclusive(async () => {

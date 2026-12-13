@@ -27,6 +27,7 @@ import { MOST, tips } from "./tips.js";
 import { deletedFromRun, REFIT_TITLE, refitLine } from "./refit.js";
 import { aimHeight, faceLines, wallUnderRay } from "./aim.js";
 import { LOW_TAG, lowItems, lowWall } from "./lowwall.js";
+import { KIT, turnClearance } from "./turnbase.js";
 import { copyWrap, skin, sweep, setStorage, trimStorage } from "./cornerstorage.js";
 import { cornerAt, cornerGaps, cornerIssue, cornerProblem, hoodSwing, isLevel, LEVELS } from "./room.js";
 import { roomItems } from "./items.js";
@@ -249,7 +250,7 @@ async function build(next, title, more, cabsNow, mode = wallsMode) {
   for (const c of next.corners ?? []) {
     const issue = cornerIssue(next.walls, c);
     if (issue) {
-      await ui.notify(issue + " Edit or remove the corner upper first.", { kind: "warning" });
+      await ui.notify(issue + " Edit or remove the corner cabinet first.", { kind: "warning" });
       return false;
     }
   }
@@ -828,13 +829,13 @@ let editWall = "";
 /** @type {Corner | null} */
 let diagonal = null;
 /** @param {number} wall @param {number} other */
-function existingCorner(wall, other) {
-  return room.corners?.find(c => c.wall === wall && c.other === other || c.wall === other && c.other === wall);
+function existingCorner(wall, other, base = false) {
+  return room.corners?.find(c => !!c.turn === base && ((c.wall === wall && c.other === other) || (c.wall === other && c.other === wall)));
 }
 
 /** @param {Corner} c @param {boolean} remove @returns {Room} */
 function cornerRoom(c, remove) {
-  const old = existingCorner(c.wall, c.other);
+  const old = existingCorner(c.wall, c.other, !!c.turn);
   const { corners = [], ...rest } = room;
   const kept = corners.filter(x => x !== old);
   if (!remove) kept.push(c);
@@ -851,11 +852,40 @@ function diagonalFields(wall) {
     const edit = existingCorner(wall, corner.other);
     fields.push({ type: "button", id: right ? "diagonalRight" : "diagonalLeft",
       label: `${edit ? "Edit" : "Add"} corner upper · ${right ? "right" : "left"} · wall ${wallName(corner.other)}` });
+    const base = existingCorner(wall,corner.other,true);
+    fields.push({type:"button",id:right ? "turnRight" : "turnLeft",
+      label:`${base ? "Edit" : "Add"} Lazy Susan base · ${right ? "right" : "left"} · wall ${wallName(corner.other)}`});
   }
   const c = diagonal;
   if (!c || c.wall !== wall) return fields;
-  const old = existingCorner(wall, c.other);
+  const old = existingCorner(wall, c.other, !!c.turn);
   const problem = cornerProblem(cornerRoom(c, false), c, lastCabs);
+  if (c.turn && c.wrap) {
+    const turn = c.turn, stock = c.wrap.stock ?? 0;
+    fields.push(help("Lazy Susan base · planning only",
+        "This reserves both walls, independently of the upper. The case, shelf contours, post position and tray heights are starting values. No cut parts, mounting holes, counter or toe frame are generated."),
+      {type:"select",id:"diagonalKit",label:"Two-tier insert",value:turn.model,options:[
+        {value:"6472",label:"Rev-A-Shelf 6472-28-11-52"},{value:"custom",label:"Custom diameter"}]},
+      length("diagonalReach",`Along wall ${wallName(wall)}`,c.reach),
+      length("diagonalReturn",`Along wall ${wallName(c.other)}`,c.wrap.reach),
+      length("diagonalDepth","Depth including fronts",c.depth),
+      length("diagonalStock","Case and front stock",stock),
+      length("diagonalHeight","Case height",c.height),
+      length("diagonalBottom","Bottom above floor",c.bottom));
+    if (turn.model === "custom") fields.push(length("diagonalTraySize","Tray diameter",turn.diameter));
+    fields.push(length("diagonalPivot","Post from both walls",turn.pivot),
+      length("diagonalRise","Upper tray above floor panel",turn.rise),
+      {type:"checkbox",id:"diagonalOpen",label:"Open front",value:c.open});
+    if (problem) fields.push({type:"note",id:"diagonalProblem",tone:"error",text:problem});
+    else fields.push(help(`Tray Ø ${fmtU(turn.diameter)} · radial room ${fmtU(turnClearance(c,turn))} · inside height ${fmtU(c.height-2*stock)}`,
+      "Clearance is to fixed ends and backs. Verify the full template, tray rims, actual hinge sweep and load. The 28 in kit description gives 26–31 in inside. The table goes to 32 in. Confirm with Rev-A-Shelf before buying.","turnRoom"));
+    fields.push(help("Fold the doors clear, then rotate the trays.",
+        "The 6472 uses a telescoping post with independent shelves. Assemble it inside the case before installation. The doors hinge separately. Check bi-fold plate, thickness and handles with Blum."),
+      {type:"button",id:"diagonalApply",label:old ? "Update Lazy Susan base" : "Place Lazy Susan base",primary:true,disabled:!!problem});
+    if (old) fields.push({type:"button",id:"diagonalRemove",label:"Remove Lazy Susan base"});
+    fields.push({type:"button",id:"diagonalCancel",label:"Cancel"});
+    return fields;
+  }
   fields.push(help(`Walls ${wallName(wall)} and ${wallName(c.other)} · planning only`,
     "The preview reserves both walls. Confirm door swing, hardware, loads and appliance clearances before building. No corner parts enter the cut list."),
     { type: "select", id: "diagonalShape", label: "Corner", value: c.wrap ? "wrap" : "diagonal",
@@ -1454,7 +1484,14 @@ panel = await ui.registerPanel({
     const num = typeof v === "number" && Number.isFinite(v) ? v : null;
     if (id === "editWall") diagonal = null;
     if (diagonal && id.startsWith("diagonal")) {
-      if (id === "diagonalOpen") diagonal.open = v === true;
+      const turn = diagonal.turn;
+      if (turn && id === "diagonalKit" && (v === "6472" || v === "custom")) {
+        turn.model = v;
+        if (v === "6472") turn.diameter = KIT;
+      } else if (turn && id === "diagonalPivot" && num !== null) turn.pivot = num;
+      else if (turn && id === "diagonalRise" && num !== null) turn.rise = num;
+      else if (turn?.model === "custom" && id === "diagonalTraySize" && num !== null) turn.diameter = num;
+      else if (id === "diagonalOpen") diagonal.open = v === true;
       else if (id === "diagonalShape") {
         if (v === "wrap" && !diagonal.wrap) diagonal.wrap = { reach: diagonal.reach, levels: Array(diagonal.shelves+1).fill("shelf") };
         if (v === "diagonal") delete diagonal.wrap;
@@ -1656,14 +1693,23 @@ panel = await ui.registerPanel({
     return panel?.setBody(body());
   },
   async onAction(id) {
-    if (id === "diagonalLeft" || id === "diagonalRight") {
-      const wall = Number(editWall), right = id === "diagonalRight";
+    if (id === "diagonalLeft" || id === "diagonalRight" || id === "turnLeft" || id === "turnRight") {
+      const wall = Number(editWall), right = id.endsWith("Right");
       const at = cornerAt(room.walls, wall, right);
       if (!at || !editWall) return;
       const other = at.other;
-      const current = existingCorner(wall, other);
+      const base = id.startsWith("turn");
+      const current = existingCorner(wall, other,base);
       diagonal = { reach: metric() ? 0.6 : 24 * IN, shelves: 2, open: false,
         ...settings.wall, ...current, wall, other, right };
+      if (base && !current) {
+        const bottom = metric() ? .09 : 3.5*IN;
+        const reach = metric() ? .90 : 36*IN;
+        diagonal = { wall,other,right,bottom,reach,shelves:1,open:true,depth:settings.base.depth,
+          height:settings.base.height-bottom,wrap:{reach,levels:["susan","susan"],stock:metric() ? .018 : .75*IN},
+          turn:{model:"6472",diameter:KIT,pivot:reach/2,rise:metric() ? .36 : 14*IN} };
+      }
+      if (current?.turn) diagonal.turn = {...current.turn};
       if (current?.wrap) {
         const swap = wall !== current.wall;
         diagonal.reach = swap ? current.wrap.reach : current.reach;
@@ -1681,7 +1727,7 @@ panel = await ui.registerPanel({
       const next = cornerRoom(c, remove);
       const problem = !remove && cornerProblem(next, c, await cabinets());
       if (problem) return ui.notify(problem, { kind: "warning" });
-      if (await build(next, remove ? "Remove corner upper" : "Place corner upper")) diagonal = null;
+      if (await build(next, (remove ? "Remove " : "Place ") + (c.turn ? "Lazy Susan base" : "corner upper"))) diagonal = null;
       return refresh();
     }
     if (id === "fitRuns") {

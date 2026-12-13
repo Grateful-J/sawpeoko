@@ -162,3 +162,32 @@ it("fits the V12 turn circle and routes measured glass rows along just the windo
     expect(readRoom({...r,corners:[{...v,wrap:{...v.wrap,...patch}}]})!.corners).toBeUndefined();
   }
 });
+
+it("plans a lower pair with a continuous post and keeps the upper independent",()=>{
+  const room=kitchen(), inch=.0254;
+  const base:Corner={...c,reach:36*inch,depth:24*inch,bottom:3.5*inch,height:31*inch,shelves:1,
+    wrap:{reach:36*inch,stock:.75*inch,levels:["susan","susan"]},
+    turn:{diameter:28*inch,model:"6472",pivot:18*inch,rise:14*inch}};
+  room.corners=[c,base];
+  expect(cornerProblem(room,base,[])).toBe("");
+  expect(readRoom(room)!.corners).toEqual([c,base]);
+  const items=roomItems(room).filter(i=>i.name.startsWith("Lazy Susan base"));
+  expect(items.filter(i=>i.name.endsWith("Post"))).toHaveLength(3);
+  expect(items.filter(i=>i.name.endsWith("Shelf"))).toHaveLength(0);
+  const trays=items.filter(i=>i.name.endsWith("tray"));
+  expect(trays).toHaveLength(2);
+  for (const tray of trays){
+    const radius=Math.max(...tray.positions.map(([x,y])=>Math.hypot((3-x)/inch-18,y/inch-18)));
+    expect(radius).toBeCloseTo(14,8);
+    for(const [x,y] of tray.positions) expect(Math.min(3-x,y)/inch).toBeLessThan(23.25);
+  }
+  expect(Math.min(...trays[1].positions.map(p=>p[2]))/inch).toBeCloseTo(3.5+.75+14,8);
+  expect(upperSpans(room,0,1.4,2.1)).toHaveLength(1);
+  for (const patch of [{model:"bad"},{pivot:14.75*inch},{pivot:24*inch},{diameter:27*inch},{rise:0},{rise:1}]){
+    const bad={...base,turn:{...base.turn,...patch}};
+    expect(readRoom({...room,corners:[c,bad]})!.corners).toEqual([c]);
+  }
+  for(const height of [27.5,32.5]) expect(cornerProblem({...room,corners:[c]},{...base,height:height*inch},[])).toBe("");
+  expect(cornerProblem(room,{...base,height:33*inch},[])).toMatch(/post/);
+  expect(cornerProblem(room,{...base,bottom:1.1},[])).toMatch(/corner cabinet/);
+});

@@ -22,6 +22,8 @@ test("previewing a replacement keeps the sink and cancelling keeps its cuts",asy
   await expect(fld(page,panel,"siteCheck4")).toBeVisible();
   expect(await cutRows(page)).toEqual(cuts);
   await type(page,"width","41");
+  await expect(fld(page,panel,"siteCheck0")).toHaveCount(0);
+  await openSection(page,"reviewOpen");
   await expect(fld(page,panel,"siteCheck0")).not.toBeChecked();
 });
 
@@ -49,4 +51,30 @@ test("compare and apply a preset with a connected neighbor",async({page})=>{
   await expect.poll(()=>topNames(page)).not.toContain("Base 1");
   expect(await topNames(page)).toContain("Sink base 42");
   expect(startX-await sinkX()).toBeCloseTo(.0254*18,8);
+});
+
+test("a blind-to-pan preview holds the sink edge and checks the rack",async({page})=>{
+  await start(page);
+  await pick(page,"preset","sink");
+  await type(page,"width","40");
+  await generate(page,"Sink base 1");
+  const sink=async()=>(await graph(page)).nodes.find(x=>x.name==="Sink base 1");
+  const before=await sink();
+  await action(page,panel,"newCabinet").click();
+  await expect(action(page,panel,"newCabinet")).toHaveCount(0);
+  await pick(page,"preset","blind");
+  await type(page,"name","Blind base 42");
+  await type(page,"width","50");
+  await generate(page,"Blind base 42");
+  await expect(action(page,panel,"newCabinet")).toBeVisible();
+  await pick(page,"preset","pan");
+  await expect(note(page,panel,"rowMotion")).toContainText("Left edge · Fixed");
+  await expect(note(page,panel,"rowMotion")).toContainText("Sink base 1 stays in place");
+  await expect(page.locator('[data-table="newSize"]')).toContainText("23");
+  expect(await topNames(page)).toContain("Blind base 42");
+  await action(page,panel,"applyPreview").click();
+  await expect(fld(page,panel,"panSide")).toHaveValue("right");
+  await openSection(page,"reviewOpen");
+  await expect(page.locator('[data-panel="'+panel+'"]')).toContainText("Pan rims");
+  expect(await sink()).toEqual(before);
 });

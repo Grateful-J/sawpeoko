@@ -4,6 +4,16 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Room layout)
+
+- Try a two-tier Lazy Susan below an independent corner upper. Check both wall lengths, the post height and the turning circle before committing any floor space. The preview stays out of the cut list.
+
+### Added (Pan base)
+
+- Check pan rims, pot handles and lids against the openings, choose extra room and try the other edge of a pan without changing cuts.
+
+- Build a removable rack for pans beside deep cookware with a shelf above. See clear widths and choose a door or open front. Replace an end-of-row blind base while keeping its accessible edge fixed.
+
 ### Added (Handles and pulls, 2026-12-13)
 
 - **See the handles.** Doors and drawers show their pulls: bar, arch, knob or cup, in champagne bronze, matte black, brushed nickel, polished chrome or oil-rubbed bronze. Each sits on the holes the cabinet drills. The shopping list names the style, the finish and the hole spacing.
@@ -15,6 +25,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Build review)
 
 - Review site measurements and compare a replacement against a selected cabinet before applying it. See both moving edges and which neighbors follow. Sink-ready cabinets preview preset changes automatically.
+- See the edge held in place when converting an end blind base to pan storage. The preset and Rows shortcut use the same conversion.
 - Check gaps on occupied base runs and see distances to both sides of an unused corner, even after the runs shorten. Verify filler and countertop support on site.
 
 ### Added (Settings for every cabinet, 2026-12-13)

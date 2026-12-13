@@ -22,8 +22,8 @@ export function measurements(s) {
   const upper = s.top==="full" && s.base==="none";
   const items = ["Wall width and depth at both ends",upper ? "Hanging height, backing and fixings" : "Floor level, frame and finished height","Actual sheet and facing thickness"];
   if (sinkSpace(s)) items.push("Bowl, cutout template and clips","Disposal, trap and supply clearances","Shutoff and service access");
-  if (s.blind!=="none" || "panSide" in s) items.push("Corner filler and countertop support");
-  if ("panSide" in s) items.push("Pan rims, handles and lid height","Rack removal through the open front");
+  if (s.blind!=="none" || s.panSide) items.push("Corner filler and countertop support");
+  if (s.panSide) items.push("Pan rims, handles and lid height","Rack removal through the open front");
   if (s.spice || s.layout==="trash") items.push("Insert width, travel and mounting template");
   if (s.layout!=="shelves") items.push("Front reveals, hinges or slides","Open fronts and pull clearance");
   if (s.endLeft!=="none" || s.endRight!=="none") items.push("End panels, scribes and returns");
@@ -31,8 +31,8 @@ export function measurements(s) {
 }
 
 /** @param {Sizes} before @param {Sizes} after @param {string[]} following
- * @param {(m:number)=>string} fmt @param {number} [offset] */
-export function compareCabinets(before,after,following,fmt,offset=0) {
+ * @param {(m:number)=>string} fmt @param {number} [offset] @param {string} [previous] */
+export function compareCabinets(before,after,following,fmt,offset=0,previous="") {
   const {left,right,following:delta} = rowChange(before,after,offset);
   const direction = (/** @type {number} */ x) => Math.abs(x)<1e-9 ? "Fixed" : fmt(Math.abs(x))+(x>0 ? " right" : " left");
   const rows = [
@@ -42,7 +42,8 @@ export function compareCabinets(before,after,following,fmt,offset=0) {
   ];
   const edges = "Left edge · "+direction(left)+". Right edge · "+direction(right)+".";
   const names = following.slice(0,3).join(", ")+(following.length>3 ? " +"+(following.length-3) : "");
-  const motion = !following.length ? "No connected cabinets to the right." :
-    Math.abs(delta)<1e-9 ? "Stay in place · "+names : "Move "+direction(delta)+" · "+names;
+  const fixed = previous ? previous+" stays in place." : "";
+  const motion = !following.length ? fixed || "No connected cabinets move." :
+    [fixed,Math.abs(delta)<1e-9 ? "Stay in place · "+names : "Move "+direction(delta)+" · "+names].filter(Boolean).join(" ");
   return {rows,edges,motion};
 }
