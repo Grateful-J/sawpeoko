@@ -21,7 +21,7 @@ import { events, model, plugin, storage, ui, units } from "sawhorse";
 import { fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
-import { applyPreset, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { applyPreset, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
@@ -47,6 +47,7 @@ import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
+import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
 import { frontLines, obstaclesOf, wholeAppliances } from "./clearance.js";
 
 const IN = 0.0254;
@@ -167,7 +168,9 @@ const entry = (s, m, frame, kids) => ({ ...pack(s, m), frame, ...stampOf(kids) }
 async function remember(list) {
   const all = await cabinets();
   for (const [id, e] of list) keep(all, id, e);
-  await storage.document.set(CABINETS, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.cabinets));
+  // The void fillers' entries share the store: what they take comes off the cabinets' undone states. With no filler nothing changes.
+  const voids = await storage.document.get(VOIDS);
+  await storage.document.set(CABINETS, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.cabinets - (voids ? JSON.stringify(voids).length : 0)));
 }
 /** Keep them, and say so if they cannot be kept (the cabinet is made either way). @param {string} name @param {[number, Kept][]} list */
 async function rememberOrWarn(name, list) {
@@ -2439,6 +2442,95 @@ function makeOnRun(data) {
   });
 }
 
+// --- void fillers, for the Room layout plugin ----------------------------------------------------
+//
+// A base cabinet cut to the shape of a space (voidbox.js). The room reads the space; this plugin plans it, makes it in one batch and
+// keeps what it was planned from under a key of its own (voidkeep.js): it is in no row, on no ladder, and no cabinet's panel edits it.
+
+/** The fillers in the model, as kept and where they stand. @param {Snapshot} snap */
+async function voidsIn(snap) {
+  const all = record(await storage.document.get(VOIDS));
+  const list = [];
+  for (const key of Object.keys(all)) {
+    const node = snap.byId.get(Number(key.slice(1)));
+    if (!node || node.kind !== "instance" || !describes(all[key], snap.kids.get(node.id) ?? [])) continue;
+    const k = unpackVoid(all[key]);
+    if (!k) continue;
+    const world = compose(compose(worldOf(snap.byId, node.parent), /** @type {Frame} */ (node.transform)), k.ask.frame);
+    list.push({ id: node.id, node, name: node.name ?? node.label, kept: /** @type {import("./keep.js").Stamp} */ (all[key]), ...k, world, foot: voidFoot(k.ask.outline, world) });
+  }
+  return { all, list };
+}
+
+/** "voids": the fillers in the model, for the room to hold against its walls. Nothing is changed. */
+async function listVoids() {
+  const { list } = await voidsIn(await snapshot());
+  return list.map((v) => ({
+    id: v.id, name: v.name, by: v.by, outline: v.foot, wall: v.ask.wall, width: v.ask.width, turn: v.ask.turn, fillers: v.ask.fillers, shelves: v.ask.shelves, hinge: v.ask.hinge,
+    height: v.world.translation[2] + v.sizes.height, proud: doorThick(v.sizes) + doorStandOff(v.sizes),
+    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]],
+  }));
+}
+
+/** "make-void": one new filler, or (`replace`) one of ours made again in its place, with its name. @param {unknown} data */
+function makeVoid(data) {
+  return exclusive(async () => {
+    const snap = await snapshot();
+    const { all, list } = await voidsIn(snap);
+    const { list: others } = await placed(snap);
+    const again = data && typeof data === "object" ? /** @type {{ replace?: unknown }} */ (data).replace ?? null : null;
+    const old = again === null ? null : list.find((v) => v.id === again);
+    if (old === undefined) throw new Error("That void filler is no longer in the model.");
+    const holder = openPath(snap).find((n) => focusOf(snap, n) || baseOf(snap, n));
+    if (holder || (old && snap.context != null)) throw new Error("Leave the cabinet or group you are inside first (Esc).");
+    if (old) {
+      const extra = await strangersIn(snap, old.kept, old.id, true);
+      if (extra.length) throw new Error(holdsText(old.name, extra, "delete the filler yourself"));
+    }
+    const p = planMakeVoid(data, { draft, project: snap.project, metric: metric(), others, fillers: list.filter((v) => v !== old), taken: new Set(snap.nodes.map((n) => n.name ?? n.label)) });
+    const name = old?.name ?? p.name;
+    const batch = model.batch(old ? `Refit ${name}` : `Make ${name}`);
+    const frame = compose(invert(await contextFrame()), p.frame);
+    const items = addParts(batch, [...p.parts, ...p.shown], frame, (await materialsToAdd())(sheetsOf(p.sizes)));
+    const ref = batch.makeComponent(items, `${p.name} ${f(p.sizes.width)} x ${f(p.sizes.height)} x ${f(p.sizes.depth)}`);
+    batch.rename({ node: ref.node }, name);
+    if (old) {
+      carryOver(batch, ref, old.node);
+      batch.delete({ node: old.id });
+    }
+    /** @type {import("sawhorse").BatchResult} */
+    let result;
+    try {
+      result = await batch.commit();
+    } catch (e) {
+      throw new Error(`Could not make ${name}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const id = /** @type {number} */ (result.value(ref.node));
+    const nodes = await model.nodes();
+    all[`n${id}`] = { ...packVoid(p.ask, p.from, metric(), p.by), frame, ...stampOf(childrenOf(nodes).get(id) ?? []) };
+    await keepVoids(all, nodes, name);
+    await model.select([{ kind: "instance", id }]);
+    await syncOnce();
+    return { id, name, info: p.info, height: p.sizes.height };
+  });
+}
+
+/** Keep the fillers. A full store gives up the cabinets' oldest undone states first, never one in the model.
+ * @param {Record<string, any>} all @param {import("sawhorse").Node[]} nodes @param {string} name */
+async function keepVoids(all, nodes, name) {
+  const mine = prune(all, liveKeysOf(all, nodes), BUDGET.voids);
+  try {
+    await storage.document.set(VOIDS, mine).catch(async () => {
+      const cabs = await cabinets();
+      const room = Math.min(BUDGET.cabinets, JSON.stringify(cabs).length) - JSON.stringify(mine).length;
+      await storage.document.set(CABINETS, prune(cabs, liveKeysOf(cabs, nodes), room));
+      await storage.document.set(VOIDS, mine);
+    });
+  } catch (e) {
+    await ui.notify(`${name} is made, but what it was made from could not be kept in the document (${e instanceof Error ? e.message : String(e)}): it cannot be refitted, and it gets no assembly sheet. Delete cabinets you no longer need, then make it again.`, { kind: "warning" });
+  }
+}
+
 /** The row the cabinets just made stand in, on a ladder base: made as "Put the row on a ladder base" makes it, or, when the row
  * already stands on one, fitted to it as Generate fits it. The frame's name, or null when none was made (its own line says why).
  * Inside the exclusive section. @param {number[]} ids @returns {Promise<string | null>} */
@@ -3645,6 +3737,9 @@ async function buildBaseNow(job) {
 
 await plugin.answer("run-offers", async (data) => runOffers(data, { draft, project: await projectNow(), metric: metric() }));
 await plugin.answer("make-on-run", (data) => makeOnRun(data));
+await plugin.answer("void-offers", async (data) => voidOffers(data, { draft, project: await projectNow(), metric: metric(), say: (m) => said(m).replace(/^~\s*/, "") }));
+await plugin.answer("make-void", (data) => makeVoid(data));
+await plugin.answer("voids", () => listVoids());
 
 await ui.registerCommand({
   id: "generate",

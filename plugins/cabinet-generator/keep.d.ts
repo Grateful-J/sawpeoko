@@ -24,6 +24,6 @@ export function keptFor<T extends Stamp>(all: Record<string, T>, id: number, kid
 export function keep<T extends Stamp>(all: Record<string, T>, id: number, entry: T): Record<string, T>;
 export function liveKeysOf(all: Record<string, unknown>, nodes: { id: number; parent: number | null }[]): Set<string>;
 export function keptMetric(kept: Kept, fallback: boolean): boolean;
-export const BUDGET: { cabinets: number; bases: number };
+export const BUDGET: { cabinets: number; bases: number; voids: number };
 export const DRAFT_VERSION: number;
 export function migrateDraft(raw: unknown, version: number, metric: boolean): { draft: Sizes; version: number; changed: boolean };

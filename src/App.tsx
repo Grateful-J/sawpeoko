@@ -2170,6 +2170,7 @@ export function App() {
       definitions: graph.definitions,
       objects: graph.objects,
       cabinetStore: doc?.get(CABINET_PLUGIN, "cabinets") ?? null,
+      voidStore: doc?.get(CABINET_PLUGIN, "voids") ?? null,
       roomStore: doc?.get(ROOM_PLUGIN, "rooms") ?? null,
       projectStore: doc?.get(CABINET_PLUGIN, "project") ?? null,
       cutList,

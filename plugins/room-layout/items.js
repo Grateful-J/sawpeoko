@@ -61,8 +61,9 @@ function appliancePieces(room, a) {
   return pieces;
 }
 
-/** @param {Room} room @param {import("./room.js").Cab[]} [cabs] the cabinets the tops follow @returns {Item[]} */
-export function roomItems(room, cabs = []) {
+/** @param {Room} room @param {import("./room.js").Cab[]} [cabs] the cabinets the tops follow @param {{ name: string, poly: import("./room.js").V2[], z0: number, z1: number }[]} [more] tops over
+ * what is on no run (the void fillers') @returns {Item[]} */
+export function roomItems(room, cabs = [], more = []) {
   /** @type {Item[]} */
   const walls = room.sketch
     ? sketchMarks(room).map((m) => ({ name: m.name, tag: "walls", mat: m.style === "invisible" ? "wall_run" : "wall", ...prism(m.poly, m.z0, m.z1) }))
@@ -75,6 +76,7 @@ export function roomItems(room, cabs = []) {
     ...walls,
     ...(room.corners?.flatMap(c => diagonalItems(room, c)) ?? []),
     ...tops(room, cabs).map((t) => ({ name: t.solid ?? t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...(t.holes ? plate(t.shape ?? t.poly, t.holes, t.z0, t.z1) : prism(t.shape ?? t.poly, t.z0, t.z1)) })),
+    ...more.map((t) => ({ name: t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...prism(t.poly, t.z0, t.z1) })),
     ...room.runs.filter((r) => !r.cleared).map((r) => {
       const m = runMark(room, r);
       return { name: `Run ${r.id}`, tag: /** @type {const} */ ("runs"), mat: r.kind === "wall" ? /** @type {const} */ ("wall_run") : r.kind, ...prism(m.poly, m.z0, m.z1) };

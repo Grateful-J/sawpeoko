@@ -33,6 +33,8 @@ export interface ReviewInput {
   definitions: PacketDefinition[];
   /** Plugin document storage, raw: `pluginManager.doc.get(CABINET_PLUGIN, "cabinets")`. */
   cabinetStore: unknown;
+  /** `pluginManager.doc.get(CABINET_PLUGIN, "voids")`: what the void fillers were made from (cabinet-generator voidkeep.js). Not in the packet file. */
+  voidStore?: unknown;
   /** The model's objects (solids) as `{ id, parent }`: `graph.objects`. Who holds a placed solid (the plans' owner lookup, src/lib/assembly.ts). Not in the packet file. */
   objects?: { id: number; parent: number | null }[];
   /** `pluginManager.doc.get("com.sawhorse3d.room-layout", "rooms")`. */

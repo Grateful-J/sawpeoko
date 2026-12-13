@@ -26,7 +26,7 @@ const isHinge = (item: string) => /^Blum CLIP top/i.test(item) && /hinge/i.test(
 const hingeOf = (name: string, s: Sizes, metric: boolean): "left" | "right" =>
   name === "Left door" ? "left" : name === "Right door" ? "right" : blindOn(s) ? blindLayout(s, metric).hinge : s.hingeSide;
 
-function hardware(parts: Part[]): PlanSummary["hardware"] {
+export function hardware(parts: Part[]): PlanSummary["hardware"] {
   const by = new Map<string, PlanSummary["hardware"][number]>();
   for (const p of parts)
     for (const b of p.bom ?? []) {

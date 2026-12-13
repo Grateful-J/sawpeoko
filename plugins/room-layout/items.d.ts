@@ -7,4 +7,5 @@ export interface Item {
   positions: V3[];
   faces: number[][][];
 }
-export function roomItems(room: Room, cabs?: Cab[]): Item[];
+import type { V2 } from "./room.js";
+export function roomItems(room: Room, cabs?: Cab[], more?: { name: string; poly: V2[]; z0: number; z1: number }[]): Item[];

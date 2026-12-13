@@ -629,6 +629,30 @@ The stile behind the panel is 4 in (100 mm), not a setting: Sawhorse's own, with
 
 **How the next cabinet meets it.** Place it with **Around the corner, right of the row** (a right end in the corner; left for a left end). **Corner filler** is how far its side stands in front of the blind cabinet's carcass front. **Add the filler strip**, on by default beside a cabinet that is blind at that end, gives the new cabinet a filler on its near side, **Corner filler** less how far the blind cabinet's door stands out (23/32 in): the side then ends exactly **Corner filler** in front of the carcass front, and the strip meets the blind panel's face. It is refused when that is not more than 0, or when the new cabinet's near side already has an end panel, a filler or an opening. A cabinet standing round a corner in front of another's fronts, where that one is not blind at that end or its blind width is under the neighbour's depth plus its fronts' stand-out, is warned of in **11 · Ends, fillers and openings > Checks** and in **Rows and base frames**: the warning names both cabinets and the blind width it needs. It has no button: set **Blind corner** and **Blind width** on the blind cabinet.
 
+### Void fillers
+
+A base cabinet cut to the shape of a space no square box fills: behind an angled wall, round a corner, in a bay. The Room layout plugin reads the space from the walls and what stands beside it (**Void**, then click it), so there is nothing to measure twice.
+
+**How it is made**
+- **Decks** (bottom, top, each shelf): one shape, the space's, cut on the router. They set every angle, so nothing is measured or cut at an angle by hand.
+- **Uprights** (**Void back 1**, **2** ...): one on each side of the space, with square ends and dados straight across. A deck meets each one square whatever the angle between the walls, so a plain dado holds it. At a square corner one covers the other's end; at any other they meet at the inside corner, and the wedge behind is in the wall gap.
+- **The front** is planned as any cabinet's: its doors, hinge cups and plates, bands and toe kick. Where a side of the space is square to the front, that side carries the hinges. Where it is not, a **post** stands square behind each end of the doors and carries them, so the hinges are the ordinary ones.
+- **Filler strips** go where the front beside it turns in. Square to it, 3 in (50 mm) to start, as at a dead corner. At an angle, the doors stop where the two fronts would meet, plus the gap. A strip is never loose: at a dead end it screws to the upright behind it, elsewhere to a **cleat** that fills the way from the side to the post.
+- It stands on the floor on its own toe kick, as high as the project's ladder: a ladder base is square. Its sheet is the panel's when that is one of the project's, else the project's first.
+
+**How it goes together.** Its assembly sheet shows it from above, a letter on every piece, with the order: the longest upright laid down, the decks stood in its dados, each next upright pressed straight on, the posts slid in from the front, then the toe kick, the strips (each with its cleat already on) and the doors. Every step is one straight move onto something already there. Screw through the uprights into the decks: clamps slip on a box that is not square, and those faces are never seen. No holes are drilled for the screws.
+
+**How it goes in.** Most are wider behind than in front, so they are **set in before the cabinets beside them**: the panel, the sheet and the checklist say so. Where walls close in from both sides, it is put together where it stands.
+
+| Left at | Starts at | Notes |
+|---|---|---|
+| A wall | 1/2 in (12 mm) | The room's own scribe allowance. |
+| A cabinet or an appliance | 1/16 in (1.5 mm) | A starting value: no maker's figure was found. |
+
+**Refused**, each with one line: a space under 4 in (100 mm) deep behind its doors, a front too narrow for a door, a corner too tight for the sheet, a neighbour's front that closes over it.
+
+**Finish on the saw** cannot cut the decks: a saw makes rectangles. The job sheet names them for the router's profile pass, and no Carbide Create file is written for a sheet that would leave one in it. Use the DXF, or turn that setting off.
+
 ### Where it shows
 
 - **The model**: end panels, fillers and skins are parts of the cabinet, beside it; an opening is the gap.

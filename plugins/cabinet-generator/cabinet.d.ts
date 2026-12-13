@@ -209,7 +209,8 @@ export interface Part {
   name: string;
   material: string;
   blank: V3;
-  copies: { at: V3; name?: string }[];
+  /** `turn`: the copy turned about the upright axis in the cabinet's own axes (a void filler's upright on an angled wall). */
+  copies: { at: V3; name?: string; turn?: number[][] }[];
   mesh: Mesh;
   grain: Grain;
   /** Bought whole and only shown (a sink): left out of the cut list. */

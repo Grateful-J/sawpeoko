@@ -691,6 +691,7 @@ dialog.name-dialog::backdrop{background:#0003}
 .pf-note.warning::before,.pf-note.error::before,.note.err::before{content:"";position:absolute;left:-7px;top:1px;bottom:1px;width:2px;border-radius:1px;background:var(--warn)}
 .pf-note.error::before,.note.err::before{background:var(--bad)}
 .pf-note.error{color:var(--bad-ink)}
+.pf-notebox .pf-note{white-space:pre-line}
 .pf-notebox{display:flex;flex-direction:column;gap:2px}
 .pf-why>summary{cursor:pointer;font-size:12px;line-height:1.4;color:var(--muted);text-decoration:underline dotted;width:max-content}
 .pf-why[open]>summary{margin-bottom:2px}

@@ -26,11 +26,16 @@ export const SAVED_METRIC_TRIM = 0.012;
 
 /** A preset's router sheets: `all` is the whole nesting, `n` its router share, measured. */
 export async function cabinetNest(id: string, metric: boolean, extra: Partial<NestSettings> = {}): Promise<{ all: Nesting; n: Nesting; measured: MeasuredNest }> {
-  const d = await newDoc();
   const s = applyPreset(defaults(metric), id, metric);
   const p = plan(s, metric);
   expect(p.error, `${id}: the preset does not build`).toBeNull();
-  d.apply_named_batch(JSON.stringify({ name: "Generate cabinet", ops: [importOp(p.parts, [0, 0, 0], s.name, s.name, Object.values(MATERIALS))] }));
+  return partsNest(id, importOp(p.parts, [0, 0, 0], s.name, s.name, Object.values(MATERIALS)), metric, extra);
+}
+
+/** The router sheets of what an import op makes, nested and measured as above. */
+export async function partsNest(id: string, op: object, metric: boolean, extra: Partial<NestSettings> = {}): Promise<{ all: Nesting; n: Nesting; measured: MeasuredNest }> {
+  const d = await newDoc();
+  d.apply_named_batch(JSON.stringify({ name: "Generate cabinet", ops: [op] }));
   const nest = () => JSON.parse(d.nest("{}")) as Nesting;
   d.apply_op(JSON.stringify(sheetSetOps(nest().library, 48 * 0.0254, 48 * 0.0254, metric).op));
   d.apply_op(JSON.stringify({ op: "set_nest_settings", settings: { ...nest().library.settings, ...cncSettings(metric), ...(metric ? { trim: SAVED_METRIC_TRIM } : {}), ...extra } }));
