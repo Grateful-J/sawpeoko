@@ -95,6 +95,18 @@ describe("a built-in microwave's cabinet", () => {
           }
         });
 
+  it("the starting cabinet can be built as it is in both unit systems, 84 in tall with doors over and under", () => {
+    for (const metric of [false, true]) {
+      const s = applyPreset(defaults(metric), "microwave", metric);
+      expect({ ...normalize({ ...s }, metric), name: "" }).toEqual({ ...make({}, metric), name: "" });
+      const names = boxes(s, metric).map((b) => b.name);
+      expect(names.filter((n) => /^Microwave rail/.test(n)).sort()).toEqual(["Microwave rail, bottom", "Microwave rail, top"]);
+      expect(names.filter((n) => /^Microwave side strip/.test(n)).sort()).toEqual(["Microwave side strip, left", "Microwave side strip, right"]);
+      expect(s.width).toBeCloseTo(metric ? 0.71 : 28 * IN, 9);
+      expect(microFitted(s, sectionsOf, between(s), metric)).toBeNull();
+    }
+  });
+
   it("its shelf carries it: the shop sheet names the model, the load, the outlet and the opening", () => {
     const rows = JSON.stringify(plan(make(), false).rows);
     expect(rows).toContain("GMBS3068BF with trim kit GMTK2768AF");
@@ -189,6 +201,7 @@ describe("a built-in microwave's cabinet", () => {
   it("every other starting cabinet is planned as if the microwave's settings were not there, and stores none of them", () => {
     for (const metric of [false, true])
       for (const p of PRESETS) {
+        if (p.id === "microwave") continue;
         const s = applyPreset(defaults(metric), p.id, metric);
         const before = Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith("micro"))) as unknown as Sizes;
         expect(JSON.stringify(plan(s, metric))).toBe(JSON.stringify(plan(before, metric)));

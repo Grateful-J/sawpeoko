@@ -104,8 +104,9 @@ run("every starting cabinet's cut files", () => {
 
   it("and the same cabinets saved by 0.1.0-alpha.6 open to exactly those files", async () => {
     const want = { ...JSON.parse(readFileSync(file, "utf8")), ...JSON.parse(readFileSync(savedFile, "utf8")) } as Record<string, string>;
-    const keys = [...new Set(Object.keys(want).map((k) => k.split("/")[0]))];
-    expect(keys.length).toBe(PRESETS.length * 4);
+    // The microwave cabinet came after that version: none was saved by it.
+    const keys = [...new Set(Object.keys(want).map((k) => k.split("/")[0]))].filter((k) => !k.startsWith("microwave-"));
+    expect(keys.length).toBe((PRESETS.length - 1) * 4);
     for (const key of keys) {
       const saved = path.join(fixtures, `${key}.shz`);
       expect(existsSync(saved), `${key}.shz is missing from ${fixtures}`).toBe(true);

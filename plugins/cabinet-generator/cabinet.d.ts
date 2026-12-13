@@ -288,6 +288,8 @@ export interface Preset {
   blind?: "left" | "right";
   /** The farmhouse sink it starts with. */
   apron?: "k6489";
+  /** A preset in sections: what it sets, in inches and in millimetres. */
+  sections?: [Partial<SectionSizes>, Partial<SectionSizes>];
 }
 export const PRESETS: Preset[];
 export function applyPreset(s: Sizes, id: string, metric: boolean): Sizes;

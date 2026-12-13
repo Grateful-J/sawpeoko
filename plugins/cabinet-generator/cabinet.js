@@ -626,7 +626,7 @@ export function materialsFor(stock, doorStock) {
  * and leaves the stock, joinery and hardware (but the hinges' inset) as they were. Inches, then millimetres.
  * @typedef {{ id: string, label: string, name: string, layout: Layout, shelves: number, drawers: number, base: Base,
  *   in: [number, number, number], mm: [number, number, number], doorPullFrom?: DoorPullFrom, doorPullEnd?: [number, number],
- *   nailers?: Nailers, drawerPull?: DrawerPull, top?: Top, trashBins?: TrashBins, trashUnit?: TrashUnit, bin?: Bin, doors?: DoorCount, hingeInset?: [number, number], blind?: "left" | "right", apron?: "k6489" }} Preset
+ *   nailers?: Nailers, drawerPull?: DrawerPull, top?: Top, trashBins?: TrashBins, trashUnit?: TrashUnit, bin?: Bin, doors?: DoorCount, hingeInset?: [number, number], blind?: "left" | "right", apron?: "k6489", sections?: [Partial<import("./sections.js").SectionSizes>, Partial<import("./sections.js").SectionSizes>] }} Preset
  * @type {Preset[]}
  */
 export const PRESETS = [
@@ -653,6 +653,8 @@ export const PRESETS = [
   { id: "wall", label: "Wall cabinet · doors, nailers", name: "Wall", layout: "doors", shelves: 2, drawers: 0, base: "none", in: [30, 30, 12], mm: [600, 720, 300], doorPullFrom: "bottom", doorPullEnd: [2.5, 64], nailers: "both", hingeInset: [3.5, 50] },
   { id: "tall", label: "Tall pantry · needs sheets over 4 ft", name: "Pantry", layout: "doors", shelves: 4, drawers: 0, base: "toekick", in: [24, 84, 23.25], mm: [600, 2100, 560], doorPullFrom: "bottom", doorPullEnd: [30, 760], nailers: "top" },
   { id: "pantry", label: "Pull-out pantry · trays below, shelves above", name: "Pantry", layout: "sections", shelves: 0, drawers: 0, base: "toekick", in: [24, 84, 23.25], mm: [600, 2100, 560], nailers: "top" },
+  // The microwave's maker asks for 36 in from the floor to its opening: the section under it is the least, rounded up, that gives it.
+  { id: "microwave", label: "Tall · built-in microwave, doors over and under", name: "Microwave", layout: "sections", shelves: 0, drawers: 0, base: "toekick", in: [28, 84, 23.25], mm: [710, 2100, 600], nailers: "top", sections: [{ sections: 3, sec1In: "shelves", sec1Count: 1, sec1High: 30.75 * IN, sec2In: "microwave", sec3In: "shelves", sec3Count: 2 }, { sections: 3, sec1In: "shelves", sec1Count: 1, sec1High: 780 * MM, sec2In: "microwave", sec3In: "shelves", sec3Count: 2 }] },
   { id: "open", label: "Open shelves · no doors", name: "Shelves", layout: "shelves", shelves: 2, drawers: 0, base: "toekick", in: [30, 34.5, 12], mm: [600, 870, 300] },
 ];
 
@@ -690,7 +692,7 @@ export function applyPreset(s, id, metric) {
   out.blind = p.blind ?? "none";
   out.blindWidth = d.blindWidth;
   out.blindPanel = d.blindPanel;
-  Object.assign(out, apronDefaults(), bowlDefaults(), p.apron ? { apron: p.apron } : {}, sectionDefaults(metric), microDefaults());
+  Object.assign(out, apronDefaults(), bowlDefaults(), p.apron ? { apron: p.apron } : {}, sectionDefaults(metric), microDefaults(), p.sections ? (metric ? p.sections[1] : p.sections[0]) : {});
   return out;
 }
 
