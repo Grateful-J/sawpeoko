@@ -19,7 +19,7 @@ import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import type { GraphSection, MaterialInfo, MeshData, SectionView, Shadows, Style, TextureBlob, TextureInfo } from "../kernel/types";
-import { ownerEdgeCount, ownerSegments } from "../lib/meshIndex";
+import { linedSegments, ownerEdgeCount, ownerSegments } from "../lib/meshIndex";
 import { clippedEdges, partClipPlanes, pickSection, sectionArrows, sectionCorners } from "../lib/sections";
 import { fullStyle, sunDirection, type FullStyle } from "../lib/looks";
 import { TextureCache, edgeInk, edgeSets, gridTones, endpointSegments, extendedSegments, faceMode, makeBackdrop, profileSegments, rgbCss, setBackdrop, toneWeights, type EdgeSets } from "./looks";
@@ -1118,7 +1118,7 @@ ${STATE_FETCH}`,
     return m;
   }
 
-  /** Every edge of the mesh as one thin-line draw, each segment shown only while its solid's
+  /** Every edge of the mesh that is a line as one thin-line draw, each segment shown only while its solid's
    * byte in the owner state texture is set (in the selection colour, or the hover colour). */
   private ensureOwnerLines(): void {
     const mesh = this.meshData;
@@ -1126,11 +1126,9 @@ ${STATE_FETCH}`,
     this.ownerState = new StateTexture(mesh.edgeOwners.length, this.renderer.capabilities.maxTextureSize);
     this.ownerUniforms.uOwnerState.value = this.ownerState.texture;
     this.ownerUniforms.uOwnerW.value = this.ownerState.width;
-    const n = mesh.edgeOwner.length;
-    const owner = new Float32Array(2 * n);
-    for (let i = 0; i < n; i++) owner[2 * i] = owner[2 * i + 1] = mesh.edgeOwner[i];
+    const { edges, owner } = linedSegments(mesh);
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(mesh.edges, 3));
+    g.setAttribute("position", new THREE.BufferAttribute(edges, 3));
     g.setAttribute("aOwner", new THREE.BufferAttribute(owner, 1));
     // The renderer sorts by bounding sphere: the faces' (the edges lie on them), not a pass
     // over a million segments to compute one.

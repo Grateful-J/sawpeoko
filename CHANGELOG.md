@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Sinks and appliances that look real, 2026-12-13)
 
 - Round handles, knobs and bowls cost nothing while you orbit: the graphics chip picks their outline. Sorting the model's lines after an edit is quicker.
+- Picking a round thing lights its real edges, not every facet.
 
 ### Added (Handles and pulls, 2026-12-13)
 
