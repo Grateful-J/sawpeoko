@@ -22,6 +22,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Shop > Finishes** is the price list while the project sets the pulls, with a button to change them.
 - Pulls were asked under both Hardware and Cabinets; now only under Hardware. Saved projects and cabinets cut what they did.
 
+### Added (Build review)
+
+- Review site measurements and compare a replacement against a selected cabinet before applying it. See both moving edges and which neighbors follow. Sink-ready cabinets preview preset changes automatically.
+- See the edge held in place when converting an end blind base to pan storage. The preset and Rows shortcut use the same conversion.
+- Check gaps on occupied base runs and see distances to both sides of an unused corner, even after the runs shorten. Verify filler and countertop support on site.
+
 ### Added (Settings for every cabinet, 2026-12-13)
 
 - **Say it once.** Project setup > **Cabinets** has fronts (full overlay or inset), the gap between them, hinges and shelves for the whole project. Each starts at **Each cabinet says**.
