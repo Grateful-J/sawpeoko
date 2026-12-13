@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { cutRows, fld, generate, panel, pick, q, start, type } from "./kitchen";
+import { applyProject } from "./project";
+import { action, boxed, rows, selectCabinet, solidsNow, topNames, cutRows, fld, generate, panel, pick, q, start, type } from "./kitchen";
 
 for (const style of ["pullout", "open", "door"]) {
   test(`spice rack with storage above · ${style}`, async ({ page }) => {
@@ -26,3 +27,20 @@ for (const end of ["left", "right"]) {
     for (const part of ["Blind panel", "Blind stile", "Door", "Top nailer", "Bottom nailer"]) expect(q(cuts, part)).toBe(1);
   });
 }
+
+test("make a spice pull-out directly above one narrow base", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page);
+  await pick(page,"preset","base");
+  await type(page,"width","13.75");
+  await generate(page,"Base 1");
+  await applyProject(page,{carcass:"0.752",heights:true});
+  await selectCabinet(page,"Base 1");
+  await action(page,rows,"overSpice").click();
+  await expect(fld(page,panel,"spice")).toHaveValue("pullout");
+  await expect.poll(()=>topNames(page)).toEqual(["Base 1","Spice rack 1"]);
+  const solids = await solidsNow(page);
+  expect(boxed(solids,[0,null,54,null,null,93]).length).toBeGreaterThanOrEqual(1);
+  expect(boxed(solids,[null,null,54,13.75,null,93]).length).toBeGreaterThanOrEqual(1);
+  expect((await cutRows(page)).some(p=>p.name.startsWith("Spice "))).toBe(false);
+});

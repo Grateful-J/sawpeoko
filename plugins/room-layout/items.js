@@ -8,6 +8,7 @@ import { sketchMarks } from "./sketch.js";
 import { hoodItems } from "./hood.js";
 import { fridgeParts } from "./fridge.js";
 import { modelParts } from "./appmodels.js";
+import { wrapItems } from "./wrap.js";
 import { plate } from "./solidplate.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -15,9 +16,10 @@ import { plate } from "./solidplate.js";
 
 /** Illustrative skins inside the footprint. Nothing here is machining stock.
  * @param {Room} room @param {import("./room.js").Corner} c @returns {Item[]} */
-function diagonalItems(room, c) {
+function cornerItems(room, c) {
   const b = cornerBox(room.walls, c);
   if (!b || cornerIssue(room.walls, c)) return [];
+  if (c.wrap) return wrapItems(c, b);
   const { point: p, z0, z1 } = b;
   const { reach: r, depth: d } = c;
   const t = Math.min(0.018, d / 6, (r - d) / 6, c.height / (3 * (c.shelves + 2)));
@@ -74,7 +76,7 @@ export function roomItems(room, cabs = [], more = []) {
       ];
   return [
     ...walls,
-    ...(room.corners?.flatMap(c => diagonalItems(room, c)) ?? []),
+    ...(room.corners?.flatMap(c => cornerItems(room, c)) ?? []),
     ...tops(room, cabs).map((t) => ({ name: t.solid ?? t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...(t.holes ? plate(t.shape ?? t.poly, t.holes, t.z0, t.z1) : prism(t.shape ?? t.poly, t.z0, t.z1)) })),
     ...more.map((t) => ({ name: t.name, tag: /** @type {const} */ ("tops"), mat: /** @type {const} */ ("top"), ...prism(t.poly, t.z0, t.z1) })),
     ...room.runs.filter((r) => !r.cleared).map((r) => {

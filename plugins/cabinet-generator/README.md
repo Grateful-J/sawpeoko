@@ -304,6 +304,8 @@ MIT (see `LICENSE`). Author: Sawhorse.
 
 ### Spice racks and blind upper corners
 
+Select one base cabinet and choose **Spice rack above** in **Rows and base frames**. It matches both ends of that cabinet and hangs at the project’s upper height, with a pull-out below a closed cupboard. A neighbouring cabinet keeps its own space. Check the room for windows and hood clearance.
+
 In **Start from**, choose **Spice rack · storage above**. The lower opening starts as a narrow pull-out. Choose Open rack to cut shelves for the jars or Door-mounted for baskets behind a second door. Set the rack opening height, tier count and number of shelves above. One divider separates the rack from the closed cupboard. The pull-out and door organizers are bought items shown for fit. Check the manufacturer’s actual envelope, fasteners, hinge swing and load before committing to a size.
 
 **Corner upper · blind left** and **Corner upper · blind right** put the blind end on the named side as you face the cabinet. Use the one that puts that end against the return wall. Adjust the blind width for your return, fronts and filler, then place on an upper run like any wall cabinet.

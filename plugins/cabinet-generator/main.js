@@ -2380,9 +2380,9 @@ async function overFridgeNow(depth, s, id) {
 // The note and its button are worked out when the selection changes (rowsSync), not on every pointer move.
 
 /** What the offer is for the selected row now. @param {Snapshot} snap @param {Placed[]} row */
-async function overRowFor(snap, row) {
+async function overRowFor(snap, row, spice = false) {
   const { list } = await placed(snap);
-  return overRowOffer({ row, others: list, project: snap.project, draft, metric: metric(), taken: new Set(list.map((c) => c.name)), say: said, depths: overDepths });
+  return overRowOffer({ spice, row, others: list, project: snap.project, draft, metric: metric(), taken: new Set(list.map((c) => c.name)), say: said, depths: overDepths });
 }
 
 /** The depth typed for the new cabinets: kept, and the note and the cabinets' plans worked out again. @param {"uppers" | "base"} mode @param {unknown} value */
@@ -2405,17 +2405,17 @@ function overRowFields(o) {
 }
 
 /** Make the offer's cabinets for the selected row, all in one undo step, each kept as a cabinet of ours. @param {"uppers" | "base"} mode */
-async function overRowNow(mode) {
+async function overRowNow(mode, spice = false) {
   const snap = await snapshot();
   const v = await rowFocus(snap);
   if (v.kind !== "row") return;
-  const o = await overRowFor(snap, v.row);
+  const o = await overRowFor(snap, spice ? v.selected : v.row, spice);
   if (!o || o.mode !== mode) return;
   if (o.error !== undefined) return void (await ui.notify(o.error, { kind: "warning" }));
   // Made in the open context, a new cabinet inside one of ours would go with it at its next rebuild.
   const holder = openPath(snap).find((n) => focusOf(snap, n) || baseOf(snap, n));
   if (holder) return void (await ui.notify(`Leave ${holder.name ?? holder.label} first (Esc): a new cabinet cannot be made inside a cabinet or a base frame.`, { kind: "warning" }));
-  const batch = model.batch(mode === "uppers" ? "Uppers over the row" : "Base under the row");
+  const batch = model.batch(spice ? "Spice rack above" : mode === "uppers" ? "Uppers over the row" : "Base under the row");
   const add = await materialsToAdd();
   const ctx = invert(await contextFrame());
   const refs = o.made.map((m) => {
@@ -2985,7 +2985,11 @@ function rowsBody() {
   if (v.kind === "row" && v.selected.length > 1 && rowOf(v.selected, v.selected[0].id).length < v.selected.length) {
     out.push({ type: "button", id: "lineUp", label: "Line up the selected cabinets" }, help("The longest row among them stays put; the others butt against its ends in the order they stand, backs in line, on its floor."));
   }
-  if (v.kind === "row" && overRow) out.push(...overRowFields(overRow));
+  if (v.kind === "row" && overRow) {
+    out.push(...overRowFields(overRow));
+    if (v.selected.length === 1 && heightKind(v.selected[0].sizes) === "base")
+      out.push({ type: "button", id: "overSpice", label: `Spice rack above ${v.selected[0].name}` });
+  }
   // An upper hangs on the wall: no ladder base block at all.
   if (v.kind === "row" && !v.floor.length) {
     out.push({ type: "note", id: "noBase", text: NO_BASE, tone: "info" });
@@ -3359,6 +3363,10 @@ const rowsPanel = await ui.registerPanel({
       }
       const fix = /^fix_(\d+)_(kick|facing|height|pulls|shop)$/.exec(id);
       if (fix) return fixCabinet(Number(fix[1]), /** @type {"kick" | "facing" | "height" | "pulls" | "shop"} */ (fix[2]));
+      if (id === "overSpice" && v.kind === "row") {
+        await flushEdit();
+        return exclusive(() => overRowNow("uppers", true));
+      }
       const over = /^overGo_(uppers|base)$/.exec(id);
       if (over && v.kind === "row") {
         await flushEdit();

@@ -14,7 +14,7 @@ export type Offer = { mode: "uppers" | "base"; error: string } | { mode: "uppers
 
 export function startedOver(draft: Sizes, preset: "wall" | "base" | "tall", project: Project | null, metric: boolean, name: string, width: number, depth: number | null): Sizes;
 
-export function overRowOffer(p: { row: Standing[]; others: Standing[]; project: Project | null; draft: Sizes; metric: boolean; taken: Set<string>; say: (m: number) => string; depths?: { uppers?: number | null; base?: number | null } }): Offer | null;
+export function overRowOffer(p: { spice?: boolean; row: Standing[]; others: Standing[]; project: Project | null; draft: Sizes; metric: boolean; taken: Set<string>; say: (m: number) => string; depths?: { uppers?: number | null; base?: number | null } }): Offer | null;
 
 export function standingIn(made: { sizes: Sizes; frame: Frame }[], others: Cab[]): string;
 export const FIRST: { wall: string; base: string; tall: string };

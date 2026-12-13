@@ -142,7 +142,7 @@ export function standingOn(room, i, only = false) {
  * brings it back. "" when nothing stands on it, so no confirm is needed. @param {Room} room @param {number} i @param {boolean} [only] */
 export function goesLine(room, i, only = false) {
   const { runs, openings, corners } = standingOn(room, i, only);
-  const names = [...(corners ?? []).map(c => `the diagonal upper on walls ${wallName(c.wall)} and ${wallName(c.other)}`), ...runs.map((r) => `run ${r.id}`), ...openings.map((o) => `the ${o.kind} on wall ${wallName(o.wall)}`)];
+  const names = [...(corners ?? []).map(c => `the ${c.wrap ? "L-shaped" : "diagonal"} upper on walls ${wallName(c.wall)} and ${wallName(c.other)}`), ...runs.map((r) => `run ${r.id}`), ...openings.map((o) => `the ${o.kind} on wall ${wallName(o.wall)}`)];
   if (!names.length) return "";
   const list = listOf(names);
   const many = names.length > 1;
@@ -152,7 +152,7 @@ export function goesLine(room, i, only = false) {
 /** The line a confirm shows before the whole room is removed: what goes, the appliances by name. @param {Room} room */
 export function removeRoomLine(room) {
   const apps = (room.appliances ?? []).map((a) => a.name);
-  return `Walls, half walls, runs, doors and windows${room.corners?.length ? ", diagonal uppers" : ""}${apps.length ? `, and ${listOf(apps)},` : ""} go. Undo brings them back. Cabinets stay.`;
+  return `Walls, half walls, runs, doors and windows${room.corners?.length ? ", corner uppers" : ""}${apps.length ? `, and ${listOf(apps)},` : ""} go. Undo brings them back. Cabinets stay.`;
 }
 
 /** The free ends of what is drawn (open walls, half and invisible walls), for a new wall to start or end on. @param {Room} room @returns {V2[]} */

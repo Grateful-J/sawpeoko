@@ -162,3 +162,22 @@ describe("nothing changes for a cabinet that does not use it", () => {
     expect(Object.keys(o).sort()).toEqual(Object.keys({ ...applyPreset(draft, "wall", false), ...pullPatch(applyPreset(draft, "wall", false), null) }).sort());
   });
 });
+
+it("aligns a pull-out spice rack with just the selected base on a reversed wall", () => {
+  const trash = stand(1,"Trash 1","trash",0,13.75,{depth: 24*IN}, {linear: [[-1,0,0],[0,-1,0],[0,0,1]], translation:[72.25*IN,23.5*IN,3.5*IN]});
+  const p = project("frame", {heights:{...HEIGHTS,upperBottom:55*IN}, stocks:[{name:"Stock",thickness:.752*IN}],
+    back:.252*IN, facing:{name:"Laminate", thickness:.0009}});
+  const opts = {project:p,spice:true,taken:new Set(["Spice rack 1"])};
+  const before = JSON.stringify(offer([trash]));
+  const o = good(offer([trash], opts));
+  expect(o.made).toHaveLength(1);
+  const m = o.made[0];
+  expect(m.sizes).toMatchObject({stock:"Stock", thickness:.752*IN, frontThickness:.752*IN, backThickness:.252*IN, band:true, band1Thick:.0009});
+  expect(m.frame.translation.map(inch)).toEqual([72.25,11.5,55]);
+  expect(inch(m.frame.translation[0]-m.sizes.width)).toBe(58.5);
+  expect(inch(m.frame.translation[2]+m.sizes.height)).toBe(93);
+  expect(m.sizes).toMatchObject({name:"Spice rack 2",spice:"pullout",sec2Front:"door",nailers:"both"});
+  expect(offer([trash],{...opts,others:[{...trash,world:m.frame}]})).toHaveProperty("error",expect.stringMatching(/already stands/));
+  expect(offer(row3(),opts)).toHaveProperty("error");
+  expect(JSON.stringify(offer([trash]))).toBe(before);
+});
