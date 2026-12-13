@@ -5,7 +5,7 @@
 // makes what comes back. The store is small (64 KB for the whole plugin), so an entry is too: the space in the filler's own axes to a
 // micrometre, what was asked, and the settings its front was planned with. Planned again from that it is the same cabinet, which the
 // assembly sheets do. Unit-tested in src/plugins/cabinet-voidkeep.test.ts.
-import { pack, unpack, validFrame } from "./keep.js";
+import { describes, pack, unpack, validFrame } from "./keep.js";
 import { apply } from "./row.js";
 import { buildVoid, goesLine, planVoid, readVoid, stepLines } from "./voidbox.js";
 import { apart } from "./voidplan.js";
@@ -63,6 +63,22 @@ export function unpackVoid(kept) {
 export function rebuilt(kept) {
   const k = unpackVoid(kept);
   return k ? { ...buildVoid(k.ask, k.sizes, k.metric), metric: k.metric } : null;
+}
+
+/** The fillers standing in a model, each planned again from what is kept: only those whose entry describes the parts they have.
+ * @param {unknown} store the document's entries @param {{ id: number, kind: string, name: string | null, label: string, parent: number | null }[]} nodes */
+export function standing(store, nodes) {
+  const all = store && typeof store === "object" && !Array.isArray(store) ? /** @type {Record<string, import("./keep.js").Stamp>} */ (store) : {};
+  return nodes.flatMap((n) => {
+    const kept = n.kind === "instance" ? all[`n${n.id}`] : undefined;
+    if (!kept || !describes(kept, nodes.filter((c) => c.parent === n.id).map((c) => c.id))) return [];
+    try {
+      const plan = rebuilt(kept);
+      return plan ? [{ id: n.id, name: n.name ?? n.label, plan }] : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /** "void-offers": for each space, what would be made in it or the one line that says why nothing is. @param {unknown} data

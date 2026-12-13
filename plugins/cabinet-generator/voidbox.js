@@ -329,14 +329,15 @@ function stepsOf(round, d, parts, { posts }) {
 }
 
 /** A piece as a sentence names it: "back 2", "right post". @param {string} n */
-const said = (n) => { const x = n.replace(/^Void /, ""); return `${x[0].toLowerCase()}${x.slice(1)}`; };
+const short = (n) => { const x = n.replace(/^Void /, ""); return `${x[0].toLowerCase()}${x.slice(1)}`; };
 
 /**
  * The build order in words, one line a step. `say` writes a length. Screws are said, and no hole is drilled for them: clamps do not grip a
- * box whose sides are not square to each other, and the uprights' outer faces are never seen.
- * @param {VoidStep[]} steps @param {VoidInfo} info @param {(m: number) => string} say @returns {string[]}
+ * box whose sides are not square to each other, and the uprights' outer faces are never seen. `letter`: a piece's letter on its sheet, when it has one.
+ * @param {VoidStep[]} steps @param {VoidInfo} info @param {(m: number) => string} say @param {(piece: string) => string} [letter] @returns {string[]}
  */
-export function stepLines(steps, info, say) {
+export function stepLines(steps, info, say, letter = () => "") {
+  const said = (/** @type {string} */ n) => `${short(n)}${letter(n) && ` (${letter(n)})`}`;
   /** @type {string[]} */
   const out = [];
   let held = "";
@@ -347,17 +348,17 @@ export function stepLines(steps, info, say) {
       held = what[0];
       out.push(`Lay ${held} down, its dados up and its top away from you. Dry fit everything first.`);
     } else if (s.kind === "decks") {
-      const list = [...what].sort((a, b) => Number(b === "bottom") - Number(a === "bottom"));
+      const list = [...what].sort((a, b) => Number(b.startsWith("bottom")) - Number(a.startsWith("bottom")));
       const all = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
       out.push(`Glue its dados and stand the ${all} in them: they go ${past(s.pass?.right ?? 0, "right")} and ${past(s.pass?.left ?? 0, "left")}.`);
     } else if (s.kind === "upright") out.push(`Press ${what[0]} straight onto the decks' edges, its end against ${said(s.to ?? "")}. Screw through it into each deck.`);
-    else if (s.kind === "post") out.push(`Slide the ${what[0]} in from the front, level with the decks' fronts.`);
-    else if (s.kind === "kick") out.push("Glue the toe kick in between, under the bottom.");
+    else if (s.kind === "post") out.push(`Glue the dados of the ${what[0]} and slide it in from the front, level with the decks' fronts.`);
+    else if (s.kind === "kick") out.push(`Glue the ${what[0]} in between, under the bottom.`);
     else if (s.kind === "filler") out.push(`Screw the ${what[0]} strip on from inside, in line with the door.`);
-    else if (out[out.length - 1] !== "Hang the doors.") out.push(info.doors > 1 ? "Hang the doors." : "Hang the door.");
+    else out.push(`Hang the ${what[0]}.`);
   }
   // The first upright is screwed once the box can be turned over.
-  const at = out.findIndex((l) => l.startsWith("Slide") || l.startsWith("Glue the toe kick"));
+  const at = out.findIndex((l) => l.startsWith("Glue the "));
   out.splice(at < 0 ? out.length : at, 0, `Screw through ${held} into each deck.`);
   return out;
 }

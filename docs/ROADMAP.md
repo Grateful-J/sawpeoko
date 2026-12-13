@@ -123,6 +123,8 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 
 **Waiting on specifications.** The hood and diagonal upper are for room planning. Cutting a shroud, machining the diagonal cabinet and drilling for a purchased organizer still need maker details. What was read and what the owner needs to look up is in `docs/research/corner-suite-sources.md`, `blum-blind-corner-hinge.md`, `lazy-susan-sources.md`, `floating-shelf-sources.md`, `bottle-and-stemware-sources.md` and `feature-pieces-sources.md`.
 
+**Built from the room, no maker's sheet needed.** A void filler is a base cabinet cut to an odd space (an angled corner, a bay, a dead end). Its shape is the walls' and its hinges are the ordinary ones on square posts. Next: uppers and floor-to-ceiling ones, and drawers or a pull-out tray behind its doors.
+
 | Piece | Waiting on |
 |---|---|
 | Blind corner door hinged from the blind panel | Blum's blind corner hinge: the panel's least width, the overlay, the plate (catalogue pages 96 and 144) |

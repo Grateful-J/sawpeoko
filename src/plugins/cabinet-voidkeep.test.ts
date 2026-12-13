@@ -53,7 +53,8 @@ describe("what the room asks", () => {
       "Press left side straight onto the decks' edges, its end against back 1. Screw through it into each deck.",
       "Screw through back 1 into each deck.",
       "Glue the toe kick in between, under the bottom.",
-      "Hang the doors.",
+      "Hang the left door.",
+      "Hang the right door.",
     ]);
     expect(c).toEqual({ why: "The space needs 3 to 12 corners." });
     for (const bad of [null, {}, { spaces: [] }, { spaces: Array(MOST_ASKED + 1).fill(askOf(alcove)) }]) expect(thrown(() => voidOffers(bad, at()))).toMatch(/^Ask about/);

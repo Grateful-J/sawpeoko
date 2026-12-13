@@ -113,6 +113,20 @@ describe("void fillers, asked for by the Room layout", () => {
     expect(host.batches).toHaveLength(1);
   });
 
+  it("one moved by hand is listed where it stands now", async () => {
+    const node = host.nodes.find((n) => n.name === "Void filler 1")!;
+    const [was] = (await ask("voids")) as Listed;
+    const kept = node.transform;
+    // A quarter turn, then 2 m along x.
+    node.transform = { linear: [[0, -1, 0], [1, 0, 0], [0, 0, 1]], translation: [2, 0, 0] };
+    const [now] = (await ask("voids")) as Listed;
+    now.outline.forEach(([x, y], i) => {
+      expect(x).toBeCloseTo(2 - was.outline[i][1], 9);
+      expect(y).toBeCloseTo(was.outline[i][0], 9);
+    });
+    node.transform = kept;
+  });
+
   it("a full store gives up the cabinets' undone states, not the filler and not a cabinet", async () => {
     const far = { ...askOf(alcove), front: { at: [5, 0], dir: [1, 0], width: alcove.width * 0.0254 }, outline: alcove.outline.map(([x, y]) => [5 + x * 0.0254, y * 0.0254]) };
     const live = host.nodes[0].id;

@@ -16,6 +16,7 @@ import { pagesToPdf } from "./pdf";
 import { MARGIN, text, type Page } from "./shapes";
 import { lengths } from "./units";
 import { installPlan } from "./walls";
+import { voidFacts, voidPages } from "./voids";
 
 export const INSTALL_NAME = "Install plan.pdf";
 export const ASSEMBLY_NAME = "Assembly sheets.pdf";
@@ -43,6 +44,8 @@ export function planPages(input: ReviewInput): PlanPages {
     const labels = input.nesting ? partLabels(a.parts, placed.get(fact.id) ?? []) : undefined;
     return assemblyPages(a, where.get(fact.id) ?? "on no run", input.title, input.now, L, labels);
   });
+  // The void fillers after the cabinets, each with its view from above and its build order.
+  for (const v of voidFacts(input)) assemblies.push(...voidPages(v, input.title, input.now, L, input.nesting ? partLabels(v.parts, placed.get(v.id) ?? []) : undefined));
   // A document with no cabinet still gets a page that says so (a PDF has at least one page).
   if (!assemblies.length) {
     const p = framed(input.title, "No cabinets", "Assembly sheets.", input.now);

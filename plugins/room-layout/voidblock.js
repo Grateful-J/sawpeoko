@@ -41,6 +41,8 @@ export function readFillers(a) {
 export function createVoid(host) {
   /** @type {Filler[]} */
   let fillers = [];
+  /** Fillers in the model nothing is known of: copied or changed by hand (how many), or all of them while the Cabinet generator is off. */
+  let unknown = { count: 0, off: false };
   /** @type {Target | null} */
   let target = null;
   /** The filler selected in the model when it was last looked at. @type {number | null} */
@@ -82,12 +84,15 @@ export function createVoid(host) {
   return {
     reset() {
       fillers = [];
+      unknown = { count: 0, off: false };
       target = under = chosen = null;
       asked.clear();
     },
     /** Read the fillers again: only a model that has one is asked about. @param {number[]} ids the nodes that are fillers by their parts */
     async read(ids) {
-      fillers = ids.length ? readFillers(await host.ask(CABINETS, LIST, null).catch(() => [])).filter((f) => ids.includes(f.id)) : [];
+      const listed = ids.length ? await host.ask(CABINETS, LIST, null).catch(() => null) : [];
+      fillers = readFillers(listed).filter((f) => ids.includes(f.id));
+      unknown = { count: ids.length - fillers.length, off: listed === null };
       if (target?.edit && !fillers.some((f) => f.id === target?.edit?.id)) target = null;
     },
     /** What is selected now: a filler newly selected shows its block, and anything else puts a filler's block away. One that stays selected
@@ -178,12 +183,15 @@ export function createVoid(host) {
     tops: (room, slabs) => (fillers.length ? fillerTops(room, fillers, slabs) : []),
     /** The check's lines: a filler whose space has changed, with its button; one with no space left. @param {Room} room @param {Cab[]} cabs @returns {import("./room.js").Finding[]} */
     findings(room, cabs) {
-      return fillers.flatMap((f) => {
+      /** @type {import("./room.js").Finding[]} */
+      const lost = !unknown.count ? [] : [{ tone: "warning", text: unknown.off ? "Enable Cabinet generator to check the void fillers against their spaces." :
+        `${unknown.count === 1 ? "A void filler was" : `${unknown.count} void fillers were`} copied or changed by hand, so nothing checks ${unknown.count === 1 ? "its space. Delete it" : "their spaces. Delete them"}, then make ${unknown.count === 1 ? "it" : "them"} again with Void.` }];
+      return [...lost, ...fillers.flatMap((f) => {
         const r = refitOf(room, cabs, fillers, f);
         if (r.fits) return [];
         if (r.space) return [{ tone: /** @type {const} */ ("error"), text: `${f.name} does not fit its space any more.`, fix: { kind: /** @type {const} */ ("void"), cab: f.id, what: f.name } }];
         return [{ tone: /** @type {const} */ ("error"), text: `${f.name}: ${r.why[0].toLowerCase()}${r.why.slice(1)}` }];
-      });
+      })];
     },
     /** Make a filler again in its space as it is now, with what was chosen for it. @param {Room} room @param {Cab[]} cabs @param {number} id */
     async refit(room, cabs, id) {

@@ -184,6 +184,17 @@ describe("a filler in the model", () => {
     expect(gone).toEqual({ tone: "error", text: expect.stringMatching(/^Void filler 1: nothing stands beside/) });
   });
 
+  it("one that was copied or changed by hand is said, never passed over; so is the Cabinet generator being off", async () => {
+    const { v, id } = await made();
+    await v.read([id, 999]);
+    expect(v.findings(bay, cabs)).toEqual([{ tone: "warning", text: "A void filler was copied or changed by hand, so nothing checks its space. Delete it, then make it again with Void." }]);
+    await v.read([id]);
+    expect(v.findings(bay, cabs)).toEqual([]);
+    const off = stand(false);
+    await off.v.read([3, 4]);
+    expect(off.v.findings(bay, cabs)).toEqual([{ tone: "warning", text: "Enable Cabinet generator to check the void fillers against their spaces." }]);
+  });
+
   it("what the Cabinet generator answers is read as data", () => {
     const s = { id: 3, name: "V", by: 7, outline: [[0, 0], [1, 0], [1, 1]], wall: [true, false, true], width: 1, at: [0, 0], dir: [1, 0], turn: { left: 0, right: 0 }, shelves: 1, height: 0.9, proud: 0.02 };
     expect(readFillers([s])).toEqual([{ ...s, by: "", hinge: null, fillers: { left: null, right: null } }]);

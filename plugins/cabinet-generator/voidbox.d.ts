@@ -34,6 +34,6 @@ export function readVoid(data: unknown): VoidAsk;
 export function planVoid(ask: VoidAsk, at: { draft: Sizes; project: Project | null; metric: boolean; taken?: Set<string> }): PlannedVoid;
 export function buildVoid(ask: VoidAsk, sizes: Sizes, metric: boolean): PlannedVoid;
 /** The build order in words, one line a step. */
-export function stepLines(steps: VoidStep[], info: VoidInfo, say: (m: number) => string): string[];
+export function stepLines(steps: VoidStep[], info: VoidInfo, say: (m: number) => string, letter?: (piece: string) => string): string[];
 /** How it goes into the kitchen, in words; "" when there is nothing to say. */
 export function goesLine(goes: VoidInfo["goes"]): string;
