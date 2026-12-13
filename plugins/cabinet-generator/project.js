@@ -1,5 +1,6 @@
 // @ts-check
 import { readPilot } from "./edgepilot.js";
+import { readStyle } from "./pullstyle.js";
 // The project Project setup stores for this plugin (docs/PROJECT-DEFAULTS.md): the carcass sheets,
 // the base, the laminate facing. A document can come from anyone, so nothing read is used before it
 // is checked here. Also read by cabinet.js.
@@ -68,7 +69,7 @@ function readHeights(raw, base) {
 const PULL_HOLE_MAX = 12 * MM;
 /** @typedef {{ type: "vertical" | "horizontal" | "none", spacing: number, end: number, edge: number }} DoorPull */
 /** @typedef {{ type: "center" | "top" | "none", spacing: number, fromTop: number, twoAt: number }} DrawerPull */
-/** @typedef {{ goldenwarm?: import("./edgepilot.js").EdgePilot, hole: number, base: DoorPull, wall: DoorPull, tall: DoorPull, drawer: DrawerPull, saved: { name: string, spacing: number }[] }} ProjectPulls */
+/** @typedef {{ goldenwarm?: import("./edgepilot.js").EdgePilot, hole: number, base: DoorPull, wall: DoorPull, tall: DoorPull, drawer: DrawerPull, upperDrawer?: DrawerPull, style?: import("./pullstyle.js").PullStyle, saved: { name: string, spacing: number }[] }} ProjectPulls */
 
 /** A length from 0 up to under 10 m, or null. @param {unknown} v */
 const dist = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 10 ? v : null);
@@ -111,11 +112,24 @@ export function readPulls(raw) {
       if (name && sp !== null && !saved.some((k) => k.name === name)) saved.push({ name, spacing: sp });
     }
   }
+  /** @type {ProjectPulls} */
+  const out = { hole, base, wall, tall, drawer, saved };
   if ("goldenwarm" in o) {
     const goldenwarm = readPilot(o.goldenwarm);
-    return goldenwarm ? { hole, base, wall, tall, drawer, saved, goldenwarm } : null;
+    if (!goldenwarm) return null;
+    out.goldenwarm = goldenwarm;
   }
-  return { hole, base, wall, tall, drawer, saved };
+  if ("upperDrawer" in o) {
+    const upperDrawer = readDrawerPull(o.upperDrawer);
+    if (!upperDrawer) return null;
+    out.upperDrawer = upperDrawer;
+  }
+  if ("style" in o) {
+    const style = readStyle(o.style, !!out.goldenwarm);
+    if (!style) return null;
+    out.style = style;
+  }
+  return out;
 }
 
 /**

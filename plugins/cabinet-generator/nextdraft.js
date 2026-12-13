@@ -47,7 +47,8 @@ export function nextDraft(typed, project, metric) {
   if (project.base === "frame") s = withoutKick(s);
   const h = projectHeight(project, heightKind(s));
   if (h !== null) s = { ...s, height: h };
-  s = { ...s, ...pullPatch(s, project.pulls ?? null) };
+  // The last cabinet's own pulls were its own: the next has the project's.
+  if (project.pulls) s = { ...s, ...pullPatch(s, project.pulls), ownPulls: false };
   s = { ...s, ...shopPatch(project) };
   if (project.facing) s = { ...s, ...facingPatch(project.facing) };
   return s;

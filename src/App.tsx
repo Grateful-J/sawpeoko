@@ -20,7 +20,7 @@ import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, 
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, loadSetup, orderedRunner, readPulls, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
-import { cabinetFinish, finishOps, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
+import { cabinetFinish, finishOps, projectPullKind, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
 import { renestPatch } from "./nesting/spacingFix";
 import { leadProblems, lastCheck } from "./nesting/sheetGate";
 import { loadShop, onShop, profileBit, saveShop, toolById as shopToolById, type Shop } from "./cam/shop";
@@ -4334,7 +4334,7 @@ export function App() {
       ) : null}
       {finishesOpen ? (
         <Deferred what="Finishes" fail={(text) => { setFinishesOpen(false); setMessage({ text, error: true }); }}>
-          <FinishesDialog edgeHardware={!!projectWithPulls().pulls?.goldenwarm} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
+          <FinishesDialog projectPulls={projectPullKind(projectWithPulls().pulls)} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
         </Deferred>
       ) : null}
       {projectOpen ? (

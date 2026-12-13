@@ -42,7 +42,8 @@ import { nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { sheetNamed } from "./sheetname.js";
 import { differences } from "./differ.js";
-import { BRONZE, bronzePart } from "./goldenwarm.js";
+import { gripMaterials, gripParts } from "./handles.js";
+import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
 import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, shopPatch, withoutKick } from "./project.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
@@ -72,11 +73,15 @@ const migrated = migrateDraft(await storage.app.get("sizes"), draftStamp, metric
 // A document can carry different hardware from the last one on this device.
 function projectDraft(/** @type {Sizes} */ s) {
   const rule = project?.pulls;
+  // With a style, what is being set up takes the project's for its kind, unless its pulls are its own.
+  if (rule?.style) return s.ownPulls ? s : normalize({ ...s, ...(s.doorPull === "goldenwarm" ? { doorPull: "none" } : {}), ...(s.drawerPull === "goldenwarm" ? { drawerPull: "none" } : {}), ...pullPatch(s, rule) }, metric());
   if (rule?.goldenwarm) return { ...s, ...rule.goldenwarm, doorPull: /** @type {const} */ ("goldenwarm"), drawerPull: /** @type {const} */ ("goldenwarm"), drawerTwoAt:rule.drawer.twoAt };
   if (s.doorPull !== "goldenwarm" && s.drawerPull !== "goldenwarm") return s;
   return normalize({ ...s, ...(s.doorPull === "goldenwarm" ? {doorPull:"none"} : {}),
     ...(s.drawerPull === "goldenwarm" ? {drawerPull:"none"} : {}), ...pullPatch(s,rule ?? null) }, metric());
 }
+/** The project's pulls, when it says which they are (a style, or the edge pull): a cabinet then takes them or has its own. */
+const projectPulls = () => (project?.pulls?.style || project?.pulls?.goldenwarm ? project.pulls : null);
 let draft = projectDraft(migrated.draft);
 let edgeCount = 0;
 if (migrated.changed) void storage.app.set("sizes", draft);
@@ -413,7 +418,7 @@ const read = (values) => {
   else if (v.joinery === "dowels" || v.joinery === "confirmat") Object.assign(v, { dados: false, fastener: v.joinery });
   if (v.backType === "groove" || v.backType === "butt") Object.assign(v, { back: true, backMount: v.backType });
   else if (v.backType === "none") v.back = false;
-  for (const k of ["preset", "sheet", "view", "joinery", "backType", "shopOn", "place", "filler", "stripOn", ...TEST_FIELDS, ...SECTIONS.map((x) => x.id)]) delete v[k];
+  for (const k of ["preset", "sheet", "pullsFrom", "view", "joinery", "backType", "shopOn", "place", "filler", "stripOn", ...TEST_FIELDS, ...SECTIONS.map((x) => x.id)]) delete v[k];
   return normalize({ ...sizes, .../** @type {Partial<Sizes>} */ (v) }, metric());
 };
 
@@ -567,6 +572,66 @@ function bandSummary() {
   return on.length ? on.map(([p, w]) => `${w} ${mm(p)}`).join(" · ") : "On · no part picked";
 }
 
+/** How a pull is drawn. @param {"doorLook" | "drawerLook"} id @param {string} value @param {import("./pullstyle.js").Look[]} looks */
+const lookField = (id, value, looks) => pick(id, "Style", value, [["", "Holes only, not drawn"], ...looks.map((k) => /** @type {[string, string]} */ ([k, LOOKS[k]]))]);
+/** A pull in a few words: "Bar, 128 mm". @param {string} pull doorPull or drawerPull @param {Sizes["drawerLook"]} look @param {number} spacing */
+const pullWords = (pull, look, spacing) =>
+  pull === "none" ? "none" : pull === "goldenwarm" ? "edge pull" : look === "knob" ? "knob" : `${look ? LOOKS[look].toLowerCase() : "holes only"}, ${said(spacing)}`;
+
+/** The doors' and drawers' pulls. With the project's, one choice: the project's, or this cabinet's own and then every field of them.
+ * @param {Sizes} s @returns {Field[]} */
+function pullFields(s) {
+  /** @type {Field[]} */
+  const out = [];
+  const rule = projectPulls();
+  const doors = hasDoors() && s.hingeClose !== "push";
+  if (rule && (doors || hasDrawers())) {
+    const own = s.ownPulls || pullsDiffer(s, rule) !== null;
+    out.push(heading("Pulls"), pick("pullsFrom", "Pulls", own ? "own" : "project", [["project", "The project's"], ["own", "This cabinet's own"]]));
+    if (!own) {
+      const drawn = (doors && s.doorLook && s.doorPull !== "none") || (hasDrawers() && s.drawerLook && s.drawerPull !== "none");
+      const words = [...(doors ? [`Doors: ${pullWords(s.doorPull, s.doorLook, s.doorPullSpacing)}`] : []), ...(hasDrawers() ? [`Drawers: ${pullWords(s.drawerPull, s.drawerLook, s.pullSpacing)}`] : [])];
+      out.push(help(`${words.join(" · ")}${drawn ? ` · ${PULL_FINISHES[s.pullFinish].label.toLowerCase()}` : ""}.`, "Set once for every cabinet in Project setup, under Hardware."));
+      return out;
+    }
+  }
+  const edge = project?.pulls?.goldenwarm || s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm";
+  const options = /** @type {[string,string][]} */ (edge ? [["goldenwarm", "Goldenwarm · champagne bronze"]] : []);
+  if (hasDoors()) {
+    out.push(heading("Door pull"));
+    if (s.hingeClose === "push") out.push(help("Handleless · Push to open is selected in Hardware."));
+    else out.push(pick("doorPull", "Pull", s.doorPull, [...options, ["vertical", "Vertical"], ["horizontal", "Horizontal"], ["none", "None"]]));
+    if (s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
+      out.push(lookField("doorLook", s.doorLook, DOOR_LOOKS));
+      const several = sectionsOf(s).filter((x) => x.inside !== "drawers" && x.front === "door").length > 1;
+      if (several) out.push(help("The top door is pulled at its bottom, the ones under it at their tops."));
+      else out.push(pick("doorPullFrom", "Measure from", s.doorPullFrom, [["top", "Top (base cabinets)"], ["bottom", "Bottom (wall cabinets)"]]));
+      out.push(len("doorPullEnd", several ? "From that end" : s.doorPullFrom === "top" ? "From the top" : "From the bottom", s.doorPullEnd), len("doorPullEdge", "From the edge", s.doorPullEdge), ...(s.doorLook === "knob" ? [] : [len("doorPullSpacing", "Hole spacing", s.doorPullSpacing)]));
+      out.push(help("To the nearer hole, on the edge away from the hinges. Spacing is centre to centre."));
+    }
+  }
+  if (hasDrawers()) {
+    out.push(heading("Drawer pull"));
+    out.push(pick("drawerPull", "Pull", s.drawerPull, [...options, ["center", "Centred"], ["top", "Near the top"], ["notch", "Finger notch"], ["none", "None"]]));
+    if (s.drawerPull === "notch") out.push(len("notchWidth", "Notch width", s.notchWidth), len("notchDepth", "Notch depth", s.notchDepth));
+    else if (drawerHoles()) {
+      out.push(lookField("drawerLook", s.drawerLook, DRAWER_LOOKS));
+      if (s.drawerPull === "top") out.push(len("drawerPullFromTop", "From the top", s.drawerPullFromTop));
+      if (s.drawerLook !== "knob") out.push(len("pullSpacing", "Hole spacing", s.pullSpacing));
+      out.push(len("drawerTwoAt", "Two pulls from (0: never)", s.drawerTwoAt));
+    }
+  }
+  if (s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm") {
+    out.push(help(s.hardware ? "Goldenwarm · 128 mm centers · blind pilots on the back" : "Goldenwarm · turn on hardware drilling to cut the pilots."));
+  }
+  if ((hasDoors() && s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") || (hasDrawers() && drawerHoles())) {
+    if ((hasDoors() && s.doorLook) || (hasDrawers() && s.drawerLook)) out.push(pick("pullFinish", "Finish", s.pullFinish, Object.entries(PULL_FINISHES).map(([k, f]) => /** @type {[string, string]} */ ([k, f.label]))));
+    out.push(len("pullHole", "Pull hole", s.pullHole));
+    if (!s.hardware) out.push(help("Pull holes are drilled when Drill hinge, runner and pull holes (6 · Hardware) is on."));
+  }
+  return out;
+}
+
 /** The fields of the open group. @returns {Field[]} */
 function details() {
   const s = sizes;
@@ -626,37 +691,7 @@ function details() {
           )
         : help("Off: each front is nested on its own."),
     );
-    const edge = project?.pulls?.goldenwarm || s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm";
-    const options = /** @type {[string,string][]} */ (edge ? [["goldenwarm", "Goldenwarm · champagne bronze"]] : []);
-    if (hasDoors()) {
-      out.push(heading("Door pull"));
-      if (s.hingeClose === "push") out.push(help("Handleless · Push to open is selected in Hardware."));
-      else out.push(pick("doorPull", "Pull", s.doorPull, [...options, ["vertical", "Vertical"], ["horizontal", "Horizontal"], ["none", "None"]]));
-      if (s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
-        const several = sectionsOf(s).filter((x) => x.inside !== "drawers" && x.front === "door").length > 1;
-        if (several) out.push(help("The top door is pulled at its bottom, the ones under it at their tops."));
-        else out.push(pick("doorPullFrom", "Measure from", s.doorPullFrom, [["top", "Top (base cabinets)"], ["bottom", "Bottom (wall cabinets)"]]));
-        out.push(len("doorPullEnd", several ? "From that end" : s.doorPullFrom === "top" ? "From the top" : "From the bottom", s.doorPullEnd), len("doorPullEdge", "From the edge", s.doorPullEdge), len("doorPullSpacing", "Hole spacing", s.doorPullSpacing));
-        out.push(help("To the nearer hole, on the edge away from the hinges. Spacing is centre to centre."));
-      }
-    }
-    if (hasDrawers()) {
-      out.push(heading("Drawer pull"));
-      out.push(pick("drawerPull", "Pull", s.drawerPull, [...options, ["center", "Centred"], ["top", "Near the top"], ["notch", "Finger notch"], ["none", "None"]]));
-      if (s.drawerPull === "notch") out.push(len("notchWidth", "Notch width", s.notchWidth), len("notchDepth", "Notch depth", s.notchDepth));
-      else if (drawerHoles()) {
-        if (s.drawerPull === "top") out.push(len("drawerPullFromTop", "From the top", s.drawerPullFromTop));
-        out.push(len("pullSpacing", "Hole spacing", s.pullSpacing));
-        out.push(len("drawerTwoAt", "Two pulls from (0: never)", s.drawerTwoAt));
-      }
-    }
-    if (s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm") {
-      out.push(help(s.hardware ? "Goldenwarm · 128 mm centers · blind pilots on the back" : "Goldenwarm · turn on hardware drilling to cut the pilots."));
-    }
-    if ((hasDoors() && s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") || (hasDrawers() && drawerHoles())) {
-      out.push(len("pullHole", "Pull hole", s.pullHole));
-      if (!s.hardware) out.push(help("Pull holes are drilled when Drill hinge, runner and pull holes (6 · Hardware) is on."));
-    }
+    out.push(...pullFields(s));
   } else if (view === "secMaterials") {
     if (project?.stocks.length) out.push(sheetField(s));
     out.push(len("thickness", hasDoors() ? "Carcass, doors" : "Carcass", s.thickness));
@@ -1148,9 +1183,9 @@ function body() {
   const out = [];
   // While a cabinet is selected the panel edits it: New cabinet leaves it and starts the next one.
   if (editing !== null) out.push({ type: "button", id: "newCabinet", label: "New cabinet" });
-  if (editing !== null && kept && project?.pulls?.goldenwarm && pullsDiffer(sizes, project.pulls))
-    out.push({ type:"button", id:"projectEdge", label:"Use Goldenwarm pulls", primary:true });
-  if (edgeCount > 1) out.push({type:"button", id:"edgeAll", label:`Apply Goldenwarm to ${edgeCount} cabinets`});
+  if (editing !== null && kept && projectPulls() && pullsDiffer(sizes, projectPulls()))
+    out.push({ type:"button", id:"projectEdge", label:"Use the project's pulls", primary:true });
+  if (edgeCount > 1) out.push({type:"button", id:"edgeAll", label:`Use the project's pulls on ${edgeCount} cabinets`});
   if (editing !== null && kept && !blindOn(sizes) && sizes.layout === "doors" && ((sizes.top === "stretchers" && !sizes.shelves) || apronOn(sizes))) {
     // Use the generator's own sink choices and ordinary live edit, including the
     // undermount choices when installed. Selecting a cabinet changes no parts.
@@ -1316,7 +1351,7 @@ const panel = await ui.registerPanel({
       const h = projectHeight(project, heightKind(started));
       if (h !== null) sizes = { ...sizes, height: h };
       // The project's pulls for its kind (pulls.js), when it sets them.
-      sizes = { ...sizes, ...pullPatch(sizes, project?.pulls ?? null) };
+      sizes = { ...sizes, ...pullPatch(sizes, project?.pulls ?? null), ownPulls: false };
       sizes = { ...sizes, ...shopPatch(project) };
       // Its values are new: rebuild with them.
       shown = "";
@@ -1324,6 +1359,12 @@ const panel = await ui.registerPanel({
       sizes = read(values);
       if ((id === "doorPull" || id === "drawerPull") && sizes[id] === "goldenwarm" && project?.pulls?.goldenwarm)
         sizes = { ...sizes, ...project.pulls.goldenwarm };
+      // The project's pulls, or this cabinet's own (they start as they are). While it has the project's, what it becomes keeps them.
+      const rule = projectPulls();
+      if (id === "pullsFrom") {
+        sizes = values.pullsFrom === "project" ? { ...sizes, ...pullPatch(sizes, rule), ownPulls: false } : { ...sizes, ownPulls: true };
+        shown = "";
+      } else if (rule?.style && !before.ownPulls && pullsDiffer(before, rule) === null && pullsDiffer(sizes, rule) !== null) sizes = { ...sizes, ...pullPatch(sizes, rule) };
       if (id === "spice" && sizes.spice) {
         sizes = spiceStyle(sizes, sizes.spice, planMetric());
         shown = "";
@@ -1378,7 +1419,7 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {
@@ -1399,7 +1440,7 @@ const panel = await ui.registerPanel({
         await flushEdit();
         return exclusive(applyEdgeHardware);
       }
-      if (id === "projectEdge" && editing !== null && kept && project?.pulls?.goldenwarm) return fixCabinet(editing, "pulls");
+      if (id === "projectEdge" && editing !== null && kept && projectPulls()) return fixCabinet(editing, "pulls");
       if (id === "sinkPicker" && editing !== null && kept) {
         sinkOpen = !sinkOpen;
         view = "";
@@ -1633,7 +1674,7 @@ async function syncOnce() {
   const id = f ? f.node.id : null;
   const key = f ? f.key : null;
   const { list } = await placed(snap);
-  edgeCount = project?.pulls?.goldenwarm ? list.filter(c => pullsDiffer(c.sizes, project?.pulls ?? null)).length : 0;
+  edgeCount = projectPulls() ? list.filter(c => pullsDiffer(c.sizes, projectPulls())).length : 0;
   taken = new Set(list.map((c) => c.name));
   roomHolds = await roomOf(snap);
   // What the cabinets around the edited one's openings, and over them, say (Ends, fillers and openings).
@@ -1715,34 +1756,34 @@ async function materialsToAdd() {
 }
 
 /** The materials a cabinet's parts are in, with its sink's. @param {import("./cabinet.js").Sizes} s */
-const sheetsOf = (s) => [...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ? [BRONZE] : []), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...(onTracks(s.spice) || s.spice === "angled" ? [JARS] : []), ...bowlMaterials(s), ...microMaterials(s)];
+const sheetsOf = (s) => [...gripMaterials(s, doorsIn(s), hasFaces(s)), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...(onTracks(s.spice) || s.spice === "angled" ? [JARS] : []), ...bowlMaterials(s), ...microMaterials(s)];
 
 /** What a cabinet shows that is bought, never cut: its rack, its microwave, or its sink of either kind. @param {Sizes} s */
 const boughtParts = (s) => s.spice ? spiceShown(s) : [...sinkShown(s), ...bowlShown(s), ...(microOn(s) ? microShown(s, microFloor(s, sectionsOf(s), between(s))) : [])];
 
 /** @param {ReturnType<typeof plan>} planned @param {Sizes} s */
-const assemblyParts = (planned, s) => [...planned.parts, ...(planned.grips ?? []).map(bronzePart), ...boughtParts(s)];
+const assemblyParts = (planned, s) => [...planned.parts, ...gripParts(planned.grips ?? []), ...boughtParts(s)];
 
 /** Replace only the fronts' hardware settings. Plan and check the whole batch
  * before committing it, so an incompatible leaf leaves the entire room alone. */
 async function applyEdgeHardware() {
   const snap = await snapshot();
   const rule = snap.project?.pulls;
-  if (!rule?.goldenwarm) return;
+  if (!rule?.goldenwarm && !rule?.style) return;
   const warn = (/** @type {string} */ text) => ui.notify(text, {kind:"warning"});
   if (snap.context != null) return warn("Leave the open cabinet or group first (Esc).");
   const changed = (await placed(snap)).list.filter(c=>pullsDiffer(c.sizes,rule));
   if (!changed.length || changed.length !== edgeCount) return syncOnce();
   const parents = new Set((await model.solids()).map(x=>x.parent));
-  const batch = model.batch("Apply Goldenwarm pulls");
+  const batch = model.batch("Use the project's pulls");
   const need = await materialsToAdd();
   const built = [];
   for (const c of changed) {
     if (c.node.parent != null || c.node.locked || !rigid(c.world)) return warn(`Unlock ${c.name} and check its group and scale first.`);
     if (strangers(c.kept,snap.kids.get(c.owner) ?? []).length || parents.has(c.owner))
       return warn(`Move the extra parts out of ${c.name} first.`);
-    if (!c.sizes.hardware) return warn(`Turn on hardware drilling for ${c.name} first.`);
     const s = { ...c.sizes,...pullPatch(c.sizes,rule) };
+    if (!s.hardware && (s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm")) return warn(`Turn on hardware drilling for ${c.name} first.`);
     const planned = planCabinet(s,c.metric);
     if (planned.error) return warn(c.name + ": " + planned.error);
     const items = addParts(batch,assemblyParts(planned,s),c.world,need(sheetsOf(s)));
@@ -1753,7 +1794,7 @@ async function applyEdgeHardware() {
   }
   for (const {c} of built) batch.delete({node:c.id});
   const result = await batch.commit().catch(() => null);
-  if (!result) return warn("Could not apply Goldenwarm pulls. Try the selected cabinet first.");
+  if (!result) return warn("Could not change the pulls. Try the selected cabinet first.");
   const kids = childrenOf(await model.nodes());
   /** @type {[number,Kept][]} */
   const entries = [];
@@ -1763,9 +1804,9 @@ async function applyEdgeHardware() {
     retarget(c.id,id);
     if (snap.last === c.id) await storage.document.set(LAST,id);
   }
-  const keptAll = await rememberOrWarn("Goldenwarm pulls", entries);
+  const keptAll = await rememberOrWarn("the project's pulls", entries);
   await syncOnce();
-  if (keptAll) await ui.notify(`Goldenwarm pulls on ${built.length} cabinets. Undo restores them together.`);
+  if (keptAll) await ui.notify(`The project's pulls are on ${built.length} cabinets. Undo restores them together.`);
 }
 
 /** Add parts to a batch at `frame`, each part's grain and hardware (its `bom`, for the shopping
@@ -2399,7 +2440,7 @@ async function overFridgeNow(depth, s, id) {
   const wall = (space.left ?? space.right)?.back ?? wallFridge;
   const frame = frameOver(/** @type {[number, number, number]} */ (F), space.x0, wall, depth, space.z0);
   const made = { ...applyPreset(s, "wall", metric()), width: space.width, height: space.height, depth };
-  if (proj.pulls?.goldenwarm) Object.assign(made, pullPatch(made, proj.pulls));
+  if (proj.pulls?.goldenwarm || proj.pulls?.style) Object.assign(made, pullPatch(made, proj.pulls));
   return generateNow("new", made, null, false, null, { frame });
 }
 
@@ -3300,7 +3341,7 @@ async function fixCabinet(id, fix, side) {
       const want = projectHeight(proj, heightKind(f0.sizes));
       if (want === null) return;
       s = { ...f0.sizes, height: want };
-    } else if (fix === "pulls") s = { ...f0.sizes, ...pullPatch(f0.sizes, proj?.pulls ?? null) };
+    } else if (fix === "pulls") s = { ...f0.sizes, ...pullPatch(f0.sizes, proj?.pulls ?? null), ownPulls: false };
     else if (fix === "shop") s = { ...f0.sizes, ...shopPatch(proj) };
     else if (fix === "hinge") s = { ...f0.sizes, hingeSide: f0.sizes.hingeSide === "left" ? "right" : "left" };
     else s = fix === "kick" ? withoutKick(f0.sizes) : { ...f0.sizes, ...facingPatch(/** @type {{ thickness: number, name: string }} */ (proj?.facing)) };

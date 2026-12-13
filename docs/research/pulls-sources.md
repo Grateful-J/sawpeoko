@@ -1,6 +1,6 @@
 # Pulls: sources
 
-Sizes behind the known pulls in Project setup (`src/cam/pulls.ts`). Researched 2026-12-05. "Read" means the page was fetched and read; "not read" means it could not be.
+Sizes behind the edge pull in Project setup > Hardware (`plugins/cabinet-generator/goldenwarm.js`). Researched 2026-12-05. "Read" means the page was fetched and read; "not read" means it could not be.
 
 ## Goldenwarm aluminum edge pull (finger pull), SKU family LS7030
 

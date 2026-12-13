@@ -4,6 +4,18 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Handles and pulls, 2026-12-13)
+
+- **See the handles.** Doors and drawers show their pulls: bar, arch, knob or cup, in champagne bronze, matte black, brushed nickel, polished chrome or oil-rubbed bronze. Each sits on the holes the cabinet drills. The shopping list names the style, the finish and the hole spacing.
+- **Pick them once.** Project setup > **Hardware** has one row each for upper doors, upper drawers, lower doors and lower drawers, and one finish. **Same on all four** fills the rest. The exact distances are folded under **Where they sit**.
+- **Change your mind, or one cabinet.** One button puts the project's pulls on every cabinet that is off them, in one undo. A cabinet set to **This cabinet's own** is left alone.
+- **Shop > Finishes** is the price list while the project sets the pulls, with a button to change them.
+- Pulls were asked under both Hardware and Cabinets; now only under Hardware. Saved projects and cabinets cut what they did.
+
+### Fixed (Pulls, 2026-12-13)
+
+- The project's pulls no longer refuse a farmhouse sink base: its short doors keep their pull below the front stretcher.
+
 ### Added (Corner uppers, 2026-12-13)
 
 - Check for a hood in the path of the first bi-fold door and see which wall to reconsider.

@@ -156,6 +156,12 @@ export interface Sizes extends SpiceSizes, TrimSizes, ApronSizes, BowlSizes, Sec
   edgeSetback?: number; edgeDepth?: number; edgeDiameter?: number;
   pullHole: number;
   drawerTwoAt: number;
+  /** How the door's and the drawers' pulls are drawn ("": drilled for, not drawn), and in what finish (handles.js). */
+  doorLook: import("./pullstyle.js").Look | "";
+  drawerLook: import("./pullstyle.js").Look | "";
+  pullFinish: import("./pullstyle.js").PullFinish;
+  /** Its pulls are its own: never listed as not the project's. */
+  ownPulls: boolean;
   doors: DoorCount;
   /** The hinge side of a single door; a pair hinges on both. */
   hingeSide: HingeSide;
@@ -362,7 +368,7 @@ export interface BinRoom {
   across: number;
   deep: number;
 }
-export function plan(s: Sizes, metric: boolean): { error: string | null; parts: Part[]; grips?: import("./goldenwarm.js").Placement[]; rows: string[][]; runner: RunnerLength | null; holes: number; room: BinRoom | null };
+export function plan(s: Sizes, metric: boolean): { error: string | null; parts: Part[]; grips?: import("./handles.js").Grip[]; rows: string[][]; runner: RunnerLength | null; holes: number; room: BinRoom | null };
 export function binRoom(s: Sizes, metric: boolean): BinRoom | null;
 export interface FrontLeaf { hinge: HingeSide; x0: number; x1: number; z0: number; z1: number; y: number; pair: boolean; blind: boolean; no: number }
 export interface FrontDrawer { x0: number; x1: number; z0: number; z1: number; y: number }

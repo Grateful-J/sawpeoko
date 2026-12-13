@@ -25,6 +25,8 @@ import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from 
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
 import { normalizeTrim, trimDefaults } from "./trimsizes.js";
 import { between, hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsOf, sectionsText } from "./sections.js";
+import { handleItem } from "./handles.js";
+import { DOOR_LOOKS, DRAWER_LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { microDefaults, microIssue, microRows, microStrip, normalizeMicro } from "./microwave.js";
 import { bowlDefaults, bowlIssue, bowlRows, bowlStretcher, normalizeBowl } from "./undermount.js";
 import { apronDefaults, apronDoorTop, apronIssue, apronLayout, apronOn, apronRows, normalizeApron } from "./sinkbase.js";
@@ -85,7 +87,7 @@ const MM = 0.001;
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
  *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
- *   pullHole: number, drawerTwoAt: number,
+ *   pullHole: number, drawerTwoAt: number, doorLook: import("./pullstyle.js").Look | "", drawerLook: import("./pullstyle.js").Look | "", pullFinish: import("./pullstyle.js").PullFinish, ownPulls: boolean,
  *   doors: DoorCount, hingeSide: HingeSide, nailers: Nailers, nailerHeight: number,
  *   trashBins: TrashBins, trashUnit: TrashUnit, bin: Bin, binWidth: number, binLength: number, binHeight: number, trayHeight: number,
  *   band: boolean, bandCount: number,
@@ -781,7 +783,7 @@ export function defaults(metric) {
         hardware: true, hingeInset: 100 * MM, cupDistance: 5 * MM, hingeClose: "soft",
         drawerPull: "center", drawerPullFromTop: 38 * MM, pullSpacing: 96 * MM, notchWidth: 100 * MM, notchDepth: 25 * MM,
         doorPull: "vertical", doorPullFrom: "top", doorPullEnd: 64 * MM, doorPullEdge: 38 * MM, doorPullSpacing: 96 * MM,
-        pullHole: 5 * MM, drawerTwoAt: 0,
+        pullHole: 5 * MM, drawerTwoAt: 0, doorLook: "", drawerLook: "", pullFinish: "champagne", ownPulls: false,
         doors: "auto", hingeSide: "left", nailers: "none", nailerHeight: 75 * MM,
         // Placeholders (measure your bins): two 180 mm cutouts front to back fit the 457 mm runner
         // a 560 mm box takes.
@@ -821,7 +823,7 @@ export function defaults(metric) {
         drawerPull: "center", drawerPullFromTop: 1.5 * IN, pullSpacing: 3 * IN, notchWidth: 4 * IN, notchDepth: 1 * IN,
         doorPull: "vertical", doorPullFrom: "top", doorPullEnd: 2.5 * IN, doorPullEdge: 1.5 * IN, doorPullSpacing: 3 * IN,
         // 3/16 in: the usual drill for the 8-32 screws US pulls take.
-        pullHole: (3 / 16) * IN, drawerTwoAt: 0,
+        pullHole: (3 / 16) * IN, drawerTwoAt: 0, doorLook: "", drawerLook: "", pullFinish: "champagne", ownPulls: false,
         doors: "auto", hingeSide: "left", nailers: "none", nailerHeight: 3 * IN,
         // Bin cutouts are placeholders: measure your bins just under the lip.
         trashBins: "deep", trashUnit: "built", bin: "rv35", binWidth: 11 * IN, binLength: 8.5 * IN, binHeight: 17 * IN, trayHeight: 6 * IN,
@@ -909,6 +911,11 @@ export function normalize(saved, metric) {
       {edgeSetback:num("edgeSetback") ?? 0, edgeDiameter:num("edgeDiameter") ?? 0, edgeDepth:num("edgeDepth") ?? 0} : {}),
     pullHole: num("pullHole"),
     drawerTwoAt: num("drawerTwoAt"),
+    // How its pulls are drawn ("": drilled for, not drawn), and whether they are its own and not the project's (pulls.js).
+    doorLook: pick("doorLook", ["", ...DOOR_LOOKS]),
+    drawerLook: pick("drawerLook", ["", ...DRAWER_LOOKS]),
+    pullFinish: pick("pullFinish", /** @type {import("./pullstyle.js").PullFinish[]} */ (Object.keys(PULL_FINISHES))),
+    ownPulls: s.ownPulls === true,
     doors: pick("doors", /** @type {const} */ (["auto", "one", "two"])),
     hingeSide: pick("hingeSide", /** @type {const} */ (["left", "right"])),
     nailers: pick("nailers", /** @type {const} */ (["none", "top", "both"])),
@@ -1125,7 +1132,7 @@ export function issue(s, metric) {
 /**
  * @param {Sizes} s
  * @param {boolean} metric
- * @returns {{ error: string | null, parts: Part[], grips?: import("./goldenwarm.js").Placement[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
+ * @returns {{ error: string | null, parts: Part[], grips?: import("./handles.js").Grip[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
  */
 export function plan(s, metric) {
   try {
@@ -1857,7 +1864,7 @@ export function frontZones(s, metric) {
 /**
  * @param {Sizes} s
  * @param {boolean} metric
- * @returns {{ parts: Part[], grips?: import("./goldenwarm.js").Placement[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
+ * @returns {{ parts: Part[], grips?: import("./handles.js").Grip[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
  */
 function build(s, metric) {
   const wrong = validate(s, metric);
@@ -2223,13 +2230,13 @@ function build(s, metric) {
    * A pull and its two screws, on the front it goes through. Named by hole spacing and the
    * front's thickness (the screw's length depends on it); no part numbers. `count` pulls (two on a
    * wide drawer) take that many of each.
-   * @param {boolean} has @param {number} spacing @param {number} thick @param {number} [count] @returns {BomItem[]}
+   * @param {boolean} has @param {number} spacing @param {number} thick @param {number} count @param {import("./pullstyle.js").Look | ""} look @returns {BomItem[]}
    */
-  const pullBom = (has, spacing, thick, count = 1) =>
+  const pullBom = (has, spacing, thick, count, look) =>
     has
       ? [
-          { item: `Pull, ${both(spacing)} hole centres`, qty: count, unit: "each" },
-          { item: `Pull screw, through a ${both(thick)} front`, qty: 2 * count, unit: "each" },
+          { item: look ? handleItem(look, s.pullFinish, both(spacing)) : `Pull, ${both(spacing)} hole centres`, qty: count, unit: "each" },
+          { item: `Pull screw, through a ${both(thick)} front`, qty: (look === "knob" ? 1 : 2) * count, unit: "each" },
         ]
       : [];
 
@@ -2311,14 +2318,23 @@ function build(s, metric) {
   /**
    * The drawer front's pulls across `fw`: one centred pair of holes, or, from `twoAt` wide
    * (0: never), one pair centred over each half. Each pair's holes are `spacing` apart. Null when a
-   * pair would come within 5 mm of the front's end. @param {number} fw @param {number} spacing @returns {{ n: number, xs: number[] } | null}
+   * pair would come within 5 mm of the front's end. @param {number} fw @param {number} spacing @returns {{ n: number, centres: number[], xs: number[] } | null}
    */
   const pullCentres = (fw, spacing) => {
     const n = drawerPullCount(fw);
-    if (!(spacing / 2 + pullR < (n === 2 ? fw / 4 : fw / 2) - 5 * MM)) return null;
+    const one = s.drawerLook === "knob";
+    if (!((one ? 0 : spacing / 2) + pullR < (n === 2 ? fw / 4 : fw / 2) - 5 * MM)) return null;
     const centres = n === 2 ? [fw / 4, (3 * fw) / 4] : [fw / 2];
-    return { n, xs: centres.flatMap((c) => [c - spacing / 2, c + spacing / 2]) };
+    return { n, centres, xs: one ? centres : centres.flatMap((c) => [c - spacing / 2, c + spacing / 2]) };
   };
+  /** Draw a drawer front's pulls on their holes (handles.js), when it has a style. @param {V3} at the front's corner @param {number} fw @param {number} fh */
+  const drawDrawerPulls = (at, fw, fh) => {
+    if (!s.drawerLook || (s.drawerPull !== "center" && s.drawerPull !== "top")) return;
+    const z = s.drawerPull === "center" ? fh / 2 : fh - s.drawerPullFromTop;
+    for (const x of pullCentres(fw, s.pullSpacing)?.centres ?? []) grips.push({ look: s.drawerLook, finish: s.pullFinish, spacing: s.pullSpacing, along: "x", x: at[0] + x, y: at[1], z: at[2] + z });
+  };
+  /** What a drawer front's pulls are, for its shop sheet row. @param {number} n */
+  const drawerPullWords = (n) => s.drawerLook === "knob" ? (n === 2 ? "Two knobs, 1 hole each" : "Knob, 1 hole") : `${n === 2 ? "Two pulls, 2 holes" : "Pull, 2 holes"} ${both(s.pullSpacing)} apart${n === 2 ? " each" : ""}`;
 
   /** A rail's name as the text says it. @param {string} name */
   const railWord = (name) => (name === "Bottom" ? "bottom" : name === "Top" ? (s.top === "stretchers" ? "front stretcher" : "top") : name.replace(/^Shelf/, "fixed shelf").replace(/^Divider/, "divider").replace(/^Box (\d+) (.*)$/, "$2 of box $1"));
@@ -2352,7 +2368,7 @@ function build(s, metric) {
   /** @type {number[]} */
   const hingeAt = [];
 
-  /** @type {import("./goldenwarm.js").Placement[]} */
+  /** @type {import("./handles.js").Grip[]} */
   const grips = [];
   const doorBands = bands.filter((x) => x.kind === "door");
   for (const doorBand of doorBands) {
@@ -2416,6 +2432,16 @@ function build(s, metric) {
       const name = pair ? (leaf.hinge === "left" ? "Left door" : "Right door") : "Door";
       /** Its own name, when there are doors over doors. */
       const who = doorBands.length > 1 ? `${name} ${doorNo}` : name;
+      /** The pull's holes, the nearer first, on the opening edge (away from the hinges): a knob has one. @type {[number, number][]} */
+      const pullAt = [];
+      if (!push && s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
+        const ox = (/** @type {number} */ d) => (leaf.hinge === "left" ? fw - d : d);
+        const end = pullFrom === "top" ? fh - s.doorPullEnd : s.doorPullEnd;
+        pullAt.push([ox(s.doorPullEdge), end]);
+        if (s.doorLook !== "knob") pullAt.push(s.doorPull === "vertical" ? [ox(s.doorPullEdge), end + (pullFrom === "top" ? -1 : 1) * s.doorPullSpacing] : [ox(s.doorPullEdge + s.doorPullSpacing), end]);
+        const far = pullAt[pullAt.length - 1];
+        if (s.doorLook) grips.push({ look: s.doorLook, finish: s.pullFinish, spacing: s.doorPullSpacing, along: s.doorPull === "vertical" ? "z" : "x", x: leaf.x0 + (pullAt[0][0] + far[0]) / 2, y: fb.y, z: fb.z0 + (pullAt[0][1] + far[1]) / 2 });
+      }
       /** @type {Hole[]} */
       const holes = [];
       /** @type {[number, number][]} */
@@ -2493,35 +2519,21 @@ function build(s, metric) {
           const side = leaf.hinge === "left" ? "right" : "left";
           note(who, `TIP-ON 956.1201 on the ${side} side at the press point, clear of shelves. Set screws 20 and 37 mm from the finished front edge.`, "606N", "Use adapter", "By hand");
           note(who, "Transfer the screw-on catch position from the opener. Set 2 mm behind the door and test release before fixing.", "956.1004", "Use catch", "By hand");
-        } else if (s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
-          const ox = (/** @type {number} */ d) => (leaf.hinge === "left" ? fw - d : d);
-          const end = pullFrom === "top" ? fh - s.doorPullEnd : s.doorPullEnd;
-          const toward = pullFrom === "top" ? -1 : 1;
-          /** @type {[number, number][]} */
-          const at =
-            s.doorPull === "vertical"
-              ? [
-                  [ox(s.doorPullEdge), end],
-                  [ox(s.doorPullEdge), end + toward * s.doorPullSpacing],
-                ]
-              : [
-                  [ox(s.doorPullEdge), end],
-                  [ox(s.doorPullEdge + s.doorPullSpacing), end],
-                ];
-          for (const [x, z] of at) {
+        } else if (pullAt.length) {
+          for (const [x, z] of pullAt) {
             if (cups.some(([cx2, cz2]) => Math.hypot(x - cx2, z - cz2) < r + pullR + WEB)) throw new Error(`${who}: the pull lands on a hinge cup. Move the pull, or change the hinge inset.`);
             holes.push(placeHole(name, size, [], pullHoleAt(x, z, td), "pull hole", "Move the pull (its distance from the edge and the end), or change its spacing."));
             const hit = pullBehind("door", leaf.x0, fb.z0, fw, fh, x, z);
-            if (hit) throw new Error(`${who}: a pull hole is ${both(s.doorPull === "vertical" || x === ox(s.doorPullEdge) ? s.doorPullEdge : s.doorPullEdge + s.doorPullSpacing)} from the opening edge and ${both(pullFrom === "top" ? fh - z : z)} from the ${pullFrom}, and ${hit}.`);
+            if (hit) throw new Error(`${who}: a pull hole is ${both(s.doorPull === "vertical" || x === pullAt[0][0] ? s.doorPullEdge : s.doorPullEdge + s.doorPullSpacing)} from the opening edge and ${both(pullFrom === "top" ? fh - z : z)} from the ${pullFrom}, and ${hit}.`);
           }
-          note(who, `Pull, 2 holes ${both(s.doorPullSpacing)} apart, ${s.doorPull}, the nearer ${both(s.doorPullEnd)} from the ${pullFrom} and ${both(s.doorPullEdge)} from the opening edge`, fmtMm(s.pullHole), "through", "CNC");
+          note(who, `${s.doorLook === "knob" ? "Knob, 1 hole," : `Pull, 2 holes ${both(s.doorPullSpacing)} apart, ${s.doorPull}, the nearer`} ${both(s.doorPullEnd)} from the ${pullFrom} and ${both(s.doorPullEdge)} from the opening edge`, fmtMm(s.pullHole), "through", "CNC");
         }
       }
       const kind = s.doorPull === "goldenwarm" ? heightKind(s) : null;
       const edge = doorBands.length > 1 ? pullFrom : kind === "tall" ? (leaf.hinge === "left" ? "right" : "left") : kind === "wall" ? "bottom" : "top";
       const doorHardware = !push && s.doorPull === "goldenwarm"
         ? fitPull(s, size, edge, leaf.hinge === "left" ? "left" : "right", [leaf.x0, fb.y, fb.z0], holes, grips, rows, who)
-        : pullBom(!push && s.doorPull !== "none", s.doorPullSpacing, td);
+        : pullBom(!push && s.doorPull !== "none", s.doorPullSpacing, td, 1, s.doorLook);
       add(name, doorsName, size, [], holes, { at: [leaf.x0, fb.y, fb.z0], name: who }, [...hingeBom(count), ...doorHardware], edgesIn(bandFronts, FRONT_EDGES));
     }
 
@@ -2608,13 +2620,14 @@ function build(s, metric) {
       const c = pullCentres(fw, s.pullSpacing);
       if (!c) throw new Error(`The pull-out's front is too narrow for pull holes ${both(s.pullSpacing)} apart.`);
       for (const cx of c.xs) fHoles.push(placeHole("Drawer front", fSize, [], pullHoleAt(cx, z, tf), "pull hole", "Move the pull down from the top, or change its spacing."));
-      note("Drawer front", `${c.n === 2 ? "Two pulls, 2 holes" : "Pull, 2 holes"} ${both(s.pullSpacing)} apart${c.n === 2 ? " each" : ""}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
+      note("Drawer front", `${drawerPullWords(c.n)}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
     }
     /** @type {BomItem[]} */
     const kitBom = [{ item: kit.item, sku: kit.sku, qty: 1, unit: "each" }];
     const pulls = s.drawerPull === "goldenwarm"
       ? fitPull(s, fSize, "top", undefined, [fb.x0, fb.y, fb.z0], fHoles, grips, rows, "Drawer front")
-      : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw));
+      : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw), s.drawerLook);
+    drawDrawerPulls([fb.x0, fb.y, fb.z0], fw, fh);
     add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: "Drawer 1 front" }, [...kitBom, ...pulls], edgesIn(bandFronts, FRONT_EDGES));
   } else if (drawerBands.length) {
     const R = runnerLine(s);
@@ -2718,11 +2731,12 @@ function build(s, metric) {
             note("Drawer front", `Drawer ${n}: a pull hole's screw head would land on the drawer box's ${side[2]} side behind the front: keep the pull holes at least ${both(need)} from the front's ${side[2]} edge, or change the pull's spacing`, "-", "-", "Check");
           }
         }
-        note("Drawer front", `${c.n === 2 ? "Two pulls, 2 holes" : "Pull, 2 holes"} ${both(s.pullSpacing)} apart${c.n === 2 ? " each" : ""}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
+        note("Drawer front", `${drawerPullWords(c.n)}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
       }
       const pulls = s.drawerPull === "goldenwarm"
         ? fitPull(s, fSize, "top", undefined, [fb.x0, fb.y, fb.z0], fHoles, grips, rows, `Drawer ${n} front`)
-        : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw));
+        : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw), s.drawerLook);
+      drawDrawerPulls([fb.x0, fb.y, fb.z0], fw, fh);
       add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: `Drawer ${n} front` }, [...drawerBom, ...binBom, ...pulls], edgesIn(bandFronts, FRONT_EDGES));
 
       // Box: sides run the full length; the sub-front and back sit between them. The bottom
@@ -3215,7 +3229,7 @@ function build(s, metric) {
     note(g.names.join(", "), `${what}: ${g.fix}`, "-", "-", "Check");
   }
 
-  if (grips.length) note("Goldenwarm", "Dry-fit the rear flange and check the reveal and closing clearance.", "-", "-", "Check");
+  if (grips.some((g) => !("look" in g))) note("Goldenwarm", "Dry-fit the rear flange and check the reveal and closing clearance.", "-", "-", "Check");
   return { parts, rows, runner, holes: drilled, room, ...(grips.length ? { grips } : {}) };
 }
 
