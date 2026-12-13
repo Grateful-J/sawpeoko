@@ -276,6 +276,7 @@ function MachineTab({ shop, set, units }: { shop: Shop; set: (s: Shop) => void; 
   const toggleCollet = (size: number, on: boolean) => set({ ...shop, collets: on ? [...have.filter((x) => !sameSize(x, size)), size] : have.filter((x) => !sameSize(x, size)) });
   return (
     <div role="tabpanel" aria-label="Machine" className="cam-panel">
+      <h5>Machine and router</h5>
       <div className="cam-form">
         <label>
           <span>Machine</span>
@@ -336,7 +337,7 @@ function MachineTab({ shop, set, units }: { shop: Shop; set: (s: Shop) => void; 
           <LenInput label="Largest shank" value={c.maxShank} units={units} onCommit={(v) => setC({ maxShank: v })} placeholder="the router's" />
         </div>
       ) : null}
-      <h5>Collets you have</h5>
+      <h5>Collets on hand</h5>
       <div className="cam-checks" role="group" aria-label="Collets you have">
         {offered.map((k) => (
           <label key={k.label} className="check">
@@ -524,7 +525,7 @@ function BitEditor({ shop, set, units, editing, onDone }: { shop: Shop; set: (s:
       <div className="cam-form">
         <label>
           <span>Name</span>
-          <input aria-label="Bit name" value={draft.name} size={24} onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
+          <input autoFocus aria-label="Bit name" value={draft.name} size={24} onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
         </label>
         <label>
           <span>Type</span>
@@ -614,7 +615,15 @@ function ToolsTab({ shop, set, units }: { shop: Shop; set: (s: Shop) => void; un
   const setJob = (k: JobKind, v: string | null) => set({ ...shop, jobs: { ...j, tools: { ...j.tools, [k]: v } } });
   return (
     <div role="tabpanel" aria-label="Bits" className="cam-panel">
-      <h5>Your bits</h5>
+      <h5>Which bit cuts what</h5>
+      <div className="cam-form cam-jobs">
+        {jobPick("Outlines", shop.profileTool, (v) => set({ ...shop, profileTool: v }), "Choose an outline bit", "job-profile", true)}
+        {jobPick("Dados", j.tools.pocket, (v) => setJob("pocket", v), "None", "job-pocket", false, "Cuts every dado, groove and rabbet it can")}
+        {jobPick("Narrow or shallow dados", j.tools.narrow, (v) => setJob("narrow", v), "None", "job-narrow", false, "A smaller bit for the rest: too narrow for the dado bit, an end at a part's edge it can't square, or (a compression bit) too shallow. Each on its own _SMALL layer.")}
+        {jobPick("Holes", j.tools.hole, (v) => setJob("hole", v), "None", "job-hole")}
+        {jobPick("Cutouts", j.tools.cutout, (v) => setJob("cutout", v), "Same as outlines", "job-cutout")}
+      </div>
+      <h5>Bit library · {shop.tools.filter((tool) => tool.confirmedOwned).length} of {shop.tools.length} in hand</h5>
       <table className="cam-table cam-tools" aria-label="Bits">
         <thead>
           <tr>
@@ -670,14 +679,6 @@ function ToolsTab({ shop, set, units }: { shop: Shop; set: (s: Shop) => void; un
           </button>
         </div>
       )}
-      <h5>Which bit cuts what</h5>
-      <div className="cam-form cam-jobs">
-        {jobPick("Outlines", shop.profileTool, (v) => set({ ...shop, profileTool: v }), "Pick a bit (needed for CNC files)", "job-profile", true)}
-        {jobPick("Dados", j.tools.pocket, (v) => setJob("pocket", v), "None", "job-pocket", false, "Cuts every dado, groove and rabbet it can")}
-        {jobPick("Dados it can't cut", j.tools.narrow, (v) => setJob("narrow", v), "None", "job-narrow", false, "A smaller bit for the rest: too narrow for the dado bit, an end at a part's edge it can't square, or (a compression bit) too shallow. Each on its own _SMALL layer.")}
-        {jobPick("Holes", j.tools.hole, (v) => setJob("hole", v), "None", "job-hole")}
-        {jobPick("Cutouts", j.tools.cutout, (v) => setJob("cutout", v), "Same as outlines", "job-cutout")}
-      </div>
     </div>
   );
 }
@@ -755,6 +756,7 @@ function FeedsTab({ shop, set, units }: { shop: Shop; set: (s: Shop) => void; un
   }
   return (
     <div role="tabpanel" aria-label="Feeds" className="cam-panel">
+      <h5>Starting values for a test cut</h5>
       <div className="cam-form">
         <label>
           <span>Bit</span>
@@ -1061,10 +1063,10 @@ function JobsTab({ shop, set, units, stocks = [] }: { shop: Shop; set: (s: Shop)
   ));
   return (
     <div role="tabpanel" aria-label="Files and labels" className="cam-panel">
-      <h5>Material</h5>
+      <h5>Job sheet materials</h5>
       <div className="cam-form">
         <label title="Feeds on each job sheet are worked out for this">
-          <span>Every sheet</span>
+          <span>Default material</span>
           <select aria-label="Job sheet material" value={j.material} onChange={(e) => setJ({ material: e.currentTarget.value as MaterialId })}>
             {matOptions}
           </select>
@@ -1083,7 +1085,7 @@ function JobsTab({ shop, set, units, stocks = [] }: { shop: Shop; set: (s: Shop)
                 setJ({ materials });
               }}
             >
-              <option value="">Same as every sheet</option>
+              <option value="">Use default material</option>
               {matOptions}
             </select>
           </label>
@@ -1125,7 +1127,7 @@ function JobsTab({ shop, set, units, stocks = [] }: { shop: Shop; set: (s: Shop)
           <span>Cut lines</span>
         </label>
       </div>
-      <h5>Files</h5>
+      <h5>DXF files</h5>
       <label className="check" title="Turn off if your CAM template expects the old layer names">
         <input type="checkbox" aria-label="Tool details in CNC layer names" checked={j.toolLayers !== false} onChange={(e) => setJ({ toolLayers: e.currentTarget.checked })} />
         <span>Bit names in DXF layer names</span>
@@ -1148,6 +1150,20 @@ export function CncSetupDialog(p: CncSetupDialogProps) {
     ["feeds", "Feeds"],
     ["jobs", "Files and labels"],
   ];
+  // Point to one missing entry without certifying the job. The actual layer and
+  // tool checks still run at export against all the sheets.
+  const following = tabs[tabs.findIndex(([id]) => id === tab) + 1];
+  const outline = toolById(shop, shop.profileTool);
+  function prompt(): [CncTab, string, string] | null {
+    if (!shop.tools.length) return ["tools", "Add a bit to the library.", "Add bit"];
+    if (!outline?.diameter) return ["tools", "Choose a bit for outlines.", "Choose bit"];
+    if (!outline.confirmedOwned) return ["tools", "Confirm you have " + outline.name + " in hand.", "Review bits"];
+    const shank = outline.shank;
+    if (!shank || !outline.cuttingLength) return ["tools", "Enter the outline bit’s shank and cutting length.", "Review bits"];
+    if (!shop.collets?.some((x) => sameSize(x, shank))) return ["machine", "Check the collet for " + outline.name + ".", "Review collets"];
+    return null;
+  }
+  const next = prompt();
   return (
     <section
       className="name-dialog stock-dialog cam-dialog"
@@ -1160,14 +1176,21 @@ export function CncSetupDialog(p: CncSetupDialogProps) {
     >
       <header>
         <b>CNC setup</b>
+        <small>Saved on this device</small>
       </header>
       <div className="tabs cam-tabs" role="tablist" aria-label="CNC setup">
-        {tabs.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} data-tab={id} onClick={() => setTab(id)}>
-            {label}
+        {tabs.map(([id, label], i) => (
+          <button key={id} type="button" role="tab" aria-label={label} aria-selected={tab === id} data-tab={id} onClick={() => setTab(id)}>
+            <span>{i + 1}</span> {label}
           </button>
         ))}
       </div>
+      {next && (tab === "machine" || tab === "tools") ? (
+        <div className="cam-next" role="status">
+          {next[1]}
+          {tab !== next[0] ? <button type="button" className="btn" onClick={() => setTab(next[0])}>{next[2]}</button> : null}
+        </div>
+      ) : null}
       {tab === "machine" ? <MachineTab shop={shop} set={set} units={p.units} /> : tab === "tools" ? <ToolsTab shop={shop} set={set} units={p.units} /> : tab === "jobs" ? <JobsTab shop={shop} set={set} units={p.units} stocks={p.stocks} /> : <FeedsTab shop={shop} set={set} units={p.units} />}
       <div className="btnrow">
         <button type="button" className="btn primary" onClick={p.onClose}>
@@ -1183,7 +1206,11 @@ export function CncSetupDialog(p: CncSetupDialogProps) {
         >
           Reset to built-in shop…
         </button>
-        <small className="note cam-saved">Saved on this device</small>
+        {following ? (
+          <button type="button" className="btn cam-forward" onClick={() => setTab(following[0])}>
+            Next · {following[1]}
+          </button>
+        ) : null}
       </div>
     </section>
   );
