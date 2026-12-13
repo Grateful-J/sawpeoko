@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Pulls, 2026-12-13)
+
+- The project's pulls no longer refuse a farmhouse sink base: its short doors keep their pull below the front stretcher.
+
 ### Added (Built-in microwave, 2026-12-13)
 
 - **Build a tall cabinet around a microwave.** Pick the starting cabinet **Tall · built-in microwave**, or set a section's **Inside** to **Built-in microwave**. Choose Frigidaire Gallery GMBS3068B (27 or 30 in trim), Whirlpool WMBT7030, Summit SMBI24, or type another's sizes.

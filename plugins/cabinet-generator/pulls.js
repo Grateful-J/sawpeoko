@@ -4,6 +4,7 @@
 // (a shelf unit) has no pulls and is never listed. A bought trash pull-out's front is the maker's.
 import { hasDoors, hasFaces } from "./sections.js";
 import { heightKind } from "./project.js";
+import { apronOn } from "./sinkbase.js";
 
 /** @typedef {import("./project.js").ProjectPulls} ProjectPulls */
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
@@ -40,7 +41,9 @@ export function pullPatch(s, pulls) {
   if (doors) {
     const kind = heightKind(s);
     const r = pulls[kind];
-    Object.assign(out, { doorPull: r.type, doorPullFrom: kind === "base" ? "top" : "bottom", doorPullEnd: r.end, doorPullEdge: r.edge, doorPullSpacing: r.spacing });
+    // A farmhouse sink's short doors have the front stretcher behind their tops: their pull stays as far down as the sink put it.
+    const end = apronOn(s) ? Math.max(r.end, s.doorPullEnd) : r.end;
+    Object.assign(out, { doorPull: r.type, doorPullFrom: kind === "base" ? "top" : "bottom", doorPullEnd: end, doorPullEdge: r.edge, doorPullSpacing: r.spacing });
   }
   if (drawers) Object.assign(out, { drawerPull: pulls.drawer.type, drawerPullFromTop: pulls.drawer.fromTop, pullSpacing: pulls.drawer.spacing, drawerTwoAt: pulls.drawer.twoAt });
   return out;
