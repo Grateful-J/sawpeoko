@@ -527,6 +527,13 @@ dialog.name-dialog::backdrop{background:#0003}
 .cam-panel > label{max-width:360px}
 .cam-form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
 .cam-form label + label{margin-top:0}
+.pull-table{display:grid;grid-template-columns:max-content minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:center;font-size:12px;margin:6px 0}
+.pull-table[data-saved]{grid-template-columns:max-content minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+.pull-table>b{font-weight:500;font-size:11px;color:var(--muted)}
+.pull-table label{margin:0;max-width:none}
+.pull-table label>span{display:none}
+.pull-table select,.pull-table input{width:100%;min-width:0;max-width:100%;padding:6px}
+.pull-table>.btn{grid-column:3/-1;justify-self:start}
 .cam-form input{width:110px}
 .cam-form input[type="checkbox"],.cam-form input[type="radio"]{width:auto}
 .cam-form input[aria-label="Bit name"],.cam-form input[aria-label="Machine name"]{width:220px}

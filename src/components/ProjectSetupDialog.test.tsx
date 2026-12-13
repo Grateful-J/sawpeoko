@@ -153,62 +153,123 @@ describe("Project setup", () => {
     expect(screen.queryByLabelText("Ladder height")).toBeNull();
   });
 
-  it("Cabinets: pulls are off to start; on shows each rule at its starting values; a saved pull shows its spacing, a rule takes it, and Apply passes it", () => {
+  const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const val = (label: string) => (screen.getByLabelText(label) as HTMLInputElement | HTMLSelectElement).value;
+  const applied = (onApply: ReturnType<typeof open>) => {
+    tab("6 · Check");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    return onApply.mock.calls[0][0].pulls;
+  };
+
+  it("Hardware: pulls are off to start; on shows four places, one finish and where they sit, and Apply passes the starting values as they are", () => {
     const onApply = open();
+    expect((screen.getByLabelText("Same pulls on every cabinet") as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByLabelText("Upper doors")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
+    expect(["Upper doors", "Upper drawers", "Lower doors", "Lower drawers"].map(val)).toEqual(["bar", "bar", "bar", "bar"]);
+    expect(val("Pull finish")).toBe("champagne");
+    expect(val("Lower doors: hole spacing")).toBe("96 mm");
+    expect(val("Pull hole")).toBe("5 mm");
+    expect(val("Tall doors: from the bottom")).toBe("760 mm");
+    expect(val("Drawers: height")).toBe("center");
+    expect(applied(onApply)).toEqual(startPulls(true));
+  });
+
+  it("Hardware: pulls are asked in one place, not again under Cabinets", () => {
+    open();
+    fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
     tab("5 · Cabinets");
-    expect((screen.getByLabelText("Set the pulls") as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(screen.getByLabelText("Set the pulls"));
-    expect((screen.getByLabelText("Pull hole") as HTMLInputElement).value).toBe("5 mm");
-    expect((screen.getByLabelText("Base doors: hole spacing") as HTMLInputElement).value).toBe("96 mm");
-    expect((screen.getByLabelText("Tall doors: nearer hole from the bottom") as HTMLInputElement).value).toBe("760 mm");
-    expect((screen.getByLabelText("Drawers: pull") as HTMLSelectElement).value).toBe("center");
-    fireEvent.change(screen.getByLabelText("Saved pull name"), { target: { value: "Amerock 128" } });
+    expect(screen.queryByLabelText("Same pulls on every cabinet")).toBeNull();
+    expect(screen.queryByLabelText("Upper doors")).toBeNull();
+  });
+
+  it("Hardware: each place has its own style and spacing; the lower doors' go on the tall doors, and nothing else moves", () => {
+    const onApply = open();
+    fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
+    pick("Upper doors", "knob");
+    // A knob has one screw: no spacing and no direction to ask.
+    expect(screen.queryByLabelText("Upper doors: hole spacing")).toBeNull();
+    expect(screen.queryByLabelText("Upper doors: direction")).toBeNull();
+    pick("Lower drawers", "cup");
+    commit("Lower drawers: hole spacing", "76");
+    commit("Lower doors: hole spacing", "160");
+    pick("Lower doors: direction", "horizontal");
+    pick("Pull finish", "black");
+    const was = startPulls(true);
+    const got = applied(onApply);
+    expect(got.style).toEqual({ finish: "black", upperDoor: "knob", upperDrawer: "bar", lowerDoor: "bar", lowerDrawer: "cup" });
+    expect(got.base).toEqual({ ...was.base, type: "horizontal", spacing: 0.16 });
+    expect(got.tall).toEqual({ ...was.tall, type: "horizontal", spacing: 0.16 });
+    expect(got.wall).toEqual(was.wall);
+    expect(got.drawer).toEqual({ ...was.drawer, spacing: 0.076 });
+    // The upper drawers keep what they were.
+    expect(got.upperDrawer).toEqual(was.drawer);
+  });
+
+  it("Hardware: Same on all four copies the upper doors' style and spacing; None asks nothing more; a cup is a drawer's only", () => {
+    const onApply = open();
+    fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
+    expect([...(screen.getByLabelText("Upper doors") as HTMLSelectElement).options].map((o) => o.value)).toEqual(["bar", "arch", "knob", "edge", "holes", "none"]);
+    expect([...(screen.getByLabelText("Lower drawers") as HTMLSelectElement).options].map((o) => o.value)).toEqual(["bar", "arch", "knob", "cup", "edge", "holes", "none"]);
+    pick("Upper doors", "arch");
+    commit("Upper doors: hole spacing", "128");
+    fireEvent.click(screen.getByRole("button", { name: "Same on all four" }));
+    expect(["Upper doors", "Upper drawers", "Lower doors", "Lower drawers"].map(val)).toEqual(["arch", "arch", "arch", "arch"]);
+    expect(["Upper drawers", "Lower doors", "Lower drawers"].map((k) => val(`${k}: hole spacing`))).toEqual(["128 mm", "128 mm", "128 mm"]);
+    pick("Upper drawers", "none");
+    expect(screen.queryByLabelText("Upper drawers: hole spacing")).toBeNull();
+    tab("6 · Check");
+    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toContain("Pulls: upper doors arch, 128 mm · upper drawers none · lower doors arch, 128 mm · lower drawers arch, 128 mm · champagne bronze");
+    const got = applied(onApply);
+    expect([got.upperDrawer.type, got.drawer.type, got.drawer.spacing, got.tall.spacing]).toEqual(["none", "center", 0.128, 0.128]);
+  });
+
+  it("Hardware: a saved pull shows its spacing, a place takes it, and Apply passes it", () => {
+    const onApply = open();
+    fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
+    pick("Saved pull name", "Amerock 128");
     commit("Saved pull spacing", "128");
     fireEvent.click(screen.getByRole("button", { name: "Save pull" }));
     expect(screen.getByRole("list", { name: "Saved pulls" }).textContent).toContain("Amerock 128: 128 mm");
-    fireEvent.change(screen.getByLabelText("Base doors: hole spacing: saved pull"), { target: { value: "Amerock 128" } });
-    expect((screen.getByLabelText("Base doors: hole spacing") as HTMLInputElement).value).toBe("128 mm");
-    tab("6 · Check");
-    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toContain("Pulls: base, wall and tall doors and drawers");
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    const a = onApply.mock.calls[0][0];
-    expect(a.pulls.base.spacing).toBeCloseTo(0.128, 9);
-    expect(a.pulls.saved).toEqual([{ name: "Amerock 128", spacing: 0.128 }]);
+    pick("Lower doors: saved pull", "Amerock 128");
+    expect(val("Lower doors: hole spacing")).toBe("128 mm");
+    const got = applied(onApply);
+    expect(got.base.spacing).toBeCloseTo(0.128, 9);
+    expect(got.saved).toEqual([{ name: "Amerock 128", spacing: 0.128 }]);
   });
 
-  it("chooses the edge pull for the project and waits for all three pilot measurements", () => {
+  it("Hardware: the edge pull on one place waits for its three pilot measurements, and goes when no place has it", () => {
     const onApply = open();
-    fireEvent.click(screen.getByLabelText(/Use Goldenwarm/));
-    expect((screen.getByLabelText("Pilot diameter") as HTMLInputElement).value).toBe("");
+    fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
+    pick("Lower drawers", "edge");
+    expect(val("Pilot diameter")).toBe("");
+    // The others still are screwed through the front.
+    expect(val("Pull hole")).toBe("5 mm");
     tab("6 · Check");
     expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
-    tab("5 · Cabinets");
+    tab("1 · Hardware");
+    pick("Lower drawers", "bar");
+    expect(screen.queryByLabelText("Pilot diameter")).toBeNull();
+    pick("Upper doors", "edge");
+    fireEvent.click(screen.getByRole("button", { name: "Same on all four" }));
+    expect(screen.queryByLabelText("Pull hole")).toBeNull();
     commit("From finished edge to screw center", "9");
     commit("Pilot diameter", "2.5");
     commit("Blind depth from back", "11");
-    tab("6 · Check");
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    expect(onApply.mock.calls[0][0].pulls.goldenwarm).toEqual({edgeSetback:9*.001, edgeDiameter:.0025, edgeDepth:.011});
+    const got = applied(onApply);
+    expect(got.goldenwarm).toEqual({ edgeSetback: 9 * 0.001, edgeDiameter: 0.0025, edgeDepth: 0.011 });
+    expect(got.style).toEqual({ finish: "champagne", upperDoor: "edge", upperDrawer: "edge", lowerDoor: "edge", lowerDrawer: "edge" });
   });
 
-  it("routes the old known pull picker to the same rear pilots instead of face holes", () => {
-    open();
-    tab("5 · Cabinets");
-    fireEvent.click(screen.getByLabelText("Set the pulls"));
-    const sel = screen.getByLabelText("Base doors: hole spacing: saved pull") as HTMLSelectElement;
-    const opt = sel.querySelector("optgroup option") as HTMLOptionElement;
-    fireEvent.change(sel, { target: { value: opt.value } });
-    expect((screen.getByLabelText(/Use Goldenwarm/) as HTMLInputElement).checked).toBe(true);
-    expect(screen.queryByLabelText("Pull hole")).toBeNull();
-  });
-
-  it("Cabinets: picking nothing leaves the setup as it was (the same Apply JSON with pulls on, picked or not)", () => {
-    const onApply = open();
-    tab("5 · Cabinets");
-    fireEvent.click(screen.getByLabelText("Set the pulls"));
-    tab("6 · Check");
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    expect(onApply.mock.calls[0][0].pulls).toEqual(startPulls(true));
+  it("Hardware: a project saved before the styles shows what it had and is applied as it was", () => {
+    const { style: _style, ...old } = startPulls(true);
+    for (const [pulls, shown] of [[old, "holes"], [{ ...old, goldenwarm: { edgeSetback: 0.009, edgeDiameter: 0.0025, edgeDepth: 0.011 } }, "edge"]] as const) {
+      const onApply = open({ ...defaultSetup(), thickness: { carcass: 0.752 * IN, box: null, back: null }, pulls: pulls as ReturnType<typeof startPulls> });
+      expect((screen.getByLabelText("Same pulls on every cabinet") as HTMLInputElement).checked).toBe(true);
+      expect(["Upper doors", "Upper drawers", "Lower doors", "Lower drawers"].map(val)).toEqual([shown, shown, shown, shown]);
+      expect(applied(onApply)).toEqual(pulls);
+      cleanup();
+    }
   });
 });
 

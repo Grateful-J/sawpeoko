@@ -150,6 +150,7 @@ export function startPulls(metric: boolean): ProjectPulls {
     wall: { ...door },
     tall,
     drawer: metric ? { type: "center", spacing: 96 * MM, fromTop: 38 * MM, twoAt: 0 } : { type: "center", spacing: 3 * IN, fromTop: 1.5 * IN, twoAt: 0 },
+    style: { finish: "champagne", upperDoor: "bar", upperDrawer: "bar", lowerDoor: "bar", lowerDrawer: "bar" },
     saved: [],
   };
 }

@@ -13,7 +13,7 @@ export interface ProjectAnswers {
   facing?: { thickness: string; name?: string };
   /** Set the heights, at their starting values. */
   heights?: boolean;
-  /** Set the pulls, at their starting values, with the base doors' hole spacing typed (a length, in the document's units). */
+  /** Set the pulls, at their starting values, with the lower doors' hole spacing typed (a length, in the document's units). */
   pulls?: { baseSpacing: string };
 }
 
@@ -40,9 +40,15 @@ export async function clearModel(page: Page) {
   await expect(page.locator("main.vp")).toHaveAttribute("data-objects", "0");
 }
 
-/** Fill Project setup's Stock and Cabinets steps, go on to the end and Apply; back on the Kitchen tab. */
+/** Fill Project setup's pulls (Hardware), Stock and Cabinets steps, go on to the end and Apply; back on the Kitchen tab. */
 export async function applyProject(page: Page, a: ProjectAnswers) {
   const dlg = await openProjectSetup(page);
+  if (a.pulls) {
+    await dlg.locator('[data-field="pulls-on"]').check();
+    const spacing = dlg.locator('[data-field="pull-lowerDoor-spacing"]');
+    await spacing.fill(a.pulls.baseSpacing);
+    await spacing.press("Enter");
+  }
   await dlg.getByRole("tab", { name: /Stock/ }).click();
   const typeIn = async (field: string, v: string) => {
     const i = dlg.locator(`[data-field="${field}"]`);
@@ -59,10 +65,6 @@ export async function applyProject(page: Page, a: ProjectAnswers) {
   await dlg.getByRole("tab", { name: /Cabinets/ }).click();
   if (a.base) await dlg.locator(`[data-field="base-${a.base}"]`).check();
   if (a.heights) await dlg.locator('[data-field="heights-on"]').check();
-  if (a.pulls) {
-    await dlg.locator('[data-field="pulls-on"]').check();
-    await typeIn("pull-base-spacing", a.pulls.baseSpacing);
-  }
   if (a.facing) {
     await dlg.locator('[data-field="facing-on"]').check();
     await typeIn("facing-thickness", a.facing.thickness);
