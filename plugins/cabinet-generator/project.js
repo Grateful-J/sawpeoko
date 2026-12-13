@@ -1,6 +1,7 @@
 // @ts-check
 import { readPilot } from "./edgepilot.js";
 import { readStyle } from "./pullstyle.js";
+import { readShared } from "./shared.js";
 // The project Project setup stores for this plugin (docs/PROJECT-DEFAULTS.md): the carcass sheets,
 // the base, the laminate facing. A document can come from anyone, so nothing read is used before it
 // is checked here. Also read by cabinet.js.
@@ -139,7 +140,7 @@ export function readPulls(raw) {
  * a drawer box or back thickness out of range. Any base but "frame" is "toekick". `heights` is
  * there only when the stored project has some: all of them good, or null (ignored whole).
  * @param {unknown} raw @param {boolean} [metric] the document's units: when given, `grid` is the step its heights are rounded down to
- * @returns {{ v: 1, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: { thickness: number, name: string } | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, grid?: number, shopStep?: number } | null}
+ * @returns {{ v: 1, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: { thickness: number, name: string } | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, shared?: import("./shared.js").Shared, grid?: number, shopStep?: number } | null}
  */
 export function readProject(raw, metric) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -162,6 +163,7 @@ export function readProject(raw, metric) {
   const fn = f ? cleanName(f.name) : null;
   const base = o.base === "frame" ? "frame" : "toekick";
   const pulls = readPulls(o.pulls);
+  const shared = readShared(o.shared);
   return {
     v: 1,
     stocks,
@@ -171,6 +173,7 @@ export function readProject(raw, metric) {
     back: (() => { const b = within(o.back, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
     ...(o.heights === undefined || o.heights === null ? {} : { heights: readHeights(o.heights, base) }),
     ...(pulls ? { pulls } : {}),
+    ...(shared ? { shared } : {}),
     // The document's units give the step its heights are rounded down to; read without them, none.
     ...(typeof metric === "boolean" ? { grid: heightGrid(metric) } : {}),
     // New cabinets on Shop sizes' step (cabinet.js shopStepStart: 1/32 in, 1 mm), when the project says so and the units are known.

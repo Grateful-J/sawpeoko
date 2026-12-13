@@ -10,6 +10,7 @@ import type { UnitSystem } from "../lib/units";
 import { FINISH_SAW_HELP } from "../nesting/sawFinish";
 import { LenInput, NumInput } from "./CncSetupDialog";
 import { ProjectPullsFields, pullsLine } from "./ProjectPulls";
+import { ProjectSharedFields, sharedLine } from "./ProjectShared";
 
 export interface ProjectSetupDialogProps {
   units: UnitSystem;
@@ -261,6 +262,8 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               <p className="note" data-readout="cabinets">{readout}</p>
             </>
           ) : null}
+          <h5>Every cabinet</h5>
+          <ProjectSharedFields value={s.shared} units={p.units} onChange={(shared) => set({ shared })} />
           <h5>Edges</h5>
           <label className="check">
             <input type="radio" name="edges" checked={!s.facing} onChange={() => set({ facing: null })} data-field="facing-none" />
@@ -307,11 +310,12 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <p className="note">Type the carcass thickness under Stock first.</p>
           )}
           {readout ? <p className="note" data-readout="check">{readout}</p> : null}
-          {s.base === "frame" || s.facing || s.pulls ? (
+          {s.base === "frame" || s.facing || s.pulls || s.shared ? (
             <>
               <h5>Cabinets</h5>
               <ul className="project-list" aria-label="Cabinet defaults">
                 {s.base === "frame" ? <li>Ladder base, no toe kicks</li> : null}
+                {s.shared ? <li>{sharedLine(s.shared, metric)}</li> : null}
                 {s.pulls ? <li>{pullsLine(s.pulls, metric)}</li> : null}
                 {s.facing ? <li>{s.facing.thickness === null ? "Laminate facing: measure it" : `${s.facing.name.trim() || FACING_NAME} facing, ${caliper(s.facing.thickness, metric)}`}</li> : null}
               </ul>

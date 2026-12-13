@@ -162,6 +162,8 @@ export interface Sizes extends SpiceSizes, TrimSizes, ApronSizes, BowlSizes, Sec
   pullFinish: import("./pullstyle.js").PullFinish;
   /** Its pulls are its own: never listed as not the project's. */
   ownPulls: boolean;
+  /** Its fronts, hinges or shelves were set for it alone: never listed as not the project's. */
+  ownShared: boolean;
   doors: DoorCount;
   /** The hinge side of a single door; a pair hinges on both. */
   hingeSide: HingeSide;

@@ -53,6 +53,8 @@ export interface Project {
   heights?: Heights | null;
   /** Absent: the stored project sets no pulls (or they make no sense: ignored whole). */
   pulls?: ProjectPulls;
+  /** Fronts, hinges and shelves said once for every cabinet (absent: each cabinet says). */
+  shared?: import("./shared.js").Shared;
   /** The step heights are rounded down to (heightGrid), when read with the document's units. */
   grid?: number;
   /** New cabinets' Shop sizes step (1/32 in, 1 mm), when the project sets it and was read with the document's units. */

@@ -45,6 +45,7 @@ import { differences } from "./differ.js";
 import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
+import { SHARED, SHARED_KEYS, markShared, sharedDiffers, sharedPatch } from "./shared.js";
 import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, shopPatch, withoutKick } from "./project.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
@@ -73,6 +74,7 @@ const migrated = migrateDraft(await storage.app.get("sizes"), draftStamp, metric
 // A document can carry different hardware from the last one on this device.
 function projectDraft(/** @type {Sizes} */ s) {
   const rule = project?.pulls;
+  if (project?.shared && !s.ownShared) s = normalize({ ...s, ...sharedPatch(s, project.shared) }, metric());
   // With a style, what is being set up takes the project's for its kind, unless its pulls are its own.
   if (rule?.style) return s.ownPulls ? s : normalize({ ...s, ...(s.doorPull === "goldenwarm" ? { doorPull: "none" } : {}), ...(s.drawerPull === "goldenwarm" ? { drawerPull: "none" } : {}), ...pullPatch(s, rule) }, metric());
   if (rule?.goldenwarm) return { ...s, ...rule.goldenwarm, doorPull: /** @type {const} */ ("goldenwarm"), drawerPull: /** @type {const} */ ("goldenwarm"), drawerTwoAt:rule.drawer.twoAt };
@@ -83,7 +85,15 @@ function projectDraft(/** @type {Sizes} */ s) {
 /** The project's pulls, when it says which they are (a style, or the edge pull): a cabinet then takes them or has its own. */
 const projectPulls = () => (project?.pulls?.style || project?.pulls?.goldenwarm ? project.pulls : null);
 let draft = projectDraft(migrated.draft);
+/** A cabinet on the project's fronts, hinges, shelves and pulls, but for what is its own. @param {Sizes} s @param {import("./project.js").Project | null} p @returns {Sizes} */
+function onProject(s, p) {
+  const rule = p?.pulls?.style || p?.pulls?.goldenwarm ? p.pulls : null;
+  const own = s.ownShared ? s : { ...s, ...sharedPatch(s, p?.shared) };
+  return s.ownPulls ? own : { ...own, ...pullPatch(own, rule) };
+}
 let edgeCount = 0;
+/** @type {"pulls" | "settings"} */
+let edgeWhat = "pulls";
 if (migrated.changed) void storage.app.set("sizes", draft);
 if (draftStamp < migrated.version) void storage.app.set("sizesVersion", migrated.version);
 /** What the panel shows: the draft, or the selected cabinet's settings. */
@@ -682,6 +692,7 @@ function details() {
   } else if (view === "secFronts") {
     out.push(pick("front", "Mounting", s.front, [["overlay", "Full overlay"], ["inset", "Inset"]]), len("gap", "Reveal gap", s.gap));
     out.push(help(s.front === "overlay" ? "Gap between fronts; half of it at the cabinet's edges." : "Gap all round each front, inside the opening."));
+    if (project?.shared?.front || project?.shared?.gap) out.push(help(`Project: ${[...(project.shared.front ? [SHARED.front[project.shared.front].toLowerCase()] : []), ...(project.shared.gap ? [`${said(project.shared.gap)} gaps`] : [])].join(", ")}.`));
     out.push({ type: "checkbox", id: "grainMatch", label: "Grain-matched fronts", value: s.grainMatch });
     out.push(
       s.grainMatch
@@ -1185,7 +1196,7 @@ function body() {
   if (editing !== null) out.push({ type: "button", id: "newCabinet", label: "New cabinet" });
   if (editing !== null && kept && projectPulls() && pullsDiffer(sizes, projectPulls()))
     out.push({ type:"button", id:"projectEdge", label:"Use the project's pulls", primary:true });
-  if (edgeCount > 1) out.push({type:"button", id:"edgeAll", label:`Use the project's pulls on ${edgeCount} cabinets`});
+  if (edgeCount > 1) out.push({type:"button", id:"edgeAll", label:`Use the project's ${edgeWhat} on ${edgeCount} cabinets`});
   if (editing !== null && kept && !blindOn(sizes) && sizes.layout === "doors" && ((sizes.top === "stretchers" && !sizes.shelves) || apronOn(sizes))) {
     // Use the generator's own sink choices and ordinary live edit, including the
     // undermount choices when installed. Selecting a cabinet changes no parts.
@@ -1351,6 +1362,7 @@ const panel = await ui.registerPanel({
       const h = projectHeight(project, heightKind(started));
       if (h !== null) sizes = { ...sizes, height: h };
       // The project's pulls for its kind (pulls.js), when it sets them.
+      if (project?.shared) sizes = { ...sizes, ...sharedPatch(sizes, project.shared), ownShared: false };
       sizes = { ...sizes, ...pullPatch(sizes, project?.pulls ?? null), ownPulls: false };
       sizes = { ...sizes, ...shopPatch(project) };
       // Its values are new: rebuild with them.
@@ -1359,6 +1371,11 @@ const panel = await ui.registerPanel({
       sizes = read(values);
       if ((id === "doorPull" || id === "drawerPull") && sizes[id] === "goldenwarm" && project?.pulls?.goldenwarm)
         sizes = { ...sizes, ...project.pulls.goldenwarm };
+      // Fronts, hinges or shelves picked here that are not the project's are this cabinet's own. Another change keeps it on the project's.
+      if (project?.shared) {
+        if (SHARED_KEYS.some((k) => k === id)) sizes = markShared(sizes, project.shared);
+        else if (sharedDiffers(before, project.shared) === null && sharedDiffers(sizes, project.shared)) sizes = { ...sizes, ...sharedPatch(sizes, project.shared) };
+      }
       // The project's pulls, or this cabinet's own (they start as they are). While it has the project's, what it becomes keeps them.
       const rule = projectPulls();
       if (id === "pullsFrom") {
@@ -1674,7 +1691,9 @@ async function syncOnce() {
   const id = f ? f.node.id : null;
   const key = f ? f.key : null;
   const { list } = await placed(snap);
-  edgeCount = projectPulls() ? list.filter(c => pullsDiffer(c.sizes, projectPulls())).length : 0;
+  const off = list.map((c) => [pullsDiffer(c.sizes, projectPulls()), sharedDiffers(c.sizes, project?.shared)]).filter(([pulls, rest]) => pulls || rest);
+  edgeCount = off.length;
+  edgeWhat = off.some(([, rest]) => rest) ? "settings" : "pulls";
   taken = new Set(list.map((c) => c.name));
   roomHolds = await roomOf(snap);
   // What the cabinets around the edited one's openings, and over them, say (Ends, fillers and openings).
@@ -1768,21 +1787,23 @@ const assemblyParts = (planned, s) => [...planned.parts, ...gripParts(planned.gr
  * before committing it, so an incompatible leaf leaves the entire room alone. */
 async function applyEdgeHardware() {
   const snap = await snapshot();
-  const rule = snap.project?.pulls;
-  if (!rule?.goldenwarm && !rule?.style) return;
+  const rule = snap.project?.pulls?.goldenwarm || snap.project?.pulls?.style ? snap.project.pulls : null;
+  const shared = snap.project?.shared;
+  if (!rule && !shared) return;
   const warn = (/** @type {string} */ text) => ui.notify(text, {kind:"warning"});
   if (snap.context != null) return warn("Leave the open cabinet or group first (Esc).");
-  const changed = (await placed(snap)).list.filter(c=>pullsDiffer(c.sizes,rule));
+  const changed = (await placed(snap)).list.filter(c=>pullsDiffer(c.sizes,rule) || sharedDiffers(c.sizes,shared));
+  const what = edgeWhat;
   if (!changed.length || changed.length !== edgeCount) return syncOnce();
   const parents = new Set((await model.solids()).map(x=>x.parent));
-  const batch = model.batch("Use the project's pulls");
+  const batch = model.batch(`Use the project's ${what}`);
   const need = await materialsToAdd();
   const built = [];
   for (const c of changed) {
     if (c.node.parent != null || c.node.locked || !rigid(c.world)) return warn(`Unlock ${c.name} and check its group and scale first.`);
     if (strangers(c.kept,snap.kids.get(c.owner) ?? []).length || parents.has(c.owner))
       return warn(`Move the extra parts out of ${c.name} first.`);
-    const s = { ...c.sizes,...pullPatch(c.sizes,rule) };
+    const s = onProject(c.sizes, snap.project);
     if (!s.hardware && (s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm")) return warn(`Turn on hardware drilling for ${c.name} first.`);
     const planned = planCabinet(s,c.metric);
     if (planned.error) return warn(c.name + ": " + planned.error);
@@ -1794,7 +1815,7 @@ async function applyEdgeHardware() {
   }
   for (const {c} of built) batch.delete({node:c.id});
   const result = await batch.commit().catch(() => null);
-  if (!result) return warn("Could not change the pulls. Try the selected cabinet first.");
+  if (!result) return warn(`Could not change the ${what}. Try the selected cabinet first.`);
   const kids = childrenOf(await model.nodes());
   /** @type {[number,Kept][]} */
   const entries = [];
@@ -1804,9 +1825,9 @@ async function applyEdgeHardware() {
     retarget(c.id,id);
     if (snap.last === c.id) await storage.document.set(LAST,id);
   }
-  const keptAll = await rememberOrWarn("the project's pulls", entries);
+  const keptAll = await rememberOrWarn(`the project's ${what}`, entries);
   await syncOnce();
-  if (keptAll) await ui.notify(`The project's pulls are on ${built.length} cabinets. Undo restores them together.`);
+  if (keptAll) await ui.notify(`The project's ${what} are on ${built.length} cabinets. Undo restores them together.`);
 }
 
 /** Add parts to a batch at `frame`, each part's grain and hardware (its `bom`, for the shopping
@@ -2440,6 +2461,7 @@ async function overFridgeNow(depth, s, id) {
   const wall = (space.left ?? space.right)?.back ?? wallFridge;
   const frame = frameOver(/** @type {[number, number, number]} */ (F), space.x0, wall, depth, space.z0);
   const made = { ...applyPreset(s, "wall", metric()), width: space.width, height: space.height, depth };
+  if (proj.shared) Object.assign(made, sharedPatch(made, proj.shared), { ownShared: false });
   if (proj.pulls?.goldenwarm || proj.pulls?.style) Object.assign(made, pullPatch(made, proj.pulls));
   return generateNow("new", made, null, false, null, { frame });
 }
@@ -2894,7 +2916,7 @@ async function floorBase(id) {
 let rowFixes = [];
 /** The most cabinets the list names: a kitchen full of them is one change in Project setup, not a wall of buttons. */
 const MOST_DIFFS = 8;
-const FIXES = { kick: "Remove its toe kick", facing: "Use the laminate facing", height: "", pulls: "Use the project's pulls", shop: "Sizes to 1/32 in" };
+const FIXES = { kick: "Remove its toe kick", facing: "Use the laminate facing", height: "", pulls: "Use the project's pulls", shared: "Use the project's", shop: "Sizes to 1/32 in" };
 
 /** What differs from the project, one line a cabinet's difference and a button under a line with a fix (none without a project or a difference).
  * Shop sizes is one line and one button for every cabinet without it: the same change, not a wall of buttons. @returns {Field[]} */
@@ -3316,7 +3338,7 @@ async function projectDiffs(snap, uppers = new Set()) {
  * its blind width what the warning of a cabinet standing round the corner in front of it names
  * (blindrow.js blindFixes, read again now); "pulls" sets its pulls to the project's (pulls.js).
  * A rebuild the planner refuses changes nothing and says why.
- * "hinge" puts its hinges on the other side. @param {number} id @param {"kick" | "facing" | "height" | "pulls" | "shop" | "hinge" | "blind"} fix @param {"left" | "right"} [side] the end, for "blind"
+ * "hinge" puts its hinges on the other side. @param {number} id @param {"kick" | "facing" | "height" | "pulls" | "shared" | "shop" | "hinge" | "blind"} fix @param {"left" | "right"} [side] the end, for "blind"
  */
 async function fixCabinet(id, fix, side) {
   await flushEdit();
@@ -3342,6 +3364,7 @@ async function fixCabinet(id, fix, side) {
       if (want === null) return;
       s = { ...f0.sizes, height: want };
     } else if (fix === "pulls") s = { ...f0.sizes, ...pullPatch(f0.sizes, proj?.pulls ?? null), ownPulls: false };
+    else if (fix === "shared") s = { ...f0.sizes, ...sharedPatch(f0.sizes, proj?.shared), ownShared: false };
     else if (fix === "shop") s = { ...f0.sizes, ...shopPatch(proj) };
     else if (fix === "hinge") s = { ...f0.sizes, hingeSide: f0.sizes.hingeSide === "left" ? "right" : "left" };
     else s = fix === "kick" ? withoutKick(f0.sizes) : { ...f0.sizes, ...facingPatch(/** @type {{ thickness: number, name: string }} */ (proj?.facing)) };
@@ -3433,8 +3456,8 @@ const rowsPanel = await ui.registerPanel({
         for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === "shop"))) await fixCabinet(d.id, "shop");
         return;
       }
-      const fix = /^fix_(\d+)_(kick|facing|height|pulls|shop)$/.exec(id);
-      if (fix) return fixCabinet(Number(fix[1]), /** @type {"kick" | "facing" | "height" | "pulls" | "shop"} */ (fix[2]));
+      const fix = /^fix_(\d+)_(kick|facing|height|pulls|shared|shop)$/.exec(id);
+      if (fix) return fixCabinet(Number(fix[1]), /** @type {"kick" | "facing" | "height" | "pulls" | "shared" | "shop"} */ (fix[2]));
       if (id === "overSpice" && v.kind === "row") {
         await flushEdit();
         return exclusive(() => overRowNow("uppers", true));
