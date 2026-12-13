@@ -10,6 +10,12 @@ The initial bay is 6 in (150 mm), the rack 20 in (500 mm) deep with dividers 12 
 
 A [Nordic Ware Naturals Baker’s Half Sheet](https://www.nordicware.com/products/naturals-bakers-half-sheet/) measures 17.9 × 12.9 in outside. Stand it on its long edge with 17.9 in going into the cabinet. Check rims and pans individually.
 
+## Check my cookware
+
+Enter outside dimensions in the pan editor. Each blank or zero dimension is skipped. Allow a total gap per dimension and check the number of measurements included. With a 14 in pot and 1/4 in extra room, a 14.608 in opening leaves 0.358 in beyond that allowance. The pan must fit entirely on the rack. Pot depth checks the space between the door allowance and back or nailers. Exact contact with no gap is flagged.
+
+Turn the pan to try its other edge if it fits that way. These checks are session-only and never resize a cabinet. Confirm the approach, grip and door swing with the actual items.
+
 ## Independent layout check
 
 A 50 in base less its 26.25 in blind end leaves 23.75 in of finished width. Keeping the accessible edge fixed leaves the neighboring cabinet in place. The unused corner needs separate filler and countertop support. Check the floor frame, services, toe kick and appliance gaps on site. The replacement does not supply those supports.

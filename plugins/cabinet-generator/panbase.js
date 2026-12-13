@@ -75,3 +75,38 @@ export function panIssue(s,depth) {
     return "Shorten the pan rack to clear the back and door.";
   return null;
 }
+
+/** Check a straight insertion with outside dimensions. Zero means unmeasured.
+ * @param {Sizes} s carcass after laminate
+ * @param {number} back space taken by back or nailers
+ * @param {Record<string,number>} m
+ * @param {(length:number)=>string} fmt */
+export function cookwareFit(s,back,m,fmt) {
+  const r = panRoom(s), depth = s.depth-back-r.y;
+  const gap = m.fitGap || 0;
+  /** @type {[string,string,number,string][]} */
+  const axes = [
+    ["fitRim","Rim",r.slot,"widen the bay or use fewer slots"],
+    ["fitPanHigh","Pan height",r.tall,"raise the shelf"],
+    ["fitPanDeep","Pan depth",Math.min(s.panDepth ?? 0,depth),"check the rack depth"],
+    ["fitHandles","Pot width",r.pots,"narrow the bay"],
+    ["fitPotHigh","Pot height",s.sec1High,"raise the shelf"],
+    ["fitPotDeep","Pot depth",depth,"check the box depth"]
+  ];
+  const short = [], spare = [];
+  let wrongEdge = false;
+  for (const [id,axis,limit,action] of axes) {
+    if (!(m[id]>0)) continue;
+    const d = limit-m[id]-gap;
+    if ((id==="fitPanHigh" || id==="fitPanDeep") && (d < -1e-9 || (d < 1e-9 && !gap))) wrongEdge = true;
+    if (d < -1e-9) short.push(axis+" needs "+fmt(-d)+" more · "+action);
+    else if (d < 1e-9 && !gap) short.push(axis+" has no clearance · "+action);
+    else spare.push({axis,d});
+  }
+  const swap = wrongEdge && m.fitPanHigh>0 && m.fitPanDeep>0 &&
+    m.fitPanDeep+gap<r.tall && m.fitPanHigh+gap<Math.min(s.panDepth ?? 0,depth);
+  if (short.length) return {warning:true,swap,text:short.join(". ")+ "."};
+  if (!spare.length) return {warning:false,swap:false,text:"Measure outside the rims, handles and lid. Zero skips a dimension."};
+  const least = spare.reduce((a,b)=>a.d<b.d ? a:b);
+  return {warning:false,swap:false,text:spare.length+"/6 checked · "+least.axis+" is tightest · "+fmt(Math.max(0,least.d))+" beyond the requested gap."};
+}

@@ -36,3 +36,22 @@ test("convert the blind neighbor without resizing the sink",async({page})=>{
   await openSection(page,"secSize");
   await expect(fld(page,panel,"width")).toHaveValue(/^40\b/);
 });
+
+test("check cookware and turn a pan without changing the rack",async({page})=>{
+  await start(page);
+  await pick(page,"preset","pan");
+  await fld(page,panel,"measurePans").click();
+  const result=note(page,panel,"cookwareResult");
+  await type(page,"fitPanHigh","19");
+  await type(page,"fitPanDeep","13");
+  await expect(result).toContainText("Pan height needs");
+  await action(page,panel,"swapPan").click();
+  await expect(result).toContainText("2/6 checked");
+  await expect(fld(page,panel,"fitPanHigh")).toHaveValue(/^13\b/);
+  await type(page,"fitHandles","23");
+  await expect(result).toContainText("Pot width needs");
+  await action(page,panel,"clearCookware").click();
+  await expect(result).toContainText("Zero skips");
+  await expect(fld(page,panel,"panSlots")).toHaveValue("2");
+  await expect(fld(page,panel,"panDepth")).toHaveValue(/^20\b/);
+});

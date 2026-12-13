@@ -27,7 +27,7 @@ import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft,
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
-import { PAN, panRoom, replaceBlind, withoutPan } from "./panbase.js";
+import { PAN, cookwareFit, panRoom, replaceBlind, withoutPan } from "./panbase.js";
 import { insert, JARS, onTracks } from "./spiceinserts.js";
 import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./specialuppers.js";
 import { blindOn } from "./blind.js";
@@ -109,6 +109,12 @@ let typedWidth = false;
 /** The Start from pick this cabinet's settings began as ("" for none yet, or for a cabinet that was selected): the select keeps showing it. */
 let presetId = "";
 let sinkOpen = false;
+// Measurements belong to the person comparing cabinets. Never persist them on a part.
+let measurePans = false;
+/** @type {Record<string,number>} */
+let cookware = {};
+const cookwareFields = {fitRim:"Pan rim thickness",fitPanHigh:"Pan upright height",fitPanDeep:"Pan front to back",
+  fitHandles:"Pot across handles",fitPotHigh:"Pot with lid",fitPotDeep:"Pot front to back",fitGap:"Extra space per dimension"};
 /** The edited cabinet's settings as built (null when they were never kept), and its units. */
 let kept = /** @type {Sizes | null} */ (null);
 let keptUnits = false;
@@ -429,7 +435,7 @@ const read = (values) => {
   else if (v.joinery === "dowels" || v.joinery === "confirmat") Object.assign(v, { dados: false, fastener: v.joinery });
   if (v.backType === "groove" || v.backType === "butt") Object.assign(v, { back: true, backMount: v.backType });
   else if (v.backType === "none") v.back = false;
-  for (const k of ["preset", "sheet", "pullsFrom", "view", "joinery", "backType", "shopOn", "place", "filler", "stripOn", ...TEST_FIELDS, ...SECTIONS.map((x) => x.id)]) delete v[k];
+  for (const k of ["preset", "sheet", "pullsFrom", "view", "joinery", "backType", "shopOn", "place", "filler", "stripOn", "measurePans", ...Object.keys(cookwareFields), ...TEST_FIELDS, ...SECTIONS.map((x) => x.id)]) delete v[k];
   return normalize({ ...sizes, .../** @type {Partial<Sizes>} */ (v) }, metric());
 };
 
@@ -1226,6 +1232,15 @@ function body() {
       len("panDepth","Rack depth",sizes.panDepth ?? 0), len("panHeight","Divider height",sizes.panHeight ?? 0),
       len("sec1High","Below shelf",sizes.sec1High),
       {type:"note",id:"panRoom",tone:"info",text:panLine(sizes),more:"The pan bay includes the internal dividers and one end. The outer end adds one sheet thickness. Measure pans across the rim and pots across handles. The rack lifts out in one piece. The full-width shelf is fixed when built."});
+    out.push({type:"checkbox",id:"measurePans",label:"Check my cookware",value:measurePans});
+    if (measurePans) {
+      const {text,tone,canTurn} = fitReport(sizes);
+      for (const [id,label] of Object.entries(cookwareFields)) out.push(len(id,label,cookware[id] ?? 0));
+      out.push({type:"note",id:"cookwareResult",text,tone,
+        more:"Session only. Zero skips a measurement. The extra gap is total on each axis. Measure the full thickness across the rolled edges. The pan must sit fully on the rack. Check the open door and the approach by hand."},
+        {type:"button",id:"swapPan",label:"Turn pan onto its other edge",disabled:!canTurn},
+        {type:"button",id:"clearCookware",label:"Clear measurements"});
+    }
   }
   if (sizes.spice) {
     const tracked = onTracks(sizes.spice);
@@ -1276,6 +1291,20 @@ function body() {
   if (editing !== null && replace) out.push({ type: "button", id: "replace", label: replace });
   out.push({ type: "note", id: "status", text: "" }, { type: "note", id: "summary", text: "" });
   return out;
+}
+
+/** @param {Sizes} s */
+function fitReport(s) {
+  const {left,right} = laminateOf(s);
+  const back = s.back ? s.backThickness+(s.backMount==="groove" ? backInsetOf(s) : 0) : s.nailers==="none" ? 0 : s.thickness;
+  const fit = cookwareFit({...s,width:s.width-left-right},back,cookware,exactSaid);
+  return {text:fit.text,tone:fit.warning ? /** @type {const} */ ("warning") : /** @type {const} */ ("info"),canTurn:fit.swap};
+}
+
+/** @param {Sizes} s */
+function fitUpdates(s) {
+  const {text,tone,canTurn} = fitReport(s);
+  return {cookwareResult:{text,tone},swapPan:{disabled:!canTurn}};
 }
 
 /** @param {Sizes} s */
@@ -1338,6 +1367,16 @@ const panel = await ui.registerPanel({
       void storage.app.set("testKind", testKind);
       shown = "";
       return refresh();
+    }
+    if (id === "measurePans") {
+      measurePans = values[id] === true;
+      return refresh();
+    }
+    if (Object.hasOwn(cookwareFields,id)) {
+      const v = values[id];
+      cookware[id] = typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
+      lastSent.delete("cabinet");
+      return panel.update({fields:fitUpdates(sizes)});
     }
     if (id.startsWith("fit_")) {
       picks = { ...picks, [id.slice(4)]: String(values[id] ?? "") };
@@ -1469,6 +1508,12 @@ const panel = await ui.registerPanel({
   },
   onAction: (id, values) =>
     press(async () => {
+      if (id === "swapPan" || id === "clearCookware") {
+        if (id === "clearCookware") cookware = {};
+        else if (fitReport(sizes).canTurn) [cookware.fitPanHigh,cookware.fitPanDeep] = [cookware.fitPanDeep,cookware.fitPanHigh];
+        shown = "";
+        return refresh();
+      }
       if (id === "generate") {
         sizes = read(values);
         // A change still waiting is made first, to the cabinet it was made for.
@@ -1578,6 +1623,7 @@ async function explain() {
   /** @type {Record<string, Record<string, unknown>>} */
   const fields = {
     ...(sizes.panSide ? {panRoom:{text:panLine(sizes)}} : {}),
+    ...(sizes.panSide && measurePans ? fitUpdates(sizes) : {}),
     ...(onTracks(sizes.spice) || sizes.spice === "angled" ? {spiceClear:{text:spiceRoom(sizes).text}} : {}),
     generate: { label: generateLabel(place, anchor?.name ?? null, editing !== null), disabled: !!wrong },
     status:

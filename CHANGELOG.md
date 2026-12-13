@@ -10,6 +10,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Pan base)
 
+- Check pan rims, pot handles and lids against the openings, choose extra room and try the other edge of a pan without changing cuts.
+
 - Build a removable rack for pans beside deep cookware with a shelf above. See clear widths and choose a door or open front. Replace an end-of-row blind base while keeping its accessible edge fixed.
 
 ### Added (Handles and pulls, 2026-12-13)
