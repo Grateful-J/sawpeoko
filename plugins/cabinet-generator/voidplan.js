@@ -185,10 +185,10 @@ export function squareSides(o) {
 
 /**
  * The uprights and the decks' outline of a filler. Throws one line when the shape leaves no room.
- * @param {Shape & { tongue: number, notch: number, front: number, clear: number, least: number, posts: { left: number, right: number, depth: number } }} o
+ * @param {Shape & { tongue: number, notch: number, front: number, ledge?: number, clear: number, least: number, posts: { left: number, right: number, depth: number } }} o
  * `posts` the outer faces of the two posts the doors hang on, and how deep they are: one on a square side's outer face is that side.
  * `tongue` how far the decks run into their dados, `notch` where their tongues start behind the front, `front` how far back the decks'
- * own front edge is (its band), `clear` what is left between a deck and a post it passes, `least` the narrowest strip kept beside one.
+ * own front edge is (its band), `ledge` how far back they start beside a post, when something stands in front of them there (else the notch), `clear` what is left between a deck and a post it passes, `least` the narrowest strip kept beside one.
  * @returns {{ uprights: Upright[], deck: V2[], own: { left: boolean, right: boolean } }} `own`: whether that end's post is the side
  */
 export function layout(o) {
@@ -224,7 +224,8 @@ export function layout(o) {
     if (!(far - out >= o.least)) return [...path, [far, behind]];
     path.push([out, behind]);
     const low = Math.min(...crossings(round, 0, out));
-    return shut || low >= o.notch ? [...path, [out, low]] : [...path, [out, o.notch], [Math.max(...crossings(round, 1, o.notch)), o.notch]];
+    const ledge = Math.max(o.notch, o.ledge ?? 0);
+    return shut || low >= ledge ? [...path, [out, low]] : [...path, [out, ledge], [Math.max(...crossings(round, 1, ledge)), ledge]];
   };
   const flip = (/** @type {V2} */ a) => /** @type {V2} */ ([-a[0], a[1]]);
   const r = beside(tips, own.right, blind.right, posts.right);

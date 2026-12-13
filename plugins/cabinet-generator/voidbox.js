@@ -132,26 +132,30 @@ const clean = /** @type {const} */ ({
 });
 
 /**
- * One end of the front: where its post's outer face goes, and the filler strip beside it. Worked from that end inward.
- * @param {{ turn: number, strip: number | null, own: number | null, reach: number, start: number, td: number, gap: number, metric: boolean }} e `start` the
+ * One end of the front: where its post's outer face goes, the filler strip beside it, and the cleat behind the strip. Worked from that end
+ * inward. A strip spans from the fronts beside it to the doors, with nothing behind it but what is put there: at a blind end the shut
+ * front's own upright, at any other a cleat that fills the way from the side to the post.
+ * @param {{ turn: number, strip: number | null, own: number | null, reach: number, start: number, side: number | null, td: number, gap: number, metric: boolean }} e `start` the
  * first place a front may be (a wall's gap, an angled wall's at the doors' faces), `own` the side's outer face when
- * the side is square to the front, `reach` how far that end's upright comes into the opening
- * @returns {{ post: number, strip: { from: number, width: number } | null }}
+ * the side is square to the front, `reach` how far that end's upright comes into the opening, `side` how far it does in the
+ * first thickness behind the front (null at a blind end)
+ * @returns {{ post: number, strip: { from: number, width: number } | null, cleat: { from: number, width: number } | null }}
  */
-function endOf({ turn, strip, own, reach: r, start, td, gap, metric }) {
+function endOf({ turn, strip, own, reach: r, start, side, td, gap, metric }) {
   if (turn > MOST_TURN) return refuse("The front beside this space closes over it: give it more room, or another front.");
   const inLine = turn < IN_LINE;
   // Beside a front that turns in, the two doors' faces meet this far along: their thickness at half the turn.
   const from = Math.max(start, inLine ? gap / 2 : td * Math.tan(turn / 2) + gap);
   const want = strip ?? (turn > Math.PI / 3 ? fillerStart(metric) : 0);
-  if (inLine && !want && own !== null && from <= own + gap / 2 + 1e-9) return { post: own, strip: null };
+  if (inLine && !want && own !== null && from <= own + gap / 2 + 1e-9) return { post: own, strip: null, cleat: null };
   const post = Math.max(from - gap / 2, r + CLEAR, own ?? 0);
   const open = post + gap / 2 - from;
   const wide = Math.max(want, open > gap + IN / 4 ? open - gap : 0);
-  if (!wide) return { post, strip: null };
+  if (!wide) return { post, strip: null, cleat: null };
   const width = Math.max(wide, LEAST_STRIP);
-  const p = Math.max(post, from + width + gap / 2);
-  return { post: p, strip: { from, width: p - gap / 2 - from } };
+  const back = side === null ? null : Math.max(side + CLEAR, start);
+  const p = Math.max(post, from + width + gap / 2, back === null ? 0 : back + LEAST_STRIP);
+  return { post: p, strip: { from, width: p - gap / 2 - from }, cleat: back === null ? null : { from: back, width: p - back } };
 }
 
 /** Parts moved across the cabinet. @param {Part} p @param {number} x @param {string} [name] @returns {Part} */
@@ -184,6 +188,8 @@ export function buildVoid(ask, s, metric) {
   // A wall goes on in front of the space: the fronts keep its gap there too.
   const [m0, m1] = [mouth(shape, 0), mouth(shape, -td)];
   const n = ask.outline.length;
+  const shut = { left: ask.outline[0][0] < -1e-6, right: ask.outline[1][0] > ask.width + 1e-6 };
+  const sides = reach(shape, t);
   const starts = { left: Math.max(m0.left, ask.wall[n - 1] ? m1.left : 0), right: ask.width - Math.min(m0.right, ask.wall[1] ? m1.right : ask.width) };
   // The posts are as deep as the planner's toe kick needs, or less where the space is shallower, with the kick set back less.
   const full = 2 * (s.toeSetback + t) + CLEAR;
@@ -196,8 +202,8 @@ export function buildVoid(ask, s, metric) {
     let r;
     try {
       const in_ = reach(shape, depth);
-      l = endOf({ turn: ask.turn.left, strip: ask.fillers.left, own: sq.left, reach: in_.left, start: starts.left, td, gap: s.gap, metric });
-      r = endOf({ turn: ask.turn.right, strip: ask.fillers.right, own: sq.right === null ? null : ask.width - sq.right, reach: ask.width - in_.right, start: starts.right, td, gap: s.gap, metric });
+      l = endOf({ turn: ask.turn.left, strip: ask.fillers.left, own: sq.left, reach: in_.left, start: starts.left, side: shut.left ? null : sides.left, td, gap: s.gap, metric });
+      r = endOf({ turn: ask.turn.right, strip: ask.fillers.right, own: sq.right === null ? null : ask.width - sq.right, reach: ask.width - in_.right, start: starts.right, side: shut.right ? null : ask.width - sides.right, td, gap: s.gap, metric });
       posts = { left: l.post, right: ask.width - r.post, depth };
       if (!(posts.right - posts.left > 4 * t)) return refuse("The front is too narrow for a door once its ends are clear: choose another front, or leave it open.");
       const set = { ...shape, tongue: 0, notch: 0, front: 0, clear: CLEAR, least: LEAST_DECK, posts };
@@ -206,12 +212,15 @@ export function buildVoid(ask, s, metric) {
       why = /** @type {Error} */ (e);
       continue;
     }
-    return made(posts, l.strip, r.strip);
+    return made(posts, l, r);
   }
   throw why ?? new Error("The space is too shallow for a cabinet.");
 
-  /** @param {{ left: number, right: number, depth: number }} posts @param {{ from: number, width: number } | null} stripL @param {{ from: number, width: number } | null} stripR */
-  function made(posts, stripL, stripR) {
+  /** @param {{ left: number, right: number, depth: number }} posts @param {ReturnType<typeof endOf>} endL @param {ReturnType<typeof endOf>} endR */
+  function made(posts, endL, endR) {
+    const [stripL, stripR] = [endL.strip, endR.strip];
+    // A cleat stands in front of the decks beside its post.
+    const ledge = endL.cleat || endR.cleat ? t + CLEAR : 0;
     const uprights = uprightsOf(shape, posts);
     const ownL = sq.left !== null && Math.abs(sq.left - posts.left) < 1e-6;
     const ownR = sq.right !== null && Math.abs(sq.right - posts.right) < 1e-6;
@@ -243,7 +252,7 @@ export function buildVoid(ask, s, metric) {
     const decks = [];
     for (const { p, at: a, n } of rails) {
       const ys = [...new Set(p.mesh.positions.map((v) => Math.round(v[1] * 1e7)))].sort((x, y) => x - y);
-      const { deck } = layout({ ...shape, tongue: t - a[0], notch: ys.length > 2 ? a[1] + ys[1] / 1e7 : a[1], front: a[1], clear: CLEAR, least: LEAST_DECK, posts });
+      const { deck } = layout({ ...shape, tongue: t - a[0], notch: ys.length > 2 ? a[1] + ys[1] / 1e7 : a[1], front: a[1], ledge, clear: CLEAR, least: LEAST_DECK, posts });
       decks.push({ deck, deep: a[0] });
       const kind = p.name === "Bottom" ? VOID_BOTTOM : `Void ${p.name.toLowerCase()}`;
       const { mesh, blank, at: lo } = plate(kind, deck, p.blank[2]);
@@ -274,13 +283,18 @@ export function buildVoid(ask, s, metric) {
     const door = doors[0];
     const z0 = door.copies[0].at[2] - (door.offset?.[2] ?? 0);
     const tall = (door.finished ?? door.blank)[2];
+    for (const [cleat, right] of /** @type {const} */ ([[endL.cleat, false], [endR.cleat, true]])) {
+      if (!cleat) continue;
+      const n = right ? "Void right cleat" : "Void left cleat";
+      const size = /** @type {V3} */ ([cleat.width, t, s.height - s.toeKick]);
+      parts.push({ name: n, material: sideL.material, blank: size, copies: [{ at: [right ? ask.width - cleat.from - cleat.width : cleat.from, 0, s.toeKick], name: n }], mesh: partMesh(n, size), grain: grainFor(s, "Blind stile", size) });
+    }
     for (const [strip, right] of /** @type {const} */ ([[stripL, false], [stripR, true]]))
       if (strip) parts.push(stripPart(s, metric, door.material, [strip.width, doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, -td, z0], right ? "Void right filler" : "Void left filler"));
     const normals = ask.outline.map((p, i) => ({ n: left(edge(ask.outline, i).d), wall: i > 0 && ask.wall[i] })).slice(1);
     // Behind a blind end the neighbour stands in front of it.
-    const shut = ask.outline[0][0] < -1e-6 || ask.outline[1][0] > ask.width + 1e-6;
     /** @type {VoidInfo["goes"]} */
-    const goes = !wayOut(normals.filter((x) => x.wall).map((x) => x.n)) ? "built" : wayOut([...normals.map((x) => x.n), ...(shut ? [/** @type {V2} */ ([0, 1])] : [])]) ? "any" : "first";
+    const goes = !wayOut(normals.filter((x) => x.wall).map((x) => x.n)) ? "built" : wayOut([...normals.map((x) => x.n), ...(shut.left || shut.right ? [/** @type {V2} */ ([0, 1])] : [])]) ? "any" : "first";
     return {
       steps: stepsOf(round, decks[0], parts, { posts: [...(ownR ? [] : ["Void right post"]), ...(ownL ? [] : ["Void left post"])] }),
       name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, frame: ask.frame,
@@ -323,7 +337,8 @@ function stepsOf(round, d, parts, { posts }) {
     ...Array.from({ length: round.length - 1 - at }, (_, k) => press(at + 1 + k, at + k)),
     ...posts.map((n) => /** @type {VoidStep} */ ({ kind: "post", pieces: [n], from: FRONT })),
     ...names(/^Toe kick$/).map((n) => /** @type {VoidStep} */ ({ kind: "kick", pieces: [n], from: FRONT })),
-    ...names(/^Void (left|right) filler$/).map((n) => /** @type {VoidStep} */ ({ kind: "filler", pieces: [n], from: FRONT })),
+    // A strip and its cleat are one piece by then, screwed together on the bench.
+    ...names(/^Void (left|right) filler$/).map((n) => /** @type {VoidStep} */ ({ kind: "filler", pieces: [n, ...names(new RegExp(`^${n.replace("filler", "cleat")}$`))], from: FRONT })),
     ...names(/door$/i).map((n) => /** @type {VoidStep} */ ({ kind: "door", pieces: [n], from: FRONT })),
   ];
 }
@@ -354,7 +369,8 @@ export function stepLines(steps, info, say, letter = () => "") {
     } else if (s.kind === "upright") out.push(`Press ${what[0]} straight onto the decks' edges, its end against ${said(s.to ?? "")}. Screw through it into each deck.`);
     else if (s.kind === "post") out.push(`Glue the dados of the ${what[0]} and slide it in from the front, level with the decks' fronts.`);
     else if (s.kind === "kick") out.push(`Glue the ${what[0]} in between, under the bottom.`);
-    else if (s.kind === "filler") out.push(`Screw the ${what[0]} strip on from inside, in line with the door.`);
+    else if (s.kind === "filler" && what[1]) out.push(`Screw the ${what[1]} to the back of the ${what[0]}, level with it at the door. Slide them in against the post and screw through the post into the cleat.`);
+    else if (s.kind === "filler") out.push(`Screw the ${what[0]} on from inside, through the upright behind it.`);
     else out.push(`Hang the ${what[0]}.`);
   }
   // The first upright is screwed once the box can be turned over.

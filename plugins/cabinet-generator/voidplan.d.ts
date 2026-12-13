@@ -17,7 +17,7 @@ export function footOf(u: Upright, t: number): V2[];
 export function reach(o: Shape, depth: number): { left: number; right: number };
 export function mouth(o: Shape, y: number): { left: number; right: number };
 export function squareSides(o: Shape): { left: number | null; right: number | null };
-export function layout(o: Shape & { tongue: number; notch: number; front: number; clear: number; least: number; posts: { left: number; right: number; depth: number } }): { uprights: Upright[]; deck: V2[]; own: { left: boolean; right: boolean } };
+export function layout(o: Shape & { tongue: number; notch: number; front: number; ledge?: number; clear: number; least: number; posts: { left: number; right: number; depth: number } }): { uprights: Upright[]; deck: V2[]; own: { left: boolean; right: boolean } };
 export function seated(deck: V2[], u: Upright, deep: number): number;
 export function apart(p: V2[], q: V2[]): boolean;
 export function tidy(p: V2[]): V2[];

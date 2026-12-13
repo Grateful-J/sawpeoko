@@ -36,7 +36,7 @@ export const blind: Space = { outline: [[0, 0], [48, 0], [26, 22], [0, 22]], wal
 export const besideCorner: Record<string, Space> = { alcove, bay, "blind end": blind, "blind end, mirrored": mirror(blind), "bay, mirrored": mirror(bay) };
 
 /** One piece standing in the cabinet: its name, its faces in the cabinet's axes (inches), and its box. */
-export interface Piece { name: string; part: Part; faces: P3[][][]; lo: P3; hi: P3 }
+export interface Piece { name: string; part: Part; faces: P3[][][]; lo: P3; hi: P3; from?: Piece; by?: P3 }
 export function pieces(parts: Part[]): Piece[] {
   return parts.flatMap((part) => part.copies.map((c) => {
     const m = c.turn ?? [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
@@ -48,30 +48,41 @@ export function pieces(parts: Part[]): Piece[] {
   }));
 }
 
-/** A piece somewhere else (inches). */
+/** A piece somewhere else (inches): where it was, and how far it went. */
 export const moved = (p: Piece, by: P3): Piece => {
   const go = (x: P3) => x.map((v, k) => v + by[k]) as P3;
-  return { ...p, faces: p.faces.map((f) => f.map((l) => l.map(go))), lo: go(p.lo), hi: go(p.hi) };
+  return { ...p, from: p, by, lo: go(p.lo), hi: go(p.hi) };
 };
 
-/** Whether a point is in a piece: how many of its faces a slanted ray crosses. */
-export function holds(p: Piece, x: P3): boolean {
-  if (x.some((v, k) => v <= p.lo[k] || v >= p.hi[k])) return false;
-  const d: P3 = [0.5377, 0.3129, 0.7829];
+/** A piece's faces that are not upright: each as its corners seen from above, its box there, and its height at (x, y). Worked out once. */
+const lids = new WeakMap<Piece["faces"], { loops: P2[][]; lo: P2; hi: P2; z: (x: number, y: number) => number }[]>();
+function lidsOf(faces: Piece["faces"]) {
+  let out = lids.get(faces);
+  if (!out) {
+    out = [];
+    for (const loops of faces) {
+      const [a, b, c] = plane(loops[0]);
+      const n: P3 = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+      if (Math.abs(n[2]) < 1e-9 * Math.hypot(...n)) continue;
+      const flat = loops.map((l) => l.map((p): P2 => [p[0], p[1]]));
+      const [xs, ys] = [0, 1].map((k) => flat[0].map((p) => p[k]));
+      out.push({ loops: flat, lo: [Math.min(...xs), Math.min(...ys)], hi: [Math.max(...xs), Math.max(...ys)], z: (x, y) => a[2] - (n[0] * (x - a[0]) + n[1] * (y - a[1])) / n[2] });
+    }
+    lids.set(faces, out);
+  }
+  return out;
+}
+
+/** Whether a point is in a piece: how many of its faces a line straight up from it goes through. */
+export function holds(p: Piece, at: P3): boolean {
+  if (at.some((v, k) => v <= p.lo[k] || v >= p.hi[k])) return false;
+  if (p.from) return holds(p.from, at.map((v, k) => v - p.by![k]) as P3);
   let n = 0;
-  for (const loops of p.faces) {
-    const [a, b, c] = plane(loops[0]);
-    const nrm: P3 = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
-    const den = nrm[0] * d[0] + nrm[1] * d[1] + nrm[2] * d[2];
-    if (Math.abs(den) < 1e-12) continue;
-    const k = (nrm[0] * (a[0] - x[0]) + nrm[1] * (a[1] - x[1]) + nrm[2] * (a[2] - x[2])) / den;
-    if (k <= 0) continue;
-    const q: P3 = [x[0] + d[0] * k, x[1] + d[1] * k, x[2] + d[2] * k];
-    const drop = nrm.map(Math.abs).indexOf(Math.max(...nrm.map(Math.abs)));
-    const [u, v] = [0, 1, 2].filter((i) => i !== drop);
+  for (const f of lidsOf(p.faces)) {
+    if (at[0] < f.lo[0] || at[0] > f.hi[0] || at[1] < f.lo[1] || at[1] > f.hi[1] || f.z(at[0], at[1]) <= at[2]) continue;
     let odd = false;
-    for (const l of loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++)
-      if (l[i][v] > q[v] !== l[j][v] > q[v] && q[u] < ((l[j][u] - l[i][u]) * (q[v] - l[i][v])) / (l[j][v] - l[i][v]) + l[i][u]) odd = !odd;
+    for (const l of f.loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++)
+      if (l[i][1] > at[1] !== l[j][1] > at[1] && at[0] < ((l[j][0] - l[i][0]) * (at[1] - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) odd = !odd;
     if (odd) n++;
   }
   return n % 2 === 1;
@@ -111,4 +122,44 @@ export function clashes(list: Piece[], rnd: () => number, tries = 160): string[]
     }
   }
   return out;
+}
+
+/** How much of a piece bears on others (square inches): its faces with another piece within 0.08 in, or others' faces with it that near,
+ * whichever finds more (a thin edge on a wide face is found from the edge). */
+export const bearing = (q: Piece, others: Piece[], rnd: () => number) => Math.max(touching([q], others, rnd), touching(others, [q], rnd));
+
+/** How much of these pieces' faces has one of those within `off` of it, tried at points all over each face that comes near one. */
+function touching(these: Piece[], those: Piece[], rnd: () => number, off = 0.08, tries = 40): number {
+  let sum = 0;
+  for (const q of these) for (const loops of q.faces) {
+    const pts = loops[0];
+    const flo = [0, 1, 2].map((k) => Math.min(...pts.map((p) => p[k])) - off);
+    const fhi = [0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k])) + off);
+    const near = those.filter((x) => x !== q && x.lo.every((v, k) => v < fhi[k] && x.hi[k] > flo[k]));
+    if (!near.length) continue;
+    const [a, b, c] = plane(pts);
+    const n: P3 = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+    const l = Math.hypot(...n);
+    const u = n.map((v) => v / l) as P3;
+    const drop = u.map(Math.abs).indexOf(Math.max(...u.map(Math.abs)));
+    const [i, j] = [0, 1, 2].filter((k) => k !== drop);
+    const lo = [i, j].map((k) => Math.min(...pts.map((p) => p[k])));
+    const hi = [i, j].map((k) => Math.max(...pts.map((p) => p[k])));
+    const each = ((hi[0] - lo[0]) * (hi[1] - lo[1])) / Math.abs(u[drop]) / tries;
+    if (each * tries < 0.5) continue;
+    for (let t = 0; t < tries; t++) {
+      const [x, y] = [lo[0] + (hi[0] - lo[0]) * rnd(), lo[1] + (hi[1] - lo[1]) * rnd()];
+      let odd = false;
+      for (const r of loops) for (let k = 0, m = r.length - 1; k < r.length; m = k++)
+        if (r[k][j] > y !== r[m][j] > y && x < ((r[m][i] - r[k][i]) * (y - r[k][j])) / (r[m][j] - r[k][j]) + r[k][i]) odd = !odd;
+      if (!odd) continue;
+      const p = [0, 0, 0] as P3;
+      p[i] = x;
+      p[j] = y;
+      p[drop] = a[drop] - (u[i] * (x - a[i]) + u[j] * (y - a[j])) / u[drop];
+      // Either side: which way a face winds is the solid test's business.
+      if ([off, -off].some((k) => { const z = p.map((v, w) => v + u[w] * k) as P3; return !holds(q, z) && near.some((o) => holds(o, z)); })) sum += each;
+    }
+  }
+  return sum;
 }

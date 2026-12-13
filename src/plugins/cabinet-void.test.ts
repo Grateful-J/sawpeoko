@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { besideGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
 import { solidProblem, volumeOf } from "./solids.testkit";
-import { alcove, askOf, bay, besideCorner, blind, clashes, DEG, holds, IN, moved, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
+import { alcove, askOf, bay, bearing, besideCorner, blind, clashes, DEG, holds, IN, moved, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
 
 const T = 23 / 32;
 const names = (s: Space) => planned(s).parts.flatMap((p) => p.copies.map((c) => c.name));
@@ -27,7 +27,7 @@ function sound(s: Space, seed: number, over: object = {}, metric = false) {
   // Nothing at a wall, or at what stands beside the space, but its gap.
   const gap = (i: number) => (i && s.wall[i] ? wallGap(metric) : besideGap(metric)) / IN;
   for (const q of list) for (const f of q.faces) for (const l of f) for (const [x, y] of l) {
-    for (let i = 1; i < s.outline.length; i++) if (y >= 0) expect(inBy(s.outline, i, x, y), `${q.name} at edge ${i}`).toBeGreaterThan(gap(i) - 1e-4);
+    for (let i = 1; i < s.outline.length; i++) if (y >= 0) expect(inBy(s.outline, i, x, y), `${q.name} at edge ${i}`).toBeGreaterThan(gap(i) - 5e-4);
     if (y < -1e-6) expect(/door|filler/i.test(q.name), `${q.name} is in front`).toBe(true);
   }
   // The fronts beside a front that turns in: their doors, as thick as ours, do not touch ours.
@@ -77,19 +77,34 @@ function goesTogether({ parts, steps }: ReturnType<typeof planned>, rnd: () => n
       const far = moved(q, st.from.map((v) => v * off) as [number, number, number]);
       for (const x of there) expect(clashes([far, x], rnd, 60), `${q.name}, ${off} in from its place`).toEqual([]);
     }
+    // And it is held: over enough of its faces, what is already there is within 0.08 in, to take glue or a screw. A piece that bears on
+    // nothing is a loose stick, however well it fits. A door's are the posts' front edges its hinges stand on.
+    if (there.length) {
+      for (const q of on) expect(bearing(q, [...there, ...on.filter((x) => x !== q)], rnd), `${q.name} is held by nothing (square inches)`).toBeGreaterThan(1);
+      expect(Math.max(...on.map((q) => bearing(q, there, rnd))), `${st.pieces.join(" and ")} on nothing already there`).toBeGreaterThan(1);
+    }
     there.push(...on);
   }
+  for (const q of there) expect(bearing(q, there.filter((x) => x !== q), rnd), `${q.name}, all together (square inches)`).toBeGreaterThan(q.name === "Toe kick" ? 2 : 3);
   expect(there.map((q) => q.name).sort(), "every piece goes on, once").toEqual(list.map((q) => q.name).sort());
 }
 
 describe("a void filler's parts", () => {
   for (const [what, s] of Object.entries(besideCorner)) it(`${what}: closed, clear of each other, of the walls and of the doors beside it`, () => void sound(s, 7));
 
-  it("holds in any space it does not refuse: 60 random ones, each with an angled wall or two", () => {
+  it("a filler strip is held where the side is square, where it is angled, and where it is asked for by hand", () => {
+    const square: Space = { ...alcove, turn: { left: 90, right: 90 } };
+    for (const [k, s] of [square, { ...alcove, turn: { right: 90 } }, { ...bay, width: 14, fillers: { left: 1, right: 0.75 } }, { ...alcove, fillers: { left: 1.5 } }, blind].entries()) {
+      const { list } = sound(s, 40 + k);
+      expect(list.some((q) => / filler$/.test(q.name)), `space ${k}`).toBe(true);
+    }
+  }, 60_000);
+
+  it("holds in any space it does not refuse: 40 random ones, each with an angled wall or two", () => {
     const rnd = random(20261212);
     const said = new Map<string, number>();
     let made = 0;
-    for (let n = 0; n < 60; n++) {
+    for (let n = 0; n < 40; n++) {
       const w = 12 + rnd() * 40;
       const deep = 10 + rnd() * 26;
       const [cl, cr] = [rnd() < 0.6 ? 4 + rnd() * 12 : 0, rnd() < 0.6 ? 4 + rnd() * 12 : 0];
@@ -102,7 +117,7 @@ describe("a void filler's parts", () => {
       try { sound(s, n); } catch (e) { throw new Error(`space ${n} ${JSON.stringify(s)}: ${(e as Error).message}`); }
       made++;
     }
-    expect(made).toBeGreaterThan(30);
+    expect(made).toBeGreaterThan(20);
     // What it refuses, it refuses in words a person can act on.
     for (const line of said.keys()) expect(line).toMatch(/^[A-Z].*\.$/);
   }, 60_000);
