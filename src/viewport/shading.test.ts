@@ -1,5 +1,6 @@
-// The view's own drawing rules in plain numbers: where the ground grid fades.
+// The view's own drawing rules in plain numbers: where the ground grid fades, and how the corner shading samples.
 import { describe, expect, it } from "vitest";
+import { PASSES, shiftOf, softwareDrawn } from "./cornershade";
 import { FADE_PX, gridFade } from "./gridfade";
 
 describe("the ground grid far off", () => {
@@ -29,5 +30,23 @@ describe("the ground grid far off", () => {
 
   it("a front view, where the whole floor is one line, keeps it", () => {
     expect(gridFade(0.0254, [0, -5, 1], [0, 0, 0], 0.01, 0)).toBe(1);
+  });
+});
+
+describe("corner shading", () => {
+  it("each pass looks from its own place inside the pixel, and they balance", () => {
+    const all = Array.from({ length: PASSES }, (_, i) => shiftOf(i));
+    expect(new Set(all.map(String)).size).toBe(PASSES);
+    for (const v of all.flat()) expect(Math.abs(v)).toBeLessThanOrEqual(0.5);
+    for (const k of [0, 1]) expect(Math.abs(all.reduce((s, v) => s + v[k], 0) / PASSES)).toBeLessThan(0.08);
+  });
+
+  it("leaves a machine without a graphics chip alone", () => {
+    const gl = (name: string) => ({ RENDERER: 1, getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }), getParameter: (k: number) => (k === 2 ? name : "WebKit WebGL") }) as unknown as WebGL2RenderingContext;
+    expect(softwareDrawn(gl("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)"))).toBe(true);
+    expect(softwareDrawn(gl("Microsoft Basic Render Driver"))).toBe(true);
+    expect(softwareDrawn(gl("llvmpipe (LLVM 17.0.6, 256 bits)"))).toBe(true);
+    expect(softwareDrawn(gl("ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)"))).toBe(false);
+    expect(softwareDrawn(gl("ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)"))).toBe(false);
   });
 });

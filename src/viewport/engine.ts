@@ -24,6 +24,7 @@ import { clippedEdges, partClipPlanes, pickSection, sectionArrows, sectionCorner
 import { fullStyle, sunDirection, type FullStyle } from "../lib/looks";
 import { TextureCache, edgeInk, edgeSets, gridTones, endpointSegments, extendedSegments, faceMode, makeBackdrop, profileSegments, rgbCss, setBackdrop, toneWeights, type EdgeSets } from "./looks";
 import type { UnitSystem } from "../lib/units";
+import type { CornerShade } from "./cornershade";
 import { fadeFarGrid, type GridView } from "./gridfade";
 import { onlyProfiles } from "./softprofile";
 import { CameraController, type NavMode } from "./controls";
@@ -55,6 +56,9 @@ export const GRID_DEPTH_OFFSET = -5e-5;
  * edge this close (lane 21). */
 export const NAV_VERTEX_PX = 6;
 export const NAV_EDGE_PX = 4;
+
+/** The camera rests this long before the corner shading is worked out (cornershade.ts). */
+const CORNER_REST_MS = 140;
 
 /** A triangle's three corners share one normal, along an axis. */
 function squareFace(n: Float32Array, a: number, b: number, c: number): boolean {
@@ -303,6 +307,15 @@ export class ViewportEngine {
   private sectionPlanes: GraphSection[] = [];
   private sectionGroup = new THREE.Group();
   private gridView: GridView = { uGridEye: { value: new THREE.Vector3() }, uGridPx: { value: new THREE.Vector2(1, -1) } };
+  /** Corner shading (cornershade.ts): loaded the first time the camera rests; null where the
+   * machine cannot, or draws without a graphics chip. */
+  private corner: CornerShade | null | undefined = undefined;
+  private cornerOn = true;
+  private cornerForce = false;
+  private cornerKey = "";
+  private cornerTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Goes up when what is drawn changes shape: the shading is worked out again. */
+  private shapeSeq = 0;
   private sectionKey = "";
   // Lane 16b: highlight state on the GPU. The faces' shader tints a part by its byte in
   // `partState`; `ownerLines` draws the edges of solids whose byte in `ownerState` is set
@@ -730,6 +743,7 @@ export class ViewportEngine {
   /** (Re)build the faces, the textured overlays, the inner sides of open meshes and the
    * edges from the mesh, the materials and the style. */
   private buildFaces(): void {
+    this.shapeSeq++;
     disposeObject(this.faces);
     disposeObject(this.backs);
     disposeObject(this.edges);
@@ -747,10 +761,9 @@ export class ViewportEngine {
       if (mesh.uvs && mesh.uvs.length === (mesh.positions.length / 3) * 2) g.setAttribute("uv", new THREE.BufferAttribute(mesh.uvs.slice(), 2));
       // Lane 15: across smooth edges the kernel sends shared normals; otherwise flat.
       const smooth = !!mesh.normals && mesh.normals.length === mesh.positions.length && mesh.normals.length > 0;
-      if (lit) {
-        if (smooth) g.setAttribute("normal", new THREE.BufferAttribute(mesh.normals!.slice(), 3));
-        else g.computeVertexNormals();
-      }
+      // Unlit, only the corner shading reads them, and only where there are rounds.
+      if (smooth) g.setAttribute("normal", new THREE.BufferAttribute(mesh.normals!.slice(), 3));
+      else if (lit) g.computeVertexNormals();
       this.colourFaces(g);
       g.setAttribute("aPart", new THREE.BufferAttribute(partOfVertex(mesh, g.getAttribute("position").count), 1));
       g.computeBoundingSphere();
@@ -1290,6 +1303,7 @@ varying float vOwnerState;`,
   /** The planes (rectangles, the arrows at their corners and the reverse control at their
    * centre), and each active cut's fill and outline. */
   private rebuildSections(): void {
+    this.shapeSeq++;
     for (const c of [...this.sectionGroup.children]) disposeObject(c);
     const st = this.style;
     const h = this.highlight.sections;
@@ -1340,6 +1354,7 @@ varying float vOwnerState;`,
             new THREE.MeshBasicMaterial({ color: new THREE.Color(colour), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, transparent: mode.xray, opacity: mode.xray ? 0.5 : 1 }),
           );
           cap.renderOrder = 2.7;
+          cap.userData.cap = true;
           this.sectionGroup.add(cap);
         }
         if (cut.outline.length) {
@@ -1685,8 +1700,7 @@ varying float vOwnerState;`,
    * browser cannot write WebP), at most `max` pixels on its long side and at most `limit`
    * bytes, stepping the quality and then the size down until it fits; empty if it cannot. */
   async snapshotThumbnail(max = 512, limit = 100 * 1024): Promise<Uint8Array> {
-    this.beforeRender();
-    this.renderer.render(this.scene, this.camera);
+    this.drawFrame();
     const src = this.renderer.domElement;
     for (const side of [max, Math.round(max * 0.75), Math.round(max / 2), Math.round(max / 4)]) {
       const k = Math.min(1, side / Math.max(src.width, src.height));
@@ -1742,10 +1756,80 @@ varying float vOwnerState;`,
     requestAnimationFrame(() => {
       this.queued = false;
       if (this.disposed) return;
-      this.beforeRender();
-      this.renderer.render(this.scene, this.camera);
+      this.drawFrame();
       for (const cb of this.listeners) cb();
     });
+  }
+
+  /** One frame, with the corner shading over it while it is still of this view. */
+  private drawFrame(): void {
+    this.beforeRender();
+    this.renderer.render(this.scene, this.camera);
+    const key = this.cornerWanted() ? this.cornerKeyNow() : "";
+    if (key && key === this.cornerKey) this.corner?.draw();
+    if (key && (key !== this.cornerKey || (this.corner && !this.corner.finished))) this.shadeSoon();
+  }
+
+  /** Corner shading on or off (View > Corner shading). `force`: also without a graphics chip. */
+  setCornerShading(on: boolean, force = false): void {
+    if (force && this.corner === null) this.corner = undefined;
+    this.cornerForce = force;
+    this.cornerOn = on;
+    this.cornerKey = "";
+    this.requestRender();
+  }
+
+  /** What the corner shading has done: a test and capture hook. */
+  cornerShading(): { on: boolean; passes: number; finished: boolean } {
+    const now = !!this.corner && this.cornerWanted() && this.cornerKey === this.cornerKeyNow();
+    return { on: this.cornerWanted(), passes: now ? this.corner!.passes : 0, finished: now && this.corner!.finished };
+  }
+
+  /** Drawn solid, in tones: paper, see-through and wire views have no inside to shade. */
+  private cornerWanted(): boolean {
+    const mode = faceMode(this.style);
+    return this.cornerOn && this.corner !== null && !!this.faces && mode.faces && !mode.paper && !mode.xray;
+  }
+
+  private cornerKeyNow(): string {
+    const c = this.camera;
+    return `${this.shapeSeq}|${this.size.w}x${this.size.h}@${this.renderer.getPixelRatio()}|${c.matrixWorld.elements.join()}|${c.projectionMatrix.elements.join()}`;
+  }
+
+  /** Work the shading out once the camera has rested. */
+  private shadeSoon(): void {
+    if (this.cornerTimer !== null) clearTimeout(this.cornerTimer);
+    this.cornerTimer = setTimeout(() => {
+      this.cornerTimer = null;
+      void this.shadeCorners();
+    }, CORNER_REST_MS);
+  }
+
+  private async shadeCorners(): Promise<void> {
+    if (this.corner === undefined) {
+      const m = await import("./cornershade").catch(() => null);
+      if (this.disposed || this.corner !== undefined) return;
+      const r = this.renderer;
+      this.corner = m && m.CornerShade.able(r) && (this.cornerForce || !m.softwareDrawn(r.getContext())) ? new m.CornerShade(r) : null;
+    }
+    const shade = this.corner;
+    if (!shade || this.disposed || !this.cornerWanted() || !this.faces) return;
+    const key = this.cornerKeyNow();
+    if (key !== this.cornerKey) {
+      const caps = this.sectionGroup.children.filter((c): c is THREE.Mesh => !!c.userData.cap);
+      shade.start([this.faces, ...caps]);
+      this.cornerKey = key;
+    }
+    // A few passes a frame: a drag that starts meanwhile is not held up.
+    const step = () => {
+      if (this.disposed || this.cornerTimer !== null || !this.cornerWanted() || this.cornerKey !== this.cornerKeyNow() || shade.finished) return;
+      for (let i = 0; i < 4; i++) shade.pass(this.camera);
+      this.beforeRender();
+      this.renderer.render(this.scene, this.camera);
+      shade.draw();
+      requestAnimationFrame(step);
+    };
+    step();
   }
 
   /** Average milliseconds per frame over `n` full renders, turning the camera a little each
@@ -1996,6 +2080,8 @@ varying float vOwnerState;`,
 
   dispose(): void {
     this.disposed = true;
+    if (this.cornerTimer !== null) clearTimeout(this.cornerTimer);
+    this.corner?.dispose();
     this.setOverlay([]);
     this.setMesh(null);
     this.listeners.clear();

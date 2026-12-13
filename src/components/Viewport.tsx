@@ -58,6 +58,8 @@ export interface ViewportProps {
   projection: Projection;
   /** Bumped to request a zoom extents. */
   fitSeq: number;
+  /** Corner shading: insides drawn darker once the view is still (on when not given). */
+  corners?: boolean;
   /** HUD chips, top-left, as in the mock. */
   hud: { text: string; tone?: "ok" | "err" }[];
   kernel: KernelState;
@@ -90,6 +92,10 @@ export interface SawhorseHooks {
   partScreenCenter(part: number): [number, number] | null;
   worldToScreen(p: Vec3): [number, number];
   camera(): ReturnType<ViewportEngine["cameraSummary"]>;
+  /** Look from `eye` at `target` in perspective, Z up (metres): a close-up for a picture. */
+  aim(eye: Vec3, target: Vec3, fov?: number): void;
+  /** Corner shading: what it has done; given `on`, switched (a test runner's software drawing included). */
+  corners(on?: boolean): ReturnType<ViewportEngine["cornerShading"]>;
   grid(): ReturnType<ViewportEngine["gridState"]>;
   /** Coarse pick under canvas pixel (x, y): world point and part index (-1 = ground). */
   pick(x: number, y: number): { point: Vec3; part: number } | null;
@@ -113,7 +119,7 @@ export interface SawhorseHooks {
 }
 
 export function Viewport(props: ViewportProps) {
-  const { mesh, units, view, viewSeq, projection, fitSeq, hud, kernel, info, highlight, overlay, marker, labels, box, cursor, busy = false, selectionCount, hoverKind, onPointer, onCamera, onEngine } = props;
+  const { mesh, units, view, viewSeq, projection, fitSeq, corners = true, hud, kernel, info, highlight, overlay, marker, labels, box, cursor, busy = false, selectionCount, hoverKind, onPointer, onCamera, onEngine } = props;
   const hostRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<ViewportEngine | null>(null);
@@ -149,6 +155,11 @@ export function Viewport(props: ViewportProps) {
       partScreenCenter: (part) => engine.partScreenCenter(part),
       worldToScreen: (p) => engine.worldToScreen(p),
       camera: () => engine.cameraSummary(),
+      aim: (eye, target, fov) => engine.lookAt(eye, target, [0, 0, 1], "perspective", fov),
+      corners: (on) => {
+        if (on !== undefined) engine.setCornerShading(on, true);
+        return engine.cornerShading();
+      },
       grid: () => engine.gridState(),
       pick: (x, y) => engine.pick(x, y),
       pixel: (x, y) => engine.readPixel(x, y),
@@ -219,6 +230,10 @@ export function Viewport(props: ViewportProps) {
   useEffect(() => {
     if (fitSeq > 0) engineRef.current?.fit();
   }, [fitSeq]);
+
+  useEffect(() => {
+    engineRef.current?.setCornerShading(corners);
+  }, [corners]);
 
   useEffect(() => {
     engineRef.current?.setHighlight(highlight ?? NO_HIGHLIGHT);

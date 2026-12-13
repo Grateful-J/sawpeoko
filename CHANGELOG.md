@@ -9,6 +9,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Round handles, knobs and bowls cost nothing while you orbit: the graphics chip picks their outline. Sorting the model's lines after an edit is quicker.
 - Picking a round thing lights its real edges, not every facet.
 - The floor grid fades out far off instead of shimmering.
+- **Real depth.** When the view is still, the insides of sinks, cubbies and gaps go darker, so a bowl looks like a bowl. **View > Corner Shading** turns it off. Orbiting is as quick as it was.
 
 ### Added (Handles and pulls, 2026-12-13)
 
