@@ -7,7 +7,7 @@ const MM = 0.001;
 /** An open CLIP top 110 hinge stands 21.5 mm into the opening (Blum's CLIP top brochure p. 21); 1 mm more. */
 export const HINGE_IN = 22.5 * MM;
 /** A tray behind a door starts this far back: the hinge's cup stands 3.2 mm off the door, 6.4 with INSERTA (same page). */
-const BEHIND_DOOR = 7 * MM;
+export const BEHIND_DOOR = 7 * MM;
 
 /** @typedef {{ n: number, x: number, y: number, z: number, inside: number, opening: number, strip: number, runner: import("./cabinet.js").RunnerLength }} Tray */
 

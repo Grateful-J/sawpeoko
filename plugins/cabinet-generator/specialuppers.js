@@ -1,11 +1,12 @@
 // @ts-check
 // Variations of the wall cabinet. The carcass, divider, fronts and open shelves
 // go through the regular planner. Only the bought inserts are display parts.
+import { insertIssue, insertParts, onTracks } from "./spiceinserts.js";
 import { partMesh } from "./mesh.js";
 
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
-/** @typedef {"pullout" | "open" | "door"} Spice */
-/** @typedef {{ spice?: Spice, spiceLevels?: number, spiceDepth?: number }} SpiceSizes */
+/** @typedef {"pullout" | "open" | "door" | "angled" | "rail" | "twin"} Spice */
+/** @typedef {{ spice?: Spice, spiceLevels?: number, spiceDepth?: number, jarHeight?: number, jarWidth?: number, spiceAngle?: number, spiceShort?: boolean }} SpiceSizes */
 const IN = 0.0254;
 export const SPECIAL_UPPERS = [
   { id: "spice", label: "Spice rack · storage above" },
@@ -15,24 +16,31 @@ export const SPECIAL_UPPERS = [
 
 /** @param {Record<string, unknown>} v @returns {SpiceSizes} */
 export function readSpice(v) {
-  if (v.spice !== "pullout" && v.spice !== "door" && v.spice !== "open") return {};
   const num = (/** @type {unknown} */ n) => typeof n === "number" && Number.isFinite(n) ? n : 0;
+  if (v.spice === "rail" || v.spice === "twin")
+    return { spice:v.spice, spiceLevels:num(v.spiceLevels), spiceShort:v.spiceShort === true };
+  if (v.spice === "angled") return { spice:v.spice, spiceLevels:num(v.spiceLevels), spiceAngle:num(v.spiceAngle),
+    jarWidth:num(v.jarWidth), jarHeight:num(v.jarHeight) };
+  if (v.spice !== "pullout" && v.spice !== "door" && v.spice !== "open") return {};
   return { spice: v.spice, spiceLevels: num(v.spiceLevels), spiceDepth: num(v.spiceDepth) };
 }
 
 /** @param {Sizes} s @returns {Sizes} */
 export function plainUpper(s) {
   if (!s.spice) return s;
-  const { spice, spiceLevels, spiceDepth, ...rest } = s;
+  const { spice, spiceLevels, spiceDepth, jarHeight, jarWidth, spiceAngle, spiceShort, ...rest } = s;
   return rest;
 }
 
 /** Editable shop starting sizes, not a specific insert. @param {Sizes} s @param {Spice} style @param {boolean} metric @returns {Sizes} */
 export function spiceStyle(s, style, metric) {
-  const levels = s.spiceLevels ?? 3;
-  return { ...s, layout: "sections", sections: 2, stack: "one", doors: "one", front: "overlay",
-    spice: style, spiceLevels: levels, spiceDepth: style === "door" ? (metric ? 75 / 1000 : 3 * IN) : (metric ? 250 / 1000 : 10 * IN),
-    sec1In: "shelves", sec1Count: style === "open" ? levels - 1 : 0, sec1Front: style === "door" ? "door" : "open",
+  const levels = onTracks(style) ? 2 : s.spiceLevels ?? 3;
+  const opts = onTracks(style) ? { spiceShort:false } : style === "angled"
+    ? { jarWidth:2*IN, jarHeight:4*IN, spiceAngle:20 }
+    : { spiceDepth: style === "door" ? (metric ? 75 / 1000 : 3 * IN) : (metric ? 250 / 1000 : 10 * IN) };
+  return { ...plainUpper(s), layout: "sections", sections: 2, stack: "one", doors: "one", front: "overlay",
+    spice: style, spiceLevels: levels, ...opts,
+    sec1In: "shelves", sec1Count: style === "open" ? levels - 1 : 0, sec1Front: style === "door" || ((style === "angled" || onTracks(style)) && s.sec1Front === "door") ? "door" : "open",
     sec2In: "shelves", sec2Front: "door" };
 }
 
@@ -50,10 +58,12 @@ export function specialUpper(wall, id, metric) {
 export function spiceIssue(s, insideDepth) {
   if (!s.spice) return null;
   const levels = s.spiceLevels ?? 0;
+  const custom = s.spice === "angled" || onTracks(s.spice);
   if (s.layout !== "sections" || s.sections !== 2 || s.stack !== "one" || s.nailers !== "both" || s.base !== "none" || s.top !== "full" || s.doors !== "one"
-    || s.sec1In !== "shelves" || s.sec1Front !== (s.spice === "door" ? "door" : "open") || s.sec1Count !== (s.spice === "open" ? levels - 1 : 0)
+    || s.sec1In !== "shelves" || (custom ? s.sec1Front === "shared" : s.sec1Front !== (s.spice === "door" ? "door" : "open")) || s.sec1Count !== (s.spice === "open" ? levels - 1 : 0)
     || s.sec2In !== "shelves" || s.sec2Front !== "door") return "Choose Spice rack again to restore the upper and its storage door.";
   if (!Number.isInteger(levels) || levels < 1 || levels > 12) return "Choose 1 to 12 spice tiers.";
+  if (custom) return insertIssue(s, insideDepth);
   if (s.spice === "open") return null;
   const depth = s.spiceDepth ?? 0;
   if (!(depth > 0.012 && depth <= insideDepth)) return "Change the rack depth to fit inside the cabinet.";
@@ -75,6 +85,7 @@ export function spiceShown(s) {
   const depth = s.spiceDepth ?? 0;
   const left = s.endLeft === "laminate" ? s.endLaminate : 0;
   const right = s.endRight === "laminate" ? s.endLaminate : 0;
+  if (s.spice === "angled" || onTracks(s.spice)) return insertParts(s,left,right,RACK.name);
   const x = s.thickness + margin(s);
   const width = s.width - left - right - 2 * x;
   const pitch = s.sec1High / levels;

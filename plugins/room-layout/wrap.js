@@ -1,6 +1,7 @@
 // @ts-check
 // Display geometry only. Keep every insert inside the closed envelope. No
 // runner travel, hinge motion, shelf loading or drilling inferred from it.
+import { STEM, skin } from "./cornerstorage.js";
 import { prism } from "./room.js";
 import { rect } from "./solidplate.js";
 
@@ -16,7 +17,7 @@ export function wrapItems(c, b) {
   const { reach: r, depth: d, wrap: { reach: q, levels } } = c;
   const { point: p, z0, z1 } = b;
   // Illustrative skins scale down in a small space.
-  const t = Math.min(0.018, d / 8, (Math.min(r,q) - d) / 8, c.height / (8 * levels.length + 1));
+  const t = skin(c,c.wrap);
   const front = d - t;
   const pitch = (c.height - t) / levels.length;
   /** @param {string} name @param {V2[]} poly @param {number} lo @param {number} hi @param {Item["mat"]} [mat] */
@@ -52,16 +53,21 @@ export function wrapItems(c, b) {
         add("Tray lip", strip(a+t/2,end-t/2,front-1.5*t,front-t), lo+t/2, lo+1.5*t, "base");
       } else if (level === "glasses") {
         // Stemware lanes open toward each face, with a pair of L rails per lane.
-        const lanes = Math.max(1, Math.min(8, Math.floor((length-d)/0.1)));
-        const step = (length-d-t)/lanes;
+        const cfg = c.wrap.rails?.[i];
+        const group = cfg?.arms[arm];
+        const lanes = group?.rows ?? Math.max(1, Math.min(8, Math.floor((length-d)/0.1)));
+        if (!lanes) continue;
+        const step = cfg?.pitch ?? (length-d-t)/lanes;
+        const rear = cfg ? front-STEM.depth : 2*t;
+        const h = cfg ? STEM.height/1.25 : t;
         const lip = Math.min(t,step/5);
         for (let j = 0; j < lanes; j++) {
-          const x = d + step*(j+0.5);
+          const x = d + (group?.start ?? 0) + step*(j+0.5);
           for (const side of [-1,1]) {
             const edge = x + side*lip*1.5;
-            add("Glass rail", strip(edge-lip/5,edge+lip/5,2*t,front), hi-t, hi, "appliance_trim");
+            add("Glass rail", strip(edge-lip/5,edge+lip/5,rear,front), hi-h, hi, "appliance_trim");
             const centre = edge-side*lip/2;
-            add("Glass ledge", strip(centre-lip*0.7,centre+lip*0.7,2*t,front), hi-1.25*t, hi-t, "appliance_trim");
+            add("Glass ledge", strip(centre-lip*0.7,centre+lip*0.7,rear,front), hi-1.25*h, hi-h, "appliance_trim");
           }
         }
       }
@@ -71,7 +77,7 @@ export function wrapItems(c, b) {
     const z = z0 + i*pitch;
     if (i) add("Shelf", deck(t), z, z+t);
     if (level !== "susan") continue;
-    const radius = Math.min(front-2*t, r-front-2*t, q-front-2*t);
+    const radius = c.wrap.diameter ? c.wrap.diameter/2 : Math.min(front-2*t, r-front-2*t, q-front-2*t);
     /** @type {V2[]} */
     const tray = [[front,front]];
     for (let j = 0; j <= 36; j++) {

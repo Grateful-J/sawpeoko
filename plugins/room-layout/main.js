@@ -26,7 +26,8 @@ import { MOST, tips } from "./tips.js";
 import { deletedFromRun, REFIT_TITLE, refitLine } from "./refit.js";
 import { aimHeight, faceLines, wallUnderRay } from "./aim.js";
 import { LOW_TAG, lowItems, lowWall } from "./lowwall.js";
-import { cornerAt, cornerGaps, cornerIssue, cornerProblem, isLevel, LEVELS } from "./room.js";
+import { copyWrap, skin, sweep, setStorage, trimStorage } from "./cornerstorage.js";
+import { cornerAt, cornerGaps, cornerIssue, cornerProblem, hoodSwing, isLevel, LEVELS } from "./room.js";
 import { roomItems } from "./items.js";
 import { reserveTrim, returnGap } from "./spacing.js";
 import { barMeasure, sideDepth } from "./bar.js";
@@ -865,13 +866,50 @@ function diagonalFields(wall) {
     { type: "checkbox", id: "diagonalOpen", label: "Open front", value: c.open });
   if (c.wrap) {
     const options = Object.entries(LEVELS).map(([value, label]) => ({ value, label }));
-    c.wrap.levels.forEach((value, i) => fields.push({ type: "select", id: "diagonalLevel" + i, label: i ? `Level ${i+1}` : "Bottom level", value, options }));
-    fields.push(help("Open the front to see inside.", "Levels run from bottom to top. Trays and glass rails face out on both arms. The Lazy Susan shows a three-quarter tray at rest. Check its full sweep and opening against the maker’s template."));
+    const w = c.wrap, t = skin(c,w);
+    fields.push(length("diagonalStock", "Case and front stock", t),
+      help(w.stock === undefined ? "Scaled starting stock · enter measured thickness" : "Box depth " + fmtU(c.depth-t),
+        "For this preview the ends, shelves, backs and fronts use one thickness. Depth includes the closed doors."));
+    if (!c.open) {
+      const mm = Math.round(t*1e6)/1000;
+      const verdict = t < .015 || t > .023 ? "outside Blum 79T8500 range" :
+        t > .019 ? "confirm plate and gap with Blum above 19 mm" : "check plate, gap and load with Blum";
+      fields.push(help(`Bi-fold · ${mm} mm · ${verdict}`,
+        "A 155° or 170° hinge carries the first leaf on the cabinet. A 60° Blum 79T8500 joins the second leaf. Put both cups on the carrying leaf. The longer return may need separate doors and support. Check the folded pair against pulls, hood and trim. No hinge bores are generated."));
+    }
+    w.levels.forEach((value, i) => {
+      fields.push({ type: "select", id: "diagonalLevel" + i, label: i ? `Level ${i+1}` : "Bottom level", value, options });
+      if (value !== "glasses") return;
+      const r = w.rails?.[i];
+      fields.push({type:"checkbox", id:"diagonalRails"+i, label:"Set glass rows", value:!!r});
+      if (!r) return fields.push(help("Full width · illustrative rails", "Set glass rows to check a STEM1-R layout on either wall."));
+      r.arms.forEach((a,j) => {
+        const wall = wallName(j ? c.other : c.wall);
+        fields.push({ type:"number", unit:"count", min:0, max:32, id:`diagonalRows${i}_${j}`, label:`Wall ${wall} · rows`, value:a.rows });
+        if (a.rows) fields.push(length(`diagonalStart${i}_${j}`, "Start from elbow", a.start));
+      });
+      fields.push(length("diagonalPitch"+i, "Row spacing", r.pitch), length("diagonalDrop"+i, "Glass below rail", r.drop),
+        help("STEM1-R · check your glasses", "Start measures to the first row’s near edge along each face. Use zero rows to leave a wall free. Allow at least 4 1/16 in per row and room for the widest bowl or foot. Enter the hanging drop below the 1 in rail. Check slot, screws, load and door access."));
+    });
+    if (w.levels.includes("susan")) {
+      fields.push({type:"checkbox", id:"diagonalSizeTray", label:"Set Lazy Susan diameter", value:w.diameter !== undefined});
+      if (w.diameter !== undefined) {
+        fields.push(length("diagonalDiameter","Tray diameter",w.diameter));
+        const spare = sweep(c,w)-w.diameter/2;
+        if (spare > 0) fields.push(help("Radial room · " + fmtU(spare), "Nearest fixed end or back at the assumed pivot. The tray swings beyond the open face. Verify the real pivot, post height, door swing and shelf load with the template."));
+      }
+      fields.push(help(c.open ? "Independent tray · open front" : "Fold doors open, turn tray, park notch before closing",
+        "18 in starting option · Rev-A-Shelf 6471-18 with BM1-04-52 bottom mount. The doors hinge independently of the tray. Open front hides the doors for inspection. This is a parked view, with no travel or installation approval."));
+    }
   }
   if (problem) fields.push({ type: "note", id: "diagonalProblem", tone: "error", text: problem });
   else {
     const face = c.wrap ? `Fronts ${fmtU(c.reach-c.depth)} and ${fmtU(c.wrap.reach-c.depth)}` : `Diagonal face ${fmtU((c.reach-c.depth)*Math.SQRT2)}`;
     fields.push(help(face, "Overall face spans before door reveals and edge details."));
+    const swing = hoodSwing(room,c);
+    if (swing) fields.push({ type:"note", id:"cornerSwing", tone:"warning",
+      text:`Wall ${wallName(swing.wall)} hinge · possible hood contact near ${Math.round(swing.degrees)}°`,
+      more:"Test the carrier hinge on the other wall. This assumes a straight first leaf pivoting at the outside seam. Verify the actual hinge path, second leaf, handles, door support and hood shape before building." });
     const gaps = cornerGaps(room, c).map(g => `To ${g.name} · ${fmtU(g.gap)}`);
     if (gaps.length) fields.push(help(gaps.join(" · "), "Measured along each wall at cabinet height. Allow for trim and required clearances.", "cornerGaps"));
   }
@@ -1408,6 +1446,7 @@ panel = await ui.registerPanel({
       } else if (diagonal.wrap && id.startsWith("diagonalLevel") && isLevel(v)) {
         const i = Number(id.slice("diagonalLevel".length));
         if (Number.isInteger(i) && i >= 0 && i <= diagonal.shelves) diagonal.wrap.levels[i] = v;
+        trimStorage(diagonal.wrap);
       } else if (num != null) {
         if (id === "diagonalReturn" && diagonal.wrap) diagonal.wrap.reach = num;
         if (id === "diagonalReach") diagonal.reach = num;
@@ -1417,9 +1456,13 @@ panel = await ui.registerPanel({
         if (id === "diagonalShelves" && Number.isInteger(num) && num >= 0 && num <= 12) {
           diagonal.shelves = num;
           const w = diagonal.wrap;
-          if (w) w.levels = Array.from({ length: num+1 }, (_, i) => w.levels[i] ?? "shelf");
+          if (w) {
+            w.levels = Array.from({ length: num+1 }, (_, i) => w.levels[i] ?? "shelf");
+            trimStorage(w);
+          }
         }
       }
+      if (diagonal.wrap) setStorage(diagonal,diagonal.wrap,id,v);
       return panel?.setBody(body());
     }
     if (id === "windowWall" && windowDraft && typeof v === "string" && v !== "") {
@@ -1609,7 +1652,7 @@ panel = await ui.registerPanel({
       if (current?.wrap) {
         const swap = wall !== current.wall;
         diagonal.reach = swap ? current.wrap.reach : current.reach;
-        diagonal.wrap = { reach: swap ? current.reach : current.wrap.reach, levels: [...current.wrap.levels] };
+        diagonal.wrap = { ...copyWrap(current.wrap,swap), reach: swap ? current.reach : current.wrap.reach };
       }
       return panel?.setBody(body());
     }
