@@ -14,6 +14,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Build review)
 
+- Review site measurements and compare a replacement against a selected cabinet before applying it. See both moving edges and which neighbors follow. Sink-ready cabinets preview preset changes automatically.
 - Check gaps on occupied base runs and see distances to both sides of an unused corner, even after the runs shorten. Verify filler and countertop support on site.
 
 ### Added (Settings for every cabinet, 2026-12-13)

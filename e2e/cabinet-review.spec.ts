@@ -1,0 +1,52 @@
+import {test,expect} from "@playwright/test";
+import {start,pick,type,action,fld,note,generate,cutRows,topNames,graph,openSection,panel,selectCabinet} from "./kitchen";
+
+test("previewing a replacement keeps the sink and cancelling keeps its cuts",async({page})=>{
+  await start(page);
+  await pick(page,"preset","sink");
+  await type(page,"width","40");
+  await generate(page,"Sink base 1");
+  await expect(action(page,panel,"newCabinet")).toBeVisible();
+  const cuts=await cutRows(page);
+  await pick(page,"preset","base");
+  await expect(note(page,panel,"reviewName")).toContainText("plumbing");
+  await expect(page.locator('[data-table="newSize"]')).toContainText("40");
+  await expect(note(page,panel,"rowMotion")).toContainText("Left edge");
+  await action(page,panel,"discardPreview").click();
+  await expect(action(page,panel,"applyPreview")).toHaveCount(0);
+  expect(await topNames(page)).toEqual(["Sink base 1"]);
+  expect(await cutRows(page)).toEqual(cuts);
+  await openSection(page,"reviewOpen");
+  await fld(page,panel,"siteCheck0").click();
+  await expect(fld(page,panel,"siteCheck0")).toBeChecked();
+  await expect(fld(page,panel,"siteCheck4")).toBeVisible();
+  expect(await cutRows(page)).toEqual(cuts);
+  await type(page,"width","41");
+  await expect(fld(page,panel,"siteCheck0")).not.toBeChecked();
+});
+
+test("compare and apply a preset with a connected neighbor",async({page})=>{
+  await start(page);
+  await pick(page,"preset","base");
+  await type(page,"width","36");
+  await generate(page,"Base 1");
+  await action(page,panel,"newCabinet").click();
+  await expect(action(page,panel,"newCabinet")).toHaveCount(0);
+  await pick(page,"preset","sink");
+  await type(page,"name","Sink base 42");
+  await pick(page,"place","right");
+  await generate(page,"Sink base 42");
+  const sinkX=async()=>(await graph(page)).nodes.find(x=>x.name==="Sink base 42")!.xform.translation[0];
+  const startX=await sinkX();
+  await selectCabinet(page,"Base 1");
+  await openSection(page,"reviewOpen");
+  await pick(page,"preset","drawers");
+  await expect(note(page,panel,"rowMotion")).toContainText("Sink base");
+  await expect(note(page,panel,"rowMotion")).toContainText("18");
+  expect(await sinkX()).toBe(startX);
+  expect(await topNames(page)).toContain("Base 1");
+  await action(page,panel,"applyPreview").click();
+  await expect.poll(()=>topNames(page)).not.toContain("Base 1");
+  expect(await topNames(page)).toContain("Sink base 42");
+  expect(startX-await sinkX()).toBeCloseTo(.0254*18,8);
+});
