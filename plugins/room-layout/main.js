@@ -28,6 +28,7 @@ import { deletedFromRun, REFIT_TITLE, refitLine } from "./refit.js";
 import { aimHeight, faceLines, wallUnderRay } from "./aim.js";
 import { LOW_TAG, lowItems, lowWall } from "./lowwall.js";
 import { KIT, turnClearance } from "./turnbase.js";
+import { newReview, setReview, upperReview } from "./upperreview.js";
 import { copyWrap, skin, sweep, setStorage, trimStorage } from "./cornerstorage.js";
 import { cornerAt, cornerGaps, cornerIssue, cornerProblem, hoodSwing, isLevel, LEVELS } from "./room.js";
 import { roomItems } from "./items.js";
@@ -829,6 +830,20 @@ let editWall = "";
 /** @typedef {import("./room.js").Corner} Corner */
 /** @type {Corner | null} */
 let diagonal = null;
+let review = newReview();
+/** @type {import("sawhorse").Field[]} */
+let reviewed=[];
+let revision=0;
+async function reviewUpper() {
+  const key=++revision;
+  reviewed=[];
+  if (!review.active || !diagonal?.wrap || diagonal.turn) return;
+  const next=cornerRoom(diagonal,false);
+  if (cornerProblem(next,diagonal,lastCabs)) return;
+  const fields=await upperReview(next,diagonal,lastCabs,{...review},
+    n=>metric() ? Math.round(n*1e5)/100+" mm" : Math.round(n/IN*1000)/1000+" in");
+  if (key===revision) reviewed=fields;
+}
 /** @param {number} wall @param {number} other */
 function existingCorner(wall, other, base = false) {
   return room.corners?.find(c => !!c.turn === base && ((c.wall === wall && c.other === other) || (c.wall === other && c.other === wall)));
@@ -903,7 +918,12 @@ function diagonalFields(wall) {
     fields.push(length("diagonalStock", "Case and front stock", t),
       help(w.stock === undefined ? "Scaled starting stock · enter measured thickness" : "Box depth " + fmtU(c.depth-t),
         "For this preview the ends, shelves, backs and fronts use one thickness. Depth includes the closed doors."));
-    if (!c.open) {
+    if (w.divider || Math.abs(c.reach-w.reach)>4*t) {
+      fields.push({type:"checkbox",id:"diagonalDivider",label:"Hinge divider on long return",value:!!w.divider});
+      if (w.divider) fields.push(help("Divider ends "+fmtU(Math.min(c.reach,w.reach))+" from corner",
+        "The divider splits each shelf at the long return seam. Check mounting plate position, fastening and hinge clearance. This preview adds no cut parts."));
+    }
+    if (!c.open && !review.active) {
       const mm = Math.round(t*1e6)/1000;
       const verdict = t < .015 || t > .023 ? "outside Blum 79T8500 range" :
         t > .019 ? "confirm plate and gap with Blum above 19 mm" : "check plate, gap and load with Blum";
@@ -939,10 +959,11 @@ function diagonalFields(wall) {
   else {
     const face = c.wrap ? `Fronts ${fmtU(c.reach-c.depth)} and ${fmtU(c.wrap.reach-c.depth)}` : `Diagonal face ${fmtU((c.reach-c.depth)*Math.SQRT2)}`;
     fields.push(help(face, "Overall face spans before door reveals and edge details."));
-    const swing = hoodSwing(room,c);
+    if (c.wrap) fields.push({type:"checkbox",id:"diagonalReview",label:"Check swing and assembly",value:review.active},...reviewed);
+    const swing = review.active ? null : hoodSwing(room,c);
     if (swing) fields.push({ type:"note", id:"cornerSwing", tone:"warning",
-      text:`Wall ${wallName(swing.wall)} hinge · possible hood contact near ${Math.round(swing.degrees)}°`,
-      more:"Test the carrier hinge on the other wall. This assumes a straight first leaf pivoting at the outside seam. Verify the actual hinge path, second leaf, handles, door support and hood shape before building." });
+      text:`Wall ${wallName(swing.wall)} first leaf only · possible hood contact near ${Math.round(swing.degrees)}°`,
+      more:"Use Check swing and assembly for both leaves. This assumes a straight first leaf pivoting at the outside seam. Verify the actual hinge path, second leaf, handles, door support and hood shape before building." });
     const gaps = cornerGaps(room, c).map(g => `To ${g.name} · ${fmtU(g.gap)}`);
     if (gaps.length) fields.push(help(gaps.join(" · "), "Measured along each wall at cabinet height. Allow for trim and required clearances.", "cornerGaps"));
   }
@@ -1502,6 +1523,7 @@ function refresh() {
         if (index<0) followIssue=false;
       }
       planNow = await planSrc();
+      if (diagonal && review.active) await reviewUpper();
       await panel?.setBody(body());
     })
     .catch((e) => console.error("Room layout: the panel could not be redrawn:", e instanceof Error ? `${e.message}\n${e.stack}` : String(e)));
@@ -1608,6 +1630,8 @@ panel = await ui.registerPanel({
         }
       }
       if (diagonal.wrap) setStorage(diagonal,diagonal.wrap,id,v);
+      setReview(review,id,v);
+      await reviewUpper();
       return panel?.setBody(body());
     }
     if (id === "windowWall" && windowDraft && typeof v === "string" && v !== "") {
@@ -1808,6 +1832,9 @@ panel = await ui.registerPanel({
       const other = at.other;
       const base = id.startsWith("turn");
       const current = existingCorner(wall, other,base);
+      review=newReview();
+      reviewed=[];
+      revision++;
       diagonal = { reach: metric() ? 0.6 : 24 * IN, shelves: 2, open: false,
         ...settings.wall, ...current, wall, other, right };
       if (base && !current) {

@@ -2,7 +2,8 @@
 // Display geometry only. Keep every insert inside the closed envelope. No
 // runner travel, hinge motion, shelf loading or drilling inferred from it.
 import { turnItems } from "./turnbase.js";
-import { STEM, skin } from "./cornerstorage.js";
+import { upperParts } from "./upperparts.js";
+import { STEM } from "./cornerstorage.js";
 import { prism } from "./room.js";
 import { rect } from "./solidplate.js";
 
@@ -17,33 +18,22 @@ export function wrapItems(c, b) {
   if (!c.wrap) return out;
   const { reach: r, depth: d, wrap: { reach: q, levels } } = c;
   const { point: p, z0, z1 } = b;
-  // Illustrative skins scale down in a small space.
-  const t = skin(c,c.wrap);
-  const front = d - t;
-  const pitch = (c.height - t) / levels.length;
+  const {t,front,pitch,deck,backs,ends,arms,divider,shelves}=upperParts(c,c.wrap);
   /** @param {string} name @param {V2[]} poly @param {number} lo @param {number} hi @param {Item["mat"]} [mat] */
   function add(name, poly, lo, hi, mat = "wall_run") {
-    out.push({ name: (c.turn ? "Lazy Susan base · " : "L-shaped upper · ") + name, tag: "runs", mat, ...prism(poly.map(([u,v]) => p(u,v)), lo, hi) });
+    out.push({ name: (c.turn ? "Lazy Susan base · " : "L-shaped upper · ") + name, tag: "runs", mat, ...prism(poly.map(v => p(v[0],v[1])), lo, hi) });
   }
-  /** @param {number} inset @returns {V2[]} */
-  const deck = inset => [[inset,inset], [r-inset,inset], [r-inset,front], [front,front], [front,q-inset], [inset,q-inset]];
   add("Bottom", deck(0), z0, z0+t);
   add("Top", deck(0), z1-t, z1);
-  add("Back", rect(0,r,0,t), z0+t, z1-t);
-  add("Back", rect(0,t,t,q), z0+t, z1-t);
-  add("End", rect(r-t,r,t,front), z0+t, z1-t);
-  add("End", rect(t,front,q-t,q), z0+t, z1-t);
+  for (const poly of backs) add("Back",poly,z0+t,z1-t);
+  for (const poly of ends) add("End",poly,z0+t,z1-t);
 
+  if (divider) add("Hinge divider",divider,z0+t,z1-t);
+  const faces=c.open ? null : arms();
   for (const [arm, length] of [r, q].entries()) {
     /** @param {number} a @param {number} b @param {number} near @param {number} far */
     const strip = (a, b, near, far) => arm ? rect(near, far, a, b) : rect(a, b, near, far);
-    if (!c.open) {
-      // Matching corner leaves and a pair on a long return. Seams are for display.
-      const joint = Math.min(r,q);
-      const stops = length - joint > 4*t ? [d, joint, (joint+length)/2, length] : [d, length];
-      for (let i = 1; i < stops.length; i++)
-        add("Door", strip(stops[i-1]+t/12, stops[i]-t/12, front, d), z0, z1, "base");
-    }
+    if (faces) for (const door of faces[arm].doors) add("Door",door.poly,z0,z1,"base");
     for (const [i, level] of levels.entries()) {
       const lo = z0 + i*pitch + t, hi = lo + pitch - t;
       if (level === "tray") {
@@ -78,9 +68,10 @@ export function wrapItems(c, b) {
     turnItems(c,c.turn,t,add);
     return out;
   }
+  const shelfPanels=c.shelves ? shelves() : [];
   for (const [i, level] of levels.entries()) {
     const z = z0 + i*pitch;
-    if (i) add("Shelf", deck(t), z, z+t);
+    if (i) for (const panel of shelfPanels) add("Shelf",panel,z,z+t);
     if (level !== "susan") continue;
     const radius = c.wrap.diameter ? c.wrap.diameter/2 : Math.min(front-2*t, r-front-2*t, q-front-2*t);
     /** @type {V2[]} */
