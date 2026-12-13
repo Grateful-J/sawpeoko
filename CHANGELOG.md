@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Corner uppers, 2026-12-13)
 
+- Check for a hood in the path of the first bi-fold door and see which wall to reconsider.
 - Preview angled jars or one or two upright spice pull-outs. Choose a lower door independently, check the clear opening and keep storage above.
 - Set glass rows and start positions per wall and level. Check an independent Lazy Susan against the case and see how its folding doors work.
 - Choose **Spice rack above** for a selected base cabinet to match its width and position, with a pull-out and closed storage above.

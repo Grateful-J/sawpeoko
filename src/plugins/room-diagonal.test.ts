@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { roomItems } from "../../plugins/room-layout/items.js";
 import { addAppliance, changeAppliance } from "../../plugins/room-layout/appliances.js";
-import { cornerAt, cornerBox, cornerGaps, hitsCorner, cornerProblem, defaults, emptyRoom, IDENTITY, readRoom, upperSpans, uppersOver, type Corner, type V2 } from "../../plugins/room-layout/room.js";
+import { cornerAt, cornerBox, cornerGaps, hoodSwing, hitsCorner, cornerProblem, defaults, emptyRoom, IDENTITY, readRoom, upperSpans, uppersOver, type Corner, type V2 } from "../../plugins/room-layout/room.js";
 import { windowOnWall } from "../../plugins/room-layout/window.js";
 import { removeWall, goesLine } from "../../plugins/room-layout/walledit.js";
 
@@ -120,6 +120,19 @@ it("reports gaps from the end of the hood wall and start of the window wall", ()
   const gaps = cornerGaps(hood.room,l);
   expect(gaps.map(g => g.name)).toEqual(["hood","window"]);
   for (const g of gaps) expect(g.gap/inch).toBeCloseTo(2.25,9);
+  const v = {...l, reach:22*inch, depth:12.752*inch};
+  const contact = hoodSwing(hood.room,v)!;
+  expect(contact.wall).toBe(0);
+  // At 109° the first leaf grazes the front corner. A point 2.5 in past the hinge
+  // lies just outside the hood at 108° and inside at 110°.
+  expect(12.752+2.5/Math.tan(18*Math.PI/180)).toBeGreaterThan(20);
+  expect(12.752+2.5/Math.tan(20*Math.PI/180)).toBeLessThan(20);
+  expect(Math.round(contact.degrees)).toBe(109);
+  expect(hoodSwing(hood.room,{...v,wall:1,other:0,right:true,reach:v.wrap!.reach,wrap:{...v.wrap!,reach:v.reach}})).toEqual(contact);
+  expect(hoodSwing(hood.room,{...v,open:true})).toBeNull();
+  expect(hoodSwing(hood.room,{...v,reach:17*inch})).toBeNull();
+  expect(hoodSwing(hood.room,{...v,height:8*inch})).toBeNull();
+  expect(hoodSwing(hood.room,{...v,depth:20*inch})).toBeNull();
   delete hood.room.corners;
   expect(cornerProblem(hood.room,{...l, reach: 25*inch},[])).toMatch(/hood/);
   expect(cornerProblem(hood.room,{...l, wrap: {...l.wrap!, reach: 50*inch}},[])).toMatch(/window/);

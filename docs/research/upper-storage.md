@@ -42,3 +42,9 @@ The 13 3/4 in V12 upper has 12.246 in between its 0.752 in sides. On the twin in
 This is a custom stationary insert. A [YouCopia SpiceStack](https://youcopia.com/collections/all-products/products/spicestack-adjustable-spice-rack-organizer) uses pull-down drawers, so its dimensions do not describe these tilted shelves. Measure the capped jars. Starting values are 2 × 4 in jars at 20° above horizontal, a 4 mm stop and deck, and a 6 mm allowance per tier and bottle. The editor offers 5° to 60° for preview. For a rectangle of length L (jar height plus stop) and thickness T (jar width plus deck), projected depth is L cos θ + T sin θ and rise is L sin θ + T cos θ. The rack needs space to lift bottles past the stop. Test grip room by hand.
 
 The lower front can stay exposed or take its own hinged door. The normal generator sizes and drills cabinet doors according to its hardware settings. The insert, rails, stops and bottles never enter a cut list.
+
+## Wide-angle hinge beside the hood
+
+A screening calculation, independent of the tray. The first leaf turns about the outside seam at the finished front. At angle β past square it reaches the hood side if leaf length × sin β ≥ side gap. There it projects side gap / tan β beyond the front, which must be within the hood depth for contact. Check both limits and report the later angle within the 170° wide-angle range on Blum p. 116. The modeled hood is a rectangular envelope.
+
+In V12, the 9.248 in nominal leaf can reach the nearest hood corner, 2.5 in to the side and 7.248 in forward. At 108° open the side crossing is about 20.45 in from the wall. At 110° it is about 19.62 in, inside the 20 in hood. Expect a conflict near 109° on that side. Mock up the carrier on the window return with a suitable support before committing. A real concealed hinge translates its pivot, and handles and the second leaf may interfere earlier.

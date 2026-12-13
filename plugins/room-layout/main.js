@@ -27,7 +27,7 @@ import { deletedFromRun, REFIT_TITLE, refitLine } from "./refit.js";
 import { aimHeight, faceLines, wallUnderRay } from "./aim.js";
 import { LOW_TAG, lowItems, lowWall } from "./lowwall.js";
 import { copyWrap, skin, sweep, setStorage, trimStorage } from "./cornerstorage.js";
-import { cornerAt, cornerGaps, cornerIssue, cornerProblem, isLevel, LEVELS } from "./room.js";
+import { cornerAt, cornerGaps, cornerIssue, cornerProblem, hoodSwing, isLevel, LEVELS } from "./room.js";
 import { roomItems } from "./items.js";
 import { reserveTrim, returnGap } from "./spacing.js";
 import { barMeasure, sideDepth } from "./bar.js";
@@ -906,6 +906,10 @@ function diagonalFields(wall) {
   else {
     const face = c.wrap ? `Fronts ${fmtU(c.reach-c.depth)} and ${fmtU(c.wrap.reach-c.depth)}` : `Diagonal face ${fmtU((c.reach-c.depth)*Math.SQRT2)}`;
     fields.push(help(face, "Overall face spans before door reveals and edge details."));
+    const swing = hoodSwing(room,c);
+    if (swing) fields.push({ type:"note", id:"cornerSwing", tone:"warning",
+      text:`Wall ${wallName(swing.wall)} hinge · possible hood contact near ${Math.round(swing.degrees)}°`,
+      more:"Test the carrier hinge on the other wall. This assumes a straight first leaf pivoting at the outside seam. Verify the actual hinge path, second leaf, handles, door support and hood shape before building." });
     const gaps = cornerGaps(room, c).map(g => `To ${g.name} · ${fmtU(g.gap)}`);
     if (gaps.length) fields.push(help(gaps.join(" · "), "Measured along each wall at cabinet height. Allow for trim and required clearances.", "cornerGaps"));
   }

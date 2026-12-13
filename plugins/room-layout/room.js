@@ -1,5 +1,5 @@
 // @ts-check
-import { copyWrap, storageIssue } from "./cornerstorage.js";
+import { copyWrap, skin, storageIssue } from "./cornerstorage.js";
 // Room layout: the pure part (no app calls), so it can be tested on its own.
 //
 // A room is drawn on the floor (world XY, z up, metres). Its walls are a chain of points on
@@ -583,6 +583,34 @@ export function cornerGaps(room, c) {
       .map(o => ({ wall: s.wall, name: o.name, gap: s.from === 0 ? o.from - s.to : s.from - o.to }));
     return gaps.sort((a, b) => a.gap - b.gap).slice(0, 1);
   });
+}
+
+/** Could the first leaf of a bi-fold pair swing into a hood on its own wall?
+ * A straight leaf pivoting at the outside seam, before hinge offsets and reveals.
+ * @param {Room} room @param {Corner} c */
+export function hoodSwing(room,c) {
+  if (!c.wrap || c.open) return null;
+  const b = cornerBox(room.walls,c);
+  if (!b) return null;
+  const joint = Math.min(c.reach,c.wrap.reach);
+  const t = skin(c,c.wrap);
+  for (const a of room.appliances ?? []) {
+    if (!a.hood || a.hood.depth <= c.depth) continue;
+    const h = hoodBox(room,a);
+    if (!h || h.z1 <= b.z0 || h.z0 >= b.z1) continue;
+    const span = b.spans.find(s => s.wall === h.wall);
+    if (!span) continue;
+    const length = span.to-span.from;
+    // A long return has two additional doors beyond the corner pair.
+    const pivot = length-joint > 4*t ? joint : length;
+    const gap = (span.from === 0 ? h.from-span.to : span.from-h.to) + (length-pivot);
+    const leaf = pivot-c.depth;
+    if (gap < -1e-9 || gap >= leaf) continue;
+    // Past square, the leaf must reach the side and pass inside the hood's front corner.
+    const degrees = 90 + Math.max(Math.asin(Math.max(0,gap)/leaf),Math.atan2(gap,a.hood.depth-c.depth))*180/Math.PI;
+    if (degrees <= 170) return {wall:span.wall,degrees};
+  }
+  return null;
 }
 
 /** @param {Walls} walls @param {Corner} c */
