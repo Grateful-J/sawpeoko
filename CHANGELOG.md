@@ -20,6 +20,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Try a two-tier Lazy Susan below an independent corner upper. Check both wall lengths, the post height and the turning circle before committing any floor space. The preview stays out of the cut list.
 
+### Added (Corner upper)
+
+- Compare both bi-fold hinge positions against nearby cabinets and the hood. Try opening stops and pull sizes, add a return divider and review the split shelves and assembly dimensions.
+
 ### Added (Hood storage)
 
 - Check an item above the range, see how high you’ll need to reach and try a shelf count that leaves more room.

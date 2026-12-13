@@ -19,7 +19,7 @@ export function sweep(c, w) {
 
 /** @param {Corner} c @param {Wrap} w */
 export function storageIssue(c, w) {
-  if (w.stock === undefined && w.diameter === undefined && w.rails === undefined) return "";
+  if (w.divider === undefined && w.stock === undefined && w.diameter === undefined && w.rails === undefined) return "";
   const t = skin(c,w);
   if (!Number.isFinite(t) || t <= 0 || t*8 > Math.min(c.depth, Math.min(c.reach,w.reach)-c.depth)+1e-9 ||
       t*(8*w.levels.length+1) > c.height + 1e-9) return "Reduce the stock thickness or enlarge the preview.";
@@ -27,6 +27,13 @@ export function storageIssue(c, w) {
       w.diameter <= 0 || w.diameter/2 >= sweep(c,w))) return "Use a smaller Lazy Susan to clear the ends and backs.";
   if (w.diameter !== undefined && Math.abs(w.diameter-18*IN) < 1e-9 && (c.height-t)/w.levels.length-t <= 4.6875*IN)
     return "Remove a shelf to clear the bottom mount post.";
+  if (w.divider !== undefined) {
+    if (w.divider!==true || c.turn || Math.abs(c.reach-w.reach)<=4*t)
+      return "Remove the divider or extend the upper return to make a separate door pair.";
+    if (w.levels.includes("tray")) return "The full-width tray crosses the divider. Choose shelves or remove the divider.";
+    if (w.levels.some((level,i)=>level==="glasses" && !w.rails?.[i]))
+      return "Set glass rows on each glass level to check the divider.";
+  }
   if (w.rails === undefined) return "";
   if (!Array.isArray(w.rails) || w.rails.length > w.levels.length) return "Choose rails for a glass level.";
   for (const [i,r] of w.rails.entries()) {
@@ -40,6 +47,11 @@ export function storageIssue(c, w) {
     for (const [j,a] of r.arms.entries()) {
       if (!a || !Number.isInteger(a.rows) || a.rows < 0 || a.rows > 32 || !Number.isFinite(a.start) || a.start < 0)
         return "Use 0 to 32 rows per wall and a nonnegative start.";
+      if (w.divider && a.rows && j===Number(w.reach>c.reach)) {
+        const seam=Math.min(c.reach,w.reach)-c.depth;
+        if (a.start<seam-1e-9 && a.start+a.rows*r.pitch>seam-t+1e-9)
+          return "Move glass rows clear of the divider or remove it.";
+      }
       if (a.rows && a.start + a.rows*r.pitch > (j ? w.reach : c.reach)-c.depth-t+1e-9)
         return "Move the glass rows closer to the elbow or use fewer rows.";
     }
@@ -52,6 +64,7 @@ export function storageIssue(c, w) {
 export function copyWrap(w, swap = false) {
   return { reach: w.reach, levels: [...w.levels],
     ...(w.stock !== undefined ? { stock: w.stock } : {}),
+    ...(w.divider ? {divider:w.divider} : {}),
     ...(w.diameter !== undefined ? { diameter: w.diameter } : {}),
     ...(w.rails ? { rails: w.rails.map(r => {
       if (!r) return null;
@@ -71,6 +84,10 @@ export function trimStorage(w) {
 /** @param {Corner} c @param {Wrap} w @param {string} id @param {unknown} value */
 export function setStorage(c,w,id,value) {
   const n = typeof value === "number" && Number.isFinite(value) ? value : null;
+  if (id === "diagonalDivider") {
+    if (value===true) w.divider=true;
+    else delete w.divider;
+  }
   if (id === "diagonalStock" && n !== null) w.stock = n;
   if (id === "diagonalDiameter" && n !== null) w.diameter = n;
   if (id === "diagonalSizeTray") {

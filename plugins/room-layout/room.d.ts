@@ -59,7 +59,7 @@ export interface Opening {
 export type CornerLevel = "shelf" | "susan" | "tray" | "glasses";
 export function hoodSwing(room: Room, c: Corner): {wall:number, degrees:number} | null;
 export function cornerGaps(room: Room, c: Corner): {wall: number, name: string, gap: number}[];
-export type Corner = { wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean };
+export type Corner = { wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, divider?: true, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean };
 export function cornerAt(walls: Walls, wall: number, right: boolean): { other: number, limit: number, point: (u:number, v:number) => V2 } | null;
 export function cornerBox(walls: Walls, c: Corner): { spans: {wall: number, from: number, to: number}[], poly: V2[], zones: V2[][], point: (u:number,v:number)=>V2, z0: number, z1: number, limit: number } | null;
 export function cornerIssue(walls: Walls, c: Corner): string;

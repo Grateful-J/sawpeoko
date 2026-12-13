@@ -36,7 +36,7 @@ import { rounded } from "./drawn.js";
 export const LEVELS = { shelf: "Shelf", susan: "Lazy Susan", tray: "Pull-out trays", glasses: "Hanging glasses" };
 /** @param {unknown} v @returns {v is CornerLevel} */
 export const isLevel = (v) => typeof v === "string" && Object.hasOwn(LEVELS, v);
-/** @typedef {{ wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
+/** @typedef {{ wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, divider?: true, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
 /** `sketch: true` while the walls are not raised: only flat marks on the floor (sketch.js). Absent in a room saved before
  * the sketch existed, and in a raised room: those build solid walls. `appliances`: absent in a room saved before they existed (none).
  * @typedef {{ v: 1, sketch?: true, walls: Walls, halves: Half[], top: Top, runs: Run[], openings: Opening[], appliances?: Appliance[], corners?: Corner[] }} Room */
@@ -201,7 +201,7 @@ export function readRoom(raw) {
     const { wall, other, right, reach, depth, bottom, height, shelves, open } = x;
     const c = { wall, other, right, reach, depth, bottom, height, shelves, open,
       ...(x.turn !== undefined ? {turn:{model:x.turn?.model, pivot:x.turn?.pivot, diameter:x.turn?.diameter, rise:x.turn?.rise}} : {}),
-      ...(x.wrap !== undefined ? { wrap: { reach: x.wrap?.reach, levels: x.wrap?.levels, stock: x.wrap?.stock, diameter: x.wrap?.diameter, rails: x.wrap?.rails } } : {}) };
+      ...(x.wrap !== undefined ? { wrap: { reach: x.wrap?.reach, levels: x.wrap?.levels, stock: x.wrap?.stock, diameter: x.wrap?.diameter, divider: x.wrap?.divider, rails: x.wrap?.rails } } : {}) };
     if (cornerIssue(walls,c)) continue;
     if (corners.some(y => ((y.wall === wall && y.other === other) || (y.wall === other && y.other === wall)) &&
         (!!y.turn === !!c.turn || (bottom < y.bottom+y.height && bottom+height > y.bottom)))) continue;
@@ -553,8 +553,10 @@ export function cornerAt(walls, wall, right) {
     if (typeof h.i !== "number" || h.i === wall || dot(h.n, x) < 1 - 1e-9) continue;
     const far = len2(sub(p, h.a)) <= TOL ? h.b : len2(sub(p, h.b)) <= TOL ? h.a : null;
     if (!far || dot(sub(far, p), g.n) <= TOL) continue;
-    /** @param {number} u @param {number} v */
-    const point = (u, v) => add(p, add(mul(x, u), mul(g.n, v)));
+    // One output per vertex. Keep the original sum order without allocating
+    // intermediate vectors for each shelf, rail and front.
+    /** @param {number} u @param {number} v @returns {V2} */
+    const point = (u,v) => [p[0]+(x[0]*u+g.n[0]*v),p[1]+(x[1]*u+g.n[1]*v)];
     return { other: h.i, point, limit: Math.min(g.len, h.len) };
   }
   return null;
