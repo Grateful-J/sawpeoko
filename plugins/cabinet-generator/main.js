@@ -22,11 +22,12 @@ import { MICRO_FINISHES, MICRO_KINDS, MICROS, microFinishes, microFitted, microF
 import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
-import { applyPreset, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
-import { APPLIANCES, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
+import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
+import { insert, JARS, onTracks } from "./spiceinserts.js";
 import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./specialuppers.js";
 import { blindOn } from "./blind.js";
 import { fillerStart } from "./trimsizes.js";
@@ -1169,10 +1170,23 @@ function body() {
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
   );
   if (sizes.spice) {
-    out.push(pick("spice", "Spice rack", sizes.spice, [["pullout", "Narrow pull-out"], ["open", "Open rack"], ["door", "Door-mounted"]]),
-      len("sec1High", "Rack opening height", sizes.sec1High),
-      { type: "number", id: "spiceLevels", label: "Spice tiers", unit: "count", value: sizes.spiceLevels, min: 1, max: 12 });
-    if (sizes.spice !== "open") out.push(len("spiceDepth", "Rack depth", sizes.spiceDepth ?? 0),
+    const tracked = onTracks(sizes.spice);
+    out.push(pick("spice", "Spice rack", sizes.spice, [["pullout", "Narrow pull-out"], ["open", "Open rack"], ["door", "Door-mounted"],
+      ["angled","Angled jars"], ["rail","Upright · one pull-out"], ["twin","Upright · two pull-outs"]]),
+      len("sec1High", "Rack opening height", sizes.sec1High));
+    if (!tracked) out.push({ type: "number", id: "spiceLevels", label: "Spice tiers", unit: "count", value: sizes.spiceLevels, min: 1, max: 12 });
+    if (tracked || sizes.spice === "angled") {
+      out.push(pick("sec1Front", "Lower front", sizes.sec1Front, [["open","Exposed"],["door","Behind a door"]]));
+      if (tracked) out.push({type:"checkbox",id:"spiceShort",label:"Half-height bottles",value:!!sizes.spiceShort});
+      else out.push(len("jarWidth","Jar width",sizes.jarWidth ?? 0),len("jarHeight","Jar height",sizes.jarHeight ?? 0),
+        {type:"number",id:"spiceAngle",label:"Tilt above level (°)",unit:"none",value:sizes.spiceAngle,min:5,max:60});
+      const {code,text,fit} = spiceRoom(sizes);
+      out.push(help(code ? `Rev-A-Shelf ${code} · two tiers` : "Angled insert · starting sizes",
+        code ? "Floor mounted, 7/8 extension. Allow 14 in above the floor for 5 in bottles, 12 in for half-height. Check slide travel, hinge clearance and fasteners against the actual unit. No insert drilling."
+          : "Measure jars including caps. The tilted trays and jars are for planning. Check grip room, stops and access with your insert. Only the cabinet, doors and upper storage enter the cut list."),
+        {type:"note", id:"spiceClear", tone:"info", text});
+      if (fit) out.push({type:"button",id:"spiceFit",label:"Enlarge for rack · " + fit.label});
+    } else if (sizes.spice !== "open") out.push(len("spiceDepth", "Rack depth", sizes.spiceDepth ?? 0),
       help("Starting sizes. Check your insert before cutting.", "The organizer is shown for planning. Confirm fit, movement, door loading and drilling with its maker. Only the cabinet and storage above are cut."));
     out.push({ type: "number", id: "sec2Count", label: "Shelves above", unit: "count", value: sizes.sec2Count, min: 0, max: 12 });
   }
@@ -1206,6 +1220,21 @@ function body() {
   return out;
 }
 
+/** @param {Sizes} s */
+function spiceRoom(s) {
+  const spec = insert(s);
+  const ends = laminateOf(s);
+  const back = !s.back ? s.thickness : s.backThickness + (s.backMount === "groove" ? backInsetOf(s) : 0);
+  const width = Math.max(s.width, spec.minW + 2*s.thickness + ends.left + ends.right);
+  const depth = Math.max(s.depth, spec.minD + back);
+  const sec1High = Math.max(s.sec1High, spec.minH);
+  const label = [width-s.width > 1e-9 ? "width " + exactSaid(width) : "",
+    depth-s.depth > 1e-9 ? "depth " + exactSaid(depth) : "",
+    sec1High-s.sec1High > 1e-9 ? "opening " + exactSaid(sec1High) : ""].filter(Boolean).join(", ");
+  return { code: spec.code, text:"Clear W × D × H needed · " + [spec.minW,spec.minD,spec.minH].map(n=>exactSaid(n)).join(" × "),
+    fit: label ? { label, sizes:{ ...s,width,depth,sec1High } } : null };
+}
+
 /** The ids the panel shows now, to rebuild it only when they change. */
 let shown = "";
 // A select's options by value and label: a label that changes (a ladder's dado, its clearance now) is redrawn.
@@ -1214,7 +1243,8 @@ const idsOf = (/** @type {Field[]} */ fields) => fields.map((x) => ("id" in x &&
 /** Rebuild the panel when what it shows changes, then say what Generate will do. */
 async function refresh() {
   const b = body();
-  const ids = idsOf(b) + edgeCount;
+  const fit = b.find(f=>f.type==="button" && f.id==="spiceFit");
+  const ids = idsOf(b) + edgeCount + (fit?.type === "button" ? fit.label : "");
   if (ids !== shown) {
     shown = ids;
     lastSent.delete("cabinet");
@@ -1387,9 +1417,9 @@ const panel = await ui.registerPanel({
         } else if (!why) liveUpdate();
         return refresh();
       }
-      if (id === "microFit") {
+      if (id === "microFit" || id === "spiceFit") {
         sizes = read(values);
-        sizes = microFit(sizes) ?? sizes;
+        sizes = (id === "spiceFit" ? spiceRoom(sizes).fit?.sizes : microFit(sizes)) ?? sizes;
         shown = "";
         if (editing === null) {
           draft = sizes;
@@ -1467,6 +1497,7 @@ async function explain() {
   const planned = wrong ? null : all;
   /** @type {Record<string, Record<string, unknown>>} */
   const fields = {
+    ...(onTracks(sizes.spice) || sizes.spice === "angled" ? {spiceClear:{text:spiceRoom(sizes).text}} : {}),
     generate: { label: generateLabel(place, anchor?.name ?? null, editing !== null), disabled: !!wrong },
     status:
       editing !== null && why
@@ -1684,7 +1715,7 @@ async function materialsToAdd() {
 }
 
 /** The materials a cabinet's parts are in, with its sink's. @param {import("./cabinet.js").Sizes} s */
-const sheetsOf = (s) => [...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ? [BRONZE] : []), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...bowlMaterials(s), ...microMaterials(s)];
+const sheetsOf = (s) => [...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ? [BRONZE] : []), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...(onTracks(s.spice) || s.spice === "angled" ? [JARS] : []), ...bowlMaterials(s), ...microMaterials(s)];
 
 /** What a cabinet shows that is bought, never cut: its rack, its microwave, or its sink of either kind. @param {Sizes} s */
 const boughtParts = (s) => s.spice ? spiceShown(s) : [...sinkShown(s), ...bowlShown(s), ...(microOn(s) ? microShown(s, microFloor(s, sectionsOf(s), between(s))) : [])];

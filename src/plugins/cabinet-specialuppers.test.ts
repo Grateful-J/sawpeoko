@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { audit } from "../../plugins/cabinet-generator/mesh.js";
+import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
 import { applyPreset, defaults, plan } from "../../plugins/cabinet-generator/cabinet.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
 import { spiceStyle, spiceShown } from "../../plugins/cabinet-generator/specialuppers.js";
@@ -44,5 +46,54 @@ for (const metric of [false, true]) {
     expect(spiceShown(ordinary)).toEqual([]);
     expect(JSON.stringify(plan(reset, metric))).toBe(JSON.stringify(plan(ordinary, metric)));
     expect(pack(reset, metric)).toEqual(pack(ordinary, metric));
+  });
+}
+
+const inch = .0254;
+for (const style of ["angled","rail","twin"] as const) for (const metric of [true,false]) {
+  it(`checks ${style} jar bounds and keeps purchased parts out of cuts, metric=${metric}`, ()=>{
+    const rack = applyPreset(defaults(metric),"spice",metric);
+    const s = { ...spiceStyle(rack,style,metric), depth:12*inch, width:13.75*inch, thickness:.752*inch,
+      endLeft:"laminate" as const, endLaminate:.001, sec1Front:"door" as const };
+    expect(unpack(pack(s,metric),metric)).toEqual(s);
+    const p = planCabinet(s,metric);
+    expect(p.error).toBeNull();
+    expect(p.parts.some(x=>x.bought)).toBe(false);
+    expect(p.parts.filter(x=>x.name==="Door").flatMap(x=>x.copies)).toHaveLength(2);
+    const shown = spiceShown(s);
+    for (const part of shown) {
+      expect(part.bought).toBe(true);
+      const {lo,hi,problems,volume} = audit(part.mesh);
+      expect(problems).toEqual([]);
+      expect(volume).toBeGreaterThan(0);
+      for (const {at} of part.copies) {
+        expect(at[0]+lo[0]).toBeGreaterThanOrEqual(s.thickness+s.endLaminate+.0225-1e-9);
+        expect(at[0]+hi[0]).toBeLessThanOrEqual(s.width-s.thickness-.0225+1e-9);
+        expect(at[1]+lo[1]).toBeGreaterThanOrEqual(.007-1e-9);
+        expect(at[1]+hi[1]).toBeLessThan(s.depth-s.thickness-s.backThickness);
+        expect(at[2]+lo[2]).toBeGreaterThanOrEqual(s.thickness-1e-9);
+        expect(at[2]+hi[2]).toBeLessThan(s.thickness+s.sec1High);
+      }
+    }
+    if (style === "angled") {
+      const shelf = shown.find(x=>x.name==="Angled spice shelves")!;
+      const rise = Math.max(...shelf.mesh.positions.map(p=>p[2]));
+      expect(rise).toBeCloseTo((4*inch+.004)*Math.sin(Math.PI/9)+.004*Math.cos(Math.PI/9),9);
+      for (const bad of [{jarWidth:0},{jarHeight:1},{spiceAngle:0},{spiceLevels:7}])
+        expect(planCabinet({...s,...bad},metric).error).toBeTruthy();
+    } else {
+      const tracks = shown.find(x=>x.name==="Spice tracks")!;
+      expect(tracks.copies).toHaveLength(style==="rail"?2:4);
+      expect(tracks.blank[1]/inch).toBeCloseTo(10+19/32,9);
+      expect(planCabinet({...s,sec1High:13*inch},metric).error).toMatch(/14 in/);
+      expect(planCabinet({...s,spiceShort:true,sec1High:12*inch},metric).error).toBeNull();
+      expect(planCabinet({...s,spiceShort:true,sec1High:11.99*inch},metric).error).toMatch(/12 in/);
+      expect(planCabinet({...s,depth:11*inch},metric).error).toMatch(/Deepen/);
+      const width = (style==="rail"?6:9)*inch+2*s.thickness;
+      expect(planCabinet({...s,width,sec1Front:"open"},metric).error).toMatch(/Widen/);
+    }
+    const ordinary = applyPreset(defaults(metric),"wall",metric);
+    expect(JSON.stringify(plan(applyPreset(spiceStyle(rack,style,metric),"wall",metric),metric))).toBe(JSON.stringify(plan(ordinary,metric)));
+    expect(pack(applyPreset(spiceStyle(rack,style,metric),"wall",metric),metric)).toEqual(pack(ordinary,metric));
   });
 }

@@ -1,6 +1,6 @@
 import type { Sizes, Part } from "./cabinet.js";
-export type Spice = "pullout" | "door" | "open";
-export type SpiceSizes = { spice?: Spice; spiceLevels?: number; spiceDepth?: number }
+export type Spice = "pullout" | "open" | "door" | "angled" | "rail" | "twin";
+export type SpiceSizes = { spice?: Spice; spiceLevels?: number; spiceDepth?: number, jarHeight?: number, jarWidth?: number, spiceAngle?: number, spiceShort?: boolean }
 export const SPECIAL_UPPERS: { id: string; label: string }[];
 export function readSpice(v: Record<string, unknown>): SpiceSizes;
 export function plainUpper(s: Sizes): Sizes;

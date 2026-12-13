@@ -44,3 +44,25 @@ test("make a spice pull-out directly above one narrow base", async ({ page }) =>
   expect(boxed(solids,[null,null,54,13.75,null,93]).length).toBeGreaterThanOrEqual(1);
   expect((await cutRows(page)).some(p=>p.name.startsWith("Spice "))).toBe(false);
 });
+
+for (const style of ["angled","rail","twin"]) {
+  test(`plan ${style} spices behind a separate lower door`, async ({page})=>{
+    await start(page);
+    await pick(page,"preset","spice");
+    await pick(page,"spice",style);
+    await pick(page,"sec1Front","door");
+    if (style === "angled") await type(page,"spiceAngle","30");
+    else {
+      await type(page,"sec1High","13");
+      await expect(action(page,panel,"generate")).toBeDisabled();
+      await action(page,panel,"spiceFit").click();
+      await expect(fld(page,panel,"sec1High")).toHaveValue(/^14\b/);
+    }
+    await generate(page,"Spice rack 1");
+    const cuts = await cutRows(page);
+    expect(q(cuts,"Door")).toBe(2);
+    expect(cuts.some(r=>/jars|spice/i.test(r.name))).toBe(false);
+    await pick(page,"sec1Front","open");
+    await expect.poll(async()=>q(await cutRows(page),"Door")).toBe(1);
+  });
+}

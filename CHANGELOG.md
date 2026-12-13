@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Corner uppers, 2026-12-13)
 
+- Preview angled jars or one or two upright spice pull-outs. Choose a lower door independently, check the clear opening and keep storage above.
 - Set glass rows and start positions per wall and level. Check an independent Lazy Susan against the case and see how its folding doors work.
 - Choose **Spice rack above** for a selected base cabinet to match its width and position, with a pull-out and closed storage above.
 - Plan one L-shaped upper with different lengths along the two walls. See the gaps to a window or hood and choose shelves, a Lazy Susan, pull-out trays or hanging glass rails at each level. The preview stays out of cutting.

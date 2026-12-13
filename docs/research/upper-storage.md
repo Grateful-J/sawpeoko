@@ -21,3 +21,24 @@ The custom layout reserves a full pitch per row beginning at the chosen offset f
 ## Hood review
 
 [NuTone NW830SS installation guide](https://broan-nutone.com/getmedia/ccea3e9c-8cbe-430f-a512-af766f70b8d1/Installation-Guide-NW830SS.pdf?ext=.pdf) gives a 26 in minimum above the cooktop, 30 in over gas, with a recommended maximum of 30 in for capture. The V12 centered 30 in hood at a 30 in rise remains a starting envelope. Neither that example nor the visible side gaps establish compliance for the installed range. Verify both appliance manuals, ceiling and flue fit, vent route, combustible clearances and applicable local requirements before building.
+
+## Spice pull-outs
+
+The Rev-A-Shelf 5WU two-tier units mount to the cabinet floor. Both use ball-bearing slides with 7/8 extension. The product pages specify a 5 lb limit per shelf. Their direct store pages showed an availability notice, so confirm supply with a dealer. Measurements below are inches, width × depth × height.
+
+| Model | Pull-outs | Body | Minimum frameless opening |
+|---|---:|---|---|
+| [5WU2-5W1-1](https://rev-a-shelf.com/5wu-series?product=5WU2-5W1-1) | 1 | 4 13/32 × 10 19/32 × 10 1/2 | 6 × 10 3/4 × 12 |
+| [5WU2-9W2-1](https://rev-a-shelf.com/5wu-series?product=5WU2-9W2-1) | 2 | 8 19/32 × 10 19/32 × 10 1/2 | 9 × 10 3/4 × 12 |
+
+[Rev-A-Shelf I-5WU-0623, step 3](https://images.salsify.com/images/tpy2nk34b3x2dampxuy7/I-5WU-0623.pdf) calls for hinge and shelf clearance and 12 in for half-height bottles. “With 5" tall spice bottles, you will need 14" of space.” Check fastener penetration through the mounting base and cabinet floor on the actual unit.
+
+For a lower overlay door the preview centers the insert and uses the [existing 110° hinge allowances](pullout-pantry-sources.md) of 22.5 mm per side and 7 mm behind the door. The larger of the maker minimum and the resulting envelope governs. Verify the actual open door and handle against the path of each pull-out. These dimensions give no drilling pattern. The 12 mm exposed side margins on the angled insert, all internal slide and basket details, jar shapes and counts are illustrative.
+
+The 13 3/4 in V12 upper has 12.246 in between its 0.752 in sides. On the twin insert each side has (12.246 − 8.59375) / 2 = 1.826125 in. A 12 in box less the 0.752 in nailer, 0.015 in fit and 0.252 in back leaves 10.981 in. A 7 mm setback plus 10 19/32 in takes about 10.869 in. That leaves only about 0.112 in at the rear. Check the assembled opening, fasteners and full travel before ordering.
+
+## Angled insert
+
+This is a custom stationary insert. A [YouCopia SpiceStack](https://youcopia.com/collections/all-products/products/spicestack-adjustable-spice-rack-organizer) uses pull-down drawers, so its dimensions do not describe these tilted shelves. Measure the capped jars. Starting values are 2 × 4 in jars at 20° above horizontal, a 4 mm stop and deck, and a 6 mm allowance per tier and bottle. The editor offers 5° to 60° for preview. For a rectangle of length L (jar height plus stop) and thickness T (jar width plus deck), projected depth is L cos θ + T sin θ and rise is L sin θ + T cos θ. The rack needs space to lift bottles past the stop. Test grip room by hand.
+
+The lower front can stay exposed or take its own hinged door. The normal generator sizes and drills cabinet doors according to its hardware settings. The insert, rails, stops and bottles never enter a cut list.
