@@ -5,6 +5,7 @@
 // Drawn in their own axes first: u along the pull, v across it, o out from the front's face. A cup's v is up.
 import { LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { BRONZE, bronzePart } from "./goldenwarm.js";
+import { softened } from "./drawn.js";
 
 /** @typedef {import("./cabinet.js").Part} Part */
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
@@ -106,7 +107,7 @@ function handlePart(same) {
   return {
     name: HANDLE, material: pullMaterial(finish).name, blank, grain: "none", bought: true,
     copies: same.map((h) => ({ at: /** @type {V3} */ ([h.x + lo[0], h.y + lo[1], h.z + lo[2]]), name: HANDLE })),
-    mesh: { name: HANDLE, positions, faces: out.map((f) => [f]), merge_coplanar: false },
+    mesh: softened({ name: HANDLE, positions, faces: out.map((f) => [f]), merge_coplanar: false }),
   };
 }
 

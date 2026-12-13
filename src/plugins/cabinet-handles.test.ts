@@ -98,6 +98,19 @@ describe("a drawn pull", () => {
     }
   });
 
+  it("a round one's facets are one surface: only its real edges are lines", () => {
+    // Every edge between two facets of the round has no line; a bar has none to hide.
+    for (const [look, soft] of [["bar", 0], ["arch", 18], ["cup", 10]] as [Look, number][]) {
+      const part = gripParts(plan(take(preset("drawers"), everywhere(look)), false).grips!)[0];
+      expect((part.mesh.edge_flags ?? []).length, look).toBe(soft);
+    }
+    const knob = gripParts(plan(take(preset("drawers"), everywhere("knob")), false).grips!)[0];
+    const flags = knob.mesh.edge_flags ?? [];
+    // 16 round: every edge up its sides, four rings of them.
+    for (const [a, b] of flags.filter(([a, b]) => Math.abs(a - b) === 16)) expect(Math.floor(a / 16)).not.toBe(Math.floor(b / 16));
+    expect(flags.filter(([a, b]) => Math.abs(a - b) === 16)).toHaveLength(4 * 16);
+  });
+
   it("a knob has one hole and one screw; the shopping list names the style and finish", () => {
     const p = plan(take(preset("mixed"), { ...everywhere("knob"), style: { ...everywhere("knob").style!, finish: "black" } }), false);
     const bom = p.parts.flatMap((x) => x.bom ?? []).filter((b) => /^Pull/.test(b.item));
