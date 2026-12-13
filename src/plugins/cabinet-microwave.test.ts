@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize, plan, PRESETS, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { MICRO_KINDS, microDefaults, microFitted, microFloor, microOn } from "../../plugins/cabinet-generator/microwave.js";
+import { MICRO_KINDS, microDefaults, microFitted, microFloor, microMaterials, microOn, microShown } from "../../plugins/cabinet-generator/microwave.js";
 import { nextDraft } from "../../plugins/cabinet-generator/nextdraft.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
 import { between, sectionsOf } from "../../plugins/cabinet-generator/sections.js";
 import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
+import { solidProblem } from "./solids.testkit.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -184,6 +185,29 @@ describe("a built-in microwave's cabinet", () => {
     expect(planCabinet(to, false).error).toBeNull();
   });
 
+  it("is drawn and never cut: valid solids in its own materials, the frame over the opening and clear of the doors", () => {
+    for (const metric of [false, true])
+      for (const key of [...KEYS, "other"] as const) {
+        const o: Partial<Sizes> = key === "other" ? { micro: key, microWide: 24 * IN, microHigh: 16 * IN, microDeep: 18 * IN, microTrimWide: 26 * IN, microTrimHigh: 18 * IN } : { micro: key };
+        const s = fitted(make(o, metric), metric)!;
+        const p = plan(s, metric);
+        const all = boxesOf(p);
+        const shown = microShown(s, microFloor(s, sectionsOf(s), between(s)));
+        expect(shown.length).toBeGreaterThanOrEqual(4);
+        for (const part of shown) {
+          expect(solidProblem(part.mesh), `${key} ${part.name}`).toBeNull();
+          expect(part.bought).toBe(true);
+          expect(microMaterials(s).some((m) => m.name === part.material)).toBe(true);
+          expect(p.parts.some((q) => q.name === part.name)).toBe(false);
+          // No part of the cabinet stands in it.
+          const b: Box = { name: part.name, a: [...part.copies[0].at], b: part.copies[0].at.map((v, k) => v + part.blank[k]) };
+          for (const q of all) expect(meet(b, q), `${key}: ${part.name} and ${q.name}`).toBeLessThanOrEqual(1e-4);
+        }
+      }
+    expect(microShown(make({ sec2In: "shelves" }), 0)).toEqual([]);
+    expect(microMaterials(make({ sec2In: "shelves" }))).toEqual([]);
+  });
+
   it("is kept with its cabinet, read back checked, and not carried to the next", () => {
     const s = make({ micro: "wmbt7030", microFinish: "black", width: 30 * IN });
     expect(unpack(JSON.parse(JSON.stringify(pack(s, false))), false)).toEqual(s);
@@ -206,6 +230,7 @@ describe("a built-in microwave's cabinet", () => {
         const before = Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith("micro"))) as unknown as Sizes;
         expect(JSON.stringify(plan(s, metric))).toBe(JSON.stringify(plan(before, metric)));
         expect(Object.keys(pack(s, metric).d).filter((k) => k.startsWith("micro"))).toEqual([]);
+        expect(microShown(s, 0)).toEqual([]);
       }
   });
 });

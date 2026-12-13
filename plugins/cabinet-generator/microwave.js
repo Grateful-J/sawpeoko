@@ -5,6 +5,7 @@
 // Every size is the maker's (docs/research/built-in-microwave-sources.md), or typed. A cabinet with no such section never uses this.
 //
 // Axes are the cabinet's (cabinet.js): y = 0 the carcass front, z up from the floor.
+import { partMesh } from "./mesh.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -232,4 +233,42 @@ export function microRows(s, floor, say) {
   ];
   if (side) rows.push(["Microwave", `A side strip ${say(side)} wide each side, its face flush with the carcass front: glue and screw it to the side from inside the opening`, "-", "-", "Hand"]);
   return rows;
+}
+
+const NAME = "Microwave";
+const GLASS = { name: `${NAME} glass`, color: /** @type {[number, number, number, number]} */ ([24, 25, 27, 255]) };
+const WINDOW = { name: `${NAME} window`, color: /** @type {[number, number, number, number]} */ ([52, 54, 58, 255]) };
+/** @param {Sizes} s @returns {{ name: string, color: [number, number, number, number] }[]} */
+export const microMaterials = (s) => (microOn(s) ? [{ name: `${NAME}, ${MICRO_FINISHES[s.microFinish].label.toLowerCase()}`, color: MICRO_FINISHES[s.microFinish].color }, GLASS, WINDOW] : []);
+
+/** The microwave where it stands, to look at: never cut, and left out of the cut list. Its frame and case are the maker's sizes; the
+ * glass, window and strip in it are by eye, with no maker's mark. @param {Sizes} s with its finished width @param {number} floor the opening's floor @returns {import("./cabinet.js").Part[]} */
+export function microShown(s, floor) {
+  if (!microOn(s)) return [];
+  const k = sizesOf(s);
+  const [w, h] = k.trim;
+  const [bw, bh, bd] = k.body;
+  if (!(w > 0 && h > 0 && bw > 0 && bh > 0 && bd > 0)) return [];
+  const [coat, glass, pane] = microMaterials(s);
+  // The carcass's middle: a laminated side is not part of it.
+  const mid = (s.endLeft === "laminate" ? s.endLaminate : 0) + (s.width - laminate(s)) / 2;
+  const x = mid - w / 2;
+  const z = floor - (k.over ? k.over[1] : (h - k.h) / 2);
+  const deep = k.proud;
+  // The glass: as wide as the case in front of a trim kit's frame, or the door itself but its rim.
+  const gw = Math.min(w - 1.5 * IN, bw);
+  const gh = Math.min(h - 1.5 * IN, bh);
+  const [gx, gz] = [(w - gw) / 2, (h - gh) / 2];
+  const inset = 0.125 * IN;
+  /** @type {import("./cabinet.js").Part[]} */
+  const out = [];
+  const add = (/** @type {string} */ name, /** @type {string} */ material, /** @type {[number, number, number]} */ size, /** @type {[number, number, number]} */ at, /** @type {import("./mesh.js").Prism[]} */ cuts = []) =>
+    void out.push({ name, material, blank: size, copies: [{ at, name }], mesh: partMesh(name, size, cuts), grain: "none", bought: true });
+  add(NAME, coat.name, [w, deep, h], [x, -deep, z], [{ min: [gx, 0, gz], max: [gx + gw, deep / 2, gz + gh] }]);
+  add(`${NAME} case`, glass.name, [bw, Math.min(bd, roomDeep(s)), bh], [mid - bw / 2, 0, floor]);
+  add(`${NAME} glass`, glass.name, [gw, deep / 2 - inset, gh], [x + gx, -deep + inset, z + gz]);
+  // The window over the door's part of the glass; the controls are to its right.
+  add(`${NAME} window`, pane.name, [gw * 0.62, inset / 2, gh * 0.62], [x + gx + gw * 0.08, -deep + inset / 2, z + gz + gh * 0.22]);
+  if (k.strip) add(`${NAME} strip`, coat.name, [gw, inset / 2, 0.625 * IN], [x + gx, -deep + inset / 2, z + gz + 0.25 * IN]);
+  return out;
 }

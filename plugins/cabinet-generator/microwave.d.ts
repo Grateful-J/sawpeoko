@@ -1,4 +1,4 @@
-import type { Sizes } from "./cabinet.js";
+import type { Part, Sizes } from "./cabinet.js";
 export type MicroKind = "gmbs3068-27" | "gmbs3068-30" | "wmbt7030" | "smbi24" | "other";
 export type MicroFinish = "stainless" | "black";
 export type MicroSizes = {
@@ -45,3 +45,5 @@ export function microFloor(s: Sizes, all: { high: number }[], between: number): 
 export function microIssue(s: Sizes, all: { high: number }[], between: number, metric: boolean, say: (m: number) => string): string | null;
 export function microFitted(s: Sizes, sectionsOf: (s: Sizes) => { high: number }[], between: number, metric: boolean): Sizes | null;
 export function microRows(s: Sizes, floor: number, say: (m: number) => string): [string, string, string, string, string][];
+export function microMaterials(s: Sizes): { name: string; color: [number, number, number, number] }[];
+export function microShown(s: Sizes, floor: number): Part[];
