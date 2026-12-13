@@ -352,8 +352,8 @@ describe("a run through a half wall", () => {
     const rm = room({ halves: [half(2), { ...half(3), a: [80 * IN, 0], b: [80 * IN, 30 * IN] }] });
     rm.runs = [run("A", 0, 0, 96)];
     expect(check(rm, [], fmt).filter((f) => f.text.includes("half wall"))).toEqual([
-      { tone: "error", text: "Run A runs through half wall H2.", fix: { kind: "shorten", run: "A", half: 2 } },
-      { tone: "error", text: "Run A runs through half wall H3." },
+      { tone: "error", spot: { runs: ["A"], half: 2 }, text: "Run A runs through half wall H2.", fix: { kind: "shorten", run: "A", half: 2 } },
+      { tone: "error", spot: { runs: ["A"], half: 3 }, text: "Run A runs through half wall H3." },
     ]);
     rm.runs = [run("A", 0, 0, 58)];
     expect(check(rm, [], fmt).filter((f) => f.text.includes("half wall"))).toEqual([]);
