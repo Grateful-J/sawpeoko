@@ -59,6 +59,10 @@ const DOOR_KINDS: { key: "base" | "wall" | "tall"; label: string; end: string }[
   { key: "tall", label: "Tall doors", end: "bottom" },
 ];
 
+const goldenwarm = (p:ProjectPulls): ProjectPulls => ({
+  ...p, goldenwarm:p.goldenwarm ?? {edgeSetback:0, edgeDiameter:0, edgeDepth:0},
+});
+
 /** The pulls as the Cabinets step shows them: the hole, each kind of door, drawers, and saved pulls
  * that a rule takes its spacing from. A length that is not typed is not set. */
 function PullsFields({ p, units, onChange }: { p: ProjectPulls; units: UnitSystem; onChange: (p: ProjectPulls) => void }) {
@@ -66,22 +70,27 @@ function PullsFields({ p, units, onChange }: { p: ProjectPulls; units: UnitSyste
   const [spacing, setSpacing] = useState<number | null>(null);
   const door = (key: "base" | "wall" | "tall", patch: Partial<DoorPull>) => onChange({ ...p, [key]: { ...p[key], ...patch } });
   const drawer = (patch: Partial<DrawerPull>) => onChange({ ...p, drawer: { ...p.drawer, ...patch } });
-  /** Which known pull each rule took, by the rule's label; its note shows while the rule still has its spacing. */
-  const [picked, setPicked] = useState<Record<string, string>>({});
-  /** A select that takes a rule's spacing from a saved pull or a known one (a known pull also sets the project's pull hole when it has one). */
-  const fromSaved = (label: string, current: number, withSpacing: (spacing: number) => ProjectPulls) => {
-    const k = knownPull(picked[label] ?? "");
+  if (p.goldenwarm) {
+    const pilot = p.goldenwarm;
+    return <>
+      <p className="note">Champagne bronze · 10-pack · 150 × 40 × 20 mm · 128 mm centers</p>
+      <div className="cam-form">
+        {([["edgeSetback","From finished edge to screw center"],["edgeDiameter","Pilot diameter"],["edgeDepth","Blind depth from back"]] as const).map(([key,label]) =>
+          <LenInput key={key} label={label} units={units} field={key} value={pilot[key] || null} placeholder="Measured" onCommit={n=>onChange({...p, goldenwarm:{...pilot,[key]:n ?? 0}})} />)}
+        <LenInput label="Drawers: two pulls from" value={p.drawer.twoAt || null} units={units} field="pull-drawer-two" placeholder="never" onCommit={n=>drawer({twoAt:n ?? 0})} />
+      </div>
+      <p className="note">Back face only. Use the actual flange and a test cut in your stock to confirm all three measurements. Type mm after a metric value.</p>
+      <details><summary>Placement</summary>Drawer tops centered. Base doors at the top, uppers at the bottom. Grips start 25 mm from the opening edge where space permits. Tall doors use the free side, up to 760 mm from the bottom. Check the flange and reveal before cutting.</details>
+    </>;
+  }
+  const fromSaved = (label: string, withSpacing: (spacing: number) => ProjectPulls) => {
+
     return (
       <>
         <select aria-label={`${label}: saved pull`} value="" onChange={(e) => {
           const v = e.currentTarget.value;
           const known = v.startsWith(KNOWN_PREFIX) ? knownPull(v.slice(KNOWN_PREFIX.length)) : undefined;
-          if (known) {
-            const next = withSpacing(known.spacing);
-            onChange(known.hole === undefined ? next : { ...next, hole: known.hole });
-            setPicked((m) => ({ ...m, [label]: known.id }));
-            return;
-          }
+          if (known?.mount === "edge") return onChange(goldenwarm(p));
           const x = p.saved.find((q) => q.name === v);
           if (x) onChange(withSpacing(x.spacing));
         }}>
@@ -99,7 +108,7 @@ function PullsFields({ p, units, onChange }: { p: ProjectPulls; units: UnitSyste
             ))}
           </optgroup>
         </select>
-        {k && Math.abs(current - k.spacing) < 1e-9 ? <p className="note" data-pull-note={k.id}>{k.note}</p> : null}
+
       </>
     );
   };
@@ -128,7 +137,7 @@ function PullsFields({ p, units, onChange }: { p: ProjectPulls; units: UnitSyste
               </select>
             </label>
             <LenInput label={`${label}: hole spacing`} value={p[key].spacing} units={units} onCommit={(v) => v !== null && door(key, { spacing: v })} field={`pull-${key}-spacing`} />
-            {fromSaved(`${label}: hole spacing`, p[key].spacing, (x) => ({ ...p, [key]: { ...p[key], spacing: x } }))}
+            {fromSaved(`${label}: hole spacing`, (x) => ({ ...p, [key]: { ...p[key], spacing: x } }))}
             <LenInput label={`${label}: nearer hole from the ${end}`} value={p[key].end} units={units} onCommit={(v) => v !== null && door(key, { end: v })} field={`pull-${key}-end`} />
             <LenInput label={`${label}: from the edge`} value={p[key].edge} units={units} onCommit={(v) => v !== null && door(key, { edge: v })} field={`pull-${key}-edge`} />
           </div>
@@ -145,7 +154,7 @@ function PullsFields({ p, units, onChange }: { p: ProjectPulls; units: UnitSyste
           </select>
         </label>
         <LenInput label="Drawers: hole spacing" value={p.drawer.spacing} units={units} onCommit={(v) => v !== null && drawer({ spacing: v })} field="pull-drawer-spacing" />
-        {fromSaved("Drawers: hole spacing", p.drawer.spacing, (x) => ({ ...p, drawer: { ...p.drawer, spacing: x } }))}
+        {fromSaved("Drawers: hole spacing", (x) => ({ ...p, drawer: { ...p.drawer, spacing: x } }))}
         {p.drawer.type === "top" ? <LenInput label="Drawers: from the top" value={p.drawer.fromTop} units={units} onCommit={(v) => v !== null && drawer({ fromTop: v })} field="pull-drawer-from-top" /> : null}
         <LenInput label="Drawers: two pulls from" value={p.drawer.twoAt > 0 ? p.drawer.twoAt : null} units={units} placeholder="never" onCommit={(v) => drawer({ twoAt: v ?? 0 })} field="pull-drawer-two" />
       </div>
@@ -196,6 +205,16 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const at = Math.max(0, steps.findIndex(([id]) => id === step));
   const last = at === steps.length - 1;
   const problem = setupProblem(s, p.tools);
+  const edge = s.pulls?.goldenwarm;
+  const hardware = <>
+    <h5>Project pulls</h5>
+    <label className="check">
+      <input type="checkbox" checked={!!edge} data-field="goldenwarm" onChange={e=>set({pulls:e.currentTarget.checked ? goldenwarm(s.pulls ?? startPulls(metric)) : null})}/>
+      <span>Use Goldenwarm 5″ finger edge pulls</span>
+    </label>
+    {edge && s.pulls ? <PullsFields p={s.pulls} units={p.units} onChange={pulls=>set({pulls})}/> :
+      <p className="note">Champagne bronze · 128 mm centers. Other pull rules are under Cabinets.</p>}
+  </>;
   const toolOf = (id: string | null) => p.tools.find((t) => t.id === id) ?? null;
   const plan = useMemo(() => (p.nesting && s.thickness.carcass !== null ? stockPlan(p.nesting.library, s, metric, toolOf(s.profile)?.diameter ?? null) : null), [p.nesting, s, metric]); // eslint-disable-line react-hooks/exhaustive-deps
   // With more than one carcass sheet, the ones already right are listed too.
@@ -258,6 +277,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "hardware" ? (
         <div role="tabpanel" aria-label="Hardware" className="cam-panel">
+          {hardware}
           <label className="check">
             <input type="checkbox" checked={s.cnc} onChange={(e) => set({ cnc: e.currentTarget.checked })} data-field="cnc" />
             <span>CNC: Shapeoko 5 Pro 4×4</span>
@@ -381,12 +401,14 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               <p className="note" data-readout="cabinets">{readout}</p>
             </>
           ) : null}
-          <h5>Pulls</h5>
+          {hardware}
+          {!edge ? <>
           <label className="check">
             <input type="checkbox" checked={!!s.pulls} onChange={(e) => set({ pulls: e.currentTarget.checked ? (s.pulls ?? startPulls(metric)) : null })} data-field="pulls-on" />
             <span>Set the pulls</span>
           </label>
           {s.pulls ? <PullsFields p={s.pulls} units={p.units} onChange={(pulls) => set({ pulls })} /> : null}
+          </> : null}
           <h5>Edges</h5>
           <label className="check">
             <input type="radio" name="edges" checked={!s.facing} onChange={() => set({ facing: null })} data-field="facing-none" />
@@ -438,7 +460,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               <h5>Cabinets</h5>
               <ul className="project-list" aria-label="Cabinet defaults">
                 {s.base === "frame" ? <li>Ladder base, no toe kicks</li> : null}
-                {s.pulls ? <li>Pulls: base, wall and tall doors and drawers, as set under Cabinets</li> : null}
+                {s.pulls ? <li>{edge ? "Goldenwarm · 128 mm centers · blind rear pilots. In Kitchen, apply to one cabinet or the full set." : "Pulls: base, wall and tall doors and drawers, as set under Cabinets"}</li> : null}
                 {s.facing ? <li>{s.facing.thickness === null ? "Laminate facing: measure it" : `${s.facing.name.trim() || FACING_NAME} facing, ${caliper(s.facing.thickness, metric)}`}</li> : null}
               </ul>
             </>

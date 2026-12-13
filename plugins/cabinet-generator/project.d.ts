@@ -30,6 +30,7 @@ export interface DrawerPull {
   twoAt: number;
 }
 export interface ProjectPulls {
+  goldenwarm?: import("./edgepilot.js").EdgePilot;
   hole: number;
   base: DoorPull;
   wall: DoorPull;

@@ -381,6 +381,7 @@ export function planCabinet(s, metric) {
   const t = trimParts(s, metric);
   if (t.error) return { ...p, error: t.error, parts: [], rows: [] };
   const own = lam.left > 0 ? p.parts.map((x) => ({ ...x, copies: x.copies.map((c) => ({ ...c, at: /** @type {V3} */ ([c.at[0] + lam.left, c.at[1], c.at[2]]) })) })) : p.parts;
+  if (p.grips && lam.left) for (const grip of p.grips) grip.x += lam.left;
   return { ...p, parts: [...own, ...t.parts], rows: [...p.rows, ...t.rows] };
 }
 

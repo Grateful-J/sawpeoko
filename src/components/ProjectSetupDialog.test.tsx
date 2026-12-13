@@ -176,34 +176,30 @@ describe("Project setup", () => {
     expect(a.pulls.saved).toEqual([{ name: "Amerock 128", spacing: 0.128 }]);
   });
 
-  it("Cabinets: a known pull is offered under Known pulls without any saved pull; picking it sets the rule's spacing and the pull hole, and shows its note", () => {
+  it("chooses the edge pull for the project and waits for all three pilot measurements", () => {
     const onApply = open();
+    fireEvent.click(screen.getByLabelText(/Use Goldenwarm/));
+    expect((screen.getByLabelText("Pilot diameter") as HTMLInputElement).value).toBe("");
+    tab("6 · Check");
+    expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+    tab("5 · Cabinets");
+    commit("From finished edge to screw center", "9");
+    commit("Pilot diameter", "2.5");
+    commit("Blind depth from back", "11");
+    tab("6 · Check");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply.mock.calls[0][0].pulls.goldenwarm).toEqual({edgeSetback:9*.001, edgeDiameter:.0025, edgeDepth:.011});
+  });
+
+  it("routes the old known pull picker to the same rear pilots instead of face holes", () => {
+    open();
     tab("5 · Cabinets");
     fireEvent.click(screen.getByLabelText("Set the pulls"));
     const sel = screen.getByLabelText("Base doors: hole spacing: saved pull") as HTMLSelectElement;
-    const group = sel.querySelector("optgroup");
-    expect(group?.label).toBe("Known pulls");
-    const opt = group?.querySelector("option") as HTMLOptionElement;
-    expect(opt.textContent).toBe("Goldenwarm edge pull 128 mm, champagne bronze (LS7030)");
-    expect(document.querySelector("[data-pull-note]")).toBeNull();
+    const opt = sel.querySelector("optgroup option") as HTMLOptionElement;
     fireEvent.change(sel, { target: { value: opt.value } });
-    expect((screen.getByLabelText("Base doors: hole spacing") as HTMLInputElement).value).toBe("128 mm");
-    expect((screen.getByLabelText("Pull hole") as HTMLInputElement).value).toBe("4.5 mm");
-    expect((screen.getByLabelText("Upper doors: hole spacing") as HTMLInputElement).value).toBe("96 mm");
-    expect(document.querySelectorAll("[data-pull-note]").length).toBe(1);
-    expect(document.querySelector("[data-pull-note]")?.textContent).toContain("M4 screws");
-    // The rule no longer has the pull's spacing: the note goes.
-    commit("Base doors: hole spacing", "96");
-    expect(document.querySelector("[data-pull-note]")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Drawers: hole spacing: saved pull"), { target: { value: opt.value } });
-    expect((screen.getByLabelText("Drawers: hole spacing") as HTMLInputElement).value).toBe("128 mm");
-    tab("6 · Check");
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    const a = onApply.mock.calls[0][0];
-    expect(a.pulls.hole).toBeCloseTo(0.0045, 9);
-    expect(a.pulls.drawer.spacing).toBeCloseTo(0.128, 9);
-    expect(a.pulls.base.spacing).toBeCloseTo(0.096, 9);
-    expect(a.pulls.saved).toEqual([]); // a known pull is never copied into the project's saved pulls
+    expect((screen.getByLabelText(/Use Goldenwarm/) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByLabelText("Pull hole")).toBeNull();
   });
 
   it("Cabinets: picking nothing leaves the setup as it was (the same Apply JSON with pulls on, picked or not)", () => {

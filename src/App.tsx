@@ -19,7 +19,7 @@ import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
-import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
+import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, loadSetup, orderedRunner, readPulls, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
 import { cabinetFinish, finishOps, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
 import { renestPatch } from "./nesting/spacingFix";
@@ -3089,6 +3089,13 @@ export function App() {
     },
     [applyFromStock, units],
   );
+  const projectWithPulls = () => {
+    const initial = loadSetup() ?? shopSetup();
+    const saved = pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project");
+    if (!saved || typeof saved !== "object" || !("pulls" in saved)) return initial;
+    return { ...initial, pulls: readPulls(saved.pulls) };
+  };
+
   /** Keep the finishes on this device, and give the plugins their part of them. */
   const changeFinishes = useCallback(
     (next: Finishes) => {
@@ -4324,7 +4331,7 @@ export function App() {
       ) : null}
       {finishesOpen ? (
         <Deferred what="Finishes" fail={(text) => { setFinishesOpen(false); setMessage({ text, error: true }); }}>
-          <FinishesDialog value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
+          <FinishesDialog edgeHardware={!!projectWithPulls().pulls?.goldenwarm} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
         </Deferred>
       ) : null}
       {projectOpen ? (
@@ -4334,7 +4341,7 @@ export function App() {
             rounding={nestUnits}
             nesting={nesting}
             tools={withProjectBits(loadShop().tools)}
-            initial={loadSetup() ?? shopSetup()}
+            initial={projectWithPulls()}
             onApply={applyProject}
             onClose={() => setProjectOpen(false)}
           />
