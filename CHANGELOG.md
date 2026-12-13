@@ -20,6 +20,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Try a two-tier Lazy Susan below an independent corner upper. Check both wall lengths, the post height and the turning circle before committing any floor space. The preview stays out of the cut list.
 
+### Added (Hood storage)
+
+- Try a compact hood below a cabinet. Compare rear discharge, a boxed turn below a shelf bay or a vertical duct between bays. Check clear dimensions and show the interior before changing the room.
+
 ### Added (Pan base)
 
 - Check pan rims, pot handles and lids against the openings, choose extra room and try the other edge of a pan without changing cuts.

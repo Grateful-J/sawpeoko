@@ -1,3 +1,7 @@
+import {createHash} from "node:crypto";
+import {hoodSpace} from "../../plugins/room-layout/hoodstorage.js";
+import type {Cab} from "../../plugins/room-layout/room.js";
+import type {HoodCabinet} from "../../plugins/room-layout/appliancekinds.js";
 import { describe, expect, it } from "vitest";
 import { addAppliance, changeAppliance, removeAppliance } from "../../plugins/room-layout/appliances.js";
 import { readAppliance } from "../../plugins/room-layout/appliancekinds.js";
@@ -56,5 +60,58 @@ describe("range hood", () => {
     expect(changeAppliance(room, [{ id: 5, name: "Upper", min: [2, 0, 1.6], max: [2.5, 0.3, 2], world: IDENTITY }], appliance.id, { hood })).toHaveProperty("error", expect.stringContaining("Upper"));
     room.openings.push({ id: 2, wall: 0, kind: "window", from: 2, to: 3, sill: 1, head: 2 });
     expect(changeAppliance(room, [], appliance.id, { hood })).toHaveProperty("error", expect.stringContaining("window"));
+  });
+});
+
+describe("under-cabinet hood", () => {
+  const body = {width:29.53*I, depth:19.7*I, height:6.1*I, gap:30*I};
+  const cabinet:HoodCabinet = {route:"rear",width:30*I,depth:12*I,top:93*I,stock:.752*I,zone:8*I,shelves:1,open:true};
+
+  it("keeps the existing chimney room byte for byte", () => {
+    const {room,appliance} = kitchen();
+    appliance.hood=hood;
+    expect(createHash("sha256").update(JSON.stringify(roomItems(room))).digest("hex"))
+      .toBe("f9783851188dbb8b6d1ebcbc16db1d69a88260d6ce5bc720d9a8372007206f1a");
+  });
+
+  for (const route of ["rear","turn","rise"] as const) it("reserves the complete "+route+" route and saves the shelves", () => {
+    const {room,appliance} = kitchen();
+    const c = {...cabinet,route,shelves:route==="turn" ? 0 : 1};
+    const h = {...body,cabinet:c};
+    const x = changeAppliance(room,[],appliance.id,{hood:h});
+    if ("error" in x) throw Error(x.error);
+    const restored = readRoom(JSON.parse(JSON.stringify(x.room)))!;
+    const range = restored.appliances![0];
+    expect(range.hood).toEqual(h);
+    const size=hoodSpace(range,h,c);
+    expect(size.error).toBe("");
+    expect(size.depth/I).toBeCloseTo(11.248,7);
+    expect(size.bottom/I).toBeCloseTo(72.1,7);
+    expect(size.width/I).toBeCloseTo(route==="rise" ? 9.496 : 28.496,7);
+    expect(size.high/I).toBeCloseTo(route==="turn" ? 11.396 : 9.322,7);
+    const parts=roomItems(restored).filter(i=>i.name.startsWith("Range hood"));
+    expect(parts.every(p=>p.tag==="appliances" && !p.name.includes("flue"))).toBe(true);
+    expect(parts.filter(i=>i.name.includes("shelf"))).toHaveLength(route==="rise"?2:c.shelves);
+    const zone=parts.find(i=>i.name.includes("reserved"));
+    expect(!!zone).toBe(route!=="rear");
+    const span=(n:number)=>zone!.positions.map(v=>v[n]/I);
+    if (route==="rise") expect(Math.max(...span(0))-Math.min(...span(0))).toBeCloseTo(8,7);
+    if (route==="turn") expect(Math.max(...span(2))).toBeCloseTo(80.1,7);
+    const b=hoodBox(restored,range)!;
+    expect(b.z1/I).toBeCloseTo(93);
+    expect((b.to-b.from)/I).toBeCloseTo(30);
+    const highCab:Cab={id:7,name:"Small upper",min:[2,.05,2.2],max:[2.2,.2,2.3],world:IDENTITY};
+    expect(changeAppliance(room,[highCab],appliance.id,{hood:h})).toHaveProperty("error",expect.stringContaining("Small upper"));
+    expect(JSON.stringify(roomItems(removeAppliance(restored,range.id)))).toBe(JSON.stringify(roomItems(removeAppliance(room,range.id))));
+  });
+
+  it("refuses a cabinet that cannot contain its storage and treats invalid saved options as untrusted", () => {
+    const {room,appliance} = kitchen();
+    for(const invalid of [{route:"attic"},{open:0},{zone:NaN},{stock:0},{shelves:1.2},{shelves:13}]) {
+      expect(readAppliance({...appliance,hood:{...body,cabinet:{...cabinet,...invalid}}})).toEqual(appliance);
+    }
+    for(const patch of [{top:99*I},{width:27*I},{depth:20*I},{route:"turn" as const,zone:19*I},{route:"rise" as const,zone:27*I}]) {
+      expect(changeAppliance(room,[],appliance.id,{hood:{...body,cabinet:{...cabinet,...patch}}})).toHaveProperty("error");
+    }
   });
 });

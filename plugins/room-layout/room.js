@@ -526,11 +526,18 @@ export function hoodBox(room, a) {
   if (!h || a.kind !== "range") return null;
   const r = room.runs.find((q) => q.id === a.run);
   if (!r) return null;
-  const t = a.at + (a.width - h.width) / 2;
-  const [from, to] = sSpan(room, r, t, t + h.width);
-  const z = a.bottom + a.height + h.gap;
-  const box = applianceRect(room, a, t, t + h.width, 0, h.depth, z, z + h.height);
-  return box && { ...box, wall: r.wall, from, to, t };
+  // Reserve the complete assembly even with the doors hidden. Use the same
+  // wall span for the packing interval and rectangle, including reversed runs.
+  const c = h.cabinet;
+  const width = c ? Math.max(h.width, c.width) : h.width;
+  const depth = c ? Math.max(h.depth, c.depth + c.stock) : h.depth;
+  const t = a.at + (a.width - width) / 2;
+  const [from, to] = sSpan(room, r, t, t + width);
+  const z0 = a.bottom + a.height + h.gap;
+  const z1 = c ? Math.max(c.top, z0 + h.height) : z0 + h.height;
+  const g = face(room, r.wall);
+  const poly = [at(g, from, 0), at(g, to, 0), at(g, to, depth), at(g, from, depth)];
+  return { poly, z0, z1, wall: r.wall, from, to, t };
 }
 
 /** A corner has two wall numbers. Their inward normals form the local axes,

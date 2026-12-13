@@ -4,6 +4,7 @@
 // reads the model and makes the change as one undo step. The kinds and their starting sizes are appliancekinds.js.
 import { applianceBox, appliancesNamed, downTo, footprint, freeAt, IDENTITY, membership, nextRunId, obstacles, overlaps, packPlan, readHeights, runEnds, spaceAt, spansLeft, TOL, wallCount, withRun } from "./room.js";
 import { aKind, FINISHED, FINISHES, FINISH_LABEL, FRIDGE_LABEL, FRIDGE_STYLES, KIND_KEYS, KINDS, OPENS } from "./appliancekinds.js";
+import { hoodSpace } from "./hoodstorage.js";
 import { hoodProblem } from "./hood.js";
 import { lookDiff, lookError, lookFor } from "./fridge.js";
 
@@ -338,6 +339,47 @@ const hoodFields = /** @type {const} */ ([
   ["appHoodHeight", "Total hood height", "height"], ["appHoodGap", "Above range top", "gap"],
 ]);
 
+const cabinetFields = /** @type {const} */ ([
+  ["appHoodTop", "Cabinet top from floor", "top"],
+  ["appHoodCase", "Cabinet width", "width"],
+  ["appHoodBox", "Box depth", "depth"],
+  ["appHoodStock", "Stock and fronts", "stock"],
+]);
+/** Show planning sizes to a thousandth of an inch.
+ * @param {number} m */
+const sizeIn = (m) => Math.round(m/IN*1000)/1000+" in";
+
+/** @param {Appliance} a @param {import("./appliancekinds.js").Hood} h @param {string} error */
+function storageFields(a,h,error) {
+  const c = h.cabinet;
+  if (!c) return [{type:"button",id:"appHoodUnder",label:"Try storage over a 30″ hood"}];
+  const space = hoodSpace(a,h,c);
+  /** @type {any[]} */
+  const out = [
+    {type:"select", id:"appHoodRoute", label:"Duct route", value:c.route, options:[
+      {value:"rear",label:"Straight out the back"},
+      {value:"turn",label:"Turn inside · storage above"},
+      {value:"rise",label:"Up through · storage beside"},
+    ]},
+  ];
+  if (c.route !== "rear") out.push({type:"number",id:"appHoodZone",unit:"length",min:0,value:c.zone,
+    label:space.split ? "Clear chase width" : "Reserved height"});
+  out.push({type:"number",id:"appHoodShelves",unit:"count",value:c.shelves,min:0,max:12,label:space.split ? "Shelves per side" : "Shelves"});
+  out.push({type:"checkbox",id:"appHoodOpen",label:"Show interior",value:c.open});
+  if (!error) {
+    const count = (c.shelves+1)*(space.split ? 2 : 1);
+    out.push({type:"note",id:"appHoodClear",tone:"info",
+      text:count+(count===1 ? " opening" : " openings")+" · "+sizeIn(space.width)+" wide × "+sizeIn(space.depth)+" deep × "+sizeIn(space.high)+" high",
+      more:"Clear boxes before hinges, fasteners and wiring. Storage starts "+sizeIn(space.start+c.stock)+" above the floor. The finished cabinet is "+sizeIn(c.depth+c.stock)+" deep. Allow room for access and any trim."});
+  }
+  for (const [id,label,key] of cabinetFields) out.push({type:"number",id,label,unit:"length",min:0,value:c[key]});
+  out.push({type:"note",id:"appHoodRouteNote",tone:"warning",
+    text:"Starting sizes only. Verify the outlet, support and both appliance manuals.",
+    more:"Check the complete outdoor duct path, fittings, damper, access and local makeup air requirements. The shaded space reserves the full depth including room for fittings. The 30″ example uses listing dimensions. Its linked manual names another model. No cabinet parts or installation holes are cut."});
+  out.push({type:"button",id:"appHoodChimney",label:"Try a chimney hood"});
+  return out;
+}
+
 /** The panel's appliance group: the list, the next one's kind and run, the one being changed (its sizes, clearances,
  * counter and doors), and the cabinet run over it. The section's own items, for main.js to add to its panel.
  * @param {Room} room @param {boolean} open @param {Cab[]} [cabs] the cabinets on the runs (for the gap note) @param {ReturnType<typeof readHeights>} [heights] the project's heights (for the space above) @returns {any[]} */
@@ -387,11 +429,12 @@ function editFields(room, a, cabs, heights) {
     const h = draft?.id === a.id ? draft.sizes : a.hood;
     if (!h) out.push({ type: "button", id: "appHoodStart", label: "Add range hood", primary: true });
     else {
-      for (const [id, label, key] of hoodFields) out.push({ type: "number", id, label, unit: "length", value: h[key], min: 0 });
+      for (const [id, label, key] of hoodFields) out.push({ type: "number", id, label:h.cabinet && key==="height" ? "Hood body height" : label, unit: "length", value: h[key], min: 0 });
       const bottom = a.bottom + a.height + h.gap;
       const error = hoodProblem(room, { ...a, hood: h }, cabs);
-      out.push({ type: "note", id: "appHoodSize", text: error || `Centered · bottom ${fmtIn(bottom)} · top ${fmtIn(bottom + h.height)}`, tone: error ? "error" : "info" });
-      out.push({ type: "note", id: "appHoodNote", text: "Planning sizes only. Check both installation manuals.", more: "Use the cooking surface for the range height. Measure the hood including its flue. This drawing reserves the full envelope. No shroud or duct parts are cut.", tone: "warning" });
+      out.push({ type: "note", id: "appHoodSize", text: error || (h.cabinet ? `Hood · bottom ${sizeIn(bottom)} · top ${sizeIn(bottom + h.height)}` : `Centered · bottom ${fmtIn(bottom)} · top ${fmtIn(bottom + h.height)}`), tone: error ? "error" : "info" });
+      out.push(...storageFields(a,h,error));
+      if (!h.cabinet) out.push({ type: "note", id: "appHoodNote", text: "Planning sizes only. Check both installation manuals.", more: "Use the cooking surface for the range height. Measure the hood including its flue. This drawing reserves the full envelope. No shroud or duct parts are cut.", tone: "warning" });
       if (draft?.id === a.id) {
         out.push({ type: "button", id: "appHoodApply", label: a.hood ? "Update hood" : "Place hood", primary: true, disabled: !!error });
         out.push({ type: "button", id: "appHoodCancel", label: "Cancel hood changes" });
@@ -443,6 +486,21 @@ function editFields(room, a, cabs, heights) {
 export function applianceChange(room, cabs, id, v, num) {
   const st = applianceState;
   if (id === "appEdit") draft = null;
+  if (id.startsWith("appHood")) {
+    const a = room.appliances?.find(x=>x.id===st.edit);
+    const h = draft?.id===st.edit ? draft.sizes : a?.hood;
+    if (a && h?.cabinet) {
+      const cabinet = {...h.cabinet};
+      const setting = cabinetFields.find(([key])=>key===id);
+      if (setting && num!=null) cabinet[setting[2]]=num;
+      else if (id==="appHoodRoute" && (v==="rear" || v==="turn" || v==="rise")) cabinet.route=v;
+      else if (id==="appHoodZone" && num!=null) cabinet.zone=num;
+      else if (id==="appHoodShelves" && num!=null) cabinet.shelves=num;
+      else if (id==="appHoodOpen" && typeof v==="boolean") cabinet.open=v;
+      else if (!hoodFields.some(([key])=>key===id)) return {};
+      draft={id:a.id,sizes:{...h,cabinet}};
+    }
+  }
   const field = hoodFields.find(([key]) => key === id);
   if (field && num != null) {
     const a = room.appliances?.find((x) => x.id === st.edit);
@@ -539,6 +597,16 @@ export function applianceAction(room, cabs, id, heights) {
   const a = (room.appliances ?? []).find((x) => x.id === st.edit);
   if (!a) return { error: "Pick an appliance first." };
   if (a.kind === "range" && id.startsWith("appHood")) {
+    if (id === "appHoodUnder") {
+      const gap = (draft?.id===a.id ? draft.sizes : a.hood ?? hoodStart(a)).gap;
+      const wall = room.runs.find(r=>r.id===a.run)?.wall;
+      const neighbor = room.corners?.find(c=>c.wall===wall || c.other===wall);
+      const top = neighbor ? neighbor.bottom+neighbor.height : heights?.upperTop ?? Math.min(room.walls.height,93*IN);
+      const stock = neighbor?.wrap?.stock ?? 0.75*IN;
+      draft = {id:a.id,sizes:{width:29.53*IN,height:6.1*IN,depth:19.7*IN,gap,
+        cabinet:{route:"rear",width:30*IN,top,stock,depth:12*IN,zone:8*IN,shelves:1,open:true}}};
+    }
+    if (id === "appHoodChimney") draft={id:a.id,sizes:a.hood && !a.hood.cabinet ? a.hood : hoodStart(a)};
     if (id === "appHoodStart") draft = { id: a.id, sizes: a.hood ?? hoodStart(a) };
     if (id === "appHoodCancel") draft = null;
     if (id === "appHoodApply" && draft?.id === a.id) {
