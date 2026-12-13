@@ -1,4 +1,4 @@
-<!-- Why this file exists: on 2026-12-13 the owner asked what the open square at the front corners of every top was, and whether the app's joints are "based in facts, and engineered properly". It holds only what the sources say. The plugin's numbers from it: plugins/cabinet-generator/joints.js. -->
+<!-- Why this file exists: on 2026-12-13 the owner asked what the open square at the front corners of every top was, and whether the app's joints are "based in facts, and engineered properly". It holds only what the sources say. -->
 
 # Carcass, back and drawer joints: the standard's rules and the tested drawings
 
