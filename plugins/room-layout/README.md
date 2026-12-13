@@ -134,3 +134,9 @@ Every change rebuilds the group, one undo step each ("Run A", "Mark a door", "Pl
 - The cabinet generator names a cabinet again when it rebuilds it from outside, and its label goes. The check says so, and **Label cabinets** puts it back.
 - An appliance's parts are for the eye (no door opens), and the ceiling is the walls' height.
 - Lights: under the uppers only (above-cabinet lighting is not planned yet). A driver in a half wall's cabinet is not routed. The strip's own copper is not modelled beyond its feed run; the strip at full output (all channels) is what is sized. Windows are checked against the cabinets' boxes and the top's thickness.
+
+### Storage above a range hood
+
+In **Appliances**, edit a range. Choose **Add range hood** if needed and **Try storage over a 30″ hood**. Edit the body and gap. Choose the duct route and reserve enough room for the full fittings. Set the cabinet top from the floor, box depth, stock and shelves. **Show interior** hides the two fronts. Place or update the hood to see the new storage. Cancel keeps the saved layout.
+
+The [source review and dimensional checks](../../docs/research/hood-storage.md) explain the model mismatch and planning assumptions. This option changes the room preview only. No cabinet parts, holes or duct patterns are sent to the shop.
