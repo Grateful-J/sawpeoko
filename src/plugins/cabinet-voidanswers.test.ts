@@ -71,7 +71,7 @@ vi.mock("sawhorse", () => {
 const from = { id: "com.sawhorse3d.room-layout", name: "Room layout" };
 const ask = (id: string, data: unknown = null) => host.answers[id](data, from);
 const tops = () => host.nodes.filter((n) => n.parent === null).map((n) => [n.id, n.name]);
-type Listed = { id: number; name: string; by: string; outline: [number, number][]; width: number }[];
+type Listed = { id: number; name: string; by: string; outline: [number, number][]; width: number; height: number; proud: number }[];
 
 describe("void fillers, asked for by the Room layout", () => {
   beforeAll(async () => {
@@ -96,6 +96,9 @@ describe("void fillers, asked for by the Room layout", () => {
     const [v] = (await ask("voids")) as Listed;
     expect(v).toMatchObject({ id: 10, name: "Void filler 1", by: "line:cab:7" });
     expect(v.outline[2][0] / 0.0254).toBeCloseTo(30, 4);
+    // For its countertop: its top off the floor (no project here: 34 1/2 in, its 4 in kick in it), and its doors' thickness.
+    expect(v.height / 0.0254).toBeCloseTo(34.5, 4);
+    expect(v.proud / 0.0254).toBeCloseTo(23 / 32, 4);
   });
 
   it("a second in the same space is refused; made again it keeps its name and the old one goes, in one batch", async () => {

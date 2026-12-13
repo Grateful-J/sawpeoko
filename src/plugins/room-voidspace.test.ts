@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planVoid, readVoid } from "../../plugins/cabinet-generator/voidbox.js";
 import { apart, inside, outlineProblem } from "../../plugins/cabinet-generator/voidplan.js";
-import { emptyRoom, segs, type Cab, type Room, type V2 } from "../../plugins/room-layout/room.js";
-import { askFor, besideOf, middle, MOST_FRONTS, refitOf, sameSpace, spacesAt, type Filler, type Space } from "../../plugins/room-layout/voidspace.js";
+import { emptyRoom, segs, signedArea, type Cab, type Room, type V2 } from "../../plugins/room-layout/room.js";
+import { askFor, besideOf, fillerTops, middle, MOST_FRONTS, refitOf, sameSpace, spacesAt, type Filler, type Space } from "../../plugins/room-layout/voidspace.js";
 import { project, random } from "./void.testkit";
 
 const IN = 0.0254;
@@ -16,7 +16,7 @@ const roomOf = (pts: V2[], more: Partial<Room> = {}): Room => ({ ...emptyRoom(),
 /** A base cabinet with its back left corner (facing it) at a place, turned: 0 faces -y, 90 faces +x, and so on. 3/4 in doors stand in front of its box. */
 const base = (id: number, x: number, y: number, turn: number, w: number, d: number, name = `Base ${id}`): Cab => {
   const [c, s] = [Math.round(Math.cos((turn * Math.PI) / 180)), Math.round(Math.sin((turn * Math.PI) / 180))];
-  return { id, name, kind: "base", min: [0, -0.75 * IN, 0], max: [w * IN, d * IN, 31 * IN], world: { linear: [[c, -s, 0], [s, c, 0], [0, 0, 1]], translation: [(x + d * s) * IN, (y - d * c) * IN, 3.5 * IN] } };
+  return { id, name, kind: "base", sideDepth: d * IN, min: [0, -0.75 * IN, 0], max: [w * IN, d * IN, 31 * IN], world: { linear: [[c, -s, 0], [s, c, 0], [0, 0, 1]], translation: [(x + d * s) * IN, (y - d * c) * IN, 3.5 * IN] } };
 };
 /** A bay: a wall along y = 100 from x = 100 back to x = 22, 45 degrees down to (0, 78), along x = 0 to y = 22, 45 degrees to (22, 0). */
 const BAY: V2[] = [[100, 100], [22, 100], [0, 78], [0, 22], [22, 0], [100, 0]];
@@ -26,7 +26,7 @@ const back = base(1, 0, 54, 90, 24, 24);
 const top = base(2, 34, 100, 0, 30, 12);
 const at = (cabs: Cab[], x: number, y: number, room = bay, fillers: Filler[] = []) => spacesAt(room, besideOf(room, cabs, fillers), [x * IN, y * IN]);
 const plan = (s: Space) => planVoid(readVoid(askFor(s)), { draft: defaults(false), project: project(), metric: false });
-const asFiller = (s: Space, id = 9): Filler => ({ id, name: `Void filler ${id}`, by: s.by, outline: s.outline, wall: s.wall, width: s.front.width, at: s.front.at, dir: s.front.dir, turn: s.turn, fillers: { left: null, right: null }, shelves: 1, hinge: null });
+const asFiller = (s: Space, id = 9): Filler => ({ id, name: `Void filler ${id}`, by: s.by, outline: s.outline, wall: s.wall, width: s.front.width, at: s.front.at, dir: s.front.dir, turn: s.turn, fillers: { left: null, right: null }, shelves: 1, hinge: null, height: 35 * IN, proud: 0.75 * IN });
 
 describe("the space under a click", () => {
   it("a bay's corner: across it from one row to the other, its back on the angled wall", () => {
@@ -80,6 +80,15 @@ describe("the space under a click", () => {
     expect(at([back, top], 14, 84, bay, [asFiller(first)]).error).toMatch(/^Void filler 9 stands here/);
     const upper: Cab = { ...top, kind: "wall", world: { ...top.world, translation: [top.world.translation[0], top.world.translation[1], 54 * IN] } };
     expect(at([back, upper], 14, 84).spaces.map((s) => s.by)).toEqual(["line"]);
+  });
+
+  it("lines up with a neighbour's box, not its doors, wherever the neighbour's own axes start", () => {
+    // Made beside another, a cabinet's axes can start 1 1/2 in off its box (the owner's kitchen, 2026-12-12).
+    const off = (c: Cab, by: number): Cab => ({ ...c, min: [c.min[0], c.min[1] - by * IN, c.min[2]], max: [c.max[0], c.max[1] - by * IN, c.max[2]], world: { ...c.world, translation: c.world.translation.map((v, k) => v + c.world.linear[k][1] * by * IN) as [number, number, number] } });
+    const want = inch(at([back, top], 14, 84).spaces[0].outline);
+    for (const by of [1.5, -1.5, 40]) expect(inch(at([off(back, by), off(top, by)], 14, 84).spaces[0].outline), `${by}`).toEqual(want);
+    // With no sides to read (not the generator's), its front is as far out as anything on it.
+    expect(inch(at([{ ...back, sideDepth: undefined }], 14, 84).spaces[0].outline)[0]).toEqual([24.75, 78]);
   });
 
   it("says what to do where there is no such space", () => {
@@ -145,6 +154,31 @@ function overlap(p: V2[], q: V2[]) {
   });
   return least;
 }
+
+describe("the countertop over a filler", () => {
+  const topped: Room = { ...bay, top: { on: true, thickness: 1.5 * IN, overhang: 1 * IN } };
+  const slab = (x0: number, y0: number, x1: number, y1: number) => ({ poly: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]): V2 => [x * IN, y * IN]), z0: 35 * IN, z1: 36.5 * IN });
+  it("goes round the corner from one neighbour's top to the other's, to the walls behind", () => {
+    const f = asFiller(at([back, top], 14, 84).spaces[0]);
+    // The tops beside it are out 3/4 in of door and 1 in: x = 25.75 over the back row, y = 86.25 over the top row.
+    const [t] = fillerTops(topped, [f], [slab(0, 54, 25.75, 78), slab(34, 86.25, 64, 100)]);
+    expect(inch(t.poly)).toEqual([[25.75, 78], [34, 86.25], [34, 100], [22, 100], [0, 78]]);
+    expect([t.z0 / IN, t.z1 / IN]).toEqual([35, 36.5]);
+    expect(signedArea(t.poly)).toBeGreaterThan(0);
+  });
+  it("stops at a bar that is already there, beside a blind end", () => {
+    const side = base(3, 46, 0, 180, 24, 12);
+    const s = at([base(1, 0, 40, 90, 24, 24), side], 12, 25).spaces.find((x) => x.by === "end")!;
+    // The other row's top runs out 12 in past its doors, to y = 24.75, over x = 22 to 46.
+    const [t] = fillerTops(topped, [asFiller(s)], [slab(22, 0, 46, 24.75)]);
+    expect(inch(t.poly)).toEqual([[23.75, 24.75], [23.75, 40], [0, 40], [0, 22], [22, 0], [22, 24.75]]);
+  });
+  it("is none with countertops off, and the plain outline where a slab covers all of its front", () => {
+    const f = asFiller(at([back, top], 14, 84).spaces[0]);
+    expect(fillerTops({ ...topped, top: { ...topped.top, on: false } }, [f], [])).toEqual([]);
+    expect(inch(fillerTops(topped, [f], [slab(20, 70, 60, 92)])[0].poly)).toEqual(inch(f.outline));
+  });
+});
 
 describe("a filler and what moves round it", () => {
   const s = at([back, top], 14, 84).spaces[0];

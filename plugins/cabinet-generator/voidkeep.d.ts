@@ -9,6 +9,6 @@ export function packVoid(ask: VoidAsk, sizes: Sizes, metric: boolean, by?: strin
 export function unpackVoid(kept: unknown): { ask: VoidAsk; sizes: Sizes; metric: boolean; by: string } | null;
 /** A kept filler planned again: the cabinet that was made; null when the entry is not one. */
 export function rebuilt(kept: unknown): (PlannedVoid & { metric: boolean }) | null;
-export function voidOffers(data: unknown, at: { draft: Sizes; project: Project | null; metric: boolean }): ({ info: VoidInfo; height: number } | { why: string })[];
+export function voidOffers(data: unknown, at: { draft: Sizes; project: Project | null; metric: boolean; say: (m: number) => string }): ({ info: VoidInfo; height: number; goes: string; sheet: string; steps: string[] } | { why: string })[];
 export function footprint(outline: V2[], world: Frame): V2[];
 export function planMakeVoid(data: unknown, at: { draft: Sizes; project: Project | null; metric: boolean; others: Cab[]; fillers: { name: string; foot: V2[] }[]; taken: Set<string> }): PlannedVoid & { ask: VoidAsk; by: string };

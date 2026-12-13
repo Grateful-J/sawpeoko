@@ -7,7 +7,7 @@
 // assembly sheets do. Unit-tested in src/plugins/cabinet-voidkeep.test.ts.
 import { pack, unpack, validFrame } from "./keep.js";
 import { apply } from "./row.js";
-import { buildVoid, planVoid, readVoid } from "./voidbox.js";
+import { buildVoid, goesLine, planVoid, readVoid, stepLines } from "./voidbox.js";
 import { apart } from "./voidplan.js";
 
 /** @typedef {import("./voidbox.js").VoidAsk} VoidAsk */
@@ -66,15 +66,15 @@ export function rebuilt(kept) {
 }
 
 /** "void-offers": for each space, what would be made in it or the one line that says why nothing is. @param {unknown} data
- * @param {{ draft: import("./cabinet.js").Sizes, project: import("./project.js").Project | null, metric: boolean }} at
- * @returns {({ info: import("./voidbox.js").VoidInfo, height: number } | { why: string })[]} */
+ * @param {{ draft: import("./cabinet.js").Sizes, project: import("./project.js").Project | null, metric: boolean, say: (m: number) => string }} at `say` writes a length
+ * @returns {({ info: import("./voidbox.js").VoidInfo, height: number, goes: string, sheet: string, steps: string[] } | { why: string })[]} `sheet`: what the box is cut from */
 export function voidOffers(data, at) {
   const list = data && typeof data === "object" ? /** @type {{ spaces?: unknown }} */ (data).spaces : null;
   if (!Array.isArray(list) || !list.length || list.length > MOST_ASKED) throw new Error(`Ask about 1 to ${MOST_ASKED} spaces.`);
   return list.map((x) => {
     try {
       const p = planVoid(readVoid(x), at);
-      return { info: p.info, height: p.sizes.height };
+      return { info: p.info, height: p.sizes.height, goes: goesLine(p.info.goes), sheet: `${p.from.stock || "plywood"}, ${at.say(p.from.thickness)}`, steps: stepLines(p.steps, p.info, at.say) };
     } catch (e) {
       return { why: e instanceof Error ? e.message : String(e) };
     }

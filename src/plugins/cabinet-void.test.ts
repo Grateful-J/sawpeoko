@@ -225,6 +225,14 @@ describe("what it is asked", () => {
     expect(thrown(() => planned({ ...alcove, outline: [[0, 0], [3, 0], [3, 24], [0, 24]], width: 3 }))).toMatch(/narrow|tight/);
     expect(thrown(() => planned({ ...alcove, turn: { left: 120 } }))).toMatch(/closes over/);
   });
+  it("is cut from the panel's sheet when it is one of the project's, else from the project's first", () => {
+    const sheets = [{ name: "Laminated", thickness: 0.752 * IN }, { name: "Birch", thickness: 0.7 * IN }];
+    const of = (over: object) => planVoid(readVoid(ok), { draft: { ...defaults(false), ...over }, project: { ...project(), stocks: sheets }, metric: false }).parts.find((p) => p.name === VOID_BOTTOM)!;
+    const inches = (p: ReturnType<typeof of>) => [p.material, Math.round((p.blank[2] / IN) * 1e4) / 1e4];
+    expect(inches(of({}))).toEqual([expect.stringContaining("Laminated"), 0.752]);
+    expect(inches(of({ stock: "Birch", thickness: 0.7 * IN, frontThickness: 0.7 * IN }))).toEqual([expect.stringContaining("Birch"), 0.7]);
+    expect(inches(of({ stock: "Birch", thickness: 0.6 * IN }))[1]).toBe(0.752);
+  });
   it("is named after the last one, and takes nothing from the panel's own cabinet but its stock", () => {
     const over = { ...defaults(false), layout: "drawers" as const, blind: "left" as const, endLeft: "panel" as const, dados: false };
     const p = planVoid(readVoid(ok), { draft: over, project: project(), metric: false, taken: new Set(["Void filler 1"]) });

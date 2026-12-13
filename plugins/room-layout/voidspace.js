@@ -12,12 +12,15 @@ import { applianceBox, footprint, halfPieces, kindOf, membership, overlaps, runR
 /** What stands beside a space: its outline anticlockwise, and its front as someone facing it sees it (null: a half wall). `solid`: a half wall, scribed to as a wall is.
  * @typedef {{ name: string, poly: V2[], front: { left: V2, right: V2, out: V2 } | null, solid: boolean }} Beside */
 /** A filler in the model, as the Cabinet generator lists it. @typedef {{ id: number, name: string, by: string, outline: V2[], wall: boolean[], width: number, at: V2, dir: V2,
- *   turn: { left: number, right: number }, fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null }} Filler */
+ *   turn: { left: number, right: number }, fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null,
+ *   height: number, proud: number }} Filler `height` its top above the floor, `proud` how far its doors stand in front of its box */
 /** A space to fill: its outline anticlockwise from its front's left end, which edges are walls, the opening in its front, how the fronts
  * beside it turn in, how the front was chosen (`by`) and the words for it.
  * @typedef {{ outline: V2[], wall: boolean[], front: { at: V2, dir: V2, width: number }, turn: { left: number, right: number }, by: "corner" | "line" | "end", words: string }} Space */
 
 const IN = 0.0254;
+/** What the Cabinet generator calls a filler's bottom (voidbox.js VOID_BOTTOM): it tells one from a square cabinet. */
+export const VOID_BOTTOM = "Void bottom";
 /** How far from the click a space is looked for, and how far off a neighbour still counts. A limit on the search, not a size. */
 const REACH = 120 * IN;
 /** The narrowest opening offered: the Cabinet generator says what a door needs. */
@@ -73,9 +76,10 @@ export function besideOf(room, cabs, fillers = []) {
   const out = [];
   for (const c of cabs) {
     if (kindOf(c) === "wall") continue;
-    // Its doors stand in front of its box: a front lines up with the box.
-    const proud = c.min[1] < 0 && c.min[1] > -3 * IN;
-    const p = footprint(proud ? { ...c, min: [c.min[0], 0, c.min[2]] } : c).corners;
+    // Its doors stand in front of its box: a front lines up with the box, where its sides start. A cabinet's own axes may start anywhere
+    // (one made beside another has its neighbour's), so that is read from its sides, never from a zero. With no sides to read, its doors.
+    const face = c.sideDepth ? c.max[1] - c.sideDepth : c.min[1];
+    const p = footprint(face > c.min[1] && face < c.min[1] + 3 * IN ? { ...c, min: [c.min[0], face, c.min[2]] } : c).corners;
     out.push({ name: c.name, poly: round(p), front: { left: p[0], right: p[1], out: unit(sub(p[0], p[3])) }, solid: false });
   }
   const taken = membership(room, cabs).byRun;
@@ -395,3 +399,44 @@ export function refitOf(room, cabs, fillers, f) {
 
 /** The question the Cabinet generator is asked about a space. @param {Space} s @param {{ shelves?: number, hinge?: "left" | "right" | null, fillers?: { left: number | null, right: number | null }, replace?: number | null }} [o] */
 export const askFor = (s, o = {}) => ({ outline: s.outline, wall: s.wall, front: s.front, turn: s.turn, by: s.by, shelves: o.shelves ?? 1, hinge: o.hinge ?? null, fillers: o.fillers ?? { left: null, right: null }, replace: o.replace ?? null });
+
+/**
+ * The countertop over each filler: its space whole, to the walls, and out over its doors as the tops beside it go. Where a front beside it
+ * turns, the edge runs from that top's corner to the next, so the slab goes round the corner in one line; a top already there (a bar) stops it.
+ * @param {Room} room @param {Filler[]} fillers @param {{ poly: V2[], z0: number, z1: number }[]} slabs the other tops
+ * @returns {{ name: string, poly: V2[], z0: number, z1: number }[]}
+ */
+export function fillerTops(room, fillers, slabs) {
+  if (!room.top.on) return [];
+  return fillers.map((f) => {
+    const out = /** @type {V2} */ ([f.dir[1], -f.dir[0]]);
+    const o = f.proud + room.top.overhang;
+    const ends = [f.at, along(f.at, f.dir, f.width)];
+    // In line or square to it, straight out; at an angle between, out as the neighbour's own top goes.
+    const [a, b] = [f.turn.left, -f.turn.right].map((t, i) => {
+      const angled = Math.abs(t) > 0.02 && Math.abs(t) < (80 * Math.PI) / 180;
+      return along(ends[i], angled ? along([out[0] * Math.cos(t), out[1] * Math.cos(t)], f.dir, Math.sin(t)) : out, o);
+    });
+    const z0 = f.height;
+    const z1 = z0 + room.top.thickness;
+    /** @type {Shape} */
+    let lip = { p: [a, b, ends[1], ends[0]], who: [0, 0, 0, 0] };
+    for (const t of slabs) {
+      if (t.z1 <= z0 + TOUCH || t.z0 >= z1 - TOUCH || !lip.p.length || !overlaps(lip.p, t.poly, TOUCH)) continue;
+      const side = round(t.poly);
+      lip = side.map((q, i) => cutBack(lip, q, unit(sub(q, side[(i + 1) % side.length])), 0)).sort((x, y) => (y.p.length > 2 ? area(y.p) : 0) - (x.p.length > 2 ? area(x.p) : 0))[0];
+    }
+    const off = (/** @type {V2} */ p) => dot(sub(p, f.at), out);
+    const run = (/** @type {V2} */ p) => dot(sub(p, f.at), f.dir);
+    const on = lip.p.filter((p) => Math.abs(off(p)) < 1e-6).map(run);
+    const front = lip.p.filter((p) => off(p) >= 1e-6).sort((p, q) => run(p) - run(q));
+    const poly = !front.length || on.length < 2 ? f.outline : [...front, along(f.at, f.dir, Math.max(...on)), ...f.outline.slice(1), f.outline[0], along(f.at, f.dir, Math.min(...on))];
+    return { name: `Top ${f.name}`, poly: straight(poly), z0, z1 };
+  });
+}
+
+/** An outline without corners in one place or along a straight edge. @param {V2[]} p @returns {V2[]} */
+function straight(p) {
+  const far = p.filter((a, i) => Math.hypot(...sub(a, p[(i + 1) % p.length])) > 1e-6);
+  return far.filter((a, i) => Math.abs(cross(sub(a, far[(i + far.length - 1) % far.length]), sub(far[(i + 1) % far.length], a))) > 1e-9);
+}

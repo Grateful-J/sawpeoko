@@ -17,6 +17,8 @@
 // The room is one locked group, "Room", on the tag Room, left out of the cut list and the
 // nesting: Nesting cuts every cabinet in the model and never a wall. Its sizes are kept in the
 // document by the group's id, so an undo brings back the room it undid with its sizes.
+import { createVoid } from "./voidblock.js";
+import { VOID_BOTTOM } from "./voidspace.js";
 import { events, model, plugin, storage, ui, units } from "sawhorse";
 import { overlaps, addSpot, alongRun, at, bareName, cabinetFrame, chainAt, chainsOf, check, clearOfDoors, defaults, emptyRoom, face, faces, floorFor, floorMoves, footprint, frameOnRun, frameUnder, halfOf, halvesAcross, IDENTITY, isLine, kindByPlace, kindFromParts, lineOf, kindOf, KIND_WORD, labelled, LABEL, MARK, membership, MIN_RUN, moveTo, movedBox, nearestWall, nextRunId, packPlan, readHeights, runLeft, readRoom, runEnds, runFor, runRect, seg, segs, snapOnWall, snapRuns, spansLeft, tops, TOL, uppersOver, wallCount, wallLabel, wallName, withProject, isPlain, looseRuns, withRun, applianceBox, withGrid } from "./room.js";
 import { checkSlide, fitRuns, followUpper } from "./fit.js";
@@ -268,7 +270,8 @@ async function stageRoom(b, next, mode, cabsNow, more) {
   const tagOf = { walls: WALLS_TAG, runs: RUNS_TAG, tops: TOPS_TAG, appliances: APPLIANCES_TAG, low: LOW_TAG };
   const standIns = mode === "low" ? lowItems(next, lowWall(metric())) : [];
   const staleLow = !standIns.length && groupId != null && (await model.solids()).some((x) => x.tag === LOW_TAG);
-  const items = [...roomItems(next, cabsNow ?? (await cabinets())), ...standIns].map(({ tag, mat, ...solid }) => ({ ...solid, group: ROOM, tag: tagOf[tag], material: MATERIALS[mat].name }));
+  const cabsFor = cabsNow ?? (await cabinets());
+  const items = [...roomItems(next, cabsFor, voids.tops(next, tops(next, cabsFor))), ...standIns].map(({ tag, mat, ...solid }) => ({ ...solid, group: ROOM, tag: tagOf[tag], material: MATERIALS[mat].name }));
   /** @type {import("sawhorse").Ref | null} */
   let made = null;
   if (items.length) {
@@ -315,7 +318,7 @@ const cabinets = async () => (await scan()).cabs;
 
 /** The cabinets, and the base frames (ladders) standing at the top of the model, in one read: a
  * cabinet's floor is its frame's top (room.js floorFor). `ids`: every node in the model, shown or not. `solids`: every solid as read.
- * @returns {Promise<{ cabs: Cab[], frames: import("./room.js").FrameBox[], ids: Set<number>, solids: import("sawhorse").Solid[] }>} */
+ * @returns {Promise<{ cabs: Cab[], frames: import("./room.js").FrameBox[], ids: Set<number>, solids: import("sawhorse").Solid[], odd: number[] }>} `odd`: the void fillers */
 async function scan() {
   const [nodes, defs, solids] = await Promise.all([model.nodes(), model.definitions(), model.solids()]);
   const byDef = new Map(defs.map((d) => [d.id, d]));
@@ -339,6 +342,8 @@ async function scan() {
   const out = [];
   /** @type {import("./room.js").FrameBox[]} */
   const frames = [];
+  /** The void fillers: cut to their space, they are on no run and are held to it by themselves (voidblock.js). @type {number[]} */
+  const odd = [];
   for (const n of nodes) {
     if (n.kind !== "instance" || n.parent != null || !n.visible || n.id === groupId || n.tag === "Test cuts" || n.tag === WALLS_TAG || n.tag === RUNS_TAG || n.tag === TOPS_TAG) continue;
     const d = n.definition == null ? undefined : byDef.get(n.definition);
@@ -350,6 +355,10 @@ async function scan() {
     // Where it really stands: its parts say, since the generator builds a cabinet beside a neighbour already turned.
     // A sink is drawn in its cabinet and is no part of it (the cabinet generator's SINK and BOWL).
     const every = parts.get(n.id) ?? [];
+    if (every.some((x) => x.name === VOID_BOTTOM)) {
+      odd.push(n.id);
+      continue;
+    }
     const mine = every.filter((x) => !/^(Farmhouse|Undermount) sink( drain)?$/.test(x.name ?? ""));
     // A stacked cabinet has a side a box ("Box 2 left side"): all of them are its side.
     const named = (/** @type {string} */ nm) => mine.filter((x) => x.name === nm || (x.name ?? "").replace(/^Box \d+ (.)/, (_m, /** @type {string} */ c) => c.toUpperCase()) === nm);
@@ -363,7 +372,7 @@ async function scan() {
     const kind = kindByPlace({ id: n.id, name: "", min: f.min, max: f.max, world: f.world }, kindFromParts(mine.map((x) => x.name ?? ""), f.max[2] - f.min[2]));
     out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, sideDepth: sideDepth(f.world.linear, left), node: n, ...(sink ? { sink } : {}), ...(under.length ? { sinkUnder: true } : {}), ...(kind ? { kind } : {}) });
   }
-  return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)), solids };
+  return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)), solids, odd };
 }
 
 /** Name each run's cabinets by their place, and take the place off loose ones. @param {import("sawhorse").FollowBatch} b @param {Cab[]} cabs @param {Room} r */
@@ -412,7 +421,7 @@ async function moveOnRuns(title, cabs, moves) {
     }
     relabel(b, after, next);
   };
-  if (groupId != null && (await model.document()).context == null && (next !== room || topsStale(tops(room, after), (await model.solids()).filter((x) => x.tag === TOPS_TAG)))) return build(next, title, ops, after);
+  if (groupId != null && (await model.document()).context == null && (next !== room || topsStale(slabsOf(room, after), (await model.solids()).filter((x) => x.tag === TOPS_TAG)))) return build(next, title, ops, after);
   const b = model.batch(title);
   ops(b);
   try {
@@ -508,7 +517,7 @@ async function settleRun(id, paired) {
   const cabs = await cabinets();
   const to = runNeeds(room, r, cabs);
   const next = to == null ? room : { ...room, runs: room.runs.map((x) => (x.id === id ? { ...x, depth: to } : x)) };
-  const stale = groupId != null && topsStale(tops(next, cabs), (await model.solids()).filter((x) => x.tag === TOPS_TAG));
+  const stale = groupId != null && topsStale(slabsOf(next, cabs), (await model.solids()).filter((x) => x.tag === TOPS_TAG));
   const named = (membership(next, cabs).byRun.get(id) ?? []).every((m) => labelled(m.label, m.cab.name) === m.cab.name);
   if (to == null && !stale && named) return "";
   const ok = await build(next, to != null ? `Run ${id} depth` : `Fit the room to run ${id}'s new cabinets`, (b) => void relabel(b, cabs, next), cabs);
@@ -594,7 +603,7 @@ async function adoptNew(previous, solids) {
   const changed = [...members.byRun.values()].some((list) => list.some((m) => fresh.has(m.cab.id)));
   if (changed && !lastCabs.some((c) => fresh.has(c.id) && kindOf(c) !== "wall" && floorMoves(c, lastFrames).length)) {
     const next = fitRuns(room, lastCabs, previous);
-    if (next !== room || topsStale(tops(room, lastCabs), solids.filter((x) => x.tag === TOPS_TAG))) {
+    if (next !== room || topsStale(slabsOf(room, lastCabs), solids.filter((x) => x.tag === TOPS_TAG))) {
       if (await build(next, "Fit runs and tops to the cabinets", (b) => void relabel(b, lastCabs, next), lastCabs)) return true;
     }
   }
@@ -730,6 +739,8 @@ function edgeControls(out) {
   }
 }
 
+/** The Void tool's block at the top of the panel, and the fillers in the model (voidblock.js). */
+const voids = createVoid({ ask: (id, request, data) => plugin.ask(id, request, data), notify: (text, kind) => ui.notify(text, kind ? { kind } : undefined), fmt: fmtU, redraw: () => refresh(), after: topFillers });
 let editRun = "";
 /** The block at the top of the panel that asks what to fill an empty run with (fillblock.js). */
 const fill = createFill({ ask: (id, request, data) => plugin.ask(id, request, data), notify: (text, kind) => ui.notify(text, kind ? { kind } : undefined), fmt: fmtU, redraw: () => refresh(), metric, wall: () => settings.wall, after: settleRun, uppers: { can: (rm, run) => uppersOver(rm, rm.runs.filter((r) => r.id === run), settings.wall).length > 0, add: (run) => addUppers(room.runs.filter((r) => r.id === run)) } });
@@ -933,6 +944,22 @@ async function readBeside() {
   return { id: c.id, name: c.name, tall: kindOf(c) === "tall", kinds, offers: besideOffers(room, lastCabs, c.id, kinds, fmtU, settings) };
 }
 
+/** The void filler the selection is in, when it is in one and nothing else. @param {number[]} odd */
+async function oddSelected(odd) {
+  const sel = await model.selection();
+  if (!sel.length || sel.length > 8) return null;
+  const at = new Map((await model.nodes()).map((n) => [n.id, n]));
+  const ids = new Set();
+  for (const it of sel) {
+    const start = it.kind === "instance" || it.kind === "group" ? it.id : it.kind === "solid" ? (await model.solid(it.id))?.parent : it.kind === "face" ? (await model.solid(it.solid))?.parent : null;
+    let n = start == null ? undefined : at.get(start);
+    while (n && !odd.includes(n.id)) n = n.parent == null ? undefined : at.get(n.parent);
+    ids.add(n?.id ?? null);
+  }
+  const [id] = ids;
+  return ids.size === 1 ? id ?? null : null;
+}
+
 /** Choose a whole row or both faces without picking through the slab or selecting the locked room.
  * @param {Run} run @param {boolean} both @param {ReturnType<typeof membership>["byRun"]} byRun */
 function rowMembers(run, both, byRun) {
@@ -949,7 +976,7 @@ function body() {
   const errors = findings.filter((f) => f.tone === "error").length;
   const warnings = findings.filter((f) => f.tone === "warning").length;
   out.push({ type: "note", id: "status", text: roomStatus({ planned: hasPlan(), errors, warnings, placed: lastCabs.length - loose.length, runs: room.runs.length }), tone: errors ? "error" : "info" });
-  out.unshift(...fill.fields(room, lastCabs, editRun));
+  out.unshift(...voids.fields(), ...fill.fields(room, lastCabs, editRun));
   if (fitAvailable) out.push({ type: "button", id: "fitRuns", label: "Fit runs and tops to cabinets", primary: true });
   // A cabinet on no run: a button to put it on one, here where the eye lands (the Cabinets group may be shut).
   if (loose.length && !faces(room).length) out.push({ type: "note", id: "placeNoWall", text: NO_WALL_TO_PLACE, tone: "info" });
@@ -978,7 +1005,7 @@ function body() {
   findings.slice(0, 12).forEach((f, k) => {
     out.push({ type: "note", id: `f${k}`, text: f.text, tone: f.tone });
     if (f.fill) out.push({ type: "button", id: `gap${k}`, label: `Fill the ${fmtU(f.fill.b - f.fill.a)}` });
-    if (f.fix) out.push({ type: "button", id: `fix${k}`, label: f.fix.kind === "pack" ? `Close gaps in run ${f.fix.run}` : f.fix.kind === "shorten" ? (f.fix.half != null ? `Stop run ${f.fix.run} at half wall H${f.fix.half}` : `Stop run ${f.fix.run} at the ${f.fix.what ?? "door"}`) : f.fix.kind === "place" ? "Place it" : f.fix.kind === "change" ? `Change run ${f.fix.run}` : f.fix.kind === "lower" ? `Make H${f.fix.half} ${fmtU(f.fix.to ?? 0)} high` : f.fix.kind === "heights" ? "Set runs and top to the project's heights" : f.fix.kind === "close" ? "Close the room" : f.fix.kind === "tops" ? "Fit the countertops to the cabinets" : f.fix.kind === "run" ? `Make run ${f.fix.run} for them` : f.fix.kind === "runs" ? "Put them on runs" : f.fix.kind === "floor" ? (f.fix.what === "frame" ? "Put it on its base frame" : "Put it on the floor") : f.fix.kind === "depth" ? `Make run ${f.fix.run} ${fmtU(f.fix.to ?? 0)} deep` : f.fix.kind === "tall" ? tallButton(f.fix.what ?? "it") : "Label cabinets", primary: f.tone === "error" });
+    if (f.fix) out.push({ type: "button", id: `fix${k}`, label: f.fix.kind === "void" ? `Refit ${f.fix.what}` : f.fix.kind === "pack" ? `Close gaps in run ${f.fix.run}` : f.fix.kind === "shorten" ? (f.fix.half != null ? `Stop run ${f.fix.run} at half wall H${f.fix.half}` : `Stop run ${f.fix.run} at the ${f.fix.what ?? "door"}`) : f.fix.kind === "place" ? "Place it" : f.fix.kind === "change" ? `Change run ${f.fix.run}` : f.fix.kind === "lower" ? `Make H${f.fix.half} ${fmtU(f.fix.to ?? 0)} high` : f.fix.kind === "heights" ? "Set runs and top to the project's heights" : f.fix.kind === "close" ? "Close the room" : f.fix.kind === "tops" ? "Fit the countertops to the cabinets" : f.fix.kind === "run" ? `Make run ${f.fix.run} for them` : f.fix.kind === "runs" ? "Put them on runs" : f.fix.kind === "floor" ? (f.fix.what === "frame" ? "Put it on its base frame" : "Put it on the floor") : f.fix.kind === "depth" ? `Make run ${f.fix.run} ${fmtU(f.fix.to ?? 0)} deep` : f.fix.kind === "tall" ? tallButton(f.fix.what ?? "it") : "Label cabinets", primary: f.tone === "error" });
   });
   if (settings.tipsOn && hasPlan()) {
     out.push({ type: "note", id: "tipsHead", text: !tipList.length ? "Tips: none for this room." : tipList.length > MOST ? `Tips (first ${MOST} of ${tipList.length})` : "Tips", tone: "info" });
@@ -1109,7 +1136,7 @@ function body() {
     out.push({ type: "note", id: "nestNote", text: "The walls are not cut. Every cabinet is.", tone: "info" });
   }
 
-  const slabs = topAreas(tops(room, lastCabs));
+  const slabs = topAreas(slabsOf(room, lastCabs));
   const say = (/** @type {number} */ m2) => sayArea(m2, metric());
   out.push(section("tops", "5 · Countertops", slabs.lines.length ? say(slabs.total) : room.top.on ? "No countertops yet" : "Off", open === "tops"));
   if (open === "tops") {
@@ -1194,7 +1221,7 @@ await model.followDeletes(async (nodes, batch) => {
   });
   const next = { ...room, runs };
   const labels = relabel(batch, left, next);
-  const stale = topsStale(tops(next, left), (await model.solids()).filter((x) => x.tag === TOPS_TAG));
+  const stale = topsStale(slabsOf(next, left), (await model.solids()).filter((x) => x.tag === TOPS_TAG));
   const save = stale || runs.some((r, i) => r !== room.runs[i]) ? await stageRoom(batch, next, wallsMode, left) : null;
   return async (/** @type {import("sawhorse").BatchResult} */ result) => {
     await save?.(result);
@@ -1223,7 +1250,7 @@ async function refitAfterDelete(ids) {
   seen = now;
   if (groupId == null) return false;
   if (!deletedFromRun(before, now.all, ids, { canRedo: doc.canRedo, inside: doc.context != null })) return false;
-  const stale = topsStale(tops(room, lastCabs), (await model.solids()).filter((x) => x.tag === TOPS_TAG));
+  const stale = topsStale(slabsOf(room, lastCabs), (await model.solids()).filter((x) => x.tag === TOPS_TAG));
   // What `relabel` will rename: the step is made only when there is something to put right.
   const labels = on.filter((m) => labelled(m.label, m.cab.name) !== m.cab.name).length + loose.filter((c) => LABEL.test(c.name)).length;
   if (!stale && !labels) return false;
@@ -1235,6 +1262,18 @@ async function refitAfterDelete(ids) {
 /** @type {import("sawhorse").Panel | null} */
 let panel = null;
 let refreshing = Promise.resolve();
+/** Every countertop: the runs' and the void fillers'. @param {Room} r @param {Cab[]} cabs */
+const slabsOf = (r, cabs) => {
+  const own = tops(r, cabs);
+  return [...own, ...voids.tops(r, own)];
+};
+/** A filler was just made: the countertop goes over it, in a step of its own as after a run is filled. */
+async function topFillers() {
+  const look = await scan();
+  await voids.read(look.odd);
+  if (groupId != null && topsStale(slabsOf(room, look.cabs), look.solids.filter((x) => x.tag === TOPS_TAG))) await build(room, "Countertop over the void filler", undefined, look.cabs);
+}
+
 /** Read the model again and redraw the panel (one at a time, in order). */
 function refresh() {
   refreshing = refreshing
@@ -1253,7 +1292,9 @@ function refresh() {
       // As the model has it (an undo or the Tags pane may have changed it).
       const walls = solids.filter((x) => x.tag === WALLS_TAG);
       wallsMode = !walls.length || walls.some((x) => x.visible) ? "full" : solids.some((x) => x.tag === LOW_TAG && x.visible) ? "low" : "hidden";
-      findings = [...sketchFindings(room, fmtU), ...check(room, lastCabs, fmtU, proj, lastFrames), ...applianceFindings(room, lastCabs, fmtU)];
+      await voids.read(look.odd);
+      voids.selected(room, lastCabs, look.odd.length ? await oddSelected(look.odd) : null);
+      findings = [...sketchFindings(room, fmtU), ...voids.findings(room, lastCabs), ...check(room, lastCabs, fmtU, proj, lastFrames), ...applianceFindings(room, lastCabs, fmtU)];
       // A run with no cabinet on it says so, with the fill's button (not the run the block at the top is asking about already).
       const asking = fill.shown(room, lastCabs, editRun);
       for (const s of emptySpans(room, lastCabs)) if (s.run !== asking) findings.push({ tone: "info", text: emptyLine(s, fmtU), fill: s });
@@ -1266,7 +1307,7 @@ function refresh() {
           console.error("Room layout: the design tips could not be worked out:", e instanceof Error ? e.message : String(e));
         }
       // The tops in the model are as the cabinets stand when the room was last built: say so when they have moved since.
-      const slabs = tops(room, lastCabs);
+      const slabs = slabsOf(room, lastCabs);
       for (const a of room.appliances ?? []) {
         if (a.counter !== "stop") continue;
         const opening = applianceBox(room, a)?.space;
@@ -1422,6 +1463,10 @@ panel = await ui.registerPanel({
       const edge = { front:room.top.overhang, left:0, right:0, ...row.edge, [id === "edgeLeft" ? "left" : id === "edgeRight" ? "right" : "front"]: num };
       return rebuild(withRun(room, { ...row, edge }), "Change countertop edge");
     }
+    if (/^void[A-Z]/.test(id)) {
+      voids.change(id, v, num);
+      return panel?.setBody(body());
+    }
     if (id === "besideKind") {
       besidePick(besideNow, v);
       return panel?.setBody(body());
@@ -1557,10 +1602,12 @@ panel = await ui.registerPanel({
       if (next !== room) await build(next, "Fit runs and tops to cabinets", (b) => void relabel(b, cabs, next), cabs);
       return refresh();
     }
+    if (/^void[A-Z]/.test(id)) return voids.press(id);
     const fix = /^fix(\d+)$/.exec(id);
     if (fix) {
       const f = findings[Number(fix[1])]?.fix;
-      if (f?.kind === "pack" && f.run) await packRun(f.run);
+      if (f?.kind === "void" && f.cab != null) await voids.refit(room, await cabinets(), f.cab);
+      else if (f?.kind === "pack" && f.run) await packRun(f.run);
       else if (f?.kind === "shorten" && f.run) await shortenRun(f.run);
       else if (f?.kind === "relabel") await relabelAll();
       else if (f?.kind === "place" && f.cab != null) return placeCabinet(f.cab);
@@ -2575,6 +2622,46 @@ const pickTool = guarded({
 });
 await ui.registerTool(pickTool);
 
+// --- Tool: Void ----------------------------------------------------------------------------
+
+/** Why the space under the cursor, or the one clicked last, is none; "" when it is one. */
+let voidWhy = "";
+/** The spaces drawn: the one under the cursor, and the one the panel's block is about. @param {import("sawhorse").Tool} tool @param {import("./voidspace.js").Space | null} under */
+async function showVoid(tool, under) {
+  const pic = roomPicture();
+  const picked = voids.shown();
+  for (const [s, color, width] of /** @type {const} */ ([[under, "preview", 3], [picked, "accent", 4]])) {
+    if (!s) continue;
+    pic.overlay.push({ kind: "loop", points: s.outline.map((p) => v3(p, lift)), color, width });
+    const mid = s.outline.reduce((t, p) => [t[0] + p[0] / s.outline.length, t[1] + p[1] / s.outline.length], [0, 0]);
+    if (s === picked || !picked) pic.labels.push({ at: v3([mid[0], mid[1]], lift), text: `${fmtU(s.front.width)} front` });
+  }
+  await tool.setView({ ...pic, busy: false, status: under ? "Click to cut a cabinet to this space." : voidWhy || (hasPlan() ? "Click the empty space between two cabinets or runs." : NO_WALL) });
+}
+await ui.registerTool(guarded({
+  id: "void",
+  onActivate(tool) {
+    voidWhy = "";
+    return showVoid(tool, null);
+  },
+  async onEvent(e, tool) {
+    const p = e.type === "leave" ? null : rayFloor(e);
+    if (!p) return showVoid(tool, null);
+    if (e.type === "click") {
+      voidWhy = voids.click(room, lastCabs, p);
+      if (voidWhy) await ui.notify(voidWhy, { kind: "warning" });
+      await panel?.setBody(body());
+      return showVoid(tool, null);
+    }
+    const under = voids.hover(room, lastCabs, p);
+    return showVoid(tool, under.space);
+  },
+  onCancel(tool) {
+    voidWhy = "";
+    return showVoid(tool, null);
+  },
+}));
+
 // Measurements only. Match the live room group, even between a drop and the panel refresh.
 await plugin.answer("openings", async (data, from) => {
   if (from.id !== "com.sawhorse3d.cabinet-generator" || groupId == null) return [];
@@ -2619,6 +2706,7 @@ events.on("documentOpened", () => {
   chain = [];
   kinds = [];
   fill.reset();
+  voids.reset();
   editRun = "";
   // And so do the cabinets last seen: nothing was deleted from this one, and none of its cabinets is new.
   seen = null;

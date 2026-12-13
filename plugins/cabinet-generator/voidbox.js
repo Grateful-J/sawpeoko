@@ -114,7 +114,11 @@ export function readVoid(data) {
  * square), fixed shelves in dados, and nothing on its ends. Its width and depth are set when the posts are known.
  * @param {Sizes} draft @param {import("./project.js").Project | null} project @param {boolean} metric @param {VoidAsk} ask @param {string} name @returns {Sizes} */
 function frontSizes(draft, project, metric, ask, name) {
-  const s = startedOver({ ...draft, ...clean }, "base", project, metric, name, ask.width, null);
+  // The sheet the panel's next cabinet is cut from, when it is one of the project's; else the project's first, never another.
+  const sheets = project?.stocks ?? [];
+  const named = !sheets.length || sheets.some((x) => x.name === draft.stock && Math.abs(x.thickness - draft.thickness) < 1e-9);
+  const sheet = named ? {} : { stock: sheets[0].name, thickness: sheets[0].thickness, frontThickness: sheets[0].thickness, doorThickness: 0, doorStock: "" };
+  const s = startedOver({ ...draft, ...sheet, ...clean }, "base", project, metric, name, ask.width, null);
   const ladder = s.base === "toekick" ? null : project?.heights?.ladder ?? s.toeKick;
   return {
     ...s, ...clean, base: "toekick", ...(ladder === null ? {} : { toeKick: ladder, height: s.height + ladder }),
@@ -323,6 +327,43 @@ function stepsOf(round, d, parts, { posts }) {
     ...names(/door$/i).map((n) => /** @type {VoidStep} */ ({ kind: "door", pieces: [n], from: FRONT })),
   ];
 }
+
+/** A piece as a sentence names it: "back 2", "right post". @param {string} n */
+const said = (n) => { const x = n.replace(/^Void /, ""); return `${x[0].toLowerCase()}${x.slice(1)}`; };
+
+/**
+ * The build order in words, one line a step. `say` writes a length. Screws are said, and no hole is drilled for them: clamps do not grip a
+ * box whose sides are not square to each other, and the uprights' outer faces are never seen.
+ * @param {VoidStep[]} steps @param {VoidInfo} info @param {(m: number) => string} say @returns {string[]}
+ */
+export function stepLines(steps, info, say) {
+  /** @type {string[]} */
+  const out = [];
+  let held = "";
+  const past = (/** @type {number} */ v, /** @type {string} */ end) => (Math.abs(v) < IN / 64 ? `level with its ${end} end` : `${say(Math.abs(v))} ${v > 0 ? "past" : "short of"} its ${end} end`);
+  for (const s of steps) {
+    const what = s.pieces.map(said);
+    if (s.kind === "lay") {
+      held = what[0];
+      out.push(`Lay ${held} down, its dados up and its top away from you. Dry fit everything first.`);
+    } else if (s.kind === "decks") {
+      const list = [...what].sort((a, b) => Number(b === "bottom") - Number(a === "bottom"));
+      const all = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
+      out.push(`Glue its dados and stand the ${all} in them: they go ${past(s.pass?.right ?? 0, "right")} and ${past(s.pass?.left ?? 0, "left")}.`);
+    } else if (s.kind === "upright") out.push(`Press ${what[0]} straight onto the decks' edges, its end against ${said(s.to ?? "")}. Screw through it into each deck.`);
+    else if (s.kind === "post") out.push(`Slide the ${what[0]} in from the front, level with the decks' fronts.`);
+    else if (s.kind === "kick") out.push("Glue the toe kick in between, under the bottom.");
+    else if (s.kind === "filler") out.push(`Screw the ${what[0]} strip on from inside, in line with the door.`);
+    else if (out[out.length - 1] !== "Hang the doors.") out.push(info.doors > 1 ? "Hang the doors." : "Hang the door.");
+  }
+  // The first upright is screwed once the box can be turned over.
+  const at = out.findIndex((l) => l.startsWith("Slide") || l.startsWith("Glue the toe kick"));
+  out.splice(at < 0 ? out.length : at, 0, `Screw through ${held} into each deck.`);
+  return out;
+}
+
+/** How it goes into the kitchen, in words; "" when there is nothing to say. @param {VoidInfo["goes"]} goes */
+export const goesLine = (goes) => (goes === "first" ? "Set it in before the cabinets beside it." : goes === "built" ? "It cannot slide in past the walls: put it together where it stands." : "");
 
 /** A filler strip in door stock, banded as the doors are. @param {Sizes} s @param {boolean} metric @param {string} material @param {V3} size @param {V3} at @param {string} name @returns {Part} */
 function stripPart(s, metric, material, size, at, name) {

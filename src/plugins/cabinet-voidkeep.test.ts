@@ -6,7 +6,7 @@ import { readVoid } from "../../plugins/cabinet-generator/voidbox.js";
 import { footprint, MOST_ASKED, packVoid, planMakeVoid, rebuilt, unpackVoid, voidOffers } from "../../plugins/cabinet-generator/voidkeep.js";
 import { alcove, askOf, besideCorner, blind, IN, project } from "./void.testkit";
 
-const at = (extra: object = {}) => ({ draft: defaults(false), project: project(), metric: false, others: [], fillers: [], taken: new Set<string>(), ...extra });
+const at = (extra: object = {}) => ({ draft: defaults(false), project: project(), metric: false, others: [], fillers: [], taken: new Set<string>(), say: (m: number) => `${(m / IN).toFixed(2)} in`, ...extra });
 const turned = { linear: [[0, -1, 0], [1, 0, 0], [0, 0, 1]], translation: [1, 2, 0] as [number, number, number] };
 const thrown = (f: () => unknown) => { try { f(); } catch (e) { return (e as Error).message; } return null; };
 const near = (a: unknown, b: unknown, path = ""): void => {
@@ -43,7 +43,18 @@ describe("what the room asks", () => {
   it("what would fit in each space, or why not, one answer each", () => {
     const [a, b, c] = voidOffers({ spaces: [askOf(alcove), askOf(blind), { ...askOf(alcove), outline: "x" }] }, at());
     expect(a).toMatchObject({ info: { doors: 2, goes: "any" } });
-    expect(b).toMatchObject({ info: { goes: "first" } });
+    expect(a).toMatchObject({ goes: "" });
+    expect(b).toMatchObject({ info: { goes: "first" }, goes: "Set it in before the cabinets beside it." });
+    // The build order comes with it, a line a step, in the document's lengths: the decks' tongues (1/4 in less 1/2 mm) go into the sides.
+    expect((a as { steps: string[] }).steps).toEqual([
+      "Lay back 1 down, its dados up and its top away from you. Dry fit everything first.",
+      "Glue its dados and stand the bottom, top and shelf 1 in them: they go 0.23 in past its right end and 0.23 in past its left end.",
+      "Press right side straight onto the decks' edges, its end against back 1. Screw through it into each deck.",
+      "Press left side straight onto the decks' edges, its end against back 1. Screw through it into each deck.",
+      "Screw through back 1 into each deck.",
+      "Glue the toe kick in between, under the bottom.",
+      "Hang the doors.",
+    ]);
     expect(c).toEqual({ why: "The space needs 3 to 12 corners." });
     for (const bad of [null, {}, { spaces: [] }, { spaces: Array(MOST_ASKED + 1).fill(askOf(alcove)) }]) expect(thrown(() => voidOffers(bad, at()))).toMatch(/^Ask about/);
   });
