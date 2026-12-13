@@ -10,7 +10,8 @@
 //
 // Axes are the cabinet's (cabinet.js): x across from its left side, y back from the carcass
 // front, z up from its bottom (the floor, for a cabinet with a toe kick).
-import { hasDoors, hasFaces } from "./sections.js";
+import { microLow } from "./microwave.js";
+import { between, hasDoors, hasFaces, sectionsOf } from "./sections.js";
 import { bandFor, bandList, bandPart, doorStandOff, doorThick, exactThickness, MATERIALS, plan, stockMaterial } from "./cabinet.js";
 import { partMesh } from "./mesh.js";
 import { apply, invert, TOUCH } from "./row.js";
@@ -468,7 +469,8 @@ export function trimChecks(s, metric, say) {
  *   opening above the floor (z = 0 of the model; the countertop's thickness is not modelled);
  * - a range: a cabinet of ours over it deeper than its maker's overhead limit;
  * - a cabinet of the row with an over-the-range microwave under it: its bottom at least 66 in
- *   above the floor.
+ *   above the floor;
+ * - a cabinet of the row with a built-in microwave: its opening at least its maker's height above the floor.
  * @param {Checked[]} row the row, left to right (rowOf) @param {Checked[]} all every cabinet of ours @param {boolean} metric
  * @param {(metres: number) => string} [say] how a length of ours is written (as trimChecks')
  * @returns {string[]}
@@ -517,6 +519,8 @@ export function rowChecks(row, all, metric, say) {
     }
   });
   for (const c of row) {
+    const low = microLow(c.sizes, sectionsOf(c.sizes), between(c.sizes), bottom(c));
+    if (low) out.push(`${c.name}: the microwave's maker asks for at least ${l(low.least)} from the floor to its opening; here it is ${l(low.at)}. Make the section under it taller, or raise the cabinet.`);
     if (!c.sizes.otr) continue;
     const z = bottom(c);
     if (z < OTR.floorToTop * IN - E) out.push(`${c.name} is over an over-the-range microwave with its bottom ${l(z)} above the floor: GE asks for 66 in (1676.4 mm) or more from the floor to the microwave's top. Check your microwave's installation guide.`);

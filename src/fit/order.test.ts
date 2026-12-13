@@ -218,12 +218,12 @@ describe("buildOrder on every box, drawer and tray of every preset, band off", (
       });
     }
   }
-  it("is 44 groups in all", () => {
+  it("is 46 groups in all", () => {
     let count = 0;
     for (const preset of PRESETS) {
       for (const metric of [false, true]) count += built(piecesFor(preset.id, metric, false)).length;
     }
-    expect(count).toBe(44);
+    expect(count).toBe(46);
   });
 });
 

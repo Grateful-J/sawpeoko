@@ -9,6 +9,13 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Choose **Spice rack above** for a selected base cabinet to match its width and position, with a pull-out and closed storage above.
 - Plan one L-shaped upper with different lengths along the two walls. See the gaps to a window or hood and choose shelves, a Lazy Susan, pull-out trays or hanging glass rails at each level. The preview stays out of cutting.
 
+### Added (Built-in microwave, 2026-12-13)
+
+- **Build a tall cabinet around a microwave.** Pick the starting cabinet **Tall · built-in microwave**, or set a section's **Inside** to **Built-in microwave**. Choose Frigidaire Gallery GMBS3068B (27 or 30 in trim), Whirlpool WMBT7030, Summit SMBI24, or type another's sizes.
+- The opening is the maker's cutout. Side strips and rails close the space around the frame, and the doors over and under stay clear of it. When the cabinet is too narrow, too shallow or too low, one button makes it fit.
+- A placed cabinet is checked where it stands: the row warns when a ladder base leaves the microwave's opening under its maker's least height.
+- The microwave is drawn in stainless or black and never cut. The shop sheet names the model to buy, what its shelf carries and where the outlet goes.
+
 ### Added (Void fillers, 2026-12-12)
 
 - **Make a cabinet that fills an odd corner.** Pick **Void** and click the empty space between two cabinets or runs: behind an angled wall, round a corner, in a bay. It lights up as the shape a cabinet is cut to. Pick where its front goes, then **Make it**. The countertop runs over it, from one neighbour's to the next.
