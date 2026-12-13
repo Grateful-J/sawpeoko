@@ -285,7 +285,7 @@ describe("Pack never moves a corner cabinet", () => {
     const a1 = cabOn(rm, a, 1, "A1 · Base 1", 36, 70);
     const cabs = [a1, cabOn(rm, b, 4, "B1 · Base 4", 36, 24)];
     const f = check(rm, cabs, fmt).filter((x) => x.text.includes("A1 sticks out"));
-    expect(f).toEqual([{ tone: "error", text: "A1 sticks out past run A's end." }]);
+    expect(f).toEqual([{ tone: "error", spot: { cabs: [1] }, text: "A1 sticks out past run A's end." }]);
   });
 
   it("does not fit: no Pack and the amount short; skips an obstacle on the way", () => {

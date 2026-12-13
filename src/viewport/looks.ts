@@ -417,35 +417,38 @@ export interface EdgeSets {
 export function edgeSets(edges: Float32Array, normals: Float32Array | undefined, flags: Uint8Array | undefined): EdgeSets {
   const none = new Float32Array(0);
   const n = edges.length / 6;
-  if (!flags || flags.length !== n || !flags.some((f) => (f & (EDGE_SOFT | EDGE_HIDDEN)) !== 0)) {
+  const off = EDGE_SOFT | EDGE_HIDDEN;
+  if (!flags || flags.length !== n || !flags.some((f) => (f & off) !== 0)) {
     return { hard: edges, hardNormals: normals, soft: none, softNormals: none, hidden: none };
   }
-  const hard: number[] = [];
-  const hardN: number[] = [];
-  const soft: number[] = [];
-  const softN: number[] = [];
-  const hidden: number[] = [];
-  const withN = !!normals && normals.length === edges.length;
+  // Counted first, then copied a run at a time: a kitchen has 60,000 edges, and this runs with every edit.
+  let soft = 0;
+  let hidden = 0;
   for (let i = 0; i < n; i++) {
-    const seg = edges.subarray(6 * i, 6 * i + 6);
-    const nn = withN ? normals!.subarray(6 * i, 6 * i + 6) : null;
-    const f = flags[i];
-    if (f & EDGE_HIDDEN) hidden.push(...seg);
-    else if (f & EDGE_SOFT) {
-      soft.push(...seg);
-      if (nn) softN.push(...nn);
-    } else {
-      hard.push(...seg);
-      if (nn) hardN.push(...nn);
-    }
+    if (flags[i] & EDGE_HIDDEN) hidden++;
+    else if (flags[i] & EDGE_SOFT) soft++;
   }
-  return {
-    hard: new Float32Array(hard),
-    hardNormals: withN ? new Float32Array(hardN) : undefined,
-    soft: new Float32Array(soft),
-    softNormals: new Float32Array(softN),
-    hidden: new Float32Array(hidden),
+  const withN = !!normals && normals.length === edges.length;
+  const out = {
+    hard: new Float32Array(6 * (n - soft - hidden)),
+    hardNormals: withN ? new Float32Array(6 * (n - soft - hidden)) : undefined,
+    soft: new Float32Array(6 * soft),
+    softNormals: withN ? new Float32Array(6 * soft) : none,
+    hidden: new Float32Array(6 * hidden),
   };
+  const kind = (i: number) => (flags[i] & EDGE_HIDDEN ? 2 : flags[i] & EDGE_SOFT ? 1 : 0);
+  const at = [0, 0, 0];
+  for (let from = 0; from < n; ) {
+    const k = kind(from);
+    let to = from + 1;
+    while (to < n && kind(to) === k) to++;
+    const [a, b] = [6 * from, 6 * to];
+    [out.hard, out.soft, out.hidden][k].set(edges.subarray(a, b), at[k]);
+    if (withN && k < 2) (k ? out.softNormals : out.hardNormals!).set(normals!.subarray(a, b), at[k]);
+    at[k] += b - a;
+    from = to;
+  }
+  return out;
 }
 
 /** Shade weights (top, front, side) for a normal (lane 15): the theme's three face tones,

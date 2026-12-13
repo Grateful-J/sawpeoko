@@ -47,8 +47,8 @@ test("an undermount sink: a base too narrow for it offers the width, and it hang
   const wide = Math.max(...all.map((x) => x.max[0])) - Math.min(...all.map((x) => x.min[0]));
   expect(high).toBeCloseTo(34.5, 3);
   expect(wide).toBeCloseTo(39, 3);
-  // The bowl is a solid of its own, 34 x 16 in inside.
-  expect(all.filter((x) => Math.abs(x.max[0] - x.min[0] - 34.25) < 1e-3 && Math.abs(x.max[1] - x.min[1] - 16.25) < 1e-3)).toHaveLength(1);
+  // The bowl is a solid of its own, 34 in wide inside and 17 in over its ledges; its rim is the whole sink, 36 x 19 in.
+  for (const [w, d] of [[34.25, 17.25], [36, 19]]) expect(all.filter((x) => Math.abs(x.max[0] - x.min[0] - w) < 1e-3 && Math.abs(x.max[1] - x.min[1] - d) < 1e-3), `${w}`).toHaveLength(1);
   await page.getByRole("tab", { name: "Cut list" }).click();
   await expect(page.locator("tr", { hasText: "Undermount sink" }).first()).toBeVisible();
 });

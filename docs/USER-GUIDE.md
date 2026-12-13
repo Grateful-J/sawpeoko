@@ -61,7 +61,9 @@ The left button belongs to the tool you are using; the middle button, the right 
 
 The view keeps a look-at point on the line of sight at the depth of whatever you last orbited, panned or zoomed toward. It is what the projection switch keeps the same size, what a scene saves with the camera, and what a sheet's viewport uses when it shows the 3D view's camera.
 
-**The grid:** **View > Grid** (or **Ground grid** in the Styles pane) shows or hides the ground grid. It is part of the model's style, so it is one undo step, it is saved with the model, and each scene remembers it: going to a scene shows or hides the grid as it was when the scene was saved or last updated. Hiding the grid hides its lines only: points on the ground still snap to whole grid steps.
+**The grid:** **View > Grid** (or **Ground grid** in the Styles pane) shows or hides the ground grid. It is part of the model's style, so it is one undo step, it is saved with the model, and each scene remembers it: going to a scene shows or hides the grid as it was when the scene was saved or last updated. Hiding the grid hides its lines only: points on the ground still snap to whole grid steps. Far off, where its lines would crowd together, the grid fades out.
+
+**Corner shading:** when the view is still, the insides of things (a sink, a cubby, the gap round a door) go darker, so they read as deep. **View > Corner Shading** turns it off or on for you, on this device. It is off by itself on a computer that draws without a graphics chip.
 
 ## Keys
 

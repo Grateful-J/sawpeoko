@@ -2,6 +2,7 @@
 // A planning envelope, never a cut part or a claim of installation clearance.
 // Derive everything from the range so moving it never leaves an orphan hood.
 import { applianceBox, applianceRect, face, footprint, hitsCorner, hoodBox, overlaps, prism, TOL } from "./room.js";
+import { hoodSpace, storageItems } from "./hoodstorage.js";
 import { readHood } from "./appliancekinds.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -12,6 +13,11 @@ import { readHood } from "./appliancekinds.js";
 export function hoodProblem(room, a, cabs) {
   if (!a.hood) return "";
   if (!readHood(a.hood)) return "Enter positive hood dimensions and a gap above the range.";
+  if (a.hood.cabinet) {
+    const space = hoodSpace(a,a.hood,a.hood.cabinet);
+    if (space.error) return space.error;
+    if (a.hood.cabinet.top > room.walls.height + 1e-9) return "Lower the cabinet top to fit below the ceiling.";
+  }
   if (room.runs.some((r) => r.over === a.id)) return "Remove the linked upper run before adding the hood.";
   const b = hoodBox(room, a);
   if (!b || typeof b.wall !== "number") return "Place the range against a full wall for a wall hood.";
@@ -42,6 +48,7 @@ export function hoodItems(room, a) {
   const h = a.hood;
   const b = hoodBox(room, a);
   if (!h || !b) return [];
+  if (h.cabinet) return readHood(h) ? storageItems(room,a,h,h.cabinet) : [];
   const lip = b.z0 + Math.min(0.05, h.height / 6);
   const neck = b.z0 + Math.min(0.23, h.height / 2);
   const inset = h.width * 0.3;

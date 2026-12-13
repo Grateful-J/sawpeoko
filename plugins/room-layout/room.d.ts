@@ -109,7 +109,9 @@ export interface FrameBox {
   max: V3;
   world: Frame;
 }
+export type Spot = { cabs?:number[]; runs?:string[]; half?:number; openings?:number[]; appliance?:number; zone?:V2[][]; against?:V2[][], elevation?:{cab:[number,number,number,number], hole:[number,number,number,number]} };
 export interface Finding {
+  spot?: Spot;
   tone: "error" | "warning" | "info";
   text: string;
   fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void"; run?: string; half?: number; to?: number; cab?: number; what?: string; wall?: WallKey; cabs?: number[] };

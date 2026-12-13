@@ -257,6 +257,16 @@ function loadMode(): WorkMode {
   }
 }
 
+/** Corner shading (View menu), per viewer: on unless it was turned off here. */
+const CORNER_KEY = "sawhorse.cornerShading";
+function loadCorners(): boolean {
+  try {
+    return localStorage.getItem(CORNER_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 const IMPORT_UNITS_KEY = "sawhorse.importUnits";
 const IMPORT_UNITS: { id: ImportUnit; label: string }[] = [
   { id: "mm", label: "Millimetres" },
@@ -595,6 +605,15 @@ export function App() {
   const [projection, setProjection] = useState<Projection>("parallel");
   const [fitSeq, setFitSeq] = useState(0);
   const [camView, setCamView] = useState<ViewId | null>("iso");
+  const [corners, setCornersState] = useState(loadCorners);
+  const setCorners = useCallback((on: boolean) => {
+    setCornersState(on);
+    try {
+      localStorage.setItem(CORNER_KEY, on ? "1" : "0");
+    } catch {
+      /* a per-viewer convenience only */
+    }
+  }, []);
   const setView = useCallback((v: ViewId) => {
     setViewState(v);
     setViewSeq((n) => n + 1);
@@ -1347,6 +1366,10 @@ export function App() {
         // the file the model has (#71); in a browser with no picker it asks the name (never a
         // download under a name nobody chose).
         const res = await saveFileLate(name, SHZ, as ? undefined : fileHandle.current, { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, async () => {
+          // Keep the picker on the click. The worker may still be waiting to build
+          // the last typed value or recording the settings of a replacement part.
+          const manager = pluginsRef.current?.manager;
+          await manager?.finishCabinetEdits(CABINET_PLUGIN, !!o.queued);
           if (!o.queued) await queue.current;
           const png = (await engineRef.current?.snapshotThumbnail(512)) ?? new Uint8Array();
           // Plugins' document-scoped stores ride along as plugin-data.json (lane 11), written by
@@ -4218,6 +4241,7 @@ export function App() {
         "-",
         { label: "Perspective", checked: projection === "perspective", onSelect: () => setProjection((p) => (p === "perspective" ? "parallel" : "perspective")) },
         { label: "Grid", checked: gridShown(st?.style), title: "Show or hide the ground grid (saved with the document and with each scene)", onSelect: () => setGrid(!gridShown(st?.style)) },
+        { label: "Corner Shading", checked: corners, title: "Darken the insides of sinks, cubbies and gaps when the view is still", onSelect: () => setCorners(!corners) },
         "-",
         ...VIEWS.map((v) => ({ label: `${v.label} view`, onSelect: () => setView(v.id) })),
         "-",
@@ -4261,7 +4285,7 @@ export function App() {
       ),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [st?.can_undo, st?.can_redo, st?.guides?.length, st?.meshes, st?.scenes, st?.graph, st?.style, toolId, apply, applyFromOutside, undo, redo, zoomExtents, projection, setView, selectAll, eraseSelection, selection, selItems, offers, restore, newDocument, openDialog, save, importDialog, importUnits, exportAs, exportSection, sectionAction, makeGroup, makeComponent, explode, explodeCurves, addScene, goScene, activeScene, plugins.menu, mode, setMode, scene?.sheets, exportSheets, setGrid, units, chooseUnits, closeShell, setMessage, exportPlans, exportReview, openFinishes, host],
+    [st?.can_undo, st?.can_redo, st?.guides?.length, st?.meshes, st?.scenes, st?.graph, st?.style, toolId, apply, applyFromOutside, undo, redo, zoomExtents, projection, corners, setCorners, setView, selectAll, eraseSelection, selection, selItems, offers, restore, newDocument, openDialog, save, importDialog, importUnits, exportAs, exportSection, sectionAction, makeGroup, makeComponent, explode, explodeCurves, addScene, goScene, activeScene, plugins.menu, mode, setMode, scene?.sheets, exportSheets, setGrid, units, chooseUnits, closeShell, setMessage, exportPlans, exportReview, openFinishes, host],
   );
 
   const valueLabel = active?.valueLabel() ?? null;
@@ -4457,6 +4481,7 @@ export function App() {
         viewSeq={viewSeq}
         projection={projection}
         fitSeq={fitSeq}
+        corners={corners}
         hud={hud}
         kernel={kernelState}
         info={st ? { hash: st.stats.hash, watertight: st.stats.watertight, objects: st.stats.objects, canUndo: st.can_undo, canRedo: st.can_redo, volume: st.stats.volume_m3 } : undefined}
