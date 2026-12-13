@@ -81,6 +81,47 @@ test("wrap a corner, mix storage levels and edit from either end without adding 
   expect(await cutRows(page)).toEqual(before);
 });
 
+test("review both hinge sides and split shelves at the return seam",async({page})=>{
+  test.setTimeout(120000);
+  await start(page,true);
+  await drawRoom(page,72,60);
+  await page.keyboard.press("Escape");
+  const field=(id:string)=>fld(page,roomPanel,"diagonal"+id);
+  const press=(id:string)=>roomAction(page,"diagonal"+id).click();
+  const result=(id:string)=>page.locator('[data-note="upper'+id+'"]');
+  const before=await cutRows(page);
+  await fld(page,roomPanel,"editWall").selectOption("0");
+  await press("Left");
+  await field("Shape").selectOption("wrap");
+  for (const [id,value] of [["Reach","22"],["Return","46.75"],["Depth","12.752"],["Stock","0.752"]]) {
+    await field(id).fill(value);
+    await field(id).press("Enter");
+  }
+  await field("Review").click();
+  await field("Carrier").selectOption("1");
+  await expect(result("Hardware")).toContainText("19.1008 mm");
+  await expect(result("Pivot")).toContainText("support needed");
+  await expect(result("Swing1")).toContainText("return door");
+  await field("Limit").selectOption("92");
+  await expect(result("Swing1")).toContainText("No contact predicted");
+  await expect(page.locator('img[alt*="Plan with wall 2"]')).toBeVisible();
+  await field("Divider").click();
+  await field("Parts").click();
+  await expect(result("Structure")).toContainText("11 case panels");
+  await expect(result("Shelves")).toContainText("23.998 in");
+  await field("Level0").selectOption("tray");
+  await expect(roomAction(page,"diagonalApply")).toBeDisabled();
+  await field("Level0").selectOption("shelf");
+  await press("Apply");
+  await expect(roomAction(page,"diagonalApply")).toHaveCount(0);
+  await fld(page,roomPanel,"editWall").selectOption("1");
+  await press("Right");
+  await expect(field("Divider")).toBeChecked();
+  await expect(field("Review")).not.toBeChecked();
+  await press("Cancel");
+  expect(await cutRows(page)).toEqual(before);
+});
+
 test("a two-tier corner base can sit under an upper and be edited from either wall",async({page})=>{
   test.setTimeout(120000);
   await start(page,true);
