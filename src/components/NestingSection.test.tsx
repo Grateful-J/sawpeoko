@@ -59,6 +59,31 @@ describe("Nesting section", () => {
     expect(screen.getByTestId("nest-note").textContent).toContain("Kerf 1/8 in");
   });
 
+  it("browses a big job without changing any placements, tags, warnings or exports", () => {
+    const nesting = smallNesting();
+    const [board, sheet] = nesting.pieces;
+    nesting.pieces = [board, sheet, ...Array.from({ length: 12 }, (_, i) => ({ ...sheet, index: i + 3, saw: true, placements: [{ ...sheet.placements[0], tag: String(i + 3) }] }))];
+    const before = JSON.stringify(nesting);
+    const p = props({ nesting, ownerOf: () => "F1 · Drawer base 34", instanceOf: () => "Drawer 2 left" });
+    render(<NestingSection {...p} />);
+    const diagrams = () => [...document.querySelectorAll("figure")].map((el) => el.dataset.piece);
+    expect(diagrams()).toEqual(["1"]);
+    fireEvent.click(screen.getByLabelText("Next diagram"));
+    expect(diagrams()).toEqual(["2"]);
+    fireEvent.click(screen.getByText("Track saw 12"));
+    expect(diagrams()).toEqual(["3"]);
+    fireEvent.change(screen.getByLabelText("Find diagrams"), { target: { value: "F1 Drawer #14" } });
+    expect(diagrams()).toEqual(["14"]);
+    expect(document.querySelector("g.part.on title")?.textContent).toContain("14 F1 · Drawer base · Drawer 2 left");
+    expect(screen.getByTestId("nest-unplaced").textContent).toContain("Top");
+    fireEvent.click(screen.getByText("DXF"));
+    expect(p.onDxf).toHaveBeenCalledWith("lwpolyline");
+    fireEvent.click(screen.getByText("Clear"));
+    fireEvent.click(screen.getByText("Show all"));
+    expect(diagrams()).toHaveLength(14);
+    expect(JSON.stringify(nesting)).toBe(before);
+  });
+
   it("hovering a part lights it in the model, clicking selects it, and the model lights it back", () => {
     const p = props();
     const { rerender } = render(<NestingSection {...p} />);
@@ -1381,9 +1406,9 @@ describe("the spacing line above the diagrams", () => {
     const onCncSetup = vi.fn();
     render(<NestingSection {...props({ bit: null, onCncSetup })} />);
     const line = screen.getByTestId("nest-spacing");
-    expect(line.textContent).toBe("Choose the bit that cuts the outlines. CNC setup…");
-    fireEvent.click(within(line).getByRole("button", { name: "CNC setup…" }));
-    expect(onCncSetup).toHaveBeenCalledTimes(1);
+    expect(line.textContent).toBe("Choose the bit that cuts the outlines. Choose bit…");
+    fireEvent.click(within(line).getByRole("button", { name: "Choose bit…" }));
+    expect(onCncSetup).toHaveBeenCalledWith("tools");
   });
 
   it("says nothing when the gap is enough, or when the parent does not pass a bit", () => {

@@ -1,7 +1,8 @@
 // The cut list by assembly: each piece under the cabinet or base frame it is in.
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, Occurrence } from "../kernel/types";
+import { cutListCsv } from "../cutlist/csv";
 import { row } from "../cutlist/fixture";
 import { CutListPane, groupRows, type CutListPaneProps } from "./CutListPane";
 import { bookshelf } from "../cutlist/fixture";
@@ -156,6 +157,48 @@ describe("Cut list pane: by assembly", () => {
     list.rows[1] = { ...list.rows[1], included: false };
     render(<CutListPane {...props({ list, byAssembly: true, ownerOf: named, ownerKeyOf })} />);
     expect([...document.querySelectorAll("tr.group")].map((tr) => tr.textContent)).toEqual(["Base 1 · 3 pieces", "Base 1 · 2 pieces"]);
+  });
+
+  it("opens a large kitchen by position, finds individual names and keeps the full export", () => {
+    const list = { ...bookshelf(), rows: Array.from({ length: 42 }, (_, i) => row("Side " + i, 1, [12, 372, 488], { key: { definition: i + 1 }, occurrences: [occ(i + 1)] })) };
+    const before = cutListCsv(list);
+    const exportList = vi.fn(() => cutListCsv(list));
+    const owner = (item: Item) => "node" in item && item.node <= 20 ? "C10 · Drawer base 34" : "C2 · Drawer base 2";
+    const instance = (item: Item) => "node" in item && item.node === 21 ? "Drawer 3 left" : null;
+    const p = props({ list, ownerOf: owner, instanceOf: instance, onCsv: exportList });
+    const { rerender } = render(<CutListPane {...p} />);
+    expect(rowsDrawn()).toHaveLength(0);
+    expect([...document.querySelectorAll("tr.group b")].map((b) => b.textContent)).toEqual(["C2 · Drawer base", "C10 · Drawer base"]);
+    fireEvent.click(screen.getByText("C2 · Drawer base"));
+    expect(rowsDrawn()).toHaveLength(22);
+    const find = screen.getByRole("searchbox");
+    fireEvent.change(find, { target: { value: "C2 drawer 3 LEFT" } });
+    expect(rowsDrawn()).toHaveLength(1);
+    fireEvent.click(screen.getByText("Drawer 3 left"));
+    expect(nodesOf(vi.mocked(p.onSelectRows).mock.calls[0][0])).toEqual([[21]]);
+    fireEvent.change(find, { target: { value: "C10 · Drawer base 34" } });
+    expect(rowsDrawn()).toHaveLength(20);
+    fireEvent.change(find, { target: { value: "absent" } });
+    expect(screen.getByRole("status").textContent).toContain("No matches");
+    fireEvent.click(screen.getByText("CSV"));
+    expect(exportList.mock.results[0].value).toEqual(before);
+    fireEvent.click(screen.getByText("Clear"));
+    expect(rowsDrawn()).toHaveLength(22);
+    fireEvent.click(screen.getByText("Expand all"));
+    expect(rowsDrawn()).toHaveLength(42);
+    fireEvent.click(screen.getByText("Collapse all"));
+    expect(rowsDrawn()).toHaveLength(0);
+    rerender(<CutListPane {...p} byAssembly={false} />);
+    expect(rowsDrawn()).toHaveLength(42);
+  });
+
+  it("Shift selects only matching rows, even across cabinets", () => {
+    const onSelectRows = vi.fn();
+    render(<CutListPane {...props({ list: shared(), byAssembly: true, ownerOf, onSelectRows })} />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "left" } });
+    fireEvent.click(rowsDrawn()[0]);
+    fireEvent.click(rowsDrawn()[1], { shiftKey: true });
+    expect(nodesOf(onSelectRows.mock.calls[1][0])).toEqual([[1], [11]]);
   });
 
   it("without the switch, no headings", () => {
