@@ -6,6 +6,7 @@ import type { Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { keptFor, keptMetric, unpack, validFrame, type Kept } from "../../plugins/cabinet-generator/keep.js";
 import { heightKind } from "../../plugins/cabinet-generator/project.js";
 import { apply, compose, IDENTITY, invert, type Frame } from "../../plugins/cabinet-generator/row.js";
+import { microOn } from "../../plugins/cabinet-generator/microwave.js";
 import { sinkShown } from "../../plugins/cabinet-generator/sinkbase.js";
 import { frontProud, trimEnds } from "../../plugins/cabinet-generator/trim.js";
 import { kindByPlace, type Cab as RoomCab, type FrameBox } from "../../plugins/room-layout/room.js";
@@ -174,8 +175,8 @@ export function roomCabsOf(nodes: PacketNode[], defs: PacketDefinition[], roomGr
       const kind = kindByPlace(c, heightKind(m.sizes));
       if (kind) c.kind = kind;
     }
-    // A farmhouse sink is drawn in its cabinet, its apron in front of the doors, and is no part of it: the box starts at the doors.
-    if (m?.sizes && upright && (sinkShown(m.sizes).length || m.sizes.doorPull === "goldenwarm" || m.sizes.drawerPull === "goldenwarm")) {
+    // A farmhouse sink or a microwave is drawn in its cabinet, in front of the doors, and is no part of it: the box starts at the doors.
+    if (m?.sizes && upright && (sinkShown(m.sizes).length || microOn(m.sizes) || m.sizes.doorPull === "goldenwarm" || m.sizes.drawerPull === "goldenwarm")) {
       const c = out[out.length - 1];
       const front = apply(invert(c.world), m.world.translation)[1] - frontProud(m.sizes);
       c.min = [c.min[0], Math.max(c.min[1], front), c.min[2]];

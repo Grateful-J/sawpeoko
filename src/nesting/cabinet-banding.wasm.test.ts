@@ -150,7 +150,7 @@ run("edge banding through the kernel", () => {
         let cuts = 0;
         let holes = 0;
         // A blind corner base, a farmhouse sink's and a cabinet in sections are overlay only (they refuse inset fronts).
-        const fronts = ["blind", "farmhouse", "pantry"].includes(p.id) ? (["overlay"] as const) : (["overlay", "inset"] as const);
+        const fronts = ["blind", "farmhouse", "pantry", "microwave"].includes(p.id) ? (["overlay"] as const) : (["overlay", "inset"] as const);
         const cabinets = fronts.length * 2;
         for (const front of fronts) {
           for (const catalog of ["us", "eu"] as const) {

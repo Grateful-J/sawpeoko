@@ -18,7 +18,8 @@
 //
 // Sizes are metres inside; the panel shows and reads them in the document's units.
 import { events, model, plugin, storage, ui, units } from "sawhorse";
-import { fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
+import { MICRO_FINISHES, MICRO_KINDS, MICROS, microFinishes, microFitted, microFloor, microMaterials, microOn, microShown } from "./microwave.js";
+import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
 import { applyPreset, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
@@ -751,7 +752,11 @@ function sectionFields(s) {
     const x = all[i];
     const id = `sec${i + 1}`;
     out.push(heading(`Section ${i + 1}${i === all.length - 1 ? " · top" : i ? "" : " · bottom"}`));
-    out.push(pick(`${id}In`, "Inside", x.inside, [["trays", "Pull-out trays, no faces"], ["shelves", "Shelves"], ["drawers", "Drawers with faces"]]));
+    out.push(pick(`${id}In`, "Inside", x.inside, [["trays", "Pull-out trays, no faces"], ["shelves", "Shelves"], ["drawers", "Drawers with faces"], ...(i < all.length - 1 || x.inside === "microwave" ? [/** @type {[string, string]} */ (["microwave", "Built-in microwave"])] : [])]));
+    if (x.inside === "microwave") {
+      out.push(...microFields(s));
+      continue;
+    }
     out.push({ type: "number", id: `${id}Count`, label: "How many", unit: "count", value: x.count, min: 0, max: 12 });
     if (i < all.length - 1) out.push(len(`${id}High`, "Height inside", x.high));
     if (x.inside !== "drawers") out.push(pick(`${id}Front`, "Door", x.front, [["door", "Its own"], ...(i ? [/** @type {[string, string]} */ (["shared", "Shared with the section below"])] : []), ["open", "None: it shows"]]));
@@ -759,6 +764,32 @@ function sectionFields(s) {
   if (all.some((x) => x.inside === "trays")) out.push(heading("Trays and shelves"), len("trayHigh", "Tray height", s.trayHigh));
   if (all.some((x) => x.inside === "shelves" && x.count)) out.push(...shelfTypeFields(s));
   out.push(help("The top section takes the height that is left.", "A fixed shelf stands between two sections. Behind a door, trays run on strips that keep them clear of the open hinges, each side a thickness narrower."));
+  return out;
+}
+
+/** A section's built-in microwave: which one, its colour, another's sizes, and a button that makes the cabinet fit it.
+ * @param {import("./cabinet.js").Sizes} s @returns {Field[]} */
+function microFields(s) {
+  /** @type {Field[]} */
+  const out = [pick("micro", "Microwave", s.micro, MICRO_KINDS.map((k) => /** @type {[string, string]} */ ([k, k === "other" ? "Another: type its sizes" : MICROS[k].label])))];
+  const colors = microFinishes(s.micro);
+  if (colors.length > 1) out.push(pick("microFinish", "Color", s.microFinish, colors.map((k) => /** @type {[string, string]} */ ([k, MICRO_FINISHES[k].label]))));
+  if (s.micro === "other") out.push(len("microWide", "Opening width", s.microWide), len("microHigh", "Opening height", s.microHigh), len("microDeep", "Opening depth", s.microDeep), len("microTrimWide", "Frame width", s.microTrimWide), len("microTrimHigh", "Frame height", s.microTrimHigh));
+  const fitted = microFit(s);
+  if (fitted) out.push({ type: "button", id: "microFit", label: `Make it fit: ${microChanges(s, fitted).join(", ")}` });
+  const k = s.micro === "other" ? null : MICROS[s.micro];
+  out.push(help(k?.floor ? `At least ${k.floor} in from the floor. Drawn, never cut.` : "Drawn, never cut.", `${k ? "Sizes are the maker's installation sheet's." : "Type them from the maker's installation sheet."} The section is the maker's cutout; a strip each side takes what the cabinet is wider. The doors over and under it stay clear of the frame, and a rail closes the space to each.${k && !k.floor ? " Its maker's sheets give no least height from the floor: ask before it goes under a counter." : ""} Have the microwave in hand before you cut.`));
+  return out;
+}
+
+/** The cabinet made to fit its microwave, or null when it does, or no button can. @param {import("./cabinet.js").Sizes} s */
+const microFit = (s) => microFitted(s, sectionsOf, between(s), planMetric());
+/** What that changes, in a few words. @param {import("./cabinet.js").Sizes} s @param {import("./cabinet.js").Sizes} to */
+function microChanges(s, to) {
+  const out = [];
+  if (to.width !== s.width) out.push(`${said(to.width)} wide`);
+  if (to.depth !== s.depth) out.push(`${said(to.depth)} deep`);
+  for (const i of /** @type {const} */ ([1, 2, 3])) if (to[`sec${i}High`] !== s[`sec${i}High`]) out.push(`section ${i} ${said(to[`sec${i}High`])} tall`);
   return out;
 }
 
@@ -1307,6 +1338,11 @@ const panel = await ui.registerPanel({
       // An undermount sink hangs in an open cabinet over its doors: no shelf, two stretchers.
       if (id === "bowl" && bowlOn(sizes) && !bowlOn(before)) sizes = { ...sizes, shelves: 0, top: "stretchers", sinkWidth: 0, sinkApron: false };
       if (bowlShort(sizes) !== bowlShort(before)) shown = "";
+      // The button that makes it fit says what it changes, and goes when it does.
+      if (microOn(sizes) || microOn(before)) {
+        const says = (/** @type {Sizes} */ s) => { const to = microFit(s); return to ? microChanges(s, to).join() : ""; };
+        if (id === "micro" || says(sizes) !== says(before)) shown = "";
+      }
       // A new opening starts at its preset's width (the maker's), or none to type.
       if (id === "openLeft" && sizes.openLeft !== before.openLeft) sizes = { ...sizes, openLeftWidth: openingStart(sizes.openLeft, planMetric()) };
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
@@ -1344,6 +1380,16 @@ const panel = await ui.registerPanel({
       if (id === "bowlFit") {
         sizes = read(values);
         if (bowlShort(sizes)) sizes = { ...sizes, width: bowlWidth(sizes, planMetric()) };
+        shown = "";
+        if (editing === null) {
+          draft = sizes;
+          void storage.app.set("sizes", sizes);
+        } else if (!why) liveUpdate();
+        return refresh();
+      }
+      if (id === "microFit") {
+        sizes = read(values);
+        sizes = microFit(sizes) ?? sizes;
         shown = "";
         if (editing === null) {
           draft = sizes;
@@ -1638,10 +1684,10 @@ async function materialsToAdd() {
 }
 
 /** The materials a cabinet's parts are in, with its sink's. @param {import("./cabinet.js").Sizes} s */
-const sheetsOf = (s) => [...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ? [BRONZE] : []), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...bowlMaterials(s)];
+const sheetsOf = (s) => [...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ? [BRONZE] : []), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...bowlMaterials(s), ...microMaterials(s)];
 
-/** What a cabinet shows that is bought, never cut: its rack, or its sink of either kind. @param {Sizes} s */
-const boughtParts = (s) => s.spice ? spiceShown(s) : [...sinkShown(s), ...bowlShown(s)];
+/** What a cabinet shows that is bought, never cut: its rack, its microwave, or its sink of either kind. @param {Sizes} s */
+const boughtParts = (s) => s.spice ? spiceShown(s) : [...sinkShown(s), ...bowlShown(s), ...(microOn(s) ? microShown(s, microFloor(s, sectionsOf(s), between(s))) : [])];
 
 /** @param {ReturnType<typeof plan>} planned @param {Sizes} s */
 const assemblyParts = (planned, s) => [...planned.parts, ...(planned.grips ?? []).map(bronzePart), ...boughtParts(s)];

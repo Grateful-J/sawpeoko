@@ -73,6 +73,12 @@ describe("the next new cabinet's settings", () => {
         const typed = applyPreset(defaults(metric), p.id, metric);
         const before = { ...typed, name: "Next 2" };
         const after = { ...nextDraft(typed, null, metric), name: "Next 2" };
+        // One microwave to a kitchen: its section is shelves in the next cabinet, under the same doors.
+        if (p.id === "microwave") {
+          expect([after.sec1In, after.sec2In, after.sec3In]).toEqual(["shelves", "shelves", "shelves"]);
+          expect(plan(after, metric).error).toBeNull();
+          continue;
+        }
         const plain = RESET.every((k) => JSON.stringify(rec(typed)[k]) === JSON.stringify((trimDefaults(metric) as Record<string, unknown>)[k]));
         if (plain) expect(JSON.stringify(plan(after, metric)), p.id).toBe(JSON.stringify(plan(before, metric)));
         // A starting point with a row feature (a blind corner, a sink, a microwave) is the same cabinet without it.
