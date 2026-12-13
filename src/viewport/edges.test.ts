@@ -29,6 +29,23 @@ describe("edge sets", () => {
     expect([...s.softNormals]).toEqual(nrm(1));
     expect([...s.hidden]).toEqual([...seg(2), ...seg(3)]);
   });
+
+  it("a long mixed list comes out as sorting it one edge at a time does, with or without normals", () => {
+    const flags = Uint8Array.from({ length: 500 }, (_, i) => [0, 0, 3, 3, 3, 1, 4, 5, 2, 0, 6][(i * 7 + (i >> 3)) % 11]);
+    const ids = [...flags.keys()];
+    const e = new Float32Array(ids.flatMap(seg));
+    const n = new Float32Array(ids.flatMap(nrm));
+    const pick = (want: (f: number) => boolean, of: (k: number) => number[]) => ids.filter((i) => want(flags[i])).flatMap(of);
+    const [hid, sof, har] = [(f: number) => !!(f & 4), (f: number) => !(f & 4) && !!(f & 1), (f: number) => !(f & 5)];
+    for (const normals of [n, undefined]) {
+      const s = edgeSets(e, normals, flags);
+      expect([...s.hard]).toEqual(pick(har, seg));
+      expect([...s.soft]).toEqual(pick(sof, seg));
+      expect([...s.hidden]).toEqual(pick(hid, seg));
+      expect([...(s.hardNormals ?? [])]).toEqual(normals ? pick(har, nrm) : []);
+      expect([...s.softNormals]).toEqual(normals ? pick(sof, nrm) : []);
+    }
+  });
 });
 
 describe("tone weights", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize, plan, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { APRONS, apronPull, sinkShown } from "../../plugins/cabinet-generator/sinkbase.js";
+import { solidProblem } from "./solids.testkit.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
 
 const IN = 0.0254;
@@ -59,13 +60,25 @@ describe("a farmhouse sink's base", () => {
   it("the sink is drawn where it stands, its apron over the doors, and is no part to cut", () => {
     for (const apron of ["k6489", "k6488", "k6487"] as const) {
       const s = make({ apron, width: APRONS[apron].base * IN, doorPullEnd: apronPull({ apron }) * IN });
-      const [sink] = sinkShown(s);
-      const at = sink.copies[0].at;
-      expect(at[1] + sink.blank[1]).toBeCloseTo(19.3125 * IN, 6);
-      expect(at[2] + sink.blank[2]).toBeLessThanOrEqual(s.height);
-      expect(at[0]).toBeGreaterThan(0);
+      const shown = sinkShown(s);
+      const [bowl, front] = shown;
+      // The room opens the countertop by the box round what is named the sink: the sheet's, the apron 2 1/4 in before the face.
+      const both = shown.filter((p) => p.name === "Farmhouse sink");
+      const box = [0, 1, 2].map((k) => [Math.min(...both.map((p) => p.copies[0].at[k])), Math.max(...both.map((p) => p.copies[0].at[k] + p.blank[k]))]);
+      expect(box[0][1] - box[0][0]).toBeCloseTo(APRONS[apron].apron[0] * IN, 9);
+      expect(box[1]).toEqual([expect.closeTo(-2.25 * IN, 9), expect.closeTo(19.3125 * IN, 6)]);
+      expect(box[2][1]).toBeLessThanOrEqual(s.height);
+      expect(box[2][1] - box[2][0]).toBeCloseTo(9.625 * IN, 9);
+      expect(box[0][0]).toBeGreaterThan(0);
+      for (const p of shown) {
+        expect(solidProblem(p.mesh)).toBeNull();
+        expect(p.bought).toBe(true);
+        for (let k = 0; k < 3; k++) expect(Math.max(...p.mesh.positions.map((v) => v[k])) - Math.min(...p.mesh.positions.map((v) => v[k])), `${p.name} ${k}`).toBeCloseTo(p.blank[k], 9);
+      }
+      // The bowl is deep, and its drain stands on its floor.
+      expect(Math.max(...bowl.mesh.positions.map((p) => p[2])) - shown[2].copies[0].at[2] + bowl.copies[0].at[2]).toBeGreaterThan(8 * IN);
       // Every corner of the apron is above the doors.
-      const apronLow = Math.min(...sink.mesh.positions.filter((p) => p[1] < 1e-9).map((p) => p[2])) + at[2];
+      const apronLow = front.copies[0].at[2];
       for (const d of boxes(s).filter((b) => /door$/.test(b.name))) expect(apronLow - d.b[2]).toBeGreaterThan(1e-3);
       expect(plan(s, false).parts.some((p) => p.bought)).toBe(false);
     }

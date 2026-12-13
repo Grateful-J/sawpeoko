@@ -40,7 +40,7 @@ export const CLEARANCE = 2.5 * IN;
 const lap = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ b0, /** @type {number} */ b1) => Math.min(a1, b1) - Math.max(a0, b0);
 
 /** The parts a drawn appliance has past its own box (room-layout's appmodels.js): pulls, knobs and grates, which no check counts. */
-const PAST_BOX = /, (door pull|knob \d+|dial|handle|window|oven window|burner \d+|grates)$/;
+const PAST_BOX = /, (door pull|knob \d+|dial|handle|window|oven window|burner \d+|grates(?: \d+)?)$/;
 
 /** The room's solids with each drawn appliance (a range, a dishwasher, a wine fridge, a wine rack, a microwave: a case, and parts
  * named for it) as one box of its own size, so a check reads the same whatever is drawn on its front. A refrigerator's parts, a

@@ -1,6 +1,7 @@
 // @ts-check
 import { turnIssue } from "./turnbase.js";
 import { copyWrap, skin, storageIssue } from "./cornerstorage.js";
+import { rounded } from "./drawn.js";
 // Room layout: the pure part (no app calls), so it can be tested on its own.
 //
 // A room is drawn on the floor (world XY, z up, metres). Its walls are a chain of points on
@@ -1608,6 +1609,8 @@ function sinkGaps(g, cabs, s0, s1, front) {
 
 /** The walls of an undermount sink as drawn: the countertop's hole is inside them (the cabinet generator's undermount.js WALL). */
 const SINK_WALL = 0.125 * IN;
+/** The round of its corners as drawn (undermount.js CORNER): for the eye, a starting value. */
+const SINK_CORNER = 0.75 * IN;
 
 /** The holes in a top over its undermount sinks: each over the bowl, when the top covers it whole (from `s0` to `s1`, `d0` to `d1`
  * out from the face). As with a farmhouse sink, none on a wall that is not square to the model. For the eye: the stone is cut from
@@ -1620,7 +1623,7 @@ function sinkHoles(g, cabs, s0, s1, d0, d1) {
     const [a, b] = [Math.min(p.s, q.s) + SINK_WALL, Math.max(p.s, q.s) - SINK_WALL];
     const [near, far] = [Math.min(p.d, q.d) + SINK_WALL, Math.max(p.d, q.d) - SINK_WALL];
     if (!(a > s0 + TOL && b < s1 - TOL && near > d0 + TOL && far < d1 - TOL && b > a && far > near)) return [];
-    return [{ a, b, near, far, poly: /** @type {V2[]} */ ([at(g, a, near), at(g, b, near), at(g, b, far), at(g, a, far)]) }];
+    return [{ a, b, near, far, poly: rounded(a, b, near, far, Math.min(SINK_CORNER, (b - a) / 4, (far - near) / 4)).map(([u, v]) => at(g, u, v)) }];
   });
 }
 

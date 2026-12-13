@@ -5,7 +5,7 @@
 // A cabinet with `bowl: "none"` never uses this.
 //
 // Axes are the cabinet's (cabinet.js): y = 0 the carcass front, z up from the floor.
-import { partMesh } from "./mesh.js";
+import { loft, rounded, turned } from "./drawn.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -13,14 +13,15 @@ const MM = 0.001;
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {"stainless" | "gunmetal" | "black" | "gray" | "white" | "brown"} SinkFinish */
 
-/** The makers' spec sheets (inches). `wide` and `deep`: the whole sink, side to side and front to back. `bowl`: its inside, and how deep.
+/** The makers' spec sheets (inches). `wide` and `deep`: the whole sink, side to side and front to back. `bowl`: its inside, and how deep; `over`: front to back
+ * over the ledges a board slides on, where the sheet says.
  * `base`: the narrowest cabinet the sheet takes. `drain`: its centre from the bowl's right side (null: the middle) and from its back;
  * Ruvati prints "Rear Center" and no distance, so its 5 in is a starting value for the drawing. `finishes`: the colours sold.
  * Kraus's KWU110-36 is sold in stainless only; its KWU110-32 in "Black Stainless" too (model KWU110-32/PGM). */
 export const BOWLS = {
-  "kwu110-36": { label: "Kraus Kore KWU110-36, 39 in base", wide: 36, deep: 19, bowl: [34, 16, 9], base: 39, drain: [5, 5], finishes: /** @type {SinkFinish[]} */ (["stainless"]) },
-  "kwu110-32": { label: "Kraus Kore KWU110-32, 36 in base", wide: 32, deep: 19, bowl: [30, 16, 10], base: 36, drain: [5, 5], finishes: /** @type {SinkFinish[]} */ (["stainless", "gunmetal"]) },
-  rvg2080: { label: "Ruvati RVG2080, 36 in base", wide: 32, deep: 19.25, bowl: [30.25, 16.75, 9.5], base: 36, drain: [null, 5], finishes: /** @type {SinkFinish[]} */ (["black", "gray", "white", "brown"]) },
+  "kwu110-36": { label: "Kraus Kore KWU110-36, 39 in base", wide: 36, deep: 19, bowl: [34, 16, 9], over: 17, base: 39, drain: [5, 5], finishes: /** @type {SinkFinish[]} */ (["stainless"]) },
+  "kwu110-32": { label: "Kraus Kore KWU110-32, 36 in base", wide: 32, deep: 19, bowl: [30, 16, 10], over: 17, base: 36, drain: [5, 5], finishes: /** @type {SinkFinish[]} */ (["stainless", "gunmetal"]) },
+  rvg2080: { label: "Ruvati RVG2080, 36 in base", wide: 32, deep: 19.25, bowl: [30.25, 16.75, 9.5], over: 16.75, base: 36, drain: [null, 5], finishes: /** @type {SinkFinish[]} */ (["black", "gray", "white", "brown"]) },
 };
 export const BOWL_KINDS = /** @type {const} */ (["none", "kwu110-36", "kwu110-32", "rvg2080", "other"]);
 /** The colours: what the panel calls each, and how it is drawn (by eye: no maker prints a colour value). @type {Record<SinkFinish, { label: string, color: [number, number, number, number] }>} */
@@ -38,6 +39,12 @@ const FINISH_KEYS = /** @type {SinkFinish[]} */ (Object.keys(FINISHES));
  * inside them: SINK_WALL there is this). */
 const RIM = 1 * IN;
 export const WALL = 0.125 * IN;
+/** Starting values for the drawing too (no sheet read prints them): the bowl's corners, the curve from its walls to its floor, how far
+ * down the ledges are, and the flange it hangs by. */
+const CORNER = 0.75 * IN;
+const COVE = 0.5 * IN;
+const LEDGE = 1 * IN;
+const FLANGE = 0.0625 * IN;
 /** The narrowest a stretcher is built, as the cabinet's own check has it. @param {boolean} metric */
 const least = (metric) => (metric ? 50 * MM : 2 * IN);
 
@@ -64,8 +71,8 @@ export const bowlOn = (s) => !!s.bowl && s.bowl !== "none";
 /** The sink's sizes, in metres. @param {Sizes} s */
 function sinkOf(s) {
   const k = BOWLS[/** @type {keyof typeof BOWLS} */ (s.bowl)];
-  if (!k) return { wide: s.bowlWide, deep: s.bowlDeep, bowl: [s.bowlWide - 2 * RIM, s.bowlDeep - 2 * RIM, s.bowlHigh], base: s.bowlBase, drain: [null, 5 * IN] };
-  return { wide: k.wide * IN, deep: k.deep * IN, bowl: k.bowl.map((v) => v * IN), base: k.base * IN, drain: k.drain.map((v) => (v === null ? null : v * IN)) };
+  if (!k) return { wide: s.bowlWide, deep: s.bowlDeep, bowl: [s.bowlWide - 2 * RIM, s.bowlDeep - 2 * RIM, s.bowlHigh], over: s.bowlDeep - 2 * RIM, base: s.bowlBase, drain: [null, 5 * IN] };
+  return { wide: k.wide * IN, deep: k.deep * IN, bowl: k.bowl.map((v) => v * IN), over: k.over * IN, base: k.base * IN, drain: k.drain.map((v) => (v === null ? null : v * IN)) };
 }
 
 /** Where the stretchers end at the rear: the rear edge when the back is in a groove, else the back's face. @param {Sizes} s */
@@ -119,6 +126,20 @@ export const BOWL = "Undermount sink";
 /** @param {Sizes} s @returns {{ name: string, color: [number, number, number, number] }[]} */
 export const bowlMaterials = (s) => (bowlOn(s) ? [{ name: `${BOWL}, ${FINISHES[s.bowlFinish].label.toLowerCase()}`, color: FINISHES[s.bowlFinish].color }, { name: `${BOWL} drain`, color: [96, 98, 102, 255] }] : []);
 
+/** A kitchen sink's strainer, standing on the bowl's floor: the flange of a 3 1/2 in drain (the makers' sheets), its dish and its knob.
+ * @param {string} name */
+export const strainer = (name) =>
+  turned(name, /** @type {[number, number][]} */ ([[1.75, 0], [1.75, 0.08], [1.45, 0.12], [1.24, 0.03], [0.34, 0.06], [0.3, 0.4]].map(([r, z]) => [r * IN, z * IN])), 20);
+
+/** A bowl's inside, as rings from its top down to its floor: round corners, and a curve into the floor. `x0` to `x1` and `y0` to `y1` at
+ * the floor's level before the curve. @param {number} x0 @param {number} x1 @param {number} y0 @param {number} y1 @param {number} top @param {number} floor @returns {import("./mesh.js").V3[][]} */
+export function bowlRings(x0, x1, y0, y1, top, floor) {
+  const r = Math.min(CORNER, (x1 - x0) / 4, (y1 - y0) / 4);
+  const c = Math.min(COVE, r * 0.7, (top - floor) / 4);
+  const ring = (/** @type {number} */ inset, /** @type {number} */ z) => rounded(x0 + inset, x1 - inset, y0 + inset, y1 - inset, r - inset).map(([x, y]) => /** @type {import("./mesh.js").V3} */ ([x, y, z]));
+  return [ring(0, top), ...[0, 1, 2, 3].map((k) => ring(c * (1 - Math.cos((Math.PI * k) / 6)), floor + c * (1 - Math.sin((Math.PI * k) / 6))))];
+}
+
 /** The sink where it hangs, to look at: never cut, and left out of the cut list. @param {Sizes} s @returns {import("./cabinet.js").Part[]} */
 export function bowlShown(s) {
   if (!bowlOn(s)) return [];
@@ -126,25 +147,39 @@ export function bowlShown(s) {
   const [bw, bd, bh] = k.bowl;
   if (!(bw > 0 && bd > 0 && bh > 0)) return [];
   const [skin, metal] = bowlMaterials(s);
-  const size = /** @type {[number, number, number]} */ ([bw + 2 * WALL, bd + 2 * WALL, bh + WALL]);
+  const size = /** @type {[number, number, number]} */ ([bw + 2 * WALL, k.over + 2 * WALL, bh + WALL]);
   const at = /** @type {[number, number, number]} */ ([(s.width - size[0]) / 2, (railEnd(s) - size[1]) / 2, s.height - size[2]]);
-  const bowl = partMesh(BOWL, size, [{ min: [WALL, WALL, WALL], max: [size[0] - WALL, size[1] - WALL, size[2]] }]);
-  // The drain: a 3 1/2 in disc (both makers' sheets) on the bowl's floor, facing the wall side's corner as the sheet draws it.
-  const r = 1.75 * IN;
-  const high = 0.125 * IN;
-  const n = 24;
-  const ring = Array.from({ length: n }, (_, i) => [r + r * Math.cos((2 * Math.PI * i) / n), r + r * Math.sin((2 * Math.PI * i) / n)]);
-  const up = Array.from({ length: n }, (_, i) => i);
-  const disc = {
-    name: `${BOWL} drain`,
-    positions: /** @type {[number, number, number][]} */ ([...ring.map(([x, y]) => [x, y, 0]), ...ring.map(([x, y]) => [x, y, high])]),
-    faces: [[[...up].reverse()], [up.map((i) => i + n)], ...up.map((i) => [[i, (i + 1) % n, ((i + 1) % n) + n, i + n]])],
-    merge_coplanar: false,
-  };
+  const flat = (/** @type {number} */ z) => (/** @type {[number, number]} */ [x, y]) => /** @type {import("./mesh.js").V3} */ ([x, y, z]);
+  const r = Math.min(CORNER, bw / 4, bd / 4);
+  const out = rounded(0, size[0], 0, size[1], r + WALL);
+  // From its under side up, over its edge, down past the ledges (as wide as they are front to back) and into the bowl.
+  const ledge = (k.over - bd) / 2;
+  const down = size[2] - LEDGE;
+  const wide = rounded(WALL, size[0] - WALL, WALL, size[1] - WALL, r);
+  // At its ends the ledge is a hair wide, so it is a face all round, and has no line there.
+  const hair = ledge > 0 ? 0.1 * MM : 0;
+  const atEnd = (/** @type {import("./mesh.js").V3} */ p) => ledge > 0 && Math.abs(p[2] - down) < 1e-9 && (p[0] < WALL + 2 * hair || p[0] > size[0] - WALL - 2 * hair);
+  const bowl = loft(
+    BOWL,
+    [out.map(flat(0)), out.map(flat(size[2])), ...(ledge > 0 ? [wide.map(flat(size[2])), wide.map(flat(down))] : []), ...bowlRings(WALL + hair, size[0] - WALL - hair, WALL + ledge, size[1] - WALL - ledge, ledge > 0 ? down : size[2], WALL)],
+    { hide: (a, b) => atEnd(a) && atEnd(b) },
+  );
+  // The drain: a 3 1/2 in strainer (both makers' sheets) on the bowl's floor, facing the wall side's corner as the sheet draws it.
+  const drain = strainer(`${BOWL} drain`);
+  const dr = 1.75 * IN;
   const cx = k.drain[0] === null ? at[0] + size[0] / 2 : at[0] + WALL + bw - k.drain[0];
-  const cy = at[1] + WALL + bd - /** @type {number} */ (k.drain[1]);
-  return [
+  const cy = at[1] + WALL + ledge + bd - /** @type {number} */ (k.drain[1]);
+  /** @type {import("./cabinet.js").Part[]} */
+  const parts = [
     { name: BOWL, material: skin.name, blank: size, copies: [{ at, name: BOWL }], mesh: bowl, grain: "none", bought: true },
-    { name: disc.name, material: metal.name, blank: [2 * r, 2 * r, high], copies: [{ at: [cx - r, cy - r, at[2] + WALL], name: disc.name }], mesh: disc, grain: "none", bought: true },
+    { name: drain.name, material: metal.name, blank: [2 * dr, 2 * dr, 0.4 * IN], copies: [{ at: [cx - dr, cy - dr, at[2] + WALL], name: drain.name }], mesh: drain, grain: "none", bought: true },
   ];
+  // The flange round it, out to the sheet's whole size: what the clips hold up to the stone.
+  const [fx, fy] = [(k.wide - size[0]) / 2, (k.deep - size[1]) / 2];
+  if (fx > FLANGE && fy > FLANGE) {
+    const [edge, hole] = [rounded(0, k.wide, 0, k.deep, r), rounded(fx, k.wide - fx, fy, k.deep - fy, r + WALL)];
+    const rim = loft(`${BOWL} rim`, [edge.map(flat(0)), edge.map(flat(FLANGE)), hole.map(flat(FLANGE)), hole.map(flat(0))], { round: true });
+    parts.push({ name: rim.name, material: skin.name, blank: [k.wide, k.deep, FLANGE], copies: [{ at: [at[0] - fx, at[1] - fy, s.height - FLANGE], name: rim.name }], mesh: rim, grain: "none", bought: true });
+  }
+  return parts;
 }

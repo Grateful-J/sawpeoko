@@ -4,6 +4,16 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Sinks and appliances that look real, 2026-12-13)
+
+- Round handles, knobs and bowls cost nothing while you orbit: the graphics chip picks their outline. Sorting the model's lines after an edit is quicker.
+- Picking a round thing lights its real edges, not every facet.
+- The floor grid fades out far off instead of shimmering.
+- **Real depth.** When the view is still, the insides of sinks, cubbies and gaps go darker, so a bowl looks like a bowl. **View > Corner Shading** turns it off. Orbiting is as quick as it was.
+- Sinks are drawn with round corners, a curved floor, ledges, a rim and a drain, and the countertop opens to match. Cuts and sizes are what they were.
+- Arch, knob and cup pulls read as smooth, not as strips.
+- **Better appliances.** Ranges have round knobs, real burners and three grate sections; doors have eased edges; handles are round bars; the wine fridge shows its racks. A kitchen saved before shows them the next time its room is changed.
+
 ### Added (Room layout)
 
 - Try a two-tier Lazy Susan below an independent corner upper. Check both wall lengths, the post height and the turning circle before committing any floor space. The preview stays out of the cut list.

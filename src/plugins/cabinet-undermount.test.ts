@@ -26,12 +26,17 @@ describe("an undermount sink's base", () => {
         // Mid way between the front and the rear edge (the back is in a groove), hung from the top.
         const at = (wide: number, deep: number): Box => ({ name: bowl, a: [s.width / 2 - (wide / 2) * IN, s.depth / 2 - (deep / 2) * IN, s.height - bh * IN], b: [s.width / 2 + (wide / 2) * IN, s.depth / 2 + (deep / 2) * IN, s.height] });
         for (const b of boxes(s, metric)) if (!/Back/.test(b.name)) expect(meet(b, at(w, d)), b.name).toBeLessThanOrEqual(1e-4);
-        const [sink, drain] = bowlShown(s);
-        // Its drawn inside is the sheet's bowl.
+        const [sink, drain, rim] = bowlShown(s);
+        // Its drawn inside is the sheet's bowl: Kraus's is 17 in front to back over the ledges and the printed 16 in under them.
+        const over = bowl === "rvg2080" ? bd : 17;
         expect(sink.blank[0] / IN).toBeCloseTo(bw + 0.25, 6);
-        expect(sink.blank[1] / IN).toBeCloseTo(bd + 0.25, 6);
+        expect(sink.blank[1] / IN).toBeCloseTo(over + 0.25, 6);
+        const wallAt = (z: number) => sink.mesh.positions.filter((p) => Math.abs(p[2] - z) < 1e-9 && p[1] > 0.125 * IN - 1e-9 && p[1] < sink.blank[1] - 1e-9).map((p) => p[1] / IN);
+        const inner = wallAt(sink.blank[2] - IN);
+        if (over !== bd) expect([Math.min(...inner), Math.max(...inner)].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([0.125, over + 0.125]);
+        expect(rim.blank.slice(0, 2).map((v) => v / IN)).toEqual([expect.closeTo(w, 6), expect.closeTo(d, 6)]);
         expect(sink.copies[0].at[2] + sink.blank[2]).toBeCloseTo(s.height, 9);
-        for (const p of [sink, drain]) {
+        for (const p of [sink, drain, rim]) {
           expect(solidProblem(p.mesh)).toBeNull();
           expect(p.bought).toBe(true);
           expect(bowlMaterials(s).some((m) => m.name === p.material)).toBe(true);
