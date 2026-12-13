@@ -4534,9 +4534,10 @@ export function App() {
           // #56: the glue-up notes only from a nesting of the model as it is now and of the
           // same parts as the list.
           nested: nestShown && !nestProblem && nestScene === scene && nesting?.visible_only === cutList?.visible_only ? nesting : null,
-          nesting: nestShown ? (
+          nesting: nestShown ? (focus) => (
             <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
+              focus={focus}
               ownerOf={nestScene === scene ? ownerOfItem : undefined}
               instanceOf={nestScene === scene ? instanceOfItem : undefined}
               nesting={nesting}
