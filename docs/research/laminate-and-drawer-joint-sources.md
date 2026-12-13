@@ -75,12 +75,8 @@ Not found: any source that names the open pocket of a stopped dado under a flush
 | Butt joint, glue and staples | "Cut, sand, glue and staple through the ends at a slight angle ... After that, slide the bottom in, nail it off." | TW-DRW, R. Palechuk |
 | Fasteners through the sub-front | "You staple through the front; that way once the face is on, it's all hidden." | WW-DBB, contributor D |
 | Opinions on strength differ | "With the hammer test, three pocket screws and a butt joint will hold up better than the rabbet or lock joint (in plywood)." Against: "With both using glue and fasteners, either would be plenty stable for a drawer." | WW-DBB, contributors K and A |
-| The lock rabbet needs both faces | Front and back: "the groove for the drawer bottom must be on the inside face, which is the opposite side of the rabbet!" | PW-DRW | Popular Woodworking, "Fast-and-Easy Drawer Boxes" | https://popularwoodworking.com/techniques/fast-and-easy-drawer-boxes |
-| JUZA | DP Juza Woods + Fixtures, "Our Construction Process - Drawer Boxes" (a maker's own page) | https://dpjuza.com/?p=706 |
-| TIC-QQQ |
-| The lock rabbet and Blum | Blum's concealed runners "require a different amount of space from the bottom of the drawer to the drawer-bottom groove than the 1/4 in. allowed by the QQQ system." | PW-DRW | Popular Woodworking, "Fast-and-Easy Drawer Boxes" | https://popularwoodworking.com/techniques/fast-and-easy-drawer-boxes |
-| JUZA | DP Juza Woods + Fixtures, "Our Construction Process - Drawer Boxes" (a maker's own page) | https://dpjuza.com/?p=706 |
-| TIC-QQQ |
+| The lock rabbet needs both faces | Front and back: "the groove for the drawer bottom must be on the inside face, which is the opposite side of the rabbet!" | TIC-QQQ |
+| The lock rabbet and Blum | Blum's concealed runners "require a different amount of space from the bottom of the drawer to the drawer-bottom groove than the 1/4 in. allowed by the QQQ system." | TIC-QQQ |
 | A true dovetail on a flat table | "a true dovetail joint is not possible in a flatbed nested CNC format." | WW-DT1, contributor C |
 | The nested look-alike | Cut "with a straight bit and a low angle dovetail bit"; one shop's tools: "1/4" comp, 3/8" DS, 3/8" comp, and the dovetail bit". | WW-DT1, contributors A and F |
 | Its speed | "cutting drawer parts from a single sheet of 5x5 Baltic birch took nearly an hour." | WW-DT2, contributor D |
