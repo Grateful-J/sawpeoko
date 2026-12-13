@@ -21,6 +21,7 @@ import { fitPull } from "./goldenwarm.js";
 import { heightKind } from "./project.js";
 import { matchFronts } from "./match.js";
 import { partMesh } from "./mesh.js";
+import { PAN, panBase, panRoom, panIssue, readPan, withoutPan } from "./panbase.js";
 import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
 import { normalizeTrim, trimDefaults } from "./trimsizes.js";
@@ -98,7 +99,7 @@ const MM = 0.001;
  *   bandPremill: number, bandWasteEnd: number,
  *   stock: string,
  *   doorThickness: number, doorStock: string,
- * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./microwave.js").MicroSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes} Sizes
+ * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./microwave.js").MicroSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes & import("./panbase.js").PanSizes} Sizes
  */
 /** @typedef {import("./mesh.js").Prism} Prism */
 /** @typedef {import("./mesh.js").Hole} Hole */
@@ -671,6 +672,7 @@ export const PRESETS = [
  * @param {Sizes} s @param {string} id @param {boolean} metric @returns {Sizes}
  */
 export function applyPreset(s, id, metric) {
+  if (id === PAN.id) return panBase(applyPreset(s,"base",metric),metric);
   if (SPECIAL_UPPERS.some((option) => option.id === id)) return specialUpper(applyPreset(s, "wall", metric), id, metric);
   const p = PRESETS.find((x) => x.id === id);
   if (!p) return s;
@@ -678,7 +680,7 @@ export function applyPreset(s, id, metric) {
   const [w, h, dp] = metric ? p.mm.map((v) => v * MM) : p.in.map((v) => v * IN);
   const n = /(\d+)$/.exec(s.name)?.[1] ?? "1";
   /** @type {Sizes} */
-  const out = { ...plainUpper(s), name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
+  const out = { ...withoutPan(plainUpper(s)), name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
   out.doorPullFrom = p.doorPullFrom ?? d.doorPullFrom;
   out.doorPullEnd = p.doorPullEnd ? (metric ? p.doorPullEnd[1] * MM : p.doorPullEnd[0] * IN) : d.doorPullEnd;
   out.nailers = p.nailers ?? d.nailers;
@@ -966,6 +968,7 @@ export function normalize(saved, metric) {
     ...normalizeSections(s, metric),
     ...normalizeMicro(s),
     ...readSpice(s),
+    ...readPan(s),
     // The project sheet this cabinet is cut from, named in its materials: a bad name is none.
     stock: cleanName(s.stock) ?? "",
     // The doors' and drawer fronts' own sheet, when it is not the box's: its thickness (0 is the box's) and name.
@@ -1874,6 +1877,10 @@ function build(s, metric) {
   const fit = openings(s);
   if (typeof fit === "string") throw new Error(fit);
   const { t, kick, innerW, innerD, floor, ceiling, bands, zones = [], dividers = [], seams = [], rails: microRails = [] } = fit;
+  if (s.panSide) {
+    const problem = panIssue(s,innerD);
+    if (problem) throw new Error(problem);
+  }
   if (s.spice) {
     const problem = spiceIssue(s, innerD);
     if (problem) throw new Error(problem);
@@ -3114,6 +3121,15 @@ function build(s, metric) {
     shelfZs.forEach((z, i) => {
       add("Shelf", carcassName, [shopDown(innerW - 2 * PANEL_GAP, step), shelfDepth - shelfFront, t], [], [], { at: [t + PANEL_GAP + spare(innerW - 2 * PANEL_GAP), shelfFront, rests[i] ?? z], name: `Shelf ${i + 1}` }, [{ item: HARDWARE.shelfPin, qty: 4, unit: "each" }], edgesIn(bandShelves, ["front"]));
     });
+  }
+  if (s.panSide) {
+    const {width,n,x,y,slot,pots,tall} = panRoom(s);
+    const depth = s.panDepth ?? 0, h = s.panHeight ?? 0;
+    add("Pan rack bottom",carcassName,[width,depth,t],[],[],{at:[x,y,floor],name:"Pan rack bottom"});
+    for (let i=0; i<=n; i++) add("Pan divider",carcassName,[t,depth,h],[],[],
+      {at:[x+i*(t+slot),y,floor+t],name:"Pan divider "+(i+1)});
+    note("Pan rack", `Stand the two ends flush on the rack bottom with ${both(slot)} clear between each panel. Fasten square by hand. Check the insert clears the door, hinges and shelf before installation.`, "-", "-", "Hand");
+    note("Pan rack", `Check sheet pans against ${both(tall)} clear above the rack bottom and cookware including handles against ${both(pots)} beside it after the hinge allowance.`, "-", "-", "Check");
   }
   if (shelfFront) note(shelfZs.length === 1 ? "Shelf" : "Shelves", `Set back ${both(shelfFront)} from the cabinet's front: ${blind ? `behind the blind stile (${both(t)})` : `behind the inset door (${both(td)})`} and ${blind ? "clear of it" : "its bumpers"}`, "-", "-", "CNC (profile)");
   // A wide shelf: advice only (the woodwork standards' L/144 and the trade magazine's span table, docs/research/design-tips-sources.md); no part changes.

@@ -1,4 +1,5 @@
 // @ts-check
+import { turnIssue } from "./turnbase.js";
 import { copyWrap, skin, storageIssue } from "./cornerstorage.js";
 import { rounded } from "./drawn.js";
 // Room layout: the pure part (no app calls), so it can be tested on its own.
@@ -35,7 +36,7 @@ import { rounded } from "./drawn.js";
 export const LEVELS = { shelf: "Shelf", susan: "Lazy Susan", tray: "Pull-out trays", glasses: "Hanging glasses" };
 /** @param {unknown} v @returns {v is CornerLevel} */
 export const isLevel = (v) => typeof v === "string" && Object.hasOwn(LEVELS, v);
-/** @typedef {{ wall: number, other: number, right: boolean, reach: number, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
+/** @typedef {{ wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
 /** `sketch: true` while the walls are not raised: only flat marks on the floor (sketch.js). Absent in a room saved before
  * the sketch existed, and in a raised room: those build solid walls. `appliances`: absent in a room saved before they existed (none).
  * @typedef {{ v: 1, sketch?: true, walls: Walls, halves: Half[], top: Top, runs: Run[], openings: Opening[], appliances?: Appliance[], corners?: Corner[] }} Room */
@@ -199,8 +200,12 @@ export function readRoom(raw) {
     if (!x || !isRoomWall(x.wall) || !isRoomWall(x.other) || typeof x.right !== "boolean" || typeof x.open !== "boolean") continue;
     const { wall, other, right, reach, depth, bottom, height, shelves, open } = x;
     const c = { wall, other, right, reach, depth, bottom, height, shelves, open,
+      ...(x.turn !== undefined ? {turn:{model:x.turn?.model, pivot:x.turn?.pivot, diameter:x.turn?.diameter, rise:x.turn?.rise}} : {}),
       ...(x.wrap !== undefined ? { wrap: { reach: x.wrap?.reach, levels: x.wrap?.levels, stock: x.wrap?.stock, diameter: x.wrap?.diameter, rails: x.wrap?.rails } } : {}) };
-    if (!cornerIssue(walls, c) && !corners.some(y => (y.wall === wall && y.other === other) || (y.wall === other && y.other === wall))) corners.push(c.wrap ? { ...c, wrap: copyWrap(c.wrap) } : c);
+    if (cornerIssue(walls,c)) continue;
+    if (corners.some(y => ((y.wall === wall && y.other === other) || (y.wall === other && y.other === wall)) &&
+        (!!y.turn === !!c.turn || (bottom < y.bottom+y.height && bottom+height > y.bottom)))) continue;
+    corners.push(c.wrap ? { ...c, wrap: copyWrap(c.wrap) } : c);
   }
   const openings = (Array.isArray(r.openings) ? r.openings : []).filter((/** @type {any} */ x) => span(x) && isRoomWall(x.wall) && Number.isInteger(x.id) && ["door", "window", "walkway"].includes(x.kind) && finite(x.sill) && pos(x.head) && x.head > x.sill);
   return { v: 1, ...(r.sketch === true ? { sketch: /** @type {const} */ (true) } : {}), walls, halves, top, runs: runs.map((/** @type {Run} */ x) => ({ id: x.id, wall: x.wall, from: x.from, to: x.to, kind: x.kind, depth: x.depth, height: x.height, bottom: x.bottom,
@@ -626,16 +631,22 @@ export function cornerIssue(walls, c) {
   if (!b) return "Choose a square inside corner with two connected walls.";
   if (b.spans.some(s => s.from < -1e-9 || s.to > seg(walls, s.wall).len + 1e-9)) return "Shorten the reach to fit both walls.";
   if (c.bottom < 0 || c.height <= TOL || b.z1 > walls.height + 1e-9) return "Adjust the bottom or height to fit below the ceiling.";
-  return c.wrap ? storageIssue(c,c.wrap) : "";
+  const issue = c.wrap ? storageIssue(c,c.wrap) : "";
+  return issue || (c.turn ? turnIssue(c,c.turn) : "");
+}
+
+/** @param {Room} room @param {V2[]} poly @param {number} bottom @param {number} top @param {Corner} [skip] */
+function hitCorner(room, poly, bottom, top, skip) {
+  return room.corners?.find(c => {
+    if (c === skip || c.bottom >= top - TOL || c.bottom + c.height <= bottom + TOL) return false;
+    const b = cornerBox(room.walls, c);
+    return b && b.zones.some(z => overlaps(z, poly));
+  });
 }
 
 /** @param {Room} room @param {V2[]} poly @param {number} bottom @param {number} top @param {Corner} [skip] */
 export function hitsCorner(room, poly, bottom, top, skip) {
-  return room.corners?.some(c => {
-    if (c === skip || c.bottom >= top - TOL || c.bottom + c.height <= bottom + TOL) return false;
-    const b = cornerBox(room.walls, c);
-    return b && b.zones.some(z => overlaps(z, poly));
-  }) ?? false;
+  return !!hitCorner(room, poly, bottom, top, skip);
 }
 
 /** @param {Room} room @param {Corner} c @param {Cab[]} cabs */
@@ -643,8 +654,8 @@ export function cornerProblem(room, c, cabs) {
   const issue = cornerIssue(room.walls, c);
   const b = cornerBox(room.walls, c);
   if (issue || !b) return issue || "Choose an inside corner.";
-  const upper = c.wrap ? "L-shaped upper" : "diagonal upper";
-  if (b.zones.some(z => hitsCorner(room, z, b.z0, b.z1, c))) return "Shorten the reach to clear the other corner upper.";
+  const upper = c.turn ? "Lazy Susan base" : c.wrap ? "L-shaped upper" : "diagonal upper";
+  if (b.zones.some(z => hitsCorner(room, z, b.z0, b.z1, c))) return "Adjust the reach or height to clear the other corner cabinet.";
   for (const s of b.spans) {
     const o = room.openings.find(o => o.wall === s.wall && o.sill < b.z1 - TOL && o.head > b.z0 + TOL && o.from < s.to - TOL && o.to > s.from + TOL);
     if (o) return `Keep the ${upper} clear of ${o.kind} ${o.id}.`;
@@ -1277,7 +1288,8 @@ export function whyNot(room, r, moved, others) {
   const a = alongRun(room, r, moved);
   if (a.t0 < -TOL || a.t1 > r.to - r.from + TOL) return `past run ${r.id}'s end`;
   const fp = footprint(moved);
-  if (room.corners && hitsCorner(room, fp.corners, fp.z0, fp.z1)) return "in the corner upper";
+  const corner = hitCorner(room, fp.corners, fp.z0, fp.z1);
+  if (corner) return corner.turn ? "in the Lazy Susan base" : "in the corner upper";
   for (const o of others) {
     const f = footprint(o);
     if (Math.min(f.z1, fp.z1) - Math.max(f.z0, fp.z0) > TOL && overlaps(f.corners, fp.corners)) return `in ${o.name}`;

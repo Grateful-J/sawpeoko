@@ -63,7 +63,7 @@ What woodworkers say keeps them in SketchUp. Some of it is already here from Saw
 Carried over from the work so far. Nothing here is built until its numbers are quoted from the maker. Details are under "2c. The corner suite and the feature pieces" below.
 
 - Blind corner door hinged from the blind panel (Blum 79T9590B installation sheet)
-- Lazy susan corner, diagonal corner, corner drawers
+- Lazy Susan and diagonal corner machining, corner drawers
 - Wine cubbies, liquor cabinet, stemware rack, floating shelves, coffee station, air fryer shelf, peninsula seating, hood shroud, glass fronts and LED channels
 
 ## Open questions for the owner
@@ -121,6 +121,8 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 
 **In the app.** Start from a blind upper, left or right, or a spice rack with storage above. The default narrow pull-out and the door baskets model purchased organizers. The open rack cuts the shelves. Room layout includes an adjustable hood over a range and open or closed corner uppers. The L-shaped option fits unequal walls, shows gaps to windows and hoods, and mixes shelves, Lazy Susans, pull-out trays and glass rails by level.
 
+**Base storage.** A pan base holds a removable rack and cookware under a shelf. Convert an end blind base without moving its accessible edge, then provide separate support over any unused corner. A [two-tier Lazy Susan](research/turntable-base.md) can be planned independently of the upper in Room layout.
+
 **Waiting on specifications.** The hood and both corner shapes in Room layout are for planning. Cutting a shroud, machining the diagonal cabinet and drilling for a purchased organizer still need maker details. What was read and what the owner needs to look up is in `docs/research/corner-suite-sources.md`, `blum-blind-corner-hinge.md`, `lazy-susan-sources.md`, `floating-shelf-sources.md`, `bottle-and-stemware-sources.md` and `feature-pieces-sources.md`.
 
 **Built from the room, no maker's sheet needed.** A void filler is a base cabinet cut to an odd space (an angled corner, a bay, a dead end). Its shape is the walls' and its hinges are the ordinary ones on square posts. Next: uppers and floor-to-ceiling ones, and drawers or a pull-out tray behind its doors.
@@ -128,7 +130,7 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 | Piece | Waiting on |
 |---|---|
 | Blind corner door hinged from the blind panel | Blum's blind corner hinge: the panel's least width, the overlay, the plate (catalogue pages 96 and 144) |
-| Corner base with a lazy susan | Rev-A-Shelf's own minimum cabinet for each shelf size; Blum's bi-fold hinge sheet |
+| Corner base with a Lazy Susan, machining | Rev-A-Shelf's own minimum cabinet for each shelf size; Blum's bi-fold hinge sheet |
 | Diagonal corner cuts, corner drawers, blind corner pull-outs | Each maker's planning sheet |
 | Wine cubbies, a tall liquor cabinet, a stemware rack | Bottle and glass sizes from makers; a rack maker's cell and rail spacing |
 | Floating shelves | A bracket maker's rod, hole, least shelf thickness and load |
@@ -137,7 +139,7 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 | A range hood shroud | The hood. Makers differ: 20 to 36 in over the cooktop. The liner's cut-out and clearance to wood were not found (same file). |
 | Glass fronts, light channels, finger pulls, fluting, drawer pegs | The glass rabbet, the groove for an LED profile, the bit's stock thickness, the peg spacing (`inserts-glass-led-fluting-sources.md`). |
 | A bench base | Seat 18 in high and 18 in deep, from one trade article; the table height was not found (`peninsula-seating-hood-bench-sources.md`). |
-| Drawer inserts, tray dividers, curved end shelves, a finished back for the peninsula, an appliance garage | Not started. |
+| Drawer inserts, curved end shelves, a finished back for the peninsula, an appliance garage | Not started. |
 
 ## 2b. The hardware on hand
 
