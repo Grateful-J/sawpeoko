@@ -120,6 +120,8 @@ export interface Sizes extends PanSizes, SpiceSizes, TrimSizes, ApronSizes, Bowl
   wideGroove?: boolean;
   /** Shop sizes: the step a part a person measures is rounded down to (1/32 in, 1 mm); absent when off. */
   shopStep?: number;
+  /** Drawer box corners: "step" cuts a step in each end of the drawer and tray sides for the front and back walls; absent for butt joints. */
+  drawerCorner?: "step";
   front: Front;
   gap: number;
   dados: boolean;
@@ -313,6 +315,8 @@ export function shopStepOf(s: { shopStep?: number }): number;
 export function boxLength(s: Sizes, metric: boolean, R: Runner, rl: RunnerLength): number;
 export function shopBox<B extends { x0: number; x1: number; z0?: number; z1?: number }>(b: B, step: number, up?: boolean, cut?: number): B;
 export function backClearance(s: Sizes): number;
+/** Drawer box corners > Step in the sides: the step's depth (`gd`, the bottom groove's), or 0 for butt joints. */
+export function drawerStep(s: Pick<Sizes, "drawerCorner">, gd: number): number;
 export function isMetric(system: string): boolean;
 export function defaults(metric: boolean): Sizes;
 export function normalize(saved: (Partial<Sizes> & Record<string, unknown>) | null | undefined, metric: boolean): Sizes;
