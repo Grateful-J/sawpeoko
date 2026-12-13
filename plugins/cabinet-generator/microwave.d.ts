@@ -43,6 +43,7 @@ export function microRail(s: Sizes, room: number, between: number): number;
 export function microStrip(s: Sizes): number;
 export function microFloor(s: Sizes, all: { high: number }[], between: number): number;
 export function microIssue(s: Sizes, all: { high: number }[], between: number, metric: boolean, say: (m: number) => string): string | null;
+export function microLow(s: Sizes, all: { high: number }[], between: number, lift: number): { least: number; at: number } | null;
 export function microFitted(s: Sizes, sectionsOf: (s: Sizes) => { high: number }[], between: number, metric: boolean): Sizes | null;
 export function microRows(s: Sizes, floor: number, say: (m: number) => string): [string, string, string, string, string][];
 export function microMaterials(s: Sizes): { name: string; color: [number, number, number, number] }[];

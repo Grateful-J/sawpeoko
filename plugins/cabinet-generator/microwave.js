@@ -192,10 +192,19 @@ export function microIssue(s, all, between, metric, say) {
   }
   const deep = roomDeep(s);
   if (deep < k.deep - 0.05 * MM) return `This microwave needs ${say(k.deep)} of depth inside; there is ${say(deep)}. Make the cabinet ${say(k.deep - deep)} deeper.`;
-  // A cabinet on its own toe kick stands on the floor.
+  // A cabinet on its own toe kick stands on the floor. One on a ladder, or hung, is checked where it stands (microLow).
   const low = k.floor - microFloor(s, all, between);
   if (s.base === "toekick" && low > 0.05 * MM) return `The microwave's maker asks for at least ${say(k.floor)} from the floor to its opening; here it is ${say(k.floor - low)}. ${i ? `Make section ${i} ${say(low)} taller.` : "Put a section under it."}`;
   return null;
+}
+
+/** How far under its maker's least height the opening is, where the cabinet stands `lift` above the floor: 0 when it is not.
+ * @param {Sizes} s @param {{ high: number }[]} all @param {number} between @param {number} lift @returns {{ least: number, at: number } | null} */
+export function microLow(s, all, between, lift) {
+  if (microAt(s) < 0) return null;
+  const k = sizesOf(s);
+  const at = lift + microFloor(s, all, between);
+  return at < k.floor - 0.5 * MM ? { least: k.floor, at } : null;
 }
 
 /** The cabinet changed so that the microwave fits: wider, deeper, or the section under it taller; null when that is not enough.

@@ -3,8 +3,9 @@ import { applyPreset, defaults, normalize, plan, PRESETS, type Sizes } from "../
 import { MICRO_KINDS, microDefaults, microFitted, microFloor, microMaterials, microOn, microShown } from "../../plugins/cabinet-generator/microwave.js";
 import { nextDraft } from "../../plugins/cabinet-generator/nextdraft.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
+import { IDENTITY, translation } from "../../plugins/cabinet-generator/row.js";
 import { between, sectionsOf } from "../../plugins/cabinet-generator/sections.js";
-import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
+import { planCabinet, rowChecks, trimEnds } from "../../plugins/cabinet-generator/trim.js";
 import { solidProblem } from "./solids.testkit.js";
 
 const IN = 0.0254;
@@ -20,6 +21,7 @@ const boxesOf = (p: ReturnType<typeof plan>): Box[] => {
 };
 const boxes = (s: Sizes, metric = false) => boxesOf(plan(s, metric));
 const meet = (p: Box, q: Box) => Math.min(...[0, 1, 2].map((k) => Math.min(p.b[k], q.b[k]) - Math.max(p.a[k], q.a[k])));
+const say = (m: number) => `${(m / IN).toFixed(3)} in`;
 
 // Typed again from the makers' sheets (docs/research/built-in-microwave-sources.md), not from microwave.js. Inches.
 // `over`: the frame past the cutout's top and bottom edges, worst case (the whole difference where it is not printed, with the least
@@ -206,6 +208,20 @@ describe("a built-in microwave's cabinet", () => {
       }
     expect(microShown(make({ sec2In: "shelves" }), 0)).toEqual([]);
     expect(microMaterials(make({ sec2In: "shelves" }))).toEqual([]);
+  });
+
+  it("where it stands: an opening under its maker's least height is named, on a base or a lift", () => {
+    const cab = (s: Sizes, lift: number) => ({ id: 1, name: "Cab 1", width: s.width, depth: s.depth, height: s.height, world: lift ? translation([0, 0, lift]) : IDENTITY, ends: trimEnds(s), sizes: s });
+    const s = make({ base: "none", height: 80 * IN });
+    const check = (lift: number) => rowChecks([cab(s, lift)], [cab(s, lift)], false, say).join();
+    expect(plan(s, false).error).toBeNull();
+    // A 23/32 in bottom, 30 3/4 in of section and the 23/32 in shelf: 32.188 in from its own bottom, 3.813 in short.
+    expect(check(0)).toMatch(/microwave's maker asks for at least 36.000 in from the floor to its opening; here it is 32.188 in/);
+    expect(check(3.8125 * IN)).toBe("");
+    expect(check(3.75 * IN)).not.toBe("");
+    // Summit prints none: nothing is claimed.
+    const t = make({ base: "none", height: 80 * IN, micro: "smbi24" });
+    expect(rowChecks([cab(t, 0)], [cab(t, 0)], false, say)).toEqual([]);
   });
 
   it("is kept with its cabinet, read back checked, and not carried to the next", () => {
