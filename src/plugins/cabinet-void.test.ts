@@ -269,6 +269,17 @@ describe("what it is asked", () => {
       expect(door.blank).toEqual(plainDoor.blank);
     }
   });
+  it("its doors show the project's lower pulls, each on a door", () => {
+    const pulls = { ...startPulls(false), style: { finish: "black" as const, upperDoor: "knob" as const, upperDrawer: "knob" as const, lowerDoor: "arch" as const, lowerDrawer: "cup" as const } };
+    for (const s of [bay, blind]) {
+      const p = planVoid(readVoid(askOf(s)), { draft: defaults(false), project: { ...project(), pulls }, metric: false });
+      expect(p.sizes).toMatchObject({ doorLook: "arch", pullFinish: "black" });
+      const doors = pieces(p.parts).filter((q) => /door$/i.test(q.name));
+      const shown = pieces(p.shown);
+      expect(shown).toHaveLength(doors.length);
+      for (const g of shown) expect(doors.some((d) => g.lo[0] > d.lo[0] && g.hi[0] < d.hi[0] && g.lo[2] > d.lo[2] && g.hi[2] < d.hi[2] && Math.abs(g.hi[1] - d.lo[1]) < 1e-6)).toBe(true);
+    }
+  });
   it("is named after the last one, and takes nothing from the panel's own cabinet but its stock", () => {
     const over = { ...defaults(false), layout: "drawers" as const, blind: "left" as const, endLeft: "panel" as const, dados: false };
     const p = planVoid(readVoid(ok), { draft: over, project: project(), metric: false, taken: new Set(["Void filler 1"]) });

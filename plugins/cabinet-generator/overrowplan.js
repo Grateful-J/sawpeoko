@@ -31,7 +31,7 @@ export function startedOver(draft, preset, project, metric, name, width, depth) 
   let s = project?.base === "frame" ? withoutKick(started) : started;
   const h = projectHeight(project, heightKind(started));
   if (h !== null) s = { ...s, height: h };
-  s = { ...s, ...pullPatch(s, project?.pulls ?? null) };
+  s = { ...s, ...pullPatch(s, project?.pulls ?? null), ownPulls: false };
   s = { ...s, ...shopPatch(project) };
   return { ...s, name, width, depth: depth ?? started.depth };
 }

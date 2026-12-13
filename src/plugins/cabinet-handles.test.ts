@@ -5,6 +5,7 @@ import { applyPreset, defaults, normalize, plan, PRESETS, type Part, type Sizes 
 import { gripParts, HANDLE } from "../../plugins/cabinet-generator/handles.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
 import { audit } from "../../plugins/cabinet-generator/mesh.js";
+import { startedOver } from "../../plugins/cabinet-generator/overrowplan.js";
 import { heightKind, readPulls as pluginRead } from "../../plugins/cabinet-generator/project.js";
 import { DRAWER_LOOKS, PLACES, readStyle, styleOf, type Look, type PullStyle } from "../../plugins/cabinet-generator/pullstyle.js";
 import { pullPatch, pullsDiffer } from "../../plugins/cabinet-generator/pulls.js";
@@ -136,6 +137,12 @@ describe("the project's four places", () => {
     expect(pullsDiffer({ ...s, doorLook: "arch" }, pulls)).toBe("door pulls not the project's");
     expect(pullsDiffer({ ...s, pullFinish: "black" }, pulls)).toBe("the finish not the project's");
     expect(pullsDiffer({ ...s, doorLook: "arch", pullFinish: "black", ownPulls: true }, pulls)).toBeNull();
+  });
+
+  it("an upper made over a row takes the upper ones, also from a panel whose own cabinet has its own", () => {
+    const draft = { ...preset("mixed"), doorLook: "arch" as const, pullFinish: "black" as const, ownPulls: true };
+    const over = startedOver(draft, "wall", { v: 1, stocks: [], base: "toekick", facing: null, box: null, back: null, pulls } as never, false, "Wall 1", 0.6, null);
+    expect(over).toMatchObject({ doorLook: "knob", pullFinish: "nickel", ownPulls: false });
   });
 
   it("a farmhouse sink's pulls stay clear of its front stretcher; a tall door is pulled 30 in up, doors over each other near where they meet", () => {
