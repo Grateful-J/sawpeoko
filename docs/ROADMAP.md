@@ -221,7 +221,8 @@ From a read of every panel against the owner's rule (the control and the answer 
 | Lengths as the document writes them | The corner warnings and the space left on a run. The row checks from the planner (a countertop height) and a few notes still write decimal inches. | Partly built |
 | One next step | The Cabinet panel's status names the next step; a start card on an empty model lists the five. | Built |
 | One word for one thing | "Run" (the room's strip) and "row" (cabinets that touch); "Place" is a select in one panel and a tool in the other. | Next |
-| The room panel and CNC setup, folded the same way | Their notes still show in full. | Next |
+| Cut list and CNC setup | Browse cabinets by position, find parts across sheets, and follow Machine, Bits, Feeds and Files and labels with the next missing outline setting in view. | Built |
+| Room panel | Fold the longer notes under Why? | Next |
 
 ## 7. Tidy-up
 

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Cut list and CNC setup, 2026-12-13)
+
+- Browse a large kitchen by cabinet position, search for parts and view one diagram or all of them. CNC setup takes you straight to missing outline bit settings. Searches leave totals, cut sizes and exported files unchanged.
+
 ### Added (Project edge pulls, 2026-12-12)
 
 - Set Goldenwarm champagne bronze edge pulls in Project setup. Measure the rear pilots once, then apply the hardware to one existing cabinet or the whole kitchen in one undo step. Pulls appear in 3D and on the hardware list. The back face gets the CNC drills.

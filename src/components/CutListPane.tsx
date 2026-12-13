@@ -8,6 +8,7 @@
 // section under the list (lane 9: cutting diagrams; `NestingSection.tsx`).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { CutList, CutRow, Grain, Item, Nesting, Rounding } from "../kernel/types";
+import { cabinetLabel, cutMatch } from "../lib/assembly";
 import { glueNote } from "../nesting/format";
 import { FoldedNote } from "./FoldedNote";
 import { JumpBar, useJumps } from "./JumpBar";
@@ -72,6 +73,8 @@ export interface CutListPaneProps {
    * component each piece is in ({@link ownerOf}). */
   byAssembly?: boolean;
   onByAssembly?: (on: boolean) => void;
+  /** An individual name in the model, such as Drawer 1 left. */
+  instanceOf?: (item: Item) => string | null;
   /** The assembly a piece is in (its outermost named group or component), or null. */
   ownerOf?: (item: Item) => string | null;
   /** That assembly's identity, when names are not enough: two cabinets both named "Base 1"
@@ -83,20 +86,8 @@ export interface CutListPaneProps {
   pieceSelected?: (item: Item) => boolean;
 }
 
-type Entry = { kind: "head"; owner: string | null; gk: string; pieces: number } | { kind: "row"; row: CutRow; gk: string };
-
-/** The entries up to the `n`th row (headings ride along with their rows). */
-function upTo(entries: Entry[], n: number): Entry[] {
-  let rows = 0;
-  const out: Entry[] = [];
-  for (const e of entries) {
-    if (e.kind === "row" && rows++ >= n) break;
-    out.push(e);
-  }
-  // A heading with no row after it is left out.
-  while (out.length && out[out.length - 1].kind === "head") out.pop();
-  return out;
-}
+const counted = (x: CutRow) => (x.included === false || x.uncounted ? 0 : x.qty);
+type Entry = { kind: "head"; owner: string | null; gk: string; pieces: number; open: boolean } | { kind: "row"; row: CutRow; gk: string };
 
 /**
  * The rows by assembly: each piece goes under the assembly it is in, in the order assemblies
@@ -348,22 +339,77 @@ export function CutListPane(p: CutListPaneProps) {
   // exports, Print and selecting rows in the model always cover every row. (Every row is
   // drawn as part of the page, and a model of 100,000 loose solids is 100,000 rows.)
   const [shown, setShown] = useState(CUT_ROWS_SHOWN);
-  // By assembly: a heading per cabinet or base frame, each part's pieces under the one they are in.
-  const groups = useMemo(() => (p.byAssembly && p.ownerOf && list ? groupRows(list.rows, p.ownerOf, list.visible_only, p.ownerKeyOf) : null), [p.byAssembly, p.ownerOf, p.ownerKeyOf, list]);
-  // The rows as they are drawn, each with its own key: by assembly, a part's row under one
-  // cabinet is not its row under another.
-  const { drawn, drawnKeys } = useMemo(() => {
-    const drawnKeys = new Map<CutRow, string>();
-    if (!groups) return { drawn: list?.rows ?? [], drawnKeys };
-    const drawn: CutRow[] = [];
-    groups.forEach((g, i) => {
+  const [query, setQuery] = useState("");
+  const [fold, setFold] = useState<{ open?: boolean; changed: Set<string> }>({ changed: new Set() });
+  useEffect(() => {
+    if (!list) {
+      setQuery("");
+      setFold({ changed: new Set() });
+      setShown(CUT_ROWS_SHOWN);
+      setAnchor(null);
+    }
+  }, [list]);
+  const large = !!list && list.rows.length >= 40;
+  const groups = useMemo(() => {
+    if (!(p.byAssembly ?? large) || !p.ownerOf || !list) return null;
+    const all = groupRows(list.rows, p.ownerOf, list.visible_only, p.ownerKeyOf);
+    if (!p.byAssembly && all.length < 2) return null;
+    // Run A before B, position 2 before 10. Loose parts stay last.
+    if (large) {
+      const names = new Intl.Collator(undefined, { numeric: true });
+      const rank = (name: string | null) => !name ? 3 : /^[A-Z]\d+ · /.test(name) ? 0 : /^Base frame \d+$/.test(name) ? 2 : 1;
+      all.sort((a, b) => rank(a.owner) - rank(b.owner) || names.compare(a.owner ?? "", b.owner ?? ""));
+    }
+    return all;
+  }, [large, p.byAssembly, p.ownerOf, p.ownerKeyOf, list]);
+  const words = query.toLowerCase().trim();
+  // Resolve instance names once per list, only if a search is started.
+  const searching = !!words;
+  const searchIndex = useMemo(() => {
+    if (!searching) return null;
+    const index = new Map<CutRow, string>();
+    for (const g of groups ?? [{ owner: null, rows: list?.rows ?? [] }]) {
       for (const row of g.rows) {
-        drawn.push(row);
-        drawnKeys.set(row, `${i}:${g.key ?? ""}|${rowKey(row)}`);
+        const names = row.occurrences.map((o) => p.instanceOf?.(o.item));
+        index.set(row, [g.owner, row.name, materialText(row), ...names].join(" ").toLowerCase());
       }
-    });
-    return { drawn, drawnKeys };
-  }, [groups, list]);
+    }
+    return index;
+  }, [searching, list, groups, p.instanceOf]);
+  const expanded = fold.open ?? !(large && groups && groups.length > 1);
+  const toggleGroup = (key: string) => {
+    const changed = new Set(fold.changed);
+    if (!changed.delete(key)) changed.add(key);
+    setFold({ ...fold, changed });
+  };
+  // Build the displayed order before selection. A Shift range and a bulk edit
+  // must never reach into a closed cabinet or a row hidden by search.
+  const { visible, drawn, drawnKeys, rowCount, matches } = useMemo(() => {
+    const visible: Entry[] = [];
+    const drawnKeys = new Map<CutRow, string>();
+    const drawn: CutRow[] = [];
+    const terms = words.split(/\s+/);
+    let rowCount = 0, matches = 0;
+    for (const g of groups ?? [{ key: null, owner: null, rows: list?.rows ?? [] }]) {
+      const gk = groups ? JSON.stringify(g.key) : "";
+      const rows = searchIndex ? g.rows.filter((row) => terms.every((word) => cutMatch(searchIndex.get(row)!, word))) : g.rows;
+      if (!rows.length) continue;
+      matches += rows.length;
+      const open = !groups || !!words || expanded !== fold.changed.has(gk);
+      if (groups && rowCount < shown) visible.push({ kind: "head", owner: g.owner, gk, pieces: rows.reduce((n, x) => n + counted(x), 0), open });
+      if (!open) {
+        rowCount++; // Bound even a list of thousands of closed headings.
+        continue;
+      }
+      for (const row of rows) {
+        if (rowCount++ < shown) visible.push({ kind: "row", row, gk });
+        drawn.push(row);
+        if (groups) drawnKeys.set(row, gk + "|" + rowKey(row));
+      }
+    }
+    return { visible, drawn, drawnKeys, rowCount, matches };
+  }, [groups, list, words, expanded, fold, shown, searchIndex]);
+  const glueRows = useMemo(() => p.nested?.glue_ups?.length && list ? new Map(list.rows.map((row, i) => [rowKey(row), i])) : null, [list, p.nested]);
   const drawnKey = (row: CutRow) => drawnKeys.get(row) ?? rowKey(row);
   // The rows lit: by assembly, those whose own drawn pieces are all selected.
   const pieceSelected = p.pieceSelected;
@@ -379,7 +425,6 @@ export function CutListPane(p: CutListPaneProps) {
     }
     return out;
   }, [groups, drawn, drawnKeys, pieceSelected, p.selected]);
-  const rowCount = groups ? groups.reduce((n, g) => n + g.rows.length, 0) : (list?.rows.length ?? 0);
   const widths = useMemo(() => (list ? columnWidths(list, style) : []), [list, style]);
   // Lane 20b: how the table is laid out, from the panel's width as laid out (and again
   // whenever the panel is widened or narrowed, or the fonts arrive). One line per part when
@@ -429,7 +474,7 @@ export function CutListPane(p: CutListPaneProps) {
       set({ stack: true, mat: null });
     }
   }, []);
-  useLayoutEffect(measure, [measure, fit, list, widths, shown, empty, p.panelWidth]);
+  useLayoutEffect(measure, [measure, fit, list, widths, visible, empty, p.panelWidth]);
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof ResizeObserver === "undefined") return;
@@ -463,9 +508,15 @@ export function CutListPane(p: CutListPaneProps) {
     const why = row.uncounted ? UNCOUNTED_NOTES[row.uncounted] : null;
     const notes = rowNotes(row).map((x) => (x === why ? "not counted" : x));
     if (row.sheet) notes.unshift("sheet");
+    const instances = groups && p.instanceOf ? row.occurrences.map((o) => p.instanceOf!(o.item)) : [];
+    const instance = instances.length === 1 ? instances[0] : null;
+    if (instances.length > 1) {
+      const names = [...new Set(instances.filter((name) => name && name !== row.name))];
+      if (names.length) notes.unshift(names.slice(0, 3).join(", ") + (names.length > 3 ? " + " + (names.length - 3) : ""));
+    }
     // #56: what a glued row is glued from, in the list's own row numbers (a row split by
     // assembly counts its own pieces only).
-    const glued = list ? glueNote(row, list.rows.findIndex((x) => rowKey(x) === k), p.nested) : null;
+    const glued = glueRows ? glueNote(row, glueRows.get(k) ?? -1, p.nested) : null;
     if (glued) notes.push(glued);
     const sel = lit.has(drawnKey(row));
     const mark = (axis: 1 | 2) => (row.grain === (axis === 2 ? "length" : "width") ? <i className="grain" title={`Grain runs along ${axis === 2 ? "the length" : "the width"}`} aria-label="grain" /> : null);
@@ -491,14 +542,14 @@ export function CutListPane(p: CutListPaneProps) {
                 type="checkbox"
                 className="inc"
                 checked={row.included !== false}
-                aria-label={`Include ${row.name}`}
+                aria-label={`Include ${instance || row.name}`}
                 title={row.included === false ? "Left out of the totals and the nesting. Tick to count it again." : "Counted. Untick to leave it out of the totals and the nesting (it stays listed)."}
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => p.onInclude?.([row], e.currentTarget.checked)}
               />
             ) : null}
             <span className="name">
-              <Wrapped text={row.name} />
+              <Wrapped text={instance || row.name} />
             </span>
             {notes.length ? <Notes notes={notes} /> : null}
           </td>
@@ -543,11 +594,6 @@ export function CutListPane(p: CutListPaneProps) {
     );
   };
 
-  // A heading counts the pieces that count: not those of a part left out of the totals.
-  const counted = (x: CutRow) => (x.included === false || x.uncounted ? 0 : x.qty);
-  const entries: Entry[] = groups ? groups.flatMap((g, i) => [{ kind: "head" as const, owner: g.owner, gk: `${i}:${g.key ?? ""}|`, pieces: g.rows.reduce((n, x) => n + counted(x), 0) }, ...g.rows.map((row) => ({ kind: "row" as const, row, gk: `${i}:${g.key ?? ""}|` }))]) : (list?.rows ?? []).map((row) => ({ kind: "row" as const, row, gk: "" }));
-  const visible = upTo(entries, shown);
-
   // The tab's jump bar: Parts, Nesting, Shopping list. A section that is closed is opened, then
   // brought up once it is drawn; Nesting › and Shopping list › bring up what they open too.
   const { bar, place, go, here } = useJumps(["parts", ...(p.nesting ? ["nesting"] : []), ...(p.shopping ? ["shopping"] : [])]);
@@ -584,6 +630,36 @@ export function CutListPane(p: CutListPaneProps) {
         jumps={[{ key: "parts", title: "Parts" }, { key: "nesting", title: "Nesting", disabled: nestDisabled }, ...(p.onShop ? [{ key: "shopping", title: "Shopping list", disabled: shopDisabled }] : [])]}
       />
       <div className="cut-parts" data-jump="parts" ref={place("parts")}>
+        {list && !empty ? (
+          <div className="sum cut-estimate">
+            <div><b>{list.totals.pieces}</b><span>{list.totals.pieces === 1 ? "piece" : "pieces"}</span></div>
+            <div data-testid="tile-board-feet" title={BOARD_FEET_NOTE}>
+              <b>{s!.boardFeet}</b>
+              <span>{s!.boardFeetLabel}</span>
+            </div>
+            <div>
+              <section data-testid="tile-sheets">
+                <b>{s!.sheets}</b>
+                <span>{s!.sheetsLabel}</span>
+              </section>
+              <small>Area estimate</small>
+            </div>
+          </div>
+        ) : null}
+        <div className="btnrow">
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onCsv} title="Save the cut list as a spreadsheet (CSV)">
+            CSV
+          </button>
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onPdf} title="Save the cut list report as a PDF">
+            PDF
+          </button>
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onPrint} title="Print the cut list report">
+            Print
+          </button>
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onLabels} title="Save a sheet of part labels (Avery 5160 size) as a PDF">
+            Labels
+          </button>
+        </div>
         <div className="cut-controls">
           <label title="How finished sizes are rounded">
             <span>Round to</span>
@@ -613,7 +689,7 @@ export function CutListPane(p: CutListPaneProps) {
           </label>
           {p.onByAssembly ? (
             <label className="check" title="A heading for each cabinet and ladder base, with its parts under it">
-              <input type="checkbox" checked={!!p.byAssembly} onChange={(e) => p.onByAssembly?.(e.currentTarget.checked)} data-field="byAssembly" />
+              <input type="checkbox" checked={p.byAssembly ?? !!groups} onChange={(e) => p.onByAssembly?.(e.currentTarget.checked)} data-field="byAssembly" />
               <span>By assembly</span>
             </label>
           ) : null}
@@ -662,8 +738,15 @@ export function CutListPane(p: CutListPaneProps) {
           </p>
         ) : (
           <>
+            <div className="cut-find">
+              <input type="search" aria-label="Find parts" placeholder={groups ? "Cabinet, part or material" : "Part or material"} value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
+              {words ? <button type="button" className="btn" onClick={() => setQuery("")}>Clear</button> : groups ? (
+                <button type="button" className="btn" onClick={() => setFold({ open: !expanded, changed: new Set() })}>{expanded ? "Collapse all" : "Expand all"}</button>
+              ) : null}
+            </div>
+            {words ? <p role="status" className="note">{matches ? matches + (matches === 1 ? " matching row." : " matching rows.") : "No matches."} Totals and exports cover the full list.</p> : null}
             <div className="tablewrap">
-              <table aria-label="Cut list" role="table" className={fit.stack ? "fit stack" : "fit"} data-layout={fit.stack ? "two-line" : "one-line"} ref={tableRef} style={tableStyle}>
+              <table aria-label="Cut list" role="table" className={fit.stack ? "fit stack" : "fit"} data-folded={!drawn.length || undefined} data-layout={fit.stack ? "two-line" : "one-line"} ref={tableRef} style={tableStyle}>
                 <colgroup>
                   <col className="c-part" />
                   {widths.map((w, k) => (
@@ -700,7 +783,9 @@ export function CutListPane(p: CutListPaneProps) {
                     e.kind === "head" ? (
                       <tr key={`group:${e.gk}`} role="row" className="group" data-group={e.owner ?? ""}>
                         <td role="cell" colSpan={6}>
-                          <b>{e.owner ?? "Not in an assembly"}</b> <small>· {e.pieces} {e.pieces === 1 ? "piece" : "pieces"}</small>
+                          <button type="button" className="cut-group" aria-expanded={e.open} disabled={!!words} title={e.owner ?? undefined} onClick={() => toggleGroup(e.gk)}>
+                            <b>{e.owner ? cabinetLabel(e.owner) : "Not in an assembly"}</b> <small>· {e.pieces} {e.pieces === 1 ? "piece" : "pieces"}</small>
+                          </button>
                         </td>
                       </tr>
                     ) : (
@@ -718,31 +803,9 @@ export function CutListPane(p: CutListPaneProps) {
                 </p>
               ) : null}
             </div>
-            <div className="sum">
-              <div data-testid="tile-board-feet" title={BOARD_FEET_NOTE}>
-                <b>{s!.boardFeet}</b>
-                <span>{s!.boardFeetLabel}</span>
-              </div>
-              <div data-testid="tile-sheets">
-                <b>{s!.sheets}</b>
-                <span>{s!.sheetsLabel}</span>
-              </div>
-            </div>
           </>
         )}
         <div className="btnrow">
-          <button type="button" className="btn" disabled={!list || empty} onClick={p.onCsv} title="Save the cut list as a spreadsheet (CSV)">
-            CSV
-          </button>
-          <button type="button" className="btn" disabled={!list || empty} onClick={p.onPdf} title="Save the cut list report as a PDF">
-            PDF
-          </button>
-          <button type="button" className="btn" disabled={!list || empty} onClick={p.onPrint} title="Print the cut list report">
-            Print
-          </button>
-          <button type="button" className="btn" disabled={!list || empty} onClick={p.onLabels} title="Save a sheet of part labels (Avery 5160 size) as a PDF">
-            Labels
-          </button>
           <button
             type="button"
             className="btn"

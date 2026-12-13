@@ -283,9 +283,7 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
       </section>
 
       <section className="pane" id="pane-cutlist" role="tabpanel" aria-labelledby="tab-cutlist" hidden={pane !== "cutlist"}>
-        <h3>
-          Cut list <small>from components</small>
-        </h3>
+        <h3>Cut list</h3>
         <CutListPane {...cutlist} wide={wide} panelWidth={width} onWide={wideWidth > SIDE_WIDTH ? (w) => setWidth(w ? wideWidth : SIDE_WIDTH) : undefined} />
       </section>
 

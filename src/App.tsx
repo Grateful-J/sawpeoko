@@ -9,7 +9,6 @@ import { Viewport, type KernelState, type ViewportPointer } from "./components/V
 import { SidePanel, type PaneId } from "./components/SidePanel";
 import { CutListReport } from "./components/CutListReport";
 import { rowKey } from "./components/CutListPane";
-import { NestingSection } from "./components/NestingSection";
 import { ShoppingSection } from "./components/ShoppingSection";
 import { nestingPdf } from "./nesting/booklet";
 import { jobSheets, jobSheetsText, type JobSheet } from "./nesting/jobsheet";
@@ -191,6 +190,7 @@ export const DEFAULT_RECT: [number, number] = [24 * M_PER_IN, 16 * M_PER_IN];
 
 // The dialogs are downloaded the first time they open (components/Deferred.tsx), not at start-up.
 const StockDialog = lazy(() => import("./components/StockDialog").then((m) => ({ default: m.StockDialog })));
+const NestingSection = lazy(() => import("./components/NestingSection").then((m) => ({ default: m.NestingSection })));
 const CncSetupDialog = lazy(() => import("./components/CncSetupDialog").then((m) => ({ default: m.CncSetupDialog })));
 const FinishesDialog = lazy(() => import("./components/FinishesDialog").then((m) => ({ default: m.FinishesDialog })));
 const ProjectSetupDialog = lazy(() => import("./components/ProjectSetupDialog").then((m) => ({ default: m.ProjectSetupDialog })));
@@ -519,9 +519,10 @@ export function App() {
   // By assembly: a heading per cabinet and base frame in the cut list (kept on this device).
   const [cutByAssembly, setCutByAssemblyState] = useState(() => {
     try {
-      return localStorage.getItem(BY_ASSEMBLY_KEY) === "1";
+      const saved = localStorage.getItem(BY_ASSEMBLY_KEY);
+      return saved === "0" || saved === "1" ? saved === "1" : undefined;
     } catch {
-      return false;
+      return undefined;
     }
   });
   const setCutByAssembly = useCallback((on: boolean) => {
@@ -3472,6 +3473,7 @@ export function App() {
     }
     return ix.of(item);
   }, []);
+  const instanceOfItem = useCallback((item: Item) => "node" in item ? nodeById(graphOf(live.current.scene?.state), item.node)?.name ?? null : null, []);
   const ownerOfItem = useCallback((item: Item): string | null => assemblyOf(item)?.name ?? null, [assemblyOf]);
   // Two cabinets with one name are two assemblies: told apart by their node.
   const ownerKeyOfItem = useCallback(
@@ -4512,6 +4514,7 @@ export function App() {
           byAssembly: cutByAssembly,
           onByAssembly: setCutByAssembly,
           ownerOf: ownerOfItem,
+          instanceOf: instanceOfItem,
           ownerKeyOf: ownerKeyOfItem,
           pieceSelected,
           selected: cutSelected,
@@ -4531,7 +4534,10 @@ export function App() {
           // same parts as the list.
           nested: nestShown && !nestProblem && nestScene === scene && nesting?.visible_only === cutList?.visible_only ? nesting : null,
           nesting: nestShown ? (
+            <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
+              ownerOf={nestScene === scene ? ownerOfItem : undefined}
+              instanceOf={nestScene === scene ? instanceOfItem : undefined}
               nesting={nesting}
               problem={nestProblem ?? (kernelState === "missing" || kernelState === "error" ? "Nesting is worked out by the kernel, which is not loaded." : null)}
               busy={nestBusy}
@@ -4541,7 +4547,7 @@ export function App() {
               onSettings={(s, patch) => (patch ? void patchNestSettings(patch) : setNestSettings(s))}
               onStock={() => setStockOpen(true)}
               onLumber={useTwoByFours}
-              onCncSetup={() => setCncSetupOpen(true)}
+              onCncSetup={(tab) => { setCncTab(tab); setCncSetupOpen(true); }}
               onProjectSetup={() => setProjectOpen(true)}
               onPlans={() => void exportPlans()}
               bit={shopBit}
@@ -4562,6 +4568,7 @@ export function App() {
               jobSheetOf={jobSheetOf}
               sheetTimeOf={sheetTimeOf}
             />
+            </Deferred>
           ) : null,
           shopOpen,
           onShop: toggleShop,

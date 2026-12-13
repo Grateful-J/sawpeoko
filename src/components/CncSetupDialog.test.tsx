@@ -294,6 +294,20 @@ describe("CNC setup: the review's findings", () => {
 });
 
 describe("CNC setup: controls and the answer first", () => {
+  it("points to the next missing setup entry and never picks equipment on the user's behalf", () => {
+    render(<CncSetupDialog units="frac-in" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose bit" }));
+    expect(loadShop().profileTool).toBeNull();
+    pick("Outlines", "seed-compression");
+    expect(screen.getByRole("status").textContent).toContain("Confirm you have");
+    fireEvent.click(screen.getByRole("checkbox", { name: /In hand: Amana/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Review collets" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Collet 1/4 in" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next · Bits" }));
+    expect(screen.getByRole("tabpanel", { name: "Bits" })).toBeTruthy();
+  });
+
   it("a source chip is only ever inside a folded section, on every tab and in the bit editor", () => {
     const outside = () => [...document.querySelectorAll(".cam-src")].filter((el) => !el.closest("details.cam-more")).length;
     render(<CncSetupDialog units="frac-in" onClose={vi.fn()} tab="machine" />);
