@@ -12,7 +12,9 @@ test("project hardware changes a selected cabinet on request and the next one at
   const pulls = async () => (await solidsNow(page)).filter(s => [150,40,20].every((mm,k)=>Math.abs((s.max[k]-s.min[k])*25.4-mm)<.01)).length;
   expect(await pulls()).toBe(0);
   const dlg = await openProjectSetup(page);
-  await dlg.locator('[data-field="goldenwarm"]').check();
+  await dlg.locator('[data-field="pulls-on"]').check();
+  await dlg.locator('[data-field="pull-upperDoor"]').selectOption("edge");
+  await dlg.locator('[data-action="pull-same"]').click();
   for(const [field,value] of [["edgeSetback","9 mm"],["edgeDiameter","2.5 mm"],["edgeDepth","11 mm"],["t-carcass","0.752"]]){
     if(field==="t-carcass") await dlg.getByRole("tab",{name:/Stock/}).click();
     const input=dlg.locator(`[data-field="${field}"]`);
@@ -36,9 +38,10 @@ test("project hardware changes a selected cabinet on request and the next one at
   await page.locator('.outline li[data-kind="instance"]',{hasText:"Base 1"}).first().locator(".label").first().click();
   await page.getByRole("tab",{name:"Kitchen"}).click();
   await openSection(page,"secFronts");
+  await fld(page,panel,"pullsFrom").selectOption("own");
   await fld(page,panel,"doorPull").selectOption("none");
   await expect.poll(pulls).toBe(1);
-  await action(page,panel,"projectEdge").click();
+  await fld(page,panel,"pullsFrom").selectOption("project");
   await expect.poll(pulls).toBe(2);
   await empty(page);
   await fld(page,panel,"preset").selectOption("mixed");

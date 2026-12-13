@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize, plan } from "../../plugins/cabinet-generator/cabinet.js";
-import { bronzePart, fitPull } from "../../plugins/cabinet-generator/goldenwarm.js";
+import { bronzePart, fitPull, type Placement } from "../../plugins/cabinet-generator/goldenwarm.js";
 import { audit, type Hole } from "../../plugins/cabinet-generator/mesh.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
 import { readPulls as pluginRead } from "../../plugins/cabinet-generator/project.js";
@@ -9,7 +9,9 @@ import { readPulls, startPulls } from "../cam/project";
 
 // Test fixture measurements only. The project field has no assumed pilot dimensions.
 const goldenwarm = { edgeSetback:.009, edgeDepth:.011, edgeDiameter:.0025 };
-const project = {...startPulls(false), goldenwarm};
+// As a project saved before there were styles has it: edge pulls everywhere.
+const { style: _style, ...before } = startPulls(false);
+const project = {...before, goldenwarm};
 const picked = (id:string) => {
   const s = applyPreset(defaults(false),id,false);
   return normalize({...s,...pullPatch(s,project)},false);
@@ -47,8 +49,8 @@ describe("project edge hardware",()=>{
       expect(pullsDiffer(loaded,project)).toBeNull();
       const p = plan(loaded,false);
       expect(p.error).toBeNull();
-      expect(p.grips?.map(g=>g.side)).toEqual(sides);
-      for (const g of p.grips!) {
+      expect((p.grips as Placement[]).map(g=>g.side)).toEqual(sides);
+      for (const g of p.grips as Placement[]) {
         const part = bronzePart(g);
         expect(part.bought).toBe(true);
         expect(audit(part.mesh).problems).toEqual([]);
@@ -58,7 +60,7 @@ describe("project edge hardware",()=>{
     const p = plan(picked("mixed"),false);
     expect(p.grips![0].x+p.grips![1].x).toBeCloseTo(picked("mixed").width,8);
     expect(p.grips![2].x).toBeCloseTo(picked("mixed").width/2,8);
-    expect(plan({...picked("tall"),hingeSide:"right"},false).grips![0].side).toBe("left");
+    expect((plan({...picked("tall"),hingeSide:"right"},false).grips![0] as Placement).side).toBe("left");
   });
   it("leaves ordinary cabinets and push-open doors unchanged, including their parts and holes",()=>{
     for (const id of ["base","mixed","drawers","wall","tall"]) {
