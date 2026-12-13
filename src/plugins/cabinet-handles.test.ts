@@ -1,19 +1,26 @@
 // Drawn pulls (plugins/cabinet-generator/handles.js, pullstyle.js): each one sits on the holes drilled for it, measured back off
-// the finished solids, and a cabinet from before is what it was.
+// the finished solids; each place of the project takes its own; and a cabinet or project from before is what it was.
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize, plan, PRESETS, type Part, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { gripParts, HANDLE } from "../../plugins/cabinet-generator/handles.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
 import { audit } from "../../plugins/cabinet-generator/mesh.js";
-import { DRAWER_LOOKS, type Look } from "../../plugins/cabinet-generator/pullstyle.js";
+import { heightKind, readPulls as pluginRead } from "../../plugins/cabinet-generator/project.js";
+import { DRAWER_LOOKS, PLACES, readStyle, styleOf, type Look, type PullStyle } from "../../plugins/cabinet-generator/pullstyle.js";
+import { pullPatch, pullsDiffer } from "../../plugins/cabinet-generator/pulls.js";
+import { readPulls, startPulls, type ProjectPulls } from "../cam/project";
 
 type V3 = [number, number, number];
 const MM = 0.001;
 const IN = 0.0254;
 const sized = (o: object, metric: boolean) => normalize(o as Partial<Sizes> & Record<string, unknown>, metric);
 const preset = (id: string, metric = false) => sized(applyPreset(defaults(metric), id, metric), metric);
-/** A cabinet with its pulls drawn. A door has no cup: a bar. */
-const take = (s: Sizes, look: Look, metric = false) => sized({ ...s, doorLook: look === "cup" ? "bar" : look, drawerLook: look }, metric);
+const everywhere = (look: Look, metric = false): ProjectPulls => {
+  const p = startPulls(metric);
+  const door = look === "cup" ? "bar" : look;
+  return { ...p, style: { finish: "champagne", upperDoor: door, lowerDoor: door, upperDrawer: look, lowerDrawer: look } };
+};
+const take = (s: Sizes, p: ProjectPulls, metric = false) => sized({ ...s, ...pullPatch(s, p) }, metric);
 const mean = (pts: V3[], k: number) => pts.reduce((sum, p) => sum + p[k], 0) / pts.length;
 /** Every screw has a hole of its own within a hundredth of a millimetre, and none is left over. */
 const matched = (at: V3[], holes: V3[], why: string) => {
@@ -50,7 +57,7 @@ describe("a drawn pull", () => {
       it(`${look}, ${metric ? "metric" : "inch"}: on every starting cabinet its screws are where the holes are, it is a closed solid, and it is never cut`, () => {
         let seen = 0;
         for (const { id } of PRESETS) {
-          const s = take(preset(id, metric), look, metric);
+          const s = take(preset(id, metric), everywhere(look, metric), metric);
           const p = plan(s, metric);
           expect(p.error, id).toBeNull();
           const parts = gripParts(p.grips ?? []);
@@ -70,7 +77,10 @@ describe("a drawn pull", () => {
 
   it("changes no part and no hole: a bar is the same cut as holes only", () => {
     for (const { id } of PRESETS) {
-      const [bar, holes] = [take(preset(id), "bar"), preset(id)].map((s) => plan(s, false));
+      const [bar, holes] = (["bar", "holes"] as const).map((k) => {
+        const p = everywhere("bar");
+        return plan(take(preset(id), { ...p, style: Object.fromEntries([["finish", "champagne"], ...PLACES.map((x) => [x, k])]) as unknown as PullStyle }), false);
+      });
       const cut = (q: typeof bar) => JSON.stringify([q.parts.map(({ bom: _bom, ...x }) => x), q.rows]);
       expect(cut(bar), id).toBe(cut(holes));
       expect(holes.grips, id).toBeUndefined();
@@ -78,7 +88,7 @@ describe("a drawn pull", () => {
   });
 
   it("moves with the front's holes on two pulls, level pulls, laminate and an inset front", () => {
-    const mixed = take(preset("mixed"), "bar");
+    const mixed = take(preset("mixed"), everywhere("bar"));
     for (const over of [{ drawerTwoAt: 20 * IN }, { doorPull: "horizontal" }, { front: "inset" }, { band: true, bandCount: 1, band1Size: "custom", band1Thick: 0.9 * MM, band1Name: "Laminate", bandFronts: "1", bandCarcass: "1", bandShelves: "1" }, { width: 33.3 * IN, gap: 4 * MM }, { drawerPull: "top" }, { doors: "one", width: 18 * IN, hingeSide: "right" }]) {
       const s = sized({ ...mixed, ...over }, false);
       const p = plan(s, false);
@@ -88,25 +98,88 @@ describe("a drawn pull", () => {
   });
 
   it("a knob has one hole and one screw; the shopping list names the style and finish", () => {
-    const p = plan({ ...take(preset("mixed"), "knob"), pullFinish: "black" }, false);
+    const p = plan(take(preset("mixed"), { ...everywhere("knob"), style: { ...everywhere("knob").style!, finish: "black" } }), false);
     const bom = p.parts.flatMap((x) => x.bom ?? []).filter((b) => /^Pull/.test(b.item));
     const sum = (re: RegExp) => bom.filter((b) => re.test(b.item)).reduce((n, b) => n + b.qty, 0);
     expect(sum(/^Pull, knob, matte black$/)).toBeGreaterThan(0);
     expect(sum(/^Pull screw/)).toBe(sum(/^Pull, knob/));
     expect(p.rows.flat().join(" ")).toContain("Knob, 1 hole");
-    expect(plan(take(preset("mixed"), "arch"), false).parts.flatMap((x) => x.bom ?? []).map((b) => b.item).join(" ")).toContain("Pull, arch, champagne bronze, 76.2 mm (3.000 in) hole centres");
+    expect(plan(take(preset("mixed"), everywhere("arch")), false).parts.flatMap((x) => x.bom ?? []).map((b) => b.item).join(" ")).toContain("Pull, arch, champagne bronze, 76.2 mm (3.000 in) hole centres");
+  });
+});
+
+describe("the project's four places", () => {
+  const pulls: ProjectPulls = { ...startPulls(false), style: { finish: "nickel", upperDoor: "knob", upperDrawer: "arch", lowerDoor: "bar", lowerDrawer: "cup" }, upperDrawer: { ...startPulls(false).drawer, spacing: 5 * IN } };
+
+  it("a wall cabinet takes the upper ones; base and tall the lower ones", () => {
+    const got = (id: string) => take(preset(id), pulls);
+    expect(got("wall")).toMatchObject({ doorLook: "knob", pullFinish: "nickel" });
+    expect(got("mixed")).toMatchObject({ doorLook: "bar", drawerLook: "cup", pullSpacing: pulls.drawer.spacing });
+    expect(got("tall")).toMatchObject({ doorLook: "bar" });
+    const upper = sized({ ...preset("wall"), layout: "mixed", drawers: 1, height: 36 * IN }, false);
+    expect(heightKind(upper)).toBe("wall");
+    expect(take(upper, pulls)).toMatchObject({ doorLook: "knob", drawerLook: "arch", pullSpacing: 5 * IN });
+  });
+
+  it("one place an edge pull, the rest on the face: each gets its own", () => {
+    const goldenwarm = { edgeSetback: 0.009, edgeDepth: 0.011, edgeDiameter: 0.0025 };
+    const s = take(preset("mixed"), { ...pulls, goldenwarm, style: { ...pulls.style!, lowerDrawer: "edge" } });
+    expect(s).toMatchObject({ doorPull: "vertical", doorLook: "bar", drawerPull: "goldenwarm", ...goldenwarm });
+    const p = plan(s, false);
+    expect(p.error).toBeNull();
+    expect(new Set(gripParts(p.grips!).map((x) => x.name)).size).toBe(2);
+  });
+
+  it("a cabinet on the project's pulls is not listed, one off them is, and one with its own never is", () => {
+    for (const { id } of PRESETS) expect(pullsDiffer(take(preset(id), pulls), pulls), id).toBeNull();
+    const s = take(preset("mixed"), pulls);
+    expect(pullsDiffer({ ...s, doorLook: "arch" }, pulls)).toBe("door pulls not the project's");
+    expect(pullsDiffer({ ...s, pullFinish: "black" }, pulls)).toBe("the finish not the project's");
+    expect(pullsDiffer({ ...s, doorLook: "arch", pullFinish: "black", ownPulls: true }, pulls)).toBeNull();
+  });
+
+  it("a farmhouse sink's pulls stay clear of its front stretcher; a tall door is pulled 30 in up, doors over each other near where they meet", () => {
+    const farm = preset("farmhouse");
+    expect(farm.doorPullEnd).toBeGreaterThan(pulls.base.end);
+    expect(take(farm, pulls).doorPullEnd).toBe(farm.doorPullEnd);
+    expect(plan(take(farm, pulls), false).error).toBeNull();
+    expect(take(preset("tall"), pulls).doorPullEnd).toBe(30 * IN);
+    expect(take(preset("microwave"), pulls).doorPullEnd).toBe(pulls.base.end);
+  });
+
+  it("a style is read whole or not at all, the same by the generator and by Project setup", () => {
+    expect(readPulls(pulls)).toEqual(pulls);
+    expect(pluginRead(pulls)).toEqual(readPulls(pulls));
+    for (const bad of [{ finish: "gold" }, { upperDoor: "cup" }, { lowerDrawer: "edge" }, { lowerDoor: 3 }, { upperDrawer: "<b>" }]) {
+      const raw = { ...pulls, style: { ...pulls.style, ...bad } };
+      expect(readPulls(raw), JSON.stringify(bad)).toBeNull();
+      expect(pluginRead(raw), JSON.stringify(bad)).toBeNull();
+    }
+    expect(readStyle(null, false)).toBeNull();
+    expect(readPulls({ ...pulls, upperDrawer: { type: "center" } })).toBeNull();
   });
 });
 
 describe("what was there before", () => {
-  it("a cabinet that has no drawn pulls draws none and stores nothing about them; one that has keeps them", () => {
+  const { style: _style, ...before } = startPulls(false);
+
+  it("a project saved before the styles gives a cabinet the same settings, and draws nothing new", () => {
+    expect(styleOf(before)).toEqual({ finish: "champagne", upperDoor: "holes", upperDrawer: "holes", lowerDoor: "holes", lowerDrawer: "holes" });
+    for (const { id } of PRESETS) {
+      const patch = pullPatch(preset(id), before);
+      for (const k of ["doorLook", "drawerLook", "pullFinish", "ownPulls"]) expect(patch, id).not.toHaveProperty(k);
+      const p = plan(take(preset(id), before), false);
+      if (!p.error) expect(p.grips, id).toBeUndefined();
+    }
+  });
+
+  it("a cabinet that has no drawn pulls stores nothing about them; one that has keeps them", () => {
     for (const metric of [false, true])
       for (const { id } of PRESETS) {
-        const s = preset(id, metric);
-        expect(plan(s, metric).grips, id).toBeUndefined();
-        for (const k of ["doorLook", "drawerLook", "pullFinish"]) expect(JSON.stringify(pack(s, metric)), id).not.toContain(k);
+        const kept = JSON.stringify(pack(preset(id, metric), metric));
+        for (const k of ["doorLook", "drawerLook", "pullFinish", "ownPulls"]) expect(kept, id).not.toContain(k);
       }
-    const s = sized({ ...take(preset("mixed"), "cup"), pullFinish: "black" }, false);
-    expect(unpack(pack(s, false), false)).toMatchObject({ doorLook: "bar", drawerLook: "cup", pullFinish: "black" });
+    const s = sized({ ...take(preset("mixed"), everywhere("cup")), pullFinish: "black", ownPulls: true }, false);
+    expect(unpack(pack(s, false), false)).toMatchObject({ doorLook: "bar", drawerLook: "cup", pullFinish: "black", ownPulls: true });
   });
 });

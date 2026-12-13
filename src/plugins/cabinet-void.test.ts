@@ -250,7 +250,8 @@ describe("what it is asked", () => {
     expect(inches(of({ stock: "Birch", thickness: 0.6 * IN }))[1]).toBe(0.752);
   });
   it("its doors take the project's edge pulls as any cabinet's do: the pilots cut in the door, the pull drawn on it and never cut", () => {
-    const pulls = { ...startPulls(false), goldenwarm: { edgeSetback: 0.009, edgeDepth: 0.011, edgeDiameter: 0.0025 } };
+    const { style: _style, ...before } = startPulls(false);
+    const pulls = { ...before, goldenwarm: { edgeSetback: 0.009, edgeDepth: 0.011, edgeDiameter: 0.0025 } };
     for (const s of [bay, blind]) {
       const p = planVoid(readVoid(askOf(s)), { draft: defaults(false), project: { ...project(), pulls }, metric: false });
       const doors = pieces(p.parts).filter((q) => /door$/i.test(q.name));

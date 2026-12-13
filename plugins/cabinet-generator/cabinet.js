@@ -87,7 +87,7 @@ const MM = 0.001;
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
  *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
- *   pullHole: number, drawerTwoAt: number, doorLook: import("./pullstyle.js").Look | "", drawerLook: import("./pullstyle.js").Look | "", pullFinish: import("./pullstyle.js").PullFinish,
+ *   pullHole: number, drawerTwoAt: number, doorLook: import("./pullstyle.js").Look | "", drawerLook: import("./pullstyle.js").Look | "", pullFinish: import("./pullstyle.js").PullFinish, ownPulls: boolean,
  *   doors: DoorCount, hingeSide: HingeSide, nailers: Nailers, nailerHeight: number,
  *   trashBins: TrashBins, trashUnit: TrashUnit, bin: Bin, binWidth: number, binLength: number, binHeight: number, trayHeight: number,
  *   band: boolean, bandCount: number,
@@ -783,7 +783,7 @@ export function defaults(metric) {
         hardware: true, hingeInset: 100 * MM, cupDistance: 5 * MM, hingeClose: "soft",
         drawerPull: "center", drawerPullFromTop: 38 * MM, pullSpacing: 96 * MM, notchWidth: 100 * MM, notchDepth: 25 * MM,
         doorPull: "vertical", doorPullFrom: "top", doorPullEnd: 64 * MM, doorPullEdge: 38 * MM, doorPullSpacing: 96 * MM,
-        pullHole: 5 * MM, drawerTwoAt: 0, doorLook: "", drawerLook: "", pullFinish: "champagne",
+        pullHole: 5 * MM, drawerTwoAt: 0, doorLook: "", drawerLook: "", pullFinish: "champagne", ownPulls: false,
         doors: "auto", hingeSide: "left", nailers: "none", nailerHeight: 75 * MM,
         // Placeholders (measure your bins): two 180 mm cutouts front to back fit the 457 mm runner
         // a 560 mm box takes.
@@ -823,7 +823,7 @@ export function defaults(metric) {
         drawerPull: "center", drawerPullFromTop: 1.5 * IN, pullSpacing: 3 * IN, notchWidth: 4 * IN, notchDepth: 1 * IN,
         doorPull: "vertical", doorPullFrom: "top", doorPullEnd: 2.5 * IN, doorPullEdge: 1.5 * IN, doorPullSpacing: 3 * IN,
         // 3/16 in: the usual drill for the 8-32 screws US pulls take.
-        pullHole: (3 / 16) * IN, drawerTwoAt: 0, doorLook: "", drawerLook: "", pullFinish: "champagne",
+        pullHole: (3 / 16) * IN, drawerTwoAt: 0, doorLook: "", drawerLook: "", pullFinish: "champagne", ownPulls: false,
         doors: "auto", hingeSide: "left", nailers: "none", nailerHeight: 3 * IN,
         // Bin cutouts are placeholders: measure your bins just under the lip.
         trashBins: "deep", trashUnit: "built", bin: "rv35", binWidth: 11 * IN, binLength: 8.5 * IN, binHeight: 17 * IN, trayHeight: 6 * IN,
@@ -911,10 +911,11 @@ export function normalize(saved, metric) {
       {edgeSetback:num("edgeSetback") ?? 0, edgeDiameter:num("edgeDiameter") ?? 0, edgeDepth:num("edgeDepth") ?? 0} : {}),
     pullHole: num("pullHole"),
     drawerTwoAt: num("drawerTwoAt"),
-    // How its pulls are drawn ("": drilled for, not drawn).
+    // How its pulls are drawn ("": drilled for, not drawn), and whether they are its own and not the project's (pulls.js).
     doorLook: pick("doorLook", ["", ...DOOR_LOOKS]),
     drawerLook: pick("drawerLook", ["", ...DRAWER_LOOKS]),
     pullFinish: pick("pullFinish", /** @type {import("./pullstyle.js").PullFinish[]} */ (Object.keys(PULL_FINISHES))),
+    ownPulls: s.ownPulls === true,
     doors: pick("doors", /** @type {const} */ (["auto", "one", "two"])),
     hingeSide: pick("hingeSide", /** @type {const} */ (["left", "right"])),
     nailers: pick("nailers", /** @type {const} */ (["none", "top", "both"])),

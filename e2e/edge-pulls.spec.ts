@@ -36,9 +36,10 @@ test("project hardware changes a selected cabinet on request and the next one at
   await page.locator('.outline li[data-kind="instance"]',{hasText:"Base 1"}).first().locator(".label").first().click();
   await page.getByRole("tab",{name:"Kitchen"}).click();
   await openSection(page,"secFronts");
+  await fld(page,panel,"pullsFrom").selectOption("own");
   await fld(page,panel,"doorPull").selectOption("none");
   await expect.poll(pulls).toBe(1);
-  await action(page,panel,"projectEdge").click();
+  await fld(page,panel,"pullsFrom").selectOption("project");
   await expect.poll(pulls).toBe(2);
   await empty(page);
   await fld(page,panel,"preset").selectOption("mixed");

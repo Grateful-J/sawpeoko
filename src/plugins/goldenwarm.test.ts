@@ -9,7 +9,9 @@ import { readPulls, startPulls } from "../cam/project";
 
 // Test fixture measurements only. The project field has no assumed pilot dimensions.
 const goldenwarm = { edgeSetback:.009, edgeDepth:.011, edgeDiameter:.0025 };
-const project = {...startPulls(false), goldenwarm};
+// As a project saved before there were styles has it: edge pulls everywhere.
+const { style: _style, ...before } = startPulls(false);
+const project = {...before, goldenwarm};
 const picked = (id:string) => {
   const s = applyPreset(defaults(false),id,false);
   return normalize({...s,...pullPatch(s,project)},false);

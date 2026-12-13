@@ -36,6 +36,10 @@ export interface ProjectPulls {
   wall: DoorPull;
   tall: DoorPull;
   drawer: DrawerPull;
+  /** A wall cabinet's drawers (absent: as `drawer`). */
+  upperDrawer?: DrawerPull;
+  /** What each place takes, and the finish (absent: a project saved before there were styles). */
+  style?: import("./pullstyle.js").PullStyle;
   saved: { name: string; spacing: number }[];
 }
 export interface Project {

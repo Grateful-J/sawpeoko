@@ -160,6 +160,8 @@ export interface Sizes extends SpiceSizes, TrimSizes, ApronSizes, BowlSizes, Sec
   doorLook: import("./pullstyle.js").Look | "";
   drawerLook: import("./pullstyle.js").Look | "";
   pullFinish: import("./pullstyle.js").PullFinish;
+  /** Its pulls are its own: never listed as not the project's. */
+  ownPulls: boolean;
   doors: DoorCount;
   /** The hinge side of a single door; a pair hinges on both. */
   hingeSide: HingeSide;

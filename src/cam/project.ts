@@ -1,4 +1,5 @@
 import { readPilot } from "../../plugins/cabinet-generator/edgepilot.js";
+import { readStyle, styleOf, type PullStyle } from "../../plugins/cabinet-generator/pullstyle.js";
 // Project setup: the questions asked once at the start of a project (which machines, router or
 // spindle, the sheet and its caliper thickness, the bits in hand), and what each answer
 // changes. One answer sets every place that used to be set by hand: the stock library and the
@@ -125,6 +126,10 @@ export interface ProjectPulls {
   wall: DoorPull;
   tall: DoorPull;
   drawer: DrawerPull;
+  /** A wall cabinet's drawers (absent: as `drawer`). */
+  upperDrawer?: DrawerPull;
+  /** What each place takes, upper and lower doors and drawers, and the finish (absent: a project saved before there were styles). */
+  style?: PullStyle;
   saved: SavedPull[];
 }
 
@@ -327,11 +332,23 @@ export function readPulls(v: unknown): ProjectPulls | null {
       if (name && spacing !== null && !saved.some((s) => s.name === name)) saved.push({ name, spacing });
     }
   }
+  const out: ProjectPulls = { hole, base, wall, tall, drawer, saved };
   if ("goldenwarm" in o) {
     const goldenwarm = readPilot(o.goldenwarm);
-    return goldenwarm ? { hole, base, wall, tall, drawer, saved, goldenwarm } : null;
+    if (!goldenwarm) return null;
+    out.goldenwarm = goldenwarm;
   }
-  return { hole, base, wall, tall, drawer, saved };
+  if ("upperDrawer" in o) {
+    const upperDrawer = readDrawerPull(o.upperDrawer);
+    if (!upperDrawer) return null;
+    out.upperDrawer = upperDrawer;
+  }
+  if ("style" in o) {
+    const style = readStyle(o.style, !!out.goldenwarm);
+    if (!style) return null;
+    out.style = style;
+  }
+  return out;
 }
 
 const facingThickness = (v: unknown): number | null => (typeof v === "number" && v >= FACING_MIN - 1e-9 && v <= FACING_MAX + 1e-9 ? v : null);
@@ -663,8 +680,16 @@ export function cabinetDraft(s: ProjectSetup, tools: Tool[]): Record<string, Dra
   // The pulls for a base cabinet (the panel's starting kind) and for drawers; a wall or tall one takes its rule when the plugin makes it (pulls.js).
   if (s.pulls) {
     const p = s.pulls;
-    if (p.goldenwarm) Object.assign(out, p.goldenwarm, { doorPull: "goldenwarm", drawerPull: "goldenwarm", drawerTwoAt: p.drawer.twoAt });
-    else Object.assign(out, { pullHole: p.hole, doorPull: p.base.type, doorPullFrom: "top", doorPullEnd: p.base.end, doorPullEdge: p.base.edge, doorPullSpacing: p.base.spacing, drawerPull: p.drawer.type, drawerPullFromTop: p.drawer.fromTop, pullSpacing: p.drawer.spacing, drawerTwoAt: p.drawer.twoAt });
+    const style = styleOf(p);
+    const doorEdge = !!p.goldenwarm && style.lowerDoor === "edge", drawerEdge = !!p.goldenwarm && style.lowerDrawer === "edge";
+    if (doorEdge || drawerEdge) Object.assign(out, p.goldenwarm);
+    if (!doorEdge || !drawerEdge) out.pullHole = p.hole;
+    // A new cabinet has the project's pulls, drawn as the project says.
+    if (p.style) Object.assign(out, { pullFinish: style.finish, ownPulls: false });
+    const look = (pick: string) => (p.style ? (pick === "holes" || pick === "edge" ? "" : pick) : null);
+    const [doorLook, drawerLook] = [look(style.lowerDoor), look(style.lowerDrawer)];
+    Object.assign(out, doorEdge ? { doorPull: "goldenwarm" } : { doorPull: p.base.type, doorPullFrom: "top", doorPullEnd: p.base.end, doorPullEdge: p.base.edge, doorPullSpacing: p.base.spacing }, doorLook === null ? {} : { doorLook });
+    Object.assign(out, drawerEdge ? { drawerPull: "goldenwarm", drawerTwoAt: p.drawer.twoAt } : { drawerPull: p.drawer.type, drawerPullFromTop: p.drawer.fromTop, pullSpacing: p.drawer.spacing, drawerTwoAt: p.drawer.twoAt }, drawerLook === null ? {} : { drawerLook });
   }
   return out;
 }
