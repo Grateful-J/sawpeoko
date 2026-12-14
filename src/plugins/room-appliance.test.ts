@@ -182,7 +182,7 @@ describe("placing an appliance", () => {
     const x = addAppliance(room, [], "microwave", "W");
     if (!("appliance" in x)) throw new Error(x.error);
     expect(inch(x.appliance.bottom)).toBeCloseTo(54, 6);
-    expect(inch(x.appliance.height)).toBeCloseTo(17, 6);
+    expect(inch(x.appliance.height)).toBeCloseTo(17.0625, 6);
     const base = wall(144);
     base.runs = [run("A", 0, 96, "base", 24, 34.5)];
     expect("error" in addAppliance(base, [], "microwave", "A")).toBe(true);

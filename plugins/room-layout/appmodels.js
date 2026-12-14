@@ -207,13 +207,26 @@ function winerack(k, a) {
 function microwave(k, a) {
   const { width: w, height: h, depth: dp } = a;
   const mat = coat(a);
-  const body = dp - 1 * IN;
+  const body = dp - Math.min(1 * IN,dp/2);
   const side = w * 0.78;
   k.flat("", "appliance_trim", rect(0, w, 0, body), 0, h);
   k.panel("door", mat, [0, side, 0, h], body, dp, 0);
   k.front("window", "appliance_black", rounded(side * 0.08, side * 0.82, h * 0.18, h * 0.84, Math.min(0.5 * IN, side / 10, h / 10)), dp, dp + PROUD);
   k.pull("handle", "appliance_steel", { t: side * 0.91, z: h / 2, len: h * 0.76, upright: true, d: dp, out: 1.25 * IN, thick: Math.min(0.625 * IN, side * 0.1) });
   k.panel("controls", "appliance_black", [side, w, 0, h], body, dp, 0);
+}
+
+/** ME19CB704112AA has the same vertical pull and right-hand controls as
+ * the stand-alone microwave. The pull is illustrative, outside the body.
+ * @param {Room} room @param {Appliance} a @param {import("./appliancekinds.js").Hood} h */
+export function bespokeParts(room, a, h) {
+  const unit = {...a, name:a.name+" · microwave", finish:h.microwave,
+    width:h.width, height:h.height, depth:h.depth,
+    at:a.at+(a.width-h.width)/2, bottom:a.bottom+a.height+h.gap};
+  const k = drawer(room,unit);
+  if (!k) return [];
+  microwave(k,unit);
+  return k.out;
 }
 
 const DRAW = { range, dishwasher, wine, winerack, microwave };

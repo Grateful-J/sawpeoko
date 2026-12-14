@@ -25,7 +25,7 @@ export declare function readLook(raw: unknown): Partial<FridgeLook> | undefined;
 export interface HoodCabinet {
   route:"rear"|"turn"|"rise"; width:number; depth:number; top:number; stock:number; zone:number; shelves:number; open:boolean;
 }
-export interface Hood { cabinet?: HoodCabinet; width: number; depth: number; height: number; gap: number }
+export interface Hood { microwave?: Finish; cabinet?: HoodCabinet; width: number; depth: number; height: number; gap: number }
 export function readHood(raw: unknown): Hood | undefined;
 export interface Appliance {
   hood?: Hood;

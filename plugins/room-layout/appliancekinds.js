@@ -21,7 +21,7 @@ export const KINDS = {
   wine: { label: "Wine fridge", run: "base", width: 23.4, height: 33.1, depth: 22.4, left: 0.2, right: 0.2, above: 0.1, counter: "over" },
   // A bought rack to stand in the run, its size typed: drawn with cells for 750 ml bottles (appmodels.js), never cut.
   winerack: { label: "Wine rack", run: "base", width: 12, height: 34, depth: 24, left: 0, right: 0, above: 0, counter: "over" },
-  microwave: { label: "Microwave over the range", run: "wall", width: 30, height: 17, depth: 16, left: 0, right: 0, above: 1, counter: "stop" },
+  microwave: { label: "Microwave over the range", run: "wall", width: 29.875, height: 17.0625, depth: 16.5, left: 0.0625, right: 0.0625, above: 0, counter: "stop" },
   other: { label: "Other appliance", run: "base", width: 24, height: 34, depth: 24, left: 0, right: 0, above: 0, counter: "stop" },
 };
 
@@ -62,8 +62,9 @@ export const FRIDGE_KEYS = /** @type {(keyof FridgeLook)[]} */ (Object.keys(FRID
 export const KIND_KEYS = /** @type {ApplianceKind[]} */ (Object.keys(KINDS));
 
 /** @typedef {{route:"rear"|"turn"|"rise",width:number,depth:number,top:number,stock:number,zone:number,shelves:number,open:boolean}} HoodCabinet */
-/** Dimensions of the range hood envelope and the air gap above the cooking surface, in metres.
- * @typedef {{ width: number, depth: number, height: number, gap: number, cabinet?: HoodCabinet }} Hood */
+/** One assembly above a range. A microwave finish selects the Bespoke example
+ * with a concealed duct bay and upper storage. Dimensions and cooking gap in metres.
+ * @typedef {{ width: number, depth: number, height: number, gap: number, microwave?: Finish, cabinet?: HoodCabinet }} Hood */
 
 /** An appliance placed on a run: `at` its left side from the run's left end (metres), `width`, `height`, `depth` its box
  * (depth from the wall), `bottom` its floor height (wall-run appliances: their own height), `clear` the space it needs
@@ -81,14 +82,15 @@ const pos = (/** @type {unknown} */ v) => finite(v) && /** @type {number} */ (v)
  * @param {unknown} raw @returns {Hood | undefined} */
 export function readHood(raw) {
   if (!raw || typeof raw !== "object") return;
-  const { width, depth, height, gap, cabinet } = /** @type {Hood} */ (raw);
+  const { width, depth, height, gap, cabinet, microwave } = /** @type {Hood} */ (raw);
   if (![width, depth, height, gap].every((n) => pos(n) && n > 0.001 && n < 100)) return;
+  if (microwave !== undefined && (!FINISHES.includes(microwave) || cabinet?.route !== "turn")) return;
   if (cabinet === undefined) return { width, depth, height, gap };
   if (!cabinet || typeof cabinet !== "object") return;
   const {route, top, stock, zone, shelves, open} = cabinet;
   if (!["rear","turn","rise"].includes(route) || ![cabinet.width,cabinet.depth,top,stock,zone].every(n=>pos(n) && n>0.001 && n<100) ||
       !Number.isInteger(shelves) || shelves<0 || shelves>12 || typeof open!=="boolean") return;
-  return {width, depth, height, gap, cabinet:{route, width:cabinet.width, depth:cabinet.depth, top, stock, zone, shelves, open}};
+  return {width, depth, height, gap, ...(microwave ? {microwave} : {}), cabinet:{route, width:cabinet.width, depth:cabinet.depth, top, stock, zone, shelves, open}};
 }
 
 /** A refrigerator's details as saved: the keys that are numbers in range (a share strictly between 0 and 1, the others more
