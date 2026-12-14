@@ -43,6 +43,19 @@ One cabinet can differ: its picks are at the top of **10 · Edge banding**. A bo
 
 Each piece is on the shopping list of the part it covers, at its finished size: `Laminate, <name>, 0.9 mm: door face 765.2 x 606.4 mm`. The first number runs along the sheet, the way the part's grain is set to run. `readPiece` in `plugins/cabinet-generator/laminate.js` reads it back.
 
+## How many sheets
+
+The shopping list has a **Laminate** group: the sheets to buy, a price for each, and spares. **Laminate cut plan** shows every sheet drawn, each piece numbered, and which part it goes on. **Save as PDF** is the same for the bench.
+
+- Each piece is cut larger than it finishes by what Project setup says. Between two pieces is the track saw's kerf.
+- Every cut goes straight across, so a track saw can make it.
+- The count is a real layout, not areas added up. It is the best of 48 tries, and the plan says what the area alone would ask for. No layout can use fewer than that.
+- A second check works out each sheet again: every piece there once, on the sheet, a saw cut apart. A layout that fails it shows no count.
+- A piece larger than the sheet is named and not counted. Use a bigger sheet, or plan a seam.
+- The 10% for spares is a starting value of ours, rounded up to a whole sheet. Set your own.
+
+The layout is in `src/cutlist/laminate.ts`.
+
 ## Settings a cabinet keeps
 
 `lamName`, `lamThick`, `lamEdges`, `lamFronts`, `lamUnder` (`same` or `other`), `lamUnderName`, `lamUnderThick`. None of them is stored for a cabinet without laminate.

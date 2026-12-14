@@ -6,8 +6,9 @@
 // pane is 360 px wide to begin with.
 import { useEffect, useMemo, useState } from "react";
 import type { CutList, Nesting } from "../kernel/types";
-import { amountText, BANDING_OVERAGE_NOTE, BANDING_PLACEHOLDER, boughtText, checkText, DEFAULT_OVERAGE, knownUnit, MAX_OVERAGE, moneyText, priceList, ROUNDING_NOTE, SHEET_OVERAGE_NOTE, SHOP_CATEGORIES, shoppingList, shortOf, UNKNOWN_UNIT_NOTE, validCurrency, type PricedRow, type ShopCategory, type ShopPrefs } from "../cutlist/shopping";
+import { amountText, BANDING_OVERAGE_NOTE, BANDING_PLACEHOLDER, boughtText, checkText, DEFAULT_OVERAGE, knownUnit, LAMINATE_OVERAGE_NOTE, MAX_OVERAGE, moneyText, priceList, ROUNDING_NOTE, SHEET_OVERAGE_NOTE, SHOP_CATEGORIES, shoppingList, shortOf, UNKNOWN_UNIT_NOTE, validCurrency, type PricedRow, type ShopCategory, type ShoppingOptions, type ShopPrefs } from "../cutlist/shopping";
 import { MAX_PRICE } from "../cutlist/shop-store";
+import { FoldedNote } from "./FoldedNote";
 
 export interface ShoppingSectionProps {
   list: CutList | null;
@@ -24,6 +25,10 @@ export interface ShoppingSectionProps {
   csvBlocked?: string | null;
   prefs: ShopPrefs;
   onPrefs: (p: ShopPrefs) => void;
+  /** The sheets laminate is cut from (Project setup's), and how its sizes are written. */
+  laminate?: Pick<ShoppingOptions, "laminate" | "say" | "metric">;
+  /** Show the laminate's cut plan; without it there is no button. */
+  onLaminatePlan?: () => void;
   /** Save the list as CSV; without it there is no button. */
   onCsv?: () => void;
   /** How money and numbers are written (default: the browser's). */
@@ -136,6 +141,7 @@ function AmountField({ label, value, max, whole, onCommit, size = 7, locale }: {
 const EMPTY: Record<ShopCategory, string> = {
   sheet: "No sheet goods.",
   lumber: "No solid lumber.",
+  laminate: "",
   banding: BANDING_PLACEHOLDER,
   hardware: "No hardware. A part carries hardware when it says so: the Cabinets panel puts hinges on each door, runners on each drawer front and pins on each loose shelf.",
   tools: "",
@@ -143,7 +149,7 @@ const EMPTY: Record<ShopCategory, string> = {
 
 export function ShoppingSection(p: ShoppingSectionProps) {
   const { prefs } = p;
-  const shop = useMemo(() => shoppingList(p.list, p.nesting, { countLeftOut: prefs.countLeftOut }), [p.list, p.nesting, prefs.countLeftOut]);
+  const shop = useMemo(() => shoppingList(p.list, p.nesting, { countLeftOut: prefs.countLeftOut, ...p.laminate }), [p.list, p.nesting, prefs.countLeftOut, p.laminate]);
   const priced = useMemo(() => priceList(shop, prefs), [shop, prefs]);
   const money = (n: number) => moneyText(n, prefs.currency, p.locale);
   const set = (patch: Partial<ShopPrefs>) => p.onPrefs({ ...prefs, ...patch });
@@ -267,6 +273,9 @@ export function ShoppingSection(p: ShoppingSectionProps) {
           const fromNesting = c.id === "sheet" || c.id === "lumber";
           // Tools are bought once, with no overage; shown only when a part asks for one.
           if (c.id === "tools" && !rows.length) return null;
+          // Laminate by the sheet is shown only when a part takes some.
+          const problems = c.id === "laminate" ? (shop.laminateProblems ?? []) : [];
+          if (c.id === "laminate" && !rows.length && !problems.length) return null;
           return (
             <div key={c.id} className="shop-cat" data-category={c.id}>
               <div className="shop-cat-head">
@@ -282,7 +291,22 @@ export function ShoppingSection(p: ShoppingSectionProps) {
                 )}
               </div>
               {c.id === "sheet" && DEFAULT_OVERAGE.sheet === 0 ? <small className="on">{SHEET_OVERAGE_NOTE}</small> : null}
-              {rows.length ? <ul className="shop-rows">{rows.map(row)}</ul> : <p className="note">{fromNesting && !shop.nested ? (waiting ?? "No nesting to read.") : EMPTY[c.id]}</p>}
+              {problems.map((x) => (
+                <p key={x} className="nest-unplaced" role="alert" data-testid="shop-laminate-problem">
+                  {x}
+                </p>
+              ))}
+              {c.id === "laminate" ? (
+                <>
+                  {rows.length ? <ul className="shop-rows">{rows.map(row)}</ul> : null}
+                  {rows.length && p.onLaminatePlan ? (
+                    <button type="button" className="btn" onClick={p.onLaminatePlan}>
+                      Laminate cut plan
+                    </button>
+                  ) : null}
+                  {rows.length ? <FoldedNote text={LAMINATE_OVERAGE_NOTE} /> : null}
+                </>
+              ) : rows.length ? <ul className="shop-rows">{rows.map(row)}</ul> : <p className="note">{fromNesting && !shop.nested ? (waiting ?? "No nesting to read.") : EMPTY[c.id]}</p>}
             </div>
           );
         })}
@@ -332,7 +356,7 @@ export function ShoppingSection(p: ShoppingSectionProps) {
         </div>
       </div>
       <p className="note" data-testid="shop-assumptions">
-        Overage starts at {DEFAULT_OVERAGE.sheet}% for sheet goods ({SHEET_OVERAGE_NOTE.replace(/\.$/, "")}), {DEFAULT_OVERAGE.lumber}% for lumber, {DEFAULT_OVERAGE.banding}% for banding ({BANDING_OVERAGE_NOTE}) and {DEFAULT_OVERAGE.hardware}% for hardware: assumptions, not facts; set your own. {ROUNDING_NOTE} Sheets are priced per sheet, lumber per board foot of the boards bought, hardware per piece or pair (or per pack once you set a pack size). Sheets and boards are the nesting's; hardware is what each part carries, times how many of it there are.
+        Overage starts at {DEFAULT_OVERAGE.sheet}% for sheet goods ({SHEET_OVERAGE_NOTE.replace(/\.$/, "")}), {DEFAULT_OVERAGE.lumber}% for lumber, {DEFAULT_OVERAGE.banding}% for banding ({BANDING_OVERAGE_NOTE}) and {DEFAULT_OVERAGE.hardware}% for hardware{shop.laminate ? ` (${DEFAULT_OVERAGE.laminate}% for laminate sheets)` : ""}: assumptions, not facts; set your own. {ROUNDING_NOTE} Sheets are priced per sheet, lumber per board foot of the boards bought, hardware per piece or pair (or per pack once you set a pack size). Sheets and boards are the nesting's; hardware is what each part carries, times how many of it there are.
       </p>
     </section>
   );

@@ -9,6 +9,7 @@ import { GAP_MAX, readShared, type Shared } from "../../plugins/cabinet-generato
 // device so the next project starts from them.
 import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
 import { BASE_LUMBER_MATERIAL, THICKNESS_TOLERANCE, lumberOps, lumberStock } from "../nesting/cnc";
+import type { LaminateStock } from "../cutlist/laminate";
 import { SAME_THICKNESS, feet, millimetres, same, sawDefaults, sawSheet } from "../nesting/sheetset";
 import { patchSettings, type NestSettingsPatch } from "../nesting/settingsQueue";
 import { renestPatch, trimMin } from "../nesting/spacingFix";
@@ -730,6 +731,20 @@ export interface CabinetProject {
  * when the main carcass thickness is not typed; a facing not yet measured is null. */
 export function cabinetProject(s: ProjectSetup): CabinetProject {
   return { v: 1, stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
+}
+
+/** The laminate's sheets of a stored project (`cabinetProject`, from the document), for the shopping list: null when it has none, or
+ * when they make no sense. `kerf` is the track saw's. */
+export function laminateStock(raw: unknown, kerf: number): LaminateStock | null {
+  const f = raw && typeof raw === "object" ? (raw as { facing?: unknown }).facing : null;
+  if (!f || typeof f !== "object") return null;
+  const o = f as Record<string, unknown>;
+  const facing = { thickness: facingThickness(o.thickness), name: nameOf(o.name), ...sheetsOf(o.sheets) };
+  if (!facing.name || !facing.sheets || facingProblem(facing)) return null;
+  // Each side as it is stored, not a starting value in its place (readLaminateSheets): else these are not its sheets.
+  const s = o.sheets as Record<string, unknown>;
+  const { width, length, extra, noGrain } = facing.sheets;
+  return s.width === width && s.length === length && s.extra === extra ? { name: facing.name, width, length, extra, noGrain, kerf } : null;
 }
 
 /** A setting of the cabinet panel for new cabinets (`sizes` in its app store). */
