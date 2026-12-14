@@ -116,14 +116,14 @@ export function LaminatePlanDialog(p: LaminatePlanDialogProps) {
           );
         })}
       </div>
-      <footer className="dialog-buttons">
-        <button type="button" onClick={p.onClose} autoFocus>
+      <div className="btnrow">
+        <button type="button" className="btn" onClick={p.onClose} autoFocus>
           Close
         </button>
-        <button type="button" className="primary" disabled={!layouts.length || !!p.blocked} title={p.blocked ?? "The pieces and every sheet, for the bench"} onClick={() => p.onSave(laminatePdf(layouts, p.title, units, p.metric))}>
+        <button type="button" className="btn primary" disabled={!layouts.length || !!p.blocked} title={p.blocked ?? "The pieces and every sheet, for the bench"} onClick={() => p.onSave(laminatePdf(layouts, p.title, units, p.metric))}>
           Save as PDF
         </button>
-      </footer>
+      </div>
     </section>
   );
 }

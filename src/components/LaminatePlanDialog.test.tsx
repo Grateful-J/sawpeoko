@@ -53,6 +53,8 @@ describe("the shopping list's laminate", () => {
     const plan = show(list, stock);
     const cat = document.querySelector('[data-category="laminate"]')!;
     expect(cat.querySelector('[data-testid="shop-qty"]')!.textContent).toBe("Needs 3 sheets · buy 4 sheets (10% over; 3 sheets without)");
+    // Its pieces are pieces, not sheets.
+    expect(cat.textContent).toContain("Pieces: 10 × door face");
     fireEvent.click(screen.getByRole("button", { name: "Laminate cut plan" }));
     expect(plan).toHaveBeenCalled();
   });

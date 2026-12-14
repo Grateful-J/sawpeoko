@@ -215,7 +215,7 @@ export function ShoppingSection(p: ShoppingSectionProps) {
             {r.costOver === null ? "price not set" : money(r.costOver)}
           </b>
         </div>
-        {r.parts?.length ? <small className="on">On {r.parts.map((x) => `${x.name} (${amountText(x.qty, r.unit)})`).join(", ")}</small> : null}
+        {r.parts?.length ? <small className="on">{r.category === "laminate" ? `Pieces: ${r.parts.map((x) => `${x.qty} × ${x.name}`).join(", ")}` : `On ${r.parts.map((x) => `${x.name} (${amountText(x.qty, r.unit)})`).join(", ")}`}</small> : null}
       </li>
     );
   };
