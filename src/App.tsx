@@ -194,6 +194,7 @@ const StockDialog = lazy(() => import("./components/StockDialog").then((m) => ({
 const NestingSection = lazy(() => import("./components/NestingSection").then((m) => ({ default: m.NestingSection })));
 const CncSetupDialog = lazy(() => import("./components/CncSetupDialog").then((m) => ({ default: m.CncSetupDialog })));
 const FinishesDialog = lazy(() => import("./components/FinishesDialog").then((m) => ({ default: m.FinishesDialog })));
+const SheetOrderDialog = lazy(() => import("./components/SheetOrderDialog"));
 const LaminatePlanDialog = lazy(() => import("./components/LaminatePlanDialog").then((m) => ({ default: m.LaminatePlanDialog })));
 const ProjectSetupDialog = lazy(() => import("./components/ProjectSetupDialog").then((m) => ({ default: m.ProjectSetupDialog })));
 const NestProblemDialog = lazy(() => import("./components/NestProblemDialog").then((m) => ({ default: m.NestProblemDialog })));
@@ -592,6 +593,7 @@ export function App() {
   /** The tab CNC setup opens on: Bits when a nest problem sends you there for a bit, else its first tab. */
   const [cncTab, setCncTab] = useState<"tools" | undefined>(undefined);
   const [projectOpen, setProjectOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
   const [laminateOpen, setLaminateOpen] = useState(false);
   const [finishes, setFinishes] = useState(loadFinishes);
   const [finishesOpen, setFinishesOpen] = useState(false);
@@ -3530,6 +3532,7 @@ export function App() {
     return ix.of(item);
   }, []);
   const instanceOfItem = useCallback((item: Item) => "node" in item ? nodeById(graphOf(live.current.scene?.state), item.node)?.name ?? null : null, []);
+  const orderCabinets = useCallback(() => pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "cabinets"), []);
   const ownerOfItem = useCallback((item: Item): string | null => assemblyOf(item)?.name ?? null, [assemblyOf]);
   // Two cabinets with one name are two assemblies: told apart by their node.
   const ownerKeyOfItem = useCallback(
@@ -4393,6 +4396,11 @@ export function App() {
           <FinishesDialog projectPulls={projectPullKind(projectWithPulls().pulls)} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
         </Deferred>
       ) : null}
+      {orderOpen && (
+        <Deferred what="Sheet order" fallback={<div role="status">Loading sheet order…</div>} fail={(text) => { setOrderOpen(false); setMessage({text,error:true}); }}>
+          <SheetOrderDialog assembly={assemblyOf} cabinets={orderCabinets} kernel={kernelRef.current} list={cutList} stock={laminateOpts.laminate} blocked={laminateBlock} owner={ownerOfItem} close={() => setOrderOpen(false)} />
+        </Deferred>
+      )}
       {laminateOpen ? (
         <Deferred what="The laminate cut plan" fail={(text) => { setLaminateOpen(false); setMessage({ text, error: true }); }}>
           <LaminatePlanDialog list={cutList} stock={laminateOpts.laminate} countLeftOut={shopPrefs.countLeftOut} ownerOf={ownerOfItem} title={cutTitle} units={nestUnits} metric={laminateOpts.metric} blocked={laminateBlock} onSave={(pdf) => void saveLaminatePlan(pdf)} onClose={() => setLaminateOpen(false)} />
@@ -4647,6 +4655,7 @@ export function App() {
               prefs={shopPrefs}
               onPrefs={setShopPrefs}
               laminate={laminateOpts}
+              onOrder={() => setOrderOpen(true)}
               onLaminatePlan={() => setLaminateOpen(true)}
               onCsv={() => void saveShopCsv()}
               locale={LOCALE}

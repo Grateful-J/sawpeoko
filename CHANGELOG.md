@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Sheet order, 2026-12-14)
+
+- **Shopping list → 4 × 8 sheet order** pairs short CNC blanks after the saw cut, separates long parts, double-faced fronts and plain birch, and shows numbered layouts. Try exposed faces and oversize loose laminate with a separate cutting gap. Save the layout as CSV.
+
 ### Added (Laminate bought as sheets, 2026-12-13)
 
 - **A cabinet can be planned for laminate you glue on yourself**: both faces of its doors and drawer faces, its edges as strips of the same sheet, its sides and its underside. The sizes you type stay the finished ones, so every layer comes off the wood: a hinge cup is bored shallower and ends up Blum's 13 mm deep once the laminate is on. A cabinet without it is cut exactly as before.

@@ -148,3 +148,19 @@ test("uppers laminated underneath hang with the laminate's face at the project's
   await expect(room.locator('[data-note="lightGaps"]')).toContainText(/B: 18 in over the counter/);
   await page.screenshot({ path: test.info().outputPath("lights.png") });
 });
+
+test("sheet order previews assigned stocks and leaves the cut list alone",async({page})=>{
+  await start(page);
+  await generateAny(page);
+  const before = await cutRowsM(page);
+  await page.getByRole("tab",{name:"Cut list"}).click();
+  await page.locator(".cutlist .btnrow").getByRole("button",{name:"Shopping list ›"}).click();
+  await page.getByRole("button",{name:"4 × 8 sheet order"}).click();
+  const order=page.getByRole("dialog",{name:"Sheet order"});
+  await expect(order.locator("article").first()).toContainText("Baltic birch");
+  await order.locator("summary").first().click();
+  await order.locator("details details summary").first().click();
+  await expect(order.locator("svg").first()).toBeVisible();
+  await order.getByRole("button",{name:"Close"}).click();
+  expect(await cutRowsM(page)).toEqual(before);
+});

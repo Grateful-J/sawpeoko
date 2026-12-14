@@ -521,6 +521,12 @@ export class KernelClient {
     return c;
   }
 
+  async sheetOrder(rotateFronts: boolean): Promise<Nesting> {
+    const n = (await this.call({ kind: "sheetOrder", rotateFronts })).nesting;
+    if (!n) throw new Error("No supplier sheet plan returned.");
+    return n;
+  }
+
   /** The nesting (read-only): the cut list's parts laid out on the document's stock. */
   async nest(options: NestOptions): Promise<Nesting> {
     const n = (await this.call({ kind: "nest", options })).nesting;
