@@ -48,7 +48,7 @@ import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
 import { SHARED, SHARED_KEYS, markShared, sharedDiffers, sharedPatch } from "./shared.js";
-import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withFacing, withSheets, withoutKick } from "./project.js";
+import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withFacing, withSheets, withoutKick } from "./project.js";
 import { frontLam, lamOn, lamStrips, readPiece, sheetOf, underLam, withoutLaminate } from "./laminate.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
@@ -76,6 +76,7 @@ const draftStamp = Number(await storage.app.get("sizesVersion")) || 0;
 const migrated = migrateDraft(await storage.app.get("sizes"), draftStamp, metric());
 // A document can carry different hardware from the last one on this device.
 function projectDraft(/** @type {Sizes} */ s) {
+  s = dealerStock(s,project);
   const rule = project?.pulls;
   // Laminate from sheets is the project's: what another document's project laminated is not.
   if (project) s = project.facing?.sheets ? (sheetsMatch(s, project.facing) ? s : withFacing(s, project.facing)) : withoutLaminate(s);
@@ -491,7 +492,7 @@ const read = (values) => {
  * thickness and the cabinet's `stock` together. @param {Sizes} s @returns {Field} */
 function sheetField(s) {
   const sheets = project?.stocks ?? [];
-  const at = sheets.findIndex((x) => x.name === s.stock && Math.abs(x.thickness - s.thickness) < 1e-9 && Math.abs(x.thickness - s.frontThickness) < 1e-9);
+  const at = sheets.findIndex((x) => x.name === s.stock && Math.abs(x.thickness - s.thickness) < 1e-9 && (s.dealerFronts || Math.abs(x.thickness - s.frontThickness) < 1e-9));
   return pick("sheet", "Sheet", at < 0 ? "typed" : String(at), [...sheets.map((x, i) => /** @type {[string, string]} */ ([String(i), `${x.name || "Carcass"} · ${exactThickness(x.thickness, metric())}`])), ["typed", "Typed by hand"]]);
 }
 
@@ -776,7 +777,7 @@ function details() {
     out.push(...pullFields(s));
   } else if (view === "secMaterials") {
     if (project?.stocks.length) out.push(sheetField(s));
-    out.push(len("thickness", hasDoors() ? "Carcass, doors" : "Carcass", s.thickness));
+    out.push(len("thickness", hasDoors() && !s.dealerFronts ? "Carcass, doors" : "Carcass", s.thickness));
     if (hasDoors()) out.push(/** @type {Field} */ ({ type: "number", id: "doorThickness", label: "Doors (0: as the box)", unit: "length", min: 0, ...(s.doorThickness > 0 ? { value: s.doorThickness } : {}) }));
     if (hasDrawers()) out.push(len("frontThickness", "Drawer faces", s.frontThickness));
       if (builtDrawers()) out.push(len("drawerThickness", "Drawer boxes", s.drawerThickness));
@@ -1025,7 +1026,12 @@ function laminateFields() {
   if (!lam) return [];
   /** @type {Field[]} */
   const out = [heading("Laminate"), pick("lamPickEdges", "Edges", !s.band ? "none" : lamStrips(s) ? "strips" : "roll", [["strips", `Strips of ${lam.name}`], ["roll", "Edge banding"], ["none", "Bare"]])];
-  if (hasFronts()) out.push(pick("lamPickFronts", "Doors and drawer faces", frontLam(s) ? "both" : "bare", [["both", `${lam.name}, both faces`], ["bare", "Bare"]]));
+  for (const side of /** @type {const} */ (["Left","Right"])) {
+    const end = s[side==="Left"?"endLeft":"endRight"];
+    if (end==="none" || end==="laminate") out.push({type:"checkbox",id:"lamPaint"+side,label:"Laminate "+side.toLowerCase()+" side",value:end==="laminate"});
+  }
+  if (s.dealerFronts && hasFronts()) out.push(help("Dealer-faced fronts · edges only"));
+  else if (hasFronts()) out.push(pick("lamPickFronts", "Doors and drawer faces", frontLam(s) ? "both" : "bare", [["both", `${lam.name}, both faces`], ["bare", "Bare"]]));
   if (s.base === "none") {
     const h = project?.facing?.sheets;
     const other = s.lamUnder === "other" ? s.lamUnderName : h?.under === "other" ? h.underName : undefined;
@@ -1609,7 +1615,13 @@ const panel = await ui.registerPanel({
         sizes = values.pullsFrom === "project" ? { ...sizes, ...pullPatch(sizes, rule), ownPulls: false } : { ...sizes, ownPulls: true };
         shown = "";
       } else if (rule?.style && !before.ownPulls && pullsDiffer(before, rule) === null && pullsDiffer(sizes, rule) !== null) sizes = { ...sizes, ...pullPatch(sizes, rule) };
-      if (id === "lamPickEdges" || id === "lamPickFronts" || id === "lamPickUnder") {
+      if (id==="lamPaintLeft" || id==="lamPaintRight") {
+        const key = id==="lamPaintLeft"?"endLeft":"endRight";
+        const lam = laminateFor(before);
+        if (lam && (before[key]==="none" || before[key]==="laminate"))
+          sizes = {...sizes,lamName:lam.name,lamThick:lam.thickness,endLaminate:lam.thickness,[key]:values[id]===true?"laminate":"none"};
+        shown = "";
+      } else if (id === "lamPickEdges" || id === "lamPickFronts" || id === "lamPickUnder") {
         sizes = pickLaminate(sizes, id, String(values[id]));
         shown = "";
       } else if (project?.facing?.sheets && sheetsMatch(before, project.facing) && !sheetsMatch(sizes, project.facing)) {
@@ -1629,11 +1641,13 @@ const panel = await ui.registerPanel({
       // A sheet of the project: its thickness for the carcass and the drawer faces, and its name on the materials.
       if (id === "sheet") {
         const x = project?.stocks[Number(values.sheet)];
-        sizes = x ? { ...sizes, thickness: x.thickness, frontThickness: x.thickness, stock: x.name } : { ...sizes, stock: "" };
+        sizes = x ? { ...sizes, thickness: x.thickness, frontThickness: sizes.dealerFronts ? sizes.frontThickness : x.thickness, stock: x.name } : { ...sizes, stock: "" };
         shown = "";
       } else if (id === "frontsSheet") {
         // The doors' and drawer faces' sheet in one pick; "As the box" is the carcass's thickness and sheet.
         const x = project?.stocks[Number(values.frontsSheet)];
+        if (project?.dealerFronts && x?.name==="Double-faced") sizes = {...sizes, dealerFronts:true};
+        else if (sizes.dealerFronts) delete sizes.dealerFronts;
         if (values.frontsSheet === "box") sizes = { ...sizes, doorThickness: 0, doorStock: "", frontThickness: sizes.thickness };
         else if (x) sizes = { ...sizes, doorThickness: x.thickness, frontThickness: x.thickness, doorStock: x.name };
         shown = "";
@@ -1642,7 +1656,7 @@ const panel = await ui.registerPanel({
         sizes = { ...sizes, doorStock: "" };
       } else if (id === "thickness" || id === "frontThickness") {
         // The sheet's name stays while the thicknesses are a project sheet's; typed to anything else, no sheet is named.
-        const named = sheetNamed(project, sizes);
+        const named = sheetNamed(project, sizes.dealerFronts ? {...sizes, frontThickness:sizes.thickness} : sizes);
         if (named !== sizes.stock) sizes = { ...sizes, stock: named };
       }
       // Fewer bands: a kind of part that took one no longer listed takes band 1.
@@ -3238,7 +3252,7 @@ async function floorBase(id) {
 let rowFixes = [];
 /** The most cabinets the list names: a kitchen full of them is one change in Project setup, not a wall of buttons. */
 const MOST_DIFFS = 8;
-const FIXES = { kick: "Remove its toe kick", facing: "Use the laminate facing", height: "", pulls: "Use the project's pulls", shared: "Use the project's", shop: "Sizes to 1/32 in" };
+const FIXES = { stock:"Use both project sheets", kick: "Remove its toe kick", facing: "Use the laminate facing", height: "", pulls: "Use the project's pulls", shared: "Use the project's", shop: "Sizes to 1/32 in" };
 
 /** What differs from the project, one line a cabinet's difference and a button under a line with a fix (none without a project or a difference).
  * Shop sizes is one line and one button for every cabinet without it: the same change, not a wall of buttons. @returns {Field[]} */
@@ -3250,7 +3264,9 @@ function diffFields() {
   const shop = diffsNow.filter((d) => d.lines.some((l) => l.fix === "shop"));
   // Laminate on more than one cabinet is one line and one button too: sheets picked for a kitchen already drawn.
   const lam = project?.facing?.sheets ? diffsNow.filter((d) => d.lines.some((l) => l.fix === "facing")) : [];
-  const rest = diffsNow.map((d) => ({ ...d, lines: d.lines.filter((l) => l.fix !== "shop" && !(lam.length > 1 && l.fix === "facing")) })).filter((d) => d.lines.length);
+  const stock = diffsNow.filter(d=>d.lines.some(l=>l.fix==="stock"));
+  if (stock.length) out.push({type:"button",id:"fixall_stock",label:"Use plain boxes and dealer-faced fronts · "+stock.length});
+  const rest = diffsNow.map((d) => ({ ...d, lines: d.lines.filter((l) => l.fix !== "shop" && l.fix !== "stock" && !(lam.length > 1 && l.fix === "facing")) })).filter((d) => d.lines.length);
   for (const d of rest.slice(0, MOST_DIFFS))
     d.lines.forEach((l, i) => {
       out.push({ type: "note", id: `diff_${d.id}_${i}`, text: `${d.name}: ${l.text}`, tone: "warning" });
@@ -3676,7 +3692,7 @@ async function projectDiffs(snap, uppers = new Set()) {
  * its blind width what the warning of a cabinet standing round the corner in front of it names
  * (blindrow.js blindFixes, read again now); "pulls" sets its pulls to the project's (pulls.js).
  * A rebuild the planner refuses changes nothing and says why.
- * "hinge" puts its hinges on the other side. @param {number} id @param {"kick" | "facing" | "height" | "pulls" | "shared" | "shop" | "hinge" | "blind"} fix @param {"left" | "right"} [side] the end, for "blind"
+ * "hinge" puts its hinges on the other side. @param {number} id @param {"kick" | "facing" | "stock" | "height" | "pulls" | "shared" | "shop" | "hinge" | "blind"} fix @param {"left" | "right"} [side] the end, for "blind"
  */
 async function fixCabinet(id, fix, side) {
   await flushEdit();
@@ -3703,6 +3719,7 @@ async function fixCabinet(id, fix, side) {
       s = { ...f0.sizes, height: want };
     } else if (fix === "pulls") s = { ...f0.sizes, ...pullPatch(f0.sizes, proj?.pulls ?? null), ownPulls: false };
     else if (fix === "shared") s = { ...f0.sizes, ...sharedPatch(f0.sizes, proj?.shared), ownShared: false };
+    else if (fix === "stock") s = dealerStock(f0.sizes,proj);
     else if (fix === "shop") s = { ...f0.sizes, ...shopPatch(proj) };
     else if (fix === "hinge") s = { ...f0.sizes, hingeSide: f0.sizes.hingeSide === "left" ? "right" : "left" };
     else s = fix === "kick" ? withoutKick(f0.sizes) : withFacing(f0.sizes, /** @type {import("./project.js").ProjectFacing} */ (proj?.facing));
@@ -3791,8 +3808,8 @@ const rowsPanel = await ui.registerPanel({
       const blind = /^blind_(\d+)_(left|right)$/.exec(id);
       if (blind) return fixCabinet(Number(blind[1]), "blind", /** @type {"left" | "right"} */ (blind[2]));
       // Shop sizes on every cabinet the list holds without it: one cabinet after another, each its own undo step.
-      if (id === "fixall_shop" || id === "fixall_facing") {
-        const what = id === "fixall_shop" ? "shop" : "facing";
+      if (id === "fixall_shop" || id === "fixall_facing" || id === "fixall_stock") {
+        const what = id === "fixall_shop" ? "shop" : id==="fixall_stock" ? "stock" : "facing";
         for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === what))) await fixCabinet(d.id, what);
         return;
       }

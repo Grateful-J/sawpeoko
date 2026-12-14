@@ -164,3 +164,53 @@ test("sheet order previews assigned stocks and leaves the cut list alone",async(
   await order.getByRole("button",{name:"Close"}).click();
   expect(await cutRowsM(page)).toEqual(before);
 });
+
+test("dealer faces and a painted left end use separate sheets and no loose door faces",async({page})=>{
+  await start(page);
+  await generateAny(page);
+  await applyProject(page,{carcass:"18 mm",dealer:"19.1 mm",name:"Baltic birch",facing:{thickness:"0.9 mm",name:BLUE,sheets:{under:"same"}}});
+  await clearModel(page);
+  await fld(page,panel,"preset").selectOption("wall");
+  await openSection(page,"secBand");
+  await fld(page,panel,"lamPaintLeft").click();
+  await expect(fld(page,panel,"lamPaintLeft")).toBeChecked();
+  await generateAny(page);
+  const left=await part(page,"Left side");
+  expect(left.material).toBe("Cabinet plywood · Baltic birch");
+  expect(mm(left.size[0])).toBeCloseTo(18,5);
+  const doors=(await cutRowsM(page)).filter(x=>/door$/i.test(x.name));
+  expect(doors.length).toBeGreaterThan(0);
+  for (const d of doors) {
+    expect(d.material).toBe("Door plywood · Double-faced");
+    expect(mm(d.size[0])).toBeCloseTo(19.1,5);
+  }
+  const rows=await pieces(page);
+  expect(rows.filter(x=>x.text.includes("door face"))).toHaveLength(0);
+  expect(rows.filter(x=>x.text.includes(": side "))).toHaveLength(1);
+  expect(rows.filter(x=>x.text.includes(": underside "))).toHaveLength(1);
+  await page.getByRole("tab",{name:"Cut list"}).click();
+  await page.locator(".cutlist .btnrow").getByRole("button",{name:"Shopping list ›"}).click();
+  await page.getByRole("button",{name:"4 × 8 sheet order"}).click();
+  const order=page.getByRole("dialog",{name:"Sheet order"});
+  await expect(order.getByRole("button",{name:"Left side"})).toHaveCount(0);
+  const right=order.getByRole("button",{name:"Right side"});
+  await right.click();
+  await expect(right).toHaveAttribute("aria-pressed","true");
+});
+
+test("move an existing cabinet onto two equal thickness stocks and undo it",async({page})=>{
+  await start(page);
+  await fld(page,panel,"preset").selectOption("base");
+  await generateAny(page);
+  const before=await part(page,"Door");
+  await applyProject(page,{carcass:"0.752",dealer:"0.752",name:"Baltic birch"});
+  await selectCabinet(page,"Base");
+  const fix=page.locator(`[data-panel="${rows}"] [data-action="fixall_stock"]`);
+  await fix.click();
+  await expect.poll(async()=>(await part(page,"Door")).material).toBe("Door plywood · Double-faced");
+  expect((await part(page,"Left side")).material).toBe("Cabinet plywood · Baltic birch");
+  await expect(fix).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+z");
+  await expect.poll(async()=>(await part(page,"Door")).material).toBe(before.material);
+});

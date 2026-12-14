@@ -94,6 +94,8 @@ export function StockReport({sheets,owner,list,stock,faces=EMPTY,extra=EMPTY}: {
       {g.drawings.map(d=><Layout key={d.title} drawing={d}/>)}</details>)}
     <h4>Loose laminate</h4>
     {!stock ? <p>Set Laminate facing to sheets in Project setup and update the cabinets to count strips and faces.</p> : <>
+      {!extra.length && list.rows.some(r=>r.included && r.bom?.some(b=>b.unit==="m" && b.item.startsWith("Edge banding,"))) &&
+        <p role="alert">Roll banding is excluded. Apply the project’s sheet laminate to the cabinets to include loose edge strips.</p>}
       <div className="order-fields">
         <label>Sheet length
           <select value={length} onChange={e=>setLength(+e.target.value)}>{[...new Set([stock.length,96*inch,120*inch])].map(x=><option key={x} value={x}>{dims(stock.width,x)}</option>)}</select></label>
@@ -146,7 +148,7 @@ export function paintOptions(list: CutList, assembly: Props["assembly"], raw: un
 }
 
 export default function SheetOrderDialog({kernel,list,stock,blocked,owner,close,assembly,cabinets}: Props) {
-  const [rotate,setRotate] = useState(true);
+  const [rotate,setRotate] = useState(false);
   const faces = useMemo(()=>list && stock ? paintOptions(list,assembly,cabinets()) : [],[list,stock,assembly,cabinets]);
   const [result,setResult] = useState<{list: CutList; rotate:boolean; data?:Nesting; error?:string}>();
   const stop = blocked || (list?.visible_only ? "Show the full cut list first." : !kernel || !list ? "Open a cut list first." : null);

@@ -139,3 +139,45 @@ describe("Project setup's laminate", () => {
     expect(readSetup({ version: 1, facing: { thickness: 0.9 * MM, name: "Blue", sheets: { width: "x", under: "gold", extra: 9 } } }).facing!.sheets).toEqual({ ...startSheets(), fronts: false, under: "none" });
   });
 });
+
+describe("dealer-applied faces",()=>{
+  const dealer = {...defaultSetup(), carcassName:"Baltic birch",thickness:{carcass:18*MM,box:12*MM,back:6*MM},
+    dealer:{thickness:19.1*MM,noGrain:true}, facing:{name:"White",thickness:.9*MM,sheets:{...startSheets(),fronts:false}}};
+  const project=readProject(cabinetProject(dealer))!;
+  it("keeps the front sheet separate, including after a preset or another cabinet",()=>{
+    expect(readSetup(JSON.parse(JSON.stringify(dealer)))).toEqual(dealer);
+    const mixed=withSheets(start("mixed"),project);
+    const p=planCabinet(mixed,false);
+    expect(p.error).toBeNull();
+    const fronts=p.parts.filter(p=>/door$|^Drawer front$/i.test(p.name));
+    expect(fronts.length).toBeGreaterThanOrEqual(2);
+    for(const f of fronts) {
+      expect(f.material).toMatch(/plywood · Double-faced$/);
+      expect(f.blank[1]).toBeCloseTo(19.1*MM,9);
+      expect(f.bom?.some(b=>b.item.includes("edge strip"))).toBe(true);
+      expect(f.bom?.some(b=>b.item.includes(" face "))).toBe(false);
+    }
+    expect(p.parts.find(p=>p.name==="Left side")?.blank[0]).toBeCloseTo(.018,9);
+    expect(nextDraft(mixed,project,false)).toMatchObject({doorThickness:19.1*MM,frontThickness:19.1*MM,stock:"Baltic birch",dealerFronts:true});
+    const plain=nextDraft(mixed,{...project,dealerFronts:undefined},false);
+    expect(plain.dealerFronts).toBeUndefined();
+    expect(plain.doorStock).toBe("");
+    expect(plain.frontThickness).toBe(plain.thickness);
+    expect(differences(mixed,project,say).some(d=>d.fix==="stock")).toBe(false);
+    expect(planCabinet({...mixed,lamFronts:true},false).error).toMatch(/already faced/);
+  });
+  it("subtracts a painted end exactly once, uses the full depth and preserves previous builds",()=>{
+    const old=start("wall");
+    const before=JSON.stringify(planCabinet(old,false));
+    expect(withSheets(old,null)).toBe(old);
+    const wall=withSheets({...old,endLeft:"laminate" as const},project);
+    const p=planCabinet(wall,false);
+    expect(p.error).toBeNull();
+    const sides=p.parts.filter(p=>/^(Left|Right) side$/.test(p.name));
+    expect(sides[0].copies[0].at[0]).toBeCloseTo(.0009,9);
+    expect(sides[1].copies[0].at[0]+.018).toBeCloseTo(wall.width,9);
+    expect(sides[0].blank[2]+.0009).toBeCloseTo(wall.height,9);
+    expect(p.parts.flatMap(p=>p.bom??[]).filter(b=>b.item.includes(": side "))).toHaveLength(1);
+    expect(JSON.stringify(planCabinet(old,false))).toBe(before);
+  });
+});

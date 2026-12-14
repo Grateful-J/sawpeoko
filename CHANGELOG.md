@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Sheet order, 2026-12-14)
 
+- **Project setup → Stock** separates measured Baltic birch and dealer-faced fronts, even at equal thickness. Apply both stock choices to existing cabinets and pick visible sides in Edge banding.
 - **Shopping list → 4 × 8 sheet order** pairs short CNC blanks after the saw cut, separates long parts, double-faced fronts and plain birch, and shows numbered layouts. Try exposed faces and oversize loose laminate with a separate cutting gap. Save the layout as CSV.
 
 ### Added (Laminate bought as sheets, 2026-12-13)

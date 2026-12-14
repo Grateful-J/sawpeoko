@@ -7,6 +7,7 @@ import { CABINET } from "./kitchen";
 
 export interface ProjectAnswers {
   carcass: string;
+  dealer?: string;
   name?: string;
   more?: { name: string; thickness: string }[];
   base?: "toekick" | "frame";
@@ -56,6 +57,10 @@ export async function applyProject(page: Page, a: ProjectAnswers) {
     await i.press("Enter");
   };
   await typeIn("t-carcass", a.carcass);
+  if(a.dealer) {
+    await dlg.locator('[data-field="dealer-fronts"]').check();
+    await typeIn("dealer-thickness",a.dealer);
+  }
   if (a.name) await dlg.locator('[data-field="carcass-name"]').fill(a.name);
   for (const [k, m] of (a.more ?? []).entries()) {
     await dlg.locator('[data-action="carcass-add"]').click();

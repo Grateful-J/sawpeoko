@@ -99,7 +99,7 @@ const MM = 0.001;
  *   bandFronts: BandPick, bandCarcass: BandPick, bandShelves: BandPick,
  *   bandPremill: number, bandWasteEnd: number,
  *   stock: string,
- *   doorThickness: number, doorStock: string,
+ *   doorThickness: number, doorStock: string, dealerFronts?:true,
  * } & import("./laminate.js").LamSizes & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./microwave.js").MicroSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes & import("./panbase.js").PanSizes} Sizes
  */
 /** @typedef {import("./mesh.js").Prism} Prism */
@@ -979,6 +979,7 @@ export function normalize(saved, metric) {
     doorStock: cleanName(s.doorStock) ?? "",
     // Laminate cut from sheets (laminate.js): only when the cabinet has some, so one without it keeps its record exactly.
     ...readLaminate(s),
+    ...(s.dealerFronts===true && s.doorStock==="Double-faced" ? {dealerFronts:/** @type {const} */ (true)} : {}),
   };
 }
 
@@ -1207,6 +1208,7 @@ export function binRoom(s, metric) {
 /** @param {Sizes} s @param {boolean} metric */
 export function validate(s, metric) {
   const t = s.thickness;
+  if (s.dealerFronts && s.lamFronts) return "The dealer already faced the fronts. Choose edges only.";
   const td = doorThick(s);
   /** A least value in the document's units: inches (with its text) or millimetres.
    * @param {number} inches @param {string} inText @param {number} mms */
@@ -2620,8 +2622,8 @@ function build(s, metric) {
     // the carcass front, between the bottom and the top (or the front stretcher). Butted.
     if (blind) {
       const [px0, px1] = blind.panel;
-      const panelSize = /** @type {V3} */ ([px1 - px0, td, fh]);
-      add("Blind panel", doorsName, panelSize, [], [], { at: [px0, fb.y, fb.z0], name: "Blind panel" }, [], edgesIn(bandFronts, FRONT_EDGES));
+      const panelSize = /** @type {V3} */ ([px1 - px0, s.dealerFronts ? t : td, fh]);
+      add("Blind panel", s.dealerFronts ? carcassName : doorsName, panelSize, [], [], { at: [px0, s.dealerFronts ? fb.y+td-t : fb.y, fb.z0], name: "Blind panel" }, [], edgesIn(bandFronts, FRONT_EDGES));
       const stileH = s.height - t - (kick + t);
       // Shop sizes: its height rounded down; it stands on the bottom, screwed through the top into its end.
       // Exact with Shop sizes too: the front stretcher is screwed into its top end, a joint kept tight.

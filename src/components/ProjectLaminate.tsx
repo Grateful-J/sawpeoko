@@ -18,7 +18,7 @@ const sheetText = (h: LaminateSheets, metric: boolean) => {
 
 const NOTE = "Every size you type stays the finished one. Each layer comes off the wood: a door is its sheet with a layer on each face. Pick each side that shows on its cabinet (11 · Ends, fillers and openings › Laminated by hand). Tops, backs and insides get none. Wilsonart says to cut a piece 1/2 in larger than its surface and trim it flush. No edge banding is counted.";
 
-export function ProjectLaminateFields({ value: f, units, nameField, onChange }: { value: Facing; units: UnitSystem; nameField: (label: string, value: string, onChange: (v: string) => void, placeholder: string, field: string) => React.ReactNode; onChange: (f: Facing) => void }) {
+export function ProjectLaminateFields({ dealer, value: f, units, nameField, onChange }: { dealer?:boolean; value: Facing; units: UnitSystem; nameField: (label: string, value: string, onChange: (v: string) => void, placeholder: string, field: string) => React.ReactNode; onChange: (f: Facing) => void }) {
   const metric = units === "mm" || units === "cm" || units === "m";
   const h = f.sheets;
   const set = (patch: Partial<LaminateSheets>) => h && onChange({ ...f, sheets: { ...h, ...patch } });
@@ -45,9 +45,9 @@ export function ProjectLaminateFields({ value: f, units, nameField, onChange }: 
             <LenInput label="Cut larger by" value={h.extra} units={units} onCommit={(v) => v !== null && set({ extra: v })} field="lam-extra" />
             <label>
               <span>Doors and drawer faces</span>
-              <select aria-label="Laminate on doors and drawer faces" data-field="lam-fronts" value={h.fronts ? "both" : "edges"} onChange={(e) => set({ fronts: e.currentTarget.value === "both" })}>
+              <select disabled={dealer} aria-label="Laminate on doors and drawer faces" data-field="lam-fronts" value={h.fronts ? "both" : "edges"} onChange={(e) => set({ fronts: e.currentTarget.value === "both" })}>
                 <option value="both">Both faces</option>
-                <option value="edges">Edges only</option>
+                <option value="edges">{dealer?"Edges only · already faced":"Edges only"}</option>
               </select>
             </label>
             <label>
@@ -71,7 +71,7 @@ export function ProjectLaminateFields({ value: f, units, nameField, onChange }: 
           </>
         ) : null}
       </div>
-      {h ? <FoldedNote text={NOTE} testid="laminate-note" /> : null}
+      {h ? <FoldedNote text={dealer ? "The front sheet already includes both faces. Loose laminate covers edge strips, chosen sides and selected undersides. Cut larger by adds to the total width and length." : NOTE} testid="laminate-note" /> : null}
     </>
   );
 }
