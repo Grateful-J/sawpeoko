@@ -79,7 +79,7 @@ const MM = 0.001;
  *   top: Top, stretcher: number,
  *   grainDoors: Run, grainFronts: Run, grainSides: SideGrain, grainHidden: HiddenGrain, grainMatch: boolean,
  *   base: Base, toeKick: number, toeSetback: number,
- *   back: boolean, backMount: BackMount, backInset: number, backGrooveDepth: number, wideGroove?: boolean, shopStep?: number,
+ *   back: boolean, backMount: BackMount, backInset: number, backGrooveDepth: number, wideGroove?: boolean, shopStep?: number, drawerCorner?: "step",
  *   front: Front, gap: number,
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
@@ -880,6 +880,8 @@ export function normalize(saved, metric) {
     // Only when on: a cabinet saved before the option keeps its record exactly.
     ...(s.wideGroove === true ? { wideGroove: true } : {}),
     ...(typeof s.shopStep === "number" && s.shopStep > 0 && s.shopStep <= SHOP_STEP_MAX + 1e-12 ? { shopStep: s.shopStep } : {}),
+    // Drawer box corners: only when stepped, so a cabinet saved before the option keeps its record exactly.
+    ...(s.drawerCorner === "step" ? { drawerCorner: /** @type {const} */ ("step") } : {}),
     front: pick("front", /** @type {const} */ (["overlay", "inset"])),
     gap: num("gap"),
     // Dowels or Confirmat screws replace the blind dados: never both.
@@ -1003,6 +1005,37 @@ export function nailerExtends(s) {
   const groove0 = s.depth - backInsetOf(s) - s.backThickness - s.fit / 2;
   return s.depth - s.thickness - s.fit / 2 - s.bit / 2 >= groove0 - 1e-9;
 }
+
+/**
+ * Drawer box corners > Step in the sides: how deep each side's inside face is cut down at its two
+ * ends, for the box's front and back walls to sit in; 0 when the corners are butt joints. As deep
+ * as the bottom's groove (`gd`: half the side or 1/4 in, the less), so one depth cuts both and they
+ * run into each other cleanly. 1/4 in in 1/2 in Baltic birch is the depth of a published drawer
+ * build (Popular Woodworking, "Fast-and-Easy Drawer Boxes"), and the standard lists rabbeted drawer
+ * sides, glued, with two or more fasteners a joint at most 3 in apart
+ * (docs/research/laminate-and-drawer-joint-sources.md, section 3; tested-joinery-sources.md, section 3).
+ * @param {Pick<Sizes, "drawerCorner">} s @param {number} gd
+ */
+export const drawerStep = (s, gd) => (s.drawerCorner === "step" ? gd : 0);
+
+/**
+ * The steps in one side of a drawer box or tray, in its inside face from x = `a`: at the front the
+ * whole height, for the front wall; at the rear from the top of the bottom's groove up, where the
+ * back stands (the bottom runs under it). Open at the side's end, so no fit is needed across them.
+ * @param {number} a @param {number} d the step's depth @param {number} wall the wall's thickness
+ * @param {number} length the side's @param {number} high the side's @param {number} grooveTop
+ * @returns {Prism[]}
+ */
+function stepCuts(a, d, wall, length, high, grooveTop) {
+  if (!d) return [];
+  return [
+    { min: [a, 0, 0], max: [a + d, wall, high] },
+    { min: [a, length - wall, grooveTop], max: [a + d, length, high] },
+  ];
+}
+
+/** The cut list's line for the steps. @param {number} wall @param {number} d @param {string} walls */
+const stepWords = (wall, d, walls) => `Sides stepped ${both(wall)} wide at both ends; ${walls} sit in the steps, each ${both(2 * d)} longer. Glue and brads, 2 or more a joint, at most ${both(3 * IN)} apart`;
 
 /** How much wider than the bit the back's groove is when `wideGroove` is on (1/64 in: a starting value, not a
  * maker's figure). The groove is then the bit's width plus this, so the bit cuts it as a pocket. */
@@ -2677,6 +2710,10 @@ function build(s, metric) {
           ];
     const drawerBom = runnerBom(rl);
     note("Drawer box", `Bottom slides in from the back in grooves ${both(bT + s.fit)} wide, ${both(recess)} up; the back sits on it, so the runner passes under the back (no notch)`, "-", both(gd), "CNC (pocket)");
+    // Drawer box corners > Step in the sides (drawerStep). Not on a trash pull-out: its bin frame's
+    // dado runs the sub-front's whole length, and would show past the frame in a longer sub-front.
+    const stepD = s.layout === "trash" ? 0 : drawerStep(s, gd);
+    if (stepD) note("Drawer box", stepWords(ds, stepD, "the sub-front and the back"), "-", both(stepD), "CNC (pocket)");
     if (s.wideGroove) note("Drawer box", "Its bottom keeps the fit's groove: the wide one is not offered beside the runner screws and the locking device, whose clearances the sources do not give", "-", "-", "CNC (pocket)");
 
     drawerBands.forEach((band, i) => {
@@ -2720,7 +2757,7 @@ function build(s, metric) {
         // Cut the sub-front behind it lower, so fingers reach behind the front.
         const subTop = fb.z0 + fh - D - FINGER_ROOM - z0;
         if (!(subTop > gz[1] + 10 * MM)) throw new Error(`Drawer ${n} is too short for a ${both(D)} finger notch: the sub-front behind it would reach its bottom groove.`);
-        const sx = fb.x0 + fw / 2 - (x0 + ds);
+        const sx = fb.x0 + fw / 2 - (x0 + ds - stepD);
         subNotch.push({ min: [sx - W / 2, 0, subTop], max: [sx + W / 2, ds, boxH], why: "finger notch behind the front", fix: "choose Drawer pull > Centred, Near the top or None" });
         if (i === 0) note("Drawer front", `Finger notch ${both(W)} wide, ${both(D)} deep, centred in the top edge; the sub-front behind is cut ${both(FINGER_ROOM)} lower`, "-", "through", "CNC (profile)");
       } else if (s.hardware && s.drawerPull !== "none" && s.drawerPull !== "goldenwarm") {
@@ -2758,8 +2795,8 @@ function build(s, metric) {
       const sideH = trash ? Math.min(boxH, s.trayHeight) : boxH;
       if (trash && !(sideH >= 60 * MM)) throw new Error("The trash tray's sides must be at least 60 mm (2 3/8 in) tall for the runners' hooks.");
       const dSize = /** @type {V3} */ ([ds, nl, sideH]);
-      add("Drawer side", MATERIALS.box.name, dSize, [groove(ds)], [], { at: [x0, y0, z0], name: `Drawer ${n} left` });
-      add("Drawer side", MATERIALS.box.name, dSize, [groove(0)], [], { at: [x0 + outside - ds, y0, z0], name: `Drawer ${n} right` });
+      add("Drawer side", MATERIALS.box.name, dSize, [groove(ds), ...stepCuts(ds - stepD, stepD, ds, nl, sideH, gz[1])], [], { at: [x0, y0, z0], name: `Drawer ${n} left` });
+      add("Drawer side", MATERIALS.box.name, dSize, [groove(0), ...stepCuts(0, stepD, ds, nl, sideH, gz[1])], [], { at: [x0 + outside - ds, y0, z0], name: `Drawer ${n} right` });
 
       /** @type {Prism[]} */
       const subFrame = [];
@@ -2838,7 +2875,7 @@ function build(s, metric) {
         const which = spec && lay.cut ? ` for ${spec.label} bins, long side ${lay.turn ? "front to back" : "across"} (the drawing's minimum opening ${lay.cut.join(" x ")} in, plus 1/32 in each side)` : "";
         note("Bin frame", `${centres.length} bin cutout${centres.length === 1 ? "" : "s"} ${both(W)} x ${both(L)}${which}; the frame's top ${both(frameTop)} above the tray floor${spec ? ` (the rim sits ${spec.drop} in above it, the bin 1/4 in off the floor)` : ""}: in a dado in the sub-front, its tongue through a slot in the back (so the back is cut from one face)`, "-", "through", "CNC (inside profile)");
       }
-      add("Drawer sub-front", MATERIALS.box.name, [inside, ds, boxH], [{ min: [0, ds - gd, gz[0]], max: [inside, ds, gz[1]] }, ...subFrame, ...subNotch], [], { at: [x0 + ds, y0, z0], name: `Drawer ${n} sub-front` });
+      add("Drawer sub-front", MATERIALS.box.name, [inside + 2 * stepD, ds, boxH], [{ min: [0, ds - gd, gz[0]], max: [inside + 2 * stepD, ds, gz[1]] }, ...subFrame, ...subNotch], [], { at: [x0 + ds - stepD, y0, z0], name: `Drawer ${n} sub-front` });
       // Shop sizes: the back's top comes down to the step; it stands on the bottom, so its hook holes do not move.
       const backH = shopDown(boxH - gz[1], step);
       /** @type {Hole[]} */
@@ -2851,10 +2888,10 @@ function build(s, metric) {
         const hz = BLUM.hookUp * MM - gz[1];
         if (!(hz - hr >= 1 * MM)) throw new Error(`Drawer ${n}: Blum's rear hook hole is ${BLUM.hookUp} mm up, and the back sits on a ${both(bT)} bottom, so the hole would break out of the back's bottom edge. Use a bottom 6 mm (1/4 in) or thinner, or turn hardware holes off.`);
         if (!(BLUM.hookDepth * MM <= ds - 1 * MM + 1e-9)) throw new Error(`Drawer ${n}: Blum's rear hook hole is ${BLUM.hookDepth} mm deep, too deep for a ${both(ds)} back.`);
-        for (const hx of [BLUM.hookIn * MM, inside - BLUM.hookIn * MM]) hooks.push({ axis: 1, at: ds, inward: -1, center: [hx, hz], radius: hr, depth: BLUM.hookDepth * MM });
-        if (i === 0) note("Drawer back", `Runner rear hook holes, rear face, ${BLUM.hookIn} mm in from each end (the sides' inside faces), ${BLUM.hookUp} mm above the bottom of the box: thin wood, ${both(hz - hr)} under each and ${both(ds - BLUM.hookDepth * MM)} at its floor`, `${BLUM.hookDia} mm`, `${BLUM.hookDepth} mm`, "CNC");
+        for (const hx of [BLUM.hookIn * MM, inside - BLUM.hookIn * MM]) hooks.push({ axis: 1, at: ds, inward: -1, center: [stepD + hx, hz], radius: hr, depth: BLUM.hookDepth * MM });
+        if (i === 0) note("Drawer back", `Runner rear hook holes, rear face, ${BLUM.hookIn} mm in from ${stepD ? "the sides' inside faces" : "each end (the sides' inside faces)"}, ${BLUM.hookUp} mm above the bottom of the box: thin wood, ${both(hz - hr)} under each and ${both(ds - BLUM.hookDepth * MM)} at its floor`, `${BLUM.hookDia} mm`, `${BLUM.hookDepth} mm`, "CNC");
       }
-      add("Drawer back", MATERIALS.box.name, [inside, ds, backH], backFrame, hooks, { at: [x0 + ds, y0 + nl - ds, z0 + gz[1]], name: `Drawer ${n} back` });
+      add("Drawer back", MATERIALS.box.name, [inside + 2 * stepD, ds, backH], backFrame, hooks, { at: [x0 + ds - stepD, y0 + nl - ds, z0 + gz[1]], name: `Drawer ${n} back` });
 
       const bw = inside + 2 * (gd - PANEL_GAP);
       const bl = nl - ds + gd - PANEL_GAP;
@@ -2879,16 +2916,17 @@ function build(s, metric) {
     const hz = BLUM.hookUp * MM - gz[1];
     if (s.hardware && !(hz - hr >= 1 * MM)) throw new Error("The trays' bottoms are too thick for Blum's rear hook holes: use a bottom 6 mm (1/4 in) or thinner, or turn hardware holes off.");
     if (s.hardware && !(BLUM.hookDepth * MM <= ds - 1 * MM + 1e-9)) throw new Error(`Blum's rear hook hole is ${BLUM.hookDepth} mm deep, too deep for a ${both(ds)} tray back.`);
+    const stepD = drawerStep(s, gd);
     for (const { n, x, y, z, inside, opening, strip, runner: rl } of trays) {
       runner ??= rl;
       const nl = boxLength(s, metric, R, rl);
       const size = /** @type {V3} */ ([ds, nl, high]);
       const groove = (/** @type {number} */ a) => /** @type {Prism} */ ({ min: [a, 0, gz[0]], max: [a + gd, nl, gz[1]] });
-      add("Tray side", MATERIALS.box.name, size, [groove(ds - gd)], [], { at: [x, y, z], name: `Tray ${n} left` });
-      add("Tray side", MATERIALS.box.name, size, [groove(0)], [], { at: [x + ds + inside, y, z], name: `Tray ${n} right` });
-      add("Tray front", MATERIALS.box.name, [inside, ds, high], [{ min: [0, ds - gd, gz[0]], max: [inside, ds, gz[1]] }], [], { at: [x + ds, y, z], name: `Tray ${n} front` }, runnerBom(rl));
-      const hooks = !s.hardware ? [] : [BLUM.hookIn * MM, inside - BLUM.hookIn * MM].map((hx) => /** @type {Hole} */ ({ axis: 1, at: ds, inward: -1, center: [hx, hz], radius: hr, depth: BLUM.hookDepth * MM }));
-      add("Tray back", MATERIALS.box.name, [inside, ds, shopDown(high - gz[1], step)], [], hooks, { at: [x + ds, y + nl - ds, z + gz[1]], name: `Tray ${n} back` });
+      add("Tray side", MATERIALS.box.name, size, [groove(ds - gd), ...stepCuts(ds - stepD, stepD, ds, nl, high, gz[1])], [], { at: [x, y, z], name: `Tray ${n} left` });
+      add("Tray side", MATERIALS.box.name, size, [groove(0), ...stepCuts(0, stepD, ds, nl, high, gz[1])], [], { at: [x + ds + inside, y, z], name: `Tray ${n} right` });
+      add("Tray front", MATERIALS.box.name, [inside + 2 * stepD, ds, high], [{ min: [0, ds - gd, gz[0]], max: [inside + 2 * stepD, ds, gz[1]] }], [], { at: [x + ds - stepD, y, z], name: `Tray ${n} front` }, runnerBom(rl));
+      const hooks = !s.hardware ? [] : [BLUM.hookIn * MM, inside - BLUM.hookIn * MM].map((hx) => /** @type {Hole} */ ({ axis: 1, at: ds, inward: -1, center: [stepD + hx, hz], radius: hr, depth: BLUM.hookDepth * MM }));
+      add("Tray back", MATERIALS.box.name, [inside + 2 * stepD, ds, shopDown(high - gz[1], step)], [], hooks, { at: [x + ds - stepD, y + nl - ds, z + gz[1]], name: `Tray ${n} back` });
       const [tw, tl] = [inside + 2 * (gd - PANEL_GAP), nl - ds + gd - PANEL_GAP];
       add("Tray bottom", MATERIALS.back.name, [shopDown(tw, step), shopDown(tl, step), bT], [], [], { at: [x + ds - gd + PANEL_GAP + spare(tw), y + ds - gd + PANEL_GAP, z + recess + s.fit / 2], name: `Tray ${n} bottom` });
       if (strip) {
@@ -2907,6 +2945,7 @@ function build(s, metric) {
     const first = trays[0].runner;
     note("Tray", `${R.name} ${first.part}, ${first.nl} mm runners; no face. ${R.lock}`, "-", "-", "Hand");
     note("Tray", `Bottom slides in from the back in grooves ${both(bT + s.fit)} wide, ${both(recess)} up; the back sits on it`, "-", both(gd), "CNC (pocket)");
+    if (stepD) note("Tray", stepWords(ds, stepD, "the front and the back"), "-", both(stepD), "CNC (pocket)");
     if (s.hardware) note(strips.length ? "Runner strip" : "Left and right sides", `Runner screws at ${first.screws.map((q) => q - shift).join(", ")} mm from the tray's front, ${R.screwHeight} mm up`, `${SYS.dia} mm`, `${SYS.depth} mm`, "CNC");
     if (strips.length) note("Runner strip", `Glue and screw one to each side under every tray, flush with the side's front edge: bottoms ${strips.map((q) => both(q.z0 - floor)).join(", ")} up from the cabinet's floor. Screws shorter than the two thicknesses. They keep the trays clear of the open hinges (Blum: 21.5 mm)`, "-", "-", "Hand");
   }

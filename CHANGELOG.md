@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Cabinets: stepped drawer box corners, 2026-12-13)
+
+- **Drawer box corners > Step in the sides** (5 · Construction). Off unless you pick it. Each side of a drawer box or tray is stepped at both ends and the box's front and back walls sit in the steps, so each wall has a place to go while you glue and brad it. Every cut is in the face the bottom's groove is in: nothing is turned over, and no sheet, layer or bit change is added. The box keeps its outside width, its length and Blum's hook holes. Not on a trash pull-out. The Mini drawer test cut is stepped with its cabinet, and the fit report checks the new joint. A cabinet without it is cut exactly as before.
+
 ### Added (Sinks and appliances that look real, 2026-12-13)
 
 - Round handles, knobs and bowls cost nothing while you orbit: the graphics chip picks their outline. Sorting the model's lines after an edit is quicker.

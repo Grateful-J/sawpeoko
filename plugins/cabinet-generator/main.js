@@ -579,7 +579,7 @@ const SECTIONS = [
     id: "secBuild",
     label: "5 · Construction",
     applies: () => true,
-    summary: () => [JOINERY[joineryOf(sizes)], ...(sizes.dados && sizes.dadoEnd === "through" ? ["through dados"] : []), ...(shelvesIn(sizes) && sizes.shelfType === "adjustable" && sizes.lineBoring === "full" ? ["full-height pins"] : []), !sizes.back ? "no back" : sizes.backMount === "groove" ? "back in a groove" : "back between the sides", sizes.top === "stretchers" ? "stretchers" : "full top", ...(sizes.nailers !== "none" ? ["nailers"] : [])].join(" · "),
+    summary: () => [JOINERY[joineryOf(sizes)], ...(sizes.dados && sizes.dadoEnd === "through" ? ["through dados"] : []), ...(shelvesIn(sizes) && sizes.shelfType === "adjustable" && sizes.lineBoring === "full" ? ["full-height pins"] : []), ...(sizes.drawerCorner === "step" && builtDrawers() && !isTrash() ? ["stepped drawer corners"] : []), !sizes.back ? "no back" : sizes.backMount === "groove" ? "back in a groove" : "back between the sides", sizes.top === "stretchers" ? "stretchers" : "full top", ...(sizes.nailers !== "none" ? ["nailers"] : [])].join(" · "),
   },
   {
     id: "secHardware",
@@ -796,6 +796,13 @@ function details() {
       const c = backClearance(s);
       out.push({ type: "checkbox", id: "wideGroove", label: "Wide back groove, for the bit", value: !!s.wideGroove });
       out.push(help(`Groove ${exactThickness(s.backThickness + c, metric())} for the ${exactThickness(s.backThickness, metric())} back: ${exactThickness(c / 2, metric())} play each side${s.wideGroove ? ", wide enough for the bit" : ""}.`));
+    }
+    // Drawers and trays, not a trash pull-out (its bin frame's dado runs the sub-front's whole length).
+    if (builtDrawers() && !isTrash()) {
+      out.push(pick("drawerCorner", "Drawer box corners", s.drawerCorner ?? "butt", [["butt", "Butt joint"], ["step", "Step in the sides"]]));
+      out.push(s.drawerCorner === "step"
+        ? help("Each side is stepped at both ends; the box's front and back walls sit in the steps. Glue and brads.", "The step is as deep as the bottom's groove and cut from the same face, so no part is turned over. It sets where each wall goes while you fasten it. 1/4 in deep in 1/2 in Baltic birch is a published drawer build's depth (Popular Woodworking, Fast-and-Easy Drawer Boxes); the Architectural Woodwork Standards list rabbeted drawer sides, glued, with two or more fasteners a joint at most 3 in apart.")
+        : help("The box's front and back walls butt between its sides. Glue and brads."));
     }
     out.push(pick("nailers", "Rear nailers", s.nailers, [["none", "None"], ["top", "Top"], ["both", "Top and bottom"]]));
     if (s.nailers !== "none") out.push(len("nailerHeight", "Nailer height", s.nailerHeight), help("Boards behind the back, to screw the cabinet to the wall."));
@@ -1585,7 +1592,7 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {
