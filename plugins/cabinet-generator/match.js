@@ -33,6 +33,8 @@
 // grain jumps by that width between fronts; the cabinet's reveal gap is a different number and
 // adds nothing here. No published allowance for either was found, so none is invented.
 
+import { frontLam } from "./laminate.js";
+
 /** The parts that open: doors and drawer fronts (cabinet.js names them so). */
 const FRONTS = new Set(["Door", "Left door", "Right door", "Drawer front"]);
 
@@ -64,7 +66,8 @@ const both = (m) => `${Math.round(m * 1e4) / 10} mm (${(m / 0.0254).toFixed(3)} 
  * @param {Part[]} parts @param {Sizes} s @returns {Part[]}
  */
 export function matchFronts(parts, s) {
-  if (!s.grainMatch) return parts;
+  // Nothing to match under laminate: no wood shows.
+  if (!s.grainMatch || frontLam(s) > 0) return parts;
   /** @type {{ part: Part, copy: { at: [number, number, number], name?: string } }[]} */
   const fronts = [];
   for (const part of parts) if (FRONTS.has(part.name)) for (const copy of part.copies) fronts.push({ part, copy });

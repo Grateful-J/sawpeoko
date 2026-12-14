@@ -33,6 +33,7 @@ import { bowlDefaults, bowlIssue, bowlRows, bowlStretcher, normalizeBowl } from 
 import { apronDefaults, apronDoorTop, apronIssue, apronLayout, apronOn, apronRows, normalizeApron } from "./sinkbase.js";
 import { trayPlan } from "./trays.js";
 import { cleanName } from "./project.js";
+import { LAM_DENSITY, LAM_MAX, LAM_MIN, faceLam, frontLam, lamStrips, pieceItem, readLaminate, sheetOf, stripItems, underFaces } from "./laminate.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -99,7 +100,7 @@ const MM = 0.001;
  *   bandPremill: number, bandWasteEnd: number,
  *   stock: string,
  *   doorThickness: number, doorStock: string,
- * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./microwave.js").MicroSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes & import("./panbase.js").PanSizes} Sizes
+ * } & import("./laminate.js").LamSizes & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./microwave.js").MicroSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes & import("./panbase.js").PanSizes} Sizes
  */
 /** @typedef {import("./mesh.js").Prism} Prism */
 /** @typedef {import("./mesh.js").Hole} Hole */
@@ -842,13 +843,13 @@ export function defaults(metric) {
 /** @param {Partial<Sizes> & Record<string, unknown> | null | undefined} saved @param {boolean} metric @returns {Sizes} */
 export function normalize(saved, metric) {
   const d = defaults(metric);
-  const s = /** @type {Record<string, unknown>} */ (saved && typeof saved === "object" ? { ...d, ...saved } : d);
+  const s = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (saved && typeof saved === "object" ? { ...d, ...saved } : d));
   const num = (/** @type {string} */ k) => {
     const v = s[k];
-    return typeof v === "number" && Number.isFinite(v) ? v : /** @type {number} */ (/** @type {Record<string, unknown>} */ (d)[k]);
+    return typeof v === "number" && Number.isFinite(v) ? v : /** @type {number} */ (/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d))[k]);
   };
   /** @template {string} T @param {string} k @param {readonly T[]} options @returns {T} */
-  const pick = (k, options) => (options.includes(/** @type {T} */ (s[k])) ? /** @type {T} */ (s[k]) : /** @type {T} */ (/** @type {Record<string, unknown>} */ (d)[k]));
+  const pick = (k, options) => (options.includes(/** @type {T} */ (s[k])) ? /** @type {T} */ (s[k]) : /** @type {T} */ (/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d))[k]));
   // An older save had no base: a toe kick of 0 meant none.
   const oldNoKick = !!saved && !("base" in saved) && s.toeKick === 0;
   const base = s.base === "none" || oldNoKick ? "none" : "toekick";
@@ -976,14 +977,24 @@ export function normalize(saved, metric) {
     // The doors' and drawer fronts' own sheet, when it is not the box's: its thickness (0 is the box's) and name.
     doorThickness: typeof s.doorThickness === "number" && Number.isFinite(s.doorThickness) && s.doorThickness >= 0 && s.doorThickness <= 2 * IN ? s.doorThickness : 0,
     doorStock: cleanName(s.doorStock) ?? "",
+    // Laminate cut from sheets (laminate.js): only when the cabinet has some, so one without it keeps its record exactly.
+    ...readLaminate(s),
   };
 }
 
-/** The doors' (and the blind panel's) own thickness: their own sheet's when `doorThickness` is set,
- * else the carcass's. @param {{ thickness: number, doorThickness?: number }} s */
-export function doorThick(s) {
+/** The sheet the doors (and the blind panel) are cut from: their own when `doorThickness` is set, else the carcass's.
+ * @param {{ thickness: number, doorThickness?: number }} s */
+export function doorCore(s) {
   return /** @type {number} */ (s.doorThickness) > 0 ? /** @type {number} */ (s.doorThickness) : s.thickness;
 }
+
+/** How thick a finished door (and the blind panel) is: its sheet, and the laminate on both its faces (laminate.js).
+ * @param {{ thickness: number, doorThickness?: number } & import("./laminate.js").LamSizes} s */
+export const doorThick = (s) => doorCore(s) + 2 * frontLam(s);
+
+/** How thick a finished drawer face is: its sheet, and the laminate on both its faces.
+ * @param {{ frontThickness: number } & import("./laminate.js").LamSizes} s */
+export const frontThick = (s) => s.frontThickness + 2 * frontLam(s);
 
 const BAND_SIZES = /** @type {const} */ (["0.018in", "1", "2", "3", "custom"]);
 /** A band's name or colour as typed: text without control characters, trimmed, at most 40
@@ -1208,6 +1219,8 @@ export function validate(s, metric) {
   if (!stock(t)) return "The cabinet stock must be more than 0 and at most 2 in thick.";
   if (!stock(s.frontThickness)) return "The drawer front stock must be more than 0 and at most 2 in thick.";
   if (hasDoor && !stock(td)) return "The door stock must be more than 0 and at most 2 in thick.";
+  for (const [on, v] of /** @type {[unknown, unknown][]} */ ([[s.lamName, s.lamThick], [s.lamUnder === "other", s.lamUnderThick]]))
+    if (on && !(typeof v === "number" && v >= LAM_MIN - 1e-9 && v <= LAM_MAX + 1e-9)) return `The laminate must be ${LAM_MIN / MM} to ${LAM_MAX / MM} mm thick: measure the sheet.`;
   if (!stock(s.drawerThickness)) return "The drawer box stock must be more than 0 and at most 2 in thick.";
   if (!(s.backThickness > 0 && s.backThickness < t)) return "The back and drawer-bottom stock must be thinner than the cabinet stock.";
   const thinBack = least(3 / 32, "3/32 in", 2.5);
@@ -1317,7 +1330,8 @@ export function validate(s, metric) {
   if (hasShelf && s.shelfType === "adjustable" && !(t - PIN.depth * MM >= WEB - 1e-9)) return `Shelf pin holes are ${PIN.depth} mm deep: adjustable shelves need cabinet stock at least ${PIN.depth + 3} mm thick, for 3 mm of wood behind each hole. Use fixed shelves, or thicker stock.`;
   if (s.hardware) {
     // Each check only where its holes are drilled: cups in a door, runner screws in the sides behind overlay drawers.
-    if (hasDoor && !(td - CUP.depth * MM >= WEB - 1e-9)) return `A Blum hinge cup is ${CUP.depth} mm deep: the door stock must be at least ${CUP.depth + 3} mm.`;
+    const cup = CUP.depth * MM - frontLam(s);
+    if (hasDoor && !(doorCore(s) - cup >= WEB - 1e-9)) return `A Blum hinge cup is ${CUP.depth} mm deep: the door stock must be at least ${Math.ceil(cup / MM - 1e-6) + 3} mm.`;
     if (hasDrawer && overlay && !(t - SYS.depth * MM >= WEB - 1e-9)) return `System screw holes are ${SYS.depth} mm deep: the cabinet stock must be at least ${SYS.depth + 3} mm.`;
     if (hasDoor && !(s.cupDistance >= CUP.minK * MM - 1e-9 && s.cupDistance <= CUP.maxK * MM + 1e-9)) return `The hinge cup boring distance must be ${CUP.minK} to ${CUP.maxK} mm (Blum CLIP top).`;
     if (!(s.pullHole > 0 && s.pullHole <= 12 * MM)) return "The pull hole must be more than 0 and at most 12 mm.";
@@ -1497,6 +1511,11 @@ const DOWEL_ITEM = `Dowel, ${DOWEL.dia} x 35 mm or shorter (the holes are ${DOWE
  * the one typed. @param {Sizes} s @param {boolean} metric @returns {Band[]}
  */
 export function bandList(s, metric) {
+  // Strips of the laminate: one band, as thick as the laminate and as wide as whatever it covers.
+  if (lamStrips(s)) {
+    const { name, thickness } = sheetOf(s);
+    return [{ n: 1, thickness, width: Math.max(s.thickness, doorCore(s), s.frontThickness), name, label: `${Math.round((thickness / MM) * 100) / 100} mm strips of ${name}` }];
+  }
   const raw = [
     { size: s.band1Size, thick: s.band1Thick, name: s.band1Name, width: s.band1Width },
     { size: s.band2Size, thick: s.band2Thick, name: s.band2Name, width: s.band2Width },
@@ -1531,6 +1550,7 @@ function bandIssue(s, metric) {
   // Nothing picked: nothing is banded, and nothing of the list is used.
   if (s.bandFronts === "none" && s.bandCarcass === "none" && s.bandShelves === "none") return null;
   if (!Number.isInteger(s.bandCount) || s.bandCount < 1 || s.bandCount > 3) return "Edge banding: list 1 to 3 bands.";
+  if (lamStrips(s) && s.bandPremill > 0) return "Strips of laminate are glued on by hand: set the edgebander pre-mill to 0.";
   const list = bandList(s, metric);
   for (const b of list) {
     if (!(b.thickness >= BAND.minThick - 1e-9 && b.thickness <= BAND.maxThick + 1e-9)) return `Band ${b.n} must be at least 0.1 mm and at most 6.35 mm (1/4 in) thick, Sawhorse's limits: thicker is solid-wood edging, not a band.`;
@@ -1541,7 +1561,7 @@ function bandIssue(s, metric) {
   const hasShelf = hasShelves(s) && s.shelfType === "adjustable";
   /** @type {[BandPick, string, string, number, boolean][]} which band each kind takes, what it is, what its edges are, the stock, and whether the cabinet has it */
   const kinds = [
-    [s.bandFronts, "Doors and drawer fronts", "the doors and drawer fronts", Math.max(hasDoor ? doorThick(s) : 0, hasDrawer ? s.frontThickness : 0), hasDoor || hasDrawer],
+    [s.bandFronts, "Doors and drawer fronts", "the doors and drawer fronts", Math.max(hasDoor ? doorCore(s) : 0, hasDrawer ? s.frontThickness : 0), hasDoor || hasDrawer],
     [s.bandCarcass, "The carcass's front edges", "the carcass", s.thickness, true],
     [s.bandShelves, "Adjustable shelves", "the adjustable shelves", s.thickness, hasShelf],
   ];
@@ -1784,9 +1804,11 @@ export function bandClash(parts) {
  * - shelves across the cabinet, along their span, where plywood is stiffest;
  * - everything else (the box's insides, the back, the toe kick, drawer boxes) free to turn,
  *   so the nester packs them tighter, or along their length if asked.
- * @param {Sizes} s @param {string} name @param {V3} blank @returns {Grain}
+ * - a door or drawer face laminated on both faces free to turn: none of its wood shows. `face` asks for its laminate's grain.
+ * @param {Sizes} s @param {string} name @param {V3} blank @param {boolean} [face] @returns {Grain}
  */
-export function grainFor(s, name, blank) {
+export function grainFor(s, name, blank, face = false) {
+  if (!face && MOVING.has(name) && frontLam(s) > 0) return "none";
   /** @type {"vertical" | "horizontal" | "any" | "length"} */
   const want = /door$/i.test(name) || name === "Blind panel"
     ? s.grainDoors
@@ -1893,7 +1915,7 @@ export function frontZones(s, metric) {
     .map((band, i) => ({ band, i }))
     .filter((x) => x.band.kind === "drawer")
     .map(({ i }) => {
-      const fb = shopBox(frontBox(i, s.frontThickness), step, true, cut);
+      const fb = shopBox(frontBox(i, frontThick(s)), step, true, cut);
       return { x0: fb.x0, x1: fb.x1, z0: fb.z0, z1: fb.z1, y: fb.y };
     });
   return { leaves, drawers, doorBands: doors.length };
@@ -1971,23 +1993,35 @@ function build(s, metric) {
    */
   const add = (name, material, size, prisms, holes, copy, bom = [], edges = []) => {
     for (const c of outlineCuts(size, prisms)) outlines.push({ who: copy.name ?? name, ...c });
-    let blank = size;
-    let cuts = prisms;
-    let drills = holes;
-    let place = copy;
+    // A laminated front: its wood is a layer thinner on each face, set in by one, every cut where it was in the finished part.
+    const lam = MOVING.has(name) ? lamF : 0;
+    const wood = lam ? underFaces(name, size, prisms, holes, 1, lam) : { size, prisms, holes };
+    let blank = wood.size;
+    let cuts = wood.prisms;
+    let drills = wood.holes;
+    let place = lam ? { ...copy, at: /** @type {V3} */ ([copy.at[0], copy.at[1] + lam, copy.at[2]]) } : copy;
     /** @type {{ finished?: V3, offset?: V3, bands?: PartBand[] }} */
     let banded = {};
     if (edges.length) {
-      const b = bandPart(name, size, prisms, holes, edges, s.bandPremill, shopStepOf(s));
+      const b = bandPart(name, blank, cuts, drills, edges, s.bandPremill, shopStepOf(s));
+      const stock = Math.min(...blank);
       blank = b.blank;
       cuts = b.prisms;
       drills = b.holes;
-      place = { ...copy, at: /** @type {V3} */ (copy.at.map((v, k) => v + b.move[k])) };
-      banded = { finished: b.finished, offset: b.offset, bands: b.bands };
-      bom = [...bom, ...bandBom(b.bands)];
+      place = { ...place, at: /** @type {V3} */ (place.at.map((v, k) => v + b.move[k])) };
+      // A strip of laminate is cut as wide as the edge it covers.
+      banded = { finished: b.finished, offset: b.offset, bands: lamStrips(s) ? b.bands.map((e) => ({ ...e, width: stock })) : b.bands };
+      bom = [...bom, ...(lamStrips(s) ? stripItems(s, b.bands.map((e) => e.run), stock) : bandBom(b.bands))];
+    }
+    if (lam) {
+      const [fw, , fh] = banded.finished ?? size;
+      banded = { ...banded, finished: [fw, size[1], fh], offset: [banded.offset?.[0] ?? 0, lam, banded.offset?.[2] ?? 0] };
+      // Along the sheet runs the way the front's grain is set to run.
+      const up = grainFor(s, name, [fw, size[1], fh], true) === "length" ? fh >= fw : fh < fw;
+      bom = [...bom, pieceItem(sheetOf(s), name === "Drawer front" ? "drawer face" : name === "Blind panel" ? "blind panel face" : "door face", up ? fh : fw, up ? fw : fh, 2)];
     }
     // Rounded to a micrometre: two fronts a float apart are the same part.
-    const key = JSON.stringify(edges.length ? [name, blank, cuts, drills, bom, banded] : [name, blank, cuts, drills, bom], (_k, v) => (typeof v === "number" ? Math.round(v * 1e6) : v));
+    const key = JSON.stringify(edges.length || lam ? [name, blank, cuts, drills, bom, banded] : [name, blank, cuts, drills, bom], (_k, v) => (typeof v === "number" ? Math.round(v * 1e6) : v));
     let part = /** @type {Part & { key?: string } | undefined} */ (parts.find((p) => /** @type {Part & { key?: string }} */ (p).key === key));
     if (!part) {
       let mesh;
@@ -2004,6 +2038,8 @@ function build(s, metric) {
     drilled += holes.length;
   };
   // --- edge banding: which band each kind of part takes (bandFor), and what it buys -----------
+  /** The laminate on each face of a door or drawer face (0: none). */
+  const lamF = frontLam(s);
   const bandFronts = bandFor(s, "fronts", metric) ?? null;
   /** A banded front's two bands, which Shop sizes keeps out of the step (shopBox). */
   const frontCut = bandFronts ? 2 * (bandFronts.thickness - s.bandPremill) : 0;
@@ -2455,7 +2491,7 @@ function build(s, metric) {
       if (!(fw > 2 * t) || !(fh > 2 * t)) throw new Error("The door has no room once the gaps are taken off.");
       if (blind && fw > MAX_LEAF + 1e-9) throw new Error(`A door ${both(fw)} wide sags on its hinges: at most ${metric ? "914 mm" : "36 in"}. Make the blind width larger, or the cabinet narrower.`);
       if (fw > MAX_LEAF + 1e-9) throw new Error(`A door ${both(fw)} wide sags on its hinges: at most ${metric ? "914 mm" : "36 in"}. ${pair ? "Make the cabinet narrower, or two cabinets." : "Choose Double doors, or make the cabinet narrower."}`);
-      const kg = fw * fh * td * 600 + 0.3;
+      const kg = fw * fh * (doorCore(s) * 600 + 2 * lamF * LAM_DENSITY) + 0.3;
       const byWeight = kg <= 6.8 ? 2 : kg <= 13.6 ? 3 : kg <= 20.4 ? 4 : kg <= 27.2 ? 5 : 0;
       if (!byWeight) throw new Error(`The door weighs about ${Math.round(kg)} kg, more than Blum's chart takes on CLIP top hinges (27 kg on five): make it two doors.`);
       const push = s.hingeClose === "push";
@@ -2537,7 +2573,7 @@ function build(s, metric) {
           const moved = Math.abs(cz - want) > 1e-6 ? ` (moved ${Math.round((cz - want) / MM)} mm to clear ${why})` : "";
           // The cup is in the back face (y = td, the door's own thickness), the face against the cabinet.
           holes.push(placeHole(name, size, [], { axis: 1, at: td, inward: -1, center: [cx, cz], radius: r, depth: CUP.depth * MM }, "hinge cup"));
-          note(who, `Hinge cup, ${both(cz)} up, centre ${both(cupCenter)} from the hinge edge, back face${moved}`, `${CUP.dia} mm`, `${CUP.depth} mm`, "CNC");
+          note(who, `Hinge cup, ${both(cz)} up, centre ${both(cupCenter)} from the hinge edge, back face${moved}${lamF ? `, ${CUP.depth} mm deep once the laminate is on` : ""}`, `${CUP.dia} mm`, `${Math.round((CUP.depth - lamF / MM) * 100) / 100} mm`, "CNC");
           hingeAt.push(fb.z0 + cz);
           if (overlay) {
             for (const dz of [-CUP.plateSpacing / 2, CUP.plateSpacing / 2]) sideHole(which, CUP.plateSetback * MM, fb.z0 + cz + dz * MM, "hinge plate hole", undefined, PLATE_HOLE);
@@ -2633,7 +2669,7 @@ function build(s, metric) {
     // A bought pull-out: it screws to the floor and carries the front on its own brackets. The
     // box only has to be big enough inside; the front is a door-sized panel with its pull.
     const band = drawerBands[0];
-    const tf = s.frontThickness;
+    const tf = frontThick(s);
     const depthIn = innerD - (overlay ? 0 : tf) - (!s.back && nailers.length ? t : 0);
     const highIn = band.z1 - band.z0;
     const need = (/** @type {number} */ inches) => inches * IN;
@@ -2674,7 +2710,7 @@ function build(s, metric) {
   } else if (drawerBands.length) {
     const R = runnerLine(s);
     const ds = s.drawerThickness;
-    const tf = s.frontThickness;
+    const tf = frontThick(s);
     if (!(ds >= R.minSide * MM - 1e-9 && ds <= R.maxSide * MM + 1e-9)) throw new Error(`${R.name} takes drawer sides ${R.sides} thick.`);
     const inside = innerW - BLUM.insideDeduct * MM;
     if (!(inside >= BLUM.minInside * MM)) throw new Error(`The drawers are too narrow: Blum locking devices need an inside drawer width of at least ${BLUM.minInside} mm (6-11/16 in).`);
@@ -3227,7 +3263,9 @@ function build(s, metric) {
     }
   }
   // Shop sizes: a kick butted between the sides, shortened to the step, half off each end.
-  if (s.base === "toekick") add("Toe kick", carcassName, [shopDown(innerW, step), t, kick], [], [], { at: [t + spare(innerW), s.toeSetback, 0], name: "Toe kick" });
+  // With no skin over it the kick is what shows: laminated like the rest of the front, its wood left as it is.
+  const kickLam = s.kickSkin === "none" && faceLam(s) > 0 ? [pieceItem(sheetOf(s), "toe kick face", innerW, kick)] : [];
+  if (s.base === "toekick") add("Toe kick", carcassName, [shopDown(innerW, step), t, kick], [], [], { at: [t + spare(innerW), s.toeSetback, 0], name: "Toe kick" }, kickLam);
 
   // Stacked boxes: what is where, and what holds them. No fastener is drilled or bought: no maker's instructions for stacking
   // frameless boxes were read (docs/research/stacked-tall-cabinet-sources.md), so no screw is named.
@@ -3244,7 +3282,8 @@ function build(s, metric) {
   if (banded.length) {
     const clash = bandClash(parts);
     if (clash) throw new Error(clash);
-    note("Edge banding", `Each banded edge's blank is cut short by its band${s.bandPremill > 0 ? ` less the ${both(s.bandPremill)} the edgebander pre-mills off` : ""}, so blank plus band is the size designed. Holes, dados and notches stay where they are in the finished part, each the band's thickness nearer the raw edge (Blum gives the boring distance from the door's edge and the 37 mm lines from the side's front edge; with a band on, that edge is the band's face). Band after the router; type the thickness your band measures. The model shows the blanks, so a banded edge stands a band short of its neighbours and a size measured in the model is the cut size`, "-", "-", "Hand");
+    if (lamStrips(s)) note("Edge strips", `Each laminated edge's blank is cut short by its strip, so wood plus strip is the size designed, and every hole, dado and notch is where it should be in the finished part. Glue each strip on and flush it before the face that covers it. The model shows the blanks, so a size measured in the model is the cut size`, "-", "-", "Hand");
+    else note("Edge banding", `Each banded edge's blank is cut short by its band${s.bandPremill > 0 ? ` less the ${both(s.bandPremill)} the edgebander pre-mills off` : ""}, so blank plus band is the size designed. Holes, dados and notches stay where they are in the finished part, each the band's thickness nearer the raw edge (Blum gives the boring distance from the door's edge and the 37 mm lines from the side's front edge; with a band on, that edge is the band's face). Band after the router; type the thickness your band measures. The model shows the blanks, so a banded edge stands a band short of its neighbours and a size measured in the model is the cut size`, "-", "-", "Hand");
     for (const p of banded) {
       const fin = /** @type {V3} */ (p.finished);
       const thin = fin.indexOf(Math.min(...fin));
@@ -3256,8 +3295,16 @@ function build(s, metric) {
       // A notch at an end of a banded edge (a side's toe kick, a rail's tongues): an edgebander
       // runs the band across it, and it is trimmed off by hand at the notch's inside corner.
       const notched = on.some((e) => e.span[0] > 1e-9 || e.span[1] < e.run - 1e-9);
-      note(p.name, `Edge band ${where} (${which}): finished ${pairText(fin[a], fin[b], metric)}, cut ${pairText(p.blank[a], p.blank[b], metric)}; ${Math.round(metres * 1000) / 1000} m of band each, with waste${notched ? `. ${END_NOTCH}` : ""}`, "-", "-", "Edge band");
+      note(p.name, `${lamStrips(s) ? "Edge strips on" : "Edge band"} ${where} (${which}): finished ${pairText(fin[a], fin[b], metric)}, cut ${pairText(p.blank[a], p.blank[b], metric)}${lamStrips(s) ? "" : `; ${Math.round(metres * 1000) / 1000} m of band each, with waste`}${notched ? `. ${END_NOTCH}` : ""}`, "-", "-", "Edge band");
     }
+  }
+
+  // Laminated fronts: the wood's thickness and the finished one, and what is done once the faces are on.
+  if (lamF && parts.some((p) => MOVING.has(p.name))) {
+    const { name, thickness } = sheetOf(s);
+    const cores = [...new Set([...(doorBands.length ? [doorCore(s)] : []), ...(drawerBands.length ? [s.frontThickness] : [])])];
+    note("Laminate", `${name}, ${Math.round((thickness / MM) * 100) / 100} mm, on both faces of every door and drawer face: ${cores.map((c) => `${exactThickness(c, metric)} of wood finishes ${exactThickness(c + 2 * lamF, metric)}`).join(", ")}. Edge strips first, then the faces over them, each cut larger and flush trimmed`, "-", "-", "Hand");
+    if (s.hardware) note("Laminate", "Once the faces are on, open every hinge cup and pull hole through the laminate from the hole in the wood: a flush trim bit follows the cup, a drill the pull holes", "-", "-", "Hand");
   }
 
   // A groove narrower than the bit cannot be cut with it.

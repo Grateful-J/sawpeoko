@@ -22,7 +22,7 @@ import { MICRO_FINISHES, MICRO_KINDS, MICROS, microFinishes, microFitted, microF
 import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, SINK_DRAIN, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
-import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
@@ -498,7 +498,7 @@ function frontsField(s) {
   const sheets = project?.stocks ?? [];
   const same = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) < 1e-9;
   const box = !(s.doorThickness > 0) && !s.doorStock && same(s.frontThickness, s.thickness);
-  const at = sheets.findIndex((x) => s.doorStock === x.name && same(x.thickness, doorThick(s)) && same(x.thickness, s.frontThickness) && s.doorThickness > 0);
+  const at = sheets.findIndex((x) => s.doorStock === x.name && same(x.thickness, doorCore(s)) && same(x.thickness, s.frontThickness) && s.doorThickness > 0);
   return pick("frontsSheet", "Fronts sheet", box ? "box" : at < 0 ? "typed" : String(at), [["box", "As the box"], ...sheets.map((x, i) => /** @type {[string, string]} */ ([String(i), `${x.name || "Carcass"} · ${exactThickness(x.thickness, metric())}`])), ["typed", "Typed by hand"]]);
 }
 
@@ -3377,7 +3377,7 @@ const skinOf = (row, b) => {
   if (b.skin === "none" || b.skin === "facing" || !row[0]) return undefined;
   const s0 = row[0].sizes;
   const of = b.skin === "back" ? MATERIALS.back : stockMaterial(b.skin === "doors" ? "doors" : "carcass", s0.stock, s0.doorStock);
-  return { thickness: b.skin === "back" ? s0.backThickness : b.skin === "doors" ? doorThick(s0) : s0.thickness, material: of.name, of };
+  return { thickness: b.skin === "back" ? s0.backThickness : b.skin === "doors" ? doorCore(s0) : s0.thickness, material: of.name, of };
 };
 
 /** Each cabinet's top above the floor once on the frame (a toe kick comes off its box). @param {Placed[]} row @param {BaseSizes} b */
