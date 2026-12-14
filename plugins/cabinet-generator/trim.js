@@ -406,12 +406,14 @@ export function planCabinet(s, metric) {
 }
 
 /**
- * How far a cabinet's laminate stands out past the wood drawn in the model: past its left and right sides, under it, and in front
- * of its doors and drawer faces. Null when it has none there. Room layout adds it, so it spaces finished cabinets and not bare ones.
+ * How far a cabinet's laminate stands out past the wood drawn in the model: past its left and right sides (or the end panel
+ * there, laminated as the doors are), under it, and in front of its doors and drawer faces. Null when it has none there. Room layout adds it, so it spaces finished cabinets and not bare ones.
  * @param {Sizes} s @returns {[left: number, right: number, under: number, front: number] | null}
  */
 export function standOut(s) {
-  const { left, right } = laminateOf(s);
+  const lam = laminateOf(s);
+  const left = s.endLeft === "panel" ? frontLam(s) : lam.left;
+  const right = s.endRight === "panel" ? frontLam(s) : lam.right;
   const under = underLam(s)?.thickness ?? 0;
   const front = frontProud(s) > 0 ? frontLam(s) : 0;
   return left || right || under || front ? [left, right, under, front] : null;

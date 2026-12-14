@@ -6,7 +6,7 @@ import { applyPreset, defaults, normalize, PRESETS, type Part, type Sizes } from
 import { between, sectionsOf } from "../../plugins/cabinet-generator/sections.js";
 import { microFitted, microFloor, microShown } from "../../plugins/cabinet-generator/microwave.js";
 import { spiceShown, spiceStyle } from "../../plugins/cabinet-generator/specialuppers.js";
-import { frontProud, planCabinet, standOut } from "../../plugins/cabinet-generator/trim.js";
+import { frontProud, planCabinet, standOut, trimEnds } from "../../plugins/cabinet-generator/trim.js";
 import { readLaminated, withLaminateOn } from "../../plugins/room-layout/laminated.js";
 import { planLights, STRIPS } from "../../plugins/room-layout/lights.js";
 import { emptyRoom, frameOnRun, membership, type Cab, type Room } from "../../plugins/room-layout/room.js";
@@ -43,6 +43,23 @@ describe("how far a cabinet's laminate stands out past its wood", () => {
         checked++;
       }
     expect(checked).toBeGreaterThan(20);
+  });
+
+  it("with laminated end panels, it reaches as far as the row makes room for", () => {
+    let checked = 0;
+    for (const id of ["base", "wall", "pantry"] as const) {
+      const s = make(id, { ...ON, endLeft: "panel", endRight: "panel" });
+      const p = planCabinet(s, false);
+      expect(p.error, id).toBeNull();
+      const b = withLaminateOn(hull(p.parts), standOut(s)!);
+      // A panel: its wood, and a layer on each face.
+      const panel = s.thickness + 2 * L;
+      expect(b.min[0], `${id} left`).toBeCloseTo(-panel, 9);
+      expect(b.max[0], `${id} right`).toBeCloseTo(s.width + panel, 9);
+      expect(trimEnds(s).left.reduce((n, x) => n + x.width, 0)).toBeCloseTo(panel, 9);
+      checked++;
+    }
+    expect(checked).toBe(3);
   });
 
   it("is nothing for a cabinet with none, and its box is left as it was", () => {
