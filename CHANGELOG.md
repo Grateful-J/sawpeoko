@@ -11,6 +11,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Project setup > Laminate facing** can now come as sheets. Type its thickness by itself, its name, the sheet size, what goes on the doors and what goes under the uppers: the same laminate or another, such as a wood tone. New cabinets take it, and one button puts it on every cabinet already drawn.
 - **10 · Edge banding** lists each piece of laminate a cabinet takes. One cabinet can have its own choice there.
 - A ladder base faced with laminate lists the pieces to cut, the ends that show among them.
+- Laminate pieces can be laid out on whole sheets, and each layout is worked out again before it is shown.
 
 ### Added (Cabinets: stepped drawer box corners, 2026-12-13)
 
