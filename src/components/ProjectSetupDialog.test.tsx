@@ -110,6 +110,34 @@ describe("Project setup", () => {
     expect([a.base, a.facing.name, Math.round(a.facing.thickness * 1e6)]).toEqual(["frame", "White laminate", 900]);
   });
 
+  it("laminate bought as sheets: its sheet, what it covers, and another one under the uppers", () => {
+    const onApply = open();
+    tab("5 · Cabinets");
+    fireEvent.click(screen.getByLabelText("Laminate facing"));
+    commit("Facing thickness", "0.9");
+    fireEvent.change(screen.getByLabelText("Facing name"), { target: { value: "Test blue" } });
+    expect(screen.queryByLabelText("Laminate sheet length")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Laminate comes as"), { target: { value: "sheets" } });
+    fireEvent.click(screen.getByLabelText("Plain color: pieces may turn on the sheet"));
+    fireEvent.change(screen.getByLabelText("Laminate under the uppers"), { target: { value: "other" } });
+    // Another laminate is named and measured before anything is applied.
+    tab("6 · Check");
+    expect(document.querySelector("[data-problem]")?.textContent).toMatch(/Name the laminate under the uppers/);
+    tab("5 · Cabinets");
+    fireEvent.change(screen.getByLabelText("Name of the laminate under the uppers"), { target: { value: "Oak" } });
+    commit("Its thickness", "0.7");
+    tab("6 · Check");
+    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toBe("Test blue, 0.90 mm, from 1219 x 3048 mm sheets: edges, both faces of the fronts. Under the uppers: Oak, 0.70 mm");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply.mock.calls[0][0].facing).toEqual({ thickness: expect.closeTo(0.0009, 9), name: "Test blue", sheets: { width: 48 * IN, length: 120 * IN, extra: 0.5 * IN, noGrain: true, fronts: true, under: "other", underName: "Oak", underThickness: expect.closeTo(0.0007, 9) } });
+    // Back to a roll: the sheets are forgotten.
+    tab("5 · Cabinets");
+    fireEvent.change(screen.getByLabelText("Laminate comes as"), { target: { value: "roll" } });
+    tab("6 · Check");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply.mock.calls[1][0].facing).toEqual({ thickness: expect.closeTo(0.0009, 9), name: "Test blue" });
+  });
+
   it("Check lists the extra sheets with the others, and says nothing of the base or facing when they are the defaults", () => {
     open({ ...defaultSetup(), thickness: { carcass: 0.752 * IN, box: null, back: null }, carcassName: "Laminated birch", moreCarcass: [{ name: "Baltic birch", thickness: 0.018 }] });
     tab("6 · Check");

@@ -22,11 +22,11 @@ import { MICRO_FINISHES, MICRO_KINDS, MICROS, microFinishes, microFitted, microF
 import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, SINK_DRAIN, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
-import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
-import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, trimChecks, trimEnds } from "./trim.js";
+import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, standOut, trimChecks, trimEnds } from "./trim.js";
 import { PAN, cookwareFit, panRoom, replaceBlind, withoutPan } from "./panbase.js";
 import { insert, JARS, onTracks } from "./spiceinserts.js";
 import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./specialuppers.js";
@@ -48,7 +48,8 @@ import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
 import { SHARED, SHARED_KEYS, markShared, sharedDiffers, sharedPatch } from "./shared.js";
-import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, shopPatch, withoutKick } from "./project.js";
+import { facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withFacing, withSheets, withoutKick } from "./project.js";
+import { frontLam, lamOn, lamStrips, readPiece, sheetOf, underLam, withoutLaminate } from "./laminate.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer } from "./overrowplan.js";
@@ -76,6 +77,8 @@ const migrated = migrateDraft(await storage.app.get("sizes"), draftStamp, metric
 // A document can carry different hardware from the last one on this device.
 function projectDraft(/** @type {Sizes} */ s) {
   const rule = project?.pulls;
+  // Laminate from sheets is the project's: what another document's project laminated is not.
+  if (project) s = project.facing?.sheets ? (sheetsMatch(s, project.facing) ? s : withFacing(s, project.facing)) : withoutLaminate(s);
   if (project?.shared && !s.ownShared) s = normalize({ ...s, ...sharedPatch(s, project.shared) }, metric());
   // With a style, what is being set up takes the project's for its kind, unless its pulls are its own.
   if (rule?.style) return s.ownPulls ? s : normalize({ ...s, ...(s.doorPull === "goldenwarm" ? { doorPull: "none" } : {}), ...(s.drawerPull === "goldenwarm" ? { drawerPull: "none" } : {}), ...pullPatch(s, rule) }, metric());
@@ -479,7 +482,7 @@ const read = (values) => {
   else if (v.joinery === "dowels" || v.joinery === "confirmat") Object.assign(v, { dados: false, fastener: v.joinery });
   if (v.backType === "groove" || v.backType === "butt") Object.assign(v, { back: true, backMount: v.backType });
   else if (v.backType === "none") v.back = false;
-  for (const k of ["preset", "sheet", "pullsFrom", "view", "joinery", "backType", "shopOn", "place", "filler", "stripOn", "measurePans", ...Object.keys(cookwareFields), ...TEST_FIELDS, ...SECTIONS.map((x) => x.id)]) delete v[k];
+  for (const k of ["preset", "sheet", "pullsFrom", "lamPickEdges", "lamPickFronts", "lamPickUnder", "view", "joinery", "backType", "shopOn", "place", "filler", "stripOn", "measurePans", ...Object.keys(cookwareFields), ...TEST_FIELDS, ...SECTIONS.map((x) => x.id)]) delete v[k];
   return normalize({ ...sizes, .../** @type {Partial<Sizes>} */ (v) }, metric());
 };
 
@@ -498,7 +501,7 @@ function frontsField(s) {
   const sheets = project?.stocks ?? [];
   const same = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) < 1e-9;
   const box = !(s.doorThickness > 0) && !s.doorStock && same(s.frontThickness, s.thickness);
-  const at = sheets.findIndex((x) => s.doorStock === x.name && same(x.thickness, doorThick(s)) && same(x.thickness, s.frontThickness) && s.doorThickness > 0);
+  const at = sheets.findIndex((x) => s.doorStock === x.name && same(x.thickness, doorCore(s)) && same(x.thickness, s.frontThickness) && s.doorThickness > 0);
   return pick("frontsSheet", "Fronts sheet", box ? "box" : at < 0 ? "typed" : String(at), [["box", "As the box"], ...sheets.map((x, i) => /** @type {[string, string]} */ ([String(i), `${x.name || "Carcass"} · ${exactThickness(x.thickness, metric())}`])), ["typed", "Typed by hand"]]);
 }
 
@@ -601,7 +604,7 @@ function trimSummary() {
   const out = [];
   for (const [side, kind, w] of /** @type {const} */ ([["left", s.endLeft, s.fillerLeft], ["right", s.endRight, s.fillerRight]])) {
     if (kind === "panel") out.push(`${side} end panel`);
-    else if (kind === "laminate") out.push(`${side} laminate ${exactThickness(s.endLaminate, metric())}`);
+    else if (kind === "laminate") out.push(`${side} laminate ${exactThickness(lamOn(s) ? sheetOf(s).thickness : s.endLaminate, metric())}`);
     else if (kind === "filler" || kind === "scribe") out.push(`${side} ${kind === "scribe" ? "scribe filler" : "filler"} ${said(w)}`);
   }
   for (const [side, kind, w] of /** @type {const} */ ([["left", s.openLeft, s.openLeftWidth], ["right", s.openRight, s.openRightWidth]])) if (kind !== "none") out.push(`${APPLIANCES[kind].short.toLowerCase()} ${side}${w > 0 ? ` ${said(w)}` : ""}`);
@@ -616,9 +619,25 @@ function trimSummary() {
   return text[0].toUpperCase() + text.slice(1);
 }
 
+/** One laminate pick on a cabinet (laminateFields). @param {Sizes} s @param {string} id @param {string} to @returns {Sizes} */
+function pickLaminate(s, id, to) {
+  const lam = laminateFor(s);
+  if (!lam) return s;
+  const on = { ...s, lamName: lam.name, lamThick: lam.thickness };
+  const { lamEdges: _e, ...noStrips } = on;
+  const { lamFronts: _f, ...bareFronts } = on;
+  const { lamUnderName: _n, lamUnderThick: _t, ...noOther } = on;
+  const h = project?.facing?.sheets;
+  if (id === "lamPickEdges") return to === "strips" ? { ...on, ...facingPatch(lam), bandPremill: 0, lamEdges: true } : { ...noStrips, band: to === "roll" };
+  if (id === "lamPickFronts") return to === "both" ? { ...on, lamFronts: true } : bareFronts;
+  if (to !== "other") return { ...noOther, lamUnder: to === "same" ? "same" : "none" };
+  return s.lamUnder === "other" ? s : h?.under === "other" ? { ...on, lamUnder: "other", lamUnderName: h.underName, lamUnderThick: h.underThickness } : s;
+}
+
 /** What the Edge banding group says while closed: off, or which parts take which band. */
 function bandSummary() {
   const s = sizes;
+  if (lamOn(s)) return [sheetOf(s).name, s.band ? (lamStrips(s) ? "edge strips" : "banded edges") : "bare edges", ...(frontLam(s) && hasFronts() ? ["both faces of the fronts"] : []), ...(underLam(s) ? ["underneath"] : [])].join(" · ");
   if (!s.band) return "Off · cut at the finished sizes, no edges banded";
   const list = bandList(s, planMetric());
   const mm = (/** @type {import("./cabinet.js").BandPick} */ p) => {
@@ -942,7 +961,7 @@ function trimFields() {
   out.push(pick("endRight", "Right side", s.endRight, sideOptions));
   if (s.endRight === "filler" || s.endRight === "scribe") out.push(len("fillerRight", "Right filler width", s.fillerRight));
   if (s.endLeft === "laminate" || s.endRight === "laminate")
-    out.push(len("endLaminate", "Laminate thickness", s.endLaminate), help("Inside the cabinet's width: the box is narrower by this.", "The laminate is glued to the side's outer face by hand after the cabinet is built: no plywood part is cut. The cabinet's width is its finished width, laminate included, so the carcass is that much narrower. High-pressure laminate is about 0.9 mm thick: measure yours. Buy it by the side's depth and height."));
+    out.push(...(lamOn(s) ? [] : [len("endLaminate", "Laminate thickness", s.endLaminate)]), help(lamOn(s) ? `${sheetOf(s).name}, ${thick(sheetOf(s).thickness)}: the box is narrower by this.` : "Inside the cabinet's width: the box is narrower by this.", "The laminate is glued to the side's outer face by hand after the cabinet is built: no plywood part is cut. The cabinet's width is its finished width, laminate included, so the carcass is that much narrower. High-pressure laminate is about 0.9 mm thick: measure yours. Buy it by the side's depth and height."));
   const panels = s.endLeft === "panel" || s.endRight === "panel";
   const fillers = [s.endLeft, s.endRight].some((k) => k === "filler" || k === "scribe");
   const scribes = panels || s.endLeft === "scribe" || s.endRight === "scribe";
@@ -993,11 +1012,47 @@ const blindFixLabel = (name, side) => `Make ${name} blind: ${side} end in the co
 /** A button under the checks for each cabinet that a blind-corner warning is cured by making blind. @param {{ id: number, name: string, side: string }[]} fixes @returns {Field[]} */
 const blindFixFields = (fixes) => fixes.map((f) => ({ type: "button", id: `blind_${f.id}_${f.side}`, label: blindFixLabel(f.name, f.side) }));
 
+/** Whether this cabinet has doors, drawer faces or a blind panel to laminate. */
+const hasFronts = () => hasDoors() || hasDrawers() || blindOn(sizes);
+
+/** The laminate a pick of one puts on: the cabinet's own, else the project's. @param {Sizes} s */
+const laminateFor = (s) => (lamOn(s) ? sheetOf(s) : project?.facing?.sheets ? { name: project.facing.name, thickness: project.facing.thickness } : null);
+
+/** What laminate from sheets goes on this cabinet (docs/LAMINATE.md): three picks, when the project or the cabinet has some. @returns {Field[]} */
+function laminateFields() {
+  const s = sizes;
+  const lam = laminateFor(s);
+  if (!lam) return [];
+  /** @type {Field[]} */
+  const out = [heading("Laminate"), pick("lamPickEdges", "Edges", !s.band ? "none" : lamStrips(s) ? "strips" : "roll", [["strips", `Strips of ${lam.name}`], ["roll", "Edge banding"], ["none", "Bare"]])];
+  if (hasFronts()) out.push(pick("lamPickFronts", "Doors and drawer faces", frontLam(s) ? "both" : "bare", [["both", `${lam.name}, both faces`], ["bare", "Bare"]]));
+  if (s.base === "none") {
+    const h = project?.facing?.sheets;
+    const other = s.lamUnder === "other" ? s.lamUnderName : h?.under === "other" ? h.underName : undefined;
+    out.push(pick("lamPickUnder", "Underneath", s.lamUnder ?? "none", [["none", "Bare"], ["same", lam.name], ...(other ? [/** @type {[string, string]} */ (["other", other])] : [])]));
+  }
+  out.push(help("Every size you type is the finished one. The wood is cut smaller.", `${lam.name} is ${thick(lam.thickness)} thick. A front is its sheet with a layer on each face, so its hinge cups are bored that much shallower. The wood's own thickness is in 4 · Materials, and a laminated side is picked in 11 · Ends, fillers and openings. Project setup sets all of it for every cabinet.`));
+  return out;
+}
+
 /** The Edge banding group's fields. @returns {Field[]} */
 function bandFields() {
   const s = sizes;
+  const laminate = laminateFields();
+  // Strips are cut from the sheet: no band to pick, no roll, no edgebander.
+  if (laminate.length && (lamStrips(s) || !s.band)) {
+    if (s.band) {
+      const which = [["none", "Bare"], ["1", `Strips of ${sheetOf(s).name}`]];
+      laminate.push(heading("Which edges"));
+      laminate.push(pick("bandFronts", "Doors and drawer fronts, all four edges", s.bandFronts, /** @type {[string, string][]} */ (which)));
+      laminate.push(pick("bandCarcass", "Front edges of the sides, top, bottom, fixed shelves and front stretcher", s.bandCarcass, /** @type {[string, string][]} */ (which)));
+      laminate.push(pick("bandShelves", "Adjustable shelves, front edge", s.bandShelves, /** @type {[string, string][]} */ (which)));
+    }
+    return [...laminate, ...laminateTable()];
+  }
   /** @type {Field[]} */
   const out = [
+    ...laminate,
     { type: "checkbox", id: "band", label: "Band the edges", value: s.band },
     help("Each banded edge is cut short by its band.", "The cut is short by the band's thickness, so the part comes out at its size with the band on. Holes, dados and notches stay where they are in the finished part: Blum gives the boring distance from the door's edge and the 37 mm lines from the side's front edge, and with a band on, that edge is the band's face. No maker's rule for this was found: it is the geometry. The model shows the blanks: a banded edge stands a band short, and a size measured in the model is the cut size."),
   ];
@@ -1029,7 +1084,25 @@ function bandFields() {
   out.push(help("Band waste per banded side; 5% more is added once.", `Microvellum's default, not a standard: ${metric() ? "25.4 mm" : "1 in"} per banded side, then 5% of the total. Each part carries the ${metric() ? "25.4 mm" : "1 in"} a side; the 5% is the shopping list's banding overage, added once. An edge with a notch at its end (the toe kick, a rail's tongues) counts its whole run: the band runs across the notch and is trimmed by hand at its inside corner.`));
   out.push(heading("Banded parts"), { type: "table", id: "bandRows", columns: ["Part", "Qty", "Banded edges", "Band", "Finished", "Cut", "Band each"], rows: [], align: ["left", "right", "left", "left", "right", "right", "right"] });
   out.push({ type: "note", id: "bandTotal", text: "" });
+  if (laminate.length) out.push(...laminateTable());
   return out;
+}
+
+/** The pieces of laminate, filled in by explainLaminate. @returns {Field[]} */
+const laminateTable = () => [heading("Pieces of laminate"), { type: "table", id: "lamRows", columns: ["Part", "Pieces", "Covers", "Finished"], rows: [], align: ["left", "right", "left", "right"] }, { type: "note", id: "lamTotal", text: "" }];
+
+/** Fill in the laminate pieces: each part's, at the size it covers. @param {Record<string, Record<string, unknown>>} fields @param {ReturnType<typeof plan> | null} planned */
+function explainLaminate(fields, planned) {
+  if (!laminateFor(sizes)) return;
+  const say = (/** @type {number} */ m) => (planMetric() ? `${Math.round((m / MM) * 10) / 10}` : (m / IN).toFixed(3));
+  const rows = (planned?.parts ?? []).flatMap((p) =>
+    (p.bom ?? []).flatMap((b) => {
+      const x = readPiece(b.item);
+      return x ? [{ part: p.name, n: b.qty * p.copies.length, what: lamOn(sizes) && x.name !== sheetOf(sizes).name ? `${x.what}, ${x.name}` : x.what, size: `${say(x.along)} × ${say(x.across)}${planMetric() ? " mm" : " in"}` }] : [];
+    }));
+  fields.lamRows = { rows: rows.map((r) => [r.part, r.n, r.what, r.size]) };
+  const n = rows.reduce((t, r) => t + r.n, 0);
+  fields.lamTotal = { text: !planned ? "" : n ? `${n} ${n === 1 ? "piece" : "pieces"}. The first size runs along the sheet. The shopping list counts the sheets.` : "Nothing of this cabinet is laminated." };
 }
 
 /** Fill in the Edge banding group's table: each banded part, finished and cut, and its band.
@@ -1510,7 +1583,7 @@ const panel = await ui.registerPanel({
       // The project's pulls for its kind (pulls.js), when it sets them.
       if (project?.shared) next = { ...next, ...sharedPatch(next, project.shared), ownShared: false };
       next = { ...next, ...pullPatch(next, project?.pulls ?? null), ownPulls: false };
-      next = { ...next, ...shopPatch(project) };
+      next = withSheets({ ...next, ...shopPatch(project) }, project);
       if (previewOn()) {
         proposal = {preset:chosen,sizes:next,error:planCabinet(next,planMetric()).error};
         shown = "";
@@ -1536,6 +1609,14 @@ const panel = await ui.registerPanel({
         sizes = values.pullsFrom === "project" ? { ...sizes, ...pullPatch(sizes, rule), ownPulls: false } : { ...sizes, ownPulls: true };
         shown = "";
       } else if (rule?.style && !before.ownPulls && pullsDiffer(before, rule) === null && pullsDiffer(sizes, rule) !== null) sizes = { ...sizes, ...pullPatch(sizes, rule) };
+      if (id === "lamPickEdges" || id === "lamPickFronts" || id === "lamPickUnder") {
+        sizes = pickLaminate(sizes, id, String(values[id]));
+        shown = "";
+      } else if (project?.facing?.sheets && sheetsMatch(before, project.facing) && !sheetsMatch(sizes, project.facing)) {
+        // While it has the project's laminate, what it becomes (a wall cabinet, one over a microwave) keeps it.
+        sizes = withFacing(sizes, project.facing);
+        shown = "";
+      }
       if (id === "spice" && sizes.spice) {
         sizes = spiceStyle(sizes, sizes.spice, planMetric());
         shown = "";
@@ -1765,7 +1846,10 @@ async function explain() {
   if (view === "secSize") fields.finishedSize = { text: finishedLine(sizes, exactSaid) };
   if (view === "secCuts") fields.holes = { rows: planned ? planned.rows : [] };
   if (view === "secTests") explainTests(fields, planned);
-  if (view === "secBand") explainBand(fields, planned);
+  if (view === "secBand") {
+    if (!lamStrips(sizes)) explainBand(fields, planned);
+    explainLaminate(fields, planned);
+  }
   if (view === "secTrim") {
     const warn = [...trimChecks(sizes, m, said), ...(editing !== null ? aroundChecks : [])];
     fields.trimChecks = warn.length ? { text: warn.join(" "), tone: "warning" } : { text: editing !== null ? "Nothing to warn of." : "Nothing to warn of in its own settings. The cabinets beside and over its openings are checked once it is made.", tone: "info" };
@@ -2701,7 +2785,7 @@ async function overFridgeNow(depth, s, id) {
   const made = { ...applyPreset(s, "wall", metric()), width: space.width, height: space.height, depth };
   if (proj.shared) Object.assign(made, sharedPatch(made, proj.shared), { ownShared: false });
   if (proj.pulls?.goldenwarm || proj.pulls?.style) Object.assign(made, pullPatch(made, proj.pulls));
-  return generateNow("new", made, null, false, null, { frame });
+  return generateNow("new", withSheets(made, proj), null, false, null, { frame });
 }
 
 // --- uppers over a row, a base under one -------------------------------------------------------
@@ -3164,13 +3248,19 @@ function diffFields() {
   if (!diffsNow.length) return out;
   out.push(heading("Differs from Project setup"));
   const shop = diffsNow.filter((d) => d.lines.some((l) => l.fix === "shop"));
-  const rest = diffsNow.map((d) => ({ ...d, lines: d.lines.filter((l) => l.fix !== "shop") })).filter((d) => d.lines.length);
+  // Laminate on more than one cabinet is one line and one button too: sheets picked for a kitchen already drawn.
+  const lam = project?.facing?.sheets ? diffsNow.filter((d) => d.lines.some((l) => l.fix === "facing")) : [];
+  const rest = diffsNow.map((d) => ({ ...d, lines: d.lines.filter((l) => l.fix !== "shop" && !(lam.length > 1 && l.fix === "facing")) })).filter((d) => d.lines.length);
   for (const d of rest.slice(0, MOST_DIFFS))
     d.lines.forEach((l, i) => {
       out.push({ type: "note", id: `diff_${d.id}_${i}`, text: `${d.name}: ${l.text}`, tone: "warning" });
       if (l.fix) out.push({ type: "button", id: `fix_${d.id}_${l.fix}`, label: l.label ?? FIXES[l.fix] });
     });
   if (rest.length > MOST_DIFFS) out.push(help(`And ${rest.length - MOST_DIFFS} more cabinets.`));
+  if (lam.length > 1) {
+    out.push({ type: "note", id: "diff_facing", text: `${lam.length} cabinets: laminate is not the project's`, tone: "warning" });
+    out.push({ type: "button", id: "fixall_facing", label: `Use the project's laminate: all ${lam.length}` });
+  }
   if (shop.length) {
     const line = /** @type {NonNullable<(typeof shop)[number]["lines"][number]>} */ (shop[0].lines.find((l) => l.fix === "shop"));
     out.push({ type: "note", id: "diff_shop", text: `${shop.length === 1 ? shop[0].name : `${shop.length} cabinets`}: ${line.text}`, tone: "warning" });
@@ -3377,7 +3467,7 @@ const skinOf = (row, b) => {
   if (b.skin === "none" || b.skin === "facing" || !row[0]) return undefined;
   const s0 = row[0].sizes;
   const of = b.skin === "back" ? MATERIALS.back : stockMaterial(b.skin === "doors" ? "doors" : "carcass", s0.stock, s0.doorStock);
-  return { thickness: b.skin === "back" ? s0.backThickness : b.skin === "doors" ? doorThick(s0) : s0.thickness, material: of.name, of };
+  return { thickness: b.skin === "back" ? s0.backThickness : b.skin === "doors" ? doorCore(s0) : s0.thickness, material: of.name, of };
 };
 
 /** Each cabinet's top above the floor once on the frame (a toe kick comes off its box). @param {Placed[]} row @param {BaseSizes} b */
@@ -3615,7 +3705,7 @@ async function fixCabinet(id, fix, side) {
     else if (fix === "shared") s = { ...f0.sizes, ...sharedPatch(f0.sizes, proj?.shared), ownShared: false };
     else if (fix === "shop") s = { ...f0.sizes, ...shopPatch(proj) };
     else if (fix === "hinge") s = { ...f0.sizes, hingeSide: f0.sizes.hingeSide === "left" ? "right" : "left" };
-    else s = fix === "kick" ? withoutKick(f0.sizes) : { ...f0.sizes, ...facingPatch(/** @type {{ thickness: number, name: string }} */ (proj?.facing)) };
+    else s = fix === "kick" ? withoutKick(f0.sizes) : withFacing(f0.sizes, /** @type {import("./project.js").ProjectFacing} */ (proj?.facing));
     if (s === f0.sizes) return;
     const planned = planCabinet(/** @type {Sizes} */ (s), f0.metric);
     if (planned.error) return void (await ui.notify(`${name}: ${planned.error}`, { kind: "warning" }));
@@ -3701,8 +3791,9 @@ const rowsPanel = await ui.registerPanel({
       const blind = /^blind_(\d+)_(left|right)$/.exec(id);
       if (blind) return fixCabinet(Number(blind[1]), "blind", /** @type {"left" | "right"} */ (blind[2]));
       // Shop sizes on every cabinet the list holds without it: one cabinet after another, each its own undo step.
-      if (id === "fixall_shop") {
-        for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === "shop"))) await fixCabinet(d.id, "shop");
+      if (id === "fixall_shop" || id === "fixall_facing") {
+        const what = id === "fixall_shop" ? "shop" : "facing";
+        for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === what))) await fixCabinet(d.id, what);
         return;
       }
       const fix = /^fix_(\d+)_(kick|facing|height|pulls|shared|shop)$/.exec(id);
@@ -4138,6 +4229,7 @@ await plugin.answer("make-on-run", (data) => makeOnRun(data));
 await plugin.answer("void-offers", async (data) => voidOffers(data, { draft, project: await projectNow(), metric: metric(), say: (m) => said(m).replace(/^~\s*/, "") }));
 await plugin.answer("make-void", (data) => makeVoid(data));
 await plugin.answer("voids", () => listVoids());
+await plugin.answer("laminated", async () => (await placed()).list.flatMap((c) => { const out = standOut(c.sizes); return out ? [[c.id, ...out]] : []; }));
 
 await ui.registerCommand({
   id: "generate",

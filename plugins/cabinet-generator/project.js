@@ -2,6 +2,7 @@
 import { readPilot } from "./edgepilot.js";
 import { readStyle } from "./pullstyle.js";
 import { readShared } from "./shared.js";
+import { LAM_KEYS, withoutLaminate } from "./laminate.js";
 // The project Project setup stores for this plugin (docs/PROJECT-DEFAULTS.md): the carcass sheets,
 // the base, the laminate facing. A document can come from anyone, so nothing read is used before it
 // is checked here. Also read by cabinet.js.
@@ -27,6 +28,35 @@ export function cleanName(v) {
 
 /** @param {unknown} v @param {number} lo @param {number} hi @returns {number | null} */
 const within = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) && v >= lo - 1e-9 && v <= hi + 1e-9 ? v : null);
+
+/** A laminate sheet's sides: 12 in to 4 m. What a piece is cut larger by: 0 to 2 in (more is a typing slip). */
+const LAM_SHEET_MIN = 12 * IN;
+const LAM_SHEET_MAX = 4;
+const LAM_EXTRA_MAX = 2 * IN;
+
+/**
+ * The laminate facing's sheets as stored (docs/LAMINATE.md): undefined when there are none (the facing is a roll, by the metre),
+ * null when they make no sense, and then the facing is not used at all. @param {unknown} raw @returns {import("./project.js").LaminateSheets | null | undefined}
+ */
+export function readSheets(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = /** @type {Record<string, unknown>} */ (raw);
+  const width = within(o.width, LAM_SHEET_MIN, LAM_SHEET_MAX), length = within(o.length, LAM_SHEET_MIN, LAM_SHEET_MAX), extra = within(o.extra, 0, LAM_EXTRA_MAX);
+  if (width === null || length === null || extra === null) return null;
+  const under = o.under === "same" || o.under === "other" ? o.under : "none";
+  const underName = cleanName(o.underName), underThickness = within(o.underThickness, FACING_MIN, FACING_MAX);
+  if (under === "other" && (!underName || underThickness === null)) return null;
+  return {
+    width,
+    length,
+    extra,
+    noGrain: o.noGrain === true,
+    fronts: o.fronts === true,
+    under,
+    ...(under === "other" ? { underName: /** @type {string} */ (underName), underThickness: /** @type {number} */ (underThickness) } : {}),
+  };
+}
 
 /** The shortest base box a project's heights may give: 12 in (305 mm). */
 const BASE_MIN = 12 * IN;
@@ -140,7 +170,7 @@ export function readPulls(raw) {
  * a drawer box or back thickness out of range. Any base but "frame" is "toekick". `heights` is
  * there only when the stored project has some: all of them good, or null (ignored whole).
  * @param {unknown} raw @param {boolean} [metric] the document's units: when given, `grid` is the step its heights are rounded down to
- * @returns {{ v: 1, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: { thickness: number, name: string } | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, shared?: import("./shared.js").Shared, grid?: number, shopStep?: number } | null}
+ * @returns {{ v: 1, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: import("./project.js").ProjectFacing | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, shared?: import("./shared.js").Shared, grid?: number, shopStep?: number } | null}
  */
 export function readProject(raw, metric) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -161,6 +191,7 @@ export function readProject(raw, metric) {
   const f = o.facing && typeof o.facing === "object" ? /** @type {Record<string, unknown>} */ (o.facing) : null;
   const ft = f ? within(f.thickness, FACING_MIN, FACING_MAX) : null;
   const fn = f ? cleanName(f.name) : null;
+  const sheets = f ? readSheets(f.sheets) : undefined;
   const base = o.base === "frame" ? "frame" : "toekick";
   const pulls = readPulls(o.pulls);
   const shared = readShared(o.shared);
@@ -168,7 +199,7 @@ export function readProject(raw, metric) {
     v: 1,
     stocks,
     base,
-    facing: ft !== null && fn ? { thickness: ft, name: fn } : null,
+    facing: ft !== null && fn && sheets !== null ? { thickness: ft, name: fn, ...(sheets ? { sheets } : {}) } : null,
     box: (() => { const b = within(o.box, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
     back: (() => { const b = within(o.back, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
     ...(o.heights === undefined || o.heights === null ? {} : { heights: readHeights(o.heights, base) }),
@@ -210,6 +241,48 @@ export function inFinish(list, finishes) {
  * same keys and values the app sets in a new cabinet's draft (docs/PROJECT-DEFAULTS.md).
  * @param {{ thickness: number, name: string }} facing */
 export const facingPatch = (facing) => ({ band: true, bandCount: 1, band1Size: "custom", band1Thick: facing.thickness, band1Name: facing.name, bandFronts: "1", bandCarcass: "1", bandShelves: "1" });
+
+/**
+ * The laminate a cabinet takes from the project's sheets (laminate.js): strips on its edges, both faces of its fronts, and the
+ * underside of a wall cabinet. A cabinet over a microwave has its bottom covered by it. {} when the facing is a roll.
+ * @param {import("./project.js").ProjectFacing} facing @param {{ top: string, nailers: string, height: number, base: string, otr?: boolean }} s
+ * @returns {import("./laminate.js").LamSizes & { bandPremill?: number }}
+ */
+export function sheetPatch(facing, s) {
+  const h = facing.sheets;
+  if (!h) return {};
+  const under = heightKind(s) === "wall" && s.base === "none" && !s.otr ? h.under : "none";
+  return {
+    lamName: facing.name,
+    lamThick: facing.thickness,
+    lamEdges: true,
+    ...(h.fronts ? { lamFronts: /** @type {const} */ (true) } : {}),
+    ...(under === "same" ? { lamUnder: under } : under === "other" ? { lamUnder: under, lamUnderName: h.underName, lamUnderThick: h.underThickness } : {}),
+    // A strip is glued on by hand: no edgebander takes anything off first.
+    bandPremill: 0,
+  };
+}
+
+/** A cabinet with the project's laminate facing, whatever laminate it had before.
+ * @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").ProjectFacing} facing @returns {S} */
+export const withFacing = (s, facing) => ({ ...withoutLaminate(s), ...facingPatch(facing), ...sheetPatch(facing, s) });
+
+/** The same, for a cabinet just started as another kind (what goes under it depends on the kind), and only when the project's laminate is
+ * sheets: with a roll a cabinet keeps the banding it has. @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} project @returns {S} */
+export const withSheets = (s, project) => (project?.facing?.sheets ? withFacing(s, project.facing) : s);
+
+/** Whether a cabinet's laminate is the project's: its settings the same, a thickness within 0.1 mm. Its underside may be left bare on purpose
+ * (`lamUnder` "none"). @param {import("./cabinet.js").Sizes} s @param {import("./project.js").ProjectFacing} facing */
+export function sheetsMatch(s, facing) {
+  const want = /** @type {Record<string, unknown>} */ (sheetPatch(facing, s));
+  const have = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (s));
+  const bare = s.lamUnder === "none";
+  return LAM_KEYS.every((k) => {
+    if (bare && k.startsWith("lamUnder")) return true;
+    const a = want[k], b = have[k];
+    return typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 1e-4 : a === b;
+  });
+}
 
 /**
  * Which of the project's three heights a cabinet's height is: "wall", "tall" or "base", from its

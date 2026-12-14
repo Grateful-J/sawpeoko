@@ -27,7 +27,8 @@
       { "id": "make-on-run", "title": "Make cabinets on a run" },
       { "id": "void-offers", "title": "Say what fills an odd space" },
       { "id": "make-void", "title": "Make a cabinet the shape of a space" },
-      { "id": "voids", "title": "Read the void fillers in the model" }
+      { "id": "voids", "title": "Read the void fillers in the model" },
+      { "id": "laminated", "title": "Say where cabinets are laminated" }
     ]
   },
   "entry": "main.js"

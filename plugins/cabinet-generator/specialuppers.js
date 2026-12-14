@@ -1,6 +1,7 @@
 // @ts-check
 // Variations of the wall cabinet. The carcass, divider, fronts and open shelves
 // go through the regular planner. Only the bought inserts are display parts.
+import { sideLam, underLam } from "./laminate.js";
 import { insertIssue, insertParts, onTracks } from "./spiceinserts.js";
 import { partMesh } from "./mesh.js";
 
@@ -83,9 +84,13 @@ export function spiceShown(s) {
   if (!s.spice || s.spice === "open") return [];
   const levels = s.spiceLevels ?? 0;
   const depth = s.spiceDepth ?? 0;
-  const left = s.endLeft === "laminate" ? s.endLaminate : 0;
-  const right = s.endRight === "laminate" ? s.endLaminate : 0;
-  if (s.spice === "angled" || onTracks(s.spice)) return insertParts(s,left,right,RACK.name);
+  const { left, right } = sideLam(s);
+  // The rack stands on the wood, which a laminated underside lifts.
+  const lift = underLam(s)?.thickness ?? 0;
+  if (s.spice === "angled" || onTracks(s.spice)) {
+    const made = insertParts(s,left,right,RACK.name);
+    return lift ? made.map((p) => ({ ...p, copies: p.copies.map((c) => ({ ...c, at: /** @type {import("./mesh.js").V3} */ ([c.at[0], c.at[1], c.at[2] + lift]) })) })) : made;
+  }
   const x = s.thickness + margin(s);
   const width = s.width - left - right - 2 * x;
   const pitch = s.sec1High / levels;
@@ -96,7 +101,7 @@ export function spiceShown(s) {
     parts.push({ name, material: RACK.name, blank, copies: ats.map((at) => ({ at, name })), mesh: partMesh(name, blank), grain: "none", bought: true });
   }
   const start = x + left;
-  const bottom = s.thickness + 0.006;
+  const bottom = lift + s.thickness + 0.006;
   const rail = 0.004;
   const door = s.spice === "door";
   const back = door ? 0 : depth - rail;
@@ -104,7 +109,7 @@ export function spiceShown(s) {
   add(door ? "Spice door rails" : "Spice pull-out uprights", [rail, rail, s.sec1High - 0.012],
     [[start, back, bottom], [start + width - rail, back, bottom]]);
   if (!door) add("Spice runner allowance", [rail, depth, rail],
-    [[start, 0, s.thickness], [start + width - rail, 0, s.thickness]]);
+    [[start, 0, lift + s.thickness], [start + width - rail, 0, lift + s.thickness]]);
   const zs = Array.from({ length: levels }, (_, i) => bottom + pitch * i);
   add("Spice baskets", [width, depth - rail, rail], zs.map((z) => [start, door ? rail : 0, z]));
   add("Spice basket lips", [width, rail, 0.024], zs.map((z) => [start, front, z + rail]));

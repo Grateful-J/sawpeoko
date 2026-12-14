@@ -395,6 +395,7 @@ Each file is offered through the same save dialog as an export, named after your
 - **Labour you saved** (for fun): hours times your hourly rate, not in the total.
 - **Prices in**: the currency code; money is written the way your browser's language writes it.
 - Prices, pack sizes, overage, currency and the labour line are kept on this device, by stock, part number or item, for every model. Typing one never changes the model (no undo step, no unsaved mark).
+- **Laminate** you glue on yourself is counted in whole sheets, when Project setup says it comes in sheets. **Laminate cut plan** draws each sheet and lists every piece ([LAMINATE.md](LAMINATE.md)).
 - **CSV** saves the list with your prices (a cell that a spreadsheet would run as a formula is written as text, in every CSV); with the list open, the Nesting **PDF** booklet has a shopping list page. Step by step, with the cabinet hardware part by part: [CNC cabinets](CNC-CABINETS.md#shopping-list-and-pricing).
 
 **The bookshelf as components.** This builds the bookshelf the cut list tests use. Sizes in inches; typed values need no click first.

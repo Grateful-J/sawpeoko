@@ -146,6 +146,27 @@ describe("roomCabsOf for a cabinet the generator built turned, under an identity
   });
 });
 
+describe("a cabinet laminated by hand", () => {
+  it("is measured with its laminate on, built straight or turned, with a pull in front of its doors or none", () => {
+    const L = 0.9e-3;
+    const U = 1.2e-3;
+    for (const pulls of [{}, { doorPull: "goldenwarm" }] as Partial<ReturnType<typeof base>>[]) {
+      const s = normalize({ ...applyPreset(defaults(false), "wall", false), ...pulls, endLeft: "laminate", endRight: "laminate", lamName: "Test blue", lamThick: L, lamFronts: true, lamUnder: "other", lamUnderName: "Test oak", lamUnderThick: U }, false);
+      // The wood as the model holds it: a layer in from each side, up from the bottom and back from the doors' faces; a pull further out.
+      const wood = { min: [L, pulls.doorPull ? -2 * IN : L - frontProud(s), U] as [number, number, number], max: [s.width - L, s.depth, s.height] as [number, number, number] };
+      for (const T of [IDENTITY, { linear: [[0, -1, 0], [1, 0, 0], [0, 0, 1]], translation: [1, 2, 1.4] } as typeof IDENTITY]) {
+        const box = boxUnder(T, wood.min, wood.max);
+        const { made } = cabinetsOf([node(10)], [{ id: 10, name: "Wall", ...box }], { n10: { ...pack(s, false), frame: T } }, false);
+        const [c] = roomCabsOf([node(10)], [{ id: 10, name: "Wall", ...box }], null, made);
+        const want = [0, -frontProud(s), 0, s.width, s.depth, s.height];
+        // A turned one is read in its kept frame, a straight one in the model's.
+        [...c.min, ...c.max].forEach((v, i) => expect(v, `${i}`).toBeCloseTo(want[i], 9));
+        expect(c.under).toBe(U);
+      }
+    }
+  });
+});
+
 describe("a farmhouse sink drawn in its cabinet", () => {
   const sizes = normalize({ ...applyPreset(defaults(false), "farmhouse", false) }, false);
   const kept = { ...pack(sizes, false), frame: IDENTITY };

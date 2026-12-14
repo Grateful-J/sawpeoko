@@ -4,6 +4,17 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Laminate bought as sheets, 2026-12-13)
+
+- **A cabinet can be planned for laminate you glue on yourself**: both faces of its doors and drawer faces, its edges as strips of the same sheet, its sides and its underside. The sizes you type stay the finished ones, so every layer comes off the wood: a hinge cup is bored shallower and ends up Blum's 13 mm deep once the laminate is on. A cabinet without it is cut exactly as before.
+- The fit report measures a laminated cabinet with its laminate on, so a door that would reach its neighbour once glued up is an error. Part labels, the cut list and the plans say which pieces a part takes.
+- **Project setup > Laminate facing** can now come as sheets. Type its thickness by itself, its name, the sheet size, what goes on the doors and what goes under the uppers: the same laminate or another, such as a wood tone. New cabinets take it, and one button puts it on every cabinet already drawn.
+- **10 · Edge banding** lists each piece of laminate a cabinet takes. One cabinet can have its own choice there.
+- A ladder base faced with laminate lists the pieces to cut, the ends that show among them.
+- **How many sheets of laminate to buy.** The shopping list counts whole sheets from a real layout, with spares and your price for a sheet. **Laminate cut plan** draws every sheet with its pieces numbered and says which part each one goes on. Save it as a PDF for the bench. A piece larger than your sheet is named, never counted as cut.
+- Room layout measures a laminated cabinet with its laminate on. Spacing, openings and the height of under-cabinet lights are those of the finished cabinets, and the lights section says to fix the channel to the laminate. The review file and the wall plans measure it the same way.
+- A microwave or spice rack drawn in a cabinet laminated from sheets sits where it will once built. The test door says how deep its cup is in the bare wood.
+
 ### Added (Cabinets: stepped drawer box corners, 2026-12-13)
 
 - **Drawer box corners > Step in the sides** (5 · Construction). Off unless you pick it. Each side of a drawer box or tray is stepped at both ends and the box's front and back walls sit in the steps, so each wall has a place to go while you glue and brad it. Every cut is in the face the bottom's groove is in: nothing is turned over, and no sheet, layer or bit change is added. The box keeps its outside width, its length and Blum's hook holes. Not on a trash pull-out. The Mini drawer test cut is stepped with its cabinet, and the fit report checks the new joint. A cabinet without it is cut exactly as before.
