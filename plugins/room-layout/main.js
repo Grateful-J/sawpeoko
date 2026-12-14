@@ -325,11 +325,14 @@ const cabinets = async () => (await scan()).cabs;
 /** How far each cabinet's laminate stands out past its wood, as the Cabinet generator last said. An ask that fails (it is off, or busy) keeps
  * what was last known: the cabinets are then as they were a moment ago, never bare by accident. @type {Map<number, import("./laminated.js").StandOut>} */
 let laminateKnown = new Map();
-const laminated = () =>
-  plugin.ask("com.sawhorse3d.cabinet-generator", "laminated").then(
-    (raw) => (laminateKnown = readLaminated(raw)),
-    () => laminateKnown,
-  );
+async function laminated() {
+  try {
+    laminateKnown = readLaminated(await plugin.ask("com.sawhorse3d.cabinet-generator", "laminated"));
+  } catch {
+    // As last known.
+  }
+  return laminateKnown;
+}
 
 /** The cabinets, and the base frames (ladders) standing at the top of the model, in one read: a
  * cabinet's floor is its frame's top (room.js floorFor). `ids`: every node in the model, shown or not. `solids`: every solid as read.
