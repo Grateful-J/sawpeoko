@@ -8,6 +8,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **A cabinet can be planned for laminate you glue on yourself**: both faces of its doors and drawer faces, its edges as strips of the same sheet, its sides and its underside. The sizes you type stay the finished ones, so every layer comes off the wood: a hinge cup is bored shallower and ends up Blum's 13 mm deep once the laminate is on. A cabinet without it is cut exactly as before.
 - The fit report measures a laminated cabinet with its laminate on, so a door that would reach its neighbour once glued up is an error. Part labels, the cut list and the plans say which pieces a part takes.
+- **Project setup > Laminate facing** can now come as sheets. Type its thickness by itself, its name, the sheet size, what goes on the doors and what goes under the uppers: the same laminate or another, such as a wood tone. New cabinets take it, and one button puts it on every cabinet already drawn.
+- **10 · Edge banding** lists each piece of laminate a cabinet takes. One cabinet can have its own choice there.
 - A ladder base faced with laminate lists the pieces to cut, the ends that show among them.
 
 ### Added (Cabinets: stepped drawer box corners, 2026-12-13)

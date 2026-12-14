@@ -9,6 +9,7 @@ import { exactU, lenU, type Units } from "../nesting/format";
 import type { UnitSystem } from "../lib/units";
 import { FINISH_SAW_HELP } from "../nesting/sawFinish";
 import { LenInput, NumInput } from "./CncSetupDialog";
+import { ProjectLaminateFields, laminateLine } from "./ProjectLaminate";
 import { ProjectPullsFields, pullsLine } from "./ProjectPulls";
 import { ProjectSharedFields, sharedLine } from "./ProjectShared";
 
@@ -273,12 +274,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <input type="radio" name="edges" checked={!!s.facing} onChange={() => set({ facing: s.facing ?? { thickness: null, name: FACING_NAME } })} data-field="facing-on" />
             <span>Laminate facing</span>
           </label>
-          {s.facing ? (
-            <div className="cam-form">
-              <LenInput label="Facing thickness" value={s.facing.thickness} units={p.units} onCommit={(v) => set({ facing: { ...s.facing!, thickness: v } })} placeholder={metric ? "e.g. 0.9 mm" : "measure it"} field="facing-thickness" />
-              {nameField("Facing name", s.facing.name, (v) => set({ facing: { ...s.facing!, name: v } }), FACING_NAME, "facing-name")}
-            </div>
-          ) : null}
+          {s.facing ? <ProjectLaminateFields value={s.facing} units={p.units} nameField={nameField} onChange={(facing) => set({ facing })} /> : null}
           <p className="note">Each new cabinet starts from these.</p>
         </div>
       ) : null}
@@ -317,7 +313,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
                 {s.base === "frame" ? <li>Ladder base, no toe kicks</li> : null}
                 {s.shared ? <li>{sharedLine(s.shared, metric)}</li> : null}
                 {s.pulls ? <li>{pullsLine(s.pulls, metric)}</li> : null}
-                {s.facing ? <li>{s.facing.thickness === null ? "Laminate facing: measure it" : `${s.facing.name.trim() || FACING_NAME} facing, ${caliper(s.facing.thickness, metric)}`}</li> : null}
+                {s.facing ? <li>{laminateLine(s.facing, metric)}</li> : null}
               </ul>
             </>
           ) : null}
