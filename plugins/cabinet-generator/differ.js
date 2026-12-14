@@ -1,6 +1,7 @@
 // @ts-check
 import { hasDoors, hasFaces } from "./sections.js";
-import { heightKind, projectHeight } from "./project.js";
+import { LAM_KEYS } from "./laminate.js";
+import { heightKind, projectHeight, sheetsMatch } from "./project.js";
 import { pullsDiffer } from "./pulls.js";
 import { sharedDiffers } from "./shared.js";
 // What a cabinet's settings do that the project does not (docs/PROJECT-DEFAULTS.md): a thickness
@@ -49,7 +50,9 @@ export function differences(s, project, say, len = say) {
   const f = project.facing;
   if (f) {
     const faced = s.band && s.band1Size === "custom" && same(s.band1Thick, f.thickness) && s.band1Name === f.name && s.bandFronts === "1" && s.bandCarcass === "1" && s.bandShelves === "1";
-    if (!faced) out.push({ text: "edges are not the laminate facing", fix: "facing" });
+    if (f.sheets) {
+      if (!faced || !sheetsMatch(s, f)) out.push({ text: "laminate is not the project's", fix: "facing", label: "Use the project's laminate" });
+    } else if (!faced || LAM_KEYS.some((k) => k in s)) out.push({ text: "edges are not the laminate facing", fix: "facing" });
   }
   const pulled = pullsDiffer(s, project.pulls ?? null);
   if (pulled) out.push({ text: pulled, fix: "pulls", label: "Use the project's pulls" });

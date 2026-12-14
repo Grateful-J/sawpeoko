@@ -1,5 +1,6 @@
 // The packet's fixed text and its plain sections: the readme for the agent, the project (machines,
 // bits, stock), the cut list and the nesting. Everything is copied as it is: lengths in metres.
+import { readSheets } from "../../plugins/cabinet-generator/project.js";
 import type { ProjectSetup } from "../cam/project";
 import type { Shop } from "../cam/store";
 import type { CutList, Nesting, StockLibrary, UnplacedReason } from "../kernel/types";
@@ -47,7 +48,8 @@ export function cabinetDefaults(raw: unknown) {
   });
   const f = o.facing && typeof o.facing === "object" ? (o.facing as Record<string, unknown>) : null;
   const ft = f ? len(f.thickness) : null;
-  return { stocks, base: o.base === "frame" ? ("frame" as const) : ("toekick" as const), facing: f && ft !== null ? { thickness: ft, name: typeof f.name === "string" ? f.name.slice(0, 30) : "" } : null };
+  const sheets = f ? readSheets(f.sheets) : undefined;
+  return { stocks, base: o.base === "frame" ? ("frame" as const) : ("toekick" as const), facing: f && ft !== null ? { thickness: ft, name: typeof f.name === "string" ? f.name.slice(0, 30) : "", ...(sheets ? { sheets } : {}) } : null };
 }
 
 export function projectSection(setup: ProjectSetup | null, shop: Shop | null, library: StockLibrary | null, projectStore: unknown = null) {

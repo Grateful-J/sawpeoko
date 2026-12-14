@@ -8,7 +8,7 @@ import { bowlDefaults } from "./undermount.js";
 import { trimDefaults } from "./trimsizes.js";
 import { pullPatch } from "./pulls.js";
 import { sharedPatch } from "./shared.js";
-import { facingPatch, heightKind, projectHeight, shopPatch, withoutKick } from "./project.js";
+import { heightKind, projectHeight, shopPatch, withFacing, withoutKick } from "./project.js";
 
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./project.js").Project} Project */
@@ -52,6 +52,6 @@ export function nextDraft(typed, project, metric) {
   if (project.shared) s = { ...s, ...sharedPatch(s, project.shared), ownShared: false };
   if (project.pulls) s = { ...s, ...pullPatch(s, project.pulls), ownPulls: false };
   s = { ...s, ...shopPatch(project) };
-  if (project.facing) s = { ...s, ...facingPatch(project.facing) };
+  if (project.facing) s = withFacing(s, project.facing);
   return s;
 }

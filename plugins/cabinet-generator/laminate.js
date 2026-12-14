@@ -36,14 +36,15 @@ const isThick = (v) => typeof v === "number" && Number.isFinite(v) && v >= LAM_M
 export function readLaminate(s) {
   const lamName = nameOf(s.lamName);
   if (!lamName || !isThick(s.lamThick)) return {};
-  const under = s.lamUnder === "same" || s.lamUnder === "other" ? s.lamUnder : null;
+  const under = s.lamUnder === "same" || s.lamUnder === "other" || s.lamUnder === "none" ? s.lamUnder : null;
   const other = under === "other" ? nameOf(s.lamUnderName) : null;
   return {
     lamName,
     lamThick: s.lamThick,
     ...(s.lamEdges === true ? { lamEdges: /** @type {const} */ (true) } : {}),
     ...(s.lamFronts === true ? { lamFronts: /** @type {const} */ (true) } : {}),
-    ...(under === "same" ? { lamUnder: under } : {}),
+    // "none" is a bottom left bare on purpose, when the project laminates it.
+    ...(under === "same" || under === "none" ? { lamUnder: under } : {}),
     ...(under === "other" && other && isThick(s.lamUnderThick) ? { lamUnder: under, lamUnderName: other, lamUnderThick: s.lamUnderThick } : {}),
   };
 }
@@ -61,7 +62,7 @@ export const faceLam = (s) => (lamStrips(s) || frontLam(s) > 0 ? /** @type {numb
 /** The layer under the cabinet, or null: only with nothing under it (a toe kick hides its bottom). @param {LamSizes & { base: string }} s
  * @returns {{ name: string, thickness: number } | null} */
 export function underLam(s) {
-  if (!lamOn(s) || !s.lamUnder || s.base !== "none") return null;
+  if (!lamOn(s) || !s.lamUnder || s.lamUnder === "none" || s.base !== "none") return null;
   return s.lamUnder === "other"
     ? { name: /** @type {string} */ (s.lamUnderName), thickness: /** @type {number} */ (s.lamUnderThick) }
     : { name: /** @type {string} */ (s.lamName), thickness: /** @type {number} */ (s.lamThick) };

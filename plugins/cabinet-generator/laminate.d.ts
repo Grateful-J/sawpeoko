@@ -14,8 +14,8 @@ export interface LamSizes {
   lamEdges?: true;
   /** Both faces of each door, drawer face and blind panel. */
   lamFronts?: true;
-  /** Under the cabinet: the same laminate, or another one. */
-  lamUnder?: "same" | "other";
+  /** Under the cabinet: the same laminate, another one, or "none", left bare on purpose where the project laminates it. */
+  lamUnder?: "same" | "other" | "none";
   lamUnderName?: string;
   lamUnderThick?: number;
 }
