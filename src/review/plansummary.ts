@@ -1,6 +1,7 @@
 // What a planned cabinet comes to, for the review file: its parts (no meshes, no hole lists), its
 // doors and drawer fronts, the hardware, and what the planner says to check. From `planCabinet`
 // (the plugin's own planner), so the numbers are the ones the cabinet is cut to.
+import { readPiece } from "../../plugins/cabinet-generator/laminate.js";
 import { blindLayout, blindOn } from "../../plugins/cabinet-generator/blind.js";
 import type { Part, Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
@@ -30,6 +31,8 @@ export function hardware(parts: Part[]): PlanSummary["hardware"] {
   const by = new Map<string, PlanSummary["hardware"][number]>();
   for (const p of parts)
     for (const b of p.bom ?? []) {
+      // A piece of laminate is cut from a sheet, not a thing bought for the part.
+      if (readPiece(b.item)) continue;
       const key = `${b.sku ?? ""}|${b.item}|${b.unit}`;
       const hit = by.get(key) ?? { item: b.item, ...(b.sku ? { sku: b.sku } : {}), qty: 0, unit: b.unit };
       // A once-only item (a drilling template) is bought once for the shop, not for each copy.
@@ -44,7 +47,8 @@ export function planSummary(s: Sizes, metric: boolean): PlanSummary {
   const doors: PlanSummary["doors"] = [];
   const fronts: PlanSummary["drawerFronts"] = [];
   for (const part of p.parts) {
-    const [w, t, h] = part.blank;
+    // A laminated front is as big as it is finished; any other is listed as its cut size, as before.
+    const [w, t, h] = part.finished && (part.finished as readonly number[])[1] !== part.blank[1] ? part.finished : part.blank;
     if (DOORS.has(part.name)) {
       const hinges = (part.bom ?? []).filter((b) => isHinge(b.item)).reduce((n, b) => n + b.qty, 0);
       for (const c of part.copies) doors.push({ name: c.name ?? part.name, width: w, height: h, thickness: t, hinge: hingeOf(part.name, s, metric), hinges });

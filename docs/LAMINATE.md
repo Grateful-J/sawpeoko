@@ -20,7 +20,7 @@ A hole is measured from the finished face. A hinge cup is 13 mm deep once the la
 
 A door's weight counts its laminate at 1,350 kg/m3, the least the makers give. A heavy door can need one more hinge than the same door bare.
 
-The model shows the wood as it is cut.
+The model shows the wood as it is cut. The fit report (`src/fit`) puts each layer back on before it measures a gap.
 
 ## The order
 
