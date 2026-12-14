@@ -84,7 +84,7 @@ Each must be more than 0 and at most 2 in. These limits are tighter, and a thick
 - **Drawer boxes:** 11.5 to 16.2 mm with Blum Inc.'s runners, 11 to 16.2 mm with Blum Europe's. That takes 15/32, 1/2 and 5/8 in plywood (12, 15 and 16 mm). Boxes of 3/4 in or 18 mm plywood are refused.
 - **Back, bottoms:** at least 3/32 in (2.5 mm). In a cabinet with drawers and hardware holes on, at most 6.8 mm (0.268 in) at the starting joint clearance. Use 1/4 in (6 mm) or thinner: under a thicker bottom, the runner's rear hook hole would break out of the drawer back's bottom edge.
 
-If your sheets differ (laminated and plain birch), your cabinets have no toe kicks, or you face edges with laminate, enter them once in **Project setup**: the carcass sheets (each named, with its caliper thickness), the base (toe kicks or a ladder base) and the laminate facing. The Cabinet panel's **Sheet** select then picks a sheet per cabinet, new cabinets on a ladder base start with no toe kick, and Rows and base frames lists the cabinets that do not match (with a one-click fix for a toe kick or the facing's edges).
+If your sheets differ (laminated and plain birch), your cabinets have no toe kicks, or you face edges with laminate, enter them once in **Project setup**: the carcass sheets (each named, with its caliper thickness), the base (toe kicks or a ladder base) and the laminate facing. The Cabinet panel's **Sheet** select then picks a sheet per cabinet, new cabinets on a ladder base start with no toe kick, and Rows and base frames lists the cabinets that do not match (with a one-click fix for a toe kick or the facing's edges). Laminate you buy in sheets and flush trim yourself is [its own guide](LAMINATE.md).
 
 ### 2. Tell Nesting which sheets you buy
 
@@ -347,7 +347,7 @@ On stock set to no grain (MDF), the nesting may turn the whole block; there is n
 
 ## Edge banding
 
-Laminate-faced plywood and MDF show their core at every cut edge, and a band covers it. Turn banding on in the cabinet panel's **10 · Edge banding** group with **Band the edges**. It starts off: until you tick it, every part is cut at its finished size, exactly as before.
+Laminate-faced plywood and MDF show their core at every cut edge, and a band covers it. Turn banding on in the cabinet panel's **10 · Edge banding** group with **Band the edges**. It starts off: until you tick it, every part is cut at its finished size, exactly as before. No banding matches your laminate? Cut the edges from the sheet, as strips: [LAMINATE.md](LAMINATE.md).
 
 ### The rule: blank plus band is the size you designed
 
@@ -543,7 +543,7 @@ Each side (**Left side**, **Right side**) takes one of these. The row counts its
 | **Scribe filler** | A filler cut wider by the **Scribe allowance** on its wall side, to scribe to the wall by hand. | **Filler width** (what it ends at once scribed) |
 | **Laminated by hand** | No plywood part: you glue high-pressure laminate to the side's outer face after the cabinet is built. | 0: the laminate is inside the typed width |
 
-**Laminated by hand.** A cabinet's width is its finished width, laminate included, so a 24 in cabinet with 0.9 mm of laminate on a side has a carcass 24 in less 0.9 mm wide, standing that far in from a laminated left face. The planner plans that narrower carcass by its own rules and cuts nothing for the laminate: Cuts and holes has one Hand row per laminated side with the side's depth and height to buy. **Laminate thickness** starts at 0.9 mm (the project's facing when it has one: measure yours) and is limited to 0.1 to 6.35 mm. It is kept only while a side uses it. The row, the fill offers and a base frame see the typed width. The shopping list has no item for the laminate yet: a part's shopping list is counted per copy, and the two sides are one part.
+**Laminated by hand.** A cabinet's width is its finished width, laminate included, so a 24 in cabinet with 0.9 mm of laminate on a side has a carcass 24 in less 0.9 mm wide, standing that far in from a laminated left face. The planner plans that narrower carcass by its own rules and cuts nothing for the laminate: Cuts and holes has one Hand row per laminated side with the side's depth and height to buy. **Laminate thickness** starts at 0.9 mm (the project's facing when it has one: measure yours) and is limited to 0.1 to 6.35 mm. It is kept only while a side uses it. The row, the fill offers and a base frame see the typed width. When Project setup says the laminate comes in sheets, its thickness is the sheet's and each laminated side is counted ([LAMINATE.md](LAMINATE.md)). With a typed thickness only, the shopping list has no item for it.
 
 **End panels**
 

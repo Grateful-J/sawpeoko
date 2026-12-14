@@ -49,7 +49,7 @@ You also need one drilling template for the shop, **Blum T65.1600.01**: [WW Hard
 
 | Part | Pick | Price seen 2026-12-03 | Link |
 |---|---|---|---|
-| Cabinet laminate | Merino 27112 Shibori Blue, matte | | [Merino](https://www.merinolaminates.com/en/design/27112-shibori-blue/) |
+| Cabinet laminate | Merino 27112 Shibori Blue, matte. No matching edge band: 4 x 10 ft sheets, glued on and flush trimmed ([LAMINATE.md](LAMINATE.md)) | | [Merino](https://www.merinolaminates.com/en/design/27112-shibori-blue/) |
 | Quartz countertop | MSI Calacatta Miraggio | $65 a sq ft installed | [Granite Selection](https://graniteselection.com/stone/calacatta-miraggio) |
 | | MSI Calacatta Luccia | $75 a sq ft installed | [Granite Selection](https://graniteselection.com/msi-quartz-countertops/calacatta-luccia/) |
 | | MSI Carrara Marmi | MSI's lowest price tier | [MSI](https://www.msisurfaces.com/BLOGS/post/2022/05/12/calculate-your-countertop-cost-for-10-popular-quartz-countertop-colors.aspx) |
