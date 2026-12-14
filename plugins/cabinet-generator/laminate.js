@@ -59,6 +59,13 @@ export const lamStrips = (s) => lamOn(s) && s.lamEdges === true;
  * @param {LamSizes} s @returns {number} */
 export const faceLam = (s) => (lamStrips(s) || frontLam(s) > 0 ? /** @type {number} */ (s.lamThick) : 0);
 
+/** The laminate on each side of a cabinet: its sheet's thickness, or the one typed for a cabinet with no sheets; 0 where the side has none.
+ * @param {LamSizes & { endLeft: string, endRight: string, endLaminate: number }} s @returns {{ left: number, right: number }} */
+export function sideLam(s) {
+  const thick = lamOn(s) ? /** @type {number} */ (s.lamThick) : s.endLaminate;
+  return { left: s.endLeft === "laminate" ? thick : 0, right: s.endRight === "laminate" ? thick : 0 };
+}
+
 /** The layer under the cabinet, or null: only with nothing under it (a toe kick hides its bottom). @param {LamSizes & { base: string }} s
  * @returns {{ name: string, thickness: number } | null} */
 export function underLam(s) {

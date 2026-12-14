@@ -13,7 +13,8 @@
     { "plugin": "com.sawhorse3d.cabinet-generator", "request": "make-on-run" },
     { "plugin": "com.sawhorse3d.cabinet-generator", "request": "void-offers" },
     { "plugin": "com.sawhorse3d.cabinet-generator", "request": "make-void" },
-    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "voids" }
+    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "voids" },
+    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "laminated" }
   ],
   "contributes": {
     "requests": [{ "id": "openings", "title": "Read appliance openings and clearances" }],

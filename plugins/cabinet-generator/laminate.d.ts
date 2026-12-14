@@ -37,6 +37,7 @@ export declare function lamOn(s: LamSizes): boolean;
 export declare function frontLam(s: LamSizes): number;
 export declare function lamStrips(s: LamSizes): boolean;
 export declare function faceLam(s: LamSizes): number;
+export declare function sideLam(s: LamSizes & { endLeft: string; endRight: string; endLaminate: number }): { left: number; right: number };
 export declare function underLam(s: LamSizes & { base: string }): { name: string; thickness: number } | null;
 export declare function underFaces(name: string, size: V3, prisms: Prism[], holes: Hole[], axis: 0 | 1 | 2, lam: number): { size: V3; prisms: Prism[]; holes: Hole[] };
 export declare function pieceItem(lam: { name: string; thickness: number }, what: string, along: number, across: number, qty?: number): BomItem;

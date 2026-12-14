@@ -12,6 +12,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **10 · Edge banding** lists each piece of laminate a cabinet takes. One cabinet can have its own choice there.
 - A ladder base faced with laminate lists the pieces to cut, the ends that show among them.
 - **How many sheets of laminate to buy.** The shopping list counts whole sheets from a real layout, with spares and your price for a sheet. **Laminate cut plan** draws every sheet with its pieces numbered and says which part each one goes on. Save it as a PDF for the bench. A piece larger than your sheet is named, never counted as cut.
+- Room layout measures a laminated cabinet with its laminate on. Spacing, openings and the height of under-cabinet lights are those of the finished cabinets, and the lights section says to fix the channel to the laminate.
+- A microwave or spice rack drawn in a cabinet laminated from sheets sits where it will once built. The test door says how deep its cup is in the bare wood.
 
 ### Added (Cabinets: stepped drawer box corners, 2026-12-13)
 

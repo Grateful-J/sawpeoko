@@ -56,6 +56,16 @@ The shopping list has a **Laminate** group: the sheets to buy, a price for each,
 
 The layout is in `src/cutlist/laminate.ts`.
 
+## Lights under the uppers
+
+- **Room layout > 6 · Under-cabinet lights** plans from the face of the laminate. Height over the counter, spacing and lit lengths are the finished cabinets'.
+- Glue the laminate under the uppers first, then fix the channel to it. Drill its screw and wire holes through the laminate and the bottom.
+- An upper with laminate under it and a bare one hang level at their finished bottoms, so one channel runs across both.
+
+## In the room
+
+The model holds the wood. Room layout asks the Cabinet generator how far each cabinet's laminate stands out past it, and spaces the finished cabinets: a 30 in opening between two laminated sides is 30 in clear once they are glued up. With the Cabinet generator off, it measures the wood.
+
 ## Settings a cabinet keeps
 
-`lamName`, `lamThick`, `lamEdges`, `lamFronts`, `lamUnder` (`same` or `other`), `lamUnderName`, `lamUnderThick`. None of them is stored for a cabinet without laminate.
+`lamName`, `lamThick`, `lamEdges`, `lamFronts`, `lamUnder` (`same`, `other`, or `none` for a bottom left bare on purpose), `lamUnderName`, `lamUnderThick`. None of them is stored for a cabinet without laminate.

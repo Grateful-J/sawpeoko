@@ -49,6 +49,7 @@ import { planPicture } from "./plan.js";
 import { locate, overlapSize, problemAt } from "./inspect.js";
 import { drawPlan } from "./planimage.js";
 import { sayArea, topAreas, topCost, topFinish, topsStale } from "./countertops.js";
+import { readLaminated, withLaminateOn } from "./laminated.js";
 import { planLights, STRIPS, TIED_WHY } from "./lights.js";
 import { afterRun, NO_WALL, NO_WALL_TO_PLACE, noRoomLine, onlyLeftLine, overlapLine, placeLabel, placeMore, placeNo, roomStatus, spanStatus, topSetLine, uppersMadeLine } from "./words.js";
 import { createFill } from "./fillblock.js";
@@ -321,11 +322,20 @@ async function stageRoom(b, next, mode, cabsNow, more) {
  * base frame and not a test cut. @returns {Promise<Cab[]>} */
 const cabinets = async () => (await scan()).cabs;
 
+/** How far each cabinet's laminate stands out past its wood, as the Cabinet generator last said. An ask that fails (it is off, or busy) keeps
+ * what was last known: the cabinets are then as they were a moment ago, never bare by accident. @type {Map<number, import("./laminated.js").StandOut>} */
+let laminateKnown = new Map();
+const laminated = () =>
+  plugin.ask("com.sawhorse3d.cabinet-generator", "laminated").then(
+    (raw) => (laminateKnown = readLaminated(raw)),
+    () => laminateKnown,
+  );
+
 /** The cabinets, and the base frames (ladders) standing at the top of the model, in one read: a
  * cabinet's floor is its frame's top (room.js floorFor). `ids`: every node in the model, shown or not. `solids`: every solid as read.
  * @returns {Promise<{ cabs: Cab[], frames: import("./room.js").FrameBox[], ids: Set<number>, solids: import("sawhorse").Solid[], odd: number[] }>} `odd`: the void fillers */
 async function scan() {
-  const [nodes, defs, solids] = await Promise.all([model.nodes(), model.definitions(), model.solids()]);
+  const [nodes, defs, solids, laminate] = await Promise.all([model.nodes(), model.definitions(), model.solids(), laminated()]);
   const byDef = new Map(defs.map((d) => [d.id, d]));
   const byNode = new Map(nodes.map((n) => [n.id, n]));
   // Every solid by the top-level node it is in (bounds are the model's, as the solids list gives them).
@@ -375,7 +385,10 @@ async function scan() {
     // Its kind is said by its parts (kindFromParts): a 12 in deep base is a base, not an upper that its depth would make it. A cabinet
     // the parts call a base that hangs above 12 in is an upper by its place (kindByPlace).
     const kind = kindByPlace({ id: n.id, name: "", min: f.min, max: f.max, world: f.world }, kindFromParts(mine.map((x) => x.name ?? ""), f.max[2] - f.min[2]));
-    out.push({ id: n.id, name: n.name ?? n.label, min: f.min, max: f.max, world: f.world, sideDepth: sideDepth(f.world.linear, left), node: n, ...(sink ? { sink } : {}), ...(under.length ? { sinkUnder: true } : {}), ...(kind ? { kind } : {}) });
+    // The model holds its wood: the room measures it with its laminate on.
+    const by = laminate.get(n.id);
+    const { min, max } = withLaminateOn(f, by);
+    out.push({ id: n.id, name: n.name ?? n.label, min, max, world: f.world, ...(by ? { wood: { min: f.min, max: f.max }, under: by[2] } : {}), sideDepth: sideDepth(f.world.linear, left), node: n, ...(sink ? { sink } : {}), ...(under.length ? { sinkUnder: true } : {}), ...(kind ? { kind } : {}) });
   }
   return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)), solids, odd };
 }
@@ -589,8 +602,8 @@ let stood = null;
 // Fill already settles depth, labels and tops after the generator adds its ladder.
 // Ignore intermediate document events until that command has finished.
 let filling = false;
-/** A cabinet's place as `stood` keeps it. @param {Cab} c */
-const placeKey = (c) => [...c.world.translation, ...c.world.linear.flat(), ...c.min, ...c.max].map((v) => Math.round(v * 1e4)).join(",");
+/** A cabinet's place as `stood` keeps it: its wood's, since laminate that is only now known has not moved it. @param {Cab} c */
+const placeKey = (c) => [...c.world.translation, ...c.world.linear.flat(), ...(c.wood ?? c).min, ...(c.wood ?? c).max].map((v) => Math.round(v * 1e4)).join(",");
 
 /** After a cabinet is made or moved against a wall with no run: its run is made, or the one it touches lengthened, as a step of
  * the room's own. Never on the first look at a document (the check offers a button), never after an undo (the person could not
@@ -1388,6 +1401,7 @@ function lightsBody(out, byRun) {
   if (p.drivers.length) out.push({ type: "note", id: "lightDrivers", text: `${p.drivers.length} × ${strip.volts} V ${p.driverWatts} W Class 2 driver${p.drivers.length > 1 ? "s" : ""}: ${p.drivers.map((d) => `${d.load.toFixed(1)} W (${Math.round((100 * d.load) / d.watts)}%)`).join(", ")}.${p.drivers.length > 1 ? ` Keep them apart: no wire joins two drivers' outputs${strip.data ? ", and each has its own controller" : ""}.` : ""}`, ...(p.drivers.length > 1 ? { more: TIED_WHY } : {}), tone: "info" });
   const gaps = [...new Map(p.lit.map((l) => [l.run, l])).values()].map((l) => `${l.run}: ${l.overCounter == null ? "" : `${fmtU(l.overCounter)} over the counter, `}${fmtU(l.underCeiling)} under the ceiling`);
   out.push({ type: "note", id: "lightGaps", text: gaps.join(" · "), tone: "info" });
+  if (p.lit.some((l) => l.laminated)) out.push({ type: "note", id: "lightLam", text: "Glue the laminate under the uppers first. Then fix the channel to it, its screw and wire holes drilled through laminate and bottom.", more: "The heights here are to the face of the laminate.", tone: "info" });
   if (p.buy.length) out.push({ type: "table", id: "lightBuy", columns: ["Buy", "How much"], rows: p.buy.map((b) => [b.item, b.qty]), align: ["left", "right"] });
   out.push({ type: "note", id: "lightHow", text: "Put the power supply in a cabinet you can open, on a lighting circuit.", more: "Not a counter outlet. Use CL2-rated cable in the wall, out just under each cabinet at its feed end.", tone: "info" });
 }
@@ -2992,6 +3006,7 @@ events.on("documentOpened", () => {
   voids.reset();
   editRun = "";
   // And so do the cabinets last seen: nothing was deleted from this one, and none of its cabinets is new.
+  laminateKnown = new Map();
   seen = null;
   stood = null;
   later();

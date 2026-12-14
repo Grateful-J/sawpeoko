@@ -12,7 +12,7 @@
 // front, z up from its bottom (the floor, for a cabinet with a toe kick).
 import { microLow } from "./microwave.js";
 import { between, hasDoors, hasFaces, sectionsOf } from "./sections.js";
-import { faceLam, frontLam, lamOn, lamStrips, pieceItem, sheetOf, stripItems, underLam } from "./laminate.js";
+import { faceLam, frontLam, lamOn, lamStrips, pieceItem, sheetOf, sideLam, stripItems, underLam } from "./laminate.js";
 import { bandFor, bandList, bandPart, doorCore, doorStandOff, doorThick, exactThickness, frontThick, MATERIALS, plan, stockMaterial } from "./cabinet.js";
 import { partMesh } from "./mesh.js";
 import { apply, invert, TOUCH } from "./row.js";
@@ -197,10 +197,7 @@ export function frontProud(s) {
  * from sheets (laminate.js) has that laminate on its sides too.
  * @param {Sizes} s @returns {{ left: number, right: number }}
  */
-export function laminateOf(s) {
-  const thick = lamOn(s) ? sheetOf(s).thickness : s.endLaminate;
-  return { left: s.endLeft === "laminate" ? thick : 0, right: s.endRight === "laminate" ? thick : 0 };
-}
+export const laminateOf = (s) => sideLam(s);
 
 /** Why a laminate cannot be used, or null: its thickness outside a measured band's limits.
  * @param {Sizes} s @param {boolean} metric @returns {string | null} */
@@ -406,6 +403,18 @@ export function planCabinet(s, metric) {
   const rows = [...p.rows, ...t.rows];
   if (under) rows.push(["Underside laminate", `Laminate the cabinet's bottom by hand after assembly, ${len(s.width - lam.left - lam.right, metric)} x ${len(s.depth, metric)}, ${under.name}, ${len(under.thickness, metric)}${narrowed ? ", before the sides, whose laminate covers its edge" : ""}; the cabinet's height, ${len(s.height, metric)}, includes it. A light under it is fixed to the laminate: drill its screw and wire holes through both`, "-", "-", "Hand"]);
   return { ...p, parts: [...(lamOn(s) ? covered(own, s, lift) : own), ...t.parts], rows };
+}
+
+/**
+ * How far a cabinet's laminate stands out past the wood drawn in the model: past its left and right sides, under it, and in front
+ * of its doors and drawer faces. Null when it has none there. Room layout adds it, so it spaces finished cabinets and not bare ones.
+ * @param {Sizes} s @returns {[left: number, right: number, under: number, front: number] | null}
+ */
+export function standOut(s) {
+  const { left, right } = laminateOf(s);
+  const under = underLam(s)?.thickness ?? 0;
+  const front = frontProud(s) > 0 ? frontLam(s) : 0;
+  return left || right || under || front ? [left, right, under, front] : null;
 }
 
 /**
