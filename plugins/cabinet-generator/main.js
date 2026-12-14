@@ -2569,10 +2569,11 @@ async function openings(snap) {
   const group = snap.nodes.find((n) => n.kind === "group" && n.parent == null && (n.name === "Room" || n.label === "Room"));
   if (!group) return [];
   const raw = await plugin.ask("com.sawhorse3d.room-layout", "openings", group.id).catch(() => null);
-  /** @type {{ id?: number, overDepth?: number, name: string, kind: string, width: number, left: number, right: number, above: number, before: number | null, after: number | null, uppers: number[] }[]} */
+  /** @type {{ id?: number, overDepth?: number, rear?: number, name: string, kind: string, width: number, left: number, right: number, above: number, before: number | null, after: number | null, uppers: number[] }[]} */
   const valid = [];
   if (Array.isArray(raw)) for (const a of raw) {
     if (!a || typeof a.name !== "string" || typeof a.kind !== "string" || !(a.width > 0)) continue;
+    if (a.rear !== undefined && !(Number.isFinite(a.rear) && a.rear>=0 && a.rear<100)) continue;
     if (![a.width, a.left, a.right, a.above].every((x) => Number.isFinite(x) && x >= 0) || !Number.isFinite(a.width + a.left + a.right)) continue;
     if (Array.isArray(a.uppers) && a.uppers.every(Number.isSafeInteger) && [a.before, a.after].every((x) => x === null || Number.isSafeInteger(x))) valid.push(a);
   }
@@ -2675,7 +2676,7 @@ async function overFridgeNow(depth, s, id) {
   if (!all) return warn("The refrigerator has no box to go over: draw it again in Room layout.");
   const [left, right] = extentOf(all, X);
   const top = all.max[2];
-  const wallFridge = extentOf(caseBox, Y)[1];
+  const backOfCase = extentOf(caseBox, Y)[1];
   // The cabinets of ours standing on this wall, facing the room the same way, with their faces and backs.
   const { list } = await placed(snap);
   const same = (/** @type {number[][]} */ a) => a.every((row, r) => row.every((v, c) => Math.abs(v - want.linear[r][c]) < 1e-6));
@@ -2693,6 +2694,7 @@ async function overFridgeNow(depth, s, id) {
   const matching = gaps.filter((a) => a.kind === "refrigerator" && a.name === fridge.case.name);
   const a = matching[0];
   if (matching.length !== 1 || Math.abs(right - left - a.width) > TOUCH) return warn("Enable Room layout and check the refrigerator dimensions before adding its upper.");
+  const wallFridge = backOfCase + (a.rear ?? 0);
   const space = overFridgeSpace({ left: left - a.left, right: right + a.right, top, side: 0, above: a.above, upperTop: heights.upperTop, beside, fmt: said });
   if ("error" in space) return warn(space.error);
   if (beside.some((c) => Math.min(c.z1, heights.upperTop) - Math.max(c.z0, space.z0) > TOUCH && Math.min(c.to, space.x1) - Math.max(c.from, space.x0) > TOUCH && c.back > wallFridge - depth && c.back <= wallFridge + TOUCH)) return warn("Clear the space over the refrigerator before adding an upper.");

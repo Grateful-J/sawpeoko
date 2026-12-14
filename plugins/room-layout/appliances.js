@@ -29,8 +29,11 @@ export const applianceState = { kind: /** @type {ApplianceKind} */ ("range"), ru
  * @param {ApplianceKind} kind */
 export function startSize(kind) {
   const k = KINDS[kind];
-  return { width: k.width * IN, height: k.height * IN, depth: k.depth * IN, clear: { left: k.left * IN, right: k.right * IN, above: k.above * IN }, counter: k.counter };
+  return { width: k.width * IN, height: k.height * IN, depth: k.depth * IN, clear: { left: k.left * IN, right: k.right * IN, above: k.above * IN, ...(k.rear!=null ? {rear:k.rear*IN} : {}) }, counter: k.counter };
 }
+
+// Depth with doors less the 24 in case, including the hinge and door assembly.
+const fridgeStart = /** @type {const} */ ({recessed:true,finish:"white",look:{door:4.75*IN}});
 
 /** A name for the next one of a kind: its label, numbered from 2 when one is there already.
  * @param {Room} room @param {ApplianceKind} kind */
@@ -89,7 +92,7 @@ export function addAppliance(room, cabs, kind, runId, opt = {}) {
   if (!spanFree(room, r, cabs, at - s.clear.left, at + s.width + s.clear.right)) return { error: `${aKind(kind, true)} at that place on run ${r.id} would stand in a cabinet or another appliance.` };
   const id = Math.max(0, ...(room.appliances ?? []).map((a) => a.id)) + 1;
   /** @type {Appliance} */
-  const appliance = { id, kind, name: nameFor(room, kind), run: r.id, at, width: s.width, height: s.height, depth: s.depth, bottom: opt.bottom ?? (k.run === "wall" ? r.bottom : 0), clear: s.clear, counter: s.counter, opens: "front", ...(kind === "refrigerator" ? { look: {} } : {}) };
+  const appliance = { id, kind, name: nameFor(room, kind), run: r.id, at, width: s.width, height: s.height, depth: s.depth, bottom: opt.bottom ?? (k.run === "wall" ? r.bottom : 0), clear: s.clear, counter: s.counter, opens: "front", ...(kind === "refrigerator" ? {...fridgeStart,look:{...fridgeStart.look}} : {}) };
   return { room: { ...room, appliances: [...(room.appliances ?? []), appliance] }, appliance };
 }
 
@@ -102,7 +105,7 @@ export function standIn(room, what) {
   const a = what.id == null ? null : (room.appliances ?? []).find((x) => x.id === what.id);
   if (what.id != null && !a) return null;
   const s = a ?? startSize(what.kind);
-  return { id: -1, name: a?.name ?? KINDS[what.kind].label, min: [0, 0, 0], max: [s.clear.left + s.width + s.clear.right, s.depth, s.height + s.clear.above], world: IDENTITY, kind: KINDS[what.kind].run };
+  return { id: -1, name: a?.name ?? KINDS[what.kind].label, min: [0, 0, 0], max: [s.clear.left + s.width + s.clear.right, s.depth+(s.clear.rear ?? 0), s.height + s.clear.above], world: IDENTITY, kind: KINDS[what.kind].run };
 }
 
 /** The room without a carried appliance of its own: its old place is not in its own way. @param {Room} room @param {Carried} what @returns {Room} */
@@ -196,6 +199,8 @@ export function changeAppliance(room, cabs, id, patch) {
   if (!a) return { error: "That appliance is gone." };
   const next = { ...a, ...patch, clear: { ...a.clear, ...(patch.clear ?? {}) } };
   if (patch.hood === undefined && "hood" in patch) delete next.hood;
+  if (next.clear.rear!=null && !(Number.isFinite(next.clear.rear) && next.clear.rear>=0 && next.clear.rear<100))
+    return {error:"Enter a valid rear clearance of zero or more."};
   const why = hoodProblem(room, next, cabs);
   if (why) return { error: why };
   if (next.clear.left < (next.trim?.left ?? 0) || next.clear.right < (next.trim?.right ?? 0)) return {error:"Keep installation clearances at zero or above."};
@@ -316,11 +321,15 @@ function fridgeFields(a) {
   out.push({ type: "number", id: "appFDoor", label: "Door thickness", unit: "length", value: look.door, min: 0 });
   out.push({ type: "number", id: "appFGap", label: "Gap between doors", unit: "length", value: look.gap, min: 0 });
   out.push({ type: "number", id: "appFGrille", label: "Toe grille height", unit: "length", value: look.grille, min: 0 });
-  out.push({ type: "number", id: "appFHandle", label: "Handle length", unit: "length", value: look.handle, min: 0 });
-  out.push({ type: "number", id: "appFOut", label: "Handle stands out", unit: "length", value: look.out, min: 0 });
+  out.push({type:"checkbox",id:"appRecessed",label:"Recessed handles",value:!!a.recessed});
+  if (!a.recessed) out.push({ type: "number", id: "appFHandle", label: "Handle length", unit: "length", value: look.handle, min: 0 });
+  if (!a.recessed) out.push({ type: "number", id: "appFOut", label: "Handle stands out", unit: "length", value: look.out, min: 0 });
   if (style === "side") out.push({ type: "number", id: "appFSideFreezer", label: "Freezer door, % of the width", unit: "none", value: pct(look.sideFreezer), min: 0, max: 100 });
   else if (style !== "single") out.push({ type: "number", id: "appFFreezer", label: "Freezer, % of the height", unit: "none", value: pct(look.freezer), min: 0, max: 100 });
-  out.push({
+  if (a.clear.rear!=null) out.push({type:"note",id:"appFNote",tone:"info",
+    text:"Front details are editable starting values.",
+    more:"Allow extra swing space by a wall. Samsung calls for 2.5 in on a hinge side where the handle may meet a wall. Check the actual doors and drawer."});
+  else out.push({
     type: "note", id: "appFNote", tone: "info",
     // The sources searched, kept off the screen: docs/research/refrigerator-enclosure-sources.md gives none of these sizes.
     text: "Starting values. Type your model's sizes.",
@@ -480,7 +489,7 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   else out.push({ type: "button", id: "appAdd", label: `Add ${KINDS[st.kind].label.toLowerCase()}`, disabled: !picked });
   if (!onKind.length) out.push({ type: "note", id: "appNoRun", text: `No ${RUN_WORD[KINDS[st.kind].run]} run yet: Place makes one where you put it.`, tone: "info" });
   else if (!picked) out.push({ type: "note", id: "appPick", text: PICK_RUN, tone: "info" });
-  out.push({ type: "note", id: "appStart", text: "Starting sizes, not a maker's: type the owner's.", tone: "info" });
+  out.push({ type: "note", id: "appStart", text: KINDS[st.kind].model ? "New · Samsung "+KINDS[st.kind].model+" · white glass" : st.kind==="range" ? "White gas range · starting sizes, model unknown." : "Starting sizes, not a maker's: type the owner's.", tone: "info" });
   // The one being changed is not in its own way: the gap is the room it would have if it were not there.
   const others = { ...room, appliances: list.filter((x) => x.id !== st.edit) };
   const gap = st.run ? gapNote(others, cabs, st.kind, st.run) : null;
@@ -497,6 +506,15 @@ function editFields(room, a, cabs, heights) {
   /** @type {any[]} */
   const out = [{ type: "button", id: "appMove", label: `Move ${a.name.toLowerCase()}` }];
   const r = room.runs.find((x) => x.id === a.run);
+  const source = KINDS[a.kind].model;
+  if (source) {
+    const dims=startSize(a.kind);
+    const match=Math.abs(a.width-dims.width)+Math.abs(a.depth-dims.depth)+Math.abs(a.height-dims.height)<1e-9;
+    if (!match) out.push({type:"button",id:"appSamsung",label:"Use Samsung "+source});
+    out.push({type:"note",id:"appModel",tone:"info",text:(match ? "Dimensions match " : "Custom sizes · default ")+source,
+      more:a.kind==="dishwasher" ? "Adjustable height 33⅞ to 35 in. Check the 24 in wide, 34⅛ in high, 24 in deep minimum opening. Samsung lists depths of 24¾ and 25 in. Verify the installed face." :
+        a.kind==="microwave" ? "For a concealed duct bay, select the range and add the Bespoke microwave there instead." : "Check the hinge side and door swing near a wall."});
+  }
   if (a.kind === "range") {
     const h = draft?.id === a.id ? draft.sizes : a.hood;
     if (!h) out.push({ type: "button", id: "appHoodStart", label: "Add range hood", primary: true });
@@ -507,7 +525,7 @@ function editFields(room, a, cabs, heights) {
       if (h.microwave) {
         const custom = Math.abs(h.width-bespoke.width)+Math.abs(h.height-bespoke.height)+Math.abs(h.depth-bespoke.depth)>1e-9;
         out.push({type:"note",id:"appHoodModel",tone:"info",
-          text:custom ? "Custom microwave · check your model" : "Samsung Bespoke · ME19CB704112AA example",
+          text:custom ? "Custom microwave · check your model" : "Samsung Bespoke · ME19CB704112AA",
           more:"Set the gap from the cooking surface to the underside of the microwave. Allow separately for the handle and door swing."});
         out.push({type:"select",id:"appHoodFinish",label:"Microwave finish",value:h.microwave,
           options:FINISHES.map(value=>({value,label:FINISH_LABEL[value]}))});
@@ -552,6 +570,11 @@ function editFields(room, a, cabs, heights) {
   out.push({ type: "number", id: "appWidth", label: "Width", unit: "length", value: a.width, min: 0 });
   out.push({ type: "number", id: "appHeight", label: "Height", unit: "length", value: a.height, min: 0 });
   out.push({ type: "number", id: "appDepth", label: "Depth", unit: "length", value: a.depth, min: 0 });
+  if (a.kind==="refrigerator") {
+    out.push({type:"number",id:"appRear",label:"Space behind",unit:"length",value:a.clear.rear ?? 0,min:0});
+    out.push({type:"note",id:"appInstalled",tone:"info",text:"From wall · "+sizeIn(a.depth+(a.clear.rear ?? 0))+" deep",
+      more:"Samsung’s sheet gives 1 in minimum behind. The builder catalog lists 2 in. Allow for the actual connections."});
+  }
   if (r?.kind === "wall") out.push({ type: "number", id: "appBottom", label: "Bottom above floor", unit: "length", value: a.bottom, min: 0 });
   out.push({ type: "number", id: "appLeft", label: "Space on the left", unit: "length", value: a.clear.left - (a.trim?.left ?? 0), min: 0 });
   out.push({ type: "number", id: "appRight", label: "Space on the right", unit: "length", value: a.clear.right - (a.trim?.right ?? 0), min: 0 });
@@ -619,6 +642,15 @@ export function applianceChange(room, cabs, id, v, num) {
   else if (id === "appCounter" && (v === "over" || v === "stop")) return applianceEdit(room, cabs, { counter: v }, "Countertop");
   else if (id === "appOpens" && typeof v === "string" && (/** @type {string[]} */ (OPENS)).includes(v)) return applianceEdit(room, cabs, { opens: /** @type {Appliance["opens"]} */ (v) }, "Door");
   else if (id === "appFinish" && typeof v === "string" && (/** @type {string[]} */ (FINISHES)).includes(v)) return applianceEdit(room, cabs, { finish: /** @type {Appliance["finish"]} */ (v) }, "Color");
+  else if (id==="appRear" || id==="appRecessed") {
+    const a=room.appliances?.find(a=>a.id===st.edit);
+    if (a?.kind!=="refrigerator") return {};
+    if (id==="appRear" && num!=null) return applianceEdit(room,cabs,{clear:{rear:num}},"Rear clearance");
+    if (id==="appRecessed" && typeof v==="boolean") {
+      const error=lookError({...a,recessed:v},lookFor(a));
+      return error ? {error} : applianceEdit(room,cabs,{recessed:v || undefined},"Recessed handles");
+    }
+  }
   else if (id === "appStyle" && typeof v === "string" && (/** @type {string[]} */ (FRIDGE_STYLES)).includes(v)) {
     // A refrigerator's door split (the other kinds have none).
     const a = room.appliances?.find((x) => x.id === st.edit);
@@ -700,6 +732,17 @@ export function applianceAction(room, cabs, id, heights) {
   }
   const a = (room.appliances ?? []).find((x) => x.id === st.edit);
   if (!a) return { error: "Pick an appliance first." };
+  if (id==="appSamsung" && KINDS[a.kind].model) {
+    // Keep the opening's left edge and any extra trim. The regular editor
+    // refuses a wider opening if it would run through an existing cabinet.
+    const sizes=startSize(a.kind);
+    sizes.clear.left+=a.trim?.left ?? 0;
+    sizes.clear.right+=a.trim?.right ?? 0;
+    const at=a.at-a.clear.left+sizes.clear.left;
+    return applianceEdit(room,cabs,{...sizes,at,finish:"white",
+      ...(a.kind==="refrigerator" ? {...fridgeStart,look:{...fridgeStart.look},style:"french"} : {})},
+      "Use Samsung "+KINDS[a.kind].model);
+  }
   if (a.kind === "range" && id.startsWith("appHood")) {
     if (id === "appHoodFewer") {
       const h = draft?.id===a.id ? draft.sizes : a.hood;

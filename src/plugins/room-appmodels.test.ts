@@ -55,7 +55,7 @@ describe("an appliance drawn as what it is", () => {
         expect(span(all, u)[1]).toBeCloseTo(u1, 6);
       });
 
-  it("a 36 in range and a 34 in dishwasher are in proportion: the door is the tallest front, the drawer and kick plate low", () => {
+  it("a 36 in range and a 33⅞ in dishwasher are in proportion: the door is the tallest front, the drawer and kick plate low", () => {
     const high = (kind: ApplianceKind, part: string) => {
       const z = partsOf(roomWith(kind).room).find((p) => p.name.endsWith(`, ${part}`))!.positions.map((p) => p[2] / IN);
       return [Math.min(...z), Math.max(...z)].map((v) => Math.round(v * 100) / 100);
@@ -63,8 +63,8 @@ describe("an appliance drawn as what it is", () => {
     expect(high("range", "control panel")).toEqual([31, 35.5]);
     expect(high("range", "oven glass")).toEqual([10, 28]);
     expect(high("range", "drawer")).toEqual([0.75, 5.5]);
-    expect(high("dishwasher", "kick plate")).toEqual([0, 3.5]);
-    expect(high("dishwasher", "door")).toEqual([3.5, 31.25]);
+    expect(high("dishwasher", "kick plate")).toEqual([0, 3.49]);
+    expect(high("dishwasher", "door")).toEqual([3.49, 31.14]);
   });
 
   it("a range has Samsung's five knobs, dial and five burners, and no more", () => {

@@ -56,7 +56,7 @@ it("moves a dishwasher to the back of the return, leaving 36 for the sink and 55
   expect(hit).toMatchObject({ ok: true, caught: { kind: "cabinet", name: deep.name } });
   const moved = placeAppliance(start.room, cabs, what, hit.run, hit.t);
   if ("error" in moved) throw Error(moved.error);
-  const ys = applianceBox(moved.room, moved.appliance)!.box.poly.map((p) => inches(p[1]));
+  const ys = applianceBox(moved.room, moved.appliance)!.space.poly.map((p) => inches(p[1]));
   expect([Math.max(...ys), Math.min(...ys), Math.min(...ys) - 36]).toEqual([115, 91, 55]);
   const [wall, bar] = tops(moved.room, cabs);
   expect(Math.max(...wall.poly.map((p) => inches(p[1])))).toBe(114);

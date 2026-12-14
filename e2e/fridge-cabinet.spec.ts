@@ -4,7 +4,7 @@ import { applyProject } from "./project";
 import { action, drawRoom, drawRun, empty, fld, generate, openRoomSection, panel, pick, placeAt, roomAction, roomPanel, start, topNames, type } from "./kitchen";
 
 // A cabinet over the room's refrigerator, from the Cabinet panel's "Cabinet over the fridge": between the cabinets either side of the
-// fridge (ours, on its wall), from an inch above the fridge up to the project's upper top (96 in ceiling, 3 in gap: 93 in), its back on
+// fridge (ours, on its wall), from 3/8 in above the fridge up to the project's upper top (96 in ceiling, 3 in gap: 93 in), its back on
 // the wall line, its depth the panel's (24 in to start). A depth change then rebuilds it in place. Inches, read back from the model.
 // solids() reads bounds in inches (e2e/helpers.ts). Solids are told apart by their number (never reused), not their id.
 
@@ -44,33 +44,33 @@ test("a cabinet over the refrigerator fills the space between two pantries, and 
   await openRoomSection(page, "appliances");
   await page.locator(`[data-panel="${roomPanel}"] [data-field="appKind"]`).selectOption("refrigerator");
   await roomAction(page, "appAdd").click();
-  // Its box (36 in wide, 70 in high), once the room has been rebuilt with it.
-  const fridgeBox = async () => (await solids(page)).find((s) => Math.abs(s.max[0] - s.min[0] - 36) < 0.01 && Math.abs(s.max[2] - 70) < 0.01);
+  // Its box (35.75 in wide, 70 in high), once the room has been rebuilt with it.
+  const fridgeBox = async () => (await solids(page)).find((s) => Math.abs(s.max[0] - s.min[0] - 35.75) < 0.01 && Math.abs(s.max[2] - 70) < 0.01);
   await expect.poll(fridgeBox, { message: "the refrigerator's box" }).toBeTruthy();
   const fridge = (await fridgeBox())!;
 
-  // Pantry 2 on the run, centred half an inch past the fridge's left side (24 in wide: centred 12 in short of that).
+  // Pantry 2 on the run, centred 3/8 in past the fridge's left side (24 in wide: centred 12 in short of that).
   await empty(page);
   await fld(page, panel, "preset").selectOption("tall");
   await pick(page, "place", "apart");
   const beforePantry2 = await topNumber(page);
   await generate(page, "Pantry 2");
-  await placeAt(page, fridge.min[0] - 0.5 - 12, 1);
+  await placeAt(page, fridge.min[0] - 0.375 - 12, 1);
   const pantry2Ids = (await madeAfter(page, beforePantry2)).map((x) => x.id);
 
-  // The pantries stand either side of the fridge, a half inch off its sides (the clearance the room gives). Read where they stand now.
+  // The pantries stand either side of the fridge, 3/8 in off its sides (the clearance the room gives). Read where they stand now.
   const pantries = async () => ({
     p1: boxOf((await solids(page)).filter((x) => pantry1Ids.includes(x.id))),
     p2: boxOf((await solids(page)).filter((x) => pantry2Ids.includes(x.id))),
   });
   await expect.poll(async () => {
     const { p1, p2 } = await pantries();
-    return near(p1.min[0], fridge.max[0] + 0.5, 0.2) && near(p2.max[0], fridge.min[0] - 0.5, 0.2);
+    return near(p1.min[0], fridge.max[0] + 0.375, 0.2) && near(p2.max[0], fridge.min[0] - 0.375, 0.2);
   }, { message: "pantries either side of the fridge" }).toBe(true);
   const { p1: pantry1, p2: pantry2 } = await pantries();
   const gap = { left: pantry2.max[0], right: pantry1.min[0] };
-  expect(gap.right - gap.left).toBeGreaterThan(36.5);
-  expect(gap.right - gap.left).toBeLessThan(37.5);
+  expect(gap.right - gap.left).toBeGreaterThan(36.3);
+  expect(gap.right - gap.left).toBeLessThan(36.7);
 
   // Nothing of ours selected: the fridge's button is offered. Its depth is the panel's, 24 in to start.
   await empty(page);
@@ -88,11 +88,11 @@ test("a cabinet over the refrigerator fills the space between two pantries, and 
   const overName = (await topNames(page)).find((n) => /^[A-Z]\d · Wall \d+$/.test(n));
   expect(overName, "the cabinet over the fridge").toBeTruthy();
 
-  // Its box in inches: between the pantries' inner faces, from 1 in above the fridge to 93 in (the upper top), its back on the wall.
+  // Its box in inches: between the pantries' inner faces, from 3/8 in above the fridge to 93 in (the upper top), its back on the wall.
   const over = boxOf(await overParts());
   expect(over.min[0]).toBeCloseTo(gap.left, 1);
   expect(over.max[0]).toBeCloseTo(gap.right, 1);
-  expect(over.min[2]).toBeCloseTo(fridge.max[2] + 1, 2);
+  expect(over.min[2]).toBeCloseTo(fridge.max[2] + 0.375, 2);
   expect(over.max[2]).toBeCloseTo(96 - 3, 2);
   expect(over.min[1]).toBeCloseTo(pantry1.min[1], 1);
   const depthBefore = over.max[1] - over.min[1];

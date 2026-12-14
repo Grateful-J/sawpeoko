@@ -488,20 +488,21 @@ export function runRect(room, r) {
 }
 
 /** An appliance's box (its floor outline and height, the wall's own coordinates through its run) and the space it needs round
- * it (`space`: its box with its side and top clearances; the back is the wall). Null when its run is gone. The box and the
+ * it (`space`: its box with its side and top clearances; the reserved space reaches the wall). Null when its run is gone. The box and the
  * side it opens on are what a later check of doors past appliances reads (`opens`).
  * @param {Room} room @param {Appliance} a @returns {{ box: { poly: V2[], z0: number, z1: number }, space: { poly: V2[], z0: number, z1: number }, opens: Appliance["opens"] } | null} */
 export function applianceBox(room, a) {
   const r = room.runs.find((x) => x.id === a.run);
   if (!r) return null;
   const g = face(room, r.wall);
-  const poly = (/** @type {number} */ t0, /** @type {number} */ t1, /** @type {number} */ depth) => {
+  const rear = a.clear.rear ?? 0;
+  const poly = (/** @type {number} */ t0, /** @type {number} */ t1, /** @type {number} */ depth, back=0) => {
     const [s0, s1] = sSpan(room, r, t0, t1);
-    return [at(g, s0), at(g, s1), at(g, s1, depth), at(g, s0, depth)];
+    return [at(g, s0, back), at(g, s1, back), at(g, s1, depth), at(g, s0, depth)];
   };
   return {
-    box: { poly: poly(a.at, a.at + a.width, a.depth), z0: a.bottom, z1: a.bottom + a.height },
-    space: { poly: poly(a.at - a.clear.left, a.at + a.width + a.clear.right, a.depth), z0: a.bottom, z1: a.bottom + a.height + a.clear.above },
+    box: { poly: poly(a.at, a.at + a.width, a.depth+rear, rear), z0: a.bottom, z1: a.bottom + a.height },
+    space: { poly: poly(a.at - a.clear.left, a.at + a.width + a.clear.right, a.depth+rear), z0: a.bottom, z1: a.bottom + a.height + a.clear.above },
     opens: a.opens,
   };
 }

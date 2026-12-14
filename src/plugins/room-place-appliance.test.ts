@@ -24,7 +24,7 @@ describe("an appliance is carried as a cabinet is", () => {
   it("its stand-in is as wide as it and its sides, and goes on its kind of run", () => {
     const rm = room();
     const f = standIn(rm, { kind: "refrigerator" })!;
-    expect([inch(f.max[0]), inch(f.max[1]), inch(f.max[2])]).toEqual([37, 29, 71]);
+    expect([inch(f.max[0]), inch(f.max[1]), inch(f.max[2])]).toEqual([36.5, 30.75, 70.375]);
     expect(f.kind).toBe("tall");
     expect(standIn(rm, { kind: "range" })!.kind).toBe("base");
     expect(standIn(rm, { kind: "range", id: 4 })).toBeNull();
@@ -49,10 +49,10 @@ describe("an appliance is carried as a cabinet is", () => {
     expect(caughtLine(s2.caught)).toBe("Against Pantry 1.");
     const put2 = placeAppliance(rm2, [pantry], { kind: "refrigerator" }, s2.run, s2.t);
     if ("error" in put2) throw new Error(put2.error);
-    expect(put2.room.runs.map((r) => [r.id, inch(r.from), inch(r.to)])).toEqual([["A", 0, 61]]);
-    // Its box stands its 1/2 in side clearance off the pantry: 24 1/2 to 60 1/2 along the wall.
+    expect(put2.room.runs.map((r) => [r.id, inch(r.from), inch(r.to)])).toEqual([["A", 0, 60.5]]);
+    // Its box stands its 3/8 in side clearance off the pantry: 24 3/8 to 60 1/8 along the wall.
     const space = standingOn(put2.room, 0, []).map((o) => [inch(o.s0), inch(o.s1)]);
-    expect(space).toEqual([[24, 61]]);
+    expect(space).toEqual([[24, 60.5]]);
   });
 
   it("nothing is put in the space an appliance needs, and moving the appliance takes its emptied run with it", () => {

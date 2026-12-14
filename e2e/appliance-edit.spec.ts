@@ -87,7 +87,7 @@ test("click a refrigerator and build a cabinet above it in Appliances", async ({
   await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Top",exact:true}).click();
   await page.keyboard.press("Space");
-  const fridge = (await solidsNow(page)).find(s => Math.abs(s.max[0]-s.min[0]-36)<0.01 && Math.abs(s.max[2]-70)<0.01)!;
+  const fridge = (await solidsNow(page)).find(s => Math.abs(s.max[0]-s.min[0]-35.75)<0.01 && Math.abs(s.max[2]-70)<0.01)!;
   await clickPt(page,[(fridge.min[0]+fridge.max[0])/2,10,70]);
   await expect(roomAction(page,"buildAbove")).toBeInViewport();
   await roomAction(page,"buildAbove").click();

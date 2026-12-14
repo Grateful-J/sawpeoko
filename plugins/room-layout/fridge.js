@@ -15,7 +15,7 @@ import { eased } from "./drawn.js";
 /** @typedef {import("./appliancekinds.js").FridgeLook} FridgeLook */
 /** A part of a fridge: its name (the case keeps the appliance's own), its material, its outline and height, and its own shape where it is
  * not a plain box (a door's eased edges, a round handle).
- * @typedef {{ name: string, mat: "appliance" | "appliance_door" | "appliance_trim", poly: V2[], z0: number, z1: number, mesh?: import("./drawn.js").Mesh }} Part */
+ * @typedef {{ name: string, mat: "appliance" | "appliance_door" | "appliance_trim" | "appliance_white" | "appliance_steel" | "appliance_black", poly: V2[], z0: number, z1: number, mesh?: import("./drawn.js").Mesh }} Part */
 
 const IN = 0.0254;
 /** Fixed proportions of the drawing (inches), not panel fields. */
@@ -100,6 +100,7 @@ export function lookError(a, look) {
   const short = Math.min(...lay.fronts.map((f) => f.z1 - f.z0));
   if (gap * 2 >= narrow || gap * 2 >= short) return `The gap is half a front or more (the narrowest is ${fmt(Math.min(narrow, short))}): type a narrower gap.`;
   for (const f of lay.fronts) {
+    if (a.recessed) continue;
     if (f.drawer) {
       if (look.handle >= f.t1 - f.t0 - gap) return `The handle is longer than the drawer it is on (${fmt(f.t1 - f.t0 - gap)}): type a shorter handle.`;
     } else if (look.handle >= f.z1 - f.z0 - gap) return `The handle is longer than the door it is on (${fmt(f.z1 - f.z0 - gap)}): type a shorter handle.`;
@@ -111,12 +112,15 @@ export function lookError(a, look) {
  * @param {Room} room @param {Appliance} a @returns {Part[] | null} */
 export function fridgeParts(room, a) {
   const look = lookFor(a);
+  const rear=a.clear.rear ?? 0;
   const { w, h, front, zb, sideAt, fronts } = layoutOf(a, look);
   const gap = look.gap;
   const recess = Math.min(GRILLE_RECESS * IN, front / 2);
   /** @type {Part[]} */
   const out = [];
   const add = (/** @type {string} */ name, /** @type {Part["mat"]} */ mat, /** @type {number} */ t0, /** @type {number} */ t1, /** @type {number} */ d0, /** @type {number} */ d1, /** @type {number} */ z0, /** @type {number} */ z1) => {
+    d0 += rear;
+    d1 += rear;
     const p = applianceRect(room, a, a.at + t0, a.at + t1, d0, d1, z0, z1);
     const to = placer(room, a);
     if (!p || !to) return false;
@@ -127,6 +131,7 @@ export function fridgeParts(room, a) {
         : /, handle \d/.test(name)
           ? pull(name, to, { t: (t0 + t1) / 2, z: (z0 + z1) / 2, len: Math.max(t1 - t0, z1 - z0), upright: z1 - z0 > t1 - t0, d: d0, out: d1 - d0, thick: Math.min(t1 - t0, z1 - z0) })
           : undefined;
+    if (mat==="appliance_door" && a.finish) mat=a.finish==="white" ? "appliance_white" : a.finish==="stainless" ? "appliance_steel" : "appliance_black";
     out.push({ name, mat, ...p, ...(mesh ? { mesh } : {}) });
     return true;
   };
@@ -146,6 +151,7 @@ export function fridgeParts(room, a) {
     const z1 = f.z1 - gap / 2;
     const name = `${a.name}, ${f.drawer ? "drawer" : "door"} ${i + 1}`;
     add(name, "appliance_door", t0, t1, front, a.depth, z0, z1);
+    if (a.recessed) continue;
     const hz = HANDLE_W * IN;
     if (f.drawer) {
       // A drawer's handle: a bar across its top, near the middle.
