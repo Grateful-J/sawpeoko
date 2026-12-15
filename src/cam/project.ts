@@ -14,7 +14,7 @@ import { SAME_THICKNESS, feet, millimetres, same, sawDefaults, sawSheet } from "
 import { patchSettings, type NestSettingsPatch } from "../nesting/settingsQueue";
 import { renestPatch, trimMin } from "../nesting/spacingFix";
 import type { BitType } from "./chipload";
-import { COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4 } from "./data";
+import { CHART_DEPTH, COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4, VFD_RPM } from "./data";
 import { CUSTOM_ROUTER, type Shop } from "./store";
 import { pastUpcut, type Tool } from "./tools";
 
@@ -502,6 +502,11 @@ export function withProjectBits(tools: Tool[]): Tool[] {
   return [...tools.map(known), ...PROJECT_BITS.filter((b) => !tools.some((t) => t.id === b.id)).map(bitTool)];
 }
 
+/** What the spindle starts at when nobody has typed an RPM: the speed the bit makers' charts are for. A starting value. */
+export const SPINDLE_RPM_START = CHART_DEPTH.rpm.value;
+/** The spindle's speeds, in one short line. */
+export const RPM_RANGE = `The spindle runs ${VFD_RPM.low.value.toLocaleString("en-US")} to ${VFD_RPM.high.value.toLocaleString("en-US")} RPM.`;
+
 /** Why the heights cannot be used, in one short line, or null. */
 function heightsProblem(h: ProjectHeights, base: "toekick" | "frame"): string | null {
   if (!HEIGHT_KEYS.every((k) => h[k] > 0)) return "Heights: each more than 0.";
@@ -535,6 +540,11 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
   if (s.shared?.gap !== undefined && s.shared.gap > GAP_MAX) return "The gap between fronts is at most 1/2 in (12.7 mm).";
   if (s.pulls && !readPulls(s.pulls)) return "Pulls: each hole spacing more than 0, the hole at most 12 mm (1/2 in), each distance 0 or more.";
   if (!s.cnc) return null;
+  if (s.head === "spindle") {
+    const rpm = s.spindleRpm;
+    if (rpm === null) return "Type the spindle's RPM.";
+    if (rpm < VFD_RPM.low.value || rpm > VFD_RPM.high.value) return RPM_RANGE;
+  }
   const owned = (id: string | null) => id !== null && s.owned.includes(id) && tools.some((t) => t.id === id && t.diameter !== null);
   if (!owned(s.profile)) return "Pick a bit you have for the outlines.";
   for (const [id, what] of [

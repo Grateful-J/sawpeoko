@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (VFD spindle, 2026-12-15)
+
+- **The spindle's speed is checked.** Project setup takes 8,000 to 24,000 RPM, what the spindle runs, and starts at 18,000. A speed outside that is refused before a file is written.
+
 ### Fixed (Carbide Create check, 2026-12-15)
 
 - A pocket the bit plainly fits is no longer refused with "can't confirm the bit fits". It hit about 1 pocket in 130, by where the pocket lay on the sheet, and stopped the whole sheet's Carbide Create file.
