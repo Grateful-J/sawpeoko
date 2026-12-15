@@ -23,6 +23,10 @@ In this order of importance:
 
 A part that cannot be held this way is refused by its tag, and no file is saved. Hold that sheet with tape, screws or vacuum.
 
+## Hold the waste too
+
+A tab holds a part to the waste, so it holds only as well as the waste is held. Along the sheet's edge the waste is a thin strip: with the 1/2 in edge margin and the 8 mm bit, 4.7 mm (3/16 in) wide. Sawpeoko puts a tab on a wider piece when there is one as good, but a full sheet has many on that strip. Screw or clamp every wide piece of waste, and tape or clamp the strip along its length, not only at the corners.
+
 ## The numbers
 
 **Every number here is a starting value.** No standard, plywood maker or bit maker gives one for cabinet parts, and the guides that give figures do not agree. They are in one place, the top of `src/nesting/tabs.ts`.
@@ -67,4 +71,5 @@ The run sheet's map marks each tab **T**.
 ## Not known
 
 - Whether Carbide Create's tab width is the wood left or the bit's travel over it. If it is the travel, the 8 mm bit leaves 4 mm of wood at the narrowest, not 12. The tests hold every part either way, with any two tabs gone. Measure the first one.
+- How much the thin strip at the sheet's edge gives when the bit pushes on a part tabbed to it. Watch it on scrap.
 - How hard a tab can be pushed before it breaks. No source was found, and nothing here was worked out from a load.
