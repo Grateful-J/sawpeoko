@@ -162,3 +162,21 @@ the store is written in the same step, before any save can read it.
   project (a thickness not among `stocks`, a toe kick under a frame base, banding that is not the
   facing).
 - **Review file** (`src/review`): reads the saved setup, not this object.
+
+## Checking an existing layout
+
+**Check** compares the current layout with the measurements you propose. The total includes every copy of a sheet part and excludes lumber. Each row shows a part count, drawn thickness and sheet. The names below it are examples. Unplaced parts have their own warning even when their thickness matches.
+
+The check follows sheet renames and includes track-saw sheets. If a sheet has no measurement here, check it in Stock. Changing to a different sheet size may require a new layout. Review the resulting nest after Apply.
+
+The preview and CNC warnings both use the existing inclusive 0.1 mm limit. For example, 18.0 and 18.1 mm match, while 18.0 and 18.101 mm trigger a warning. The comparison allows for floating-point rounding in the subtraction. The 1.5 mm search for an existing stock record serves a separate purpose. It cannot clear a cut warning. A stock name containing the word MDF is eligible for automatic reassignment only to a project sheet also named MDF.
+
+## Wall measurements
+
+1. Draw the walls in **Kitchen → Room layout**. Open **Shop → Project setup → Hardware → Wall measurements**. You can do this before adding cabinets or measuring stock.
+2. Face the wall and select its number. Add a round vent, an outlet or a named rectangle such as a plumbing access area. Width and height can both stay blank for an outlet center. Use the full envelope to reserve room for access. Mark what could be moved.
+3. For each measurement choose where the tape starts and which edge or center you read. Changing the reference converts an existing reading in place. Enter the measurement afterward to move the feature. Use inches or mm, or type a unit suffix.
+4. For a round vent on a wall with a range, preview the Samsung ME19CB704112AA. Compare the modeled cooktop, saved project counter, upper cabinet line, panel thickness, service space and storage. Use **Match upper bottoms** to copy the saved height. See the [measurement example and limits](research/wall-survey.md).
+5. **Update measurements** changes this model independently of Apply. Save the model to keep the survey in its .shz. Back discards edits in this pane. Existing models have no survey. Measurements stay off the device defaults.
+
+Moving the range leaves the openings in place. Room layout and the review file flag offsets, cabinet coverage on runs and service space conflicts. If a wall changes, check the references before confirming the new wall. Check loose cabinets, corners and depth separately. These planning checks leave the existing appliance geometry and machining untouched.

@@ -2,7 +2,7 @@
 // written, is read back by the independent checker (dxfVerify.ts, which shares no code with the
 // writer). Any problem and nothing is saved. One short line per kind of problem per sheet.
 import type { Nesting } from "../kernel/types";
-import { bitProblem, spacingProblem, type NestProblem, type SpacingBit } from "./cnc";
+import { bitProblem, routerSheetProblems, spacingProblem, type NestProblem, type SpacingBit } from "./cnc";
 import { pocketOvercut } from "./dxf";
 import { checkSheetDxf, type SheetProblem } from "./dxfVerify";
 import { pieceNumber, sizeUnit, type Units } from "./format";
@@ -41,7 +41,7 @@ export interface SheetFile {
  */
 export function sheetGate(n: Nesting, files: readonly SheetFile[], bit: SpacingBit): NestProblem[] {
   const out: NestProblem[] = [];
-  const margin = marginProblem(n);
+  const margin = blankProblem(n,bit) ?? marginProblem(n);
   if (margin) out.push(margin);
   for (const f of files) {
     const p = n.pieces[f.index];
@@ -68,7 +68,7 @@ export function marginProblem(n: Nesting): NestProblem | null {
 /** What blocks a CNC export before anything is measured or asked: no profile bit, parts
  * closer than the bit needs, or a margin too small for a sheet out of square. Empty when neither. */
 export function leadProblems(n: Nesting, units: Units, bit: SpacingBit | null): NestProblem[] {
-  const first = bitProblem(n, bit) ?? (bit ? spacingProblem(n, units, bit) : null) ?? marginProblem(n) ?? squareProblem(n, units);
+  const first = bitProblem(n, bit) ?? blankProblem(n,bit) ?? (bit ? spacingProblem(n, units, bit) : null) ?? marginProblem(n) ?? squareProblem(n, units);
   return first ? [first] : [];
 }
 
@@ -89,4 +89,18 @@ export function squareProblem(n: Nesting, units: Units): NestProblem | null {
 export function lastCheck(n: Nesting, files: readonly SheetFile[], bit: SpacingBit | null): NestProblem[] {
   if (!bit) return leadProblems(n, "sixteenth", null);
   return sheetGate(n, files, bit);
+}
+
+/** Repeat the physical stock and edge checks at export, including explicit stock overrides. */
+export function blankProblem(n: Nesting, bit: SpacingBit | null): NestProblem | null {
+  const b = n.settings.blank;
+  if (!b) return null;
+  const bad = n.pieces.some(p => {
+    if (p.saw || p.kind !== "sheet") return false;
+    const edge = b.band + b.error + Math.max(b.bit, p.kerf / 2);
+    return p.placements.some(q => Math.min(q.x, q.y, p.length-q.x-q.dx, p.width-q.y-q.dy) < edge-1e-9);
+  });
+  if (bad || !n.settings.sheetSize || routerSheetProblems(n,"sixteenth").length || !bit || bit.diameter > b.bit + 1e-9)
+    return {kind:"sheetcheck", tag:"", name:"CNC blank", text:"Check X, Y, assigned bits and edge reserve in Project setup, then re-nest."};
+  return null;
 }

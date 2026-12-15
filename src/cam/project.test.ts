@@ -165,7 +165,7 @@ describe("drawnCheck", () => {
     expect(out.map((d) => [d.parts, d.status])).toEqual([
       [["Door"], "ok"],
       [["Side"], "off"],
-      [["Back"], "none"],
+      [["Back"], "unplaced"],
     ]);
   });
 });

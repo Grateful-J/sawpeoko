@@ -979,7 +979,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     file,
     label: pieceLabel(piece),
     number: `${piece.index}. ${pieceNumber(piece)}`,
-    stock: `${piece.stock}${piece.material ? ` · ${piece.material}` : ""}: ${len(piece.width, units)} × ${len(piece.length, units)} ${sizeUnit(units)}`,
+    stock: n.settings.blank ? `Blank X ${exactU(piece.length,units)} × Y ${exactU(piece.width,units)} · ${piece.stock}${piece.material ? ` · ${piece.material}` : ""}` : `${piece.stock}${piece.material ? ` · ${piece.material}` : ""}: ${len(piece.width, units)} × ${len(piece.length, units)} ${sizeUnit(units)}`,
     thickness: `Measure this sheet with calipers and type what you measure as the job's thickness. ${thick} is only what was entered for the stock, not a measurement.`,
     datum: `The sheet's lower-left corner is 0,0: set the job's X and Y zero at that corner of the real sheet, square to the machine. The outer rectangle on STOCK is the sheet, ${Number((piece.length * 1000).toFixed(2))} x ${Number((piece.width * 1000).toFixed(2))} mm (X by Y): measure it after the import. The file is in millimetres.`,
     zZero: "On the top of the sheet. Pocket and hole depths are measured down from the face that is up.",

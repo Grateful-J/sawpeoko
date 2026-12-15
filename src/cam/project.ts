@@ -7,8 +7,8 @@ import { GAP_MAX, readShared, type Shared } from "../../plugins/cabinet-generato
 // nesting (the model), CNC setup (this device) and the cabinet panel's thicknesses and bit (the
 // cabinet plugin's store). Pure, so it is tested on its own; the last answers are kept on this
 // device so the next project starts from them.
-import type { KernelOp, Nesting, StockDef, StockGrain, StockLibrary } from "../kernel/types";
-import { BASE_LUMBER_MATERIAL, THICKNESS_TOLERANCE, lumberOps, lumberStock } from "../nesting/cnc";
+import type { BlankPreference, KernelOp, Nesting, StockDef, StockGrain, StockLibrary } from "../kernel/types";
+import { BASE_LUMBER_MATERIAL, thicknessMatches, lumberOps, lumberStock } from "../nesting/cnc";
 import type { LaminateStock } from "../cutlist/laminate";
 import { SAME_THICKNESS, feet, millimetres, same, sawDefaults, sawSheet } from "../nesting/sheetset";
 import { patchSettings, type NestSettingsPatch } from "../nesting/settingsQueue";
@@ -190,6 +190,7 @@ export type CutOrder = "all" | "lowers" | "uppers";
 export interface ProjectSetup {
   /** Initial cut sequence. Absent keeps stock order. Runs and individual cabinets are local to one nest. */
   cutOrder?: CutOrder;
+  blank?: Omit<BlankPreference,"bit">;
   version: 1;
   cnc: boolean;
   tableSaw: boolean;
@@ -469,11 +470,14 @@ export function readSetup(x: unknown): ProjectSetup {
   if (o.version !== 1) return d;
   const s = (o.sheet && typeof o.sheet === "object" ? o.sheet : {}) as Record<string, unknown>;
   const t = (o.thickness && typeof o.thickness === "object" ? o.thickness : {}) as Record<string, unknown>;
+  const b = o.blank as Partial<BlankPreference> | undefined;
   const w = len(s.width, 4);
   const l = len(s.length, 4);
   const bool = (v: unknown, b: boolean) => (typeof v === "boolean" ? v : b);
   return {
     version: 1,
+    ...(b && typeof b.x==="boolean" && len(b.size,4) && len(b.band,4*IN) && len(b.error,4*IN)
+      ? {blank:{x:b.x,size:b.size!,band:b.band!,error:b.error!}} : {}),
     ...(o.cutOrder === "all" || o.cutOrder === "lowers" || o.cutOrder === "uppers" ? { cutOrder: o.cutOrder } : {}),
     cnc: bool(o.cnc, d.cnc),
     tableSaw: bool(o.tableSaw, d.tableSaw),
@@ -525,7 +529,8 @@ export function loadSetup(): ProjectSetup | null {
 
 export function saveSetup(s: ProjectSetup): void {
   try {
-    localStorage.setItem(PROJECT_KEY, JSON.stringify(s));
+    // Workholding belongs to this model and its stock.
+    localStorage.setItem(PROJECT_KEY, JSON.stringify({ ...s, blank: undefined }));
   } catch {
     /* storage blocked: asked again next time */
   }
@@ -563,8 +568,24 @@ function heightsProblem(h: ProjectHeights, base: "toekick" | "frame"): string | 
   return null;
 }
 
+/** The largest assigned cutter, including pocket, narrow and hole operations. */
+export function blankBit(s: ProjectSetup, tools: Tool[]) {
+  const sizes=[s.profile,s.pocket,s.narrow,s.hole].filter(Boolean).map(id=>tools.find(t=>t.id===id)?.diameter ?? NaN);
+  return Math.max(0,...sizes);
+}
+
 /** Why the answers cannot be applied yet, or null. */
 export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
+  if (s.cnc && s.blank) {
+    const {x,size,band,error}=s.blank, bit=blankBit(s,tools);
+    if (!s.profile || !len(bit,IN)) return "Choose bits with known diameters for the edge reserve.";
+    if (!len(size,4) || size>(x?s.sheet.length:s.sheet.width)) return "Set the preferred size at or below the maximum for that axis.";
+    const edge = Math.max(trimMin(false), band + error + bit);
+    if (!len(s.sheet.length,SHAPEOKO_5_PRO_4X4.travelX.value*MM) || !len(s.sheet.width,SHAPEOKO_5_PRO_4X4.travelY.value*MM))
+      return "Enter maximum X and Y within the Shapeoko travel. Check your stops and dust boot.";
+    if (!len(band,4*IN) || !len(error,4*IN) || edge>4*IN || 2*edge>=Math.min(size,s.sheet.width,s.sheet.length))
+      return "Allow room for the bit, hold-down band and placement error within 4 in per edge.";
+  }
   if (!(s.sheet.width > 0 && s.sheet.length > 0)) return "Type the sheet's width and length.";
   if (s.cnc && s.changeMinutes != null && changeMinutesOf(s.changeMinutes) === null) return `Under Bits, type up to ${CHANGE_MAX} minutes for a bit change, or leave it blank.`;
   if (s.thickness.carcass === null) return "Measure the carcass sheet with calipers and type it.";
@@ -653,6 +674,8 @@ export interface StockPlan {
   /** One grain for every sheet: how many sheets not measured here change to it, and whether
    * materials start to share sheets. */
   grain?: { to: StockGrain; others: number; share: boolean };
+  /** Current sheet name to its proposed measurement, including unchanged saw sheets and renames. */
+  byStock: ReadonlyMap<string, { stock: string; thickness: number }>;
   /** The router's sheets as measured (stock name and thickness), for the caliper check. */
   measured: { stock: string; thickness: number }[];
 }
@@ -679,10 +702,11 @@ export function carcassSheets(s: ProjectSetup): { name: string; thickness: numbe
  * the same sheet, the nearest pairs first. Then the nesting: sheet goods on the CNC's sheet,
  * spaced for the profile bit, finished on the table saw or not, the track saw on or off.
  */
-export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, profileDiameter: number | null): StockPlan {
+export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, profileDiameter: number | null, tools: Tool[] = []): StockPlan {
   const ops: KernelOp[] = [];
   const lines: StockPlan["lines"] = [];
   const measured: StockPlan["measured"] = [];
+  const byStock = new Map<string, { stock: string; thickness: number }>();
   const stocks = [...lib.stocks];
   const footprints = [{ size: s.sheet, router: true }, ...(s.trackSaw ? [{ size: sawSheet(metric), router: false }] : [])];
   const carcass = ROLES[0];
@@ -691,11 +715,19 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
   const touched = new Set<string>();
   let others = 0;
   for (const fp of footprints) {
+    const match = (x: StockDef) => s.cnc && s.blank && fp.router
+      ? x.kind === "sheet" && same(x.length, fp.size.length) && same(x.width, fp.size.width)
+      : fits(x, fp.size);
     const used = new Set<string>();
     const baseOf = (nominal: string) => `${metric ? millimetres(fp.size.width, fp.size.length) : feet(fp.size.width, fp.size.length)} sheet, ${nominal}`;
+    // The built-in MDF is often closer to 3/4 in than plywood. A caliper reading alone
+    // must never claim it for a plywood role, or claim plywood for a named MDF sheet.
+    const mdf = (name: string) => /\bmdf\b/i.test(name);
+    const candidate = (x: StockDef, t: number, tag = "") =>
+      match(x) && mdf(x.name) === mdf(tag) && Math.abs(x.thickness - t) <= SAME_THICKNESS;
     const nearest = (t: number) =>
       stocks
-        .filter((x) => fits(x, fp.size) && !used.has(x.name) && Math.abs(x.thickness - t) <= SAME_THICKNESS)
+        .filter((x) => candidate(x, t) && !used.has(x.name))
         .sort((a, b) => Math.abs(a.thickness - t) - Math.abs(b.thickness - t))[0];
     /** One sheet wanted: `near` is the existing sheet that becomes it (or none: one is added). */
     // A sheet with no grain is set so; one without it keeps the grain it has (a sheet set by hand stays).
@@ -723,6 +755,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       }
       used.add(near ? near.name : name);
       touched.add(near ? near.name : name);
+      byStock.set(near?.name ?? name, { stock: name, thickness: t });
       if (fp.router) measured.push({ stock: name, thickness: t });
     };
     // The carcass sheets claim theirs together: a sheet of the name first, then the nearest pairs.
@@ -730,13 +763,13 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
     const nominal = carcass.nominal[metric ? 1 : 0];
     const claimed = new Map<number, StockDef>();
     group.forEach((w, i) => {
-      const e = w.name ? stocks.find((x) => fits(x, fp.size) && !used.has(x.name) && sameName(x.name, `${baseOf(nominal)} (${w.name})`)) : undefined;
+      const e = w.name ? stocks.find((x) => match(x) && !used.has(x.name) && sameName(x.name, `${baseOf(nominal)} (${w.name})`)) : undefined;
       if (e) {
         claimed.set(i, e);
         used.add(e.name);
       }
     });
-    const pairs = group.flatMap((w, i) => (claimed.has(i) ? [] : stocks.filter((x) => fits(x, fp.size) && Math.abs(x.thickness - w.thickness) <= SAME_THICKNESS).map((x) => ({ i, x, d: Math.abs(x.thickness - w.thickness) }))));
+    const pairs = group.flatMap((w, i) => (claimed.has(i) ? [] : stocks.filter((x) => candidate(x, w.thickness, w.name)).map((x) => ({ i, x, d: Math.abs(x.thickness - w.thickness) }))));
     for (const p of pairs.sort((a, b) => a.d - b.d || a.i - b.i)) {
       if (claimed.has(p.i) || used.has(p.x.name)) continue;
       claimed.set(p.i, p.x);
@@ -779,7 +812,8 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
     ops.push(...lumberOps(lib, metric));
     lines.push({ name: stock.name, from: add ? null : stock.thickness, to: stock.thickness, note: add ? "added for Base lumber" : "Base lumber comes from it" });
   }
-  const patch: NestSettingsPatch = { sheetSize: { ...s.sheet } };
+  const patch: NestSettingsPatch = { sheetSize: { ...s.sheet }, blank: undefined };
+  if (s.cnc && s.blank) patch.blank = { ...s.blank, bit:blankBit(s,tools) };
   if (s.cnc) {
     const trim = Math.max(lib.settings.trim, trimMin(metric));
     patch.algorithm = "maxrects";
@@ -790,7 +824,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
   if (s.grain === "free") patch.share = true;
   patch.overflow = s.trackSaw ? (lib.settings.overflow ? {} : { sheetSize: sawSheet(metric), ...sawDefaults(metric) }) : null;
   ops.push({ op: "set_nest_settings", settings: patchSettings(lib.settings, patch) });
-  return { op: { op: "batch", ops }, lines, measured, ...(all ? { grain: { to: all, others, share: s.grain === "free" && !lib.settings.share } } : {}) };
+  return { op: { op: "batch", ops }, lines, measured, byStock, ...(all ? { grain: { to: all, others, share: s.grain === "free" && !lib.settings.share } } : {}) };
 }
 
 /** The facing as the project holds it when it can be used (a measured thickness), else null. */
@@ -915,32 +949,48 @@ export function orderedRunner(kept: unknown, metric: boolean): Record<string, Dr
 }
 
 export interface DrawnCheck {
-  /** The thickness the parts are drawn at. */
   drawn: number;
-  parts: string[];
-  /** The measured sheet it is closest to, within 1/16 in (null: none). */
+  stock: string | null;
   sheet: number | null;
-  status: "ok" | "off" | "none";
+  count: number;
+  /** Distinct names for the preview, independent of how many copies were drawn. */
+  parts: string[];
+  status: "ok" | "off" | "none" | "unplaced";
 }
 
-/** The model's sheet parts by drawn thickness, against the measured sheets: "ok" within 0.1 mm
- * (what CNC files allow), "off" within 1/16 in (nested on it, but every dado is cut to the
- * drawn thickness), "none" when no sheet is near. */
-export function drawnCheck(n: Nesting | null, s: ProjectSetup): DrawnCheck[] {
+/** Compare the current nest with the proposed caliper readings. A different sheet of the
+ * right thickness cannot clear a mismatch on the sheet these parts are assigned to. */
+export function drawnCheck(n: Nesting | null, s: ProjectSetup, plan?: StockPlan | null): DrawnCheck[] {
   if (!n) return [];
-  const sheets = [...carcassSheets(s).map((c) => c.thickness), ...ROLES.slice(1).map((r) => s.thickness[r.id])].filter((t): t is number => t !== null);
+  const sheets = [...carcassSheets(s).map(c => c.thickness), s.thickness.box, s.thickness.back].filter((t): t is number => t !== null);
+  const groups = new Map<string, Map<number, DrawnCheck>>();
   const out: DrawnCheck[] = [];
-  const add = (drawn: number, name: string) => {
-    let m = out.find((x) => Math.abs(x.drawn - drawn) <= 1e-9);
-    if (!m) {
-      const near = [...sheets].sort((a, b) => Math.abs(a - drawn) - Math.abs(b - drawn))[0];
-      const d = near === undefined ? Infinity : Math.abs(near - drawn);
-      m = { drawn, parts: [], sheet: d <= IN / 16 + 1e-9 ? near : null, status: d <= THICKNESS_TOLERANCE ? "ok" : d <= IN / 16 + 1e-9 ? "off" : "none" };
-      out.push(m);
+  const add = (drawn: number, name: string, stock: string | null, unplaced: boolean) => {
+    const key = (unplaced ? "unplaced:" : "placed:") + (stock ?? "");
+    let group = groups.get(key);
+    if (!group) groups.set(key, group = new Map());
+    // Keep sub-nanometre representation differences out of the displayed groups.
+    const nm = Math.round(drawn * 1e9);
+    let row = group.get(nm);
+    if (!row) {
+      const proposed = stock ? plan?.byStock.get(stock) : undefined;
+      let sheet = proposed?.thickness ?? null;
+      // Only an unnamed part with no assignment can use the old thickness-only estimate.
+      if (!stock && !unplaced) {
+        for (const t of sheets) {
+          const gap = Math.abs(t - drawn);
+          if (gap <= IN / 16 + 1e-9 && (sheet === null || gap < Math.abs(sheet - drawn))) sheet = t;
+        }
+      }
+      const status = unplaced ? "unplaced" : sheet === null ? "none" : thicknessMatches(drawn, sheet) ? "ok" : "off";
+      row = { drawn, stock: proposed?.stock ?? stock, sheet, status, count: 0, parts: [] };
+      group.set(nm, row);
+      out.push(row);
     }
-    if (!m.parts.includes(name)) m.parts.push(name);
+    row.count++;
+    if (!row.parts.includes(name)) row.parts.push(name);
   };
-  for (const p of n.pieces) if (p.kind === "sheet") for (const q of p.placements) add(q.size[0], q.name);
-  for (const u of n.unplaced) if (u.sheet) add(u.size[0], u.name);
+  for (const p of n.pieces) if (p.kind === "sheet") for (const q of p.placements) add(q.size[0], q.name, p.stock || null, false);
+  for (const u of n.unplaced) if (u.sheet) add(u.size[0], u.name, u.stock || null, true);
   return out.sort((a, b) => b.drawn - a.drawn);
 }

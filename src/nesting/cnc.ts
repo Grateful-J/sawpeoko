@@ -13,6 +13,12 @@ export { loopRectangles, notchRectangles };
 /** 0.1 mm: a part drawn thinner or thicker than this from its sheet is named. */
 export const THICKNESS_TOLERANCE = 1e-4;
 
+/** Limit is inclusive. Subtracting 0.018 from 0.0181 can leave a few binary rounding bits. */
+export function thicknessMatches(drawn: number, sheet: number): boolean {
+  const roundoff = Number.EPSILON * (Math.abs(drawn) + Math.abs(sheet));
+  return Number.isFinite(roundoff) && Math.abs(drawn - sheet) <= THICKNESS_TOLERANCE + roundoff;
+}
+
 export interface ThicknessMismatch {
   stock: string;
   sheet: number;
@@ -26,7 +32,7 @@ export function thicknessMismatches(n: Nesting): ThicknessMismatch[] {
   for (const p of n.pieces) {
     for (const q of p.placements) {
       const drawn = q.size[0];
-      if (Math.abs(drawn - p.thickness) <= THICKNESS_TOLERANCE) continue;
+      if (thicknessMatches(drawn, p.thickness)) continue;
       let m = out.find((x) => x.stock === p.stock && Math.abs(x.drawn - drawn) <= 1e-9);
       if (!m) {
         m = { stock: p.stock, sheet: p.thickness, drawn, parts: [] };
@@ -516,7 +522,13 @@ export function routerSheetProblems(n: Nesting, units: Units): NestProblem[] {
   const fp = n.settings.sheetSize;
   if (!fp) return [];
   const same = (a: number, b: number) => Math.abs(a - b) <= 1e-6;
-  const fits = (p: StockPiece) => (same(p.width, fp.width) && same(p.length, fp.length)) || (same(p.width, fp.length) && same(p.length, fp.width));
+  const full = (p: Pick<StockPiece,"width"|"length">) => (same(p.width, fp.width) && same(p.length, fp.length)) || (!n.settings.blank && same(p.width, fp.length) && same(p.length, fp.width));
+  const fits = (p: StockPiece) => {
+    if (full(p)) return true;
+    const b=n.settings.blank, stock=n.library.stocks.find(s=>s.name===p.stock);
+    return b && stock && full(stock) && (b.x ? same(p.width,stock.width) && same(p.length,b.size) && b.size<stock.length
+      : same(p.length,stock.length) && same(p.width,b.size) && b.size<stock.width);
+  };
   const size = (a: number, b: number) => `${fineU(Math.min(a, b), units).replace(/ (in|mm)$/, "")} x ${fineU(Math.max(a, b), units)}`;
   const defaults = n.library.defaults ?? {};
   const groups = new Map<string, { piece: StockPiece; sheets: number; tags: string[] }>();
