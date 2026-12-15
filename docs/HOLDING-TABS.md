@@ -1,6 +1,6 @@
 # Holding tabs
 
-With **Project setup > Router > Parts held by** set to **Tabs**, Sawpeoko's Carbide Create files come with the tabs in them. This page says where they go, why, and how to take them off. The documents behind it are in [holding-tabs-sources.md](research/holding-tabs-sources.md).
+Sawpeoko's Carbide Create files come with tabs in them, unless **Project setup > Router > Parts held by** says the parts are held another way. This page says where they go, why, and how to take them off. The documents behind it are in [holding-tabs-sources.md](research/holding-tabs-sources.md).
 
 **Not cut yet (2026-12-15).** Open a file in Carbide Create, look at the simulation, and cut scrap before a real sheet.
 
@@ -49,7 +49,7 @@ A tab holds a part to the waste, so it holds only as well as the waste is held. 
 
 ## What it costs
 
-About one second of machine time a tab: one lift and one plunge, in the last pass. No bit change. The run sheet's time counts it. The trimming is by hand, about four tabs a part.
+About one second of machine time a tab: one lift and one plunge, in the last pass. No bit change. The run sheet's time counts each one; the time on screen counts four a part. The trimming is by hand, about four tabs a part.
 
 ## Taking them off
 

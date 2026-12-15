@@ -29,9 +29,11 @@ const applyButton = () => dialog().getByRole("button", { name: "Apply" });
 
 it("previews measured stock before nesting, stages changes and rechecks a previously opened file on Apply", async () => {
   render(<C2dCheck />);
+  fireEvent.change(screen.getByTestId("c2d-hold"), { target: { value: "other" } });
+  const before = localStorage.getItem(OPTIONS_KEY);
   const file = new File([new Uint8Array(readFileSync("tests/fixtures/c2d/test-3-4-01.c2d"))], "part.c2d");
   fireEvent.change(screen.getByTestId("c2d-input"), { target: { files: [file] } });
-  expect((await screen.findByTestId("c2d-warnings")).textContent).toMatch(/no part has tabs/i);
+  expect((await screen.findByTestId("c2d-problems")).textContent).not.toContain("Add tabs to every part.");
   const apply = openSetup({ stockLibrary: async () => nest.library });
   change("Default cut order", "lowers");
   tab(/Router/);
@@ -52,13 +54,19 @@ it("previews measured stock before nesting, stages changes and rechecks a previo
   const stock = dialog().getByRole("group", { name: "Measured thicknesses" }).textContent;
   expect(stock).toMatch(/19.10 mm.*12.00 mm.*6.00 mm/);
   expect(dialog().getByText(/come with the tabs in them/)).toBeTruthy();
-  expect(localStorage.getItem(OPTIONS_KEY)).toBeNull();
+  expect(localStorage.getItem(OPTIONS_KEY)).toBe(before);
   fireEvent.click(applyButton());
   expect(apply.mock.calls[0][0].cutOrder).toBe("lowers");
   expect(apply.mock.calls[0][1]).toEqual({ material: "baltic-birch", materials: { [sheets[0].getAttribute("aria-label")!.replace(/^Material for /, "")]: "mdf" }, holdDown: 0.08 });
   expect(loadOptions()).toEqual({ hold: "tabs", through: 0.8, chips: true });
   expect(screen.getByTestId("c2d-problems").textContent).toContain("Add tabs to every part.");
   expect((screen.getByTestId("c2d-through") as HTMLInputElement).value).toBe("0.8");
+});
+
+it("starts with the parts held by tabs", () => {
+  openSetup();
+  tab(/Router/);
+  expect((dialog().getByLabelText("Parts held by") as HTMLSelectElement).value).toBe("tabs");
 });
 
 it("keeps old settings on Cancel and on a saw-only Apply", () => {

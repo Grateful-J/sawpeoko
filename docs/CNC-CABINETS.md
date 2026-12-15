@@ -807,7 +807,7 @@ With plywood that has one good face, lay the door sheets good face down, and cho
 
 ### 6. Hold the parts down
 
-- The last pass of a profile frees the part. Give every profile tabs, or hold every part with a vacuum table. **Project setup > Router > Parts held by > Tabs** puts them in the Carbide Create files ([Holding tabs](HOLDING-TABS.md)). Narrow parts need it most: 3 in nailers, 4 in stretchers, the toe kick, drawer sides.
+- The last pass of a profile frees the part. Give every profile tabs, or hold every part with a vacuum table. **Project setup > Router > Parts held by > Tabs**, the start, puts them in the Carbide Create files ([Holding tabs](HOLDING-TABS.md)). Narrow parts need it most: 3 in nailers, 4 in stretchers, the toe kick, drawer sides.
 - Put screws and clamps only where nothing is cut. The bit runs half its width outside every outline, and a dado that runs out of a part is cut just under half the gap past its edge.
 - **CNC spacing** leaves a 1/2 in (13 mm) margin at the sheet's edges. If that is too narrow for your screws, raise **Trim** (up to 4 in).
 

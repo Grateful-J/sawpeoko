@@ -220,7 +220,7 @@ It warns, without stopping you, when:
 A depth typed as a sum in the thickness (`t`, `t+0.5`) is worked out from the job's thickness.
 
 **Check settings**, under the button, are kept on this device:
-- **Parts held by.** *Not said*: parts with no tabs are a warning. *Tabs*: they stop you. *Onion skin*: an outline that cuts through stops you, and one that leaves a skin is fine. *Tape, screws or vacuum*: tabs are not asked for.
+- **Parts held by.** *Tabs* (the start): parts with no tabs stop you. *Not said*: they are a warning. *Onion skin*: an outline that cuts through stops you, and one that leaves a skin is fine. *Tape, screws or vacuum*: tabs are not asked for.
 - **Cut through by** (0.3 to 3 mm, 0.5 at first): how far past the bottom a through cut should go. The fix lines and the fixed copy use it.
 - **Sheet chips easily (melamine, laminate):** every cut with one of Carbide's up-cut end mills (#102, #112, #122, #201, #274Z, #278Z, #282Z) is a warning. Other bits are not judged.
 
@@ -253,7 +253,7 @@ It leaves the rest to you and says how many are left: a layer with no enabled to
 - **Removing the skin.** **Not known:** a Carbide way to remove it. The report's suggestion, a second contour from the skin's depth to the bottom, is its own inference and is not documented (§ 4). The other way is to take the sheet off the machine and cut the parts free by hand.
 - [Set the depths from the top of the sheet](CNC-CABINETS.md#4-set-the-depths-from-the-top-of-the-sheet) says to cut through into the spoilboard so no skin is left. A skin is the exception: whichever pass frees the parts in the end goes through by the same 0.5 mm.
 
-**2. Tabs.** Sawpeoko's own Carbide Create files can come with them: **Project setup > Router > Parts held by > Tabs** ([Holding tabs](HOLDING-TABS.md)). In a file you set up from a DXF, add them to every part outline after each import. The Cutout toolpath has tab fields of its own (the changelog fixes their width in builds 844, 851 and 855; § 4). **Not known:** whether the Cutout toolpath puts tabs on imported outlines by itself, and what count or spacing options it has. After recalculating, check on your screen that every part's path shows its tabs. A part without them is free at the last pass.
+**2. Tabs.** Sawpeoko's own Carbide Create files come with them unless **Project setup > Router > Parts held by** says otherwise ([Holding tabs](HOLDING-TABS.md)). In a file you set up from a DXF, add them to every part outline after each import. The Cutout toolpath has tab fields of its own (the changelog fixes their width in builds 844, 851 and 855; § 4). **Not known:** whether the Cutout toolpath puts tabs on imported outlines by itself, and what count or spacing options it has. After recalculating, check on your screen that every part's path shows its tabs. A part without them is free at the last pass.
 
 **3. A vacuum table, or screws and clamps in the waste,** as [Hold the parts down](CNC-CABINETS.md#6-hold-the-parts-down) says.
 

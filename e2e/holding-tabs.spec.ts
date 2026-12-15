@@ -8,7 +8,7 @@ import { empty, fld, generate, panel, start } from "./kitchen";
 import { openProjectSetup } from "./project";
 import { savedFiles } from "./saved-files";
 
-// Holding tabs as a person gets them: Project setup > Router > Parts held by > Tabs, then Carbide
+// Holding tabs as a person gets them: Parts held by starts at Tabs, then Carbide
 // Create files. Each file is read here with real SQLite: every outline has its tabs, a side's
 // front edge has none (the app knows which edge that is), and the run sheet says what to do.
 
@@ -61,7 +61,8 @@ test("parts held by tabs: the files come with them, off a side's front edge, and
   await typeIn("t-carcass", "0.71875");
   await typeIn("t-back", "0.21875");
   await dlg.locator('[data-tab="head"]').click();
-  await dlg.getByLabel("Parts held by").selectOption("tabs");
+  // Nobody picks it: a person starts with tabs.
+  await expect(dlg.getByLabel("Parts held by")).toHaveValue("tabs");
   await dlg.locator('[data-tab="check"]').click();
   await dlg.locator('[data-action="project-apply"]').click();
   await expect(dlg).toHaveCount(0);
