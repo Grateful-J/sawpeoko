@@ -54,6 +54,10 @@ export interface CutListPaneProps {
   onNest?: () => void;
   /** The Nesting section itself, drawn under the cut list while open. */
   nesting?: ReactNode | ((focus: CutFocus | null) => ReactNode);
+  /** The Progress section is open: what is cut and what is left (src/progress). */
+  progressOpen?: boolean;
+  onProgress?: () => void;
+  progress?: ReactNode;
   /** The Shopping list section is open. */
   shopOpen?: boolean;
   onShop?: () => void;
@@ -639,15 +643,15 @@ export function CutListPane(p: CutListPaneProps) {
 
   // The tab's jump bar: Parts, Nesting, Shopping list. A section that is closed is opened, then
   // brought up once it is drawn; Nesting › and Shopping list › bring up what they open too.
-  const { bar, place, go, here } = useJumps(["parts", ...(p.nesting ? ["nesting"] : []), ...(p.shopping ? ["shopping"] : [])]);
-  const pendingJump = useRef<"nesting" | "shopping" | null>(null);
+  const { bar, place, go, here } = useJumps(["parts", ...(p.nesting ? ["nesting"] : []), ...(p.progress ? ["progress"] : []), ...(p.shopping ? ["shopping"] : [])]);
+  const pendingJump = useRef<"nesting" | "progress" | "shopping" | null>(null);
   useEffect(() => {
     const k = pendingJump.current;
-    if (k && (k === "nesting" ? p.nesting : p.shopping)) {
+    if (k && p[k]) {
       pendingJump.current = null;
       go(k);
     }
-  }, [p.nesting, p.shopping, go]);
+  }, [p.nesting, p.progress, p.shopping, go]);
   const nestDisabled = !p.onNest || (!p.nestOpen && (!list || empty));
   const shopDisabled = !p.shopOpen && (!list || empty);
   const toggleNest = () => {
@@ -660,7 +664,10 @@ export function CutListPane(p: CutListPaneProps) {
   };
   const jump = (k: string) => {
     if (k === "nesting" && !p.nesting) toggleNest();
-    else if (k === "shopping" && !p.shopping) toggleShop();
+    else if (k === "progress" && !p.progress) {
+      pendingJump.current = "progress";
+      p.onProgress?.();
+    } else if (k === "shopping" && !p.shopping) toggleShop();
     else go(k);
   };
 
@@ -670,7 +677,7 @@ export function CutListPane(p: CutListPaneProps) {
         bar={bar}
         go={jump}
         here={here}
-        jumps={[{ key: "parts", title: "Parts" }, { key: "nesting", title: "Nesting", disabled: nestDisabled }, ...(p.onShop ? [{ key: "shopping", title: "Shopping list", disabled: shopDisabled }] : [])]}
+        jumps={[{ key: "parts", title: "Parts" }, { key: "nesting", title: "Nesting", disabled: nestDisabled }, ...(p.onProgress ? [{ key: "progress", title: "Progress", disabled: !p.progressOpen && (!list || empty) }] : []), ...(p.onShop ? [{ key: "shopping", title: "Shopping list", disabled: shopDisabled }] : [])]}
       />
       <div className="cut-parts" data-jump="parts" ref={place("parts")}>
         {list && !empty ? (
@@ -886,6 +893,11 @@ export function CutListPane(p: CutListPaneProps) {
       {p.nesting ? (
         <div data-jump="nesting" ref={place("nesting")}>
           {typeof p.nesting === "function" ? p.nesting(trip && trip.list === list ? trip.focus : null) : p.nesting}
+        </div>
+      ) : null}
+      {p.progress ? (
+        <div data-jump="progress" ref={place("progress")}>
+          {p.progress}
         </div>
       ) : null}
       {p.shopping ? (

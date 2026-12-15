@@ -8,6 +8,20 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.
 
+### Added (What is cut and what is left, 2026-12-15)
+
+- **Cut list > Progress** follows the job at the machine. Saving the Carbide Create or CNC files sets the plan; it shows the next sheet, how long is left and how far each cabinet is. Mark a sheet cut, click a part that failed, tick the cabinet to finish first.
+- **Nesting > Lay out** can lay out what is left, or only the parts with no saved sheet. New sheets get new numbers, and once something is cut the whole job is not saved again.
+- **Change a cabinet after cutting** and Progress says which saved files not to cut, and for each part already cut whether it still fits, can be trimmed (with a drawing), fits another cabinet, or is cut again.
+- The record is in the project file. Undo in the model does not un-cut a sheet.
+- The app can tell whether a part already cut is still the part the model asks for: same cabinet, material, size, holes and dados, to 0.1 mm. If not, it works out whether the part can be sawn down, fits another cabinet, or has to be cut again.
+- What is left can be laid out by itself, on a copy of the model. Every part keeps the tag on its label.
+
+### Added (Pulls in the door checks, 2026-12-15)
+
+- **Cabinet pulls count when doors and drawers are checked**, 7/8 in out of their fronts. A drawer meets a wall that much sooner. An open door's pull can hit what is beside its hinges, and the line says so. The pulls of a cabinet round the corner or across an aisle count too.
+- **A new range is 27 1/2 in deep**, 30 in to its handle, as measured in the shop. For a range you already placed, press **Use measured depth**.
+
 ### Added (Lock and Unlock where you look, 2026-12-15)
 
 - **Select something and a Lock button shows over the top left of the view.** On something locked it says **Unlock** and its name, such as Unlock Room. **Ctrl+L** does the same.
@@ -19,7 +33,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Range handle in the door checks, 2026-12-15)
 
-- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall. For a range you already placed, press **Handle at 30 in**.
+- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall.
 - **Cannot open** now says what it did not check: a range with no handle depth, walls and appliances after the Room was moved, or a cabinet that cannot be built. For a bought pull-out it gives the clear room in front, to compare with the maker's sheet. It used to show nothing, which looked like a pass.
 
 ### Fixed (Base frame edits, 2026-12-15)

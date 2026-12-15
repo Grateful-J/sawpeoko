@@ -55,7 +55,7 @@ import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
-import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, wholeAppliances } from "./clearance.js";
+import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, wholeAppliances } from "./clearance.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -3357,11 +3357,11 @@ async function clashesOf(snap) {
       if (!zones || (zones.drawers.length && !runner && !bought)) cabinets.push(c.name);
       if (!zones) return [];
       const obstacles = obstaclesOf(c, list, inWay);
-      const room = bought ? pullRoom(c.name, c.sizes.depth, zones.drawers, obstacles, say) : null;
+      const room = bought ? pullRoom(c.name, c.sizes.depth, zones.drawers, obstacles, say, pullsOf(c.sizes).drawer) : null;
       if (room) pulls.push(room);
       const s = c.sizes;
       const blind = blindOn(s) ? (s.blind === "right" ? { x0: s.width - s.blindWidth, x1: s.width } : { x0: 0, x1: s.blindWidth }) : null;
-      const lines = frontLines({ name: c.name, zones, travel: runner ? runner.nl * MM : 0, runner: runner ? `${runner.part}, ${runner.nl} mm` : "", blind }, obstacles, say);
+      const lines = frontLines({ name: c.name, zones, travel: runner ? runner.nl * MM : 0, runner: runner ? `${runner.part}, ${runner.nl} mm` : "", blind, pulls: pullsOf(c.sizes) }, obstacles, say);
       const hinge = /** @type {"left" | "right"} */ (s.hingeSide === "left" ? "right" : "left");
       return lines.length ? [{ id: c.id, name: c.name, hinge, lines }] : [];
     });

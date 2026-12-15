@@ -72,6 +72,7 @@ describe("under-cabinet hood", () => {
     appliance.hood=hood;
     // A range saved before its handle could be typed.
     delete appliance.reach;
+    appliance.depth=25*I;
     const items=roomItems(room);
     const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
     // The detailed range added two grate pieces. Compare the full room with
