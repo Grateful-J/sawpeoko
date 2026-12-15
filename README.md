@@ -8,7 +8,7 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 
 ## The shop it is built for
 
-- **Machine:** Carbide 3D Shapeoko 5 Pro, 4 x 4 bed. It has run a Carbide Compact Router, and the 65 mm VFD spindle arrives the week of 2026-12-07 ([first-day sheet](docs/SPINDLE.md)).
+- **Machine:** Carbide 3D Shapeoko 5 Pro, 4 x 4 bed. It has run a Carbide Compact Router, and now has the 65 mm VFD spindle ([first-day sheet](docs/SPINDLE.md)).
 - **Software at the machine:** Carbide Create 876 opens the files Sawpeoko writes, and Carbide Motion runs them.
 - **Bits:** Sharpro 1/4 in compression and 1/8 in down-cut, the Carbide 3D #201, and for the spindle the Carbide 3D #213 and #214 (8 mm).
 - **Sheets:** 4 x 4 sheets, laminated on both sides or plain Baltic birch, each measured with calipers (a "3/4 in" sheet is whatever it measures). Bigger sheets are split on the track saw first.

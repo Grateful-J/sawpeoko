@@ -49,17 +49,23 @@ export function fitBit(rings: Ring[], reach: number, slack = SLACK): Fit {
   const cell = Math.min(w, h);
   const stack: [number, number, number][] = [];
   for (let x = b.minX; x < b.maxX; x += cell) for (let y = b.minY; y < b.maxY; y += cell) stack.push([x + cell / 2, y + cell / 2, cell / 2]);
+  // A cell too small to split whose centre is a hair short proves nothing: the search goes on, for
+  // another may fit (the middle of a wide pocket does), and only then is the answer "unsure".
+  let hair = false;
   for (let looked = 0; stack.length; looked++) {
     if (looked > BUDGET) return "unsure";
     const [x, y, half] = stack.pop()!;
     const d = clearance(rings, [x, y]);
     if (d >= need) return "fits";
     if (d + half * Math.SQRT2 < need) continue;
-    if (half < 1e-4) return "unsure";
+    if (half < 1e-4) {
+      hair = true;
+      continue;
+    }
     const q = half / 2;
     stack.push([x - q, y - q, q], [x + q, y - q, q], [x - q, y + q, q], [x + q, y + q, q]);
   }
-  return "no";
+  return hair ? "unsure" : "no";
 }
 
 /** True only when it is sure the bit fits (an unsure search is false). */
