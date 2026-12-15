@@ -4,13 +4,18 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Pulls in the door checks, 2026-12-15)
+
+- **Cabinet pulls count when doors and drawers are checked**, 7/8 in out of their fronts. A drawer meets a wall that much sooner. An open door's pull can hit what is beside its hinges, and the line says so. The pulls of a cabinet round the corner or across an aisle count too.
+- **A new range is 27 1/2 in deep**, 30 in to its handle, as measured in the shop. For a range you already placed, press **Use measured depth**.
+
 ### Added (Fewer bit changes, 2026-12-15)
 
 - **Project setup → Bits → Minutes for a bit change.** Type how long a change takes you, and each sheet gets the outline bit that finishes the whole job soonest, counting the changes. It follows the cut order you pick, starts a sheet with the bit the last one left in where that helps, and the run sheet says so. Only bits already safe for that sheet are picked. It starts at 4 minutes with the spindle; blank, every file is what it was.
 
 ### Added (Range handle in the door checks, 2026-12-15)
 
-- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall. For a range you already placed, press **Handle at 30 in**.
+- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall.
 - **Cannot open** now says what it did not check: a range with no handle depth, walls and appliances after the Room was moved, or a cabinet that cannot be built. For a bought pull-out it gives the clear room in front, to compare with the maker's sheet. It used to show nothing, which looked like a pass.
 
 ### Fixed (Base frame edits, 2026-12-15)

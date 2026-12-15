@@ -28,9 +28,9 @@ By the owner's tape, 2026-12-15 (they allow for error). The range's model is sti
 
 | | Wide | Deep | High |
 |---|---|---|---|
-| Range | 30 in | 30 in, from the rear to the front of the handle | 36 in to its base height, 37⅜ in to the top of the grates |
+| Range | 30 in | 27½ in to the oven door, 30 in to the front of the handle, both from the rear | 36 in to its base height, 37⅜ in to the top of the grates |
 | Microwave | 29½ in | 15⅞ in | 16⅛ in |
 
-The range's 30 in is its handle, not its front: how deep the body is and how high the handle stands were not measured. The app keeps its 25 in starting depth for the body and counts the handle over the range's whole height.
+How high the handle stands was not measured: the app counts it over the range's whole height.
 
-The microwave's numbers are smaller than Samsung's for ME19CB704112AA. Which edges were measured is not known, so the app keeps Samsung's larger size.
+The owner confirmed the microwave is the ME19CB704112AA. The tape's numbers are smaller than Samsung's for it (29⅞ × 16½ × 17 1/16 in), and which edges were measured is not known, so the app keeps Samsung's larger size.
