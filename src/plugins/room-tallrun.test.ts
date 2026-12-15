@@ -150,7 +150,7 @@ for (const flip of [false, true]) {
       expect(toTallRun(room, cabs, 1, fmt)).toEqual({ error: "Pantry 1 stands in the middle of run B: move it to an end of the run first (Place)." });
       const S = w.run("S", 0, 30, "base");
       const small = w.room(S);
-      const dw = addAppliance(small, [], "dishwasher", "S", { at: 0 });
+      const dw = addAppliance(small, [], "dishwasher", "S");
       if ("error" in dw) throw new Error(dw.error);
       // A pantry over the dishwasher's run's start cannot be, but the rule is checked all the same: 6 in would be left.
       const tall = [w.cab(dw.room, S, 1, "Pantry 1", 24, 0, 84)];

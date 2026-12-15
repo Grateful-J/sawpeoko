@@ -982,8 +982,8 @@ function diagonalFields(wall) {
     if (c.wrap) fields.push({type:"checkbox",id:"diagonalReview",label:"Check swing and assembly",value:review.active},...reviewed);
     const swing = review.active ? null : hoodSwing(room,c);
     if (swing) fields.push({ type:"note", id:"cornerSwing", tone:"warning",
-      text:`Wall ${wallName(swing.wall)} first leaf only · possible hood contact near ${Math.round(swing.degrees)}°`,
-      more:"Use Check swing and assembly for both leaves. This assumes a straight first leaf pivoting at the outside seam. Verify the actual hinge path, second leaf, handles, door support and hood shape before building." });
+      text:`Wall ${wallName(swing.wall)} first leaf only · possible ${swing.microwave ? "microwave" : "hood"} contact near ${Math.round(swing.degrees)}°`,
+      more:"Use Check swing and assembly for both leaves. This assumes a straight first leaf pivoting at the outside seam. Verify the actual hinge path, second leaf, handles, door support and appliance shape before building." });
     const gaps = cornerGaps(room, c).map(g => `To ${g.name} · ${fmtU(g.gap)}`);
     if (gaps.length) fields.push(help(gaps.join(" · "), "Measured along each wall at cabinet height. Allow for trim and required clearances.", "cornerGaps"));
   }
@@ -1993,8 +1993,9 @@ panel = await ui.registerPanel({
       const a = (room.appliances ?? []).find((x) => x.id === applianceState.edit);
       return a ? carryAppliance({ kind: a.kind, id: a.id }) : refresh();
     }
-    if (/^app(Add|Add_\d+|Over|Remove|HoodStart|HoodUnder|HoodChimney|HoodFewer|HoodApply|HoodCancel|HoodRemove)$/.test(id)) {
+    if (/^app(Add|Add_\d+|Over|Remove|Samsung|Handle|HoodStart|HoodBespoke|HoodUnder|HoodChimney|HoodFewer|HoodApply|HoodCancel|HoodRemove)$/.test(id)) {
       const x = applianceAction(room, lastCabs, id, readHeights(proj));
+      if (x.room && id==="appSamsung") return rebuildAppliance(x.room,x.title ?? "Samsung appliance");
       if (x.room) return rebuild(x.room, x.title ?? "Appliance");
       if (x.error) await ui.notify(x.error, { kind: "error" });
       return refresh();

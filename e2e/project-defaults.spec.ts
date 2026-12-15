@@ -76,13 +76,16 @@ test("two carcass sheets: both in the stock library, a Sheet select, each cabine
   // The nesting: every Baltic birch part is on the Baltic birch sheet, every laminated one on the laminated sheet, none mixed; nothing left unplaced.
   // (The 1/4 in backs are the one thing unplaced: this project measured no back sheet, and nothing is assumed.)
   expect((n.unplaced as unknown as { material: string; reason: string }[]).filter((u) => u.material !== "Back plywood")).toEqual([]);
-  const ofSheet = (re: RegExp) => n.pieces.filter((p) => re.test(p.material ?? ""));
-  expect(ofSheet(/Baltic birch/).length).toBeGreaterThan(0);
-  expect(ofSheet(/Laminated birch/).length).toBeGreaterThan(0);
-  for (const p of ofSheet(/Baltic birch/)) expect(p.stock).toBe("4 x 4 sheet, 3/4 (Baltic birch)");
-  for (const p of ofSheet(/Laminated birch/)) expect(p.stock).toBe("4 x 4 sheet, 3/4 (Laminated birch)");
-  // And the sheets: no piece of the other stock carries a birch part.
-  for (const p of n.pieces.filter((x) => /\((Baltic|Laminated) birch\)/.test(x.stock))) expect(p.material ?? "").toMatch(new RegExp(/\(Baltic birch\)/.test(p.stock) ? "Baltic birch" : "Laminated birch"));
+  // Materials share a stock's sheets here (a new setup is grain free), so it is each part that says: every one counted, and the cabinets' own 0.780 or 0.709 in thick.
+  const on = (stock: string) => (n.pieces as unknown as { stock: string; placements: { name: string; size: [number, number, number] }[] }[]).filter((p) => p.stock === stock).flatMap((p) => p.placements);
+  const rowsOf = (re: RegExp) => cuts.filter((r) => re.test(r.material ?? "")).reduce((k, r) => k + r.qty, 0);
+  for (const [name, t] of [["Laminated birch", T1], ["Baltic birch", T2]] as const) {
+    const parts = on(`4 x 4 sheet, 3/4 (${name})`);
+    expect(parts.length, `${name} parts on its sheet`).toBe(rowsOf(new RegExp(`· ${name}$`)));
+    expect(parts.length).toBeGreaterThan(0);
+    // The ladder base is drawn at its own 23/32 in, whichever sheet it is cut from.
+    for (const q of parts.filter((x) => !x.name.startsWith("Base "))) expect(q.size[0] / IN, q.name).toBeCloseTo(t, 3);
+  }
 });
 
 test("ladder base: a new Base has no toe kick and is 30 1/2 in tall, with the project's help line", async ({ page }) => {

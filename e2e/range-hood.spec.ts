@@ -32,7 +32,7 @@ test("size a range hood, move the range and remove just the hood", async ({ page
   await expect.poll(() => lip(21)).toBe(1);
   await press("appHoodRemove");
   await expect.poll(() => lip(21)).toBe(0);
-  expect(boxed(await solidsNow(page), [24, 0, 35.5, 54, 25, 36])).toHaveLength(1);
+  expect(boxed(await solidsNow(page), [24, 0, 35.5, 54, 27.5, 36])).toHaveLength(1);
 });
 
 test("store above a turn or beside a riser, keeping the range and cut list", async ({ page }) => {
@@ -89,5 +89,50 @@ test("store above a turn or beside a riser, keeping the range and cut list", asy
   await press("Chimney");
   await press("Cancel");
   await expect(field("Route")).toHaveValue("rise");
+  expect(await cutRows(page)).toEqual(cuts);
+});
+
+test("replace the hood with a Bespoke, hide the duct bay and check storage", async ({page}) => {
+  test.setTimeout(120_000);
+  await start(page,true);
+  await drawRoom(page,96,30);
+  await drawRunA(page,"90");
+  await page.keyboard.press("Escape");
+  await openRoomSection(page,"appliances");
+  const press=(id:string)=>roomAction(page,"appHood"+id).click();
+  const field=(id:string)=>fld(page,roomPanel,"appHood"+id);
+  const enter=async(id:string,value:number)=>{
+    await field(id).fill(String(value));
+    await field(id).press("Enter");
+  };
+  await roomAction(page,"appAdd").click();
+  const cuts=await cutRows(page);
+  await press("Start");
+  await press("Apply");
+  await press("Bespoke");
+  await expect(page.locator('[data-note="appHoodModel"]')).toContainText("ME19CB704112AA");
+  await enter("Top",93);
+  await enter("Zone",24);
+  await expect(roomAction(page,"appHoodApply")).toBeDisabled();
+  await enter("Zone",8);
+  await enter("Height",17);
+  await enter("Gap",18);
+  await field("Finish").selectOption("black");
+  await expect(page.locator('[data-note="appHoodBay"]')).toContainText("71.75 in to 79.75 in");
+  await expect(page.locator('[data-note="appHoodClear"]')).toContainText("11.75 in high");
+  await press("Apply");
+  const panels=async()=>boxed(await solidsNow(page),[null,11.25,71,null,12,null]).length;
+  await expect.poll(panels).toBe(1);
+  await field("Open").click();
+  await enter("Shelves",1);
+  await expect(page.locator('[data-note="appHoodClear"]')).toContainText("5.5 in high");
+  await press("Apply");
+  await expect.poll(panels).toBe(0);
+  await expect.poll(async()=>boxed(await solidsNow(page),[null,0,71.75,null,11.25,79.75]).length).toBe(1);
+  await press("Chimney");
+  await press("Cancel");
+  await expect(field("Finish")).toHaveValue("black");
+  await press("Remove");
+  await expect(roomAction(page,"appHoodBespoke")).toBeVisible();
   expect(await cutRows(page)).toEqual(cuts);
 });

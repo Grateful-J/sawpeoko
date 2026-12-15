@@ -203,3 +203,9 @@ it("project pulls leave a push-open door alone and still set drawer pulls", () =
   expect(mixed).toHaveProperty("drawerPull");
   expect(mixed).not.toHaveProperty("doorPull");
 });
+
+it("keeps project door pulls off a cabinet fitted with Zenyoung latches", () => {
+  const s = imperial({ layout: "mixed", zenyoung: true });
+  expect(pullPatch(s, project)).not.toHaveProperty("doorPull");
+  expect(pullPatch(s, project)).toHaveProperty("drawerPull");
+});

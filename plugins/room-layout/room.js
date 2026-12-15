@@ -488,20 +488,21 @@ export function runRect(room, r) {
 }
 
 /** An appliance's box (its floor outline and height, the wall's own coordinates through its run) and the space it needs round
- * it (`space`: its box with its side and top clearances; the back is the wall). Null when its run is gone. The box and the
+ * it (`space`: its box with its side and top clearances; the reserved space reaches the wall). Null when its run is gone. The box and the
  * side it opens on are what a later check of doors past appliances reads (`opens`).
  * @param {Room} room @param {Appliance} a @returns {{ box: { poly: V2[], z0: number, z1: number }, space: { poly: V2[], z0: number, z1: number }, opens: Appliance["opens"] } | null} */
 export function applianceBox(room, a) {
   const r = room.runs.find((x) => x.id === a.run);
   if (!r) return null;
   const g = face(room, r.wall);
-  const poly = (/** @type {number} */ t0, /** @type {number} */ t1, /** @type {number} */ depth) => {
+  const rear = a.clear.rear ?? 0;
+  const poly = (/** @type {number} */ t0, /** @type {number} */ t1, /** @type {number} */ depth, back=0) => {
     const [s0, s1] = sSpan(room, r, t0, t1);
-    return [at(g, s0), at(g, s1), at(g, s1, depth), at(g, s0, depth)];
+    return [at(g, s0, back), at(g, s1, back), at(g, s1, depth), at(g, s0, depth)];
   };
   return {
-    box: { poly: poly(a.at, a.at + a.width, a.depth), z0: a.bottom, z1: a.bottom + a.height },
-    space: { poly: poly(a.at - a.clear.left, a.at + a.width + a.clear.right, a.depth), z0: a.bottom, z1: a.bottom + a.height + a.clear.above },
+    box: { poly: poly(a.at, a.at + a.width, a.depth+rear, rear), z0: a.bottom, z1: a.bottom + a.height },
+    space: { poly: poly(a.at - a.clear.left, a.at + a.width + a.clear.right, Math.max(a.depth, a.reach ?? 0)+rear), z0: a.bottom, z1: a.bottom + a.height + a.clear.above },
     opens: a.opens,
   };
 }
@@ -590,7 +591,7 @@ export function cornerGaps(room, c) {
     ...room.openings.map(o => ({ ...o, name: o.kind, z0: o.sill, z1: o.head })),
     ...(room.appliances ?? []).flatMap(a => {
       const h = hoodBox(room, a);
-      return h ? [{ ...h, name: "hood" }] : [];
+      return h ? [{ ...h, name: a.hood?.microwave ? "microwave" : "hood" }] : [];
     }),
   ];
   return b.spans.flatMap(s => {
@@ -623,7 +624,7 @@ export function hoodSwing(room,c) {
     if (gap < -1e-9 || gap >= leaf) continue;
     // Past square, the leaf must reach the side and pass inside the hood's front corner.
     const degrees = 90 + Math.max(Math.asin(Math.max(0,gap)/leaf),Math.atan2(gap,a.hood.depth-c.depth))*180/Math.PI;
-    if (degrees <= 170) return {wall:span.wall,degrees};
+    if (degrees <= 170) return {wall:span.wall,degrees,...(a.hood.microwave ? {microwave:true} : {})};
   }
   return null;
 }
@@ -678,7 +679,7 @@ export function cornerProblem(room, c, cabs) {
   for (const a of room.appliances ?? []) {
     const box = applianceBox(room, a)?.space;
     const hood = a.hood && hoodBox(room, a);
-    if (hood && hit(hood.poly, hood.z0, hood.z1)) return "Leave room for the range hood.";
+    if (hood && hit(hood.poly, hood.z0, hood.z1)) return a.hood?.microwave ? "Leave room for the microwave and cabinet." : "Leave room for the range hood.";
     if (box && hit(box.poly, box.z0, box.z1)) return `Leave room for ${a.name}.`;
   }
   return "";
@@ -1306,7 +1307,7 @@ export function whyNot(room, r, moved, others) {
   // An appliance and the space it needs round it: nothing is put there to be found by the check afterwards.
   for (const a of room.appliances ?? []) {
     const hood = a.hood && hoodBox(room, a);
-    if (hood && hood.z0 < fp.z1 - TOL && hood.z1 > fp.z0 + TOL && overlaps(hood.poly, fp.corners)) return "in the range hood";
+    if (hood && hood.z0 < fp.z1 - TOL && hood.z1 > fp.z0 + TOL && overlaps(hood.poly, fp.corners)) return a.hood?.microwave ? "in the microwave or its cabinet" : "in the range hood";
     const b = applianceBox(room, a)?.space;
     if (b && Math.min(b.z1, fp.z1) - Math.max(b.z0, fp.z0) > TOL && overlaps(b.poly, fp.corners)) return `in the space ${a.name.toLowerCase()} needs`;
   }

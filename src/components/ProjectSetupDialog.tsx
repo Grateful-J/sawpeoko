@@ -6,7 +6,7 @@ import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChang
 import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
 import type { Nesting, StockLibrary } from "../kernel/types";
-import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, defaultBits, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
+import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, CHANGE_MINUTES_START, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
 import type { Tool } from "../cam/tools";
 import { exactU, lenU, type Units } from "../nesting/format";
 import type { UnitSystem } from "../lib/units";
@@ -132,12 +132,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const setHeight = (patch: Partial<ProjectHeights>) => s.heights && set({ heights: { ...s.heights, ...patch } });
   const drawn = useMemo(() => drawnCheck(p.nesting, s), [p.nesting, s]);
 
-  const setHead = (head: Head) => {
-    const d = defaultBits(head);
-    const other = new Set(PROJECT_BITS.filter((b) => b.head !== "both" && b.head !== head).map((b) => b.id));
-    const pick = (id: string | null, fallback: string | null) => (id === null || other.has(id) ? fallback : id);
-    set({ head, owned: [...new Set([...s.owned.filter((id) => !other.has(id)), ...d.owned])], profile: pick(s.profile, d.profile), pocket: pick(s.pocket, d.pocket), narrow: pick(s.narrow, d.narrow), hole: pick(s.hole, d.hole) });
-  };
+  const setHead = (head: Head) => setS((x) => switchHead(x, head));
   const setThickness = (role: (typeof ROLES)[number]["id"], v: number | null) => set({ thickness: { ...s.thickness, [role]: v } });
   const setMore = (i: number, patch: Partial<ProjectSetup["moreCarcass"][number]>) => set({ moreCarcass: s.moreCarcass.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const nameField = (label: string, value: string, onChange: (v: string) => void, placeholder: string, field: string) => (
@@ -257,6 +252,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <span>VFD spindle</span>
           </label>
           {s.head === "spindle" ? <NumInput label="Spindle RPM" value={s.spindleRpm} onCommit={(v) => set({ spindleRpm: v })} placeholder="unknown" field="spindle-rpm" integer /> : null}
+          {s.head === "spindle" ? <p className="note">{RPM_RANGE}</p> : null}
           <ProjectCnc stocks={stocks} d={cnc} units={p.units} set={setCnc} />
         </div>
       ) : null}
@@ -266,6 +262,14 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           <div className="cam-form">
             <LenInput label="Sheet width" value={s.sheet.width} units={p.units} onCommit={(v) => v !== null && set({ sheet: { ...s.sheet, width: v } })} field="sheet-width" />
             <LenInput label="Sheet length" value={s.sheet.length} units={p.units} onCommit={(v) => v !== null && set({ sheet: { ...s.sheet, length: v } })} field="sheet-length" />
+            <label>
+              <span>Grain</span>
+              <select aria-label="Grain" data-field="grain" value={s.grain ?? ""} onChange={(e) => set({ grain: (e.currentTarget.value || undefined) as ProjectSetup["grain"] })}>
+                <option value="free">No grain: parts turn to fit</option>
+                <option value="length">Keep the grain on every sheet</option>
+                <option value="">Set on each sheet</option>
+              </select>
+            </label>
           </div>
           <h5>Measured with calipers</h5>
           <label className="check">
@@ -282,19 +286,19 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               <Fragment key={r.id}>
                 <LenInput label={s.dealer && r.id==="carcass" ? "Plain carcass" : r.label} value={s.thickness[r.id]} units={p.units} onCommit={(v) => setThickness(r.id, v)} placeholder={r.id === "carcass" ? (metric ? "e.g. 19.1 mm" : "e.g. 0.752") : "not used"} field={`t-${r.id}`} />
                 {r.id === "carcass" ? nameField("Carcass name", s.carcassName, (v) => set({ carcassName: v }), "optional", "carcass-name") : null}
-                {r.id === "carcass" ? <NoGrain checked={s.carcassNoGrain} onChange={(v) => set({ carcassNoGrain: v })} field="carcass-no-grain" /> : null}
+                {r.id === "carcass" && !s.grain ? <NoGrain checked={s.carcassNoGrain} onChange={(v) => set({ carcassNoGrain: v })} field="carcass-no-grain" /> : null}
               </Fragment>
             ))}
           </div>
           {s.dealer && <div className="cam-form">
             <LenInput label="Double-faced sheet" value={s.dealer.thickness} units={p.units} onCommit={thickness=>set({dealer:{thickness,noGrain:s.dealer!.noGrain}})} field="dealer-thickness" placeholder="including laminate"/>
-            <NoGrain checked={s.dealer.noGrain} onChange={noGrain=>set({dealer:{thickness:s.dealer!.thickness,noGrain}})} field="dealer-no-grain"/>
+            {s.grain ? null : <NoGrain checked={s.dealer.noGrain} onChange={noGrain=>set({dealer:{thickness:s.dealer!.thickness,noGrain}})} field="dealer-no-grain"/>}
           </div>}
           {s.moreCarcass.map((m, i) => (
             <div className="cam-form" key={i} data-row={`carcass-${i + 2}`}>
               <LenInput label={`Carcass ${i + 2}`} value={m.thickness} units={p.units} onCommit={(v) => setMore(i, { thickness: v })} placeholder={metric ? "e.g. 18 mm" : "e.g. 0.709"} field={`t-carcass-${i + 2}`} />
               {nameField(`Carcass ${i + 2} name`, m.name, (v) => setMore(i, { name: v }), "required", `carcass-name-${i + 2}`)}
-              <NoGrain checked={m.noGrain === true} onChange={(v) => setMore(i, { noGrain: v })} field={`carcass-no-grain-${i + 2}`} />
+              {s.grain ? null : <NoGrain checked={m.noGrain === true} onChange={(v) => setMore(i, { noGrain: v })} field={`carcass-no-grain-${i + 2}`} />}
               <button type="button" className="btn" aria-label={`Remove carcass ${i + 2}`} onClick={() => set({ moreCarcass: s.moreCarcass.filter((_, j) => j !== i) })} data-action={`carcass-remove-${i + 2}`}>
                 Remove
               </button>
@@ -311,7 +315,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           {s.cnc && <button type="button" className="btn" onClick={() => setStep("head")}>CNC materials and hold-down</button>}
           <details>
             <summary>Why?</summary>
-            <p className="note">A laminate has no grain, so a part cut from a sheet with no grain may turn 90 degrees on it, and fewer sheets are needed. Plain birch plywood has grain: leave its box off.</p>
+            <p className="note">With no grain a part may turn 90 degrees, and doors, fronts and boxes on the same stock share its sheets, so fewer sheets are needed. On plain birch some parts then show the grain running sideways. To match the grain across doors or drawer fronts, keep the grain.</p>
           </details>
         </div>
       ) : null}
@@ -394,7 +398,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
                     {l.was ? <small> (was {l.was})</small> : null}
                     {l.note ? <small> ({l.note})</small> : null}: {l.from === null ? "added at " : l.from === l.to ? "" : `${caliper(l.from, metric)} → `}
                     <b>{caliper(l.to, metric)}</b>
-                    {l.grain ? ", no grain" : null}
+                    {l.grain ? (l.grain === "none" ? ", no grain" : ", grain kept") : null}
                   </li>
                 ))}
                 {unchanged.map((m) => (
@@ -402,7 +406,9 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
                     {m.stock}: <b>{caliper(m.thickness, metric)}</b>
                   </li>
                 ))}
-                {plan.lines.length + unchanged.length === 0 ? <li>Already at these thicknesses.</li> : null}
+                {plan.grain?.others ? <li>{plan.grain.others} other {plan.grain.others === 1 ? "sheet" : "sheets"} in Stock: {plan.grain.to === "none" ? "no grain" : "grain kept"}</li> : null}
+                {plan.grain?.share ? <li>Doors, fronts and boxes on the same stock share its sheets</li> : null}
+                {plan.lines.length + unchanged.length === 0 && !plan.grain?.others ? <li>Already at these thicknesses.</li> : null}
               </ul>
             </>
           ) : (
@@ -460,6 +466,11 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           {bitPick("Dados", "pocket", true)}
           {bitPick("Dados it can't cut", "narrow", true)}
           {bitPick("Holes", "hole", true)}
+          <NumInput label="Minutes for a bit change" value={s.changeMinutes ?? null} onCommit={(v) => set({ changeMinutes: v })} placeholder="blank" field="change-minutes" />
+          <details className="cam-more">
+            <summary>Why?</summary>
+            <p>Each sheet then gets the bits that finish the whole job soonest, counting the changes, and starts with the bit the last sheet left in where that helps. Only bits safe for that sheet are picked. {CHANGE_MINUTES_START} is a guess: time one and type it. Blank puts the outline bit on every sheet it can cut.</p>
+          </details>
         </div>
       ) : null}
 

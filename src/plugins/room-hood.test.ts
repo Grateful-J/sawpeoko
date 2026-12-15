@@ -3,7 +3,7 @@ import {hoodSpace} from "../../plugins/room-layout/hoodstorage.js";
 import type {Cab} from "../../plugins/room-layout/room.js";
 import type {HoodCabinet} from "../../plugins/room-layout/appliancekinds.js";
 import { describe, expect, it } from "vitest";
-import { addAppliance, applianceAction, applianceChange, applianceSection, changeAppliance, removeAppliance } from "../../plugins/room-layout/appliances.js";
+import { addAppliance, applianceForPart, applianceAction, applianceChange, applianceSection, changeAppliance, removeAppliance } from "../../plugins/room-layout/appliances.js";
 import { readAppliance } from "../../plugins/room-layout/appliancekinds.js";
 import { roomItems } from "../../plugins/room-layout/items.js";
 import { applianceRunSpans, defaults, emptyRoom, hoodBox, IDENTITY, readRoom, uppersOver } from "../../plugins/room-layout/room.js";
@@ -70,6 +70,9 @@ describe("under-cabinet hood", () => {
   it("keeps the existing chimney room byte for byte", () => {
     const {room,appliance} = kitchen();
     appliance.hood=hood;
+    // A range saved before its handle could be typed.
+    delete appliance.reach;
+    appliance.depth=25*I;
     const items=roomItems(room);
     const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
     // The detailed range added two grate pieces. Compare the full room with
@@ -160,5 +163,112 @@ describe("under-cabinet hood", () => {
     for(const patch of [{top:99*I},{width:27*I},{depth:20*I},{route:"turn" as const,zone:19*I},{route:"rise" as const,zone:27*I}]) {
       expect(changeAppliance(room,[],appliance.id,{hood:{...body,cabinet:{...cabinet,...patch}}})).toHaveProperty("error");
     }
+  });
+});
+
+describe("Bespoke over the range", () => {
+  const cabinet:HoodCabinet = {route:"turn",width:30*I,depth:11.25*I,top:93*I,stock:.75*I,zone:8*I,shelves:1,open:false};
+  const h = {microwave:"white" as const,width:29.875*I,depth:16.5*I,height:17.0625*I,gap:18*I,cabinet};
+
+  it("uses the mounting panel, full clear bay and divider exactly once, with a separate access front", () => {
+    const {room,appliance}=kitchen();
+    const before=JSON.stringify([room,roomItems(room)]);
+    const x=changeAppliance(room,[],appliance.id,{hood:h});
+    if ("error" in x) throw Error(x.error);
+    const saved=readRoom(JSON.parse(JSON.stringify(x.room)))!;
+    const range=saved.appliances![0];
+    expect(range.hood).toEqual(h);
+    const size=hoodSpace(range,h,cabinet);
+    expect(size.width/I).toBeCloseTo(28.5);
+    expect(size.depth/I).toBeCloseTo(10.5);
+    // Work down from the upper top to the mounting panel instead.
+    expect(93-.75-2*size.high/I-.75-.75-8-.75).toBeCloseTo(71.0625,8);
+    const pieces=roomItems(saved).filter(p=>p.name.includes("microwave"));
+    expect(pieces.every(p=>p.tag==="appliances" && applianceForPart(saved,p.name)===range)).toBe(true);
+    const span=(part:string,axis=2)=>{
+      const values=pieces.find(p=>p.name.endsWith(part))!.positions.map(v=>v[axis]/I);
+      return [Math.min(...values),Math.max(...values)].map(v=>Number(v.toFixed(6)));
+    };
+    expect(span("microwave")).toEqual([54,71.0625]);
+    expect(span("microwave",0)).toEqual([65.0625,94.9375]);
+    expect(span("microwave, door",1)[1]).toBe(16.5);
+    expect(span("microwave, handle",1)[1]).toBeGreaterThan(16.5);
+    expect(span("mounting panel")).toEqual([71.0625,71.8125]);
+    expect(span("reserved turn")).toEqual([71.8125,79.8125]);
+    expect(span("bottom")).toEqual([79.8125,80.5625]);
+    expect(span("shelf 1")).toEqual([86.03125,86.78125]);
+    expect(span("access panel")[1]).toBeLessThan(span("left door")[0]);
+    expect(uppersOver(saved,saved.runs,defaults(false).wall).map(r=>[r.from,r.to].map(v=>Math.round(v/I)))).toEqual([[0,65],[95,120]]);
+    const moved=changeAppliance(saved,[],range.id,{at:35*I});
+    if ("error" in moved) throw Error(moved.error);
+    expect(hoodBox(moved.room,moved.room.appliances![0])!.from/I).toBeCloseTo(55);
+    const off=changeAppliance(x.room,[],range.id,{hood:undefined});
+    if ("error" in off) throw Error(off.error);
+    expect(JSON.stringify([off.room,roomItems(off.room)])).toBe(before);
+  });
+
+  it("replaces a hood only on Apply, saves customized sizes and finish, and cancels going back", () => {
+    const {room,appliance}=kitchen();
+    appliance.hood=hood;
+    const edit=(id:string,v:string|boolean|number)=>applianceChange(room,[],id,v,typeof v==="number"?v:null);
+    const press=(id:string)=>applianceAction(room,[],"appHood"+id,null);
+    const field=(id:string)=>applianceSection(room,true).find(f=>f.id==="appHood"+id);
+    try {
+      edit("appEdit",String(appliance.id));
+      press("Bespoke");
+      expect(field("Model").text).toContain("ME19CB704112AA");
+      expect(field("Gap").value/I).toBeCloseTo(18);
+      expect(field("Height").value/I).toBeCloseTo(17.0625);
+      expect(field("Route")).toBeUndefined();
+      expect(field("Finished").text).toContain("12 in deep");
+      expect(field("Clear").text).toContain("11.688 in high");
+      press("Cancel");
+      expect(field("Model")).toBeUndefined();
+      press("Bespoke");
+      edit("appHoodFinish","stainless");
+      edit("appHoodHeight",16*I);
+      edit("appHoodGap",19*I);
+      edit("appHoodZone",6*I);
+      edit("appHoodOpen",true);
+      expect(field("Model").text).toContain("Custom");
+      expect(field("Bay").text).toContain("71.75 in to 77.75 in");
+      const result=press("Apply").room!;
+      expect(appliance.hood).toEqual(hood);
+      const saved=readRoom(JSON.parse(JSON.stringify(result)))!;
+      expect(saved.appliances![0].hood).toEqual({...h,height:16*I,gap:19*I,microwave:"stainless",
+        cabinet:{...cabinet,depth:12*I-.75*I,zone:6*I,open:true,shelves:0}});
+      const parts=roomItems(saved);
+      expect(parts.find(p=>p.name.endsWith("microwave, door"))?.mat).toBe("appliance_steel");
+      expect(parts.some(p=>/access panel|left door|right door|hood ·/.test(p.name))).toBe(false);
+      for (const id of ["Under","Chimney"]) {
+        applianceAction(saved,[],"appHood"+id,null);
+        applianceAction(saved,[],"appHoodCancel",null);
+        expect(applianceSection(saved,true).find(f=>f.id==="appHoodFinish").value).toBe("stainless");
+      }
+    } finally { edit("appEdit",""); }
+  });
+
+  it("keeps the microwave, its cabinet and its space when the saved colour is one it does not know, drawn white", () => {
+    const {room,appliance}=kitchen();
+    const x=changeAppliance(room,[],appliance.id,{hood:h});
+    if ("error" in x) throw Error(x.error);
+    for (const microwave of ["blue",null]) {
+      const raw=JSON.parse(JSON.stringify(x.room));
+      raw.appliances[0].hood.microwave=microwave;
+      const back=readRoom(raw)!;
+      expect(back.appliances![0].hood).toEqual(h);
+      expect(hoodBox(back,back.appliances![0])).toEqual(hoodBox(x.room,x.room.appliances![0]));
+    }
+  });
+
+  it("refuses invalid data, missing storage, collisions and a gap below the range setting", () => {
+    const {room,appliance}=kitchen();
+    for (const patch of [{cabinet:undefined},{cabinet:{...cabinet,route:"rear"}}])
+      expect(readAppliance({...appliance,hood:{...h,...patch}})).toEqual(appliance);
+    for (const patch of [{width:29*I},{depth:16*I},{top:82.0625*I},{zone:NaN},{zone:0},{shelves:1.5}])
+      expect(changeAppliance(room,[],appliance.id,{hood:{...h,cabinet:{...cabinet,...patch}}})).toHaveProperty("error");
+    expect(changeAppliance(room,[],appliance.id,{hood:h,clear:{above:19*I}})).toHaveProperty("error",expect.stringContaining("microwave gap"));
+    room.openings.push({id:1,wall:0,kind:"window",from:2,to:3,sill:90*I,head:94*I});
+    expect(changeAppliance(room,[],appliance.id,{hood:h})).toHaveProperty("error",expect.stringContaining("window"));
   });
 });

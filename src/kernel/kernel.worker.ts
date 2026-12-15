@@ -239,6 +239,19 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         }
         break;
       }
+      case "nestLeft": {
+        // What is still to cut, on a copy: nothing in the working model is hidden or logged for it.
+        const bytes = document(mod).save_shz("frac-in", new Uint8Array(), "");
+        const { nestLeft } = await import("../progress/nestLeft");
+        const copy = mod.document_new();
+        try {
+          copy.open_shz(bytes);
+          res = { id: req.id, ok: true, nesting: nestLeft(copy, req.options, req.items) };
+        } finally {
+          copy.free();
+        }
+        break;
+      }
       case "nest":
         res = { id: req.id, ok: true, nesting: JSON.parse(document(mod).nest(JSON.stringify(req.options))) };
         break;

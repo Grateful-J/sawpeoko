@@ -1,0 +1,24 @@
+.cuts{font-size:12px}
+.cuts h4{display:flex;justify-content:space-between;align-items:baseline}
+.cuts progress{width:100%;height:8px;accent-color:var(--accent)}
+.cuts p{margin:6px 0}
+.cuts ul,.cuts ol{margin:6px 0;padding-left:18px}
+.cuts li{margin:6px 0}
+.cuts-stop,.cuts-ask,.cuts-recut,.cuts-now{margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-left-width:3px;border-radius:4px;background:var(--bg)}
+.cuts-stop{border-left-color:var(--bad)}
+.cuts-ask,.cuts-recut{border-left-color:var(--warn)}
+.cuts-now{border-left-color:var(--accent)}
+.cuts-ask ul{list-style:none;padding:0}
+.cuts-do{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cuts-file{font-family:var(--mono);font-size:11px;overflow-wrap:anywhere}
+.cuts-sheet{margin:6px 0}
+.cuts-sheet .part.bad rect{fill:color-mix(in srgb,var(--bad) 35%,var(--panel));stroke:var(--bad)}
+.cuts-sheet .part.spare rect{stroke-dasharray:4 3;fill:none}
+.cuts-sheet .part:focus-visible rect{stroke-width:3px}
+.cuts-trim{display:block;width:100%;max-height:180px;margin:6px 0}
+.cuts-trim .off{fill:color-mix(in srgb,var(--warn) 55%,var(--bg))}
+.cuts-trim .keep{fill:var(--panel);stroke:var(--fg);stroke-width:1px;vector-effect:non-scaling-stroke}
+.cuts-trim .hole{fill:none;stroke:var(--muted);stroke-width:1px;vector-effect:non-scaling-stroke}
+.cuts-cabs{list-style:none;padding:0!important}
+.cuts-cabs li{display:grid;grid-template-columns:1fr 70px;gap:2px 8px;align-items:center}
+.cuts-cabs small{color:var(--muted)}

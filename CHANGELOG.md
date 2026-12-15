@@ -4,6 +4,58 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Grain free by default, 2026-12-15)
+
+- **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.
+
+### Added (What is cut and what is left, 2026-12-15)
+
+- **Cut list > Progress** follows the job at the machine. Saving the Carbide Create or CNC files sets the plan; it shows the next sheet, how long is left and how far each cabinet is. Mark a sheet cut, click a part that failed, tick the cabinet to finish first.
+- **Nesting > Lay out** can lay out what is left, or only the parts with no saved sheet. New sheets get new numbers, and once something is cut the whole job is not saved again.
+- **What is left shares sheets**: doors, fronts and boxes on the same stock go on one sheet in that layout, whatever Share sheets says.
+- **Change a cabinet after cutting** and Progress says which saved files not to cut, and for each part already cut whether it still fits, can be trimmed (with a drawing), fits another cabinet, or is cut again.
+- The record is in the project file. Undo in the model does not un-cut a sheet.
+- **The emptiest sheet of each stock is cut last**, so a part that fails goes in its empty area instead of on a new sheet.
+- The app can tell whether a part already cut is still the part the model asks for: same cabinet, material, size, holes and dados, to 0.1 mm. If not, it works out whether the part can be sawn down, fits another cabinet, or has to be cut again.
+- What is left can be laid out by itself, on a copy of the model. Every part keeps the tag on its label.
+
+### Added (Pulls in the door checks, 2026-12-15)
+
+- **Cabinet pulls count when doors and drawers are checked**, 7/8 in out of their fronts. A drawer meets a wall that much sooner. An open door's pull can hit what is beside its hinges, and the line says so. The pulls of a cabinet round the corner or across an aisle count too.
+- **A new range is 27 1/2 in deep**, 30 in to its handle, as measured in the shop. For a range you already placed, press **Use measured depth**.
+
+### Added (Lock and Unlock where you look, 2026-12-15)
+
+- **Select something and a Lock button shows over the top left of the view.** On something locked it says **Unlock** and its name, such as Unlock Room. **Ctrl+L** does the same.
+- **Edit** and the right-click menu now say **Unlock** on something locked. They only ever offered Lock, so the padlock in the Outliner was the one way back.
+
+### Added (Fewer bit changes, 2026-12-15)
+
+- **Project setup → Bits → Minutes for a bit change.** Type how long a change takes you, and each sheet gets the outline bit that finishes the whole job soonest, counting the changes. It follows the cut order you pick, starts a sheet with the bit the last one left in where that helps, and the run sheet says so. Only bits already safe for that sheet are picked. It starts at 4 minutes with the spindle; blank, every file is what it was.
+
+### Added (Range handle in the door checks, 2026-12-15)
+
+- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall.
+- **Cannot open** now says what it did not check: a range with no handle depth, walls and appliances after the Room was moved, or a cabinet that cannot be built. For a bought pull-out it gives the clear room in front, to compare with the maker's sheet. It used to show nothing, which looked like a pass.
+
+### Fixed (Base frame edits, 2026-12-15)
+
+- A base frame setting changed just as the frame was being rebuilt is now built. The panel showed the new number while the frame kept the old one.
+
+### Added (VFD spindle, 2026-12-15)
+
+- **The spindle's speed is checked.** Project setup takes 8,000 to 24,000 RPM, what the spindle runs, and starts at 18,000. A speed outside that is refused before a file is written.
+- **The 8 mm #214 writes Carbide Create files.** With the spindle picked, it cuts the outlines of 1/2 in and 3/4 in sheets and bores the hinge cups in the same go, so the cups add no bit change. The 1/4 in compression bit cuts the dados, and the outlines of 1/4 in sheets, where the #214's up-cut part would reach the top face. The 1/8 in bit cuts only what the 1/4 in does not fit.
+- The #214's feed is a starting value, marked low confidence: cut scrap first. To take the new bits, open **Project setup** and press **Apply**. Router setups cut as before.
+
+### Fixed (Carbide Create check, 2026-12-15)
+
+- A pocket the bit plainly fits is no longer refused with "can't confirm the bit fits". It hit about 1 pocket in 130, by where the pocket lay on the sheet, and stopped the whole sheet's Carbide Create file.
+
+### Added (Bar cabinet latches, 2026-12-15)
+
+- **6 · Hardware → Zenyoung push latch** leaves door pulls and their holes off the selected cabinet. The shopping list counts the latches and **Cuts and holes** shows how to locate them by hand. Drawer pulls and the chosen hinges stay in place.
+
 ### Fixed (Saving right after Generate, 2026-12-15)
 
 - Save pressed the moment a cabinet is made waits for it and saves. It used to say "Finish the cabinet edit, then save again" although nothing was left to finish.
@@ -49,6 +101,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Better appliances.** Ranges have round knobs, real burners and three grate sections; doors have eased edges; handles are round bars; the wine fridge shows its racks. A kitchen saved before shows them the next time its room is changed.
 
 ### Added (Room layout)
+
+- New microwaves, refrigerators and dishwashers use the shop’s Samsung white glass models. Apply the sizes to an existing appliance with **Use Samsung**. The refrigerator starts at the size measured in the shop, hinges included: 36 × 70 1/4 × 28 3/4 in. A saved one keeps its size until you press **Use measured size**. Set the fridge’s space behind it independently of its depth and choose recessed handles.
+
+- Replace a range hood with an editable Samsung Bespoke microwave. Hide the ductwork behind a separate access panel and check the clear shelf space left above it. The preview stays out of cut files.
 
 - **Inspect before cutting** walks through every Room layout error. See the affected cabinets on the plan, follow them in 3D and check how much of a window or doorway a cabinet covers. Jump to the relevant measurements or use an existing repair.
 

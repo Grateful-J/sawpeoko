@@ -57,7 +57,7 @@ export interface Opening {
   head: number;
 }
 export type CornerLevel = "shelf" | "susan" | "tray" | "glasses";
-export function hoodSwing(room: Room, c: Corner): {wall:number, degrees:number} | null;
+export function hoodSwing(room: Room, c: Corner): {wall:number, degrees:number, microwave?:boolean} | null;
 export function cornerGaps(room: Room, c: Corner): {wall: number, name: string, gap: number}[];
 export type Corner = { wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, divider?: true, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean };
 export function cornerAt(walls: Walls, wall: number, right: boolean): { other: number, limit: number, point: (u:number, v:number) => V2 } | null;

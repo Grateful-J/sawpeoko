@@ -5,13 +5,13 @@ import { DemoBanner } from "./components/DemoBanner";
 import { isWebDemo } from "./lib/site";
 import { helpLinks, openLink } from "./lib/help";
 import { ToolRail } from "./components/ToolRail";
-import { Viewport, type KernelState, type ViewportPointer } from "./components/Viewport";
+import { Viewport, type KernelState, type ViewportPointer, type ViewportProps } from "./components/Viewport";
 import { SidePanel, type PaneId } from "./components/SidePanel";
 import { CutListReport } from "./components/CutListReport";
 import { rowKey } from "./components/CutListPane";
 import { ShoppingSection } from "./components/ShoppingSection";
 import { nestingPdf } from "./nesting/booklet";
-import { jobSheets, jobSheetsText, type JobSheet } from "./nesting/jobsheet";
+import { jobSheets, jobSheetsText, type JobSheet, type SheetBits } from "./nesting/jobsheet";
 import { DXF_TYPE, nestingDxf, type DxfFlavour } from "./nesting/dxf";
 import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonText, sizeUnit } from "./nesting/format";
 import { scoreDepthOf } from "./nesting/sawFinish";
@@ -30,6 +30,8 @@ import { cncToolProblems } from "./nesting/tool-preflight";
 import { cncDxfOptions } from "./nesting/tool-layers";
 import { sheetC2d, sheetTime, type SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
+import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
+import { useCuts, type SavedSheets } from "./progress/useCuts";
 import { jobSaySaved, saveJob, ZIP_TYPE, type JobFile } from "./io/jobFolder";
 import { reviewFiles } from "./review/exportReview";
 import pkg from "../package.json";
@@ -86,6 +88,7 @@ import { InferenceMemory, kernelResolver, ToolDriver, type Resolver } from "./to
 import { estimatedLabelSize } from "./lib/dimPick";
 import { menuTarget, ViewMenu, viewMenuItems, type ViewMenuTarget } from "./components/ViewMenu";
 import { noticeMessage, StartupNotice } from "./components/StartupNotice";
+import { lockChoice } from "./lib/locks";
 import { friendlyError, setNameSource } from "./lib/names";
 import { stepKey } from "./lib/steps";
 import { explodeOps } from "./lib/curves";
@@ -191,6 +194,7 @@ export const DEFAULT_RECT: [number, number] = [24 * M_PER_IN, 16 * M_PER_IN];
 
 // The dialogs are downloaded the first time they open (components/Deferred.tsx), not at start-up.
 const StockDialog = lazy(() => import("./components/StockDialog").then((m) => ({ default: m.StockDialog })));
+const ProgressSection = lazy(() => import("./progress/ProgressSection").then((m) => ({ default: m.ProgressSection })));
 const NestingSection = lazy(() => import("./components/NestingSection").then((m) => ({ default: m.NestingSection })));
 const CncSetupDialog = lazy(() => import("./components/CncSetupDialog").then((m) => ({ default: m.CncSetupDialog })));
 const FinishesDialog = lazy(() => import("./components/FinishesDialog").then((m) => ({ default: m.FinishesDialog })));
@@ -228,6 +232,7 @@ function loadNestOpen(): boolean {
 
 /** The Cut list pane's Shopping list section was left open. */
 const SHOP_OPEN_KEY = "sawhorse.shoppingOpen";
+const PROGRESS_OPEN_KEY = "sawpeoko.progressOpen";
 
 function loadShopOpen(): boolean {
   try {
@@ -385,6 +390,8 @@ interface NestCuts {
   shop: Shop;
   cuts: MeasuredNest | null;
   saw: { measured: MeasuredNest | null } | null;
+  /** Each router sheet's bits, when bit changes are counted: picked once, for every question and file. */
+  bits?: SheetBits[] | null;
 }
 
 /** An edit whose op is built from the stock library when its turn comes (`applyFromStock`): a
@@ -560,7 +567,16 @@ export function App() {
   const shopShown = cutOpen && shopOpen;
   const [stockOpen, setStockOpen] = useState(false);
   // The Stock dialog (Shop > Stock…) reads the nesting's library, so it is worked out for it too.
-  const nestWanted = nestShown || shopShown || stockOpen;
+  // Progress: what is cut against the whole job's nesting (src/progress).
+  const [progressOpen, setProgressOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PROGRESS_OPEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const progressShown = cutOpen && progressOpen;
+  const nestWanted = nestShown || shopShown || stockOpen || progressShown;
   const [shopPrefs, setShopPrefsState] = useState<ShopPrefs>(() => loadShopPrefs(currencyForLocale(LOCALE)));
   const setShopPrefs = useCallback((p: ShopPrefs) => {
     setShopPrefsState(p);
@@ -650,6 +666,20 @@ export function App() {
   const pluginsRef = useRef<ReturnType<typeof usePlugins> | null>(null);
   // Edits run one at a time, in order.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const docNameNow = useRef<string | null>(null);
+  const cuts = useCuts({
+    kernel: kernelRef,
+    queue,
+    whole: nesting && !nestProblem && nestScene === scene ? nesting : null,
+    visibleOnly: cutVisibleOnly,
+    shown: progressShown || nestShown,
+    state: () => live.current.scene?.state,
+    stamp: () => stampOf(live.current.scene?.state, cutVisibleOnly),
+    docName: () => docNameNow.current,
+    say: setMessage,
+  });
+  /** What the Nesting section shows and saves: the whole job, or what is left of it. */
+  const shownNest = cuts.layout === "job" ? nesting : cuts.left;
   const editsPending = useRef(0);
 
   const fail = useCallback((err: unknown) => {
@@ -983,6 +1013,7 @@ export function App() {
             pluginsRef.current?.documentOpened(null);
             setDocName(null);
           }
+          cuts.opened(null);
           fileHandle.current = undefined;
           cleanLogHash.current = null;
           setSavedLogLen(emptyLogLen.current);
@@ -1045,7 +1076,7 @@ export function App() {
 
   // ---- files ---------------------------------------------------------------------------
 
-  const dirty = !!scene && savedLogLen !== null && scene.state.log_len !== savedLogLen;
+  const dirty = (!!scene && savedLogLen !== null && scene.state.log_len !== savedLogLen) || cuts.dirty;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   // Lane 39: in the desktop app the window's title bar shows the same text (src/io/title.ts).
@@ -1199,7 +1230,8 @@ export function App() {
       if (empty) {
         const e = empty as EmptySkp;
         forgetResults();
-      pluginsRef.current?.documentOpened(null);
+        pluginsRef.current?.documentOpened(null);
+        cuts.opened(null);
         setDocName(null);
         fileHandle.current = undefined;
         setSavedLogLen(r.scene.state.log_len);
@@ -1250,6 +1282,8 @@ export function App() {
       // unzips a user's file itself.
       forgetResults();
       pluginsRef.current?.documentOpened(f.name, opened.opened.plugin_data ?? null);
+      docNameNow.current = f.name;
+      cuts.opened(opened.opened.plugin_data ?? null);
       setDocName(f.name);
       fileHandle.current = f.handle;
       setSavedLogLen(r.scene.state.log_len);
@@ -1313,6 +1347,8 @@ export function App() {
     if (r) {
       forgetResults();
       pluginsRef.current?.documentOpened(null);
+      docNameNow.current = null;
+      cuts.opened(null);
       setDocName(null);
       fileHandle.current = undefined;
       setSavedLogLen(r.scene.state.log_len);
@@ -1365,6 +1401,7 @@ export function App() {
         let written = live.current.scene?.state;
         let surveyWritten = surveyRevision.current;
         let size = 0;
+        let cutsSaved = () => true;
         // In a browser, where the file goes is picked first, on the person's click: its save
         // picker does not open once the click is too long ago, and the thumbnail and the model
         // take a moment. Then the bytes are made and written. On the desktop the bytes come
@@ -1381,7 +1418,10 @@ export function App() {
           // Plugins' document-scoped stores ride along as plugin-data.json (lane 11), written by
           // the kernel's own writer (lane 16).
           surveyWritten = surveyRevision.current;
-          const bytes = await k.saveShz(live.current.units, png, pluginsRef.current?.manager.doc.json() ?? "");
+          // The cut record goes beside them (src/progress/record.ts).
+          const data = cuts.toFile(pluginsRef.current?.manager.doc.json() ?? null);
+          cutsSaved = data.saved;
+          const bytes = await k.saveShz(live.current.units, png, data.text);
           written = live.current.scene?.state;
           size = bytes.length;
           return bytes;
@@ -1395,7 +1435,9 @@ export function App() {
         // the save finds nothing left unsaved.
         docNameRef.current = res.name;
         const now = live.current.scene?.state;
-        const changed = surveyWritten !== surveyRevision.current || (now?.log_len ?? null) !== writtenLen || (now?.log_hash ?? null) !== writtenHash;
+        docNameNow.current = res.name;
+        const cutsKept = cutsSaved();
+        const changed = surveyWritten !== surveyRevision.current || (now?.log_len ?? null) !== writtenLen || (now?.log_hash ?? null) !== writtenHash || !cutsKept;
         dirtyRef.current = changed;
         fileHandle.current = res.handle;
         setSavedLogLen(surveyWritten === surveyRevision.current ? writtenLen : -1);
@@ -2078,6 +2120,8 @@ export function App() {
     },
     [apply, host],
   );
+  /** Lock or Unlock what is selected (Ctrl+L): the one drawn last. */
+  const toggleLockRef = useRef<() => void>(() => {});
   /** Key presses (not a modifier alone) and pointer presses on the window, counted, so a
    * right-click can tell that one came after it while its pick was on its way. */
   const pressesRef = useRef(0);
@@ -3011,6 +3055,14 @@ export function App() {
       /* per-viewer convenience only */
     }
   }, [shopOpen, nestOpen]);
+  const openProgress = useCallback((next: boolean) => {
+    setProgressOpen(next);
+    try {
+      localStorage.setItem(PROGRESS_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }, []);
   /** The sheets laminate is cut from: the project's, as the cabinet plugin reads it (the document's, else the app's). Read again
    * with each cut list and when Project setup is applied. The kerf is the track saw's. */
   const laminateOpts = useMemo(() => {
@@ -3092,11 +3144,12 @@ export function App() {
       void applyFromStock(
         (lib) => {
           const plan = stockPlan(lib, setup, metric, profile);
-          changed = plan.lines.length;
+          // A sheet that only got another grain was not set to a thickness.
+          changed = plan.lines.filter((l) => l.from !== l.to).length;
           rememberSheets(plan.measured.map((m) => caliperKey(m.stock, m.thickness)));
           return plan.op;
         },
-        () => `Project set up: ${changed ? `${changed} ${changed === 1 ? "sheet" : "sheets"} set to your caliper thickness, ` : ""}nesting, CNC setup and new cabinets follow your answers.`,
+        () => `Project set up: ${changed ? `${changed} ${changed === 1 ? "sheet" : "sheets"} set to your caliper thickness, ` : ""}${setup.grain === "free" ? "no grain on any sheet, " : setup.grain ? "grain kept on every sheet, " : ""}nesting, CNC setup and new cabinets follow your answers.`,
       );
       // The project's sheets, base and facing for the cabinet plugin (docs/PROJECT-DEFAULTS.md): in
       // the document's own store, so the .shz carries them (nothing marks a document store
@@ -3238,7 +3291,7 @@ export function App() {
   );
   // The part under the pointer in the viewport lights up in its diagram.
   const nestLit = useMemo(() => {
-    if (!nesting || !hover || !nestShown) return null;
+    if (!shownNest || !hover || !nestShown) return null;
     const g = graphOf(scene?.state);
     const object = hover.kind === "face" || hover.kind === "object" ? hover.object : null;
     const ancestors = new Set<number>();
@@ -3249,13 +3302,13 @@ export function App() {
       const here: number = at;
       at = nodeById(g, here)?.parent ?? null;
     }
-    for (const piece of nesting.pieces)
+    for (const piece of shownNest.pieces)
       for (const q of piece.placements) {
         // #49: a glued part lights all its strips (by the part's tag, "4a" for "4a.2").
         if ("object" in q.item ? q.item.object === object : ancestors.has(q.item.node)) return q.strip ? q.tag.slice(0, q.tag.lastIndexOf(".")) : q.tag;
       }
     return null;
-  }, [nesting, hover, nestShown, scene]);
+  }, [shownNest, hover, nestShown, scene]);
   const nestMaterials = useMemo(() => {
     const seen = new Map<string, string>();
     for (const r of cutList?.rows ?? []) if (r.material && !seen.has(r.material.toLowerCase())) seen.set(r.material.toLowerCase(), r.material);
@@ -3295,6 +3348,25 @@ export function App() {
   // not saved for cutting without asking.
   const [problemRequest, setProblemRequest] = useState<NestProblemRequest | null>(null);
   /** The cuts inside each nested part, measured from the model (null when they cannot be). */
+  // The cut order picked in the Nesting section ("3,1,2"; "" is file order), for the bits.
+  const [cutSeq, setCutSeq] = useState("");
+  const cutSeqNow = useRef("");
+  cutSeqNow.current = cutSeq;
+  /** Each router sheet's bits with bit changes counted (Project setup > Bits), or null when they
+   * are not: one plan for the screen, the questions and every file. */
+  const bitPlan = useRef<{ key: string; measured: MeasuredNest; bits: Promise<SheetBits[] | null> } | null>(null);
+  const pickBits = useCallback((router: Nesting, measured: MeasuredNest | null, shop: Shop): Promise<SheetBits[] | null> => {
+    if (!shop.jobs.changeMinutes || !measured) return Promise.resolve(null);
+    const { through } = loadOptions();
+    const order = cutSeqNow.current;
+    const key = `${router.hash}:${through}:${order}:${JSON.stringify(shop)}`;
+    if (bitPlan.current?.key !== key || bitPlan.current.measured !== measured) {
+      const bits = import("./nesting/bitPlan").then(({ planBits }) => planBits({ n: router, measured, shop, units: nestUnits, through, order: order ? order.split(",").map(Number) : null })?.bits ?? null);
+      bitPlan.current = { key, measured, bits };
+      bits.catch(() => (bitPlan.current = null));
+    }
+    return bitPlan.current.bits;
+  }, [nestUnits]);
   const measureNesting = useCallback(async (n: Nesting) => {
     const k = kernelRef.current;
     if (!k) return null;
@@ -3308,13 +3380,15 @@ export function App() {
    * the one on screen, the model has changed since it was worked out, a new one is on its way,
    * or the new one failed. Read from the refs, so a click a render has not caught up with is
    * judged as things are. */
+  const { layoutRef: layoutNow, leftNow, leftStamps } = cuts;
   const nestBlocked = useCallback(
     (n: Nesting): string | null => {
-      const now = nestNow.current;
+      const job = layoutNow.current === "job";
+      const now = job ? nestNow.current : leftNow.current;
       if (now.nesting !== n) return NEST_REPLACED;
-      return exportBlock({ nesting: n, stamp: nestStamps.current.get(n), now: stampOf(live.current.scene?.state, cutVisibleOnly), pending: now.pending || editsPending.current > 0, failed: now.failed });
+      return exportBlock({ nesting: n, stamp: (job ? nestStamps : leftStamps).current.get(n), now: stampOf(live.current.scene?.state, cutVisibleOnly), pending: now.pending || nestNow.current.pending || editsPending.current > 0, failed: now.failed });
     },
-    [cutVisibleOnly],
+    [cutVisibleOnly, layoutNow, leftNow, leftStamps],
   );
   // The shopping list's CSV, as the section draws it.
   const shopCsvBlock = useMemo(
@@ -3340,17 +3414,21 @@ export function App() {
   // The same, as the section draws it: its file buttons are off, and say why, while the
   // diagrams are not of the model as it is.
   const nestExportBlock = useMemo(
-    () => (nesting ? exportBlock({ nesting, stamp: nestStamps.current.get(nesting), now: stampOf(scene?.state, cutVisibleOnly), pending: nestBusy, failed: !!nestProblem }) : null),
-    [nesting, scene, cutVisibleOnly, nestBusy, nestProblem],
+    () => (shownNest ? exportBlock({ nesting: shownNest, stamp: (cuts.layout === "job" ? nestStamps : leftStamps).current.get(shownNest), now: stampOf(scene?.state, cutVisibleOnly), pending: nestBusy || (cuts.layout !== "job" && cuts.leftBusy), failed: !!nestProblem || (cuts.layout !== "job" && !!cuts.leftProblem) }) : null),
+    [shownNest, scene, cutVisibleOnly, nestBusy, nestProblem, cuts.layout, cuts.leftBusy, cuts.leftProblem, leftStamps],
   );
   /** Save the nesting on screen for cutting (`guardedSave`): refused, in the status line, when
    * it is not of the model as it is now; its cuts measured once, for the questions and for the
    * file alike; asked about first when the file would not cut the parts as drawn. */
   const caliperKeys = useRef<string[]>([]);
+  const cutLog = useRef(cuts.log);
+  cutLog.current = cuts.log;
   const guardNest = useCallback(
     (what: string, kind: "plain" | "dxf" | "cnc", save: (n: Nesting, cuts: NestCuts | undefined) => void) => {
-      void guardedSave<NestCuts, NestProblem>(nesting, {
-        blocked: nestBlocked,
+      // The whole job again, with sheets already cut, would cut them twice.
+      const cutTwice = () => (kind !== "plain" && layoutNow.current === "job" && anyCut(cutLog.current) ? "Nothing was saved: some of these sheets are already cut. Under Nesting, set Lay out to What is left, then save." : null);
+      void guardedSave<NestCuts, NestProblem>(shownNest, {
+        blocked: (n) => cutTwice() ?? nestBlocked(n),
         // A file with measured cuts: measure them first, so a part whose dados would be left
         // out, or cut for a sheet of another thickness, is asked about before anything is
         // written. The CNC files hold the router's share; the saw's share is measured with it,
@@ -3358,17 +3436,23 @@ export function App() {
         measure:
           kind === "plain"
             ? undefined
-            : async (n) => ({
-                shop: loadShop(),
-                cuts: await measureNesting(kind === "cnc" ? routerShare(n) : n),
-                saw: kind === "cnc" && n.pieces.some((p) => p.saw) ? { measured: await measureNesting(sawShare(n)) } : null,
-              }),
+            : async (n) => {
+                const shop = loadShop();
+                const share = kind === "cnc" ? routerShare(n) : n;
+                const cuts = await measureNesting(share);
+                return {
+                  shop,
+                  cuts,
+                  saw: kind === "cnc" && n.pieces.some((p) => p.saw) ? { measured: await measureNesting(sawShare(n)) } : null,
+                  bits: kind === "cnc" ? await pickBits(share, cuts, shop) : null,
+                };
+              },
         problems: (n, m) => {
           const share = kind === "cnc" ? routerShare(n) : n;
           // For the router too: a sheet among its files that is not the size it is set to (a
           // material kept on its own stock), which "nest on 4 x 4" did not move.
           const problems = [...nestProblems(n, nestUnits, reasonText), ...(kind === "cnc" ? routerSheetProblems(n, nestUnits) : []), ...(m ? cutProblems(share, m.cuts, nestUnits) : [])];
-          if (m) problems.push(...cncToolProblems(share, m.cuts, m.shop, nestUnits, { profiles: kind === "cnc" }));
+          if (m) problems.push(...cncToolProblems(share, m.cuts, m.shop, nestUnits, { profiles: kind === "cnc", bits: m.bits }));
           // Nothing is saved for parts too close for the profile bit chosen in CNC setup (they
           // cut as one blob in the CAM program), or with none chosen.
           if (kind !== "plain") {
@@ -3438,13 +3522,13 @@ export function App() {
         },
         refuse: (why) => setMessage({ text: why, error: true }),
         save,
-      });
+      }).catch((e) => setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true }));
     },
-    [nesting, nestUnits, renest, applyFromStock, measureNesting, nestBlocked, useTwoByFours],
+    [shownNest, nestUnits, renest, applyFromStock, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {
-      const n = nesting;
+      const n = shownNest;
       if (!n) return;
       const why = nestBlocked(n);
       if (why) return setMessage({ text: why, error: true });
@@ -3461,7 +3545,7 @@ export function App() {
         setMessage({ text: `Could not save the cutting diagrams: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [nesting, cutTitle, nestUnits, nestBlocked],
+    [shownNest, cutTitle, nestUnits, nestBlocked],
   );
   // The track saw's parts with cuts a router would have made, measured whenever the nesting
   // sends anything to the saw (only its sheets are measured).
@@ -3473,7 +3557,7 @@ export function App() {
   // part's faces are read from the kernel).
   const sawKey = useRef("");
   useEffect(() => {
-    const n = nesting;
+    const n = shownNest;
     if (!n || !n.pieces.some((p) => p.saw)) {
       sawKey.current = "";
       setSawWork(null);
@@ -3493,7 +3577,7 @@ export function App() {
     return () => {
       stale = true;
     };
-  }, [nesting, nestUnits, measureNesting]);
+  }, [shownNest, nestUnits, measureNesting]);
   /** Nothing is saved: say what failed the last check, with the re-nest when it is the spacing. */
   const blockSave = useCallback(
     (what: string, problems: NestProblem[]) => setProblemRequest({ what, problems, onSave: () => {}, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes: problems.some((x) => x.kind === "spacing") ? [{ label: "Re-nest for my bit", run: renest }] : [] }),
@@ -3556,6 +3640,7 @@ export function App() {
     },
     [cutList, cutVisibleOnly],
   );
+  const { prepare: prepareCuts } = cuts;
   const saveNestCnc = useCallback(
     async (all: Nesting, prepared: NestCuts, order?: string) => {
       // The router's sheets only: the track saw's are cut from their diagrams, by hand.
@@ -3566,7 +3651,7 @@ export function App() {
         const ownerOf = (q: Placement) => ownerOfItem(q.item);
         // Every file's text and the hand work list are made before the first save dialog, from
         // the one nesting and the one measurement the questions were asked about.
-        const sheets = jobSheets(all, features, prepared.shop, nestUnits, cutTitle, ownerOf, bandingOfPlacement);
+        const sheets = jobSheets(all, features, prepared.shop, nestUnits, cutTitle, ownerOf, bandingOfPlacement, prepared.bits);
         const files = n.pieces.map((_, i) => ({ name: sheets[i].file, text: nestingDxf(n, "lwpolyline", features?.features, { piece: i, overcut: true, ...cncDxfOptions(sheets[i]) }) }));
         // The last check, on each file as it would be saved and before any save dialog opens:
         // the independent checker reads it back. One failure and nothing is saved.
@@ -3574,6 +3659,8 @@ export function App() {
         const failed = lastCheck(n, files.map((f, i) => ({ index: i, text: f.text })), bit);
         if (failed.length) return blockSave("the CNC files", failed);
         const sheetsText = jobSheetsText(sheets, cutTitle, order);
+        // Read for the cut record before anything is written: no file is saved that Progress cannot track.
+        const track = await prepareCuts(all);
         const sawSheets = all.pieces.filter((p) => p.saw).length;
         const items = prepared.saw ? handWork(sawShare(all), prepared.saw.measured?.features, nestUnits) : [];
         const hand = prepared.saw ? { parts: items.length, saved: false, note: handWorkNote(prepared.saw.measured) } : null;
@@ -3593,6 +3680,7 @@ export function App() {
           const rest = written ? cncSaveMessage({ saved: written, total: files.length, stoppedAt: job.failed, hand, sawSheets, jobSheets: null }, notes) : null;
           return setMessage({ text: [jobSaySaved(job), rest].filter(Boolean).join(" "), error: true });
         }
+        track(new Map(n.pieces.map((p, i) => [p.index, { file: files[i].name }])));
         if (hand) hand.saved = items.length > 0;
         const jobs = files.length ? { name: "Job sheets.txt", saved: true, sheets: sheets.length } : null;
         // A save the questions were answered for is not an error: what the files get wrong is
@@ -3604,7 +3692,7 @@ export function App() {
         setMessage({ text: `Could not save the CNC files: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave],
+    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave, prepareCuts],
   );
   /** Carbide Create files: each router sheet as a .c2d with its toolpaths set up (c2dJob.ts), then
    * the run sheet. Every file is made and checked before the first save dialog; one sheet that
@@ -3616,7 +3704,7 @@ export function App() {
       const what = "the Carbide Create files";
       try {
         const ownerOf = (q: Placement) => ownerOfItem(q.item);
-        const sheets = jobSheets(all, features, prepared.shop, nestUnits, cutTitle, ownerOf, bandingOfPlacement);
+        const sheets = jobSheets(all, features, prepared.shop, nestUnits, cutTitle, ownerOf, bandingOfPlacement, prepared.bits);
         if (!sheets.length) return setMessage({ text: "No Carbide Create files: no sheet is cut on the router.", error: false });
         // The same DXF text CNC files would save, through the same last check, then read into each file.
         const dxfs = n.pieces.map((_, i) => nestingDxf(n, "lwpolyline", features?.features, { piece: i, overcut: true, ...cncDxfOptions(sheets[i]) }));
@@ -3630,8 +3718,11 @@ export function App() {
         const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf, order);
         // One folder for the job (or one .zip): the sheets in CNC/, the run sheet at its top.
         const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
+        const track = await prepareCuts(all);
         const job = await saveJob(cutTitle, new Date(), toSave);
         if (!job.ok) return setMessage({ text: jobSaySaved(job), error: !job.cancelled });
+        const tracked: SavedSheets = new Map(runs.map((r) => [r.piece.index, { file: r.c2d.name, min: r.c2d.time.total }]));
+        track(tracked);
         const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
         const sawSheets = all.pieces.filter((p) => p.saw).length;
         if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
@@ -3640,7 +3731,7 @@ export function App() {
         setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave],
+    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave, prepareCuts],
   );
   // The router's sheets measured for the Nesting section's job sheets: once per nesting of
   // one model, whichever sheet's job sheet is opened.
@@ -3650,18 +3741,19 @@ export function App() {
   const jobCache = useRef<{ key: string; sheets: JobSheet[]; measured: MeasuredNest | null } | null>(null);
   const routerSheets = useCallback(
     async (piece: StockPiece): Promise<{ n: Nesting; sheets: JobSheet[]; measured: MeasuredNest | null; shop: Shop } | null> => {
-      const n = nesting;
+      const n = shownNest;
       if (!n || piece.saw || !n.pieces.includes(piece)) return null;
       const router = routerShare(n);
       const key = `${n.hash}:${live.current.scene?.state.stats.hash ?? ""}`;
       if (jobMeasure.current?.key !== key) jobMeasure.current = { key, measured: measureNesting(router) };
       const measured = await jobMeasure.current.measured;
       const shop = loadShop();
-      const full = `${key}:${nestUnits}:${cutTitle}:${JSON.stringify(shop)}`;
-      if (jobCache.current?.key !== full || jobCache.current.measured !== measured) jobCache.current = { key: full, measured, sheets: jobSheets(n, measured, shop, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement) };
+      const bits = await pickBits(router, measured, shop);
+      const full = `${key}:${nestUnits}:${cutTitle}:${bits ? `${loadOptions().through}:${cutSeq}` : ""}:${JSON.stringify(shop)}`;
+      if (jobCache.current?.key !== full || jobCache.current.measured !== measured) jobCache.current = { key: full, measured, sheets: jobSheets(n, measured, shop, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement, bits) };
       return { n: router, sheets: jobCache.current.sheets, measured, shop };
     },
-    [nesting, nestUnits, cutTitle, ownerOfItem, measureNesting, bandingOfPlacement],
+    [shownNest, nestUnits, cutTitle, ownerOfItem, measureNesting, bandingOfPlacement, pickBits, cutSeq],
   );
   const jobSheetOf = useCallback(async (piece: StockPiece): Promise<JobSheet | null> => (await routerSheets(piece))?.sheets.find((js) => js.index === piece.index) ?? null, [routerSheets]);
   /** About how long the router cuts a sheet: the toolpaths its Carbide Create file would have. */
@@ -3688,13 +3780,13 @@ export function App() {
       const router = routerShare(n);
       const measured = router.pieces.length ? await measureNesting(router) : null;
       const cam = loadShop();
-      const sheets = jobSheets(n, measured, cam, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement);
+      const sheets = jobSheets(n, measured, cam, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement, await pickBits(router, measured, cam));
       const res = await saveFile(`${cutTitle} nesting.pdf`, nestingPdf(n, cutTitle, nestUnits, shop, { sheets, prefs: cam.jobs }), PDF_TYPE);
       if (res) setMessage({ text: `Saved ${res.name}: what to buy${shop ? ", the shopping list with your prices" : ""}, then a page per sheet or board with its diagram and cut sequence${sheets.length ? ", each router sheet's job sheet, and its part labels at the end" : ""}.`, error: false });
     } catch (e) {
       setMessage({ text: `Could not save the nesting booklet: ${e instanceof Error ? e.message : String(e)}`, error: true });
     }
-  }, [cutTitle, nestUnits, cutList, shopShown, shopPrefs, laminateOpts, cutVisibleOnly, measureNesting, ownerOfItem, bandingOfPlacement]);
+  }, [cutTitle, nestUnits, cutList, shopShown, shopPrefs, laminateOpts, cutVisibleOnly, measureNesting, ownerOfItem, bandingOfPlacement, pickBits]);
 
   const printCut = useCallback(() => {
     const body = document.body;
@@ -3821,6 +3913,11 @@ export function App() {
         if (k === "a" && !inVcb) {
           e.preventDefault();
           void afterPointer(selectAll);
+          return;
+        }
+        if (k === "l" && !inVcb && !e.shiftKey) {
+          e.preventDefault();
+          void afterPointer(() => toggleLockRef.current());
           return;
         }
         if (k === "g" && !inVcb) {
@@ -4000,7 +4097,15 @@ export function App() {
   useEffect(() => {
     if (viewMenu && (viewMenu.on.scene !== scene || viewMenu.on.selection !== selection.map(entityKey).join(" ") || viewMenu.on.tool !== toolId)) setViewMenu(null);
   }, [viewMenu, scene, selection, toolId]);
-  const hud: { text: string; tone?: "ok" | "err" }[] = [];
+  const selItems = useMemo(() => itemsOf(selection), [selection]);
+  const lock = useMemo(() => lockChoice(st?.graph, selItems), [st?.graph, selItems]);
+  const toggleLock = useCallback(() => {
+    if (!lock) return void setMessage({ text: "Select what to lock or unlock first.", error: false });
+    const what = lock.what || "it";
+    void apply({ op: "set_locked", items: selItems, locked: !lock.locked }, () => (lock.locked ? `Unlocked ${what}.` : `Locked ${what}. Select it and press Ctrl+L to unlock.`));
+  }, [lock, selItems, apply]);
+  toggleLockRef.current = toggleLock;
+  const hud: ViewportProps["hud"] = [];
   if (kernelState === "ready" && st) {
     const s = st.stats;
     hud.push(
@@ -4013,6 +4118,7 @@ export function App() {
     );
     if (st.meshes?.length) hud.push({ text: `${plural(st.meshes.length, "mesh")} not solid (imported)`, tone: "err" });
     if (selection.length) hud.push({ text: `Selection: ${selection.length}` });
+    if (lock) hud.push({ text: lock.locked ? `Locked · Unlock${lock.what ? ` ${lock.what}` : ""}` : "Lock", glyph: lock.locked ? "lock" : "unlock", title: lock.locked ? "It cannot be moved, opened or deleted until you unlock it (Ctrl+L)" : "Keep it from being moved, opened or deleted (Ctrl+L)", onClick: toggleLock });
     else if (target && toolId === "pushpull") hud.push({ text: `Selected: ${describeTarget(target)}` });
   } else if (kernelState === "loading") {
     hud.push({ text: "Kernel loading…" });
@@ -4118,7 +4224,6 @@ export function App() {
   );
 
   // What the selection stands for, once per selection (the menus asked six times a draw).
-  const selItems = useMemo(() => itemsOf(selection), [selection]);
   const menus = useMemo<Record<string, MenuItem[]>>(
     () => ({
       File: [
@@ -4220,7 +4325,7 @@ export function App() {
             ),
         },
         { label: "Hide", disabled: !selItems.length, onSelect: () => void applyFromOutside({ op: "set_hidden", items: selItems, hidden: true }, () => `Hid ${plural(selItems.length, "item")} (the Outliner's eye shows them again).`) },
-        { label: "Lock", disabled: !selItems.length, onSelect: () => void apply({ op: "set_locked", items: selItems, locked: true }, () => `Locked ${plural(selItems.length, "item")}.`) },
+        { label: lock?.label ?? "Lock", keys: "Ctrl+L", title: "A locked group stays put: it cannot be moved, opened or deleted until you unlock it", disabled: !lock, onSelect: toggleLock },
         {
           // #107: what a double-click on a group or component does, so the view's right-click
           // menu holds only menu bar commands. Disabled on a locked one, as the Outliner's Edit
@@ -4635,9 +4740,10 @@ export function App() {
               assemblyOf={nestScene === scene ? assemblyOf : undefined}
               ownerOf={nestScene === scene ? ownerOfItem : undefined}
               instanceOf={nestScene === scene ? instanceOfItem : undefined}
-              nesting={nesting}
-              problem={nestProblem ?? (kernelState === "missing" || kernelState === "error" ? "Nesting is worked out by the kernel, which is not loaded." : null)}
-              busy={nestBusy}
+              nesting={shownNest}
+              layout={cuts.log ? { value: cuts.layout, set: cuts.setLayout, cut: anyCut(cuts.log), nothing: cuts.nothing } : undefined}
+              problem={nestProblem ?? (cuts.layout === "job" ? null : (cuts.problem ?? cuts.leftProblem)) ?? (kernelState === "missing" || kernelState === "error" ? "Nesting is worked out by the kernel, which is not loaded." : null)}
+              busy={nestBusy || (cuts.layout !== "job" && cuts.leftBusy)}
               rounding={nestUnits}
               units={units}
               stored={scene?.state.nest_settings ?? null}
@@ -4656,6 +4762,7 @@ export function App() {
               onDxf={(f) => guardNest("the DXF", "dxf", (n, m) => void saveNestDxf(f, n, m?.cuts ?? null, profileBit(m?.shop)))}
               onCnc={(order) => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order))}
               onC2d={(order) => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order))}
+              onSequence={setCutSeq}
               onPdf={() => guardNest("the PDF", "plain", (n) => void saveNestPdf(n))}
               lit={nestLit}
               onOverflow={(on) => void setOverflow(on)}
@@ -4665,6 +4772,35 @@ export function App() {
               jobSheetOf={jobSheetOf}
               sheetTimeOf={sheetTimeOf}
             />
+            </Deferred>
+          ) : null,
+          progressOpen,
+          onProgress: () => openProgress(!progressOpen),
+          progress: progressShown ? (
+            <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { openProgress(false); setMessage({ text, error: true }); }}>
+              <ProgressSection
+                log={cuts.log}
+                status={cuts.status}
+                unplaced={cuts.unplaced}
+                busy={cuts.busy}
+                problem={nestProblem ?? cuts.problem}
+                units={nestUnits}
+                startBlocked={nesting ? exportBlock({ nesting, stamp: nestStamps.current.get(nesting), now: stampOf(scene?.state, cutVisibleOnly), pending: nestBusy, failed: !!nestProblem }) : "There is no layout yet."}
+                onStart={() => {
+                  if (nesting) void prepareCuts(nesting).then((track) => track(), (e) => setMessage({ text: `Nothing is tracked yet: ${e instanceof Error ? e.message : String(e)}`, error: true }));
+                }}
+                onCut={(no, cut) => cuts.change((l) => markCut(l, no, cut, new Date()))}
+                onBad={(ids, bad) => cuts.change((l) => markBad(l, new Set(ids), bad, new Date()))}
+                onAccept={(answers, how) => cuts.change((l) => answers.reduce((x, a) => accept(x, a.q.part.id, a.want, how, new Date()), l))}
+                onFirst={(cab, on) => cuts.change((l) => setFirst(l, cab, on, new Date()))}
+                onUndo={cuts.undo}
+                onLayout={(l) => {
+                  cuts.setLayout(l);
+                  if (!nestOpen) toggleNest();
+                }}
+                offers={cuts.offers}
+                onBringBack={cuts.bringBack}
+              />
             </Deferred>
           ) : null,
           shopOpen,
