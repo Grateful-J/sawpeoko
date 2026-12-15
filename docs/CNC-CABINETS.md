@@ -673,6 +673,16 @@ A base cabinet cut to the shape of a space no square box fills: behind an angled
 3. Hover a part in a diagram to light it up in the model; click it to select it. Under a diagram you can set a part's grain (**Along its length**, **Across its width**, **Free to turn**).
 4. Count the sheets before you buy. Each of the cabinet's materials nests on sheets of its own: carcass, doors, drawer faces, drawer boxes and backs never share a sheet, even at the same thickness. With the starting sizes, one Base · door and shelf takes four 4 x 4 sheets (the door alone on one, two of carcass parts, one for the back), and one Drawer base takes six. A second cabinet's parts share those sheets where they fit, material by material.
 
+### Start assembling before the last sheet
+
+In **Cut list → Nesting → Cut order**, choose **Lowers first**, **Uppers first**, a run or one cabinet. **Group carcasses** gives every cabinet equal priority. **Stock order** restores the original sequence. The choice lasts while Nesting is open. It leaves the model and the layout of every sheet alone.
+
+Read **Step** as the order to work in. Each step is one sheet or board. **#** is the original job number, the one on the file and PDF. For example, if a lower needs sheets #4 and #9 and an upper shares #4, both cabinets get their parts from #4 at step 1. After #9 at step 2 you have the lower’s listed carcass parts. The diagrams show these milestones, and the CNC job sheets and Carbide Create run sheet include a checklist for the whole job.
+
+The next selected cabinet is the one needing the fewest remaining stock pieces. Ties favour sheets shared with other selected cabinets, then cabinet name. The first selected carcass takes as few steps as the smallest set of sheets. The last takes exactly the number of distinct sheets and boards used across the selection. Intermediate completion times can vary. A change of stock or a long router program can make one step take longer than another.
+
+Use the full cut list with all parts placed. The control appears for multi-piece jobs with a cabinet containing **Left side**, **Right side** and **Bottom**. Run labels like **A1 ·** identify runs. Generator names such as **Drawer base** and **Wall** identify lowers and uppers. A renamed cabinet or pantry can be chosen individually. Counts cover nested parts, including backs, shelves and attached trim. Doors, drawers, trays and bin frames can wait. Check for excluded parts, separate base frames, hardware and hand work before assembly.
+
 ### Save the CNC files
 
 Click **CNC files**. Sawhorse checks before it writes anything, and some problems **block** the save: there is no **Save anyway**, only the fix and **Cancel**. **DXF** and **DXF R12** run the same checks.
