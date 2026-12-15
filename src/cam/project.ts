@@ -16,6 +16,7 @@ import { renestPatch, trimMin } from "../nesting/spacingFix";
 import type { BitType } from "./chipload";
 import { CHART_DEPTH, COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4, VFD_RPM } from "./data";
 import { CUSTOM_ROUTER, type Shop } from "./store";
+import { CHANGE_MAX, changeMinutesOf } from "./jobs";
 import { pastUpcut, type Tool } from "./tools";
 
 const IN = 0.0254;
@@ -199,6 +200,9 @@ export interface ProjectSetup {
   head: Head;
   /** The spindle's RPM (null: not typed; feeds then say they do not know). */
   spindleRpm: number | null;
+  /** Minutes one bit change takes by hand: each sheet's bits are then picked to finish the job
+   * soonest (src/nesting/bitPlan.ts). Null or absent: the widest safe bit on every sheet. */
+  changeMinutes?: number | null;
   /** The CNC's sheet (metres). */
   sheet: { width: number; length: number };
   /** Each sheet's thickness as the calipers read it (metres); null: none in this project. */
@@ -448,7 +452,8 @@ export function switchHead(s: ProjectSetup, head: Head): ProjectSetup {
   const was = defaultBits(s.head);
   const other = new Set(PROJECT_BITS.filter((b) => b.head !== "both" && b.head !== head).map((b) => b.id));
   const pick = (k: "profile" | "pocket" | "narrow" | "hole") => (s[k] === null || other.has(s[k]) || s[k] === was[k] ? d[k] : s[k]);
-  return { ...s, head, spindleRpm: head === "spindle" ? (s.spindleRpm ?? SPINDLE_RPM_START) : s.spindleRpm, owned: [...new Set([...s.owned.filter((id) => !other.has(id)), ...d.owned])], profile: pick("profile"), pocket: pick("pocket"), narrow: pick("narrow"), hole: pick("hole") };
+  const changeMinutes = head === "spindle" && s.changeMinutes === undefined ? { changeMinutes: CHANGE_MINUTES_START } : {};
+  return { ...s, ...changeMinutes, head, spindleRpm: head === "spindle" ? (s.spindleRpm ?? SPINDLE_RPM_START) : s.spindleRpm, owned: [...new Set([...s.owned.filter((id) => !other.has(id)), ...d.owned])], profile: pick("profile"), pocket: pick("pocket"), narrow: pick("narrow"), hole: pick("hole") };
 }
 
 /** Answers read back from storage: anything that does not make sense is the default's. */
@@ -471,6 +476,8 @@ export function readSetup(x: unknown): ProjectSetup {
     finishOnSaw: bool(o.finishOnSaw, d.finishOnSaw),
     head: o.head === "spindle" ? "spindle" : "router",
     spindleRpm: len(o.spindleRpm, 100000),
+    // Blank is kept as null: a spindle setup from before this was asked starts at the starting value.
+    ...(o.changeMinutes === null ? { changeMinutes: null } : changeMinutesOf(o.changeMinutes) !== null ? { changeMinutes: changeMinutesOf(o.changeMinutes) } : o.head === "spindle" ? { changeMinutes: CHANGE_MINUTES_START } : {}),
     sheet: w && l ? { width: w, length: l } : d.sheet,
     thickness: { carcass: len(t.carcass, 2 * IN), box: len(t.box, 2 * IN), back: len(t.back, 2 * IN) },
     carcassName: nameOf(o.carcassName),
@@ -528,6 +535,9 @@ export function withProjectBits(tools: Tool[]): Tool[] {
 }
 
 /** What the spindle starts at when nobody has typed an RPM: the speed the bit makers' charts are for. A starting value. */
+/** A starting value, not a measurement: the owner's guess before timing one was 3 to 5 minutes (2026-12-15). */
+export const CHANGE_MINUTES_START = 4;
+
 export const SPINDLE_RPM_START = CHART_DEPTH.rpm.value;
 /** The spindle's speeds, in one short line. */
 export const RPM_RANGE = `The spindle runs ${VFD_RPM.low.value.toLocaleString("en-US")} to ${VFD_RPM.high.value.toLocaleString("en-US")} RPM.`;
@@ -547,6 +557,7 @@ function heightsProblem(h: ProjectHeights, base: "toekick" | "frame"): string | 
 /** Why the answers cannot be applied yet, or null. */
 export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
   if (!(s.sheet.width > 0 && s.sheet.length > 0)) return "Type the sheet's width and length.";
+  if (s.cnc && s.changeMinutes != null && changeMinutesOf(s.changeMinutes) === null) return `Under Bits, type up to ${CHANGE_MAX} minutes for a bit change, or leave it blank.`;
   if (s.thickness.carcass === null) return "Measure the carcass sheet with calipers and type it.";
   if ([...Object.values(s.thickness), ...s.moreCarcass.map(m => m.thickness)].some(t => t !== null && len(t, 2 * IN) === null)) return "Under Stock, enter measured thicknesses above zero and up to 2 in (50.8 mm).";
   if (s.thickness.back !== null && s.thickness.back >= s.thickness.carcass) return "The back must be thinner than the carcass.";
@@ -598,6 +609,7 @@ export function applyToShop(shop: Shop, s: ProjectSetup): Shop {
   const has = (id: string | null) => (id !== null && tools.some((t) => t.id === id) ? id : null);
   const outline = tools.find((t) => t.id === s.profile) ?? null;
   // The head's collets, with any others already typed.
+  const { changeMinutes: _was, ...jobs } = shop.jobs;
   const collets = [...(shop.collets ?? []), ...HEAD_COLLETS[s.head]].filter((c, i, all) => all.findIndex((x) => Math.abs(x - c) <= 1e-6) === i);
   return {
     ...shop,
@@ -610,7 +622,7 @@ export function applyToShop(shop: Shop, s: ProjectSetup): Shop {
     profileTool: has(s.profile),
     feeds: { ...shop.feeds, tool: has(s.profile) ?? shop.feeds.tool },
     // A compression outline bit whose up-cut length is known scores with its own first pass.
-    jobs: { ...shop.jobs, tools: { cutout: null, pocket: has(s.pocket), narrow: has(s.narrow), hole: has(s.hole) }, scoreWithProfile: !!outline && pastUpcut(outline) !== null },
+    jobs: { ...jobs, ...(changeMinutesOf(s.changeMinutes) !== null ? { changeMinutes: s.changeMinutes! } : {}), tools: { cutout: null, pocket: has(s.pocket), narrow: has(s.narrow), hole: has(s.hole) }, scoreWithProfile: !!outline && pastUpcut(outline) !== null },
   };
 }
 

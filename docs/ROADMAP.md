@@ -22,6 +22,7 @@ The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes fro
 | Spindle as the head | Project setup's head set to **VFD spindle**: every toolpath gets an RPM inside 8,000 to 24,000 (Carbide's guide), and a file asking for less or more is refused with the fix. Router files stay exactly as they are. | **Built 2026-12-15** |
 | The 8 mm bits | The #214 (compression) cuts the outlines of 1/2 and 3/4 in sheets and the hinge cups; the 1/4 in compression bit cuts the dados and 1/4 in sheets. The #213 (rougher) is on no job: an up-cut bit lifts a prefinished face. | **Built 2026-12-15, not cut yet.** Scrap, then one real sheet |
 | Carbide Create files for the spindle | The tool records in each .c2d carry the spindle RPM. Checked the usual way: a probe file the owner opens, edits and saves in Carbide Create 876. | The owner opening one. The file does not store the spindle |
+| Fewer bit changes | **Minutes for a bit change** in Project setup: each sheet's outline bit and first bit are picked so cutting and changing together take least. The owner's kitchen at 4 minutes: 876 min and 72 changes, against 798 and 110 with the 8 mm wherever it is safe. | **Built 2026-12-15, not cut yet.** The owner timing a change |
 | Tool library for the spindle | A Carbide Create tool library CSV for the spindle bits, beside the Compact Router one. | The bits measured |
 | RPM as measured | The speed the VFD shows against the speed asked for. Forum users report 5 to 10% under at high speed (opinion). If it differs, Project setup keeps the shop's own correction. | The owner's readings at 8k, 16k, 18k and 24k |
 | Feed ladder on scrap | A test file that cuts the same slot at rising feeds per bit and sheet, so the shop's own numbers replace the presets. | The spindle running |
@@ -68,7 +69,7 @@ Carried over from the work so far. Nothing here is built until its numbers are q
 
 ## Open questions for the owner
 
-1. **Bit changes:** how long does one take with the spindle? The 8 mm saves about 5 minutes of cutting for each change it adds on 3/4 in sheets, but under 2 on 1/2 in ones.
+1. **Bit changes:** how long does one take with the spindle? Time one and type it in Project setup > Bits. The app starts at 4 minutes, a guess.
 2. **Tiling:** registration pins in the spoilboard, or a fence and a stop?
 3. **Labels:** what label printer or sticker size?
 4. **Remnants:** the smallest offcut worth keeping?

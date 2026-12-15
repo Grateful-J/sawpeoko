@@ -11,6 +11,8 @@
 
 The order finishes the cabinet that needs the fewest more sheets, then the next. The minutes left are Sawpeoko's estimate of the cutting; moves between cuts and bit changes are not in it.
 
+This order is not the **Cut order** in Nesting. With **Minutes for a bit change** set, the files are planned for the Cut order, so following **Next** instead can cost more bit changes. Every file still cuts right in any order.
+
 ## A part failed
 
 It goes on the list of parts on no sheet. Two ways to cut it again:

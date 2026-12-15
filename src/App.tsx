@@ -11,7 +11,7 @@ import { CutListReport } from "./components/CutListReport";
 import { rowKey } from "./components/CutListPane";
 import { ShoppingSection } from "./components/ShoppingSection";
 import { nestingPdf } from "./nesting/booklet";
-import { jobSheets, jobSheetsText, type JobSheet } from "./nesting/jobsheet";
+import { jobSheets, jobSheetsText, type JobSheet, type SheetBits } from "./nesting/jobsheet";
 import { DXF_TYPE, nestingDxf, type DxfFlavour } from "./nesting/dxf";
 import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonText, sizeUnit } from "./nesting/format";
 import { scoreDepthOf } from "./nesting/sawFinish";
@@ -389,6 +389,8 @@ interface NestCuts {
   shop: Shop;
   cuts: MeasuredNest | null;
   saw: { measured: MeasuredNest | null } | null;
+  /** Each router sheet's bits, when bit changes are counted: picked once, for every question and file. */
+  bits?: SheetBits[] | null;
 }
 
 /** An edit whose op is built from the stock library when its turn comes (`applyFromStock`): a
@@ -3338,6 +3340,25 @@ export function App() {
   // not saved for cutting without asking.
   const [problemRequest, setProblemRequest] = useState<NestProblemRequest | null>(null);
   /** The cuts inside each nested part, measured from the model (null when they cannot be). */
+  // The cut order picked in the Nesting section ("3,1,2"; "" is file order), for the bits.
+  const [cutSeq, setCutSeq] = useState("");
+  const cutSeqNow = useRef("");
+  cutSeqNow.current = cutSeq;
+  /** Each router sheet's bits with bit changes counted (Project setup > Bits), or null when they
+   * are not: one plan for the screen, the questions and every file. */
+  const bitPlan = useRef<{ key: string; measured: MeasuredNest; bits: Promise<SheetBits[] | null> } | null>(null);
+  const pickBits = useCallback((router: Nesting, measured: MeasuredNest | null, shop: Shop): Promise<SheetBits[] | null> => {
+    if (!shop.jobs.changeMinutes || !measured) return Promise.resolve(null);
+    const { through } = loadOptions();
+    const order = cutSeqNow.current;
+    const key = `${router.hash}:${through}:${order}:${JSON.stringify(shop)}`;
+    if (bitPlan.current?.key !== key || bitPlan.current.measured !== measured) {
+      const bits = import("./nesting/bitPlan").then(({ planBits }) => planBits({ n: router, measured, shop, units: nestUnits, through, order: order ? order.split(",").map(Number) : null })?.bits ?? null);
+      bitPlan.current = { key, measured, bits };
+      bits.catch(() => (bitPlan.current = null));
+    }
+    return bitPlan.current.bits;
+  }, [nestUnits]);
   const measureNesting = useCallback(async (n: Nesting) => {
     const k = kernelRef.current;
     if (!k) return null;
@@ -3407,17 +3428,23 @@ export function App() {
         measure:
           kind === "plain"
             ? undefined
-            : async (n) => ({
-                shop: loadShop(),
-                cuts: await measureNesting(kind === "cnc" ? routerShare(n) : n),
-                saw: kind === "cnc" && n.pieces.some((p) => p.saw) ? { measured: await measureNesting(sawShare(n)) } : null,
-              }),
+            : async (n) => {
+                const shop = loadShop();
+                const share = kind === "cnc" ? routerShare(n) : n;
+                const cuts = await measureNesting(share);
+                return {
+                  shop,
+                  cuts,
+                  saw: kind === "cnc" && n.pieces.some((p) => p.saw) ? { measured: await measureNesting(sawShare(n)) } : null,
+                  bits: kind === "cnc" ? await pickBits(share, cuts, shop) : null,
+                };
+              },
         problems: (n, m) => {
           const share = kind === "cnc" ? routerShare(n) : n;
           // For the router too: a sheet among its files that is not the size it is set to (a
           // material kept on its own stock), which "nest on 4 x 4" did not move.
           const problems = [...nestProblems(n, nestUnits, reasonText), ...(kind === "cnc" ? routerSheetProblems(n, nestUnits) : []), ...(m ? cutProblems(share, m.cuts, nestUnits) : [])];
-          if (m) problems.push(...cncToolProblems(share, m.cuts, m.shop, nestUnits, { profiles: kind === "cnc" }));
+          if (m) problems.push(...cncToolProblems(share, m.cuts, m.shop, nestUnits, { profiles: kind === "cnc", bits: m.bits }));
           // Nothing is saved for parts too close for the profile bit chosen in CNC setup (they
           // cut as one blob in the CAM program), or with none chosen.
           if (kind !== "plain") {
@@ -3487,9 +3514,9 @@ export function App() {
         },
         refuse: (why) => setMessage({ text: why, error: true }),
         save,
-      });
+      }).catch((e) => setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true }));
     },
-    [shownNest, nestUnits, renest, applyFromStock, measureNesting, nestBlocked, useTwoByFours, layoutNow],
+    [shownNest, nestUnits, renest, applyFromStock, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {
@@ -3616,7 +3643,7 @@ export function App() {
         const ownerOf = (q: Placement) => ownerOfItem(q.item);
         // Every file's text and the hand work list are made before the first save dialog, from
         // the one nesting and the one measurement the questions were asked about.
-        const sheets = jobSheets(all, features, prepared.shop, nestUnits, cutTitle, ownerOf, bandingOfPlacement);
+        const sheets = jobSheets(all, features, prepared.shop, nestUnits, cutTitle, ownerOf, bandingOfPlacement, prepared.bits);
         const files = n.pieces.map((_, i) => ({ name: sheets[i].file, text: nestingDxf(n, "lwpolyline", features?.features, { piece: i, overcut: true, ...cncDxfOptions(sheets[i]) }) }));
         // The last check, on each file as it would be saved and before any save dialog opens:
         // the independent checker reads it back. One failure and nothing is saved.
@@ -3669,7 +3696,7 @@ export function App() {
       const what = "the Carbide Create files";
       try {
         const ownerOf = (q: Placement) => ownerOfItem(q.item);
-        const sheets = jobSheets(all, features, prepared.shop, nestUnits, cutTitle, ownerOf, bandingOfPlacement);
+        const sheets = jobSheets(all, features, prepared.shop, nestUnits, cutTitle, ownerOf, bandingOfPlacement, prepared.bits);
         if (!sheets.length) return setMessage({ text: "No Carbide Create files: no sheet is cut on the router.", error: false });
         // The same DXF text CNC files would save, through the same last check, then read into each file.
         const dxfs = n.pieces.map((_, i) => nestingDxf(n, "lwpolyline", features?.features, { piece: i, overcut: true, ...cncDxfOptions(sheets[i]) }));
@@ -3713,11 +3740,12 @@ export function App() {
       if (jobMeasure.current?.key !== key) jobMeasure.current = { key, measured: measureNesting(router) };
       const measured = await jobMeasure.current.measured;
       const shop = loadShop();
-      const full = `${key}:${nestUnits}:${cutTitle}:${JSON.stringify(shop)}`;
-      if (jobCache.current?.key !== full || jobCache.current.measured !== measured) jobCache.current = { key: full, measured, sheets: jobSheets(n, measured, shop, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement) };
+      const bits = await pickBits(router, measured, shop);
+      const full = `${key}:${nestUnits}:${cutTitle}:${bits ? `${loadOptions().through}:${cutSeq}` : ""}:${JSON.stringify(shop)}`;
+      if (jobCache.current?.key !== full || jobCache.current.measured !== measured) jobCache.current = { key: full, measured, sheets: jobSheets(n, measured, shop, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement, bits) };
       return { n: router, sheets: jobCache.current.sheets, measured, shop };
     },
-    [shownNest, nestUnits, cutTitle, ownerOfItem, measureNesting, bandingOfPlacement],
+    [shownNest, nestUnits, cutTitle, ownerOfItem, measureNesting, bandingOfPlacement, pickBits, cutSeq],
   );
   const jobSheetOf = useCallback(async (piece: StockPiece): Promise<JobSheet | null> => (await routerSheets(piece))?.sheets.find((js) => js.index === piece.index) ?? null, [routerSheets]);
   /** About how long the router cuts a sheet: the toolpaths its Carbide Create file would have. */
@@ -3744,13 +3772,13 @@ export function App() {
       const router = routerShare(n);
       const measured = router.pieces.length ? await measureNesting(router) : null;
       const cam = loadShop();
-      const sheets = jobSheets(n, measured, cam, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement);
+      const sheets = jobSheets(n, measured, cam, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement, await pickBits(router, measured, cam));
       const res = await saveFile(`${cutTitle} nesting.pdf`, nestingPdf(n, cutTitle, nestUnits, shop, { sheets, prefs: cam.jobs }), PDF_TYPE);
       if (res) setMessage({ text: `Saved ${res.name}: what to buy${shop ? ", the shopping list with your prices" : ""}, then a page per sheet or board with its diagram and cut sequence${sheets.length ? ", each router sheet's job sheet, and its part labels at the end" : ""}.`, error: false });
     } catch (e) {
       setMessage({ text: `Could not save the nesting booklet: ${e instanceof Error ? e.message : String(e)}`, error: true });
     }
-  }, [cutTitle, nestUnits, cutList, shopShown, shopPrefs, laminateOpts, cutVisibleOnly, measureNesting, ownerOfItem, bandingOfPlacement]);
+  }, [cutTitle, nestUnits, cutList, shopShown, shopPrefs, laminateOpts, cutVisibleOnly, measureNesting, ownerOfItem, bandingOfPlacement, pickBits]);
 
   const printCut = useCallback(() => {
     const body = document.body;
@@ -4696,6 +4724,7 @@ export function App() {
               onDxf={(f) => guardNest("the DXF", "dxf", (n, m) => void saveNestDxf(f, n, m?.cuts ?? null, profileBit(m?.shop)))}
               onCnc={(order) => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order))}
               onC2d={(order) => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order))}
+              onSequence={setCutSeq}
               onPdf={() => guardNest("the PDF", "plain", (n) => void saveNestPdf(n))}
               lit={nestLit}
               onOverflow={(on) => void setOverflow(on)}

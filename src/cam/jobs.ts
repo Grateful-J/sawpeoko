@@ -55,6 +55,10 @@ export interface JobPrefs {
    * is thick enough, as deep as its first pass (`pastUpcut`): no second bit for the score, and
    * the top edge is cut by its down-cut flutes. Thinner sheets keep the typed Score depth. */
   scoreWithProfile?: boolean;
+  /** Minutes one bit change takes by hand. With it, each sheet's outline bit and first bit are
+   * picked so cutting and changing together take least (src/nesting/bitPlan.ts). Absent: the
+   * outline bit as set on every sheet. */
+  changeMinutes?: number;
   /** Label paper and size, and whether to draw a light cut line round each label (for plain
    * paper). */
   labels: { paper: LabelPaper; size: string; outlines: boolean };
@@ -106,6 +110,7 @@ export function readJobs(x: unknown, tools: Tool[]): JobPrefs {
     ) as Record<string, MaterialId>,
     holdDown: typeof hd === "number" && Number.isFinite(hd) && hd > 0 && hd <= 1 ? hd : null,
     ...(o.scoreWithProfile === true ? { scoreWithProfile: true } : {}),
+    ...(changeMinutesOf(o.changeMinutes) !== null ? { changeMinutes: changeMinutesOf(o.changeMinutes)! } : {}),
     labels: {
       paper: l.paper === "a4" ? "a4" : "letter",
       size: typeof l.size === "string" && LABEL_SIZES.some((s) => s.id === l.size) ? l.size : d.labels.size,
@@ -113,6 +118,11 @@ export function readJobs(x: unknown, tools: Tool[]): JobPrefs {
     },
   };
 }
+
+/** The longest bit change that can be typed, minutes. */
+export const CHANGE_MAX = 60;
+/** A typed bit change time, or null when it is not one. */
+export const changeMinutesOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= CHANGE_MAX ? v : null);
 
 /** The material a stock's feeds are read for: its own, or the shop's. */
 export function materialFor(p: JobPrefs, stock: string): MaterialId {
