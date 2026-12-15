@@ -72,6 +72,7 @@ export async function applyProject(page: Page, a: ProjectAnswers) {
   if (a.heights) await dlg.locator('[data-field="heights-on"]').check();
   if (a.facing) {
     await dlg.locator('[data-field="facing-on"]').check();
+    if (!a.facing.sheets) await dlg.locator('[data-field="facing-from"]').selectOption("roll");
     await typeIn("facing-thickness", a.facing.thickness);
     if (a.facing.name) await dlg.locator('[data-field="facing-name"]').fill(a.facing.name);
     if (a.facing.sheets) {

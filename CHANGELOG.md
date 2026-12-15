@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Project setup, 2026-12-15)
+
+- **Stock** groups the two carcass thicknesses, drawer boxes, and backs with drawer bottoms alongside CNC material choices. **Router** keeps hold-down and leaves VFD speed to the program. **Bits** shows automatic outline planning and optional overrides. **Cabinets** explains overlay and inset and offers bare edges, measured banding or laminate. **Check** separates measurements, warnings and edit links.
+
 ### Added (CNC blank sizes, 2026-12-15)
 
 - **Project setup → Stock** can prefer shorter X or Y blanks, and keep larger exceptions within measured limits. Parts turn on them as **Grain** there says. Preview quantities by size and review hold-down space before trimming. Nesting favors an open front-right corner. Verify fixtures and machine travel separately.

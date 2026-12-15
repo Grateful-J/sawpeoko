@@ -37,7 +37,7 @@ export const FACING_MIN = 0.1 * MM;
 export const FACING_MAX = IN / 4;
 export const FACING_NAME = "Laminate";
 
-/** What turns the bit: the Carbide Compact Router, or a VFD spindle (its RPM typed). */
+/** What turns the bit: the Carbide Compact Router, or a VFD spindle (programmed RPM). */
 export type Head = "router" | "spindle";
 /** The sheets a cabinet is cut from. */
 export type SheetRole = "carcass" | "box" | "back";
@@ -225,6 +225,8 @@ export interface ProjectSetup {
   base: "toekick" | "frame";
   /** The room's heights (null: not used; each cabinet says). */
   heights: ProjectHeights | null;
+  /** Absent leaves edge choices to the cabinet. False explicitly starts bare. */
+  edgeBand?: false | { thickness: number | null; name: string };
   /** Laminate faced on the plywood edges instead of edge banding: its measured thickness
    * (metres; null: not typed yet) and name. null: each cabinet says how its edges are done.
    * `sheets`: it is bought as sheets and cut into pieces (docs/LAMINATE.md); absent, a roll. */
@@ -500,6 +502,9 @@ export function readSetup(x: unknown): ProjectSetup {
     base: o.base === "frame" ? "frame" : "toekick",
     heights: readHeights(o.heights),
     facing: o.facing && typeof o.facing === "object" ? { thickness: facingThickness((o.facing as Record<string, unknown>).thickness), name: nameOf((o.facing as Record<string, unknown>).name) || FACING_NAME, ...sheetsOf((o.facing as Record<string, unknown>).sheets) } : null,
+    ...(!o.facing && o.edgeBand === false ? { edgeBand: false as const }
+      : !o.facing && o.edgeBand && typeof o.edgeBand === "object" && !Array.isArray(o.edgeBand)
+        ? { edgeBand: { thickness: facingThickness((o.edgeBand as Record<string, unknown>).thickness), name: nameOf((o.edgeBand as Record<string, unknown>).name) || "Edge banding" } } : {}),
     pulls: readPulls(o.pulls),
     shared: readShared(o.shared),
     shopSizes: bool(o.shopSizes, d.shopSizes),
@@ -601,6 +606,7 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
     if (names.has(m.name.trim().toLowerCase())) return "Two carcass sheets have the same name.";
     names.add(m.name.trim().toLowerCase());
   }
+  if (s.edgeBand && facingThickness(s.edgeBand.thickness) === null) return "Under Cabinets, measure the edge banding from 0.1 mm to 1/4 in.";
   const fp = s.facing ? facingProblem(s.facing) : null;
   if (fp) return fp;
   const hp = s.heights ? heightsProblem(s.heights, s.base) : null;
@@ -611,7 +617,7 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
   if (!s.cnc) return null;
   if (s.head === "spindle") {
     const rpm = s.spindleRpm;
-    if (rpm === null) return "Type the spindle's RPM.";
+    if (rpm === null) return "Review the spindle speed under Router.";
     if (rpm < VFD_RPM.low.value || rpm > VFD_RPM.high.value) return RPM_RANGE;
   }
   const owned = (id: string | null) => id !== null && s.owned.includes(id) && tools.some((t) => t.id === id && t.diameter !== null);
@@ -788,6 +794,18 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
     ops.push({op:"set_material_stock",material:"Cabinet plywood · "+s.carcassName.trim(),stock:measured[0].stock});
     for(const kind of ["Door","Drawer front"]) ops.push({op:"set_material_stock",material:kind+" plywood · Double-faced",stock:measured[1].stock});
   }
+  // At equal or nearly equal caliper sizes automatic selection can tie on nominal
+  // thickness. Keep each named cabinet material on its own measured router sheet.
+  if (s.moreCarcass.length) {
+    const group = carcassSheets(s);
+    group.forEach(({ name, thickness }, i) => {
+      if (!name || !measured[i] || (s.dealer && i <= 1)) return;
+      if (!group.some((other, j) => i !== j && Math.abs(other.thickness - thickness) <= SAME_THICKNESS)) return;
+      for (const kind of s.dealer ? ["Cabinet"] : ["Cabinet", "Door", "Drawer front"]) {
+        ops.push({ op: "set_material_stock", material: `${kind} plywood · ${name}`, stock: measured[i].stock });
+      }
+    });
+  }
   // A ladder of lumber: its 2x4 stick is in the library and the ladder parts come from it.
   if (s.heights?.ladderStock === "lumber") {
     const { stock, add } = lumberStock(lib, metric);
@@ -831,6 +849,7 @@ export interface CabinetProject {
   dealerFronts?: true;
   base: "toekick" | "frame";
   facing: { thickness: number; name: string; sheets?: ProjectSheets } | null;
+  edgeBand?: false | { thickness: number; name: string };
   /** Drawer box and back thicknesses, null when the project has none. */
   box: number | null;
   back: number | null;
@@ -844,11 +863,18 @@ export interface CabinetProject {
   shop?: true;
 }
 
+function edgeDefaults(s: ProjectSetup): Pick<CabinetProject, "edgeBand"> {
+  if (s.facing || s.edgeBand === undefined) return {};
+  if (s.edgeBand === false) return { edgeBand: false };
+  const thickness = facingThickness(s.edgeBand.thickness);
+  return thickness === null ? {} : { edgeBand: { thickness, name: nameOf(s.edgeBand.name) || "Edge banding" } };
+}
+
 /** The project as the cabinet plugin reads it: stored under the key `project` in the plugin's app
  * store (new documents start from it) and its document store (saved in the .shz). Empty `stocks`
  * when the main carcass thickness is not typed; a facing not yet measured is null. */
 export function cabinetProject(s: ProjectSetup): CabinetProject {
-  return { v: 1, ...(s.dealer?.thickness ? {dealerFronts:true as const}:{}), stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
+  return { v: 1, ...(s.dealer?.thickness ? {dealerFronts:true as const}:{}), stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), ...edgeDefaults(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
 }
 
 /** The laminate's sheets of a stored project (`cabinetProject`, from the document), for the shopping list: null when it has none, or
@@ -888,7 +914,9 @@ export function cabinetDraft(s: ProjectSetup, tools: Tool[]): Record<string, Dra
   const bit = tools.find((x) => x.id === s.pocket)?.diameter ?? null;
   // The panel takes 3 mm to 1/2 in.
   if (s.cnc && bit !== null && bit >= 3 * MM - 1e-9 && bit <= IN / 2) out.bit = bit;
-  const facing = usableFacing(s);
+  const { edgeBand } = edgeDefaults(s);
+  if (edgeBand === false) out.band = false;
+  const facing = edgeBand || usableFacing(s);
   if (facing) Object.assign(out, { band: true, bandCount: 1, band1Size: "custom", band1Thick: facing.thickness, band1Name: facing.name, bandFronts: "1", bandCarcass: "1", bandShelves: "1" });
   if (s.shared) Object.assign(out, s.shared, { ownShared: false });
   // The pulls for a base cabinet (the panel's starting kind) and for drawers; a wall or tall one takes its rule when the plugin makes it (pulls.js).

@@ -67,6 +67,7 @@ export interface Project {
   dealerFronts?: true;
   base: "toekick" | "frame";
   facing: ProjectFacing | null;
+  edgeBand?: false | { name: string; thickness: number };
   box: number | null;
   back: number | null;
   /** Absent: the stored project has none; null: it had some that make no sense (ignored). */
@@ -91,6 +92,7 @@ export function readSheets(raw: unknown): LaminateSheets | null | undefined;
 export function sheetPatch(facing: ProjectFacing, s: { top: string; nailers: string; height: number; base: string; otr?: boolean }): LamSizes & { bandPremill?: number };
 export function withFacing<S extends Sizes>(s: S, facing: ProjectFacing): S;
 export function dealerStock<S extends Sizes>(s:S,p:Project|null):S;
+export function withEdgeBand<S extends Sizes>(s: S, project: Project | null): S;
 export function withSheets<S extends Sizes>(s: S, project: Project | null): S;
 export function sheetsMatch(s: Sizes, facing: ProjectFacing): boolean;
 export function facingPatch(facing: ProjectFacing): { band: true; bandCount: 1; band1Size: "custom"; band1Thick: number; band1Name: string; bandFronts: "1"; bandCarcass: "1"; bandShelves: "1" };
