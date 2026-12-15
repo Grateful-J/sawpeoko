@@ -80,9 +80,11 @@ const pos = (/** @type {unknown} */ v) => finite(v) && /** @type {number} */ (v)
  * @param {unknown} raw @returns {Hood | undefined} */
 export function readHood(raw) {
   if (!raw || typeof raw !== "object") return;
-  const { width, depth, height, gap, cabinet, microwave } = /** @type {Hood} */ (raw);
+  const { width, depth, height, gap, cabinet, microwave: finish } = /** @type {Hood} */ (raw);
   if (![width, depth, height, gap].every((n) => pos(n) && n > 0.001 && n < 100)) return;
-  if (microwave !== undefined && (!FINISHES.includes(microwave) || cabinet?.route !== "turn")) return;
+  if (finish !== undefined && cabinet?.route !== "turn") return;
+  // A colour this version does not know is drawn white: the microwave, its cabinet and the space they take stay in the room.
+  const microwave = finish === undefined || FINISHES.includes(finish) ? finish : "white";
   if (cabinet === undefined) return { width, depth, height, gap };
   if (!cabinet || typeof cabinet !== "object") return;
   const {route, top, stock, zone, shelves, open} = cabinet;

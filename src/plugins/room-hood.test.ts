@@ -245,9 +245,22 @@ describe("Bespoke over the range", () => {
     } finally { edit("appEdit",""); }
   });
 
+  it("keeps the microwave, its cabinet and its space when the saved colour is one it does not know, drawn white", () => {
+    const {room,appliance}=kitchen();
+    const x=changeAppliance(room,[],appliance.id,{hood:h});
+    if ("error" in x) throw Error(x.error);
+    for (const microwave of ["blue",null]) {
+      const raw=JSON.parse(JSON.stringify(x.room));
+      raw.appliances[0].hood.microwave=microwave;
+      const back=readRoom(raw)!;
+      expect(back.appliances![0].hood).toEqual(h);
+      expect(hoodBox(back,back.appliances![0])).toEqual(hoodBox(x.room,x.room.appliances![0]));
+    }
+  });
+
   it("refuses invalid data, missing storage, collisions and a gap below the range setting", () => {
     const {room,appliance}=kitchen();
-    for (const patch of [{microwave:"blue"},{microwave:null},{cabinet:undefined},{cabinet:{...cabinet,route:"rear"}}])
+    for (const patch of [{cabinet:undefined},{cabinet:{...cabinet,route:"rear"}}])
       expect(readAppliance({...appliance,hood:{...h,...patch}})).toEqual(appliance);
     for (const patch of [{width:29*I},{depth:16*I},{top:82.0625*I},{zone:NaN},{zone:0},{shelves:1.5}])
       expect(changeAppliance(room,[],appliance.id,{hood:{...h,cabinet:{...cabinet,...patch}}})).toHaveProperty("error");
