@@ -8,7 +8,7 @@ import { GAP_MAX, readShared, type Shared } from "../../plugins/cabinet-generato
 // cabinet plugin's store). Pure, so it is tested on its own; the last answers are kept on this
 // device so the next project starts from them.
 import type { BlankPreference, KernelOp, Nesting, StockDef, StockGrain, StockLibrary } from "../kernel/types";
-import { BASE_LUMBER_MATERIAL, THICKNESS_TOLERANCE, lumberOps, lumberStock } from "../nesting/cnc";
+import { BASE_LUMBER_MATERIAL, thicknessMatches, lumberOps, lumberStock } from "../nesting/cnc";
 import type { LaminateStock } from "../cutlist/laminate";
 import { SAME_THICKNESS, feet, millimetres, same, sawDefaults, sawSheet } from "../nesting/sheetset";
 import { patchSettings, type NestSettingsPatch } from "../nesting/settingsQueue";
@@ -37,7 +37,7 @@ export const FACING_MIN = 0.1 * MM;
 export const FACING_MAX = IN / 4;
 export const FACING_NAME = "Laminate";
 
-/** What turns the bit: the Carbide Compact Router, or a VFD spindle (its RPM typed). */
+/** What turns the bit: the Carbide Compact Router, or a VFD spindle (programmed RPM). */
 export type Head = "router" | "spindle";
 /** The sheets a cabinet is cut from. */
 export type SheetRole = "carcass" | "box" | "back";
@@ -225,6 +225,8 @@ export interface ProjectSetup {
   base: "toekick" | "frame";
   /** The room's heights (null: not used; each cabinet says). */
   heights: ProjectHeights | null;
+  /** Absent leaves edge choices to the cabinet. False explicitly starts bare. */
+  edgeBand?: false | { thickness: number | null; name: string };
   /** Laminate faced on the plywood edges instead of edge banding: its measured thickness
    * (metres; null: not typed yet) and name. null: each cabinet says how its edges are done.
    * `sheets`: it is bought as sheets and cut into pieces (docs/LAMINATE.md); absent, a roll. */
@@ -500,6 +502,9 @@ export function readSetup(x: unknown): ProjectSetup {
     base: o.base === "frame" ? "frame" : "toekick",
     heights: readHeights(o.heights),
     facing: o.facing && typeof o.facing === "object" ? { thickness: facingThickness((o.facing as Record<string, unknown>).thickness), name: nameOf((o.facing as Record<string, unknown>).name) || FACING_NAME, ...sheetsOf((o.facing as Record<string, unknown>).sheets) } : null,
+    ...(!o.facing && o.edgeBand === false ? { edgeBand: false as const }
+      : !o.facing && o.edgeBand && typeof o.edgeBand === "object" && !Array.isArray(o.edgeBand)
+        ? { edgeBand: { thickness: facingThickness((o.edgeBand as Record<string, unknown>).thickness), name: nameOf((o.edgeBand as Record<string, unknown>).name) || "Edge banding" } } : {}),
     pulls: readPulls(o.pulls),
     shared: readShared(o.shared),
     shopSizes: bool(o.shopSizes, d.shopSizes),
@@ -601,6 +606,7 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
     if (names.has(m.name.trim().toLowerCase())) return "Two carcass sheets have the same name.";
     names.add(m.name.trim().toLowerCase());
   }
+  if (s.edgeBand && facingThickness(s.edgeBand.thickness) === null) return "Under Cabinets, measure the edge banding from 0.1 mm to 1/4 in.";
   const fp = s.facing ? facingProblem(s.facing) : null;
   if (fp) return fp;
   const hp = s.heights ? heightsProblem(s.heights, s.base) : null;
@@ -611,7 +617,7 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
   if (!s.cnc) return null;
   if (s.head === "spindle") {
     const rpm = s.spindleRpm;
-    if (rpm === null) return "Type the spindle's RPM.";
+    if (rpm === null) return "Review the spindle speed under Router.";
     if (rpm < VFD_RPM.low.value || rpm > VFD_RPM.high.value) return RPM_RANGE;
   }
   const owned = (id: string | null) => id !== null && s.owned.includes(id) && tools.some((t) => t.id === id && t.diameter !== null);
@@ -668,6 +674,8 @@ export interface StockPlan {
   /** One grain for every sheet: how many sheets not measured here change to it, and whether
    * materials start to share sheets. */
   grain?: { to: StockGrain; others: number; share: boolean };
+  /** Current sheet name to its proposed measurement, including unchanged saw sheets and renames. */
+  byStock: ReadonlyMap<string, { stock: string; thickness: number }>;
   /** The router's sheets as measured (stock name and thickness), for the caliper check. */
   measured: { stock: string; thickness: number }[];
 }
@@ -698,6 +706,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
   const ops: KernelOp[] = [];
   const lines: StockPlan["lines"] = [];
   const measured: StockPlan["measured"] = [];
+  const byStock = new Map<string, { stock: string; thickness: number }>();
   const stocks = [...lib.stocks];
   const footprints = [{ size: s.sheet, router: true }, ...(s.trackSaw ? [{ size: sawSheet(metric), router: false }] : [])];
   const carcass = ROLES[0];
@@ -711,9 +720,14 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       : fits(x, fp.size);
     const used = new Set<string>();
     const baseOf = (nominal: string) => `${metric ? millimetres(fp.size.width, fp.size.length) : feet(fp.size.width, fp.size.length)} sheet, ${nominal}`;
+    // The built-in MDF is often closer to 3/4 in than plywood. A caliper reading alone
+    // must never claim it for a plywood role, or claim plywood for a named MDF sheet.
+    const mdf = (name: string) => /\bmdf\b/i.test(name);
+    const candidate = (x: StockDef, t: number, tag = "") =>
+      match(x) && mdf(x.name) === mdf(tag) && Math.abs(x.thickness - t) <= SAME_THICKNESS;
     const nearest = (t: number) =>
       stocks
-        .filter((x) => match(x) && !used.has(x.name) && Math.abs(x.thickness - t) <= SAME_THICKNESS)
+        .filter((x) => candidate(x, t) && !used.has(x.name))
         .sort((a, b) => Math.abs(a.thickness - t) - Math.abs(b.thickness - t))[0];
     /** One sheet wanted: `near` is the existing sheet that becomes it (or none: one is added). */
     // A sheet with no grain is set so; one without it keeps the grain it has (a sheet set by hand stays).
@@ -741,6 +755,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       }
       used.add(near ? near.name : name);
       touched.add(near ? near.name : name);
+      byStock.set(near?.name ?? name, { stock: name, thickness: t });
       if (fp.router) measured.push({ stock: name, thickness: t });
     };
     // The carcass sheets claim theirs together: a sheet of the name first, then the nearest pairs.
@@ -754,7 +769,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
         used.add(e.name);
       }
     });
-    const pairs = group.flatMap((w, i) => (claimed.has(i) ? [] : stocks.filter((x) => match(x) && Math.abs(x.thickness - w.thickness) <= SAME_THICKNESS).map((x) => ({ i, x, d: Math.abs(x.thickness - w.thickness) }))));
+    const pairs = group.flatMap((w, i) => (claimed.has(i) ? [] : stocks.filter((x) => candidate(x, w.thickness, w.name)).map((x) => ({ i, x, d: Math.abs(x.thickness - w.thickness) }))));
     for (const p of pairs.sort((a, b) => a.d - b.d || a.i - b.i)) {
       if (claimed.has(p.i) || used.has(p.x.name)) continue;
       claimed.set(p.i, p.x);
@@ -779,6 +794,18 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
     ops.push({op:"set_material_stock",material:"Cabinet plywood · "+s.carcassName.trim(),stock:measured[0].stock});
     for(const kind of ["Door","Drawer front"]) ops.push({op:"set_material_stock",material:kind+" plywood · Double-faced",stock:measured[1].stock});
   }
+  // At equal or nearly equal caliper sizes automatic selection can tie on nominal
+  // thickness. Keep each named cabinet material on its own measured router sheet.
+  if (s.moreCarcass.length) {
+    const group = carcassSheets(s);
+    group.forEach(({ name, thickness }, i) => {
+      if (!name || !measured[i] || (s.dealer && i <= 1)) return;
+      if (!group.some((other, j) => i !== j && Math.abs(other.thickness - thickness) <= SAME_THICKNESS)) return;
+      for (const kind of s.dealer ? ["Cabinet"] : ["Cabinet", "Door", "Drawer front"]) {
+        ops.push({ op: "set_material_stock", material: `${kind} plywood · ${name}`, stock: measured[i].stock });
+      }
+    });
+  }
   // A ladder of lumber: its 2x4 stick is in the library and the ladder parts come from it.
   if (s.heights?.ladderStock === "lumber") {
     const { stock, add } = lumberStock(lib, metric);
@@ -797,7 +824,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
   if (s.grain === "free") patch.share = true;
   patch.overflow = s.trackSaw ? (lib.settings.overflow ? {} : { sheetSize: sawSheet(metric), ...sawDefaults(metric) }) : null;
   ops.push({ op: "set_nest_settings", settings: patchSettings(lib.settings, patch) });
-  return { op: { op: "batch", ops }, lines, measured, ...(all ? { grain: { to: all, others, share: s.grain === "free" && !lib.settings.share } } : {}) };
+  return { op: { op: "batch", ops }, lines, measured, byStock, ...(all ? { grain: { to: all, others, share: s.grain === "free" && !lib.settings.share } } : {}) };
 }
 
 /** The facing as the project holds it when it can be used (a measured thickness), else null. */
@@ -822,6 +849,7 @@ export interface CabinetProject {
   dealerFronts?: true;
   base: "toekick" | "frame";
   facing: { thickness: number; name: string; sheets?: ProjectSheets } | null;
+  edgeBand?: false | { thickness: number; name: string };
   /** Drawer box and back thicknesses, null when the project has none. */
   box: number | null;
   back: number | null;
@@ -835,11 +863,18 @@ export interface CabinetProject {
   shop?: true;
 }
 
+function edgeDefaults(s: ProjectSetup): Pick<CabinetProject, "edgeBand"> {
+  if (s.facing || s.edgeBand === undefined) return {};
+  if (s.edgeBand === false) return { edgeBand: false };
+  const thickness = facingThickness(s.edgeBand.thickness);
+  return thickness === null ? {} : { edgeBand: { thickness, name: nameOf(s.edgeBand.name) || "Edge banding" } };
+}
+
 /** The project as the cabinet plugin reads it: stored under the key `project` in the plugin's app
  * store (new documents start from it) and its document store (saved in the .shz). Empty `stocks`
  * when the main carcass thickness is not typed; a facing not yet measured is null. */
 export function cabinetProject(s: ProjectSetup): CabinetProject {
-  return { v: 1, ...(s.dealer?.thickness ? {dealerFronts:true as const}:{}), stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
+  return { v: 1, ...(s.dealer?.thickness ? {dealerFronts:true as const}:{}), stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), ...edgeDefaults(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
 }
 
 /** The laminate's sheets of a stored project (`cabinetProject`, from the document), for the shopping list: null when it has none, or
@@ -879,7 +914,9 @@ export function cabinetDraft(s: ProjectSetup, tools: Tool[]): Record<string, Dra
   const bit = tools.find((x) => x.id === s.pocket)?.diameter ?? null;
   // The panel takes 3 mm to 1/2 in.
   if (s.cnc && bit !== null && bit >= 3 * MM - 1e-9 && bit <= IN / 2) out.bit = bit;
-  const facing = usableFacing(s);
+  const { edgeBand } = edgeDefaults(s);
+  if (edgeBand === false) out.band = false;
+  const facing = edgeBand || usableFacing(s);
   if (facing) Object.assign(out, { band: true, bandCount: 1, band1Size: "custom", band1Thick: facing.thickness, band1Name: facing.name, bandFronts: "1", bandCarcass: "1", bandShelves: "1" });
   if (s.shared) Object.assign(out, s.shared, { ownShared: false });
   // The pulls for a base cabinet (the panel's starting kind) and for drawers; a wall or tall one takes its rule when the plugin makes it (pulls.js).
@@ -912,32 +949,48 @@ export function orderedRunner(kept: unknown, metric: boolean): Record<string, Dr
 }
 
 export interface DrawnCheck {
-  /** The thickness the parts are drawn at. */
   drawn: number;
-  parts: string[];
-  /** The measured sheet it is closest to, within 1/16 in (null: none). */
+  stock: string | null;
   sheet: number | null;
-  status: "ok" | "off" | "none";
+  count: number;
+  /** Distinct names for the preview, independent of how many copies were drawn. */
+  parts: string[];
+  status: "ok" | "off" | "none" | "unplaced";
 }
 
-/** The model's sheet parts by drawn thickness, against the measured sheets: "ok" within 0.1 mm
- * (what CNC files allow), "off" within 1/16 in (nested on it, but every dado is cut to the
- * drawn thickness), "none" when no sheet is near. */
-export function drawnCheck(n: Nesting | null, s: ProjectSetup): DrawnCheck[] {
+/** Compare the current nest with the proposed caliper readings. A different sheet of the
+ * right thickness cannot clear a mismatch on the sheet these parts are assigned to. */
+export function drawnCheck(n: Nesting | null, s: ProjectSetup, plan?: StockPlan | null): DrawnCheck[] {
   if (!n) return [];
-  const sheets = [...carcassSheets(s).map((c) => c.thickness), ...ROLES.slice(1).map((r) => s.thickness[r.id])].filter((t): t is number => t !== null);
+  const sheets = [...carcassSheets(s).map(c => c.thickness), s.thickness.box, s.thickness.back].filter((t): t is number => t !== null);
+  const groups = new Map<string, Map<number, DrawnCheck>>();
   const out: DrawnCheck[] = [];
-  const add = (drawn: number, name: string) => {
-    let m = out.find((x) => Math.abs(x.drawn - drawn) <= 1e-9);
-    if (!m) {
-      const near = [...sheets].sort((a, b) => Math.abs(a - drawn) - Math.abs(b - drawn))[0];
-      const d = near === undefined ? Infinity : Math.abs(near - drawn);
-      m = { drawn, parts: [], sheet: d <= IN / 16 + 1e-9 ? near : null, status: d <= THICKNESS_TOLERANCE ? "ok" : d <= IN / 16 + 1e-9 ? "off" : "none" };
-      out.push(m);
+  const add = (drawn: number, name: string, stock: string | null, unplaced: boolean) => {
+    const key = (unplaced ? "unplaced:" : "placed:") + (stock ?? "");
+    let group = groups.get(key);
+    if (!group) groups.set(key, group = new Map());
+    // Keep sub-nanometre representation differences out of the displayed groups.
+    const nm = Math.round(drawn * 1e9);
+    let row = group.get(nm);
+    if (!row) {
+      const proposed = stock ? plan?.byStock.get(stock) : undefined;
+      let sheet = proposed?.thickness ?? null;
+      // Only an unnamed part with no assignment can use the old thickness-only estimate.
+      if (!stock && !unplaced) {
+        for (const t of sheets) {
+          const gap = Math.abs(t - drawn);
+          if (gap <= IN / 16 + 1e-9 && (sheet === null || gap < Math.abs(sheet - drawn))) sheet = t;
+        }
+      }
+      const status = unplaced ? "unplaced" : sheet === null ? "none" : thicknessMatches(drawn, sheet) ? "ok" : "off";
+      row = { drawn, stock: proposed?.stock ?? stock, sheet, status, count: 0, parts: [] };
+      group.set(nm, row);
+      out.push(row);
     }
-    if (!m.parts.includes(name)) m.parts.push(name);
+    row.count++;
+    if (!row.parts.includes(name)) row.parts.push(name);
   };
-  for (const p of n.pieces) if (p.kind === "sheet") for (const q of p.placements) add(q.size[0], q.name);
-  for (const u of n.unplaced) if (u.sheet) add(u.size[0], u.name);
+  for (const p of n.pieces) if (p.kind === "sheet") for (const q of p.placements) add(q.size[0], q.name, p.stock || null, false);
+  for (const u of n.unplaced) if (u.sheet) add(u.size[0], u.name, u.stock || null, true);
   return out.sort((a, b) => b.drawn - a.drawn);
 }

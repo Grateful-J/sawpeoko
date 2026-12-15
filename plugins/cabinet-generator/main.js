@@ -48,7 +48,7 @@ import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
 import { SHARED, SHARED_KEYS, markShared, sharedDiffers, sharedPatch } from "./shared.js";
-import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withFacing, withSheets, withoutKick } from "./project.js";
+import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withEdgeBand, withFacing, withSheets, withoutKick } from "./project.js";
 import { frontLam, lamOn, lamStrips, readPiece, sheetOf, underLam, withoutLaminate } from "./laminate.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
@@ -79,7 +79,7 @@ function projectDraft(/** @type {Sizes} */ s) {
   s = dealerStock(s,project);
   const rule = project?.pulls;
   // Laminate from sheets is the project's: what another document's project laminated is not.
-  if (project) s = project.facing?.sheets ? (sheetsMatch(s, project.facing) ? s : withFacing(s, project.facing)) : withoutLaminate(s);
+  if (project) s = project.facing?.sheets ? (sheetsMatch(s, project.facing) ? s : withFacing(s, project.facing)) : withEdgeBand(withoutLaminate(s), project);
   if (project?.shared && !s.ownShared) s = normalize({ ...s, ...sharedPatch(s, project.shared) }, metric());
   // With a style, what is being set up takes the project's for its kind, unless its pulls are its own.
   if (rule?.style) return s.ownPulls ? s : normalize({ ...s, ...(s.doorPull === "goldenwarm" ? { doorPull: "none" } : {}), ...(s.drawerPull === "goldenwarm" ? { drawerPull: "none" } : {}), ...pullPatch(s, rule) }, metric());

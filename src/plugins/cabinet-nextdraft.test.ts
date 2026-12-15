@@ -92,3 +92,19 @@ describe("the next new cabinet's settings", () => {
     }
   });
 });
+
+it("resets edges on a new cabinet, including laminate left by the previous cabinet", async () => {
+  const { readProject, withSheets } = await import("../../plugins/cabinet-generator/project.js");
+  const old = { ...worn(false), band: true, lamEdges: true as const, lamFronts: true as const };
+  for (const edgeBand of [false, { thickness: 0.0008, name: "Oak" }] as const) {
+    const p = readProject({ ...project(), edgeBand });
+    for (const s of [nextDraft(old, p, false), withSheets(old, p)]) {
+      expect(s.band).toBe(!!edgeBand);
+      expect(s).not.toHaveProperty("lamEdges");
+      expect(s).not.toHaveProperty("lamFronts");
+      if (edgeBand) expect(s).toMatchObject({ band1Name: "Oak", band1Thick: 0.0008, band1Size: "custom" });
+    }
+  }
+  expect(readProject({ ...project(), edgeBand: { name: "Oak", thickness: -0.01 } })).not.toHaveProperty("edgeBand");
+  expect(withSheets(old, project())).toBe(old);
+});

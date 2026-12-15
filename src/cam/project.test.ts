@@ -21,6 +21,20 @@ const settingsOf = (op: KernelOp) => opsOf(op).flatMap((o) => (o.op === "set_nes
 const opsOf = (op: KernelOp) => (op as { op: "batch"; ops: KernelOp[] }).ops;
 
 describe("stockPlan", () => {
+  it("keeps both 3/4 inch finishes distinct for cases, doors and drawer fronts", () => {
+    for (const t of [0.75, 0.752]) {
+      const s = measured({ carcassName: "Laminated carcass", thickness: { carcass: t * IN, box: 0.5 * IN, back: 0.25 * IN },
+        moreCarcass: [{ name: "Unlaminated carcass", thickness: 0.75 * IN }], grain: "free", trackSaw: true });
+      const p = stockPlan(lib(), s, false, IN / 4);
+      const bindings = opsOf(p.op).filter(o => o.op === "set_material_stock");
+      expect(bindings).toHaveLength(6);
+      for (const name of ["Laminated carcass", "Unlaminated carcass"]) {
+        for (const kind of ["Cabinet", "Door", "Drawer front"]) {
+          expect(bindings).toContainEqual({ op: "set_material_stock", material: `${kind} plywood · ${name}`, stock: `4 x 4 sheet, 3/4 (${name})` });
+        }
+      }
+    }
+  });
   it("separates equal thickness birch and factory fronts, sharing only the two front materials",()=>{
     const s=measured({carcassName:"Baltic birch",dealer:{thickness:.752*IN,noGrain:true}});
     const plan=stockPlan(lib(),s,false,IN/4);
@@ -151,7 +165,7 @@ describe("drawnCheck", () => {
     expect(out.map((d) => [d.parts, d.status])).toEqual([
       [["Door"], "ok"],
       [["Side"], "off"],
-      [["Back"], "none"],
+      [["Back"], "unplaced"],
     ]);
   });
 });

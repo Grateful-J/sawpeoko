@@ -14,6 +14,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Sawpeoko can work out where a sheet's tabs go: on straight edges clear of the corners, where a trim router sits flat, off the edges that show where it can, and enough of them that no part can turn. A part that cannot be held is refused by its tag. [Holding tabs](docs/HOLDING-TABS.md) has the rules and how to trim them off.
 - A sheet's cutting time counts its tabs: about a second each.
 
+### Changed (Project setup, 2026-12-15)
+
+- **Stock** groups the two carcass thicknesses, drawer boxes, and backs with drawer bottoms alongside CNC material choices. **Router** keeps hold-down and leaves VFD speed to the program. **Bits** shows automatic outline planning and optional overrides. **Cabinets** explains overlay and inset and offers bare edges, measured banding or laminate. **Check** separates measurements, warnings and edit links.
+
 ### Added (CNC blank sizes, 2026-12-15)
 
 - **Project setup → Stock** can prefer shorter X or Y blanks, and keep larger exceptions within measured limits. Parts turn on them as **Grain** there says. Preview quantities by size and review hold-down space before trimming. Nesting favors an open front-right corner. Verify fixtures and machine travel separately.
@@ -22,6 +26,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Grain free by default, 2026-12-15)
 
 - **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.
+
+### Fixed (Stock and part checks, 2026-12-15)
+
+- **Project setup → Check** counts every sheet part, shows unplaced copies separately and compares each group with its assigned stock. A closer thickness on another sheet no longer hides a mismatch. Plywood measurements leave MDF separate. Check and the CNC warning agree at exactly 0.1 mm.
 
 ### Added (What is cut and what is left, 2026-12-15)
 

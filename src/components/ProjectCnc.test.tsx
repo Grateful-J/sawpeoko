@@ -39,9 +39,11 @@ it("previews measured stock before nesting, stages changes and rechecks a previo
   expect(dialog().getByText(/Choose the spindle in Carbide Motion/)).toBeTruthy();
   change("Parts held by", "tabs");
   change("Cut through by (mm)", "0.8");
+  tab(/Stock/);
   change("Job sheet material", "baltic-birch");
   const sheets = await dialog().findAllByLabelText(/^Material for /);
   fireEvent.change(sheets[0], { target: { value: "mdf" } });
+  tab(/Router/);
   const threshold = dialog().getByLabelText("Flag parts narrower than");
   fireEvent.change(threshold, { target: { value: "80 mm" } });
   fireEvent.blur(threshold);
@@ -129,11 +131,43 @@ it("keeps dealer fronts separate from the carcass at the same measured thickness
   const field = dialog().getByLabelText("Double-faced sheet");
   fireEvent.change(field, { target: { value: "19.1 mm" } });
   fireEvent.blur(field);
-  tab(/Router/);
   expect(dialog().getByLabelText(/^Material for .*Baltic birch/)).toBeTruthy();
   fireEvent.change(dialog().getByLabelText(/^Material for .*Double-faced/), { target: { value: "laminate-bb" } });
   tab(/Check/);
   const group = within(dialog().getByRole("group", { name: "Measured thicknesses" }));
   expect(group.getAllByText("19.10 mm")).toHaveLength(2);
   expect(group.getByText("Double-faced fronts")).toBeTruthy();
+});
+
+it("keeps the saved spindle speed, and offers a repair for invalid old setups without an RPM field", () => {
+  for (const rpm of [16000, 30000, null]) {
+    const onApply = vi.fn();
+    render(<ProjectSetupDialog units="mm" rounding="half_mm" nesting={nest} tools={tools}
+      initial={{ ...initial, head: "spindle", spindleRpm: rpm }} onApply={onApply} onClose={vi.fn()} />);
+    tab(/Router/);
+    expect(dialog().queryByLabelText(/RPM/)).toBeNull();
+    tab(/Check/);
+    if (rpm !== 16000) {
+      expect(applyButton().hasAttribute("disabled")).toBe(true);
+      fireEvent.click(dialog().getByText("Review spindle"));
+      fireEvent.click(dialog().getByText(/Use the starting speed/));
+      tab(/Check/);
+    }
+    fireEvent.click(applyButton());
+    expect(onApply.mock.calls[0][0].spindleRpm).toBe(rpm === 16000 ? rpm : 18000);
+    cleanup();
+  }
+});
+
+it("round trips measured edge banding separately from laminate and leaves old drafts alone", () => {
+  for (const edgeBand of [false, { name: "Oak", thickness: 0.001 }] as const) {
+    const setup = readSetup(JSON.parse(JSON.stringify({ ...initial, edgeBand })));
+    expect(cabinetProject(setup)).toMatchObject({ edgeBand, facing: null });
+    expect(cabinetDraft(setup, tools)).toMatchObject(edgeBand ? { band: true, band1Thick: 0.001, band1Name: "Oak" } : { band: false });
+  }
+  for (const edgeBand of [undefined, true, "none", {}, { thickness: 1 }]) {
+    const setup = readSetup({ ...initial, edgeBand });
+    expect(JSON.stringify(cabinetProject(setup))).toBe(JSON.stringify(cabinetProject(initial)));
+    expect(JSON.stringify(cabinetDraft(setup, tools))).toBe(JSON.stringify(cabinetDraft(initial, tools)));
+  }
 });
