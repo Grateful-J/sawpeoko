@@ -41,7 +41,7 @@ Ranked by value to a 4 x 4 cabinet shop.
 | 6 | **Part labels** | A label per part with cabinet, part and edge marks, on the job sheet and as printable stickers, so assembly and banding go quickly. | A label printer size from the owner |
 | 7 | **Sheet out of square** | A sheet can sit up to 1/2 in out of square on the bed. The planner keeps that margin, and the job sheet says where to measure. | Built in part (edge margin); the measuring steps are next |
 | 8 | **Dogbones and T-bones** | Inside corners for joinery that the bit cannot make square, drawn for you where a part needs them. | Only for joints that need it: frameless boxes rarely do |
-| 9 | **Remnants** | Offcuts large enough to keep go into the stock list and are used first in the next job. | A minimum keepable size from the owner |
+| 9 | **Remnants** | Offcuts, and the good part of a failed sheet, are used first for what is still to cut. | Next, on top of Progress ([PROGRESS.md](PROGRESS.md)) |
 | 10 | **Edge-banding and laminate report** | Every banded edge by part, its length, and the laminate area, for the order and the bench. | Built: banding in the shopping list, laminate in **Laminate cut plan** |
 
 ## Later: a SketchUp you don't miss
@@ -190,6 +190,12 @@ Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pair
 | Short names, one folder | `Kitchen 2026-12-03/CNC/05 Cabinet plywood - 4 x 4 sheet, 3-4 - 1 of 2.c2d`, the run sheet at the top. One pick of where to put it in Chrome and Edge; one .zip elsewhere. The desktop app needs one more permission for a real folder. | Built |
 | Install plan per wall | **File > Export > Build plans (PDF)…**: a page per wall, an elevation as you face it, each cabinet by its label, running dimensions from the wall's left end, heights from the floor, and a table. | Built |
 | Assembly sheet per cabinet | A page per cabinet: a lettered front view, the parts with cut sizes, the hardware, the planner's own hand steps, the diagonal to check across the back. No assembly order: no source was read for one. | Built |
+
+## 4a. Progress
+
+| Step | What you get | Status |
+|---|---|---|
+| What is cut and what is left | **Cut list > Progress**: mark sheets cut and parts failed, cut the cabinet you want first, lay out only what is left, and see what a changed measurement does to parts already cut ([PROGRESS.md](PROGRESS.md)). | Built |
 
 ## 5. Review by a chat agent
 

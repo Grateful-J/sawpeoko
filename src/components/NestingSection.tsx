@@ -16,6 +16,7 @@ import { minutesText } from "../nesting/cutTime";
 import { bitName, LAYER_ZERO, narrowestText, orderSummary, stepBefore, stepText, type JobSheet } from "../nesting/jobsheet";
 import type { Grain, NestAlgorithm, Nesting, NestSettings, Placement, StockPiece } from "../kernel/types";
 import { parseLength, type UnitSystem } from "../lib/units";
+import type { Layout } from "../progress/useCuts";
 import { diagram } from "../nesting/diagram";
 import { handWorkLegend, KERF_MAX, nestProblems, type HandWork } from "../nesting/cnc";
 import { spacingLine, trimMin } from "../nesting/spacingFix";
@@ -30,6 +31,9 @@ export interface NestingSectionProps {
   assemblyOf?: (item: Placement["item"]) => Assembly | null;
   ownerOf?: (item: Placement["item"]) => string | null;
   instanceOf?: (item: Placement["item"]) => string | null;
+  /** What is laid out, once a plan is tracked in Progress: the whole job, what is left of it, or
+   * only what no saved sheet has. `cut`: something is cut, so the whole job cannot be saved. */
+  layout?: { value: Layout; set: (l: Layout) => void; cut: boolean; nothing: boolean };
   /** Why there is no nesting (the kernel refused, or is not loaded). */
   problem?: string | null;
   /** Working it out again (the diagrams are of the last result). */
@@ -696,6 +700,18 @@ export function NestingSection(p: NestingSectionProps) {
           </button>
         ) : null}
       </header>
+      {p.layout ? (
+        <label className="cut-find" data-testid="lay-out">
+          Lay out
+          <select aria-label="Lay out" value={p.layout.value} onChange={(e) => p.layout!.set(e.currentTarget.value as Layout)}>
+            <option value="job">The whole job{p.layout.cut ? " (some is cut)" : ""}</option>
+            <option value="left">What is left</option>
+            <option value="recuts">Only parts with no saved sheet</option>
+          </select>
+        </label>
+      ) : null}
+      {p.layout?.cut && p.layout.value === "job" ? <p className="note" data-testid="lay-out-cut">Some of these sheets are cut. To save new files, lay out what is left.</p> : null}
+      {p.layout?.nothing ? <p className="note" role="status">{p.layout.value === "left" ? "Every part is cut." : "Every part is cut or on a sheet you have a file for."}</p> : null}
       {settings ? (
         <details className="nest-options" open={!browse.long}>
           <summary>Layout settings</summary>

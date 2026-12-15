@@ -1,0 +1,47 @@
+# What is cut and what is left
+
+**Cut list > Progress** keeps the job's place: what is cut, what to cut next, what failed, and what a change to the model does to parts already cut. The code is in `src/progress/`.
+
+## At the machine
+
+1. In **Nesting**, save the Carbide Create files (or CNC files). That layout is the plan Progress follows.
+2. **Next** shows the sheet to cut and its file. Cut it, then press **It is cut**.
+3. Click any part that failed. Press **The whole sheet failed** if it did.
+4. **Cabinets** lists how far each one is. Tick **first** on the one you want done soonest and its sheets move up.
+
+The order finishes the cabinet that needs the fewest more sheets, then the next. The minutes left are Sawpeoko's estimate of the cutting; moves between cuts and bit changes are not in it.
+
+## A part failed
+
+It goes on the list of parts on no sheet. Two ways to cut it again:
+
+| Button | What you get |
+|---|---|
+| **Lay out everything left** | Fewest sheets: the part fills a gap on a sheet you still have to cut. You save new files for every sheet left. |
+| **Only these, keep my other files** | A layout of the failed and changed parts alone. The files you have stay good. |
+
+New sheets always get numbers no earlier file had, so an old file is never taken for a new one. Once anything is cut, the whole job cannot be saved again: it would cut those sheets twice.
+
+## A measurement was off
+
+Change the cabinet as usual. Every part is compared with the model: cabinet, name, material, size, holes and dados, to 0.1 mm.
+
+- **Sheets not cut yet** with a changed part on them, or whose stock you measured again at another thickness, say **Do not cut**. Save new files for them.
+- A sheet or a cabinet that only got another name is one button for all its parts.
+- **Parts already cut** that still match stay done. One that does not is asked about, and a new one is cut unless you say:
+  - **Use it for …**: it is exactly a part another cabinet still needs. Write the new label on it.
+  - **I trimmed it**: the new part is inside the old one. A drawing shows the strip to saw off.
+  - **Use it as it is**: your call.
+
+Trimming is offered only when every hole, dado and notch lands where the new part needs it. A base cabinet made 1/8 in narrower: its sides still count, its shelf, back, rear stretcher and toe kick can be trimmed, and its door, bottom and front stretcher are cut again (a notch at both ends, or hinge cups on one edge and the pull on the other).
+
+## Where it is kept
+
+In the project file, so it goes with Save As. Undo in the model does not change it; **Undo last mark** does. This browser also keeps the newest one, and offers it if you open a file that was saved before your last marks.
+
+A record that cannot be read is never guessed at: nothing is marked cut, the app says so, and it stays in the file.
+
+## Not in it yet
+
+- Offcuts and the good part of a failed sheet as stock.
+- The bits and feeds a saved file was made with: change CNC setup and the saved files are as they were.
