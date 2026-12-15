@@ -16,6 +16,8 @@ type Drawing = { title: string; length: number; width: number; parts: { label: s
 const EMPTY: Panel[] = [];
 const num = (m: number) => Math.round(m / inch * 10000) / 10000;
 const dims = (a: number,b: number) => `${num(a)} × ${num(b)}″`;
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const mm = (m: number) => `${Math.round(m * 1e6) / 1000} mm`;
 
 function download(drawings: Drawing[]) {
   const lines = [["Sheet","Part","X (in)","Y (in)","Along (in)","Across (in)"].join(",")];
@@ -31,7 +33,7 @@ function download(drawings: Drawing[]) {
 function Layout({drawing:d}: {drawing: Drawing}) {
   const [open,setOpen] = useState(false);
   return <details onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary>{d.title} · {dims(d.width,d.length)} · {d.parts.length} pieces</summary>
+    <summary>{d.title} · {dims(d.width,d.length)} · {count(d.parts.length,"piece")}</summary>
     {open && <>
       <svg viewBox={`0 0 ${d.length} ${d.width}`} aria-label={d.title}>
         {d.parts.map((p,i)=><g key={i}>
@@ -78,15 +80,15 @@ export function StockReport({sheets,owner,list,stock,faces=EMPTY,extra=EMPTY}: {
   },[stock,length,gap,margin,rotate,paint,edges,extra,needs]);
   const failed = loose.some(l=>l.error || l.tooBig.length);
   const covers = loose.flatMap(l=>l.sheets.map((s,i)=>({
-    title:`${l.name} ${l.thickness ? l.thickness*1000+" mm " : ""}· sheet ${i+1}`,width:l.stock.width,length:l.stock.length,
+    title:`${l.name} ${l.thickness ? mm(l.thickness)+" " : ""}· sheet ${i+1}`,width:l.stock.width,length:l.stock.length,
     parts:s.map(p=>({label:l.needs[p.need].what+" · "+l.needs[p.need].on.map(o=>o.name).join(", "), x:p.x,y:p.y,dx:p.w,dy:p.h}))
   })));
   return <>
     <p>4 × 8 ft supplier sheets · included cabinet parts only · no spares</p>
     <div className="order-cards">{wood.map(g=><article key={g.name}>
-      <strong>{g.name}</strong><h3>{g.buy} sheets</h3>
-      <p>{g.qty} pieces · {(g.area/.3048**2).toFixed(2)} ft²</p>
-      Split {g.split} for {g.halves} CNC blanks · keep {g.whole} whole
+      <strong>{g.name}</strong><h3>{count(g.buy,"sheet")}</h3>
+      <p>{count(g.qty,"piece")} · {(g.area/.3048**2).toFixed(2)} ft²</p>
+      Split {g.split} for {count(g.halves,"CNC blank")} · keep {g.whole} whole
     </article>)}</div>
     <p>Each pair of CNC blanks shares one sheet after the splitting cut. Drawer boxes, backs, lumber and hardware stay on the regular shopping list. This estimate regroups the saved blank sizes. Rebuild for any thickness changes before fabrication.</p>
     {wood.map(g=><details key={g.name}><summary>{g.name} · layouts</summary>
@@ -103,9 +105,9 @@ export function StockReport({sheets,owner,list,stock,faces=EMPTY,extra=EMPTY}: {
           <select value={margin} onChange={e=>setMargin(+e.target.value)}>{[...new Set([stock.extra/2,inch/8,inch/4,inch/2])].map(x=><option key={x} value={x}>{num(x)}″</option>)}</select></label>
         <label>Between blanks
           <select value={gap} onChange={e=>setGap(+e.target.value)}>{[...new Set([stock.kerf,inch/4,inch*3/8,inch/2])].filter(x=>x>=stock.kerf).map(x=><option key={x} value={x}>{num(x)}″</option>)}</select></label>
-        <label><input type="checkbox" checked={rotate} onChange={e=>setRotate(e.target.checked)}/> Plain color, allow rotation</label>
+        <label className="check"><input type="checkbox" checked={rotate} onChange={e=>setRotate(e.target.checked)}/> Plain color, allow rotation</label>
       </div>
-      {extra.length>0 && <label><input type="checkbox" checked={edges} onChange={e=>setEdges(e.target.checked)}/> Include edge strips, toe kicks and rail facing</label>}
+      {extra.length>0 && <label className="check"><input type="checkbox" checked={edges} onChange={e=>setEdges(e.target.checked)}/> Include edge strips, toe kicks and rail facing</label>}
       {faces.length>0 && <details open><summary>Paint visible faces · {paint.size} selected</summary>
         <p>Choose the sides that will show. Upper undersides start selected. Save actual changes on each cabinet in Edge banding. Existing laminate pieces are already included.</p>
         {[...new Set(faces.map(f=>f.name))].sort().map(name=><div className="order-faces" key={name}><span>{name}</span>
@@ -114,7 +116,7 @@ export function StockReport({sheets,owner,list,stock,faces=EMPTY,extra=EMPTY}: {
           }}>{f.what}</button>)}</div>)}
       </details>}
       {failed ? <p role="alert">{loose.map(l=>l.error || l.tooBig.map(i=>l.needs[i].what+" is too large. Choose a larger sheet.").join(" ")).join(" ")}</p> :
-        <div aria-live="polite">{loose.map(l=><h3 key={l.name+l.thickness}>{l.sheets.length} sheets · {l.name} · {l.sheets.flat().length} blanks</h3>)}
+        <div aria-live="polite">{loose.map(l=><h3 key={l.name+l.thickness}>{count(l.sheets.length,"sheet")} · {l.name} · {count(l.sheets.flat().length,"blank")}</h3>)}
         {!loose.length && <p>No loose pieces selected.</p>}</div>}
       <p>Blank sizes include trim allowance once on each edge. Spacing is separate. Use the diagrams to measure and cut, then flush trim. The layout assumes usable factory edges.</p>
       {!failed && covers.map(d=><Layout key={d.title} drawing={d}/>)}
@@ -162,7 +164,7 @@ export default function SheetOrderDialog({kernel,list,stock,blocked,owner,close,
   return <section role="dialog" aria-label="Sheet order" className="name-dialog cam-dialog stock-dialog order-dialog" onKeyDown={e=>{e.stopPropagation();if(e.key==="Escape")close();}}>
     <header><b>Sheet order</b><button className="btn" onClick={close} autoFocus>Close</button></header>
     <div className="cam-panel">
-      <label><input type="checkbox" checked={rotate} onChange={e=>setRotate(e.target.checked)}/> Plain double-faced fronts, allow rotation</label>
+      <label className="check"><input type="checkbox" checked={rotate} onChange={e=>setRotate(e.target.checked)}/> Plain double-faced fronts, allow rotation</label>
       {stop || current?.error ? <p role="alert">{stop||current?.error}</p> : current?.data && list ?
         <StockReport faces={faces} sheets={current.data.pieces} owner={owner} list={list} stock={stock}/> : <p role="status">Nesting a copy of the kitchen…</p>}
     </div>

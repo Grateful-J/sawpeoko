@@ -196,6 +196,10 @@ test("dealer faces and a painted left end use separate sheets and no loose door 
   const right=order.getByRole("button",{name:"Right side"});
   await right.click();
   await expect(right).toHaveAttribute("aria-pressed","true");
+  // Read as a person would: one sheet, and the laminate's thickness without its float's tail.
+  await expect(order.locator("article h3").last()).toHaveText("1 sheet");
+  await expect(order.locator("summary").filter({hasText:`${BLUE} 0.9 mm · sheet 1`})).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath("order.png") });
 });
 
 test("move an existing cabinet onto two equal thickness stocks and undo it",async({page})=>{
