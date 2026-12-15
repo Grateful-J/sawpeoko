@@ -8,6 +8,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Cut list > Progress** follows the job at the machine. Saving the Carbide Create or CNC files sets the plan; it shows the next sheet, how long is left and how far each cabinet is. Mark a sheet cut, click a part that failed, tick the cabinet to finish first.
 - **Nesting > Lay out** can lay out what is left, or only the parts with no saved sheet. New sheets get new numbers, and once something is cut the whole job is not saved again.
+- **What is left shares sheets**: doors, fronts and boxes on the same stock go on one sheet in that layout, whatever Share sheets says.
 - **Change a cabinet after cutting** and Progress says which saved files not to cut, and for each part already cut whether it still fits, can be trimmed (with a drawing), fits another cabinet, or is cut again.
 - The record is in the project file. Undo in the model does not un-cut a sheet.
 - The app can tell whether a part already cut is still the part the model asks for: same cabinet, material, size, holes and dados, to 0.1 mm. If not, it works out whether the part can be sawn down, fits another cabinet, or has to be cut again.

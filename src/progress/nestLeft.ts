@@ -2,6 +2,9 @@
 // on a copy of the document (as sheetOrder.ts), so the model, its undo history and its own
 // nesting are untouched. Parts keep the tags the whole job gives them: the label on a part and
 // its row in the cut list say the same before and after something is cut.
+//
+// Parts on one stock share its sheets here whatever the project says (Share sheets): a few parts are
+// left, and a failed side goes in the empty area of a sheet of doors. The grain stays the project's.
 import type { DocState, Item, KernelOp, Nesting, NestOptions, Placement, WasmDoc } from "../kernel/types";
 
 export const itemKey = (i: Item) => ("object" in i ? `o${i.object}` : `n${i.node}`);
@@ -25,6 +28,8 @@ export function nestLeft(doc: WasmDoc, options: NestOptions, items: readonly Ite
   ];
   const gone = [...every].filter(([k]) => !keep.has(k)).map(([, i]) => i);
   if (gone.length) ops.push({ op: "set_hidden", items: gone, hidden: true });
+  const own = whole.library.settings;
+  if (!own.share && !own.mix) ops.push({ op: "set_nest_settings", settings: { ...own, share: true } });
   doc.apply_op(JSON.stringify({ op: "batch", ops }));
   const n = nest({ ...options, visible_only: true });
   // Exactly the parts asked for, once each: a part that went with another, or stayed, and there is no layout.
@@ -47,5 +52,6 @@ export function nestLeft(doc: WasmDoc, options: NestOptions, items: readonly Ite
   }
   const tags = n.pieces.flatMap((p) => p.placements).map((q) => q.tag);
   if (new Set(tags).size !== tags.length) throw new Error("What is left could not be laid out: two parts have one tag.");
-  return n;
+  // The settings shown are the project's own, not this copy's.
+  return { ...n, library: whole.library };
 }

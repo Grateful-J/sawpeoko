@@ -716,6 +716,7 @@ export function NestingSection(p: NestingSectionProps) {
         </label>
       ) : null}
       {p.layout?.cut && p.layout.value === "job" ? <p className="note" data-testid="lay-out-cut">Some of these sheets are cut. To save new files, lay out what is left.</p> : null}
+      {p.layout && p.layout.value !== "job" && !p.layout.nothing && settings && !settings.share && !settings.mix ? <p className="note">Doors, fronts and boxes on the same stock share sheets in this layout.</p> : null}
       {p.layout?.nothing ? <p className="note" role="status">{p.layout.value === "left" ? "Every part is cut." : "Every part is cut or on a sheet you have a file for."}</p> : null}
       {settings ? (
         <details className="nest-options" open={!browse.long}>

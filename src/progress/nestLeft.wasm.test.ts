@@ -68,8 +68,22 @@ run("what is left to cut", () => {
     for (const [tag, s] of again) expect(sameShape(s, shapes.get(tag)!), tag).toBe(true);
     expect(left.pieces.every((p) => p.kerf === n.pieces[0].kerf && p.trim === n.pieces[0].trim)).toBe(true);
   });
-  it("with every part still to cut is the whole job, sheet for sheet", async () => {
+  it("shares a stock's sheets whatever the project says: a failed toe kick goes on a sheet with a door, and the settings shown stay the project's", async () => {
     const d = await shop(24);
+    const n = JSON.parse(d.nest("{}")) as Nesting;
+    expect(n.library.settings.share).toBeFalsy();
+    const all = n.pieces.flatMap((p) => p.placements);
+    const some = [all.find((q) => q.name === "Door")!, all.find((q) => q.name === "Toe kick")!];
+    const at = (x: Nesting) => some.map((q) => x.pieces.find((p) => p.placements.some((y) => itemKey(y.item) === itemKey(q.item)))!);
+    expect(new Set(at(n).map((p) => p.material)).size).toBe(2);
+    expect(new Set(at(n).map((p) => p.stock)).size).toBe(1);
+    const left = nestLeft(await copyOf(d), {}, some.map((q) => q.item));
+    expect(left.pieces).toHaveLength(1);
+    expect(left.library).toEqual(n.library);
+  });
+  it("with every part still to cut is the whole job of a project that shares its sheets, sheet for sheet", async () => {
+    const d = await shop(24);
+    d.apply_op(JSON.stringify({ op: "set_nest_settings", settings: { ...(JSON.parse(d.nest("{}")) as Nesting).library.settings, share: true } }));
     const n = JSON.parse(d.nest("{}")) as Nesting;
     expect(nestLeft(await copyOf(d), {}, n.pieces.flatMap((p) => p.placements.map((q) => q.item))).pieces).toEqual(n.pieces);
   });
