@@ -588,7 +588,7 @@ const SECTIONS = [
     id: "secHardware",
     label: "6 · Hardware",
     applies: () => sizes.layout !== "shelves" || sizes.shelfType === "adjustable",
-    summary: () => [sizes.hardware ? "Holes drilled" : "No hardware holes", ...(builtDrawers() ? [runnerLine(sizes).name] : []), ...(hasDoors() ? [sizes.hingeClose === "push" ? "Push to open · no pull" : "Blum CLIP top"] : [])].join(" · "),
+    summary: () => [sizes.hardware ? "Holes drilled" : "No hardware holes", ...(builtDrawers() ? [runnerLine(sizes).name] : []), ...(hasDoors() ? [sizes.zenyoung ? "Zenyoung · no door pull" : sizes.hingeClose === "push" ? "Push to open · no pull" : "Blum CLIP top"] : [])].join(" · "),
   },
   { id: "secCnc", label: "7 · CNC", applies: () => true, summary: () => `${exactThickness(sizes.bit, metric())} bit · ${exactThickness(sizes.fit, metric())} joint clearance` },
   { id: "secCuts", label: "8 · Cuts and holes", applies: () => true, summary: () => "Every cut and hole, and how it is made" },
@@ -664,7 +664,7 @@ function pullFields(s) {
   /** @type {Field[]} */
   const out = [];
   const rule = projectPulls();
-  const doors = hasDoors() && s.hingeClose !== "push";
+  const doors = hasDoors() && !s.zenyoung && s.hingeClose !== "push";
   if (rule && (doors || hasDrawers())) {
     const own = s.ownPulls || pullsDiffer(s, rule) !== null;
     out.push(heading("Pulls"), pick("pullsFrom", "Pulls", own ? "own" : "project", [["project", "The project's"], ["own", "This cabinet's own"]]));
@@ -679,9 +679,10 @@ function pullFields(s) {
   const options = /** @type {[string,string][]} */ (edge ? [["goldenwarm", "Goldenwarm · champagne bronze"]] : []);
   if (hasDoors()) {
     out.push(heading("Door pull"));
-    if (s.hingeClose === "push") out.push(help("Handleless · Push to open is selected in Hardware."));
+    if (s.zenyoung) out.push(help("Handleless · Zenyoung latch selected in Hardware."));
+    else if (s.hingeClose === "push") out.push(help("Handleless · Push to open is selected in Hardware."));
     else out.push(pick("doorPull", "Pull", s.doorPull, [...options, ["vertical", "Vertical"], ["horizontal", "Horizontal"], ["none", "None"]]));
-    if (s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
+    if (doors && s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
       out.push(lookField("doorLook", s.doorLook, DOOR_LOOKS));
       const several = sectionsOf(s).filter((x) => x.inside !== "drawers" && x.front === "door").length > 1;
       if (several) out.push(help("The top door is pulled at its bottom, the ones under it at their tops."));
@@ -701,10 +702,10 @@ function pullFields(s) {
       out.push(len("drawerTwoAt", "Two pulls from (0: never)", s.drawerTwoAt));
     }
   }
-  if (s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm") {
+  if ((!s.zenyoung && s.doorPull === "goldenwarm") || s.drawerPull === "goldenwarm") {
     out.push(help(s.hardware ? "Goldenwarm · 128 mm centers · blind pilots on the back" : "Goldenwarm · turn on hardware drilling to cut the pilots."));
   }
-  if ((hasDoors() && s.hingeClose !== "push" && s.doorPull !== "none" && s.doorPull !== "goldenwarm") || (hasDrawers() && drawerHoles())) {
+  if ((doors && s.doorPull !== "none" && s.doorPull !== "goldenwarm") || (hasDrawers() && drawerHoles())) {
     if ((hasDoors() && s.doorLook) || (hasDrawers() && s.drawerLook)) out.push(pick("pullFinish", "Finish", s.pullFinish, Object.entries(PULL_FINISHES).map(([k, f]) => /** @type {[string, string]} */ ([k, f.label]))));
     out.push(len("pullHole", "Pull hole", s.pullHole));
     if (!s.hardware) out.push(help("Pull holes are drilled when Drill hinge, runner and pull holes (6 · Hardware) is on."));
@@ -845,6 +846,10 @@ function details() {
       out.push(pick("cupDistance", "Boring distance", k, (ks.includes(k) ? ks : [...ks, k]).map((x) => [x, `${x} mm${x === "5" ? " · 16 mm overlay" : ""}`])));
       out.push(help("The cup's edge to the door's edge. Cuts and holes compares the overlay it gives with your door's."));
       out.push(pick("hingeClose", "Hinges", s.hingeClose, [["soft", "BLUMOTION (soft close)"], ["self", "Self-closing"], ["push", "Push to open · Blum TIP-ON"]]));
+      if (s.hingeClose !== "push" || s.zenyoung) {
+        out.push({ type: "checkbox", id: "zenyoung", label: "Zenyoung push latch · no door pulls", value: !!s.zenyoung });
+        if (s.zenyoung) out.push(help("Hand fit · test hinge release and door gap first.", "One B0GVHQD2P4 per door as a starting count. Use the locator for overlay doors. Transfer the catch from the fitted latch. Drill the pilots by hand. Damped hinges take doors up to 2 m with this latch."));
+      }
       out.push(s.hingeClose === "push"
         ? help("No door pull · 2 mm behind the door. Fit the latch by hand.", "For single overlay doors up to 1300 mm tall, 650 mm wide and 12 kg. A free-swing 70T3550.TL works with the short magnetic 956.1004. Mount its 956.1201 adapter opposite the hinges at the press point. See Cuts and holes for the screw positions. Verify finished weight and try the release with the actual hardware.")
         : help("Which CLIP top hinge the shopping list names: the holes are the same."));
@@ -1673,7 +1678,7 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {
@@ -2107,7 +2112,7 @@ async function applyEdgeHardware() {
     if (strangers(c.kept,snap.kids.get(c.owner) ?? []).length || parents.has(c.owner))
       return warn(`Move the extra parts out of ${c.name} first.`);
     const s = onProject(c.sizes, snap.project);
-    if (!s.hardware && (s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm")) return warn(`Turn on hardware drilling for ${c.name} first.`);
+    if (!s.hardware && ((!s.zenyoung && s.doorPull === "goldenwarm") || s.drawerPull === "goldenwarm")) return warn(`Turn on hardware drilling for ${c.name} first.`);
     const planned = planCabinet(s,c.metric);
     if (planned.error) return warn(c.name + ": " + planned.error);
     const items = addParts(batch,assemblyParts(planned,s),c.world,need(sheetsOf(s)));

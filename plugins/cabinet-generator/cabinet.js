@@ -85,7 +85,7 @@ const MM = 0.001;
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
- *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose,
+ *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean,
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
  *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
@@ -682,6 +682,7 @@ export function applyPreset(s, id, metric) {
   const n = /(\d+)$/.exec(s.name)?.[1] ?? "1";
   /** @type {Sizes} */
   const out = { ...withoutPan(plainUpper(s)), name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
+  delete out.zenyoung;
   out.doorPullFrom = p.doorPullFrom ?? d.doorPullFrom;
   out.doorPullEnd = p.doorPullEnd ? (metric ? p.doorPullEnd[1] * MM : p.doorPullEnd[0] * IN) : d.doorPullEnd;
   out.nailers = p.nailers ?? d.nailers;
@@ -901,6 +902,7 @@ export function normalize(saved, metric) {
     hardware: !!s.hardware,
     hingeInset: num("hingeInset"),
     cupDistance: num("cupDistance"),
+    ...(s.zenyoung === true ? { zenyoung: true } : {}),
     hingeClose: pick("hingeClose", /** @type {const} */ (["soft", "self", "push"])),
     drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "goldenwarm", "none"])),
     drawerPullFromTop: num("drawerPullFromTop"),
@@ -1319,6 +1321,7 @@ export function validate(s, metric) {
     const least = t + s.fit + WEB;
     if (!((s.slotStep ?? 0) >= least - 1e-9)) return `Shelf slots must be at least ${atLeast(least)} apart: a slot is ${both(t + s.fit)} wide and keeps 3 mm of wood to the next.`;
   }
+  if (hasDoor && s.zenyoung && s.hingeClose === "push") return "Choose one opener. Turn off the Zenyoung latch or change the TIP-ON hinge.";
   if (hasDoor && s.hingeClose === "push") {
     if (!overlay || blindOn(s)) return "TIP-ON needs a standard full-overlay door here. Change the front or choose another hinge.";
     if (!s.hardware) return "Turn on hardware drilling to check TIP-ON hinge spacing and plate clearances.";
@@ -1927,6 +1930,9 @@ export function frontZones(s, metric) {
  * @returns {{ parts: Part[], grips?: import("./handles.js").Grip[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
  */
 function build(s, metric) {
+  // A hand-fitted latch uses no door pull, whatever the project sets.
+  // Keep the pull preference for switching back. Drawer hardware is independent.
+  if (s.zenyoung) s = { ...s, doorPull: "none" };
   const wrong = validate(s, metric);
   if (wrong) throw new Error(wrong);
   const fit = openings(s);
@@ -2469,6 +2475,8 @@ function build(s, metric) {
     // Shop sizes: each leaf across on the step (a pair's leaves, a blind corner's door), half off each edge.
     for (const [k, l] of leaves.entries()) leaves[k] = shopBox(l, step, false, frontCut);
     const fh = fb.z1 - fb.z0;
+    // Zenyoung B0GVHQD2P4 instruction card, docs/research/push-open.md.
+    if (s.zenyoung && s.hingeClose === "soft" && fh > 2 + 1e-9) throw new Error("Zenyoung with damped hinges needs a door at most 2 m tall. Split the door or choose another latch.");
     // Hinges by height, as before (at or above Blum's US chart: 2 to about 940 mm, 3 to 1650,
     // 4 to 2210), and never fewer than Blum's weight bands ask for (2 under 15 lb, 3 to 30, 4 to
     // 45, 5 to 60). Blum's European chart adds one on a door wider than 600 mm ("Load and height
@@ -2607,11 +2615,17 @@ function build(s, metric) {
           note(who, `${s.doorLook === "knob" ? "Knob, 1 hole," : `Pull, 2 holes ${both(s.doorPullSpacing)} apart, ${s.doorPull}, the nearer`} ${both(s.doorPullEnd)} from the ${pullFrom} and ${both(s.doorPullEdge)} from the opening edge`, fmtMm(s.pullHole), "through", "CNC");
         }
       }
+      if (s.zenyoung) {
+        const locate = overlay ? "Seat the locator against the finished cabinet edge." : "Use the inset instructions supplied with the latch.";
+        note(who, `Zenyoung push latch, no pull. ${locate} Check shelf clearance and mark the body pilots through the tabs.`, "B0GVHQD2P4", "Check fit", "By hand");
+        note(who, "Transfer the catch with its tape. Check full closure and press to release before drilling the catch pilots. Adjust with the wheel.", "Use catch", "Check fit", "By hand");
+      }
       const kind = s.doorPull === "goldenwarm" ? heightKind(s) : null;
       const edge = doorBands.length > 1 ? pullFrom : kind === "tall" ? (leaf.hinge === "left" ? "right" : "left") : kind === "wall" ? "bottom" : "top";
       const doorHardware = !push && s.doorPull === "goldenwarm"
         ? fitPull(s, size, edge, leaf.hinge === "left" ? "left" : "right", [leaf.x0, fb.y, fb.z0], holes, grips, rows, who)
         : pullBom(!push && s.doorPull !== "none", s.doorPullSpacing, td, 1, s.doorLook);
+      if (s.zenyoung) doorHardware.push({ item: "Zenyoung non-magnetic push-to-open latch with catch and screws", sku: "B0GVHQD2P4", qty: 1, unit: "each" });
       add(name, doorsName, size, [], holes, { at: [leaf.x0, fb.y, fb.z0], name: who }, [...hingeBom(count), ...doorHardware], edgesIn(bandFronts, FRONT_EDGES));
     }
 
