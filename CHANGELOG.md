@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Lock and Unlock where you look, 2026-12-15)
+
+- **Select something and a Lock button shows over the top left of the view.** On something locked it says **Unlock** and its name, such as Unlock Room. **Ctrl+L** does the same.
+- **Edit** and the right-click menu now say **Unlock** on something locked. They only ever offered Lock, so the padlock in the Outliner was the one way back.
+
 ### Added (Fewer bit changes, 2026-12-15)
 
 - **Project setup → Bits → Minutes for a bit change.** Type how long a change takes you, and each sheet gets the outline bit that finishes the whole job soonest, counting the changes. It follows the cut order you pick, starts a sheet with the bit the last one left in where that helps, and the run sheet says so. Only bits already safe for that sheet are picked. It starts at 4 minutes with the spindle; blank, every file is what it was.
