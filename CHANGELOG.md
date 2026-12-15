@@ -66,6 +66,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Router → Carbide Create samples** lists how to save a new tab example if needed. The guide records all four demos already received.
 - **Cut list → Nesting → Cut order** brings forward the sheets for lowers, uppers, a run or one cabinet. See when the last carcass parts come off and follow the checklist in the CNC job sheets or Carbide Create run sheet. Mixed sheets, yield and file numbers stay the same.
 
+### Added (Wall measurements, 2026-12-15)
+
+- **Project setup → Hardware → Wall measurements** remembers vents, outlets and rectangles in each model. Change the tape origin per reading. Check the range center, microwave bottom, top exhaust access and remaining storage as the room changes.
+
 ### Added (Sheet order, 2026-12-14)
 
 - **Project setup → Stock** separates measured Baltic birch and dealer-faced fronts, even at equal thickness. Apply both stock choices to existing cabinets and pick visible sides in Edge banding.

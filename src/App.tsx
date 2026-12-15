@@ -491,6 +491,7 @@ export function App() {
   // The open document: its name, where it lives (for Save), the log length when last saved.
   const [docName, setDocName] = useState<string | null>(null);
   const fileHandle = useRef<FileHandle | undefined>(undefined);
+  const surveyRevision = useRef(0);
   const [savedLogLen, setSavedLogLen] = useState<number | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [nameRequest, setNameRequest] = useState<NameRequest | null>(null);
@@ -1398,6 +1399,7 @@ export function App() {
         // while the save is on its way (a file dropped on the window, a plugin's batch) is not
         // in it, and stays unsaved (#120: what was waiting on this save does not go ahead over it).
         let written = live.current.scene?.state;
+        let surveyWritten = surveyRevision.current;
         let size = 0;
         let cutsSaved = () => true;
         // In a browser, where the file goes is picked first, on the person's click: its save
@@ -1415,6 +1417,7 @@ export function App() {
           const png = (await engineRef.current?.snapshotThumbnail(512)) ?? new Uint8Array();
           // Plugins' document-scoped stores ride along as plugin-data.json (lane 11), written by
           // the kernel's own writer (lane 16).
+          surveyWritten = surveyRevision.current;
           // The cut record goes beside them (src/progress/record.ts).
           const data = cuts.toFile(pluginsRef.current?.manager.doc.json() ?? null);
           cutsSaved = data.saved;
@@ -1434,10 +1437,10 @@ export function App() {
         const now = live.current.scene?.state;
         docNameNow.current = res.name;
         const cutsKept = cutsSaved();
-        const changed = (now?.log_len ?? null) !== writtenLen || (now?.log_hash ?? null) !== writtenHash || !cutsKept;
+        const changed = surveyWritten !== surveyRevision.current || (now?.log_len ?? null) !== writtenLen || (now?.log_hash ?? null) !== writtenHash || !cutsKept;
         dirtyRef.current = changed;
         fileHandle.current = res.handle;
-        setSavedLogLen(writtenLen);
+        setSavedLogLen(surveyWritten === surveyRevision.current ? writtenLen : -1);
         // Saved: this session's autosave is not needed to get the work back (lane 16), unless
         // the model changed while it was being saved.
         markClean(writtenHash);
@@ -2244,6 +2247,7 @@ export function App() {
       cabinetStore: doc?.get(CABINET_PLUGIN, "cabinets") ?? null,
       voidStore: doc?.get(CABINET_PLUGIN, "voids") ?? null,
       roomStore: doc?.get(ROOM_PLUGIN, "rooms") ?? null,
+      wallSurvey: doc?.get(ROOM_PLUGIN, "wallSurvey"),
       projectStore: doc?.get(CABINET_PLUGIN, "project") ?? null,
       cutList,
       nesting,
@@ -4521,6 +4525,23 @@ export function App() {
             nesting={nesting}
             tools={withProjectBits(loadShop().tools)}
             initial={projectWithPulls()}
+            wallData={{
+              nodes: st?.graph.nodes ?? [],
+              rooms: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "rooms"),
+              project: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "project"),
+              raw: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "wallSurvey"),
+              save: (value) => {
+                const m = pluginsRef.current?.manager;
+                if (!m) throw new Error("Wait for the room to load.");
+                if (value) m.doc.set(ROOM_PLUGIN, "wallSurvey", value);
+                else m.doc.delete(ROOM_PLUGIN, "wallSurvey");
+                // A survey edit has no kernel operation, so it cannot change the log length.
+                surveyRevision.current++;
+                dirtyRef.current = true;
+                setSavedLogLen(-1);
+                if (m.get(ROOM_PLUGIN)?.enabled) void m.reload(ROOM_PLUGIN);
+              },
+            }}
             onApply={applyProject}
             onClose={() => setProjectOpen(false)}
           />

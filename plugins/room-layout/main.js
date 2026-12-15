@@ -34,6 +34,7 @@ import { cornerAt, cornerGaps, cornerIssue, cornerProblem, hoodSwing, isLevel, L
 import { roomItems } from "./items.js";
 import { reserveTrim, returnGap } from "./spacing.js";
 import { barMeasure, sideDepth } from "./bar.js";
+import { surveyFindings } from "./survey.js";
 import { applianceForPart, applianceAction, applianceChange, applianceFindings, applianceSection, applianceState, placeAppliance, standIn, withoutCarried } from "./appliances.js";
 import { beside, besideKinds, besideOffers, besideSection } from "./beside.js";
 import { besidePick, besidePress, besideSelect } from "./besidepanel.js";
@@ -171,6 +172,8 @@ const lightsStart = () => ({
   skip: "",
 });
 let lights = lightsStart();
+/** @type {unknown} */
+let survey = null;
 /** The lights as kept, each value checked (a document can come from anyone). @param {unknown} raw */
 function readLights(raw) {
   const d = lightsStart();
@@ -207,7 +210,8 @@ async function kept() {
 
 /** Read the room that stands in the model: the kept room whose group is there. */
 async function load() {
-  const [all, nodes, lit] = await Promise.all([kept(), model.nodes(), storage.document.get(LIGHTS)]);
+  const [all, nodes, lit, measured] = await Promise.all([kept(), model.nodes(), storage.document.get(LIGHTS), storage.document.get("wallSurvey")]);
+  survey = measured;
   lights = readLights(lit);
   const g = nodes.find((n) => n.kind === "group" && n.parent == null && all[`g${n.id}`] != null);
   const r = g ? readRoom(all[`g${g.id}`]) : null;
@@ -1502,7 +1506,7 @@ function refresh() {
       wallsMode = !walls.length || walls.some((x) => x.visible) ? "full" : solids.some((x) => x.tag === LOW_TAG && x.visible) ? "low" : "hidden";
       await voids.read(look.odd);
       voids.selected(room, lastCabs, look.odd.length ? await oddSelected(look.odd) : null);
-      findings = [...sketchFindings(room, fmtU), ...voids.findings(room, lastCabs), ...check(room, lastCabs, fmtU, proj, lastFrames), ...applianceFindings(room, lastCabs, fmtU)];
+      findings = [...sketchFindings(room, fmtU), ...voids.findings(room, lastCabs), ...check(room, lastCabs, fmtU, proj, lastFrames), ...applianceFindings(room, lastCabs, fmtU), ...surveyFindings(room, lastCabs, survey, fmtU)];
       // A run with no cabinet on it says so, with the fill's button (not the run the block at the top is asking about already).
       const asking = fill.shown(room, lastCabs, editRun);
       for (const s of emptySpans(room, lastCabs)) if (s.run !== asking) findings.push({ tone: "info", text: emptyLine(s, fmtU), fill: s });

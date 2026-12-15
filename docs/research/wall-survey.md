@@ -1,0 +1,11 @@
+# Wall measurements and top exhaust
+
+[Samsung ME19CB704112 specification sheet, page 2](https://image-us.samsung.com/SamsungUS/home/home-appliances/pdf/spec-sheet/ME19CB704112_V5.pdf#page=2) lists the ME19CB704112 body at 29 7/8 × 17 1/16 × 16 1/2 inches, a 30 inch unobstructed opening and an outside top exhaust option. High confidence for this planning envelope. Check the separate mounting diagram including cabinet depth, the actual unit, its installation template and the range manual. The installation drawing shows 12 inches maximum cabinet depth and at least 30 inches from the cooking surface to the underside of the mounting cabinet. Check this separately from the clear gap below the appliance. For this planning study count the front in the 12 inches and verify the datum against the installation template.
+
+The elevation assumes the microwave is centered over the range. The wall opening may be off center. The fitting and its damper need separate checks in plan and elevation. A round opening in drywall does not establish a duct size. An outlet center alone cannot establish access to its faceplate or plug.
+
+## Independent example in inches
+
+Start with a 36 inch cooktop, 36.5 inch counter, adjacent uppers starting at 55, cabinet top 93, stock 0.752 and a front that can come off to reach the connections. These are example inputs for planning. The microwave bottom leaves 19 above the cooktop and 18.5 above the counter. Its top is at 72.0625. The mounting panel ends at 72.8145. A 7.5 inch opening starting at 73.5 ends at 81. With an 8 inch clear service bay the divider would overlap the opening by 0.1855. With a 10 inch bay it starts 1.8145 above the opening. From the ceiling line of the cabinet down, 93 minus two 0.752 panels and 8.6815 of storage returns 82.8145. That leaves 10 clear to the mounting panel. The storage height excludes intermediate shelves and hardware.
+
+The range is centered 39.5 from the left. An opening centered at 36 extends from 32.25 to 39.75. The horizontal center offset is 3.5. Moving the range right increases it. Check both ends of the real fitting, transitions, bends, damper swing, cord, plug and service access before committing to the compartment. No penetrations or support details are generated.
