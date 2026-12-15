@@ -20,8 +20,8 @@ export interface LogPart {
   shape: Shape;
   /** It failed: not a part. */
   bad?: 1;
-  /** Cut as another part, or another size, and taken for this one by the owner. */
-  was?: { name: string; cab: string | null; how: Accept };
+  /** What it was cut as, when the owner took it for this part instead. */
+  was?: { name: string; cab: string | null; material: string | null; shape: Shape; how: Accept };
 }
 /** Used in another cabinet, cut down to the new size, or used as it is. */
 export type Accept = "moved" | "trimmed" | "kept";
@@ -110,13 +110,19 @@ export function recordPlan(log: CutLog | null, n: Nesting, o: PlanInfo, keep: Re
 
 const next = (log: CutLog, now: Date, sheets: LogSheet[]): CutLog => ({ ...log, rev: log.rev + 1, at: now.toISOString(), sheets });
 
+/** The part as its sheet has it: not failed, not taken for another. */
+function asLaid(p: LogPart): LogPart {
+  const { bad: _b, was, ...q } = p;
+  return was ? { ...q, name: was.name, cab: was.cab, material: was.material, shape: was.shape } : q;
+}
+
 /** A sheet is cut, or (`cut` false) was marked by mistake: then nothing on it failed or was taken for another part. */
 export function markCut(log: CutLog, no: number, cut: boolean, now: Date): CutLog {
   return next(log, now, log.sheets.map((s) => {
     if (s.no !== no) return s;
     if (cut) return s.cut ? s : { ...s, cut: now.toISOString() };
     const { cut: _, ...rest } = s;
-    return { ...rest, parts: s.parts.map((p) => { const { bad: _b, ...q } = p; return q; }) };
+    return { ...rest, parts: s.parts.map(asLaid) };
   }));
 }
 
@@ -136,7 +142,7 @@ export function markBad(log: CutLog, ids: ReadonlySet<string>, bad: boolean, now
 export function accept(log: CutLog, id: string, want: { cab: string | null; name: string; material: string | null; shape: Shape }, how: Accept, now: Date): CutLog {
   return next(log, now, log.sheets.map((s) => (s.cut && s.parts.some((p) => p.id === id) ? {
     ...s,
-    parts: s.parts.map((p) => (p.id === id ? { ...p, cab: want.cab, name: want.name, material: want.material, shape: want.shape, was: { name: p.was?.name ?? p.name, cab: p.was ? p.was.cab : p.cab, how } } : p)),
+    parts: s.parts.map((p) => (p.id === id ? { ...p, cab: want.cab, name: want.name, material: want.material, shape: want.shape, was: { ...(p.was ?? { name: p.name, cab: p.cab, material: p.material, shape: p.shape }), how } } : p)),
   } : s)));
 }
 
@@ -227,7 +233,7 @@ function part(v: unknown): LogPart {
     at: ints(o.at, 4) as LogPart["at"],
     shape: shape(o.shape),
     ...(o.bad !== undefined ? { bad: 1 as const } : {}),
-    ...(was ? { was: { name: text(was.name), cab: maybe(was.cab), how: was.how as Accept } } : {}),
+    ...(was ? { was: { name: text(was.name), cab: maybe(was.cab), material: maybe(was.material), shape: shape(was.shape), how: was.how as Accept } } : {}),
   };
 }
 function sheet(v: unknown): LogSheet {

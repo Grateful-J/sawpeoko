@@ -8,7 +8,7 @@
 //   that changed, and its file is not to be cut.
 import type { Item } from "../kernel/types";
 import type { CutLog, LogPart, LogSheet } from "./record";
-import { changeOf, sameShape, trimTo, type Change, type Shape, type Trim } from "./shape";
+import { changeOf, SAME, sameShape, trimTo, type Change, type Shape, type Trim } from "./shape";
 
 /** A part the model asks for. */
 export interface Want {
@@ -39,6 +39,8 @@ export interface SheetState {
   wrong: LogPart[];
   /** Parts on it that are already cut: good, but not needed. */
   spare: LogPart[];
+  /** Its sheet goods' thickness in Stock now, when the file was made for another: do not cut it. */
+  thickness: number | null;
 }
 
 export interface CabState {
@@ -95,7 +97,8 @@ class Pool {
   }
 }
 
-export function statusOf(log: CutLog, wants: readonly Want[]): Status {
+/** `stock`: each stock's thickness now, by name (hundredths of a millimetre). One that is not there says nothing. */
+export function statusOf(log: CutLog, wants: readonly Want[], stock: ReadonlyMap<string, number> = new Map()): Status {
   const cut = log.sheets.filter((s) => s.cut);
   const uncut = log.sheets.filter((s) => !s.cut);
   const pool = new Pool(wants, ident);
@@ -118,7 +121,8 @@ export function statusOf(log: CutLog, wants: readonly Want[]): Status {
   const stale: SheetState[] = [];
   for (const sheet of uncut) {
     const took: Want[] = [];
-    const s: SheetState = { sheet, wrong: [], spare: [] };
+    const t = stock.get(sheet.stock);
+    const s: SheetState = { sheet, wrong: [], spare: [], thickness: t !== undefined && Math.abs(t - sheet.size[0]) > SAME ? t : null };
     for (const part of sheet.parts) {
       const fits = (x: Want) => sameShape(part.shape, x.shape);
       const w = pool.find(part, (x) => !done.has(x) && !on.has(x) && fits(x));
@@ -128,7 +132,7 @@ export function statusOf(log: CutLog, wants: readonly Want[]): Status {
       } else if (pool.find(part, fits)) s.spare.push(part);
       else s.wrong.push(part);
     }
-    if (!s.wrong.length) ready.push(s);
+    if (!s.wrong.length && s.thickness === null) ready.push(s);
     else {
       // Nothing on a sheet that is not to be cut is planned.
       for (const w of took) on.delete(w);

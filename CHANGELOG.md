@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (What is cut and what is left, 2026-12-15)
 
+- The record is in the project file. Undo in the model does not un-cut a sheet.
 - The app can tell whether a part already cut is still the part the model asks for: same cabinet, material, size, holes and dados, to 0.1 mm. If not, it works out whether the part can be sawn down, fits another cabinet, or has to be cut again.
 - What is left can be laid out by itself, on a copy of the model. Every part keeps the tag on its label.
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { accept, logIn, markBad, markCut, numberedFrom, readLog, recordPlan, setFirst, withLog, type CutLog, type LogPart } from "./record";
 import { changeOf, sameShape, trimTo, type Shape } from "./shape";
 import { finishes, statusOf, type Want } from "./status";
+import { numberBase } from "./useCuts";
 import type { Nesting } from "../kernel/types";
 
 const NOW = new Date("2026-12-15T12:00:00Z");
@@ -117,6 +118,13 @@ describe("a model changed after something was cut", () => {
     expect(nos(s.ready)).toEqual([1, 2]);
     expect(s.left.filter((l) => l.sheet === null)).toHaveLength(2);
   });
+  it("stops every uncut sheet whose stock was measured again, and only those", () => {
+    const s = statusOf(markCut(plan(), 1, true, NOW), model(), new Map([["4 x 4", 1826], ["other", 1]]));
+    expect(nos(s.stale)).toEqual([2, 3]);
+    expect(s.stale.map((x) => x.thickness)).toEqual([1826, 1826]);
+    expect(s.done).toHaveLength(2);
+    expect(nos(statusOf(plan(), model(), new Map([["4 x 4", 1805]])).stale)).toEqual([]);
+  });
   it("asks about a part already cut: not counted until the owner answers, then counted", () => {
     const cut = markCut(plan(), 3, true, NOW);
     const s = statusOf(cut, narrower());
@@ -138,7 +146,10 @@ describe("a model changed after something was cut", () => {
     expect(s.questions.map((q) => [q.part.id, q.fits?.cab, q.fits?.name, q.trim])).toEqual([["1:1", "A2", "Left side", null], ["1:2", "A2", "Right side", null]]);
     const moved = accept(cut, "1:1", s.questions[0].fits!, "moved", NOW);
     expect(statusOf(moved, deeper).done.map((w) => w.tag)).toEqual(["4"]);
-    expect(moved.sheets[0].parts[0].was).toEqual({ name: "Left side", cab: "A1", how: "moved" });
+    expect(moved.sheets[0].parts[0].was).toEqual({ name: "Left side", cab: "A1", material: "Birch", shape: side, how: "moved" });
+    expect(readLog(JSON.parse(JSON.stringify(moved)))).toEqual(moved);
+    // Not cut after all: the sheet is as it was laid out, its parts for the cabinet they were for.
+    expect(markCut(moved, 1, false, NOW).sheets).toEqual(plan().sheets);
     // The sheet that had A2's sides still stands: one of its parts is now a spare.
     expect(statusOf(moved, deeper).ready.find((r) => r.sheet.no === 2)?.spare.map((p) => p.id)).toEqual(["2:4"]);
   });
@@ -170,6 +181,19 @@ describe("a new plan", () => {
     const cut = markCut(plan(), 1, true, NOW);
     expect(recordPlan(cut, numberedFrom(nest(["3"]), 3), info, new Set([2])).sheets.map((s) => s.no)).toEqual([1, 2, 4]);
     expect(recordPlan(plan(), nest(["3"]), info).sheets.map((s) => s.no)).toEqual([1]);
+  });
+});
+
+describe("the numbers of a layout of what is left", () => {
+  const same = (): Nesting => ({ pieces: [{ index: 1, stock: "4 x 4", placements: [{ tag: "4", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }, { tag: "5", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }] }, { index: 2, stock: "4 x 4", placements: [{ tag: "3", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }, { tag: "6", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }] }] }) as unknown as Nesting;
+  it("are the plan's own while it is that plan and all of it stands, and new ones otherwise", () => {
+    const cut = markCut(plan(), 1, true, NOW);
+    expect(numberBase(cut, same(), true)).toBe(1);
+    // A hole moved: the parts lie where they did, and the file is another.
+    expect(numberBase(cut, same(), false)).toBe(3);
+    const other = same();
+    other.pieces[1].placements[0].x = 0.1;
+    expect(numberBase(cut, other, true)).toBe(3);
   });
 });
 
