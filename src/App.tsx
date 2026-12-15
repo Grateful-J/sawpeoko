@@ -5,7 +5,7 @@ import { DemoBanner } from "./components/DemoBanner";
 import { isWebDemo } from "./lib/site";
 import { helpLinks, openLink } from "./lib/help";
 import { ToolRail } from "./components/ToolRail";
-import { Viewport, type KernelState, type ViewportPointer } from "./components/Viewport";
+import { Viewport, type KernelState, type ViewportPointer, type ViewportProps } from "./components/Viewport";
 import { SidePanel, type PaneId } from "./components/SidePanel";
 import { CutListReport } from "./components/CutListReport";
 import { rowKey } from "./components/CutListPane";
@@ -86,6 +86,7 @@ import { InferenceMemory, kernelResolver, ToolDriver, type Resolver } from "./to
 import { estimatedLabelSize } from "./lib/dimPick";
 import { menuTarget, ViewMenu, viewMenuItems, type ViewMenuTarget } from "./components/ViewMenu";
 import { noticeMessage, StartupNotice } from "./components/StartupNotice";
+import { lockChoice } from "./lib/locks";
 import { friendlyError, setNameSource } from "./lib/names";
 import { stepKey } from "./lib/steps";
 import { explodeOps } from "./lib/curves";
@@ -2077,6 +2078,8 @@ export function App() {
     },
     [apply, host],
   );
+  /** Lock or Unlock what is selected (Ctrl+L): the one drawn last. */
+  const toggleLockRef = useRef<() => void>(() => {});
   /** Key presses (not a modifier alone) and pointer presses on the window, counted, so a
    * right-click can tell that one came after it while its pick was on its way. */
   const pressesRef = useRef(0);
@@ -3848,6 +3851,11 @@ export function App() {
           void afterPointer(selectAll);
           return;
         }
+        if (k === "l" && !inVcb && !e.shiftKey) {
+          e.preventDefault();
+          void afterPointer(() => toggleLockRef.current());
+          return;
+        }
         if (k === "g" && !inVcb) {
           e.preventDefault();
           void afterPointer(() => {
@@ -4025,7 +4033,15 @@ export function App() {
   useEffect(() => {
     if (viewMenu && (viewMenu.on.scene !== scene || viewMenu.on.selection !== selection.map(entityKey).join(" ") || viewMenu.on.tool !== toolId)) setViewMenu(null);
   }, [viewMenu, scene, selection, toolId]);
-  const hud: { text: string; tone?: "ok" | "err" }[] = [];
+  const selItems = useMemo(() => itemsOf(selection), [selection]);
+  const lock = useMemo(() => lockChoice(st?.graph, selItems), [st?.graph, selItems]);
+  const toggleLock = useCallback(() => {
+    if (!lock) return void setMessage({ text: "Select what to lock or unlock first.", error: false });
+    const what = lock.what || "it";
+    void apply({ op: "set_locked", items: selItems, locked: !lock.locked }, () => (lock.locked ? `Unlocked ${what}.` : `Locked ${what}. Select it and press Ctrl+L to unlock.`));
+  }, [lock, selItems, apply]);
+  toggleLockRef.current = toggleLock;
+  const hud: ViewportProps["hud"] = [];
   if (kernelState === "ready" && st) {
     const s = st.stats;
     hud.push(
@@ -4038,6 +4054,7 @@ export function App() {
     );
     if (st.meshes?.length) hud.push({ text: `${plural(st.meshes.length, "mesh")} not solid (imported)`, tone: "err" });
     if (selection.length) hud.push({ text: `Selection: ${selection.length}` });
+    if (lock) hud.push({ text: lock.locked ? `Locked · Unlock${lock.what ? ` ${lock.what}` : ""}` : "Lock", glyph: lock.locked ? "lock" : "unlock", title: lock.locked ? "It cannot be moved, opened or deleted until you unlock it (Ctrl+L)" : "Keep it from being moved, opened or deleted (Ctrl+L)", onClick: toggleLock });
     else if (target && toolId === "pushpull") hud.push({ text: `Selected: ${describeTarget(target)}` });
   } else if (kernelState === "loading") {
     hud.push({ text: "Kernel loading…" });
@@ -4143,7 +4160,6 @@ export function App() {
   );
 
   // What the selection stands for, once per selection (the menus asked six times a draw).
-  const selItems = useMemo(() => itemsOf(selection), [selection]);
   const menus = useMemo<Record<string, MenuItem[]>>(
     () => ({
       File: [
@@ -4245,7 +4261,7 @@ export function App() {
             ),
         },
         { label: "Hide", disabled: !selItems.length, onSelect: () => void applyFromOutside({ op: "set_hidden", items: selItems, hidden: true }, () => `Hid ${plural(selItems.length, "item")} (the Outliner's eye shows them again).`) },
-        { label: "Lock", disabled: !selItems.length, onSelect: () => void apply({ op: "set_locked", items: selItems, locked: true }, () => `Locked ${plural(selItems.length, "item")}.`) },
+        { label: lock?.label ?? "Lock", keys: "Ctrl+L", title: "A locked group stays put: it cannot be moved, opened or deleted until you unlock it", disabled: !lock, onSelect: toggleLock },
         {
           // #107: what a double-click on a group or component does, so the view's right-click
           // menu holds only menu bar commands. Disabled on a locked one, as the Outliner's Edit

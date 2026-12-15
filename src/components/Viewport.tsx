@@ -4,6 +4,7 @@ import type { Vec3 } from "../lib/edit";
 import { INFERENCE_STYLES, LEGEND_KINDS, type InferenceKind } from "../lib/inferenceStyle";
 import { isMacControlClick } from "../lib/platform";
 import type { UnitSystem } from "../lib/units";
+import { PanelGlyph } from "./glyphs";
 import { NO_HIGHLIGHT, ViewportEngine, webgl2Available, type Highlight, type OverlayItem, type Projection, type ViewId } from "../viewport/engine";
 
 export type KernelState = "loading" | "ready" | "missing" | "error";
@@ -60,8 +61,8 @@ export interface ViewportProps {
   fitSeq: number;
   /** Corner shading: insides drawn darker once the view is still (on when not given). */
   corners?: boolean;
-  /** HUD chips, top-left, as in the mock. */
-  hud: { text: string; tone?: "ok" | "err" }[];
+  /** HUD chips, top-left, as in the mock; one with `onClick` is a button. */
+  hud: { text: string; tone?: "ok" | "err"; glyph?: "lock" | "unlock"; title?: string; onClick?: () => void }[];
   kernel: KernelState;
   /** Data attributes for tests and captures (state hash, watertight, objects, undo). */
   info?: { hash?: string; watertight?: boolean; objects?: number; canUndo?: boolean; canRedo?: boolean; volume?: number; solids?: number };
@@ -306,11 +307,18 @@ export function Viewport(props: ViewportProps) {
       ></canvas>
       <div className="hud">
         {glError ? <span className="err">{glError}</span> : null}
-        {hud.map((h, i) => (
-          <span key={i} className={h.tone}>
-            {h.text}
-          </span>
-        ))}
+        {hud.map((h, i) =>
+          h.onClick ? (
+            <button key={i} type="button" className={h.glyph === "lock" ? "on" : undefined} title={h.title} onClick={h.onClick}>
+              {h.glyph ? <PanelGlyph name={h.glyph} /> : null}
+              {h.text}
+            </button>
+          ) : (
+            <span key={i} className={h.tone}>
+              {h.text}
+            </span>
+          ),
+        )}
       </div>
       {engine
         ? (labels ?? []).map((l, i) => {
