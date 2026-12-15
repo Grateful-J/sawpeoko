@@ -91,6 +91,32 @@ describe("what is cut and what is left", () => {
     expect(nos(statusOf(setFirst(fresh, "A2", true, NOW), model()).ready)).toEqual([3, 2, 1]);
     expect([...finishes(statusOf(one, model()))]).toEqual([[3, ["A1"]], [2, ["A2"]]]);
   });
+  it("cuts each stock's emptiest sheet last, for a part that fails, unless a cabinet asked for first needs it", () => {
+    const m = model();
+    const log = plan();
+    const fill = (no: number, dy: number) => log.sheets[no - 1].parts.forEach((p, i) => (p.at = [0, i * dy, 100000, dy]));
+    fill(1, 50000); fill(2, 50000); fill(3, 10000);
+    const s = statusOf(log, m);
+    expect(nos(s.ready)).toEqual([1, 2, 3]);
+    expect(s.ready.map((r) => !!r.room)).toEqual([false, false, true]);
+    // A1 is asked for first, and its shelf is on sheet 3.
+    expect(nos(statusOf(setFirst(log, "A1", true, NOW), m).ready)[2]).toBe(2);
+    // Another stock's sheets are not weighed against it, and a saw sheet is no place for a router part.
+    log.sheets[2].stock = "4 x 4, 1/2";
+    expect(statusOf(log, m).ready.some((r) => r.room)).toBe(false);
+    log.sheets[2].stock = "4 x 4";
+    log.sheets[2].saw = 1;
+    expect(statusOf(log, m).ready.some((r) => r.sheet.no === 3 && r.room)).toBe(false);
+  });
+  it("says when parts on no sheet may go on the last sheet of their stock, and only then", () => {
+    const m = model();
+    const two = markCut(markCut(plan(), 1, true, NOW), 2, true, NOW);
+    expect(statusOf(two, m).ready.map((r) => r.short)).toEqual([undefined]);
+    const bad = markBad(two, new Set(["1:1"]), true, NOW);
+    expect(statusOf(bad, m).ready.map((r) => r.short)).toEqual([1]);
+    // One more sheet of it to cut: not the last one yet.
+    expect(statusOf(markBad(markCut(plan(), 1, true, NOW), new Set(["1:1"]), true, NOW), m).ready.map((r) => r.short)).toEqual([undefined, undefined]);
+  });
   it("asks for a failed part again, and stops listing it once a good one is cut", () => {
     const bad = markBad(markCut(plan(), 1, true, NOW), new Set(["1:1"]), true, NOW);
     const s = statusOf(bad, model());

@@ -24,6 +24,12 @@ It goes on the list of parts on no sheet. Two ways to cut it again:
 
 New sheets always get numbers no earlier file had, so an old file is never taken for a new one. Once anything is cut, the whole job cannot be saved again: it would cut those sheets twice.
 
+### Use the waste
+
+The emptiest sheet of each stock is kept for last. A part that fails can then go in its empty area instead of on a new sheet (what is left always shares a stock's sheets between doors, fronts and boxes, whatever **Share sheets** says): press **Lay out everything left** while that sheet is still uncut. When it is the last of its stock and a part is on no sheet yet, **Next** says so. Ticking a cabinet **first** that needs the sheet moves it up.
+
+The app does not lay parts on offcuts of sheets already cut, or on a failed part.
+
 ## A measurement was off
 
 Change the cabinet as usual. Every part is compared with the model: cabinet, name, material, size, holes and dados, to 0.1 mm.
@@ -45,5 +51,5 @@ A record that cannot be read is never guessed at: nothing is marked cut, the app
 
 ## Not in it yet
 
-- Offcuts and the good part of a failed sheet as stock.
+- Offcuts of cut sheets, and failed parts, as stock. In the owner's kitchen the room is nearly all on the last sheet of each stock, which is kept for this.
 - The bits and feeds a saved file was made with: change CNC setup and the saved files are as they were.
