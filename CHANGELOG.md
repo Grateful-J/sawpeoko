@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Holding tabs, 2026-12-15)
 
 - **The Carbide Create check catches tabs that would be cut away.** Carbide Create measures a Contour's tabs from the bottom of the cut, so a cut 0.5 mm past the sheet takes 0.5 mm off each one. When nothing would be left, the check says so and what to type.
+- The Carbide Create writer can put tabs on an outline, and refuses a file whose tabs would be cut away, missing or off the part.
 
 ### Added (Grain free by default, 2026-12-15)
 
