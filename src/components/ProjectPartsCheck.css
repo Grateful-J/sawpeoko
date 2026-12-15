@@ -1,0 +1,6 @@
+.part-check ul { padding: 0; list-style: none; margin: 6px 0; }
+.part-check li { padding: 8px 10px; margin-bottom: 5px; background: var(--bg); border-left: 3px solid var(--line); }
+.part-check li:not([data-status="ok"]) { border-color: var(--warn); }
+.part-check li > div { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.part-check li p { margin: 4px 0; color: var(--warn-ink); }
+.part-check small, .part-check span { color: var(--muted); font-size: 12px; }

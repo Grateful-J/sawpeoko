@@ -13,6 +13,12 @@ export { loopRectangles, notchRectangles };
 /** 0.1 mm: a part drawn thinner or thicker than this from its sheet is named. */
 export const THICKNESS_TOLERANCE = 1e-4;
 
+/** Limit is inclusive. Subtracting 0.018 from 0.0181 can leave a few binary rounding bits. */
+export function thicknessMatches(drawn: number, sheet: number): boolean {
+  const roundoff = Number.EPSILON * (Math.abs(drawn) + Math.abs(sheet));
+  return Number.isFinite(roundoff) && Math.abs(drawn - sheet) <= THICKNESS_TOLERANCE + roundoff;
+}
+
 export interface ThicknessMismatch {
   stock: string;
   sheet: number;
@@ -26,7 +32,7 @@ export function thicknessMismatches(n: Nesting): ThicknessMismatch[] {
   for (const p of n.pieces) {
     for (const q of p.placements) {
       const drawn = q.size[0];
-      if (Math.abs(drawn - p.thickness) <= THICKNESS_TOLERANCE) continue;
+      if (thicknessMatches(drawn, p.thickness)) continue;
       let m = out.find((x) => x.stock === p.stock && Math.abs(x.drawn - drawn) <= 1e-9);
       if (!m) {
         m = { stock: p.stock, sheet: p.thickness, drawn, parts: [] };
