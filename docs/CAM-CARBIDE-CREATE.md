@@ -315,14 +315,24 @@ Try a flip on scrap before a real part. A flip mirrored the wrong way puts the c
 
 ## Demo files for tabs and spindle
 
-These three **Save As** files let us check how Carbide Create stores tabs and the spindle choice. Use one small practice job with one closed rectangular outline and an outline toolpath. **No machine, cutting, or G-code export is needed.** Keep the files in the private, ignored `cam-fixtures/` folder at the top of this repository.
+**The shop has supplied the four demos. No repeat is needed.** The private `cam-fixtures/` folder at the repository root is ignored by git. Keep the files there.
 
-1. Save **`base.c2d`** with the Compact Router selected and no tabs. Use your normal units. Leave the same stock, shape, origin, bit and toolpath in all copies.
-2. From that file, add tabs to the outline and make sure the toolpath uses them. Recalculate, check that the simulation shows them, and save as **`tabs.c2d`**. Leave the router choice alone.
-3. Reopen **`base.c2d`**. Change only the router choice to the VFD spindle if your build offers it. Save as **`spindle.c2d`**. If there is no such choice, note what you see and send just the first two files.
-4. In **`notes.txt`**, record the Create build (the existing reader was tested with 876), Core or Pro, units, toolpath type, tab count, width, height and approximate positions, plus the exact router and spindle labels. Include any settings Create changed on its own. A screenshot helps if a setting has no number.
+| File | What the shop example contains |
+|---|---|
+| `squares-with-tabs.c2d` | Tab positions on outlines, plus width, height and the ignore-tabs setting on Cutout and Contour toolpaths |
+| `rpm-tests-.c2d` | Five pocket toolpaths with individual RPM values |
+| `drill+keyhole.c2d` | Drilling and keyhole toolpaths |
+| `v-carve-demo.c2d` | An advanced V-carve toolpath |
 
-Leave the originals untouched. These are data samples only. The [separate comparison below](#comparison-fixtures-carbides-g-code-for-a-test-dxf) is for testing G-code.
+The shop selects its spindle in Carbide Motion. The RPM example already shows how Create stores speed per toolpath. The measurements in the tab example describe that practice job only. **Project setup → Router → Parts held by → Tabs** tells the checker to flag missing tabs. Automatic tab placement still needs a generated sample opened and checked in Create.
+
+### If a new example is needed
+
+1. Pick a small practice job. Use **Save As** to keep a copy with a closed outline, an outline toolpath and no tabs.
+2. Add tabs on the same outline, make sure the path uses them, check the simulation and save a second copy. Keep stock, origin, units, bit and other path settings the same.
+3. Include a short note with the Create build, Core or Pro, units, toolpath type, tab count, width, height and approximate positions. Mention anything Create changed on its own. A screenshot helps if a setting has no number.
+
+No cutting or G-code export is needed. The [separate comparison below](#comparison-fixtures-carbides-g-code-for-a-test-dxf) is for testing G-code.
 
 ## Comparison fixtures: Carbide's G-code for a test DXF
 

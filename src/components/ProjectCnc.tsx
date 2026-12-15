@@ -80,7 +80,7 @@ export function ProjectCnc({ d, units, set, stocks }: { d: Draft; stocks: string
     </details>
     <details className="cam-more">
       <summary>Carbide Create samples for tabs and spindle</summary>
-      <p>Save the same job three ways in cam-fixtures/. Start without tabs, add only tabs in a copy, then change only the spindle in a fresh copy of the original. Note the build and settings. No cutting needed.</p>
+      <p>The shop has examples of tabs and toolpath RPM. For a new example, save a small practice job twice in cam-fixtures/, once without tabs and once with them. Record the Create build and tab settings. Choose the spindle in Carbide Motion. No cutting needed.</p>
     </details>
   </>;
 }

@@ -14,16 +14,14 @@ Part one is the plan ahead, ranked by what it saves at the machine. Part two (fr
 
 ## Now: the VFD spindle (arrives the week of 2026-12-07)
 
-[Carbide Create demo requests and how to save them](CAM-CARBIDE-CREATE.md#demo-files-for-tabs-and-spindle) cover both the spindle choice and tabs. No cutting is needed.
-
-The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes from the file, not a dial. Carbide Create needs the right machine and spindle choice, and every tool needs an RPM inside the spindle's range. Done in this order:
+The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes from the file, not a dial. The spindle is chosen in Carbide Motion only, and every tool needs an RPM inside the spindle's range. Done in this order:
 
 | Step | What you get | Waiting on |
 |---|---|---|
 | First-day checklist | A one-page sheet for mounting, wiring, Carbide Motion's setup wizard ("VFD Spindle"), warm-up, collets, and an RPM check at four speeds. `docs/SPINDLE.md` | Nothing: from Carbide's guide |
 | Spindle as the head | Project setup's head set to **VFD spindle**: every toolpath gets an RPM inside 8,000 to 24,000 (Carbide's guide), and a file asking for less or more is refused with the fix. Router files stay exactly as they are. | The owner's yes to switch |
 | The 8 mm bits | Carbide 3D #213 (rougher) and #214 (compression) are already project bits, but **today no file can be written for either**: no feed is carried for an 8 mm bit, so the layer is refused. Carbide Create's own preset feeds (its built-in library) become their starting values. | Calipers: the #214's up-cut length (its first pass must go below it), flute count and flute length. Neither is published on Carbide's page. |
-| Carbide Create files for the spindle | The tool records in each .c2d carry the spindle RPM. Checked the usual way: a probe file the owner opens, edits and saves in Carbide Create 876. | How Carbide Create stores the spindle choice: not public, so it has to be read from a saved file |
+| Carbide Create files for the spindle | The tool records in each .c2d carry the spindle RPM. Checked the usual way: a probe file the owner opens, edits and saves in Carbide Create 876. | The owner opening one. The file does not store the spindle |
 | Tool library for the spindle | A Carbide Create tool library CSV for the spindle bits, beside the Compact Router one. | The bits measured |
 | RPM as measured | The speed the VFD shows against the speed asked for. Forum users report 5 to 10% under at high speed (opinion). If it differs, Project setup keeps the shop's own correction. | The owner's readings at 8k, 16k, 18k and 24k |
 | Feed ladder on scrap | A test file that cuts the same slot at rising feeds per bit and sheet, so the shop's own numbers replace the presets. | The spindle running |
@@ -35,7 +33,7 @@ Ranked by value to a 4 x 4 cabinet shop.
 | # | Feature | Why it matters | What it needs |
 |---|---|---|---|
 | 0 | **The kitchen in one flow** | Click a wall for a run with its cabinets, ladders and top; click a cabinet's side to add a cabinet, a fridge or a filler; snap on/off with a distance; one list of checks. Today one job is spread over three panels, 35 buttons and 9 tools. The plan: [ONE-FLOW.md](ONE-FLOW.md). | Mate keeping Z and frames following loosely (2026-12-05), then F1 to F5 in order |
-| 1 | **Holding plan per sheet** | Holding sheets down is the most-asked question from Shapeoko cabinet makers (opinion). Each sheet would get its tabs or skin, screw zones clear of every part and toolpath, and the order to cut them. | The skin is built. Tabs need Carbide Create's tab fields read from a saved file. |
+| 1 | **Holding plan per sheet** | Holding sheets down is the most-asked question from Shapeoko cabinet makers (opinion). Each sheet would get its tabs or skin, screw zones clear of every part and toolpath, and the order to cut them. | The skin is built. The [tab and RPM demos](CAM-CARBIDE-CREATE.md#demo-files-for-tabs-and-spindle) are in hand. Tab placement needs a generated sample checked in Create. |
 | 2 | **Fewer tool changes** | Every change is a BitSetter trip. Group each sheet's toolpaths by bit and report the changes per sheet and per job. | Nothing new |
 | 3 | **Machine time per sheet and per job** | Plan the day, and know when the track saw work fits in. Computed from the shop's own feeds, labelled an estimate. | Carbide's rapid speed for the 5 Pro is not published in a readable spec (a forum post quotes 5,000 mm/min), so it starts as a typed value. |
 | 4 | **4 x 8 sheets on the 4 x 4 bed, tiled** | Today a 4 x 8 sheet is split on the track saw and each half nested. Tiling cuts one sheet in two registered setups. Carbide Create has it only in Pro. | The registration method (pins or a fence) chosen by the owner |

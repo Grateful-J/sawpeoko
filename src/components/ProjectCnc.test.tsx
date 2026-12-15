@@ -35,6 +35,8 @@ it("previews measured stock before nesting, stages changes and rechecks a previo
   const apply = openSetup({ stockLibrary: async () => nest.library });
   change("Default cut order", "lowers");
   tab(/Router/);
+  fireEvent.click(dialog().getByText("Carbide Create samples for tabs and spindle"));
+  expect(dialog().getByText(/Choose the spindle in Carbide Motion/)).toBeTruthy();
   change("Parts held by", "tabs");
   change("Cut through by (mm)", "0.8");
   change("Job sheet material", "baltic-birch");
