@@ -29,7 +29,7 @@ function obstacles(room,c,cabs) {
   }
   for (const a of room.appliances ?? []) {
     const h=hoodBox(room,a), body=applianceBox(room,a)?.box;
-    if (h) add("hood envelope",h.poly,h.z0,h.z1);
+    if (h) add(a.hood?.microwave ? "microwave and cabinet" : "hood envelope",h.poly,h.z0,h.z1);
     if (body) add(a.name,body.poly,body.z0,body.z1);
   }
   for (const cab of cabs) {

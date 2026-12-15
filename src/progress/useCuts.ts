@@ -1,0 +1,343 @@
+// The cut record of the open project, and the layout of what is left. App.tsx gives it the whole
+// job's nesting and the kernel; it gives back the record compared with the model as it is, and,
+// when asked for, a second nesting of only what is still to cut. The whole job's nesting is never
+// changed by it.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { KernelClient } from "../kernel/client";
+import type { CutList, DocState, Item, Nesting } from "../kernel/types";
+import { assemblyIndex } from "../lib/assembly";
+import { friendlyError } from "../lib/names";
+import type { NestStamp } from "../nesting/exportGuard";
+import { sameStamp } from "../nesting/exportGuard";
+import { measureNest } from "../nesting/measure";
+import { keepLog, keptLog, keptLogs, type Kept } from "./mirror";
+import { itemKey } from "./nestLeft";
+import { anyCut, logIn, numberedFrom, recordPlan, withLog, type CutLog, type PlanInfo } from "./record";
+import { shapesOf, unturned, unit } from "./shape";
+import { statusOf, type Status, type Want } from "./status";
+
+/** What the Nesting section lays out: the whole job, everything not cut, or only what no good sheet has. */
+export type Layout = "job" | "left" | "recuts";
+
+/** A sheet's saved file and its minutes, by the sheet's number. */
+export type SavedSheets = ReadonlyMap<number, { file: string; min?: number }>;
+
+export interface CutsInput {
+  kernel: { readonly current: KernelClient | null };
+  queue: { readonly current: Promise<unknown> };
+  /** The whole job's nesting when it is of the model as it is, else null. */
+  whole: Nesting | null;
+  visibleOnly: boolean;
+  /** Progress or Nesting is on screen. */
+  shown: boolean;
+  state: () => DocState | undefined;
+  stamp: () => NestStamp | null;
+  docName: () => string | null;
+  say: (m: { text: string; error: boolean; actions?: { label: string; run: () => void }[] }) => void;
+}
+
+const asGraph = (s: DocState) => s.graph;
+
+/** Every part of a nesting as the model has it: shape, cabinet, material. */
+async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise<{ wants: Want[]; info: Omit<PlanInfo, "now" | "newId" | "files"> }> {
+  const list: CutList = await k.cutList({ rounding: "sixteenth", visible_only: false });
+  const material = new Map(list.rows.flatMap((r) => r.occurrences.map((o) => [itemKey(o.item), r.material] as const)));
+  const measured = await measureNest(k, asGraph(s).objects, unturned(n));
+  const shapes = shapesOf(n, measured);
+  const owner = assemblyIndex(asGraph(s));
+  const cabOf = (q: { item: Item }) => owner(q.item)?.name ?? null;
+  const materialOf = (q: { item: Item }) => material.get(itemKey(q.item)) ?? null;
+  const wants = n.pieces.flatMap((p) => p.placements).map((q): Want => ({
+    item: q.item,
+    ...(q.strip ? { strip: q.strip.n } : {}),
+    tag: q.tag,
+    name: q.strip ? `${q.name}, strip ${q.strip.n} of ${q.strip.of}` : q.name,
+    cab: cabOf(q),
+    material: materialOf(q),
+    shape: shapes.get(q.tag)!,
+  }));
+  return { wants, info: { shapes, cabOf, materialOf } };
+}
+
+/** The numbers a layout of what is left starts after: those of the plan it already is (`stands`:
+ * every sheet of it can still be cut as saved), else every number used. */
+export function numberBase(log: CutLog, n: Nesting, stands: boolean): number {
+  const uncut = log.sheets.filter((s) => !s.cut);
+  if (!stands || !uncut.length || uncut.length !== n.pieces.length) return log.top;
+  const base = uncut[0].no - 1;
+  const same = n.pieces.every((p, i) => {
+    const s = uncut[i];
+    return s.no === base + p.index && s.stock === p.stock && s.parts.length === p.placements.length && s.parts.every((a, j) => {
+      const q = p.placements[j];
+      return a.tag === q.tag && [q.x, q.y, q.dx, q.dy].every((v, c) => unit(v) === a.at[c]);
+    });
+  });
+  return same ? base : log.top;
+}
+
+export function useCuts(i: CutsInput) {
+  const now = useRef(i);
+  now.current = i;
+  const [log, setLogState] = useState<CutLog | null>(null);
+  const logRef = useRef<CutLog | null>(null);
+  const [savedRev, setSavedRev] = useState(0);
+  const savedRef = useRef(0);
+  /** A record in the file that could not be read: put back as it was when the project is saved. */
+  const unread = useRef<unknown>(undefined);
+  const back = useRef<CutLog[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [offers, setOffers] = useState<Kept[]>([]);
+
+  const [layout, setLayoutState] = useState<Layout>("job");
+  const layoutRef = useRef<Layout>("job");
+  const [parts, setParts] = useState<{ of: Nesting; wants: Want[]; stock: Map<string, number>; unplaced: number } | null>(null);
+  const [left, setLeft] = useState<Nesting | null>(null);
+  /** As App's nestNow: read at the moment of a click. */
+  const leftNow = useRef<{ nesting: Nesting | null; pending: boolean; failed: boolean }>({ nesting: null, pending: false, failed: false });
+  const leftStamps = useRef(new WeakMap<Nesting, NestStamp>());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const put = useCallback((l: CutLog | null) => {
+    logRef.current = l;
+    // A layout of what was left a moment ago is not saved from.
+    if (layoutRef.current !== "job") leftNow.current.pending = true;
+    setLogState(l);
+  }, []);
+
+  /** A change to the record: kept in this browser at once. */
+  const change = useCallback((f: (l: CutLog) => CutLog) => {
+    const was = logRef.current;
+    if (!was) return;
+    const l = f(was);
+    back.current = [...back.current.slice(-49), was];
+    setCanUndo(true);
+    put(l);
+    void keepLog({ name: now.current.docName(), log: l });
+  }, [put]);
+
+  const undo = useCallback(() => {
+    const was = back.current.pop();
+    const is = logRef.current;
+    if (!was || !is) return;
+    setCanUndo(back.current.length > 0);
+    const l = { ...was, rev: is.rev + 1, at: new Date().toISOString() };
+    put(l);
+    void keepLog({ name: now.current.docName(), log: l });
+  }, [put]);
+
+  const setLayout = useCallback((l: Layout) => {
+    layoutRef.current = l;
+    leftNow.current = { nesting: null, pending: l !== "job", failed: false };
+    setLeft(null);
+    setLayoutState(l);
+  }, []);
+
+  const start = useCallback((l: CutLog | null, saved: number) => {
+    back.current = [];
+    setCanUndo(false);
+    savedRef.current = saved;
+    setSavedRev(saved);
+    setParts(null);
+    setProblem(null);
+    setLayout("job");
+    put(l);
+  }, [put, setLayout]);
+
+  /** A document was opened (`data`: its plugin-data.json) or made. */
+  const opened = useCallback((data: string | null) => {
+    unread.current = undefined;
+    const found = logIn(data);
+    if (found === "unreadable") {
+      try {
+        unread.current = (JSON.parse(data!) as { cuts?: unknown }).cuts;
+      } catch {
+        /* nothing to put back */
+      }
+      now.current.say({ text: "This project's record of what is cut could not be read: it may be from a newer Sawpeoko. Nothing is marked as cut. It stays in the file.", error: true });
+    }
+    const l = typeof found === "string" ? null : found;
+    start(l, l?.rev ?? 0);
+    if (l) void keptLog(l.id).then((k) => {
+      if (logRef.current !== l) return;
+      if (!k || k.log.rev <= l.rev) return void (k?.log.rev === l.rev || keepLog({ name: now.current.docName(), log: l }));
+      const n = k.log.sheets.filter((s) => s.cut).length - l.sheets.filter((s) => s.cut).length;
+      now.current.say({
+        text: `You marked more after this file was saved${n > 0 ? `: ${n} more ${n === 1 ? "sheet" : "sheets"} cut` : ""}. Use the newer cut record?`,
+        error: true,
+        actions: [
+          { label: "Use the newer one", run: () => logRef.current === l && (put(k.log), now.current.say({ text: "The newer cut record is in. Save the project to keep it in the file.", error: false })) },
+          { label: "Keep the file's", run: () => logRef.current === l && change(() => ({ ...l, rev: k.log.rev + 1 })) },
+        ],
+      });
+    });
+  }, [start, put, change]);
+
+  /** Records in this browser, for a project that has none (a crash before its first save). */
+  useEffect(() => {
+    if (!i.shown || log) return setOffers([]);
+    let stale = false;
+    void keptLogs().then((all) => !stale && setOffers(all.filter((k) => anyCut(k.log)).slice(0, 5)));
+    return () => {
+      stale = true;
+    };
+  }, [i.shown, log]);
+  const bringBack = useCallback((k: Kept) => {
+    if (logRef.current) return;
+    unread.current = undefined;
+    put(k.log);
+  }, [put]);
+
+  // ---- the record against the model ----------------------------------------------------------
+
+  const has = !!log;
+  useEffect(() => {
+    const n = i.whole;
+    if (!has || !i.shown || !n) return;
+    let stale = false;
+    setBusy(true);
+    void (async () => {
+      const { kernel, queue, state, stamp, visibleOnly } = now.current;
+      await queue.current;
+      const k = kernel.current;
+      const at = stamp();
+      const s = state();
+      if (!k || !s || stale) return;
+      // Every part of the model, drawn or not: a hidden cabinet is still to be cut.
+      const all = visibleOnly ? await k.nest({ visible_only: false }) : n;
+      const { wants } = await partsOf(k, s, all);
+      if (stale || !sameStamp(at, stamp())) return;
+      setParts({ of: n, wants, stock: new Map(all.library.stocks.map((x) => [x.name, unit(x.thickness)])), unplaced: all.unplaced.length });
+      setProblem(null);
+    })()
+      .catch((e) => !stale && setProblem(`What is left could not be worked out: ${friendlyError(e instanceof Error ? e.message : String(e))}`))
+      .finally(() => !stale && setBusy(false));
+    return () => {
+      stale = true;
+    };
+  }, [has, i.shown, i.whole]);
+
+  const fresh = !!parts && parts.of === i.whole;
+  const status: Status | null = useMemo(() => (log && parts && fresh ? statusOf(log, parts.wants, parts.stock) : null), [log, parts, fresh]);
+
+  // ---- the layout of what is left --------------------------------------------------------------
+
+  const wanted = useMemo(() => {
+    if (layout === "job" || !status) return null;
+    const items = new Map<string, Item>();
+    for (const l of status.left) if (layout === "left" || l.sheet === null) items.set(itemKey(l.want.item), l.want.item);
+    return [...items.values()];
+  }, [layout, status]);
+  const [leftBusy, setLeftBusy] = useState(false);
+  const [leftProblem, setLeftProblem] = useState<string | null>(null);
+  useEffect(() => {
+    if (layout === "job") return;
+    leftNow.current.pending = true;
+    if (!wanted || !log) return;
+    if (!wanted.length) {
+      leftNow.current = { nesting: null, pending: false, failed: false };
+      setLeft(null);
+      setLeftProblem(null);
+      return;
+    }
+    let stale = false;
+    setLeftBusy(true);
+    void (async () => {
+      await now.current.queue.current;
+      const at = now.current.stamp();
+      const raw = await now.current.kernel.current!.nestLeft({}, wanted);
+      if (stale) return;
+      const n = numberedFrom(raw, numberBase(log, raw, !status?.stale.length));
+      if (at) leftStamps.current.set(n, at);
+      leftNow.current = { nesting: n, pending: false, failed: false };
+      setLeft(n);
+      setLeftProblem(null);
+      setLeftBusy(false);
+    })().catch((e) => {
+      if (stale) return;
+      leftNow.current = { ...leftNow.current, pending: false, failed: true };
+      setLeftBusy(false);
+      setLeftProblem(`What is left could not be laid out: ${friendlyError(e instanceof Error ? e.message : String(e))}`);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [layout, wanted, log, status]);
+
+  // ---- recording a plan -------------------------------------------------------------------------
+
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  /**
+   * Read this layout's parts before its files are saved; the result records it once they are.
+   * Throws when the record could not hold it, so a file is never saved that is not tracked.
+   */
+  const prepare = useCallback(async (n: Nesting): Promise<(files?: SavedSheets) => void> => {
+    const { kernel, state } = now.current;
+    const k = kernel.current;
+    const s = state();
+    if (!k || !s) throw new Error("the kernel is not loaded");
+    const { info } = await partsOf(k, s, n);
+    const of = layoutRef.current;
+    const was = logRef.current;
+    const st = statusRef.current;
+    if (of === "recuts" && !st) throw new Error("what is left is still being worked out");
+    const keep = new Set(of === "recuts" ? st!.ready.map((r) => r.sheet.no) : []);
+    const make = (files?: SavedSheets) => recordPlan(was, n, { ...info, files, now: new Date(), newId: () => crypto.randomUUID() }, keep);
+    make();
+    return (files) => {
+      // A sheet marked while the files were on their way is in one of them too.
+      if (logRef.current !== was) throw new Error("the files are written, but something was marked in Progress while they were. Save them again");
+      const l = make(files);
+      back.current = [];
+      setCanUndo(false);
+      unread.current = undefined;
+      put(l);
+      void keepLog({ name: now.current.docName(), log: l });
+    };
+  }, [put]);
+
+  // ---- in the project file --------------------------------------------------------------------------
+
+  /** plugin-data.json with the record in it, and what to call once that file is written. */
+  const toFile = useCallback((plugins: string | null): { text: string; saved: () => boolean } => {
+    const l = logRef.current;
+    const text = !l && unread.current !== undefined ? JSON.stringify({ ...(plugins ? (JSON.parse(plugins) as object) : { version: 1, plugins: {} }), cuts: unread.current }) : withLog(plugins, l);
+    return {
+      text,
+      saved: () => {
+        savedRef.current = l?.rev ?? 0;
+        setSavedRev(savedRef.current);
+        return (logRef.current?.rev ?? 0) === savedRef.current;
+      },
+    };
+  }, []);
+
+  return {
+    log,
+    status,
+    unplaced: parts?.unplaced ?? 0,
+    busy: busy || (has && !!i.whole && !fresh),
+    problem,
+    change,
+    undo: canUndo ? undo : null,
+    offers,
+    bringBack,
+    layout,
+    layoutRef,
+    setLayout,
+    left,
+    leftNow,
+    leftStamps,
+    leftBusy: leftBusy || (layout !== "job" && !wanted),
+    leftProblem,
+    /** Nothing to lay out: everything is cut, or (recuts) on a sheet that stands. */
+    nothing: layout !== "job" && !!wanted && !wanted.length,
+    prepare,
+    opened,
+    toFile,
+    dirty: (log?.rev ?? 0) !== savedRev,
+    dirtyNow: () => (logRef.current?.rev ?? 0) !== savedRef.current,
+  };
+}
+export type Cuts = ReturnType<typeof useCuts>;

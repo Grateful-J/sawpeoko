@@ -25,7 +25,7 @@ export function fridgeTips(x) {
       const s = sides(x, e, p.space[0], p.space[1]);
       if (atLeast(s.left, 15 * IN) || atLeast(s.right, 15 * IN)) continue;
       const across = facing(x, e).some((f) => {
-        if (f.d - p.a.depth > 48 * IN + TOL) return false;
+        if (f.d - p.a.depth - (p.a.clear.rear ?? 0) > 48 * IN + TOL) return false;
         return (x.ivs.get(f.g.i) ?? []).some(([a, b]) => {
           const [c, d] = [a, b].map((v) => project(e.g, at(f.g, v)).s).sort((m, n) => m - n);
           return atLeast(b - a, 15 * IN) && Math.min(d, p.s[1]) - Math.max(c, p.s[0]) > TOL;

@@ -269,6 +269,8 @@ export interface JobSheet {
   order: CutStep[];
   /** Bit changes in the order, counting each layer with no bit as a bit of its own. */
   changes: number;
+  /** The sheet cut before this one (`index`) leaves this one's first bit in: no change to start. */
+  keeps?: number;
   parts: JobPart[];
   holdDown: string;
   flip: string[];
@@ -310,6 +312,8 @@ export interface JobSheetInput {
   /** Edge banding for a part: the bands it carries (the cut list's `bom`, `bandingByItem`), or
    * null for a line to write on. */
   banding?: (q: Placement) => string | null;
+  /** The bits picked for this sheet (bitPlan.ts). Absent: the bits as set. */
+  bits?: SheetBits | null;
 }
 
 const src = (id: SourceId) => SOURCES[id] as Source;
@@ -548,14 +552,40 @@ function bitFor(shop: Shop, kind: LayerKind): { tool: Tool | null; why: string }
  * face (an 8 mm one with a 3/8 in up-cut part, in a 1/4 in back). Then the widest of the job's
  * other compression bits that does cut it, no wider than the profile bit: the gap is sized for that.
  */
-function outlineFor(shop: Shop, piece: Pick<StockPiece, "thickness">): { tool: Tool | null; why: string } {
+function outlineFor(shop: Shop, piece: Pick<StockPiece, "thickness">, want: string | null = null): { tool: Tool | null; why: string } {
   const pick = bitFor(shop, "profile");
   const t = pick.tool;
-  if (!t || t.type !== "compression" || t.upcut === null || t.diameter === null || !tooShallowFor(t, piece.thickness)) return pick;
-  const other = [bitFor(shop, "pocket").tool, bitFor(shop, "narrow").tool]
-    .filter((b): b is Tool => b?.type === "compression" && b.diameter !== null && b.diameter <= t.diameter! + 1e-9 && !tooShallowFor(b, piece.thickness) && b.cuttingLength !== null && b.cuttingLength >= piece.thickness + THROUGH_EXTRA - 1e-9)
-    .sort((a, b) => b.diameter! - a.diameter!)[0];
-  return other ? { tool: other, why: `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${other.name} cuts it` } : pick;
+  if (!t || t.type !== "compression" || t.upcut === null || t.diameter === null) return pick;
+  const other = otherOutline(shop, piece, t);
+  if (other && tooShallowFor(t, piece.thickness)) return { tool: other, why: `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${other.name} cuts it` };
+  return other && other.id === want ? { tool: other, why: "picked for this sheet to save a bit change (Project setup > Bits > Minutes for a bit change)" } : pick;
+}
+
+/** The widest of the job's other compression bits that cuts this sheet's outlines as well as the
+ * profile bit `t` would: no wider (the gap is sized for that), past its up-cut part, and long enough. */
+function otherOutline(shop: Shop, piece: Pick<StockPiece, "thickness">, t: Tool): Tool | null {
+  return (
+    [bitFor(shop, "pocket").tool, bitFor(shop, "narrow").tool]
+      .filter((b): b is Tool => b?.type === "compression" && b.id !== t.id && b.upcut !== null && b.diameter !== null && b.diameter <= t.diameter! + 1e-9 && !tooShallowFor(b, piece.thickness) && b.cuttingLength !== null && b.cuttingLength >= piece.thickness + THROUGH_EXTRA - 1e-9)
+      .sort((a, b) => b.diameter! - a.diameter!)[0] ?? null
+  );
+}
+
+/** The bits that may cut one sheet's outlines, the one it gets with nothing picked first (bitPlan.ts). */
+export function outlineBits(shop: Shop, piece: Pick<StockPiece, "thickness">): Tool[] {
+  const first = outlineFor(shop, piece).tool;
+  const t = bitFor(shop, "profile").tool;
+  if (!first || !t || first !== t || t.type !== "compression" || t.upcut === null || t.diameter === null) return first ? [first] : [];
+  const other = otherOutline(shop, piece, t);
+  return other ? [first, other] : [first];
+}
+
+/** What one sheet is cut with when bit changes are counted (bitPlan.ts): its outline bit, and the
+ * bit still in the spindle from the sheet cut before it (`after`, that sheet's index). */
+export interface SheetBits {
+  outline: string | null;
+  loaded: string | null;
+  after: number | null;
 }
 
 const fitsIn = (t: Tool | null, w: number) => (t && t.diameter !== null ? t.diameter < w - 1e-9 : null);
@@ -652,8 +682,10 @@ function feedLines(res: FeedsResult, tool: Tool, shop: Shop, metric: boolean): F
 /** The cut order: drills and pockets, then cutouts, then profiles, then the FLIP_ layers in a
  * second setup; within each, the layers that share a bit together, the bits ordered so the
  * fewest changes are made (each phase's order tried; few bits, so it is quick). Every cut layer
- * is in it: a layer with no bit is a step of its own, to choose a bit for, counted as a bit. */
-function cutOrder(layers: JobLayer[], finish = false): { order: CutStep[]; changes: number } {
+ * is in it: a layer with no bit is a step of its own, to choose a bit for, counted as a bit.
+ * `loaded`: the bit already in. The order that starts with it wins, where that saves a change;
+ * `changes` is still those on this sheet, and `swap` is the one before its first step. */
+export function cutOrder(layers: readonly JobLayer[], finish = false, loaded: string | null = null): { order: CutStep[]; changes: number; swap: boolean } {
   // Finish on the saw: NOTCH_THRU after the other pockets, the score before the profile, which is
   // then optional. The same three phases as ever otherwise.
   const notch = (l: JobLayer) => finish && l.name === "NOTCH_THRU";
@@ -684,7 +716,7 @@ function cutOrder(layers: JobLayer[], finish = false): { order: CutStep[]; chang
   });
   const perms = <T,>(xs: T[]): T[][] => (xs.length <= 1 || xs.length > 6 ? [xs] : xs.flatMap((x, i) => perms([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r])));
   // Best (fewest changes) per last bit after each phase.
-  let states: { last: string | null; cost: number; seq: Group[][] }[] = [{ last: null, cost: 0, seq: [] }];
+  let states: { last: string | null; cost: number; seq: Group[][] }[] = [{ last: loaded, cost: 0, seq: [] }];
   for (const gs of groups) {
     if (!gs.length) {
       states = states.map((s) => ({ ...s, seq: [...s.seq, []] }));
@@ -713,7 +745,9 @@ function cutOrder(layers: JobLayer[], finish = false): { order: CutStep[]; chang
       prev = g.key;
     }
   });
-  return { order, changes: best.cost };
+  const first = best.seq.find((gs) => gs.length)?.[0].key ?? null;
+  const swap = loaded !== null && first !== null && first !== loaded;
+  return { order, changes: best.cost - (swap ? 1 : 0), swap };
 }
 
 /** Which face is up on the router, from the part's measured cuts (src/nesting/machine.ts
@@ -790,7 +824,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
   const routerOnly = finish ? routerOnlyNote(piece, features) : null;
   if (routerOnly) notes.push(routerOnly);
 
-  const sheetOutline = outlineFor(shop, piece);
+  const sheetOutline = outlineFor(shop, piece, input.bits?.outline);
   const outline = (kind: LayerKind) => (sheetOutline.tool === profileTool(shop) ? bitFor(shop, kind) : sheetOutline);
   const layers: JobLayer[] = names.map((name) => {
     const { toolpath, kind, cut } = toolpathOf(name, metric, finish);
@@ -893,7 +927,8 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     return layer;
   });
 
-  const { order, changes } = cutOrder(layers, finish);
+  const { order, changes, swap } = cutOrder(layers, finish, input.bits?.loaded ?? null);
+  const kept = input.bits?.loaded && input.bits.after !== null && !swap && order.length ? input.bits.after : null;
   const threshold = holdDownOf(shop.jobs, metric);
   const parts: JobPart[] = piece.placements
     .map((q) => {
@@ -953,6 +988,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     layers,
     order,
     changes,
+    ...(kept !== null ? { keeps: kept } : {}),
     parts,
     holdDown: `Flagged: ${fineU(threshold, units)} wide or narrower, the hold-down width in CNC setup > Files and labels${shop.jobs.holdDown === null ? " (Sawhorse's default, not a standard: none was found)" : ""}. The last pass of a profile frees each part: give every profile tabs or a skin, or hold every part with a vacuum table. Put screws and clamps only where nothing is cut.`,
     flip,
@@ -1021,7 +1057,7 @@ export function feedText(f: FeedLine): string {
 export function orderSummary(js: JobSheet): string {
   const keys = new Set(js.order.map((s) => (s.tool ? s.tool.id : `none:${s.layers.join()}`)));
   const open = js.order.filter((s) => !s.tool).length;
-  return `${plural(keys.size, "bit")}${open ? ` (${open} still to choose)` : ""}, ${plural(js.changes, "tool change")}${open ? ", counting each layer with no bit as a bit of its own" : ""}`;
+  return `${plural(keys.size, "bit")}${open ? ` (${open} still to choose)` : ""}, ${plural(js.changes, "tool change")}${open ? ", counting each layer with no bit as a bit of its own" : ""}${js.keeps ? `, starting with the bit sheet #${js.keeps} leaves in` : ""}`;
 }
 
 /** What the job sheet says about the layer the DXF's layer table always has. */
@@ -1118,8 +1154,9 @@ export function jobSheetsText(sheets: JobSheet[], title: string, order?: string)
 /** Every router sheet's job sheet, each named for the DXF that CNC files writes for it.
  * `all` is the whole nesting; `measured`, its router share's cuts (null: not measured). The
  * title is no longer part of a file's name (the job's folder carries it): `_title` stays so
- * the callers do not change. */
-export function jobSheets(all: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, _title: string, ownerOf: (q: Placement) => string | null, banding?: (q: Placement) => string | null): JobSheet[] {
+ * the callers do not change. `bits`: what each sheet is cut with when bit changes are counted
+ * (bitPlan.ts), in the router share's order. */
+export function jobSheets(all: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, _title: string, ownerOf: (q: Placement) => string | null, banding?: (q: Placement) => string | null, bits?: readonly SheetBits[] | null): JobSheet[] {
   const n = routerShare(all);
-  return n.pieces.map((_, i) => labelJobSheet(jobSheet({ n, index: i, measured, shop, units, file: cncFileName(n, i), ownerOf, all, banding }), shop));
+  return n.pieces.map((_, i) => labelJobSheet(jobSheet({ n, index: i, measured, shop, units, file: cncFileName(n, i), ownerOf, all, banding, bits: bits?.[i] }), shop));
 }

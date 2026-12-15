@@ -22,6 +22,7 @@ The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes fro
 | Spindle as the head | Project setup's head set to **VFD spindle**: every toolpath gets an RPM inside 8,000 to 24,000 (Carbide's guide), and a file asking for less or more is refused with the fix. Router files stay exactly as they are. | **Built 2026-12-15** |
 | The 8 mm bits | The #214 (compression) cuts the outlines of 1/2 and 3/4 in sheets and the hinge cups; the 1/4 in compression bit cuts the dados and 1/4 in sheets. The #213 (rougher) is on no job: an up-cut bit lifts a prefinished face. | **Built 2026-12-15, not cut yet.** Scrap, then one real sheet |
 | Carbide Create files for the spindle | The tool records in each .c2d carry the spindle RPM. Checked the usual way: a probe file the owner opens, edits and saves in Carbide Create 876. | The owner opening one. The file does not store the spindle |
+| Fewer bit changes | **Minutes for a bit change** in Project setup: each sheet's outline bit and first bit are picked so cutting and changing together take least. The owner's kitchen at 4 minutes: 876 min and 72 changes, against 798 and 110 with the 8 mm wherever it is safe. | **Built 2026-12-15, not cut yet.** The owner timing a change |
 | Tool library for the spindle | A Carbide Create tool library CSV for the spindle bits, beside the Compact Router one. | The bits measured |
 | RPM as measured | The speed the VFD shows against the speed asked for. Forum users report 5 to 10% under at high speed (opinion). If it differs, Project setup keeps the shop's own correction. | The owner's readings at 8k, 16k, 18k and 24k |
 | Feed ladder on scrap | A test file that cuts the same slot at rising feeds per bit and sheet, so the shop's own numbers replace the presets. | The spindle running |
@@ -41,7 +42,7 @@ Ranked by value to a 4 x 4 cabinet shop.
 | 6 | **Part labels** | A label per part with cabinet, part and edge marks, on the job sheet and as printable stickers, so assembly and banding go quickly. | A label printer size from the owner |
 | 7 | **Sheet out of square** | A sheet can sit up to 1/2 in out of square on the bed. The planner keeps that margin, and the job sheet says where to measure. | Built in part (edge margin); the measuring steps are next |
 | 8 | **Dogbones and T-bones** | Inside corners for joinery that the bit cannot make square, drawn for you where a part needs them. | Only for joints that need it: frameless boxes rarely do |
-| 9 | **Remnants** | Offcuts large enough to keep go into the stock list and are used first in the next job. | A minimum keepable size from the owner |
+| 9 | **Remnants** | The emptiest sheet of each stock is cut last, so a failed part goes in its empty area ([PROGRESS.md](PROGRESS.md)). Laying parts on loose offcuts is not built: in the owner's kitchen it would add little. | Built in part |
 | 10 | **Edge-banding and laminate report** | Every banded edge by part, its length, and the laminate area, for the order and the bench. | Built: banding in the shopping list, laminate in **Laminate cut plan** |
 
 ## Later: a SketchUp you don't miss
@@ -68,7 +69,7 @@ Carried over from the work so far. Nothing here is built until its numbers are q
 
 ## Open questions for the owner
 
-1. **Bit changes:** how long does one take with the spindle? The 8 mm saves about 5 minutes of cutting for each change it adds on 3/4 in sheets, but under 2 on 1/2 in ones.
+1. **Bit changes:** how long does one take with the spindle? Time one and type it in Project setup > Bits. The app starts at 4 minutes, a guess.
 2. **Tiling:** registration pins in the spoilboard, or a fence and a stop?
 3. **Labels:** what label printer or sticker size?
 4. **Remnants:** the smallest offcut worth keeping?
@@ -104,7 +105,7 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 | A wide shelf | A Check row past 36 in. Trade opinion only; the standard's table could not be read. | Built |
 | Shelf slots | **Shelf type > Slots**: dados open at the front, stopped at the back, a row up each side; loose shelves slide into any one. The spacing is a starting value. | Built |
 | Doors from another sheet than the box | **4 · Materials > Doors** and **Fronts sheet**: laminated doors on a plain birch box. The door's thickness, its hinge cup, how far it stands out; the box is untouched. | Built |
-| No grain on a sheet | Project setup's **No grain** box beside a carcass sheet: a laminate's parts may turn 90 degrees on it, so fewer sheets. Plain birch keeps its grain. | Built |
+| Grain free by default | Project setup's **Grain**: no grain on any sheet, so parts turn to fit and materials on one stock share its sheets. Or keep the grain on every sheet, or set it on each. | Built |
 | Laminate on an outside face | **Laminated by hand** on a side: the typed width is the finished width, so the box is narrower by the laminate. | Built |
 | Laminate from sheets | Project setup's **Comes as > Sheets I cut and glue**: both faces of the fronts, edges as strips, the sides you pick and the uppers' bottoms. The sheets to buy, a cut plan, and the room and its lights measured with it on ([LAMINATE.md](LAMINATE.md)). | Built |
 | Stock per part | One face of a cabinet (a side, a shelf) from a sheet of another thickness. Changes every joint that part touches. | Last |
@@ -190,6 +191,12 @@ Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pair
 | Short names, one folder | `Kitchen 2026-12-03/CNC/05 Cabinet plywood - 4 x 4 sheet, 3-4 - 1 of 2.c2d`, the run sheet at the top. One pick of where to put it in Chrome and Edge; one .zip elsewhere. The desktop app needs one more permission for a real folder. | Built |
 | Install plan per wall | **File > Export > Build plans (PDF)…**: a page per wall, an elevation as you face it, each cabinet by its label, running dimensions from the wall's left end, heights from the floor, and a table. | Built |
 | Assembly sheet per cabinet | A page per cabinet: a lettered front view, the parts with cut sizes, the hardware, the planner's own hand steps, the diagonal to check across the back. No assembly order: no source was read for one. | Built |
+
+## 4a. Progress
+
+| Step | What you get | Status |
+|---|---|---|
+| What is cut and what is left | **Cut list > Progress**: mark sheets cut and parts failed, cut the cabinet you want first, lay out only what is left, and see what a changed measurement does to parts already cut ([PROGRESS.md](PROGRESS.md)). | Built |
 
 ## 5. Review by a chat agent
 

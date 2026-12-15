@@ -17,7 +17,7 @@
 // it meanwhile, so once sent it is the one the worker runs: its Cancel stops it by a restart.
 // Before that it is dropped, and nothing else is touched; a rebuild is never refused by a Cancel.
 import { RequestDropped, type CancelHandle } from "./cancel";
-import type { FaceInfo, CutList, CutOptions, Nesting, NestOptions, StockLibrary, ExportFormat, ExportOptions, ImportOptions, Inference, InferQuery, KernelOp, LibraryEntry, OffsetPreview, OffsetSource, OpOutcome, Picked, PickQuery, RequestBody, SceneData, SceneGraph, UvXform, V3, WorkerRequest, WorkerResponse } from "./types";
+import type { FaceInfo, CutList, CutOptions, Nesting, NestOptions, StockLibrary, ExportFormat, ExportOptions, ImportOptions, Inference, InferQuery, Item, KernelOp, LibraryEntry, OffsetPreview, OffsetSource, OpOutcome, Picked, PickQuery, RequestBody, SceneData, SceneGraph, UvXform, V3, WorkerRequest, WorkerResponse } from "./types";
 
 export class KernelUnavailableError extends Error {
   constructor(message: string) {
@@ -530,6 +530,13 @@ export class KernelClient {
   async sheetOrder(rotateFronts: boolean): Promise<Nesting> {
     const n = (await this.call({ kind: "sheetOrder", rotateFronts })).nesting;
     if (!n) throw new Error("No supplier sheet plan returned.");
+    return n;
+  }
+
+  /** Only these parts laid out (what is still to cut), on a copy of the document. */
+  async nestLeft(options: NestOptions, items: Item[]): Promise<Nesting> {
+    const n = (await this.call({ kind: "nestLeft", options, items })).nesting;
+    if (!n) throw new Error("No layout of what is left was returned.");
     return n;
   }
 

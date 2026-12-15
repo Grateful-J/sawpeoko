@@ -10,7 +10,7 @@ test("preview a short batch, apply it and reopen its settings", async ({page}) =
   const d = await openProjectSetup(page);
   await d.getByRole("tab",{name:/Stock/}).click();
   await d.getByLabel("Prefer shorter CNC blanks").check();
-  await d.getByLabel("No grain on all project sheets").check();
+  await expect(d.locator('[data-field="grain"]')).toHaveValue("free");
   for(const [selector,value] of [['[data-field="t-carcass"]','0.75'],['[data-field="t-box"]','0.5'],['[data-field="t-back"]','0.25'],
     ['[data-field="sheet-width"]','47'],['[aria-label="Hold-down band per edge"]','0.5'],['[aria-label="Placement error per edge"]','0.25']]) {
     const i = d.locator(selector);

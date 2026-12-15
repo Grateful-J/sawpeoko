@@ -18,6 +18,7 @@ import { minutesText } from "../nesting/cutTime";
 import { bitName, LAYER_ZERO, narrowestText, orderSummary, stepBefore, stepText, type JobSheet } from "../nesting/jobsheet";
 import type { Grain, NestAlgorithm, Nesting, NestSettings, Placement, StockPiece } from "../kernel/types";
 import { parseLength, type UnitSystem } from "../lib/units";
+import type { Layout } from "../progress/useCuts";
 import { diagram } from "../nesting/diagram";
 import { handWorkLegend, KERF_MAX, nestProblems, type HandWork } from "../nesting/cnc";
 import { spacingLine, trimMin } from "../nesting/spacingFix";
@@ -32,6 +33,9 @@ export interface NestingSectionProps {
   assemblyOf?: (item: Placement["item"]) => Assembly | null;
   ownerOf?: (item: Placement["item"]) => string | null;
   instanceOf?: (item: Placement["item"]) => string | null;
+  /** What is laid out, once a plan is tracked in Progress: the whole job, what is left of it, or
+   * only what no saved sheet has. `cut`: something is cut, so the whole job cannot be saved. */
+  layout?: { value: Layout; set: (l: Layout) => void; cut: boolean; nothing: boolean };
   /** Why there is no nesting (the kernel refused, or is not loaded). */
   problem?: string | null;
   /** Working it out again (the diagrams are of the last result). */
@@ -71,6 +75,9 @@ export interface NestingSectionProps {
   onCnc?: (order?: string) => void;
   /** One Carbide Create project per router sheet with its toolpaths already set up, and the run sheet. */
   onC2d?: (order?: string) => void;
+  /** The sheets' numbers in the cut order picked here ("3,1,2"), or "" for file order: the bits are
+   * picked for it when bit changes are counted. */
+  onSequence?: (order: string) => void;
   onPdf?: () => void;
   /** The tag of the part lit up from the model side (its rectangle shows it). */
   lit?: string | null;
@@ -501,7 +508,7 @@ type DiagramView = { route: string; at: number; all?: boolean };
 const initialView: DiagramView = { route: "", at: 0 };
 const routeOf = (piece: StockPiece) => piece.kind === "board" ? "Boards" : piece.saw ? "Track saw" : "Sheets";
 
-function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem }: NestingSectionProps) {
+function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem, onSequence }: NestingSectionProps) {
   const navRef = useRef<HTMLDivElement>(null);
   const waiting = !!(busy || blocked || problem || !nesting);
   const [search, find] = useState("");
@@ -509,6 +516,8 @@ function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, f
   const [priority, prioritize] = useState<string>(defaultOrder ?? "");
   const choices = useMemo(() => nesting && assemblyOf ? buildChoices(nesting, assemblyOf) : null, [nesting, assemblyOf]);
   const order = useMemo(() => nesting && choices && priority ? buildOrder(nesting, choices, priority) : undefined, [nesting, choices, priority]);
+  const steps = order ? order.pieces.map((q) => q.index).join(",") : "";
+  useEffect(() => onSequence?.(steps), [steps, onSequence]);
   const [normal, setNormal] = useState(initialView);
   // Keep the user's place in the full layout while following a link from Parts.
   const [linked, setLinked] = useState<DiagramView & { target: CutFocus }>();
@@ -699,6 +708,19 @@ export function NestingSection(p: NestingSectionProps) {
           </button>
         ) : null}
       </header>
+      {p.layout ? (
+        <label className="cut-find" data-testid="lay-out">
+          Lay out
+          <select aria-label="Lay out" value={p.layout.value} onChange={(e) => p.layout!.set(e.currentTarget.value as Layout)}>
+            <option value="job">The whole job{p.layout.cut ? " (some is cut)" : ""}</option>
+            <option value="left">What is left</option>
+            <option value="recuts">Only parts with no saved sheet</option>
+          </select>
+        </label>
+      ) : null}
+      {p.layout?.cut && p.layout.value === "job" ? <p className="note" data-testid="lay-out-cut">Some of these sheets are cut. To save new files, lay out what is left.</p> : null}
+      {p.layout && p.layout.value !== "job" && !p.layout.nothing && settings && !settings.share && !settings.mix ? <p className="note">Doors, fronts and boxes on the same stock share sheets in this layout.</p> : null}
+      {p.layout?.nothing ? <p className="note" role="status">{p.layout.value === "left" ? "Every part is cut." : "Every part is cut or on a sheet you have a file for."}</p> : null}
       {settings ? (
         <details className="nest-options" open={!browse.long}>
           <summary>Layout settings</summary>

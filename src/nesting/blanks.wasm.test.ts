@@ -18,7 +18,7 @@ const inch = .0254;
 const bit = { diameter: .25 * inch, name: "Quarter" };
 const pref = { x:false, size:45*inch, band:inch/2, error:inch/4 };
 const tools = withProjectBits([]);
-const setup = {...shopSetup(), blank:pref, allNoGrain:true, thickness:{carcass:.75*inch, box:.5*inch, back:.25*inch}};
+const setup = {...shopSetup(), blank:pref, thickness:{carcass:.75*inch, box:.5*inch, back:.25*inch}};
 
 it("requires explicit allowances, a smaller target and the widest assigned cutter", () => {
   expect(setupProblem(setup,tools)).toBeNull();

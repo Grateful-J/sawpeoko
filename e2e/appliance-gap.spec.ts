@@ -58,9 +58,15 @@ test("dishwasher trim keeps installation clearance separate and can be undone", 
   await openRoomSection(page, "appliances");
   await fld(page, roomPanel, "appKind").selectOption("dishwasher");
   await action(page, roomPanel, "appAdd").click();
+  await expect(room(page)).toContainText("DW80BB707012AA");
+  const depth = fld(page,roomPanel,"appDepth");
+  await depth.fill("24");
+  await depth.press("Enter");
+  await action(page,roomPanel,"appSamsung").click();
+  await expect(depth).toHaveValue(/^25\b/);
   await action(page, roomPanel, "trimPair").click();
   await expect(room(page)).toContainText("24 in opening · 26 in with trim");
-  const count = async () => (await solids(page)).filter(s => Math.abs(s.max[0]-s.min[0]-1)<0.01 && Math.abs(s.max[2]-34)<0.01).length;
+  const count = async () => (await solids(page)).filter(s => Math.abs(s.max[0]-s.min[0]-1)<0.01 && Math.abs(s.max[2]-33.875)<0.01).length;
   expect(await count()).toBe(0);
   await action(page, roomPanel, "trimApply").click();
   await expect.poll(count).toBe(2);

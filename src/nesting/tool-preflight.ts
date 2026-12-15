@@ -4,7 +4,7 @@ import type { Nesting } from "../kernel/types";
 import type { NestProblem } from "./cnc";
 import { pieceNumber, type Units } from "./format";
 import { findPocketCutters } from "./gcode/tool-inventory";
-import { jobSheet } from "./jobsheet";
+import { jobSheet, type SheetBits } from "./jobsheet";
 import type { MeasuredNest } from "./measure";
 
 /** What CNC setup still has to be told about one bit, over every layer of every sheet it cuts. */
@@ -24,12 +24,12 @@ interface BitNeeds {
  * bit, with the deepest cut it must reach, not once for every layer of every sheet it cuts. What
  * is wrong with one layer (no bit, a bit that does not fit) is said for that layer.
  */
-export function cncToolProblems(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, options: { profiles?: boolean } = {}): NestProblem[] {
+export function cncToolProblems(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, options: { profiles?: boolean; bits?: readonly SheetBits[] | null } = {}): NestProblem[] {
   const out: NestProblem[] = [];
   const bits = new Map<string, BitNeeds>();
   for (const [index, piece] of n.pieces.entries()) {
     if (piece.saw) continue;
-    const js = jobSheet({ n, index, measured, shop, units, file: "", ownerOf: () => null });
+    const js = jobSheet({ n, index, measured, shop, units, file: "", ownerOf: () => null, bits: options.bits?.[index] });
     for (const layer of js.layers) {
       if (!layer.cut || (options.profiles === false && layer.kind === "profile")) continue;
       const reasons: string[] = [];

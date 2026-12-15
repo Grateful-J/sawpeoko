@@ -132,7 +132,7 @@ In the Nesting section, click **CNC setup…**. Pick your machine, router and co
 
 ### Batch shorter CNC blanks
 
-In **Project setup → Stock**, check **Prefer shorter CNC blanks**. Give the largest usable X (across) and Y (depth), select one axis and enter a target. Set the target equal to the maximum to try a single size. Enter the clear band and placement error per edge. **No grain on all project sheets** allows rotation of the measured sheet stocks and keeps their thicknesses and machining faces. Use **Stock** to restore individual grain directions.
+In **Project setup → Stock**, check **Prefer shorter CNC blanks**. Give the largest usable X (across) and Y (depth), select one axis and enter a target. Set the target equal to the maximum to try a single size. Enter the clear band and placement error per edge. **Grain** above it says whether parts may turn to fit a blank.
 
 Under **Check**, choose **Preview batch before applying**. Compare CNC blanks, track saw sheets and unplaced parts. Apply only after checking the setup. The model keeps the stock settings. Recheck the cutter assignments on each device.
 

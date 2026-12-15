@@ -7,7 +7,7 @@ import { GAP_MAX, readShared, type Shared } from "../../plugins/cabinet-generato
 // nesting (the model), CNC setup (this device) and the cabinet panel's thicknesses and bit (the
 // cabinet plugin's store). Pure, so it is tested on its own; the last answers are kept on this
 // device so the next project starts from them.
-import type { BlankPreference, KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
+import type { BlankPreference, KernelOp, Nesting, StockDef, StockGrain, StockLibrary } from "../kernel/types";
 import { BASE_LUMBER_MATERIAL, THICKNESS_TOLERANCE, lumberOps, lumberStock } from "../nesting/cnc";
 import type { LaminateStock } from "../cutlist/laminate";
 import { SAME_THICKNESS, feet, millimetres, same, sawDefaults, sawSheet } from "../nesting/sheetset";
@@ -16,6 +16,7 @@ import { renestPatch, trimMin } from "../nesting/spacingFix";
 import type { BitType } from "./chipload";
 import { CHART_DEPTH, COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4, VFD_RPM } from "./data";
 import { CUSTOM_ROUTER, type Shop } from "./store";
+import { CHANGE_MAX, changeMinutesOf } from "./jobs";
 import { pastUpcut, type Tool } from "./tools";
 
 const IN = 0.0254;
@@ -190,7 +191,6 @@ export interface ProjectSetup {
   /** Initial cut sequence. Absent keeps stock order. Runs and individual cabinets are local to one nest. */
   cutOrder?: CutOrder;
   blank?: Omit<BlankPreference,"bit">;
-  allNoGrain?: boolean;
   version: 1;
   cnc: boolean;
   tableSaw: boolean;
@@ -201,12 +201,18 @@ export interface ProjectSetup {
   head: Head;
   /** The spindle's RPM (null: not typed; feeds then say they do not know). */
   spindleRpm: number | null;
+  /** Minutes one bit change takes by hand: each sheet's bits are then picked to finish the job
+   * soonest (src/nesting/bitPlan.ts). Null or absent: the widest safe bit on every sheet. */
+  changeMinutes?: number | null;
   /** The CNC's sheet (metres). */
   sheet: { width: number; length: number };
   /** Each sheet's thickness as the calipers read it (metres); null: none in this project. */
   thickness: Record<SheetRole, number | null>;
   /** A name for the main carcass sheet ("Laminated birch"); "" keeps the sheet's own name. */
   carcassName: string;
+  /** One answer for every sheet: "free" (no grain: parts turn to fit, and share sheets whatever
+   * their material) or "length" (the grain runs the sheet's length). Absent: each sheet says. */
+  grain?: "free" | "length";
   /** A separate factory-faced sheet, measured including both faces. */
   dealer?: { thickness: number | null; noGrain: boolean };
   /** Whether the main carcass sheet has no grain (laminate both sides): its parts may turn 90
@@ -320,10 +326,10 @@ export function defaultSetup(): ProjectSetup {
 
 /** What Project setup starts from in this fork when nothing is kept on the device: the shop it
  * is built for, a Shapeoko 5 Pro on 4 x 4 sheets with a track saw for what does not fit the bed.
- * It stands every row on a ladder base (no toe kicks). `defaultSetup` stays the plain start
+ * It stands every row on a ladder base (no toe kicks), and its cabinets are grain free. `defaultSetup` stays the plain start
  * everything else is measured against, and a setup kept on the device is read as it was saved. */
 export function shopSetup(): ProjectSetup {
-  return { ...defaultSetup(), trackSaw: true, base: "frame" };
+  return { ...defaultSetup(), trackSaw: true, base: "frame", grain: "free" };
 }
 
 const len = (v: unknown, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= hi ? v : null);
@@ -450,7 +456,8 @@ export function switchHead(s: ProjectSetup, head: Head): ProjectSetup {
   const was = defaultBits(s.head);
   const other = new Set(PROJECT_BITS.filter((b) => b.head !== "both" && b.head !== head).map((b) => b.id));
   const pick = (k: "profile" | "pocket" | "narrow" | "hole") => (s[k] === null || other.has(s[k]) || s[k] === was[k] ? d[k] : s[k]);
-  return { ...s, head, spindleRpm: head === "spindle" ? (s.spindleRpm ?? SPINDLE_RPM_START) : s.spindleRpm, owned: [...new Set([...s.owned.filter((id) => !other.has(id)), ...d.owned])], profile: pick("profile"), pocket: pick("pocket"), narrow: pick("narrow"), hole: pick("hole") };
+  const changeMinutes = head === "spindle" && s.changeMinutes === undefined ? { changeMinutes: CHANGE_MINUTES_START } : {};
+  return { ...s, ...changeMinutes, head, spindleRpm: head === "spindle" ? (s.spindleRpm ?? SPINDLE_RPM_START) : s.spindleRpm, owned: [...new Set([...s.owned.filter((id) => !other.has(id)), ...d.owned])], profile: pick("profile"), pocket: pick("pocket"), narrow: pick("narrow"), hole: pick("hole") };
 }
 
 /** Answers read back from storage: anything that does not make sense is the default's. */
@@ -467,7 +474,6 @@ export function readSetup(x: unknown): ProjectSetup {
   const bool = (v: unknown, b: boolean) => (typeof v === "boolean" ? v : b);
   return {
     version: 1,
-    ...(o.allNoGrain===true ? {allNoGrain:true} : {}),
     ...(b && typeof b.x==="boolean" && len(b.size,4) && len(b.band,4*IN) && len(b.error,4*IN)
       ? {blank:{x:b.x,size:b.size!,band:b.band!,error:b.error!}} : {}),
     ...(o.cutOrder === "all" || o.cutOrder === "lowers" || o.cutOrder === "uppers" ? { cutOrder: o.cutOrder } : {}),
@@ -477,9 +483,12 @@ export function readSetup(x: unknown): ProjectSetup {
     finishOnSaw: bool(o.finishOnSaw, d.finishOnSaw),
     head: o.head === "spindle" ? "spindle" : "router",
     spindleRpm: len(o.spindleRpm, 100000),
+    // Blank is kept as null: a spindle setup from before this was asked starts at the starting value.
+    ...(o.changeMinutes === null ? { changeMinutes: null } : changeMinutesOf(o.changeMinutes) !== null ? { changeMinutes: changeMinutesOf(o.changeMinutes) } : o.head === "spindle" ? { changeMinutes: CHANGE_MINUTES_START } : {}),
     sheet: w && l ? { width: w, length: l } : d.sheet,
     thickness: { carcass: len(t.carcass, 2 * IN), box: len(t.box, 2 * IN), back: len(t.back, 2 * IN) },
     carcassName: nameOf(o.carcassName),
+    ...(o.grain === "free" || o.grain === "length" ? { grain: o.grain } : {}),
     ...(o.dealer && typeof o.dealer === "object" ? {dealer:{thickness:len((o.dealer as Record<string,unknown>).thickness,2*IN),noGrain:(o.dealer as Record<string,unknown>).noGrain===true}} : {}),
     carcassNoGrain: bool(o.carcassNoGrain, d.carcassNoGrain),
     moreCarcass: Array.isArray(o.moreCarcass)
@@ -515,8 +524,8 @@ export function loadSetup(): ProjectSetup | null {
 
 export function saveSetup(s: ProjectSetup): void {
   try {
-    // Workholding and rotation permissions belong to this model and stock.
-    localStorage.setItem(PROJECT_KEY, JSON.stringify({ ...s, blank: undefined, allNoGrain: undefined }));
+    // Workholding belongs to this model and its stock.
+    localStorage.setItem(PROJECT_KEY, JSON.stringify({ ...s, blank: undefined }));
   } catch {
     /* storage blocked: asked again next time */
   }
@@ -535,6 +544,9 @@ export function withProjectBits(tools: Tool[]): Tool[] {
 }
 
 /** What the spindle starts at when nobody has typed an RPM: the speed the bit makers' charts are for. A starting value. */
+/** A starting value, not a measurement: the owner's guess before timing one was 3 to 5 minutes (2026-12-15). */
+export const CHANGE_MINUTES_START = 4;
+
 export const SPINDLE_RPM_START = CHART_DEPTH.rpm.value;
 /** The spindle's speeds, in one short line. */
 export const RPM_RANGE = `The spindle runs ${VFD_RPM.low.value.toLocaleString("en-US")} to ${VFD_RPM.high.value.toLocaleString("en-US")} RPM.`;
@@ -570,6 +582,7 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
       return "Allow room for the bit, hold-down band and placement error within 4 in per edge.";
   }
   if (!(s.sheet.width > 0 && s.sheet.length > 0)) return "Type the sheet's width and length.";
+  if (s.cnc && s.changeMinutes != null && changeMinutesOf(s.changeMinutes) === null) return `Under Bits, type up to ${CHANGE_MAX} minutes for a bit change, or leave it blank.`;
   if (s.thickness.carcass === null) return "Measure the carcass sheet with calipers and type it.";
   if ([...Object.values(s.thickness), ...s.moreCarcass.map(m => m.thickness)].some(t => t !== null && len(t, 2 * IN) === null)) return "Under Stock, enter measured thicknesses above zero and up to 2 in (50.8 mm).";
   if (s.thickness.back !== null && s.thickness.back >= s.thickness.carcass) return "The back must be thinner than the carcass.";
@@ -621,6 +634,7 @@ export function applyToShop(shop: Shop, s: ProjectSetup): Shop {
   const has = (id: string | null) => (id !== null && tools.some((t) => t.id === id) ? id : null);
   const outline = tools.find((t) => t.id === s.profile) ?? null;
   // The head's collets, with any others already typed.
+  const { changeMinutes: _was, ...jobs } = shop.jobs;
   const collets = [...(shop.collets ?? []), ...HEAD_COLLETS[s.head]].filter((c, i, all) => all.findIndex((x) => Math.abs(x - c) <= 1e-6) === i);
   return {
     ...shop,
@@ -633,7 +647,7 @@ export function applyToShop(shop: Shop, s: ProjectSetup): Shop {
     profileTool: has(s.profile),
     feeds: { ...shop.feeds, tool: has(s.profile) ?? shop.feeds.tool },
     // A compression outline bit whose up-cut length is known scores with its own first pass.
-    jobs: { ...shop.jobs, tools: { cutout: null, pocket: has(s.pocket), narrow: has(s.narrow), hole: has(s.hole) }, scoreWithProfile: !!outline && pastUpcut(outline) !== null },
+    jobs: { ...jobs, ...(changeMinutesOf(s.changeMinutes) !== null ? { changeMinutes: s.changeMinutes! } : {}), tools: { cutout: null, pocket: has(s.pocket), narrow: has(s.narrow), hole: has(s.hole) }, scoreWithProfile: !!outline && pastUpcut(outline) !== null },
   };
 }
 
@@ -649,8 +663,11 @@ const fits = (s: StockDef, size: { width: number; length: number }) => s.kind ==
 export interface StockPlan {
   op: KernelOp;
   /** One line per sheet: "4 x 4 sheet, 3/4: 23/32 in → 0.752 in". `was` is there when the sheet
-   * was also renamed (a carcass sheet given a name); `grain` "none" when it was set to no grain. */
-  lines: { name: string; from: number | null; to: number; was?: string; grain?: "none"; note?: string }[];
+   * was also renamed (a carcass sheet given a name); `grain` when it was changed: "none" is no grain. */
+  lines: { name: string; from: number | null; to: number; was?: string; grain?: StockGrain; note?: string }[];
+  /** One grain for every sheet: how many sheets not measured here change to it, and whether
+   * materials start to share sheets. */
+  grain?: { to: StockGrain; others: number; share: boolean };
   /** The router's sheets as measured (stock name and thickness), for the caliper check. */
   measured: { stock: string; thickness: number }[];
 }
@@ -684,6 +701,10 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
   const stocks = [...lib.stocks];
   const footprints = [{ size: s.sheet, router: true }, ...(s.trackSaw ? [{ size: sawSheet(metric), router: false }] : [])];
   const carcass = ROLES[0];
+  /** The grain of every sheet, or null: each says. */
+  const all: StockGrain | null = s.grain === "free" ? "none" : s.grain === "length" ? "length" : null;
+  const touched = new Set<string>();
+  let others = 0;
   for (const fp of footprints) {
     const match = (x: StockDef) => s.cnc && s.blank && fp.router
       ? x.kind === "sheet" && same(x.length, fp.size.length) && same(x.width, fp.size.width)
@@ -696,19 +717,19 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
         .sort((a, b) => Math.abs(a.thickness - t) - Math.abs(b.thickness - t))[0];
     /** One sheet wanted: `near` is the existing sheet that becomes it (or none: one is added). */
     // A sheet with no grain is set so; one without it keeps the grain it has (a sheet set by hand stays).
-    const make = (t: number, nominal: string, tag: string, near: StockDef | undefined, noGrain: boolean) => {
-      if (s.allNoGrain) noGrain = true;
+    const make = (t: number, nominal: string, tag: string, near: StockDef | undefined, ticked: boolean) => {
+      const noGrain = all ? all === "none" : ticked;
       const base = baseOf(nominal);
       const want = tag ? `${base} (${tag})` : base;
       let name: string;
       if (near) {
         name = tag ? want : near.name;
         const renamed = name !== near.name;
-        const grain = noGrain ? "none" : s.dealer && (tag === s.carcassName.trim() || tag === "Double-faced") ? "length" : near.grain;
+        const grain = all ? all : noGrain ? "none" : s.dealer && (tag === s.carcassName.trim() || tag === "Double-faced") ? "length" : near.grain;
         const regrained = grain !== near.grain;
         if (renamed || regrained || Math.abs(near.thickness - t) > 1e-9) {
           ops.push({ op: "define_stock", stock: { ...near, name, thickness: t, grain }, replace: near.name });
-          lines.push({ name, from: near.thickness, to: t, ...(renamed ? { was: near.name } : {}), ...(regrained && noGrain ? { grain: "none" as const } : {}) });
+          lines.push({ name, from: near.thickness, to: t, ...(renamed ? { was: near.name } : {}), ...(regrained && (all || noGrain) ? { grain } : {}) });
         }
       } else {
         name = want;
@@ -719,6 +740,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
         lines.push({ name, from: null, to: t, ...(noGrain ? { grain: "none" as const } : {}) });
       }
       used.add(near ? near.name : name);
+      touched.add(near ? near.name : name);
       if (fp.router) measured.push({ stock: name, thickness: t });
     };
     // The carcass sheets claim theirs together: a sheet of the name first, then the nearest pairs.
@@ -744,6 +766,14 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       if (t !== null) make(t, role.nominal[metric ? 1 : 0], "", nearest(t), false);
     }
   }
+  // One answer for every sheet: those not measured here too, so no part is left on one that says otherwise.
+  if (all) {
+    for (const x of lib.stocks) {
+      if (x.kind !== "sheet" || x.grain === all || touched.has(x.name)) continue;
+      ops.push({ op: "define_stock", stock: { ...x, grain: all }, replace: x.name });
+      others++;
+    }
+  }
   // Same thickness does not make the two surface finishes interchangeable.
   if (s.dealer?.thickness && measured.length >= 2) {
     ops.push({op:"set_material_stock",material:"Cabinet plywood · "+s.carcassName.trim(),stock:measured[0].stock});
@@ -764,9 +794,10 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
     else Object.assign(patch, metric ? { kerf: 0.01, trim } : { kerf: 0.375 * IN, trim });
     patch.finishSaw = s.tableSaw && s.finishOnSaw ? true : undefined;
   }
+  if (s.grain === "free") patch.share = true;
   patch.overflow = s.trackSaw ? (lib.settings.overflow ? {} : { sheetSize: sawSheet(metric), ...sawDefaults(metric) }) : null;
   ops.push({ op: "set_nest_settings", settings: patchSettings(lib.settings, patch) });
-  return { op: { op: "batch", ops }, lines, measured };
+  return { op: { op: "batch", ops }, lines, measured, ...(all ? { grain: { to: all, others, share: s.grain === "free" && !lib.settings.share } } : {}) };
 }
 
 /** The facing as the project holds it when it can be used (a measured thickness), else null. */

@@ -934,6 +934,7 @@ export type RequestBody =
   | { kind: "cutList"; options: CutOptions }
   | { kind: "sheetOrder"; rotateFronts: boolean }
   | { kind: "blankPreview"; op: KernelOp }
+  | { kind: "nestLeft"; options: NestOptions; items: Item[] }
   | { kind: "nest"; options: NestOptions }
   | { kind: "stockLibrary" }
   | { kind: "sample"; object: number; face: number }
