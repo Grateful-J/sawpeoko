@@ -84,7 +84,7 @@ Each must be more than 0 and at most 2 in. These limits are tighter, and a thick
 - **Drawer boxes:** 11.5 to 16.2 mm with Blum Inc.'s runners, 11 to 16.2 mm with Blum Europe's. That takes 15/32, 1/2 and 5/8 in plywood (12, 15 and 16 mm). Boxes of 3/4 in or 18 mm plywood are refused.
 - **Back, bottoms:** at least 3/32 in (2.5 mm). In a cabinet with drawers and hardware holes on, at most 6.8 mm (0.268 in) at the starting joint clearance. Use 1/4 in (6 mm) or thinner: under a thicker bottom, the runner's rear hook hole would break out of the drawer back's bottom edge.
 
-If your sheets differ (laminated and plain birch), your cabinets have no toe kicks, or you face edges with laminate, enter them once in **Project setup**: the carcass sheets (each named, with its caliper thickness), the base (toe kicks or a ladder base) and the laminate facing. The Cabinet panel's **Sheet** select then picks a sheet per cabinet, new cabinets on a ladder base start with no toe kick, and Rows and base frames lists the cabinets that do not match (with a one-click fix for a toe kick or the facing's edges).
+If your sheets differ (laminated and plain birch), your cabinets have no toe kicks, or you face edges with laminate, enter them once in **Project setup**: the carcass sheets (each named, with its caliper thickness), the base (toe kicks or a ladder base) and the laminate facing. The Cabinet panel's **Sheet** select then picks a sheet per cabinet, new cabinets on a ladder base start with no toe kick, and Rows and base frames lists the cabinets that do not match (with a one-click fix for a toe kick or the facing's edges). Laminate you buy in sheets and flush trim yourself is [its own guide](LAMINATE.md).
 
 ### 2. Tell Nesting which sheets you buy
 
@@ -347,7 +347,7 @@ On stock set to no grain (MDF), the nesting may turn the whole block; there is n
 
 ## Edge banding
 
-Laminate-faced plywood and MDF show their core at every cut edge, and a band covers it. Turn banding on in the cabinet panel's **10 · Edge banding** group with **Band the edges**. It starts off: until you tick it, every part is cut at its finished size, exactly as before.
+Laminate-faced plywood and MDF show their core at every cut edge, and a band covers it. Turn banding on in the cabinet panel's **10 · Edge banding** group with **Band the edges**. It starts off: until you tick it, every part is cut at its finished size, exactly as before. No banding matches your laminate? Cut the edges from the sheet, as strips: [LAMINATE.md](LAMINATE.md).
 
 ### The rule: blank plus band is the size you designed
 
@@ -543,7 +543,7 @@ Each side (**Left side**, **Right side**) takes one of these. The row counts its
 | **Scribe filler** | A filler cut wider by the **Scribe allowance** on its wall side, to scribe to the wall by hand. | **Filler width** (what it ends at once scribed) |
 | **Laminated by hand** | No plywood part: you glue high-pressure laminate to the side's outer face after the cabinet is built. | 0: the laminate is inside the typed width |
 
-**Laminated by hand.** A cabinet's width is its finished width, laminate included, so a 24 in cabinet with 0.9 mm of laminate on a side has a carcass 24 in less 0.9 mm wide, standing that far in from a laminated left face. The planner plans that narrower carcass by its own rules and cuts nothing for the laminate: Cuts and holes has one Hand row per laminated side with the side's depth and height to buy. **Laminate thickness** starts at 0.9 mm (the project's facing when it has one: measure yours) and is limited to 0.1 to 6.35 mm. It is kept only while a side uses it. The row, the fill offers and a base frame see the typed width. The shopping list has no item for the laminate yet: a part's shopping list is counted per copy, and the two sides are one part.
+**Laminated by hand.** A cabinet's width is its finished width, laminate included, so a 24 in cabinet with 0.9 mm of laminate on a side has a carcass 24 in less 0.9 mm wide, standing that far in from a laminated left face. The planner plans that narrower carcass by its own rules and cuts nothing for the laminate: Cuts and holes has one Hand row per laminated side with the side's depth and height to buy. **Laminate thickness** starts at 0.9 mm (the project's facing when it has one: measure yours) and is limited to 0.1 to 6.35 mm. It is kept only while a side uses it. The row, the fill offers and a base frame see the typed width. When Project setup says the laminate comes in sheets, its thickness is the sheet's and each laminated side is counted ([LAMINATE.md](LAMINATE.md)). With a typed thickness only, the shopping list has no item for it.
 
 **End panels**
 
@@ -672,6 +672,16 @@ A base cabinet cut to the shape of a space no square box fills: behind an angled
 2. Check the tiles (sheets, boards, yield) and the **Parts on no stock** list. Nothing is ever dropped silently: each part that has no stock says why (too large, no sheet of that thickness, grain, or kept together with grain-matched fronts that cannot be cut whole).
 3. Hover a part in a diagram to light it up in the model; click it to select it. Under a diagram you can set a part's grain (**Along its length**, **Across its width**, **Free to turn**).
 4. Count the sheets before you buy. Each of the cabinet's materials nests on sheets of its own: carcass, doors, drawer faces, drawer boxes and backs never share a sheet, even at the same thickness. With the starting sizes, one Base · door and shelf takes four 4 x 4 sheets (the door alone on one, two of carcass parts, one for the back), and one Drawer base takes six. A second cabinet's parts share those sheets where they fit, material by material.
+
+### Start assembling before the last sheet
+
+In **Cut list → Nesting → Cut order**, choose **Lowers first**, **Uppers first**, a run or one cabinet. **Group carcasses** gives every cabinet equal priority. **Stock order** restores the original sequence. The choice lasts while Nesting is open. It leaves the model and the layout of every sheet alone.
+
+Read **Step** as the order to work in. Each step is one sheet or board. **#** is the original job number, the one on the file and PDF. For example, if a lower needs sheets #4 and #9 and an upper shares #4, both cabinets get their parts from #4 at step 1. After #9 at step 2 you have the lower’s listed carcass parts. The diagrams show these milestones, and the CNC job sheets and Carbide Create run sheet include a checklist for the whole job.
+
+The next selected cabinet is the one needing the fewest remaining stock pieces. Ties favour sheets shared with other selected cabinets, then cabinet name. The first selected carcass takes as few steps as the smallest set of sheets. The last takes exactly the number of distinct sheets and boards used across the selection. Intermediate completion times can vary. A change of stock or a long router program can make one step take longer than another.
+
+Use the full cut list with all parts placed. The control appears for multi-piece jobs with a cabinet containing **Left side**, **Right side** and **Bottom**. Run labels like **A1 ·** identify runs. Generator names such as **Drawer base** and **Wall** identify lowers and uppers. A renamed cabinet or pantry can be chosen individually. Counts cover nested parts, including backs, shelves and attached trim. Doors, drawers, trays and bin frames can wait. Check for excluded parts, separate base frames, hardware and hand work before assembly.
 
 ### Save the CNC files
 

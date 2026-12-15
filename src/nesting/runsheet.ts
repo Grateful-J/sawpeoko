@@ -170,7 +170,7 @@ export const FIRST_SHEET = [
 ];
 
 /** The whole run sheet: a page per router sheet, then the parts by cabinet. */
-export function runSheetsText(sheets: RunSheet[], all: Nesting, units: Units, title: string, ownerOf: (q: Placement) => string | null): string {
+export function runSheetsText(sheets: RunSheet[], all: Nesting, units: Units, title: string, ownerOf: (q: Placement) => string | null, order?: string): string {
   const saws = all.pieces.filter((p) => p.saw);
   const head = [
     `${title}: run sheet for ${sheets.length} router ${sheets.length === 1 ? "sheet" : "sheets"}`,
@@ -184,5 +184,5 @@ export function runSheetsText(sheets: RunSheet[], all: Nesting, units: Units, ti
   ];
   const pages = sheets.map((r) => runSheetText(r, all, units).join("\n"));
   const end = [rule("="), "ASSEMBLY: every part by cabinet", rule("="), ...byCabinet(all, ownerOf), ""];
-  return [head.join("\n"), ...pages, end.join("\n")].join("\n\f\n");
+  return [head.join("\n"), ...(order ? [order] : []), ...pages, end.join("\n")].join("\n\f\n");
 }

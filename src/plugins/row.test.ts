@@ -421,6 +421,22 @@ describe("a base frame faced with the project's laminate", () => {
     expect(note[1]).toContain(`${Math.round(total / MM)} mm`);
   });
 
+  it("lists the pieces to cut when the laminate comes in sheets, the ends that show among them", () => {
+    const sheets = { width: 48 * IN, length: 120 * IN, extra: 0.5 * IN, noGrain: true, fronts: true, under: "none" };
+    const bom = (ends: string) => planBase(row(24, 18, 36), b({ skin: "facing", ends }), undefined, undefined, { ...facing, sheets });
+    const plain = bom("none");
+    const mm = (m: number) => Math.round((m / MM) * 10) / 10;
+    for (const part of plain.parts.filter((x) => x.name === "Base front rail")) expect(part.bom).toEqual([{ item: `Laminate, White, 0.5 mm: toe kick face ${mm(part.blank[0])} x ${mm(part.blank[2])} mm`, qty: 1, unit: "each" }]);
+    // Both ends show: the frame is set back there, and each end takes a piece as deep as the frame.
+    const both = bom("both");
+    const deep = mm(both.layout.back - both.layout.front);
+    const ends = both.parts.flatMap((x) => (x.bom ?? []).filter((i) => i.item.includes("toe kick end")).map((i) => ({ item: i.item, n: i.qty * x.copies.length })));
+    expect(ends.reduce((n, x) => n + x.n, 0)).toBe(2);
+    for (const e of ends) expect(e.item).toBe(`Laminate, White, 0.5 mm: toe kick end ${deep} x 101.6 mm`);
+    expect(both.parts.some((x) => x.bom?.some((i) => i.unit === "m"))).toBe(false);
+    expect(both.notes.find((n) => n[0] === "Facing")![1]).toMatch(/Each end that shows takes a piece too$/);
+  });
+
   it("writes the note in the caller's units", () => {
     const say = (m: number) => `${(m / IN).toFixed(1)} in`;
     const p = planBase(row(24), b({ skin: "facing" }), undefined, undefined, { ...facing, say, thick: () => "0.020 in" });

@@ -94,7 +94,7 @@ describe("the shopping list", () => {
       ["tools", 2],
     ]);
     // Tools never take overage.
-    const p = priceList(both, prefs({ overage: { sheet: 0, lumber: 0, banding: 0, hardware: 50, tools: 50 } }));
+    const p = priceList(both, prefs({ overage: { sheet: 0, lumber: 0, laminate: 10, banding: 0, hardware: 50, tools: 50 } }));
     expect(p.rows.find((r) => r.category === "tools")!.buyOver.count).toBe(2);
     expect(p.rows.find((r) => r.category === "tools")!.overage).toBe(0);
     expect(p.rows.find((r) => r.category === "hardware" && r.sku === "T65.1600.01")!.buyOver.count).toBe(3);
@@ -212,7 +212,7 @@ describe("prices", () => {
       prefs({
         prices: { "sheet|4 x 8 sheet, 1/4|": 40, "lumber|4/4 x 12 x 96|Oak": 7.5, [itemKey(RUNNERS)]: 30, [itemKey(HINGE)]: 4, [itemKey(PINS)]: 9 },
         packs: { [itemKey(PINS)]: 50 },
-        overage: { sheet: 10, lumber: 20, banding: 15, hardware: 0, tools: 0 },
+        overage: { sheet: 10, lumber: 20, laminate: 10, banding: 15, hardware: 0, tools: 0 },
       }),
     );
     const at = (name: string) => p.rows.find((r) => r.name === name)!;
@@ -246,11 +246,11 @@ describe("prices", () => {
 
   it("an overage out of range is clamped; a pack of pairs is whole", () => {
     const shop = shoppingList(cabinet(), null);
-    const p = priceList(shop, prefs({ overage: { sheet: 10, lumber: 20, banding: 15, hardware: -5, tools: 0 }, packs: { [itemKey(RUNNERS)]: 2.5 } }));
+    const p = priceList(shop, prefs({ overage: { sheet: 10, lumber: 20, laminate: 10, banding: 15, hardware: -5, tools: 0 }, packs: { [itemKey(RUNNERS)]: 2.5 } }));
     const r = p.rows.find((x) => x.sku === "563H5330B")!;
     expect(r.overage).toBe(0);
     expect(r.pack).toBeNull();
-    expect(priceList(shop, prefs({ overage: { sheet: 10, lumber: 20, banding: 15, hardware: 9999, tools: 0 } })).rows[0].overage).toBe(500);
+    expect(priceList(shop, prefs({ overage: { sheet: 10, lumber: 20, laminate: 10, banding: 15, hardware: 9999, tools: 0 } })).rows[0].overage).toBe(500);
   });
 
   it("labour saved is hours times the rate, only when both are set", () => {
@@ -276,7 +276,7 @@ describe("money and the shop's prefs", () => {
     const p = readShopPrefs({ prices: { a: 12.5, b: -1, c: "9", __proto__: 3 }, packs: { a: 0, b: 100 }, overage: { sheet: 12, lumber: "x" }, currency: "XYZ!", labour: { hours: 3, rate: Infinity } }, "CAD");
     expect(p.prices).toEqual({ a: 12.5 });
     expect(p.packs).toEqual({ b: 100 });
-    expect(p.overage).toEqual({ sheet: 12, lumber: 20, banding: 5, hardware: 0, tools: 0 });
+    expect(p.overage).toEqual({ sheet: 12, lumber: 20, laminate: 10, banding: 5, hardware: 0, tools: 0 });
     expect(p.currency).toBe("CAD");
     expect(p.labour).toEqual({ hours: 3, rate: null });
     expect(readShopPrefs("junk", null)).toEqual(defaultShopPrefs(null));

@@ -94,6 +94,10 @@ export interface Cab {
   min: V3;
   max: V3;
   world: Frame;
+  /** Its box without the laminate glued on it, when it has some (`min`, `max` are with it on). */
+  wood?: { min: V3; max: V3 };
+  /** The laminate under it, in metres; with none, absent or 0. */
+  under?: number;
   /** A farmhouse sink drawn in it, in the model. */
   sink?: { min: V3; max: V3 };
   /** That sink is an undermount one: the countertop has a hole over its bowl, and not a notch from the front. */

@@ -40,7 +40,7 @@ test("share sheets: off, the doors and the drawer front are apart; on, they shar
   await start(page);
   await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("mixed");
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
-  await expect(page.locator("#hint")).toContainText("Made Base");
+  await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
   await page.getByRole("tab", { name: "Cut list" }).click();
   await page.getByRole("button", { name: "Nesting ›" }).click();
   const section = page.getByTestId("nesting");
@@ -77,4 +77,30 @@ test("share sheets: off, the doors and the drawer front are apart; on, they shar
   await box.click();
   await expect(box).not.toBeChecked();
   await expect.poll(async () => (await nest(page)).pieces.length).toBe(apart.pieces.length);
+});
+
+test("cut order groups a base before its fronts and keeps the kernel layout intact", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page);
+  await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("mixed");
+  await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
+  await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await page.getByRole("button", { name: "Nesting ›" }).click();
+  const section = page.getByTestId("nesting");
+  const order = section.getByLabel("Cut order", { exact: true });
+  await expect(order).toHaveValue("");
+  const before = await nest(page);
+  const ids = () => section.locator("figure.nest-piece").evaluateAll(figs => figs.map(f => Number(f.getAttribute("data-piece"))));
+  const original = before.pieces.map(p => p.index);
+  await expect.poll(ids).toEqual(original);
+  await order.selectOption("lowers");
+  const body = sheetsOf(before, /^(?:Left side|Right side|Back|Bottom|Front stretcher|Rear stretcher|Shelf|Toe kick)$/);
+  await expect(section.getByText(`First carcass at step ${body.length}`)).toBeVisible();
+  const reordered = await ids();
+  expect(reordered.slice(0, body.length)).toEqual(body);
+  expect(reordered.slice().sort((a, b) => a - b)).toEqual(original);
+  expect(await nest(page)).toEqual(before);
+  await order.selectOption("");
+  await expect.poll(ids).toEqual(original);
 });

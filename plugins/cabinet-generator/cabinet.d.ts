@@ -1,3 +1,4 @@
+import type { LamSizes } from "./laminate.js";
 import type { PanSizes } from "./panbase.js";
 import type { SpiceSizes } from "./specialuppers.js";
 import type { Mesh, V3 } from "./mesh.js";
@@ -75,7 +76,7 @@ export interface BomItem {
   /** Bought once for the shop, however many parts carry it (a drilling template). */
   once?: boolean;
 }
-export interface Sizes extends PanSizes, SpiceSizes, TrimSizes, ApronSizes, BowlSizes, SectionSizes, MicroSizes {
+export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronSizes, BowlSizes, SectionSizes, MicroSizes {
   /** The cabinet's name: its instance in the model, and its files. */
   name: string;
   width: number;
@@ -212,11 +213,16 @@ export interface Sizes extends PanSizes, SpiceSizes, TrimSizes, ApronSizes, Bowl
   doorThickness: number;
   /** That sheet's name ("" none, then `stock`): the door and drawer front materials are named with it. */
   doorStock: string;
+  dealerFronts?: true;
 }
 /** The operating gap behind the overlay door. */
 export function doorStandOff(s: Sizes): number;
-/** The doors' (and the blind panel's) own thickness: `doorThickness` when more than 0, else `thickness`. */
-export function doorThick(s: { thickness: number; doorThickness?: number }): number;
+/** The sheet the doors (and the blind panel) are cut from: `doorThickness` when more than 0, else `thickness`. */
+export function doorCore(s: { thickness: number; doorThickness?: number }): number;
+/** A finished door's thickness: its sheet and the laminate on both faces. */
+export function doorThick(s: { thickness: number; doorThickness?: number } & LamSizes): number;
+/** A finished drawer face's thickness: its sheet and the laminate on both faces. */
+export function frontThick(s: { frontThickness: number } & LamSizes): number;
 export interface Part {
   name: string;
   material: string;
@@ -380,7 +386,7 @@ export function binRoom(s: Sizes, metric: boolean): BinRoom | null;
 export interface FrontLeaf { hinge: HingeSide; x0: number; x1: number; z0: number; z1: number; y: number; pair: boolean; blind: boolean; no: number }
 export interface FrontDrawer { x0: number; x1: number; z0: number; z1: number; y: number }
 export function frontZones(s: Sizes, metric: boolean): { leaves: FrontLeaf[]; drawers: FrontDrawer[]; doorBands: number } | null;
-export function grainFor(s: Sizes, name: string, blank: V3): Grain;
+export function grainFor(s: Sizes, name: string, blank: V3, face?: boolean): Grain;
 export function flatImportOp(parts: Part[], at: V3 | { linear: number[][]; translation: V3 } | undefined, materials?: { name: string; color: [number, number, number, number] }[]): { op: string; [field: string]: unknown };
 export function importOp(
   parts: Part[],

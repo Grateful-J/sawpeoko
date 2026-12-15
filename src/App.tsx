@@ -19,7 +19,7 @@ import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { readShared } from "../plugins/cabinet-generator/shared.js";
-import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, loadSetup, orderedRunner, readPulls, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
+import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, readPulls, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
 import { cabinetFinish, finishOps, projectPullKind, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
 import { renestPatch } from "./nesting/spacingFix";
@@ -37,7 +37,7 @@ import { loadOptions } from "./c2d/options-store";
 import { assemblyIndex } from "./lib/assembly";
 import { applyFromLibrary, ownStockMaterials, patchSettings, type NestSettingsPatch } from "./nesting/settingsQueue";
 import type { NestProblemRequest } from "./components/NestProblemDialog";
-import { overflowOps, sheetSetOps } from "./nesting/sheetset";
+import { overflowOps, sawDefaults, sheetSetOps } from "./nesting/sheetset";
 import { pieceFileName, pieceSvg, SVG_TYPE } from "./nesting/svg";
 import { grainOverlay } from "./cutlist/arrows";
 import { csvBytes, CSV_TYPE } from "./cutlist/csv";
@@ -194,6 +194,8 @@ const StockDialog = lazy(() => import("./components/StockDialog").then((m) => ({
 const NestingSection = lazy(() => import("./components/NestingSection").then((m) => ({ default: m.NestingSection })));
 const CncSetupDialog = lazy(() => import("./components/CncSetupDialog").then((m) => ({ default: m.CncSetupDialog })));
 const FinishesDialog = lazy(() => import("./components/FinishesDialog").then((m) => ({ default: m.FinishesDialog })));
+const SheetOrderDialog = lazy(() => import("./components/SheetOrderDialog"));
+const LaminatePlanDialog = lazy(() => import("./components/LaminatePlanDialog").then((m) => ({ default: m.LaminatePlanDialog })));
 const ProjectSetupDialog = lazy(() => import("./components/ProjectSetupDialog").then((m) => ({ default: m.ProjectSetupDialog })));
 const NestProblemDialog = lazy(() => import("./components/NestProblemDialog").then((m) => ({ default: m.NestProblemDialog })));
 const SettingsDialog = lazy(() => import("./components/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
@@ -591,6 +593,8 @@ export function App() {
   /** The tab CNC setup opens on: Bits when a nest problem sends you there for a bit, else its first tab. */
   const [cncTab, setCncTab] = useState<"tools" | undefined>(undefined);
   const [projectOpen, setProjectOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [laminateOpen, setLaminateOpen] = useState(false);
   const [finishes, setFinishes] = useState(loadFinishes);
   const [finishesOpen, setFinishesOpen] = useState(false);
   const [pullsNeeded, setPullsNeeded] = useState<number | null>(null);
@@ -3003,8 +3007,21 @@ export function App() {
       /* per-viewer convenience only */
     }
   }, [shopOpen, nestOpen]);
+  /** The sheets laminate is cut from: the project's, as the cabinet plugin reads it (the document's, else the app's). Read again
+   * with each cut list and when Project setup is applied. The kerf is the track saw's. */
+  const laminateOpts = useMemo(() => {
+    const metric = units === "mm" || units === "cm" || units === "m";
+    let project: unknown = null;
+    try {
+      project = pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project") ?? new AppStore(CABINET_PLUGIN).get("project");
+    } catch {
+      /* storage blocked: the list says the laminate's sheets are not known */
+    }
+    return { laminate: laminateStock(project, nesting?.library.settings.overflow?.kerf ?? sawDefaults(metric).kerf), say: (m: number) => lenU(m, nestUnits), metric };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cutList, savedSetup, nesting?.library.settings.overflow?.kerf, nestUnits, units]);
   /** The shopping list priced at the shop's prices (null until there is a cut list). */
-  const shopPriced = useMemo(() => (cutList && shopShown ? priceList(shoppingList(cutList, nesting, { countLeftOut: shopPrefs.countLeftOut }), shopPrefs) : null), [cutList, nesting, shopPrefs, shopShown]);
+  const shopPriced = useMemo(() => (cutList && shopShown ? priceList(shoppingList(cutList, nesting, { countLeftOut: shopPrefs.countLeftOut, ...laminateOpts }), shopPrefs) : null), [cutList, nesting, shopPrefs, shopShown, laminateOpts]);
   const setNestSettings = useCallback((s: NestSettings) => void apply({ op: "set_nest_settings", settings: s }, () => nestSettingsText(s, nestUnits)), [apply, nestUnits]);
   /** An edit built from the stock library as the kernel has it when the edit's turn comes: the
    * read and the write are one task in the edit queue. The nesting on screen can be a moment
@@ -3299,6 +3316,22 @@ export function App() {
     () => (shopShown ? shopExportBlock({ nesting, stamp: nesting ? nestStamps.current.get(nesting) : null, cutStamp: cutList ? cutStamps.current.get(cutList) : null, now: stampOf(scene?.state, cutVisibleOnly), pending: nestBusy, failed: !!nestProblem }) : null),
     [shopShown, nesting, cutList, scene, cutVisibleOnly, nestBusy, nestProblem],
   );
+  // The laminate's cut plan is of the cut list alone: it is not saved from one the model has moved on from.
+  const laminateBlock = useMemo(
+    () => (cutList && !sameStamp(cutStamps.current.get(cutList), stampOf(scene?.state, cutVisibleOnly)) ? "The model has changed: the pieces are being worked out again." : null),
+    [cutList, scene, cutVisibleOnly],
+  );
+  const saveLaminatePlan = useCallback(
+    async (pdf: Uint8Array) => {
+      try {
+        const res = await saveFile(`${cutTitle} laminate.pdf`, pdf, PDF_TYPE);
+        if (res) setMessage({ text: `Saved ${res.name}: every piece of laminate, and each sheet drawn.`, error: false });
+      } catch (e) {
+        setMessage({ text: `Could not save the laminate cut plan: ${e instanceof Error ? e.message : String(e)}`, error: true });
+      }
+    },
+    [cutTitle],
+  );
   // The same, as the section draws it: its file buttons are off, and say why, while the
   // diagrams are not of the model as it is.
   const nestExportBlock = useMemo(
@@ -3499,6 +3532,7 @@ export function App() {
     return ix.of(item);
   }, []);
   const instanceOfItem = useCallback((item: Item) => "node" in item ? nodeById(graphOf(live.current.scene?.state), item.node)?.name ?? null : null, []);
+  const orderCabinets = useCallback(() => pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "cabinets"), []);
   const ownerOfItem = useCallback((item: Item): string | null => assemblyOf(item)?.name ?? null, [assemblyOf]);
   // Two cabinets with one name are two assemblies: told apart by their node.
   const ownerKeyOfItem = useCallback(
@@ -3518,7 +3552,7 @@ export function App() {
     [cutList, cutVisibleOnly],
   );
   const saveNestCnc = useCallback(
-    async (all: Nesting, prepared: NestCuts) => {
+    async (all: Nesting, prepared: NestCuts, order?: string) => {
       // The router's sheets only: the track saw's are cut from their diagrams, by hand.
       const n = routerShare(all);
       const features = prepared.cuts;
@@ -3534,7 +3568,7 @@ export function App() {
         const bit = profileBit(prepared.shop);
         const failed = lastCheck(n, files.map((f, i) => ({ index: i, text: f.text })), bit);
         if (failed.length) return blockSave("the CNC files", failed);
-        const sheetsText = jobSheetsText(sheets, cutTitle);
+        const sheetsText = jobSheetsText(sheets, cutTitle, order);
         const sawSheets = all.pieces.filter((p) => p.saw).length;
         const items = prepared.saw ? handWork(sawShare(all), prepared.saw.measured?.features, nestUnits) : [];
         const hand = prepared.saw ? { parts: items.length, saved: false, note: handWorkNote(prepared.saw.measured) } : null;
@@ -3571,7 +3605,7 @@ export function App() {
    * the run sheet. Every file is made and checked before the first save dialog; one sheet that
    * cannot be set up completely, or fails a check, and nothing is saved. */
   const saveNestC2d = useCallback(
-    async (all: Nesting, prepared: NestCuts) => {
+    async (all: Nesting, prepared: NestCuts, order?: string) => {
       const n = routerShare(all);
       const features = prepared.cuts;
       const what = "the Carbide Create files";
@@ -3588,7 +3622,7 @@ export function App() {
         const refused: NestProblem[] = made.flatMap((r, i) => (r.ok ? [] : r.why.map((text) => ({ kind: "sheetcheck" as const, tag: "", name: pieceNumber(n.pieces[i]), text }))));
         if (refused.length) return blockSave(what, refused);
         const runs: RunSheet[] = made.flatMap((r, i) => (r.ok ? [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet }] : []));
-        const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf);
+        const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf, order);
         // One folder for the job (or one .zip): the sheets in CNC/, the run sheet at its top.
         const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
         const job = await saveJob(cutTitle, new Date(), toSave);
@@ -3643,7 +3677,7 @@ export function App() {
       // With the Shopping list open, its list (at the shop's prices) follows the summary.
       // Only from a cut list of the model as it is (the nesting is checked by guardNest).
       const cutFresh = !!cutList && sameStamp(cutStamps.current.get(cutList), stampOf(live.current.scene?.state, cutVisibleOnly));
-      const shop = cutList && shopShown && cutFresh ? { priced: priceList(shoppingList(cutList, n, { countLeftOut: shopPrefs.countLeftOut }), shopPrefs), prefs: shopPrefs, locale: LOCALE } : undefined;
+      const shop = cutList && shopShown && cutFresh ? { priced: priceList(shoppingList(cutList, n, { countLeftOut: shopPrefs.countLeftOut, ...laminateOpts }), shopPrefs), prefs: shopPrefs, locale: LOCALE } : undefined;
       // Each router sheet's job sheet and the part labels, from the router's sheets measured
       // as CNC files measures them (outlines only when they cannot be).
       const router = routerShare(n);
@@ -3655,7 +3689,7 @@ export function App() {
     } catch (e) {
       setMessage({ text: `Could not save the nesting booklet: ${e instanceof Error ? e.message : String(e)}`, error: true });
     }
-  }, [cutTitle, nestUnits, cutList, shopShown, shopPrefs, cutVisibleOnly, measureNesting, ownerOfItem, bandingOfPlacement]);
+  }, [cutTitle, nestUnits, cutList, shopShown, shopPrefs, laminateOpts, cutVisibleOnly, measureNesting, ownerOfItem, bandingOfPlacement]);
 
   const printCut = useCallback(() => {
     const body = document.body;
@@ -4362,6 +4396,16 @@ export function App() {
           <FinishesDialog projectPulls={projectPullKind(projectWithPulls().pulls)} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
         </Deferred>
       ) : null}
+      {orderOpen && (
+        <Deferred what="Sheet order" fallback={<div role="status">Loading sheet order…</div>} fail={(text) => { setOrderOpen(false); setMessage({text,error:true}); }}>
+          <SheetOrderDialog assembly={assemblyOf} cabinets={orderCabinets} kernel={kernelRef.current} list={cutList} stock={laminateOpts.laminate} blocked={laminateBlock} owner={ownerOfItem} close={() => setOrderOpen(false)} />
+        </Deferred>
+      )}
+      {laminateOpen ? (
+        <Deferred what="The laminate cut plan" fail={(text) => { setLaminateOpen(false); setMessage({ text, error: true }); }}>
+          <LaminatePlanDialog list={cutList} stock={laminateOpts.laminate} countLeftOut={shopPrefs.countLeftOut} ownerOf={ownerOfItem} title={cutTitle} units={nestUnits} metric={laminateOpts.metric} blocked={laminateBlock} onSave={(pdf) => void saveLaminatePlan(pdf)} onClose={() => setLaminateOpen(false)} />
+        </Deferred>
+      ) : null}
       {projectOpen ? (
         <Deferred what="Project setup" fail={(text) => { setProjectOpen(false); setMessage({ text, error: true }); }}>
           <ProjectSetupDialog
@@ -4564,6 +4608,7 @@ export function App() {
             <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
               focus={focus}
+              assemblyOf={nestScene === scene ? assemblyOf : undefined}
               ownerOf={nestScene === scene ? ownerOfItem : undefined}
               instanceOf={nestScene === scene ? instanceOfItem : undefined}
               nesting={nesting}
@@ -4585,8 +4630,8 @@ export function App() {
               onGrain={grainPlacement}
               onSvg={(piece) => void saveNestSvg(piece)}
               onDxf={(f) => guardNest("the DXF", "dxf", (n, m) => void saveNestDxf(f, n, m?.cuts ?? null, profileBit(m?.shop)))}
-              onCnc={() => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }))}
-              onC2d={() => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }))}
+              onCnc={(order) => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order))}
+              onC2d={(order) => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order))}
               onPdf={() => guardNest("the PDF", "plain", (n) => void saveNestPdf(n))}
               lit={nestLit}
               onOverflow={(on) => void setOverflow(on)}
@@ -4610,6 +4655,9 @@ export function App() {
               csvBlocked={shopCsvBlock}
               prefs={shopPrefs}
               onPrefs={setShopPrefs}
+              laminate={laminateOpts}
+              onOrder={() => setOrderOpen(true)}
+              onLaminatePlan={() => setLaminateOpen(true)}
               onCsv={() => void saveShopCsv()}
               locale={LOCALE}
             />

@@ -58,8 +58,15 @@ function spare(m: number, step: number): number {
 }
 /** The box's inside width: the typed width less the laminate glued on each side (trim.js laminateOf) and the two sides. */
 function innerWidth(s: Sizes): number {
-  const lam = (s.endLeft === "laminate" ? s.endLaminate : 0) + (s.endRight === "laminate" ? s.endLaminate : 0);
+  // A cabinet whose laminate comes from sheets has that one on its sides.
+  const one = s.lamName ? (s.lamThick ?? 0) : s.endLaminate;
+  const lam = (s.endLeft === "laminate" ? one : 0) + (s.endRight === "laminate" ? one : 0);
   return s.width - lam - 2 * s.thickness;
+}
+/** The box's height: the typed height less the laminate glued under it (trim.js planCabinet), which needs no toe kick there. */
+function boxTop(s: Sizes): number {
+  const under = !s.lamName || s.base !== "none" ? 0 : s.lamUnder === "same" ? (s.lamThick ?? 0) : s.lamUnder === "other" ? (s.lamUnderThick ?? 0) : 0;
+  return s.height - under;
 }
 /** A gap the planner leaves, with what Shop sizes adds to it: the length the gap is at the ends of, before the step. */
 function withShop(base: number, words: string, s: Sizes, raw: number): Num {
@@ -83,7 +90,7 @@ function boxHeight(s: Sizes, k: number): number {
   const kick = s.base === "toekick" ? s.toeKick : 0;
   const high = [s.sec1High, s.sec2High, s.sec3High, s.sec4High];
   if (k < s.sections) return high[k - 1] + 2 * s.thickness;
-  return s.height - kick - high.slice(0, s.sections - 1).reduce((z, h) => z + h + 2 * s.thickness, 0);
+  return boxTop(s) - kick - high.slice(0, s.sections - 1).reduce((z, h) => z + h + 2 * s.thickness, 0);
 }
 
 /** The back's groove clearance in all: cabinet.js backClearance (its name here has no `backGrooveFit`). */
@@ -164,7 +171,7 @@ export function expectedFor(j: Joint, pieces: Piece[], s: Sizes): JointExpected 
     // box's height between the top's and the bottom's grooves (cabinet.js zb0, zb1) less the gaps. Shop sizes rounds each down.
     const kick = s.base === "toekick" ? s.toeKick : 0;
     // A stacked box's back is its own box's height between its own top's and bottom's grooves.
-    const outer = boxOf(tongue) ? boxHeight(s, boxOf(tongue)) : s.height - kick;
+    const outer = boxOf(tongue) ? boxHeight(s, boxOf(tongue)) : boxTop(s) - kick;
     const raw = isSide(sk) ? innerWidth(s) + 2 * (s.backGrooveDepth - PANEL_GAP) : outer - 2 * s.thickness + 2 * s.backGrooveDepth - 2 * PANEL_GAP;
     return { kind: "back-groove", cheekAxis: 1, cheeks: [front, behind], floorGap: withShop(PANEL_GAP, PANEL_GAP_WORDS, s, raw), depth: { value: s.backGrooveDepth, source: "the cabinet's Back groove depth" }, ends: [] };
   }

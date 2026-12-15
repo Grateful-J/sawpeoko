@@ -23,6 +23,11 @@ thickness nobody typed stays empty and nothing is cut from it.
 - **Facing**: laminate on the plywood edges instead of edge banding: its measured thickness
   (0.1 mm to 6.35 mm, the plugin's limits for a measured band) and a name (default "Laminate").
   `null` when each cabinet says how its edges are done. A facing not yet measured is `null` here.
+  **Comes as** says whether it is a roll for the edges or sheets you cut and glue on. For sheets
+  ([LAMINATE.md](LAMINATE.md)): the sheet's size (starts at 4 x 10 ft), how much larger each piece is
+  cut (starts at 1/2 in, what Wilsonart says), both faces of the doors and drawer faces or edges only,
+  what goes under the uppers (the same laminate, another one, or nothing), and whether a piece may turn
+  on the sheet.
 - **Pulls** live under Hardware. Tick **Same pulls on every cabinet**, then pick a style for each of four places: upper doors, upper drawers, lower doors and lower drawers. Styles are bar, arch, knob, cup (drawers), the Goldenwarm edge pull, holes only, and none. Type how far apart the holes are and pick one finish. **Same on all four** copies the upper doors' pick. Tall cabinets take the lower ones.
 - The pulls are drawn on their holes. They are bought, so they are never in the cut list, and the shopping list names the style, finish and hole spacing. How thick or deep one looks is drawn by eye. Only the holes are cut, and those are the sizes typed here.
 - **Where they sit** is folded: the pull hole, how far from a door's end and edge, drawer pulls centered or near the top, the width a drawer takes two pulls from, and saved pulls.
@@ -77,7 +82,14 @@ interface CabinetProject {
   v: 1;
   stocks: { name: string; thickness: number }[]; // main sheet first; name "" = unnamed main sheet
   base: "toekick" | "frame";
-  facing: { thickness: number; name: string } | null;
+  facing: {
+    thickness: number;
+    name: string;
+    sheets?: { // absent: a roll, by the metre
+      width: number; length: number; extra: number; noGrain: boolean; fronts: boolean;
+      under: "none" | "same" | "other"; underName?: string; underThickness?: number;
+    };
+  } | null;
   box: number | null;
   back: number | null;
   heights: ProjectHeights | null; // as above; null when not used
@@ -120,6 +132,10 @@ the store is written in the same step, before any save can read it.
   `band1Thick: <facing thickness>`, `band1Name: <facing name>`, and `bandFronts`, `bandCarcass`,
   `bandShelves` all `"1"` (the edges the plugin bands by default). Without a facing it sets no
   banding key. `band1Width` is left as the plugin has it.
+- **Laminate from sheets** is put on by the plugin (`withFacing` in its `project.js`), as the underside
+  depends on the cabinet's kind: a wall cabinet takes it, unless a microwave hangs under it. A cabinet
+  that does not have the project's is listed under **Differs from Project setup**, with **Use the
+  project's laminate** for one or all of them. Stored sheets that make no sense drop the whole facing.
 - **The plugin (to build)**: reads `project` to choose among `stocks` for a cabinet, to put new
   rows on a ladder base when `base` is `"frame"`, and to tell which cabinets do not match the
   project (a thickness not among `stocks`, a toe kick under a frame base, banding that is not the

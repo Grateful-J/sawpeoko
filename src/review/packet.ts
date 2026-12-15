@@ -6,6 +6,7 @@
 import { isMetric, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { rigid, rowOf, type Frame } from "../../plugins/cabinet-generator/row.js";
 import { checksAround } from "../../plugins/cabinet-generator/blindrow.js";
+import { underLam } from "../../plugins/cabinet-generator/laminate.js";
 import { frontProud, laminateOf, trimChecks, trimEnds } from "../../plugins/cabinet-generator/trim.js";
 import { check, membership, withGrid, type Room } from "../../plugins/room-layout/room.js";
 import { applianceFindings } from "../../plugins/room-layout/appliances.js";
@@ -52,7 +53,7 @@ export interface ReviewInput {
 }
 
 const IN = 0.0254;
-const FINISHED_README = "Each cabinet's `finished` is its measure as built and glued: `width` as typed (laminate on its sides is in it), `depth` of the box, `depthWithFronts` that plus how far its fronts stand out, and the `laminate` on each side.";
+const FINISHED_README = "Each cabinet's `finished` is its measure as built and glued: `width` as typed (laminate on its sides is in it), `depth` of the box, `depthWithFronts` that plus how far its fronts stand out, and the `laminate` on each side (and `under` it, which its `height` includes).";
 const dateOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** "Kitchen review 2026-12-03.json": the title, a name a file can have. */
@@ -73,7 +74,7 @@ const upright = (w: Frame) => rigid(w) && [w.linear[2][0], w.linear[2][1], w.lin
 /** The cabinet as it stands finished (the owner measures it so): its typed width (laminate in it), height, the box's depth, that and the fronts' proud, and the laminate glued on each side. */
 function finishedOf(s: Sizes) {
   const { left, right } = laminateOf(s);
-  return { width: s.width, height: s.height, depth: s.depth, depthWithFronts: s.depth + frontProud(s), laminate: { left, right } };
+  return { width: s.width, height: s.height, depth: s.depth, depthWithFronts: s.depth + frontProud(s), laminate: { left, right, ...(underLam(s) ? { under: underLam(s)!.thickness } : {}) } };
 }
 
 function cabinetEntry(m: Made, on: { run: { id: string; kind: string }; t0: number; t1: number; label: string } | undefined, row: string[]) {

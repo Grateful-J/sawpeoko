@@ -85,6 +85,8 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: { saw?: boolean }[] };
   const sheets = n.pieces.filter((p) => !p.saw).length;
   expect(sheets).toBeGreaterThan(1);
+  await section.getByLabel("Cut order", { exact: true }).selectOption("lowers");
+  const order = await section.locator("figure.nest-piece").evaluateAll(figs => figs.map(f => Number(f.getAttribute("data-piece"))));
   const files = await downloads(page, sheets + 1, async () => {
     await button.click();
     // The sheets' thickness is asked once, with the bit warnings: "Yes, cut" saves.
@@ -98,6 +100,8 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   expect(run.name).toBe("Run sheet.txt");
   expect(run.path).toMatch(/^[^/]+ \d{4}-\d\d-\d\d\/Run sheet\.txt$/);
   const text = run.bytes.toString("utf8");
+  expect(text).toContain("CUT ORDER · Lowers first");
+  expect([...text.matchAll(/Step \d+ · #(\d+)/g)].map(m => Number(m[1]))).toEqual(order);
   let cut = 0;
   for (const f of c2ds) {
     expect(f.bytes.subarray(0, 15).toString("latin1")).toBe("SQLite format 3");

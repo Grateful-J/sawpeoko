@@ -5,6 +5,7 @@
 // Every size is the maker's (docs/research/built-in-microwave-sources.md), or typed. A cabinet with no such section never uses this.
 //
 // Axes are the cabinet's (cabinet.js): y = 0 the carcass front, z up from the floor.
+import { sideLam, underLam } from "./laminate.js";
 import { partMesh } from "./mesh.js";
 
 const IN = 0.0254;
@@ -149,12 +150,12 @@ function roomDeep(s) {
 }
 
 /** What a laminate on its sides takes of the cabinet's finished width. The builder is given the carcass's width, without it. @param {Sizes} s */
-const laminate = (s) => (s.endLeft === "laminate" ? s.endLaminate : 0) + (s.endRight === "laminate" ? s.endLaminate : 0);
+const laminate = (s) => sideLam(s).left + sideLam(s).right;
 
-/** The opening's floor over the cabinet's own bottom (z = 0). @param {Sizes} s @param {{ high: number }[]} all the sections @param {number} between */
+/** The opening's floor over the cabinet's own finished bottom (z = 0). @param {Sizes} s @param {{ high: number }[]} all the sections @param {number} between */
 export function microFloor(s, all, between) {
   const i = microAt(s);
-  return (s.base === "toekick" ? s.toeKick : 0) + s.thickness + all.slice(0, Math.max(0, i)).reduce((z, x) => z + x.high + between, 0);
+  return (s.base === "toekick" ? s.toeKick : 0) + (underLam(s)?.thickness ?? 0) + s.thickness + all.slice(0, Math.max(0, i)).reduce((z, x) => z + x.high + between, 0);
 }
 
 /** The narrowest finished width from this carcass's up that takes it, on a 1/4 in or 5 mm step. @param {Sizes} s the carcass @param {boolean} metric */
@@ -260,7 +261,7 @@ export function microShown(s, floor) {
   if (!(w > 0 && h > 0 && bw > 0 && bh > 0 && bd > 0)) return [];
   const [coat, glass, pane] = microMaterials(s);
   // The carcass's middle: a laminated side is not part of it.
-  const mid = (s.endLeft === "laminate" ? s.endLaminate : 0) + (s.width - laminate(s)) / 2;
+  const mid = sideLam(s).left + (s.width - laminate(s)) / 2;
   const x = mid - w / 2;
   const z = floor - (k.over ? k.over[1] : (h - k.h) / 2);
   const deep = k.proud;

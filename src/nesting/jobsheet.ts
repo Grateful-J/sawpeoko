@@ -1081,7 +1081,7 @@ export function jobSheetText(js: JobSheet, title: string): string {
 
 /** Every router sheet's job sheet in one text file, each named by the name CNC files gives
  * its DXF, which the file says it assumes. */
-export function jobSheetsText(sheets: JobSheet[], title: string): string {
+export function jobSheetsText(sheets: JobSheet[], title: string, order?: string): string {
   const head = [
     `${title}: job sheets for ${plural(sheets.length, "router sheet")}`,
     "",
@@ -1091,7 +1091,7 @@ export function jobSheetsText(sheets: JobSheet[], title: string): string {
     "",
   ];
   // A page break (form feed) before each sheet, so each prints on pages of its own.
-  return [head.join("\n"), ...sheets.map((js) => jobSheetText(js, title))].join("\n\f\n");
+  return [head.join("\n"), ...(order ? [order] : []), ...sheets.map((js) => jobSheetText(js, title))].join("\n\f\n");
 }
 
 /** Every router sheet's job sheet, each named for the DXF that CNC files writes for it.

@@ -8,7 +8,7 @@
 import { applyPreset } from "./cabinet.js";
 import { framesOverRow, spansOverRow } from "./overrow.js";
 import { specialUpper } from "./specialuppers.js";
-import { facingPatch, heightKind, projectHeight, shopPatch, withoutKick } from "./project.js";
+import { dealerStock, heightKind, projectHeight, shopPatch, withFacing, withSheets, withoutKick } from "./project.js";
 import { pullPatch } from "./pulls.js";
 import { sharedPatch } from "./shared.js";
 import { apply, freeName, TOUCH } from "./row.js";
@@ -34,7 +34,7 @@ export function startedOver(draft, preset, project, metric, name, width, depth) 
   if (h !== null) s = { ...s, height: h };
   s = { ...s, ...sharedPatch(s, project?.shared), ownShared: false };
   s = { ...s, ...pullPatch(s, project?.pulls ?? null), ownPulls: false };
-  s = { ...s, ...shopPatch(project) };
+  s = withSheets({ ...s, ...shopPatch(project) }, project);
   return { ...s, name, width, depth: depth ?? started.depth };
 }
 
@@ -45,12 +45,12 @@ function spiceAbove(start, base, project, metric) {
   const stocks = project?.stocks ?? [];
   const match = (/** @type {Sizes} */ s) => stocks.find(x => x.name === s.stock && Math.abs(x.thickness-s.thickness) < 1e-9);
   const sheet = match(start) ?? match(base) ?? stocks[0];
-  return {
+  const s = {
     ...specialUpper(start, "spice", metric), name: start.name, width: start.width,
     ...(sheet ? { stock: sheet.name, thickness: sheet.thickness, frontThickness: sheet.thickness, doorStock: "", doorThickness: 0 } : {}),
-    ...(project?.facing ? facingPatch(project.facing) : {}),
     ...(project?.back ? { backThickness: project.back } : {}),
   };
+  return dealerStock(project?.facing ? withFacing(s, project.facing) : s,project);
 }
 
 /** Whether a frame stands upright and square to the model's axes (turned in quarters at most): what a row on a wall is. @param {Frame} w */

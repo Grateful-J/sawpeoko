@@ -7,6 +7,7 @@
 // kick and the two sides the hinge plates screw to are that cabinet's own parts. Where a side of the space is square to the front,
 // that side is the space's. Where it is not, the two sides are posts and the space's own uprights stand behind them. Only the
 // uprights and the decks (bottom, top, shelves) are worked out here, from voidplan.js. Tested in src/plugins/cabinet-void.test.ts.
+import { frontLam, lamStrips, pieceItem, sheetOf, stripItems } from "./laminate.js";
 import { bandFor, bandList, bandPart, doorStandOff, doorThick, grainFor } from "./cabinet.js";
 import { blindStile } from "./blind.js";
 import { gripParts } from "./handles.js";
@@ -291,7 +292,7 @@ export function buildVoid(ask, s, metric) {
       parts.push({ name: n, material: sideL.material, blank: size, copies: [{ at: [right ? ask.width - cleat.from - cleat.width : cleat.from, 0, s.toeKick], name: n }], mesh: partMesh(n, size), grain: grainFor(s, "Blind stile", size) });
     }
     for (const [strip, right] of /** @type {const} */ ([[stripL, false], [stripR, true]]))
-      if (strip) parts.push(stripPart(s, metric, door.material, [strip.width, doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, -td, z0], right ? "Void right filler" : "Void left filler"));
+      if (strip) parts.push(stripPart(s, metric, s.dealerFronts ? sideL.material : door.material, [strip.width, s.dealerFronts ? t : doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, s.dealerFronts ? -td+doorThick(s)-t : -td, z0], right ? "Void right filler" : "Void left filler"));
     const normals = ask.outline.map((p, i) => ({ n: left(edge(ask.outline, i).d), wall: i > 0 && ask.wall[i] })).slice(1);
     // Behind a blind end the neighbour stands in front of it.
     /** @type {VoidInfo["goes"]} */
@@ -387,12 +388,21 @@ export const goesLine = (goes) => (goes === "first" ? "Set it in before the cabi
 function stripPart(s, metric, material, size, at, name) {
   const band = bandFor(s, "fronts", metric);
   const grain = grainFor(s, "Blind panel", size);
-  if (!band) return { name, material, blank: size, copies: [{ at, name }], mesh: partMesh(name, size), grain };
+  // Laminated as the doors beside it are: its wood a layer in from each face.
+  const lam = frontLam(s);
+  /** @type {import("./cabinet.js").BomItem[]} */
+  const faces = lam ? [pieceItem(sheetOf(s), "filler face", size[2], size[0], 2)] : [];
+  const whole = size;
+  if (lam) {
+    size = [size[0], size[1] - 2 * lam, size[2]];
+    at = [at[0], at[1] + lam, at[2]];
+  }
+  if (!band) return { name, material, blank: size, copies: [{ at, name }], mesh: partMesh(name, size), grain, ...(lam ? { finished: whole, offset: /** @type {V3} */ ([0, lam, 0]), bom: faces } : {}) };
   const b = bandPart(name, size, [], [], /** @type {const} */ (["left", "right", "bottom", "top"]).map((edge) => ({ edge, band })), s.bandPremill);
   const metres = b.bands.reduce((m, e) => m + e.run + s.bandWasteEnd, 0);
   return {
     name, material, blank: b.blank, copies: [{ at: /** @type {V3} */ (at.map((v, k) => v + b.move[k])), name }], mesh: partMesh(name, b.blank), grain,
-    bom: [{ item: `Edge banding, ${bandList(s, metric)[band.n - 1].label}`, qty: Math.ceil(metres * 1000 - 1e-6) / 1000, unit: "m" }],
-    finished: b.finished, offset: b.offset, bands: b.bands,
+    bom: [...(lamStrips(s) ? stripItems(s, b.bands.map((e) => e.run), size[1]) : [{ item: `Edge banding, ${bandList(s, metric)[band.n - 1].label}`, qty: Math.ceil(metres * 1000 - 1e-6) / 1000, unit: /** @type {const} */ ("m") }]), ...faces],
+    finished: [b.finished[0], whole[1], b.finished[2]], offset: [b.offset[0], b.offset[1] + lam, b.offset[2]], bands: b.bands,
   };
 }

@@ -43,3 +43,29 @@ test("an immediate save includes the last base frame height", async ({ page }) =
   await selectCabinet(page, "Base frame 1");
   await expect(height).toHaveValue("5");
 });
+
+test("Ctrl+S the moment Generate says it made the cabinet saves it, instead of asking to finish the edit", async ({ page }) => {
+  await start(page);
+  // Pressed in the page as the line appears: the button is still finishing then (the panels are read again after it).
+  await page.evaluate(() => {
+    const line = document.querySelector("#hint")!;
+    const seen = new MutationObserver(() => {
+      if (!/Made Cabinet 1/.test(line.textContent ?? "")) return;
+      seen.disconnect();
+      document.querySelector("main.vp")!.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    seen.observe(line, { childList: true, characterData: true, subtree: true });
+  });
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 20_000 }), action(page, panel, "generate").click()]);
+  const saved = readFileSync((await download.path())!);
+  await expect(hint(page)).not.toContainText("Could not save");
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("about:blank");
+  await start(page);
+  await page.getByTestId("file-input").setInputFiles({ name: "Kitchen.shz", mimeType: "application/vnd.sawhorse.shz", buffer: saved });
+  await expect.poll(() => topNames(page)).toContain("Cabinet 1");
+  // Its settings came with it: the panel edits it.
+  await selectCabinet(page, "Cabinet 1");
+  await expect(action(page, panel, "generate")).toBeVisible();
+  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("is selected: this panel edits it");
+});

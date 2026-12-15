@@ -7,10 +7,11 @@ import { CABINET } from "./kitchen";
 
 export interface ProjectAnswers {
   carcass: string;
+  dealer?: string;
   name?: string;
   more?: { name: string; thickness: string }[];
   base?: "toekick" | "frame";
-  facing?: { thickness: string; name?: string };
+  facing?: { thickness: string; name?: string; sheets?: { under: "same" | "none" | { name: string; thickness: string }; plain?: boolean } };
   /** Set the heights, at their starting values. */
   heights?: boolean;
   /** Set the pulls, at their starting values, with the lower doors' hole spacing typed (a length, in the document's units). */
@@ -56,6 +57,10 @@ export async function applyProject(page: Page, a: ProjectAnswers) {
     await i.press("Enter");
   };
   await typeIn("t-carcass", a.carcass);
+  if(a.dealer) {
+    await dlg.locator('[data-field="dealer-fronts"]').check();
+    await typeIn("dealer-thickness",a.dealer);
+  }
   if (a.name) await dlg.locator('[data-field="carcass-name"]').fill(a.name);
   for (const [k, m] of (a.more ?? []).entries()) {
     await dlg.locator('[data-action="carcass-add"]').click();
@@ -69,6 +74,16 @@ export async function applyProject(page: Page, a: ProjectAnswers) {
     await dlg.locator('[data-field="facing-on"]').check();
     await typeIn("facing-thickness", a.facing.thickness);
     if (a.facing.name) await dlg.locator('[data-field="facing-name"]').fill(a.facing.name);
+    if (a.facing.sheets) {
+      const { under, plain } = a.facing.sheets;
+      await dlg.locator('[data-field="facing-from"]').selectOption("sheets");
+      await dlg.locator('[data-field="lam-under"]').selectOption(typeof under === "string" ? under : "other");
+      if (typeof under !== "string") {
+        await dlg.locator('[data-field="lam-under-name"]').fill(under.name);
+        await typeIn("lam-under-thickness", under.thickness);
+      }
+      if (plain) await dlg.locator('[data-field="lam-no-grain"]').check();
+    }
   }
   // Next through the steps to the last one, then Apply.
   for (let k = 0; k < 8; k++) {

@@ -42,7 +42,7 @@ Ranked by value to a 4 x 4 cabinet shop.
 | 7 | **Sheet out of square** | A sheet can sit up to 1/2 in out of square on the bed. The planner keeps that margin, and the job sheet says where to measure. | Built in part (edge margin); the measuring steps are next |
 | 8 | **Dogbones and T-bones** | Inside corners for joinery that the bit cannot make square, drawn for you where a part needs them. | Only for joints that need it: frameless boxes rarely do |
 | 9 | **Remnants** | Offcuts large enough to keep go into the stock list and are used first in the next job. | A minimum keepable size from the owner |
-| 10 | **Edge-banding and laminate report** | Every banded edge by part, its length, and the laminate area, for the order and the bench. | Built in part in the shopping list |
+| 10 | **Edge-banding and laminate report** | Every banded edge by part, its length, and the laminate area, for the order and the bench. | Built: banding in the shopping list, laminate in **Laminate cut plan** |
 
 ## Later: a SketchUp you don't miss
 
@@ -105,7 +105,8 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 | Shelf slots | **Shelf type > Slots**: dados open at the front, stopped at the back, a row up each side; loose shelves slide into any one. The spacing is a starting value. | Built |
 | Doors from another sheet than the box | **4 · Materials > Doors** and **Fronts sheet**: laminated doors on a plain birch box. The door's thickness, its hinge cup, how far it stands out; the box is untouched. | Built |
 | No grain on a sheet | Project setup's **No grain** box beside a carcass sheet: a laminate's parts may turn 90 degrees on it, so fewer sheets. Plain birch keeps its grain. | Built |
-| Laminate on an outside face | **Laminated by hand** on a side: the typed width is the finished width, so the box is narrower by the laminate. Not in the shopping list yet. | Built |
+| Laminate on an outside face | **Laminated by hand** on a side: the typed width is the finished width, so the box is narrower by the laminate. | Built |
+| Laminate from sheets | Project setup's **Comes as > Sheets I cut and glue**: both faces of the fronts, edges as strips, the sides you pick and the uppers' bottoms. The sheets to buy, a cut plan, and the room and its lights measured with it on ([LAMINATE.md](LAMINATE.md)). | Built |
 | Stock per part | One face of a cabinet (a side, a shelf) from a sheet of another thickness. Changes every joint that part touches. | Last |
 
 ## 2a. Heights, set once
@@ -235,8 +236,8 @@ Last, because it touches the files everything above edits: split the largest fil
 
 ## Open questions from the stock work
 
-1. **Facing.** Does the 0.9 mm laminate go on plywood edges only (what edge banding models), or over whole faces of the assembled cabinet as well?
-2. **A side you laminate yourself.** Before cutting (the sheet is laminated, then routed) or after assembly?
+1. **Facing.** Answered 2026-12-13: edges, both faces of the doors and drawer faces, the uppers' bottoms and the sides that show. Not the tops.
+2. **A side you laminate yourself.** Answered 2026-12-13: after assembly, once the box is square.
 3. **Mixing in one box.** Will one cabinet ever have laminated sides with plain birch shelves and rails? That is the "stock per part" step, and it decides how soon it is needed.
-4. **Thicknesses.** The caliper thickness of the laminated sheet and of the laminate, when measured.
+4. **Thicknesses.** The caliper thickness of the laminated sheet and of the laminate, when measured. One reseller lists this color at 1.2 mm, not 0.9 ([research/laminate-sheet-sources.md](research/laminate-sheet-sources.md)).
 5. **Blind corner door.** Hinged on the cabinet's side with ordinary hinges (built), or from the blind panel on Blum's blind corner hinge as the makers do (needs Blum's installation sheet for 79T9590B)?
