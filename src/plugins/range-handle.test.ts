@@ -7,12 +7,13 @@ import { applianceBox, emptyRoom, readRoom, type Room, type Run } from "../../pl
 import { roomItems } from "../../plugins/room-layout/items.js";
 import { solidProblem } from "./solids.testkit.js";
 
-// The range's front handle, measured by the owner on 2026-12-15 (docs/research/bespoke-appliances.md): 30 in from the wall.
+// The range as the owner measured it on 2026-12-15 (docs/research/bespoke-appliances.md): 27 1/2 in from the wall to the oven door, 30 in to
+// the front of the handle. The pulls stand 7/8 in out of their fronts (docs/research/pulls-sources.md).
 const IN = 0.0254;
 const say = (m: number) => `${Math.round((m / IN) * 1000) / 1000} in`;
 type Field = { id?: string; label?: string; text?: string; value?: unknown };
 
-/** A 120 x 120 in room, a range on a base run of `wall`, 20 in from the run's left end. `saved`: as before the handle was measured. */
+/** A 120 x 120 in room, a range on a base run of `wall`, 20 in from the run's left end. `saved`: as before either was measured. */
 function withRange(wall = 0, saved = false): Room {
   const room = emptyRoom(false);
   room.walls.pts = [[0, 0], [120 * IN, 0], [120 * IN, 120 * IN], [0, 120 * IN]];
@@ -21,7 +22,7 @@ function withRange(wall = 0, saved = false): Room {
   const x = addAppliance(room, [], "range", "A", { at: 20 * IN });
   if (!("room" in x)) throw new Error(x.error);
   applianceState.edit = x.appliance.id;
-  return saved ? { ...x.room, appliances: x.room.appliances!.map(({ reach: _, ...a }) => a) } : x.room;
+  return saved ? { ...x.room, appliances: x.room.appliances!.map(({ reach: _, ...a }) => ({ ...a, depth: 25 * IN })) } : x.room;
 }
 const solids = (room: Room) =>
   roomItems(room, [])
@@ -47,7 +48,7 @@ describe("a range's handle in the room", () => {
   });
 
   it("is a closed solid that ends where it was typed, however near the front", () => {
-    for (const reach of [25, 25.1, 25.7, 25.8, 26, 28.75, 34]) {
+    for (const reach of [27.5, 27.6, 28.2, 28.3, 28.75, 30, 34]) {
       const room = applianceChange(withRange(), [], "appReach", null, reach * IN).room!;
       const part = solids(room).find((s) => s.name === "Range, front handle")!;
       expect(part.max[1] / IN, `${reach} in`).toBeCloseTo(reach, 9);
@@ -68,17 +69,21 @@ describe("a range's handle in the room", () => {
   it("the panel says it is not counted and one button sets it; saved and read back it is kept", () => {
     const saved = withRange(0, true);
     expect(section(saved).find((f) => f.id === "appNoHandle")?.text).toBe("Its handle is not counted in the door checks.");
-    expect(section(saved).find((f) => f.id === "appHandle")?.label).toBe("Handle at 30 in");
+    expect(section(saved).find((f) => f.id === "appHandle")?.label).toBe("Use measured depth: 27.5 in, handle 30 in");
     const fixed = applianceAction(saved, [], "appHandle", null).room!;
     expect(section(fixed).some((f) => f.id === "appNoHandle" || f.id === "appHandle")).toBe(false);
     expect(section(fixed).find((f) => f.id === "appReach")).toMatchObject({ label: "Depth to handle", value: 30 * IN });
-    expect(readRoom(JSON.parse(JSON.stringify(fixed)))!.appliances![0].reach).toBe(30 * IN);
+    expect(readRoom(JSON.parse(JSON.stringify(fixed)))!.appliances![0]).toMatchObject({ depth: 27.5 * IN, reach: 30 * IN });
+    // Set to the handle alone by the button as it was: the depth still has its button.
+    const half = { ...saved, appliances: saved.appliances!.map((a) => ({ ...a, reach: 30 * IN })) };
+    expect(section(half).some((f) => f.id === "appHandle")).toBe(true);
+    expect(section(half).some((f) => f.id === "appNoHandle")).toBe(false);
   });
 
   it("a handle behind the front is refused, typed or read back", () => {
     const room = withRange();
     for (const n of [0, 24.9, -3, NaN, Infinity, 1e6]) expect(applianceChange(room, [], "appReach", null, n * IN).room, `${n}`).toBeUndefined();
-    expect(applianceChange(room, [], "appReach", null, 24 * IN).error).toBe("Range's handle stands 24 in from the wall, behind its 25 in front: type a Depth to handle of 25 in or more.");
+    expect(applianceChange(room, [], "appReach", null, 24 * IN).error).toBe("Range's handle stands 24 in from the wall, behind its 27.5 in front: type a Depth to handle of 27.5 in or more.");
     // A front deeper than the handle is the same mistake from the other side.
     expect(applianceChange(room, [], "appDepth", null, 31 * IN).error).toContain("type a Depth to handle of 31 in or more");
     for (const bad of [24 * IN, 0, -1, 200, "30", null, {}]) {
@@ -118,13 +123,14 @@ describe("a lower cabinet near the range", () => {
     return frontLines(self, obstaclesOf(own, [], wholeAppliances(solids(room))), say).map((l) => ({ text: l.text, why: l.why }));
   };
 
-  it("clears the range's 25 in front and is caught by its handle, 30 in out", () => {
-    // The range takes x 60 to 90 in, so its right side is at x = 90. The cabinet's front is 6 in past that, its low edge at y = 27:
-    // past the range's front (25), short of its handle (30). Its door and drawer open into the handle.
+  it("clears the range's front and is caught by its handle, 30 in out", () => {
+    // The range takes x 60 to 90 in, so its right side is at x = 90. The cabinet's front is 6 in past that, its low edge at y = 28:
+    // past the range's front (27 1/2), short of its handle (30). Its door and drawer open into the handle.
     expect(wholeAppliances(solids(withRange()))[0]).toMatchObject({ min: [expect.closeTo(60 * IN, 9), 0, 0] });
-    for (const preset of ["base", "drawers"]) expect(lines(preset, withRange(0, true), 96, 45), preset).toEqual([]);
-    expect(lines("base", withRange(), 96, 45).map((l) => l.text)).toEqual(["Base 1: Door hits Range when opened"]);
-    const drawers = lines("drawers", withRange(), 96, 45);
+    const flush = { ...withRange(), appliances: withRange().appliances!.map(({ reach: _, ...a }) => a) };
+    for (const preset of ["base", "drawers"]) expect(lines(preset, flush, 96, 46), preset).toEqual([]);
+    expect(lines("base", withRange(), 96, 46).map((l) => l.text)).toEqual(["Base 1: Door hits Range when opened"]);
+    const drawers = lines("drawers", withRange(), 96, 46);
     expect(drawers.map((l) => l.text)).toEqual([1, 2, 3].map((n) => `Base 1: drawer ${n} hits Range when pulled out`));
     // Its 23/32 in fronts stand 5 9/32 in (5.281) off the range's side at 90: the last 15 23/32 in (15.719) of 21 in is blocked.
     expect(drawers[0].why).toContain("after 5.281 in, so the last 15.719 in");

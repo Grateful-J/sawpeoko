@@ -572,11 +572,12 @@ function editFields(room, a, cabs, heights) {
   out.push({ type: "number", id: "appHeight", label: "Height", unit: "length", value: a.height, min: 0 });
   out.push({ type: "number", id: "appDepth", label: "Depth", unit: "length", value: a.depth, min: 0 });
   if (a.kind === "range") {
+    const taped = startSize("range");
+    if (a.reach !== taped.reach || a.depth !== taped.depth) out.push({ type: "button", id: "appHandle", label: `Use measured depth: ${sizeIn(taped.depth)}, handle ${sizeIn(taped.reach ?? 0)}` });
     if (a.reach != null) out.push({ type: "number", id: "appReach", label: "Depth to handle", unit: "length", value: a.reach, min: 0 });
     else
       out.push(
         { type: "note", id: "appNoHandle", tone: "warning", text: "Its handle is not counted in the door checks.", more: "Measure from the wall to the front of the handle. Doors and drawers near the range are checked against that." },
-        { type: "button", id: "appHandle", label: `Handle at ${fmtIn((KINDS.range.reach ?? 0) * IN)}` },
       );
   }
   if (a.kind==="refrigerator") {
@@ -745,7 +746,10 @@ export function applianceAction(room, cabs, id, heights) {
   }
   const a = (room.appliances ?? []).find((x) => x.id === st.edit);
   if (!a) return { error: "Pick an appliance first." };
-  if (id === "appHandle" && a.kind === "range") return applianceEdit(room, cabs, { reach: startSize("range").reach }, "Depth to handle");
+  if (id === "appHandle" && a.kind === "range") {
+    const { depth, reach } = startSize("range");
+    return applianceEdit(room, cabs, { depth, reach }, "Measured depth");
+  }
   if (id==="appSamsung" && KINDS[a.kind].model) {
     // Keep the opening's left edge and any extra trim. The regular editor
     // refuses a wider opening if it would run through an existing cabinet.
