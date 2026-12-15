@@ -344,6 +344,23 @@ describe("No grain on a carcass sheet", () => {
     expect(onApply.mock.calls[0][0].carcassNoGrain).toBe(true);
   });
 
+  it("one Grain answer for every sheet takes the place of the boxes, and the check says what it changes", () => {
+    const onApply = render1({ ...measured, moreCarcass: [{ name: "Baltic birch", thickness: 0.709 * IN }] });
+    tab("3 · Stock");
+    const grain = screen.getByRole<HTMLSelectElement>("combobox", { name: "Grain" });
+    expect(grain.value).toBe("");
+    fireEvent.change(grain, { target: { value: "free" } });
+    expect(box("carcass-no-grain")).toBeNull();
+    expect(box("carcass-no-grain-2")).toBeNull();
+    tab("6 · Check");
+    const list = screen.getByRole("list", { name: "Sheet changes" }).textContent;
+    expect(list).toContain("no grain");
+    expect(list).toContain("share its sheets");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply.mock.calls[0][0].grain).toBe("free");
+    expect(onApply.mock.calls[0][0].carcassNoGrain).toBe(false);
+  });
+
   it("each extra carcass sheet has its own box, and its reason is under Why?", () => {
     const onApply = render1({ ...measured, moreCarcass: [{ name: "Baltic birch", thickness: 0.709 * IN }] });
     tab("3 · Stock");

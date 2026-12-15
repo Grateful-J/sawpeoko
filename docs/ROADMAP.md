@@ -105,7 +105,7 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 | A wide shelf | A Check row past 36 in. Trade opinion only; the standard's table could not be read. | Built |
 | Shelf slots | **Shelf type > Slots**: dados open at the front, stopped at the back, a row up each side; loose shelves slide into any one. The spacing is a starting value. | Built |
 | Doors from another sheet than the box | **4 · Materials > Doors** and **Fronts sheet**: laminated doors on a plain birch box. The door's thickness, its hinge cup, how far it stands out; the box is untouched. | Built |
-| No grain on a sheet | Project setup's **No grain** box beside a carcass sheet: a laminate's parts may turn 90 degrees on it, so fewer sheets. Plain birch keeps its grain. | Built |
+| Grain free by default | Project setup's **Grain**: no grain on any sheet, so parts turn to fit and materials on one stock share its sheets. Or keep the grain on every sheet, or set it on each. | Built |
 | Laminate on an outside face | **Laminated by hand** on a side: the typed width is the finished width, so the box is narrower by the laminate. | Built |
 | Laminate from sheets | Project setup's **Comes as > Sheets I cut and glue**: both faces of the fronts, edges as strips, the sides you pick and the uppers' bottoms. The sheets to buy, a cut plan, and the room and its lights measured with it on ([LAMINATE.md](LAMINATE.md)). | Built |
 | Stock per part | One face of a cabinet (a side, a shelf) from a sheet of another thickness. Changes every joint that part touches. | Last |

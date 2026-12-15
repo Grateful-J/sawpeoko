@@ -7,7 +7,7 @@ import { GAP_MAX, readShared, type Shared } from "../../plugins/cabinet-generato
 // nesting (the model), CNC setup (this device) and the cabinet panel's thicknesses and bit (the
 // cabinet plugin's store). Pure, so it is tested on its own; the last answers are kept on this
 // device so the next project starts from them.
-import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
+import type { KernelOp, Nesting, StockDef, StockGrain, StockLibrary } from "../kernel/types";
 import { BASE_LUMBER_MATERIAL, THICKNESS_TOLERANCE, lumberOps, lumberStock } from "../nesting/cnc";
 import type { LaminateStock } from "../cutlist/laminate";
 import { SAME_THICKNESS, feet, millimetres, same, sawDefaults, sawSheet } from "../nesting/sheetset";
@@ -209,6 +209,9 @@ export interface ProjectSetup {
   thickness: Record<SheetRole, number | null>;
   /** A name for the main carcass sheet ("Laminated birch"); "" keeps the sheet's own name. */
   carcassName: string;
+  /** One answer for every sheet: "free" (no grain: parts turn to fit, and share sheets whatever
+   * their material) or "length" (the grain runs the sheet's length). Absent: each sheet says. */
+  grain?: "free" | "length";
   /** A separate factory-faced sheet, measured including both faces. */
   dealer?: { thickness: number | null; noGrain: boolean };
   /** Whether the main carcass sheet has no grain (laminate both sides): its parts may turn 90
@@ -322,10 +325,10 @@ export function defaultSetup(): ProjectSetup {
 
 /** What Project setup starts from in this fork when nothing is kept on the device: the shop it
  * is built for, a Shapeoko 5 Pro on 4 x 4 sheets with a track saw for what does not fit the bed.
- * It stands every row on a ladder base (no toe kicks). `defaultSetup` stays the plain start
+ * It stands every row on a ladder base (no toe kicks), and its cabinets are grain free. `defaultSetup` stays the plain start
  * everything else is measured against, and a setup kept on the device is read as it was saved. */
 export function shopSetup(): ProjectSetup {
-  return { ...defaultSetup(), trackSaw: true, base: "frame" };
+  return { ...defaultSetup(), trackSaw: true, base: "frame", grain: "free" };
 }
 
 const len = (v: unknown, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= hi ? v : null);
@@ -481,6 +484,7 @@ export function readSetup(x: unknown): ProjectSetup {
     sheet: w && l ? { width: w, length: l } : d.sheet,
     thickness: { carcass: len(t.carcass, 2 * IN), box: len(t.box, 2 * IN), back: len(t.back, 2 * IN) },
     carcassName: nameOf(o.carcassName),
+    ...(o.grain === "free" || o.grain === "length" ? { grain: o.grain } : {}),
     ...(o.dealer && typeof o.dealer === "object" ? {dealer:{thickness:len((o.dealer as Record<string,unknown>).thickness,2*IN),noGrain:(o.dealer as Record<string,unknown>).noGrain===true}} : {}),
     carcassNoGrain: bool(o.carcassNoGrain, d.carcassNoGrain),
     moreCarcass: Array.isArray(o.moreCarcass)
@@ -638,8 +642,11 @@ const fits = (s: StockDef, size: { width: number; length: number }) => s.kind ==
 export interface StockPlan {
   op: KernelOp;
   /** One line per sheet: "4 x 4 sheet, 3/4: 23/32 in → 0.752 in". `was` is there when the sheet
-   * was also renamed (a carcass sheet given a name); `grain` "none" when it was set to no grain. */
-  lines: { name: string; from: number | null; to: number; was?: string; grain?: "none"; note?: string }[];
+   * was also renamed (a carcass sheet given a name); `grain` when it was changed: "none" is no grain. */
+  lines: { name: string; from: number | null; to: number; was?: string; grain?: StockGrain; note?: string }[];
+  /** One grain for every sheet: how many sheets not measured here change to it, and whether
+   * materials start to share sheets. */
+  grain?: { to: StockGrain; others: number; share: boolean };
   /** The router's sheets as measured (stock name and thickness), for the caliper check. */
   measured: { stock: string; thickness: number }[];
 }
@@ -673,6 +680,10 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
   const stocks = [...lib.stocks];
   const footprints = [{ size: s.sheet, router: true }, ...(s.trackSaw ? [{ size: sawSheet(metric), router: false }] : [])];
   const carcass = ROLES[0];
+  /** The grain of every sheet, or null: each says. */
+  const all: StockGrain | null = s.grain === "free" ? "none" : s.grain === "length" ? "length" : null;
+  const touched = new Set<string>();
+  let others = 0;
   for (const fp of footprints) {
     const used = new Set<string>();
     const baseOf = (nominal: string) => `${metric ? millimetres(fp.size.width, fp.size.length) : feet(fp.size.width, fp.size.length)} sheet, ${nominal}`;
@@ -682,18 +693,19 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
         .sort((a, b) => Math.abs(a.thickness - t) - Math.abs(b.thickness - t))[0];
     /** One sheet wanted: `near` is the existing sheet that becomes it (or none: one is added). */
     // A sheet with no grain is set so; one without it keeps the grain it has (a sheet set by hand stays).
-    const make = (t: number, nominal: string, tag: string, near: StockDef | undefined, noGrain: boolean) => {
+    const make = (t: number, nominal: string, tag: string, near: StockDef | undefined, ticked: boolean) => {
+      const noGrain = all ? all === "none" : ticked;
       const base = baseOf(nominal);
       const want = tag ? `${base} (${tag})` : base;
       let name: string;
       if (near) {
         name = tag ? want : near.name;
         const renamed = name !== near.name;
-        const grain = noGrain ? "none" : s.dealer && (tag === s.carcassName.trim() || tag === "Double-faced") ? "length" : near.grain;
+        const grain = all ? all : noGrain ? "none" : s.dealer && (tag === s.carcassName.trim() || tag === "Double-faced") ? "length" : near.grain;
         const regrained = grain !== near.grain;
         if (renamed || regrained || Math.abs(near.thickness - t) > 1e-9) {
           ops.push({ op: "define_stock", stock: { ...near, name, thickness: t, grain }, replace: near.name });
-          lines.push({ name, from: near.thickness, to: t, ...(renamed ? { was: near.name } : {}), ...(regrained && noGrain ? { grain: "none" as const } : {}) });
+          lines.push({ name, from: near.thickness, to: t, ...(renamed ? { was: near.name } : {}), ...(regrained && (all || noGrain) ? { grain } : {}) });
         }
       } else {
         name = want;
@@ -704,6 +716,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
         lines.push({ name, from: null, to: t, ...(noGrain ? { grain: "none" as const } : {}) });
       }
       used.add(near ? near.name : name);
+      touched.add(near ? near.name : name);
       if (fp.router) measured.push({ stock: name, thickness: t });
     };
     // The carcass sheets claim theirs together: a sheet of the name first, then the nearest pairs.
@@ -729,6 +742,14 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       if (t !== null) make(t, role.nominal[metric ? 1 : 0], "", nearest(t), false);
     }
   }
+  // One answer for every sheet: those not measured here too, so no part is left on one that says otherwise.
+  if (all) {
+    for (const x of lib.stocks) {
+      if (x.kind !== "sheet" || x.grain === all || touched.has(x.name)) continue;
+      ops.push({ op: "define_stock", stock: { ...x, grain: all }, replace: x.name });
+      others++;
+    }
+  }
   // Same thickness does not make the two surface finishes interchangeable.
   if (s.dealer?.thickness && measured.length >= 2) {
     ops.push({op:"set_material_stock",material:"Cabinet plywood · "+s.carcassName.trim(),stock:measured[0].stock});
@@ -748,9 +769,10 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
     else Object.assign(patch, metric ? { kerf: 0.01, trim } : { kerf: 0.375 * IN, trim });
     patch.finishSaw = s.tableSaw && s.finishOnSaw ? true : undefined;
   }
+  if (s.grain === "free") patch.share = true;
   patch.overflow = s.trackSaw ? (lib.settings.overflow ? {} : { sheetSize: sawSheet(metric), ...sawDefaults(metric) }) : null;
   ops.push({ op: "set_nest_settings", settings: patchSettings(lib.settings, patch) });
-  return { op: { op: "batch", ops }, lines, measured };
+  return { op: { op: "batch", ops }, lines, measured, ...(all ? { grain: { to: all, others, share: s.grain === "free" && !lib.settings.share } } : {}) };
 }
 
 /** The facing as the project holds it when it can be used (a measured thickness), else null. */
