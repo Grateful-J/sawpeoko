@@ -40,7 +40,7 @@ For swapping the Carbide Compact Router for the Carbide 3D 65 mm VFD spindle on 
 
 ## Sawpeoko
 
-17. **Project setup > Router**: pick **VFD spindle**, leave 18,000 RPM, press **Apply**. The 8 mm bit needs a wider gap between parts: when you save the files, **Re-nest for my bit** comes up. Press it.
+17. **Project setup > Router**: pick **VFD spindle**, leave 18,000 RPM, press **Apply**. That also spaces the parts for the 8 mm bit, which needs a wider gap. A layout still spaced for a smaller bit is stopped when you save, with **Re-nest for my bit** to press.
 
 | Cut | 3/4 and 1/2 in sheets | 1/4 in sheets |
 |---|---|---|
