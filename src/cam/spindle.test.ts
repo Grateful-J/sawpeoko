@@ -15,13 +15,13 @@ describe("the spindle's speed", () => {
   });
   it("a speed it cannot run is a Stop, and the two ends are fine", () => {
     for (const ok of [8000, 18000, 24000]) expect(stops(ok), `${ok}`).toEqual([]);
-    for (const bad of [500, 7999, 24001, 30000]) expect(stops(bad), `${bad}`).toEqual([`The spindle runs 8,000 to 24,000 RPM, not ${bad.toLocaleString("en-US")}. Type another in Project setup > Router.`]);
+    for (const bad of [500, 7999, 24001, 30000]) expect(stops(bad), `${bad}`).toEqual([`The spindle runs 8,000 to 24,000 RPM, not ${bad.toLocaleString("en-US")}. Review the speed in CNC setup > Machine.`]);
   });
   it("Project setup does not take one either", () => {
     const tools = shop(18000).tools;
     expect(setupProblem(setup({ spindleRpm: 18000 }), tools)).toBeNull();
     for (const bad of [500, 30000]) expect(setupProblem(setup({ spindleRpm: bad }), tools)).toBe("The spindle runs 8,000 to 24,000 RPM.");
-    expect(setupProblem(setup({ spindleRpm: null }), tools)).toBe("Type the spindle's RPM.");
+    expect(setupProblem(setup({ spindleRpm: null }), tools)).toBe("Review the spindle speed under Router.");
     // The Compact Router has a dial: an RPM left over from the spindle is not its.
     expect(setupProblem(setup({ head: "router", spindleRpm: 30000 }), tools)).toBeNull();
   });

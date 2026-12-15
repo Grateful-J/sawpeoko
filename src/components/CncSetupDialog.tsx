@@ -1070,7 +1070,7 @@ function JobsTab({ shop, set, units, stocks = [] }: { shop: Shop; set: (s: Shop)
 
 type JobFieldsProps = { j: JobPrefs; setJ: (patch: Partial<JobPrefs>) => void };
 
-export function JobFields({ j, setJ, units, stocks = [] }: JobFieldsProps & { units: UnitSystem; stocks?: string[] }) {
+export function JobFields({ j, setJ, units, stocks = [], part }: JobFieldsProps & { units: UnitSystem; stocks?: string[]; part?: "materials" | "hold" }) {
   const metric = isMetric(units);
   const matOptions = MATERIALS.map((m) => (
     <option key={m.id} value={m.id}>
@@ -1079,6 +1079,7 @@ export function JobFields({ j, setJ, units, stocks = [] }: JobFieldsProps & { un
   ));
   return (
     <>
+      {part !== "hold" && <>
       <h5>Job sheet materials</h5>
       <div className="cam-form">
         <label title="Feeds on each job sheet are worked out for this">
@@ -1107,6 +1108,8 @@ export function JobFields({ j, setJ, units, stocks = [] }: JobFieldsProps & { un
           </label>
         ))}
       </div>
+      </>}
+      {part !== "materials" && <>
       <h5>Hold-down</h5>
       <div className="cam-form">
         <LenInput label="Flag parts narrower than" value={j.holdDown} units={units} onCommit={(v) => setJ({ holdDown: v })} placeholder={metric ? `${HOLD_DOWN_DEFAULT.metric * 1000} mm` : "5 in"} field="hold-down" />
@@ -1114,6 +1117,7 @@ export function JobFields({ j, setJ, units, stocks = [] }: JobFieldsProps & { un
       <p className="note" data-testid="hold-down-note">
         Empty = {metric ? "125 mm" : "5 in"}, Sawpeoko's guess (not a standard).
       </p>
+      </>}
     </>
   );
 }

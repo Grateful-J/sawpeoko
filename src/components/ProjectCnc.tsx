@@ -49,9 +49,10 @@ function HoldingNote({ hold }: { hold: Hold }) {
   </p>;
 }
 
-export function ProjectCnc({ d, units, set, stocks }: { d: Draft; stocks: string[]; units: UnitSystem; set: (d: Draft) => void }) {
+export function ProjectCnc({ d, units, set, stocks, materials }: { materials?: boolean; d: Draft; stocks: string[]; units: UnitSystem; set: (d: Draft) => void }) {
   const change = (patch: Partial<CheckOptions>) => set({ ...d, options: { ...d.options, ...patch } });
   const job = { j: d.jobs, setJ: (patch: Partial<JobPrefs>) => set({ ...d, jobs: { ...d.jobs, ...patch } }) };
+  if (materials) return <JobFields {...job} units={units} stocks={stocks} part="materials" />;
   return <>
     <h5>Carbide Create</h5>
     <div className="cam-form">
@@ -73,7 +74,7 @@ export function ProjectCnc({ d, units, set, stocks }: { d: Draft; stocks: string
     </div>
     <HoldingNote hold={d.options.hold} />
     <p className="note">These settings follow every job on this device. Through depth adds to the measured sheet thickness.</p>
-    <JobFields {...job} units={units} stocks={stocks} />
+    <JobFields {...job} units={units} part="hold" />
     <details className="cam-more cam-editor">
       <summary>Labels and DXF layers</summary>
       <LabelFields {...job} />
@@ -86,9 +87,17 @@ export function ProjectCnc({ d, units, set, stocks }: { d: Draft; stocks: string
 }
 
 export function CncSummary({ d, metric, stocks }: { d: Draft; stocks: string[]; metric: boolean }) {
+  const label = (id: string) => MATERIALS.find(m => m.id === id)?.label;
+  const overrides = stocks.filter(name => d.jobs.materials[name] && d.jobs.materials[name] !== d.jobs.material);
   return <>
-    <p className="note">{HOLD_LABEL[d.options.hold]} · {d.through} mm past stock{d.options.chips && " · chips easily"} · {MATERIALS.find(m => m.id === d.jobs.material)?.label} · flag parts at {fieldText(holdDownOf(d.jobs, metric), metric)} or narrower</p>
-    {stocks.filter(name => d.jobs.materials[name]).map(name => <p className="note" key={name}>{name} · {MATERIALS.find(m => m.id === d.jobs.materials[name])?.label}</p>)}
+    <dl className="setup-facts">
+      <div><dt>Hold-down</dt><dd>{HOLD_LABEL[d.options.hold]}</dd></div>
+      <div><dt>Past stock</dt><dd>{d.through} mm</dd></div>
+      <div><dt>Flag widths up to</dt><dd>{fieldText(holdDownOf(d.jobs, metric), metric)}</dd></div>
+      <div><dt>Chips easily</dt><dd>{d.options.chips ? "Yes" : "No"}</dd></div>
+    </dl>
     <HoldingNote hold={d.options.hold} />
+    <p className="note">Default material · <b>{label(d.jobs.material)}</b></p>
+    {overrides.map(name => <p className="setup-line" key={name}><span>{name}</span><b>{label(d.jobs.materials[name])}</b></p>)}
   </>;
 }

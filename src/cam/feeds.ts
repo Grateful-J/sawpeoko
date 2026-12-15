@@ -354,7 +354,7 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
   } else if (spindle.rpm !== null && spindle.rpm > 0) {
     rpm = spindle.rpm;
     const range = spindle.range;
-    if (range && (rpm < range.low.value || rpm > range.high.value)) warnings.push({ id: "rpm-range", level: "stop", text: `The spindle runs ${rpmText(range.low.value)} to ${rpmText(range.high.value)} RPM, not ${rpmText(rpm)}. Type another in Project setup > Router.`, src: [range.low.src] });
+    if (range && (rpm < range.low.value || rpm > range.high.value)) warnings.push({ id: "rpm-range", level: "stop", text: `The spindle runs ${rpmText(range.low.value)} to ${rpmText(range.high.value)} RPM, not ${rpmText(rpm)}. Review the speed in CNC setup > Machine.`, src: [range.low.src] });
   } else {
     warnings.push({ id: "no-rpm", level: "caution", text: "Type your router's RPM in Machine.", src: [] });
   }

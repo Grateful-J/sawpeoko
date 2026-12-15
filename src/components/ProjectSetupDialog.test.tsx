@@ -19,14 +19,14 @@ describe("Project setup", () => {
     next();
     // Stock: the sheet starts at 48 x 48, the thickness is not assumed.
     expect((screen.getByLabelText("Sheet width") as HTMLInputElement).value).toBe("48 in");
-    expect((screen.getByLabelText("Carcass and doors") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Laminated carcass") as HTMLInputElement).value).toBe("");
     next();
     next();
     next();
     expect(screen.getByRole("button", { name: "Apply" }).hasAttribute("disabled")).toBe(true);
     expect(document.querySelector("[data-problem]")?.textContent).toMatch(/calipers/);
     fireEvent.click(screen.getByRole("tab", { name: "3 · Stock" }));
-    const t = screen.getByLabelText("Carcass and doors");
+    const t = screen.getByLabelText("Laminated carcass");
     fireEvent.change(t, { target: { value: "0.752" } });
     fireEvent.keyDown(t, { key: "Enter" });
     fireEvent.click(screen.getByRole("tab", { name: "6 · Check" }));
@@ -96,7 +96,8 @@ describe("Project setup", () => {
     expect((screen.getByLabelText("As each cabinet says") as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByLabelText("Facing thickness")).toBeNull();
     fireEvent.click(screen.getByLabelText("Ladder base, no toe kicks"));
-    fireEvent.click(screen.getByLabelText("Laminate facing"));
+    fireEvent.click(screen.getByLabelText("Laminate faces"));
+    fireEvent.change(screen.getByLabelText("Laminate comes as"), { target: { value: "roll" } });
     // Not measured: not assumed, and not applied.
     tab("6 · Check");
     expect(document.querySelector("[data-problem]")?.textContent).toMatch(/Facing/);
@@ -113,11 +114,10 @@ describe("Project setup", () => {
   it("laminate bought as sheets: its sheet, what it covers, and another one under the uppers", () => {
     const onApply = open();
     tab("5 · Cabinets");
-    fireEvent.click(screen.getByLabelText("Laminate facing"));
+    fireEvent.click(screen.getByLabelText("Laminate faces"));
     commit("Facing thickness", "0.9");
     fireEvent.change(screen.getByLabelText("Facing name"), { target: { value: "Test blue" } });
-    expect(screen.queryByLabelText("Laminate sheet length")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Laminate comes as"), { target: { value: "sheets" } });
+    expect(screen.getByLabelText("Laminate sheet length")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Plain color: pieces may turn on the sheet"));
     fireEvent.change(screen.getByLabelText("Laminate under the uppers"), { target: { value: "other" } });
     // Another laminate is named and measured before anything is applied.

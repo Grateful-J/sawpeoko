@@ -6,7 +6,8 @@ import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChang
 import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
 import type { Nesting, StockLibrary } from "../kernel/types";
-import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, CHANGE_MINUTES_START, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
+import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, SPINDLE_RPM_START, startSheets, defaultBits, CHANGE_MINUTES_START, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
+import { VFD_RPM } from "../cam/data";
 import type { Tool } from "../cam/tools";
 import { exactU, lenU, type Units } from "../nesting/format";
 import type { UnitSystem } from "../lib/units";
@@ -33,6 +34,8 @@ type Step = "hardware" | "head" | "stock" | "bits" | "cabinets" | "check";
 const ORDERS = { "": "Stock order", all: "Group carcasses", lowers: "Lowers first", uppers: "Uppers first" } as const;
 
 const IN = 0.0254;
+const LAMINATED = "Laminated carcass";
+const PLAIN = "Unlaminated carcass";
 const isMetric = (u: UnitSystem) => u === "mm" || u === "cm" || u === "m";
 
 /** A thickness as the calipers read it: 0.752 in, 19.10 mm. */
@@ -124,15 +127,22 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const setHeight = (patch: Partial<ProjectHeights>) => s.heights && set({ heights: { ...s.heights, ...patch } });
   const drawn = useMemo(() => drawnCheck(p.nesting, s), [p.nesting, s]);
 
+  const bits = defaultBits(s.head);
+  const customBits = (["profile", "pocket", "narrow", "hole"] as const).some(key => s[key] !== bits[key]);
+  const automatic = s.changeMinutes != null;
+  const rpmProblem = s.cnc && s.head === "spindle" && !(s.spindleRpm !== null && s.spindleRpm >= VFD_RPM.low.value && s.spindleRpm <= VFD_RPM.high.value);
+  const paired = !s.dealer && !s.moreCarcass.length && s.carcassName.trim().toLowerCase() !== PLAIN.toLowerCase();
+  const emptyStock = paired && !s.carcassName.trim() && Object.values(s.thickness).every(t => t === null);
   const setHead = (head: Head) => setS((x) => switchHead(x, head));
   const setThickness = (role: (typeof ROLES)[number]["id"], v: number | null) => set({ thickness: { ...s.thickness, [role]: v } });
   const setMore = (i: number, patch: Partial<ProjectSetup["moreCarcass"][number]>) => set({ moreCarcass: s.moreCarcass.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const nameField = (label: string, value: string, onChange: (v: string) => void, placeholder: string, field: string) => (
     <label>
       <span>Name</span>
-      <input aria-label={label} data-field={field} value={value} placeholder={placeholder} maxLength={NAME_MAX} style={{ width: 150 }} onChange={(e) => onChange(e.currentTarget.value)} />
+      <input aria-label={label} data-field={field} value={value} placeholder={placeholder} maxLength={NAME_MAX} onChange={(e) => onChange(e.currentTarget.value)} />
     </label>
   );
+  const edit = (step: Step, label: string) => <button className="linkish" type="button" onClick={() => setStep(step)}>{label}</button>;
   const measure = (label: string, thickness: number | null, key = label) => (
     <button type="button" className="btn" key={key} onClick={() => setStep("stock")}>
       <span>{label}</span>
@@ -231,8 +241,9 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <input type="radio" name="head" checked={s.head === "spindle"} onChange={() => setHead("spindle")} data-field="head-spindle" />
             <span>VFD spindle</span>
           </label>
-          {s.head === "spindle" ? <NumInput label="Spindle RPM" value={s.spindleRpm} onCommit={(v) => set({ spindleRpm: v })} placeholder="unknown" field="spindle-rpm" integer /> : null}
-          {s.head === "spindle" ? <p className="note">{RPM_RANGE}</p> : null}
+          {s.head === "spindle" && <p className="note">Carbide Motion runs the speed programmed in each toolpath. {rpmProblem
+            ? <button type="button" className="btn" onClick={() => set({ spindleRpm: SPINDLE_RPM_START })}>Use the starting speed of {SPINDLE_RPM_START.toLocaleString("en-US")} RPM</button>
+            : "Review feeds and speeds before cutting."}</p>}
           <ProjectCnc stocks={stocks} d={cnc} units={p.units} set={setCnc} />
         </div>
       ) : null}
@@ -251,32 +262,41 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               </select>
             </label>
           </div>
-          <h5>Measured with calipers</h5>
+          <h5>Default thicknesses</h5>
+          <p className="note">Measure finished sheets with calipers, including any factory laminate. Leave unused sheets empty.</p>
+          {emptyStock && <button type="button" className="btn" onClick={() => set({
+            thickness: { carcass: 0.75 * IN, box: 0.5 * IN, back: 0.25 * IN },
+            carcassName: LAMINATED, moreCarcass: [{ name: PLAIN, thickness: 0.75 * IN }],
+          })}>Use measured sizes of ¾″, ¾″, ½″ and ¼″</button>}
+          <div className="cam-form setup-stock">
+            <LenInput label={s.carcassName.trim() || (s.dealer ? "Plain carcass" : p.initial.thickness.carcass === null ? LAMINATED : "Carcass and doors")} value={s.thickness.carcass} units={p.units} onCommit={v => setThickness("carcass", v)} placeholder="¾ in nominal" field="t-carcass" />
+            {paired && <LenInput label={PLAIN} value={null} units={p.units} onCommit={v => {
+              if (v !== null) set({ carcassName: s.carcassName.trim() || LAMINATED, moreCarcass: [{ name: PLAIN, thickness: v }] });
+            }} placeholder="¾ in nominal" field="t-carcass-2" />}
+            {s.moreCarcass.map((m,i) => <LenInput key={i} label={m.name.toLowerCase() === PLAIN.toLowerCase() ? PLAIN : `Carcass ${i + 2}`} value={m.thickness} units={p.units} onCommit={v => setMore(i, { thickness: v })} placeholder="¾ in nominal" field={`t-carcass-${i + 2}`} />)}
+            {ROLES.slice(1).map(r => <LenInput key={r.id} label={r.label} value={s.thickness[r.id]} units={p.units} onCommit={v => setThickness(r.id, v)} placeholder={r.id === "box" ? "½ in nominal" : "¼ in nominal"} field={`t-${r.id}`} />)}
+          </div>
+          <p className="note">New cabinets start on the first sheet. Choose another under Materials on the cabinet.</p>
+          <h5>Carcass sheets</h5>
           <label className="check">
             <input type="checkbox" data-field="dealer-fronts" checked={!!s.dealer} onChange={e=>{
               if(!e.target.checked) return set({dealer:undefined});
               const facing = s.facing;
-              set({dealer:{thickness:null,noGrain:false},carcassName:"Baltic birch",carcassNoGrain:false,
+              set({dealer:{thickness:null,noGrain:false},carcassName:s.carcassName.trim() || "Baltic birch",carcassNoGrain:s.carcassNoGrain,
                 ...(facing?.sheets ? {facing:{...facing,sheets:{...facing.sheets,fronts:false}}}:{})});
             }}/>
             <span>Dealer laminated both sides of the fronts</span>
           </label>
           <div className="cam-form">
-            {ROLES.map((r) => (
-              <Fragment key={r.id}>
-                <LenInput label={s.dealer && r.id==="carcass" ? "Plain carcass" : r.label} value={s.thickness[r.id]} units={p.units} onCommit={(v) => setThickness(r.id, v)} placeholder={r.id === "carcass" ? (metric ? "e.g. 19.1 mm" : "e.g. 0.752") : "not used"} field={`t-${r.id}`} />
-                {r.id === "carcass" ? nameField("Carcass name", s.carcassName, (v) => set({ carcassName: v }), "optional", "carcass-name") : null}
-                {r.id === "carcass" && !s.grain ? <NoGrain checked={s.carcassNoGrain} onChange={(v) => set({ carcassNoGrain: v })} field="carcass-no-grain" /> : null}
-              </Fragment>
-            ))}
+            {nameField("Carcass name", s.carcassName, v => set({ carcassName: v }), "optional", "carcass-name")}
+            {!s.grain && <NoGrain checked={s.carcassNoGrain} onChange={v => set({ carcassNoGrain: v })} field="carcass-no-grain" />}
           </div>
           {s.dealer && <div className="cam-form">
             <LenInput label="Double-faced sheet" value={s.dealer.thickness} units={p.units} onCommit={thickness=>set({dealer:{thickness,noGrain:s.dealer!.noGrain}})} field="dealer-thickness" placeholder="including laminate"/>
             {s.grain ? null : <NoGrain checked={s.dealer.noGrain} onChange={noGrain=>set({dealer:{thickness:s.dealer!.thickness,noGrain}})} field="dealer-no-grain"/>}
           </div>}
           {s.moreCarcass.map((m, i) => (
-            <div className="cam-form" key={i} data-row={`carcass-${i + 2}`}>
-              <LenInput label={`Carcass ${i + 2}`} value={m.thickness} units={p.units} onCommit={(v) => setMore(i, { thickness: v })} placeholder={metric ? "e.g. 18 mm" : "e.g. 0.709"} field={`t-carcass-${i + 2}`} />
+            <div className="cam-form setup-extra" key={i} data-row={`carcass-${i + 2}`}>
               {nameField(`Carcass ${i + 2} name`, m.name, (v) => setMore(i, { name: v }), "required", `carcass-name-${i + 2}`)}
               {s.grain ? null : <NoGrain checked={m.noGrain === true} onChange={(v) => setMore(i, { noGrain: v })} field={`carcass-no-grain-${i + 2}`} />}
               <button type="button" className="btn" aria-label={`Remove carcass ${i + 2}`} onClick={() => set({ moreCarcass: s.moreCarcass.filter((_, j) => j !== i) })} data-action={`carcass-remove-${i + 2}`}>
@@ -291,8 +311,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               </button>
             </div>
           ) : null}
-          <p className="note">New cabinets use these measurements for parts, dados and grooves. Leave unused sheets empty.</p>
-          {s.cnc && <button type="button" className="btn" onClick={() => setStep("head")}>CNC materials and hold-down</button>}
+          {s.cnc && <ProjectCnc materials stocks={stocks} d={cnc} units={p.units} set={setCnc} />}
           <details>
             <summary>Why?</summary>
             <p className="note">With no grain a part may turn 90 degrees, and doors, fronts and boxes on the same stock share its sheets, so fewer sheets are needed. On plain birch some parts then show the grain running sideways. To match the grain across doors or drawer fronts, keep the grain.</p>
@@ -338,15 +357,29 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           ) : null}
           <h5>Every cabinet</h5>
           <ProjectSharedFields value={s.shared} units={p.units} onChange={(shared) => set({ shared })} />
-          <h5>Edges</h5>
-          <label className="check">
-            <input type="radio" name="edges" checked={!s.facing} onChange={() => set({ facing: null })} data-field="facing-none" />
-            <span>As each cabinet says</span>
-          </label>
-          <label className="check">
-            <input type="radio" name="edges" checked={!!s.facing} onChange={() => set({ facing: s.facing ?? { thickness: null, name: FACING_NAME } })} data-field="facing-on" />
-            <span>Laminate facing</span>
-          </label>
+          <h5>Edges and faces</h5>
+          <div className="setup-edges">
+            <label className="check">
+              <input type="radio" name="edges" checked={!s.facing && s.edgeBand === undefined} onChange={() => set({ facing: null, edgeBand: undefined })} data-field="facing-inherit" />
+              <span>As each cabinet says</span>
+            </label>
+            <label className="check">
+              <input type="radio" name="edges" checked={s.edgeBand === false} onChange={() => set({ facing: null, edgeBand: false })} data-field="facing-none" />
+              <span>None</span>
+            </label>
+            <label className="check">
+              <input type="radio" name="edges" checked={!!s.edgeBand} onChange={() => set({ facing: null, edgeBand: { name: "Edge banding", thickness: null } })} data-field="facing-band" />
+              <span>Edge banding</span>
+            </label>
+            <label className="check">
+              <input type="radio" name="edges" checked={!!s.facing} onChange={() => set({ edgeBand: undefined, facing: { thickness: null, name: FACING_NAME, sheets: { ...startSheets(), fronts: !s.dealer } } })} data-field="facing-on" />
+              <span>{s.facing && !s.facing.sheets ? "Laminate roll" : "Laminate faces"}</span>
+            </label>
+          </div>
+          {s.edgeBand && <div className="cam-form">
+            <LenInput label="Band thickness" value={s.edgeBand.thickness} units={p.units} onCommit={thickness => s.edgeBand && set({ edgeBand: { ...s.edgeBand, thickness } })} placeholder="Measure the band" field="band-thickness" />
+            {nameField("Band name", s.edgeBand.name, name => s.edgeBand && set({ edgeBand: { ...s.edgeBand, name } }), "Edge banding", "band-name")}
+          </div>}
           {s.facing ? <ProjectLaminateFields dealer={!!s.dealer} value={s.facing} units={p.units} nameField={nameField} onChange={(facing) => set({ facing:s.dealer && facing.sheets ? {...facing,sheets:{...facing.sheets,fronts:false}}:facing })} /> : null}
           <p className="note">Each new cabinet starts from these.</p>
         </div>
@@ -354,23 +387,39 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "check" ? (
         <div role="tabpanel" aria-label="Check" className="cam-panel">
-          <h5>New cabinets</h5>
+          <div className="setup-section"><h5>Default thicknesses</h5>{edit("stock", "Edit stock")}</div>
           <div className="setup-measures" role="group" aria-label="Measured thicknesses">
             {measure(s.carcassName.trim() || "Carcass", s.thickness.carcass, "main")}
             {s.dealer && measure("Double-faced fronts", s.dealer.thickness)}
             {s.moreCarcass.map((m, i) => measure(m.name || "Extra sheet", m.thickness, "extra-" + i))}
             {ROLES.slice(1).map(r => measure(r.label, s.thickness[r.id]))}
           </div>
-          <p className="note">Existing cabinets keep their dimensions. Edit a thickness under Stock.</p>
-          <h5>{ORDERS[s.cutOrder ?? ""]}{s.cnc && (s.head === "spindle" ? " · VFD spindle" : " · Compact Router")}</h5>
-          {s.cnc && <CncSummary stocks={stocks} d={cnc} metric={metric} />}
-          <div className="setup-links">
-            {s.cnc && <button className="linkish" type="button" onClick={() => setStep("head")}>Edit CNC preferences</button>}
-            <button className="linkish" type="button" onClick={() => setStep("cabinets")}>Edit cabinet defaults</button>
-          </div>
+          <p className="note">Existing cabinets keep their dimensions.</p>
+          <div className="setup-section"><h5>Cut order · {ORDERS[s.cutOrder ?? ""]}</h5>{edit("hardware", "Edit order")}</div>
+          {s.cnc && <>
+            <div className="setup-section"><h5>{s.head === "spindle" ? "VFD spindle" : "Compact Router"}</h5>{edit("head", "Edit CNC preferences")}</div>
+            <CncSummary stocks={stocks} d={cnc} metric={metric} />
+            <div className="setup-section"><h5>Bits · {s.tableSaw && s.finishOnSaw ? "Finish on the saw" : automatic ? `Automatic · ${s.changeMinutes} min per change` : "Preferred outline bit"}{customBits && " · Overrides"}</h5>{edit("bits", "Edit bits")}</div>
+          </>}
+          <div className="setup-section"><h5>New cabinets</h5>{edit("cabinets", "Edit cabinet defaults")}</div>
+          {readout ? <p className="note" data-readout="check">{readout}</p> : null}
+          {s.base === "toekick" && <p className="note">Toe kick in each cabinet</p>}
+          {s.base === "frame" || s.facing || s.edgeBand !== undefined || s.dealer || s.pulls || s.shared ? (
+            <>
+              <ul className="project-list" aria-label="Cabinet defaults">
+                {s.base === "frame" ? <li>Ladder base, no toe kicks</li> : null}
+                {s.shared ? <li>{sharedLine(s.shared, metric)}</li> : null}
+                {s.pulls ? <li>{pullsLine(s.pulls, metric)}</li> : null}
+                {s.dealer && <li>Dealer-faced doors and drawer fronts</li>}
+                {s.edgeBand === false && <li>Bare edges</li>}
+                {s.edgeBand && <li>{s.edgeBand.name.trim() || "Edge banding"} · {s.edgeBand.thickness === null ? "Unset" : caliper(s.edgeBand.thickness, metric)}</li>}
+                {s.facing ? <li>{laminateLine(s.facing, metric)}</li> : null}
+              </ul>
+            </>
+          ) : null}
           {plan ? (
             <>
-              <h5>Sheets</h5>
+              <h5>Sheet changes</h5>
               <ul className="project-list" aria-label="Sheet changes">
                 {plan.lines.map((l) => (
                   <li key={l.name}>
@@ -394,19 +443,6 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           ) : (
             <p className="note">{s.thickness.carcass === null ? "Type the carcass thickness under Stock first." : "Waiting for the stock library…"}</p>
           )}
-          {readout ? <p className="note" data-readout="check">{readout}</p> : null}
-          {s.base === "frame" || s.facing || s.pulls || s.shared ? (
-            <>
-              <h5>Cabinets</h5>
-              <ul className="project-list" aria-label="Cabinet defaults">
-                {s.base === "frame" ? <li>Ladder base, no toe kicks</li> : null}
-                {s.shared ? <li>{sharedLine(s.shared, metric)}</li> : null}
-                {s.pulls ? <li>{pullsLine(s.pulls, metric)}</li> : null}
-                {s.dealer && <li>Plain boxes · dealer-faced doors and drawer fronts</li>}
-                {s.facing ? <li>{laminateLine(s.facing, metric)}</li> : null}
-              </ul>
-            </>
-          ) : null}
           {drawn.length ? (
             <>
               <h5>Parts in the model</h5>
@@ -428,6 +464,26 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "bits" ? (
         <div role="tabpanel" aria-label="Bits" className="cam-panel">
+          <h5>Outline planning</h5>
+          <label className="check">
+            <input type="checkbox" checked={automatic} onChange={e => set({ changeMinutes: e.target.checked ? CHANGE_MINUTES_START : null })} data-field="auto-bits" />
+            <span>Choose outline bits automatically by sheet</span>
+          </label>
+          {automatic && <NumInput label="Minutes for a bit change" value={s.changeMinutes ?? null} onCommit={(v) => set({ changeMinutes: v })} placeholder="blank" field="change-minutes" />}
+          <p className="note">{s.tableSaw && s.finishOnSaw ? "Finish on the saw skips outline planning." : automatic
+            ? `On measured jobs, the planner minimizes cutting time plus bit changes across sheets. ${CHANGE_MINUTES_START} minutes is a starting value. Clear it to use your preferred outline bit.`
+            : "Use the preferred outline bit wherever it can cut safely."}</p>
+          <details className="cam-more cam-editor" open={customBits || !!problem?.includes("bit")}>
+            <summary>Bit overrides{customBits && " · Custom assignments"}</summary>
+            <p className="note">Automatic planning may substitute a safe outline bit. Turn it off to prefer your outline choice. The other assignments still apply.</p>
+            <div className="cam-form">
+              {bitPick("Outlines", "profile", false)}
+              {bitPick("Dados", "pocket", true)}
+              {bitPick("Dados it can't cut", "narrow", true)}
+              {bitPick("Holes", "hole", true)}
+            </div>
+            {customBits && <button className="btn" type="button" onClick={() => set({ profile: bits.profile, pocket: bits.pocket, narrow: bits.narrow, hole: bits.hole })}>Reset assignments</button>}
+          </details>
           <h5>In hand</h5>
           {p.tools.map((t) => {
             const pb = PROJECT_BITS.find((b) => b.id === t.id);
@@ -441,20 +497,10 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               </label>
             );
           })}
-          <h5>Which bit cuts what</h5>
-          {bitPick("Outlines", "profile", false)}
-          {bitPick("Dados", "pocket", true)}
-          {bitPick("Dados it can't cut", "narrow", true)}
-          {bitPick("Holes", "hole", true)}
-          <NumInput label="Minutes for a bit change" value={s.changeMinutes ?? null} onCommit={(v) => set({ changeMinutes: v })} placeholder="blank" field="change-minutes" />
-          <details className="cam-more">
-            <summary>Why?</summary>
-            <p>Each sheet then gets the bits that finish the whole job soonest, counting the changes, and starts with the bit the last sheet left in where that helps. Only bits safe for that sheet are picked. {CHANGE_MINUTES_START} is a guess: time one and type it. Blank puts the outline bit on every sheet it can cut.</p>
-          </details>
         </div>
       ) : null}
 
-      {last && (problem || error) ? <p className="note err" data-problem="">{problem || error}</p> : null}
+      {last && (problem || error) ? <p className="note err" data-problem="">{rpmProblem ? RPM_RANGE : problem || error} {rpmProblem && edit("head", "Review spindle")}</p> : null}
       <div className="btnrow">
         {at > 0 ? (
           <button type="button" className="btn" onClick={() => setStep(steps[at - 1][0])}>

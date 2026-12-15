@@ -170,7 +170,7 @@ export function readPulls(raw) {
  * a drawer box or back thickness out of range. Any base but "frame" is "toekick". `heights` is
  * there only when the stored project has some: all of them good, or null (ignored whole).
  * @param {unknown} raw @param {boolean} [metric] the document's units: when given, `grid` is the step its heights are rounded down to
- * @returns {{ v: 1, dealerFronts?:true, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: import("./project.js").ProjectFacing | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, shared?: import("./shared.js").Shared, grid?: number, shopStep?: number } | null}
+ * @returns {{ v: 1, dealerFronts?:true, edgeBand?:false | {name:string, thickness:number}, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: import("./project.js").ProjectFacing | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, shared?: import("./shared.js").Shared, grid?: number, shopStep?: number } | null}
  */
 export function readProject(raw, metric) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -189,6 +189,9 @@ export function readProject(raw, metric) {
     }
   }
   const f = o.facing && typeof o.facing === "object" ? /** @type {Record<string, unknown>} */ (o.facing) : null;
+  const band = !f && o.edgeBand && typeof o.edgeBand === "object" ? /** @type {Record<string, unknown>} */ (o.edgeBand) : null;
+  const bt = band ? within(band.thickness, FACING_MIN, FACING_MAX) : null;
+  const bn = band ? cleanName(band.name) : null;
   const ft = f ? within(f.thickness, FACING_MIN, FACING_MAX) : null;
   const fn = f ? cleanName(f.name) : null;
   const sheets = f ? readSheets(f.sheets) : undefined;
@@ -200,6 +203,7 @@ export function readProject(raw, metric) {
     stocks,
     ...(o.dealerFronts===true && stocks[0]?.name && stocks[1]?.name==="Double-faced" && !sheets?.fronts ? {dealerFronts:/** @type {const} */ (true)} : {}),
     base,
+    ...(!f && o.edgeBand === false ? { edgeBand: /** @type {const} */ (false) } : bt !== null && bn ? { edgeBand: { name: bn, thickness: bt } } : {}),
     facing: ft !== null && fn && sheets !== null ? { thickness: ft, name: fn, ...(sheets ? { sheets } : {}) } : null,
     box: (() => { const b = within(o.box, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
     back: (() => { const b = within(o.back, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
@@ -268,9 +272,17 @@ export function sheetPatch(facing, s) {
  * @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").ProjectFacing} facing @returns {S} */
 export const withFacing = (s, facing) => ({ ...withoutLaminate(s), ...facingPatch(facing), ...sheetPatch(facing, s) });
 
+/** Only new drafts take this choice. A roll of edge banding never becomes a ladder skin.
+ * @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} project @returns {S} */
+export function withEdgeBand(s, project) {
+  const band = project?.edgeBand;
+  if (band === undefined) return s;
+  return { ...withoutLaminate(s), ...(band ? facingPatch(band) : { band: false }) };
+}
+
 /** The same, for a cabinet just started as another kind (what goes under it depends on the kind), and only when the project's laminate is
  * sheets: with a roll a cabinet keeps the banding it has. @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} project @returns {S} */
-export const withSheets = (s, project) => dealerStock(project?.facing?.sheets ? withFacing(s, project.facing) : s, project);
+export const withSheets = (s, project) => dealerStock(project?.facing?.sheets ? withFacing(s, project.facing) : withEdgeBand(s, project), project);
 
 /** The project's two measured sheets. The finished width is unchanged.
  * @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} p @returns {S} */

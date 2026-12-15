@@ -27,7 +27,7 @@ function toolpaths(bytes: Buffer): Path[] {
   }
 }
 
-test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and a speed it cannot run is refused", async ({ page }) => {
+test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and the toolpaths keep their programmed speed", async ({ page }) => {
   test.setTimeout(180_000);
   await start(page);
   await fld(page, panel, "preset").selectOption("base");
@@ -41,11 +41,13 @@ test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and a speed
   };
   await dlg.locator('[data-tab="head"]').click();
   await dlg.locator('[data-field="head-spindle"]').check();
-  await expect(dlg.locator('[data-field="spindle-rpm"]')).toHaveValue("18000");
+  await expect(dlg.locator('[data-field="spindle-rpm"]')).toHaveCount(0);
   await dlg.locator('[data-tab="stock"]').click();
   await typeIn("t-carcass", "0.71875");
   await typeIn("t-back", "0.21875");
   await dlg.locator('[data-tab="bits"]').click();
+  await expect(dlg.locator('[data-field="auto-bits"]')).toBeChecked();
+  await dlg.getByText("Bit overrides").click();
   await expect(dlg.locator('[data-field="bit-profile"]')).toHaveValue("c3d-214-compression-8");
   await expect(dlg.locator('[data-field="bit-pocket"]')).toHaveValue("sharpro-compression-14");
   await dlg.screenshot({ path: test.info().outputPath("bits.png") });
@@ -54,15 +56,7 @@ test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and a speed
   await expect(dlg.locator('[data-field="change-minutes"]')).toHaveValue("4");
   await typeIn("change-minutes", "");
 
-  // A speed the spindle cannot run holds Apply.
   const apply = dlg.locator('[data-action="project-apply"]');
-  await dlg.locator('[data-tab="head"]').click();
-  await typeIn("spindle-rpm", "30000");
-  await dlg.locator('[data-tab="check"]').click();
-  await expect(dlg).toContainText("8,000 to 24,000 RPM");
-  if (await apply.count()) await expect(apply).toBeDisabled();
-  await dlg.locator('[data-tab="head"]').click();
-  await typeIn("spindle-rpm", "18000");
   await dlg.locator('[data-tab="check"]').click();
   await apply.click();
   await expect(dlg).toHaveCount(0);
@@ -114,7 +108,8 @@ test("minutes for a bit change: the files, the run sheet and the screen all name
     await typeIn("t-carcass", "0.71875");
     await typeIn("t-back", "0.21875");
     await dlg.locator('[data-tab="bits"]').click();
-    await typeIn("change-minutes", minutes);
+    await dlg.locator('[data-field="auto-bits"]').setChecked(!!minutes);
+    if (minutes) await typeIn("change-minutes", minutes);
     await dlg.screenshot({ path: test.info().outputPath(`bits-${minutes || "blank"}.png`) });
     await dlg.locator('[data-tab="check"]').click();
     await dlg.locator('[data-action="project-apply"]').click();

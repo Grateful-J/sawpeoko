@@ -32,6 +32,7 @@ export function ProjectSharedFields({ value, units, onChange }: { value: Shared 
         {pick(PICKS[1])}
         {pick(PICKS[2])}
       </div>
+      <p className="note"><b>Full overlay</b> covers the front edges of the box, leaving small gaps between fronts. <b>Inset</b> fits inside the opening, flush with the box edges, which stay visible.</p>
       {value?.front === "inset" ? <p className="note">Inset drawer fronts sit inside the box, so their runners need a deeper one. Blind corners, farmhouse sinks and cabinets in sections stay full overlay.</p> : null}
     </>
   );

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Project setup, 2026-12-15)
+
+- **Stock** groups the two carcass thicknesses, drawer boxes, and backs with drawer bottoms alongside CNC material choices. **Router** keeps hold-down and leaves VFD speed to the program. **Bits** shows automatic outline planning and optional overrides. **Cabinets** explains overlay and inset and offers bare edges, measured banding or laminate. **Check** separates measurements, warnings and edit links.
+
 ### Added (Grain free by default, 2026-12-15)
 
 - **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.
