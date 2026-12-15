@@ -38,6 +38,10 @@ The step-by-step guide, from a cabinet to the CAM job (shop setup, rows, base fr
 
 ## Push to open
 
+For the under-bar doors, select each cabinet and tick **6 · Hardware → Zenyoung push latch · no door pulls**. This keeps its hinges and drawer pulls. **8 · Cuts and holes** lists the hand work. The shopping list counts one latch per door as a starting quantity. Switching the latch off restores the previous pull setting.
+
+On an overlay door, use the supplied locator against the finished front edge. Check that the latch clears shelves and joints. Mark and hand drill the body pilots from the actual mounting tabs. Transfer the catch with its adhesive, close the door and test the press to release before drilling its pilots. Adjust the wheel and test again. The [fitting notes](../../docs/research/push-open.md#zenyoung-b0gvhqd2p4) cover the mounting limits.
+
 Select **Hardware → Hinges → Push to open · Blum TIP-ON** for a single full-overlay door. Choose the hinge side in **Fronts and pulls**. Press the opposite side. The door sits 2 mm farther forward, and the old pull setting stays available if you switch back. Project pulls skip these doors. Drawer pulls still follow the project.
 
 **Cuts and holes** shows the hinge cups, mounting plates and hand steps. Use the 956.1201 surface adapter with the 956.1004 magnetic opener and a 70T3550.TL free-swing hinge. Place the adapter at the press point clear of shelf pins, joints, shelves and contents. Transfer the catch with the actual parts. Test the opening and weigh the finished door before cutting a batch. Check the [mounting limits and source drawings](../../docs/research/push-open.md). Other latch models need their own instructions.

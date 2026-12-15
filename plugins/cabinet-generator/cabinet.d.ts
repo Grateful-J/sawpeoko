@@ -147,6 +147,7 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   cupDistance: number;
   /** TIP-ON replaces door pulls with a magnetic latch. */
   hingeClose: HingeClose;
+  zenyoung?: boolean;
   drawerPull: DrawerPull;
   drawerPullFromTop: number;
   pullSpacing: number;
