@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (What is cut and what is left, 2026-12-15)
+
+- The app can tell whether a part already cut is still the part the model asks for: same cabinet, material, size, holes and dados, to 0.1 mm. If not, it works out whether the part can be sawn down, fits another cabinet, or has to be cut again.
+
 ### Added (Bar cabinet latches, 2026-12-15)
 
 - **6 · Hardware → Zenyoung push latch** leaves door pulls and their holes off the selected cabinet. The shopping list counts the latches and **Cuts and holes** shows how to locate them by hand. Drawer pulls and the chosen hinges stay in place.
