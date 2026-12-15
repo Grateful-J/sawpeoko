@@ -275,8 +275,16 @@ function extent(loops: FaceLoop[]): { lo: V3; hi: V3; ext: V3 } {
  * is more than a plain box, so its cuts are never left out without saying so.
  */
 export function machineBlank(size: V3, loops: FaceLoop[], turned: boolean, frame?: readonly [V3, V3, V3]): BlankFeatures {
+  return blankOf(size, loops, turned, frame).features;
+}
+
+/** Which way a blank's u and v run in the part's own coordinates, as its features are drawn. */
+export interface BlankAxes { u: V3; v: V3 }
+
+/** `machineBlank`, and which way the blank lies (null: it could not be placed). */
+export function blankOf(size: V3, loops: FaceLoop[], turned: boolean, frame?: readonly [V3, V3, V3]): { features: BlankFeatures; axes: BlankAxes | null } {
   const empty = (): BlankFeatures => ({ profile: null, cutouts: [], pockets: [], drills: [], flip: { pockets: [], drills: [] }, skipped: false });
-  if (loops.reduce((k, l) => k + l.points.length, 0) < 4) return empty();
+  if (loops.reduce((k, l) => k + l.points.length, 0) < 4) return { features: empty(), axes: null };
   // Along the coordinate axes, each extent its own: the directions are plain.
   const { ext } = extent(loops);
   const tAxis = axisOf(ext, size[0], []);
@@ -289,17 +297,19 @@ export function machineBlank(size: V3, loops: FaceLoop[], turned: boolean, frame
     if (Math.abs(Math.abs(det) - 1) <= 1e-6) {
       const local = loops.map((l) => into(l, frame));
       const box = extent(local).ext;
-      if ([0, 1, 2].every((k) => nearly(box[k], size[k]))) return features(local, 0, 1, 2, det > 0 ? 1 : -1, turned);
+      if ([0, 1, 2].every((k) => nearly(box[k], size[k]))) return features(local, 0, 1, 2, det > 0 ? 1 : -1, turned, frame);
     }
   }
   // A plain box has six faces and no rings in them: anything more is a cut we cannot place.
-  return { ...empty(), skipped: loops.length > 6 || loops.some((l) => (l.holes?.length ?? 0) > 0) };
+  return { features: { ...empty(), skipped: loops.length > 6 || loops.some((l) => (l.holes?.length ?? 0) > 0) }, axes: null };
 }
+
+const WORLD: readonly [V3, V3, V3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
 /** The cuts of a blank whose thickness, width and length run along the coordinate axes
  * `tAxis`, `wAxis` and `lAxis`. `hand` is -1 when those coordinates are a mirror image of the
- * part (a left-handed frame). */
-function features(loops: FaceLoop[], tAxis: number, wAxis: number, lAxis: number, hand: 1 | -1, turned: boolean): BlankFeatures {
+ * part (a left-handed frame); `frame` is what those axes are in the part's coordinates. */
+function features(loops: FaceLoop[], tAxis: number, wAxis: number, lAxis: number, hand: 1 | -1, turned: boolean, frame = WORLD): { features: BlankFeatures; axes: BlankAxes } {
   const { lo, hi, ext } = extent(loops);
   const uAxis = turned ? wAxis : lAxis;
   const vAxis = turned ? lAxis : wAxis;
@@ -391,5 +401,6 @@ function features(loops: FaceLoop[], tAxis: number, wAxis: number, lAxis: number
     }
   }
 
-  return { profile, cutouts, pockets: sides.up.pockets, drills: sides.up.drills, flip: sides.down, skipped };
+  const [u, v] = [frame[uAxis], frame[vAxis]];
+  return { features: { profile, cutouts, pockets: sides.up.pockets, drills: sides.up.drills, flip: sides.down, skipped }, axes: { u: mirror ? [-u[0], -u[1], -u[2]] : u, v } };
 }
