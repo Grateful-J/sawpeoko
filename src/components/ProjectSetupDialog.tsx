@@ -6,7 +6,7 @@ import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChang
 import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
 import type { Nesting, StockLibrary } from "../kernel/types";
-import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, defaultBits, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
+import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
 import type { Tool } from "../cam/tools";
 import { exactU, lenU, type Units } from "../nesting/format";
 import type { UnitSystem } from "../lib/units";
@@ -124,12 +124,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const setHeight = (patch: Partial<ProjectHeights>) => s.heights && set({ heights: { ...s.heights, ...patch } });
   const drawn = useMemo(() => drawnCheck(p.nesting, s), [p.nesting, s]);
 
-  const setHead = (head: Head) => {
-    const d = defaultBits(head);
-    const other = new Set(PROJECT_BITS.filter((b) => b.head !== "both" && b.head !== head).map((b) => b.id));
-    const pick = (id: string | null, fallback: string | null) => (id === null || other.has(id) ? fallback : id);
-    set({ head, owned: [...new Set([...s.owned.filter((id) => !other.has(id)), ...d.owned])], profile: pick(s.profile, d.profile), pocket: pick(s.pocket, d.pocket), narrow: pick(s.narrow, d.narrow), hole: pick(s.hole, d.hole) });
-  };
+  const setHead = (head: Head) => setS((x) => switchHead(x, head));
   const setThickness = (role: (typeof ROLES)[number]["id"], v: number | null) => set({ thickness: { ...s.thickness, [role]: v } });
   const setMore = (i: number, patch: Partial<ProjectSetup["moreCarcass"][number]>) => set({ moreCarcass: s.moreCarcass.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const nameField = (label: string, value: string, onChange: (v: string) => void, placeholder: string, field: string) => (
@@ -237,6 +232,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <span>VFD spindle</span>
           </label>
           {s.head === "spindle" ? <NumInput label="Spindle RPM" value={s.spindleRpm} onCommit={(v) => set({ spindleRpm: v })} placeholder="unknown" field="spindle-rpm" integer /> : null}
+          {s.head === "spindle" ? <p className="note">{RPM_RANGE}</p> : null}
           <ProjectCnc stocks={stocks} d={cnc} units={p.units} set={setCnc} />
         </div>
       ) : null}

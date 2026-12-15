@@ -1,5 +1,5 @@
 export type ApplianceKind = "range" | "refrigerator" | "dishwasher" | "wine" | "winerack" | "microwave" | "other";
-export declare const KINDS: Record<ApplianceKind, { label: string; run: "base" | "tall" | "wall"; width: number; height: number; depth: number; left: number; right: number; above: number; counter: "over" | "stop" }>;
+export declare const KINDS: Record<ApplianceKind, { label: string; run: "base" | "tall" | "wall"; width: number; height: number; depth: number; left: number; right: number; above: number; rear?: number; reach?: number; model?: string; taped?: boolean; counter: "over" | "stop" }>;
 export declare function aKind(kind: ApplianceKind, capital?: boolean): string;
 export declare const OPENS: ("front" | "left" | "right")[];
 export declare const KIND_KEYS: ApplianceKind[];
@@ -25,7 +25,7 @@ export declare function readLook(raw: unknown): Partial<FridgeLook> | undefined;
 export interface HoodCabinet {
   route:"rear"|"turn"|"rise"; width:number; depth:number; top:number; stock:number; zone:number; shelves:number; open:boolean;
 }
-export interface Hood { cabinet?: HoodCabinet; width: number; depth: number; height: number; gap: number }
+export interface Hood { microwave?: Finish; cabinet?: HoodCabinet; width: number; depth: number; height: number; gap: number }
 export function readHood(raw: unknown): Hood | undefined;
 export interface Appliance {
   hood?: Hood;
@@ -39,12 +39,14 @@ export interface Appliance {
   depth: number;
   bottom: number;
   trim?: { left: number; right: number };
-  clear: { left: number; right: number; above: number };
+  recessed?: boolean;
+  clear: { left: number; right: number; above: number; rear?: number };
   counter: "over" | "stop";
   opens: "front" | "left" | "right";
   style?: FridgeStyle;
   look?: Partial<FridgeLook>;
   finish?: Finish;
+  reach?: number;
 }
 export declare function readAppliance(raw: unknown): Appliance | null;
 export declare function readAppliances(raw: unknown): Appliance[];

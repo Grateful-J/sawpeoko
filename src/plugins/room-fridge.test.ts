@@ -23,6 +23,11 @@ function fridgeRoom(style?: string): { room: Room; cabs: Cab[] } {
   room.runs = [A];
   const added = addAppliance(room, [], "refrigerator", "A", { at: 26 * IN });
   if (!("room" in added)) throw new Error(added.error);
+  // Reproduce a saved generic refrigerator with projecting pulls, before the Samsung defaults.
+  const legacy = added.appliance;
+  Object.assign(legacy,{width:36*IN,height:70*IN,depth:29*IN,clear:{left:.5*IN,right:.5*IN,above:IN},look:{}});
+  delete legacy.recessed;
+  delete legacy.finish;
   const out = style ? { ...added.room, appliances: added.room.appliances!.map((a) => ({ ...a, style: style as never })) } : added.room;
   return { room: out, cabs: [] };
 }
@@ -141,13 +146,13 @@ describe("a refrigerator between two pantries", () => {
   }
 
   it("puts the fridge in a gap that fits it with its sides, and the panel says the gap fits", () => {
-    const { room, cabs } = pantries(62); // a 37 in gap: 36 in fridge and 1/2 in either side
+    const { room, cabs } = pantries(62); // a 37 in gap, half an inch to spare
     const x = addAppliance(room, cabs, "refrigerator", "A");
     expect("room" in x).toBe(true);
     applianceState.kind = "refrigerator";
     applianceState.run = "A";
     const note = applianceSection(room, true, cabs).find((c: { id: string }) => c.id === "appGap");
-    expect(note.text).toBe("Gap 37 in: fits a refrigerator (37 in with its sides).");
+    expect(note.text).toBe("Gap 37 in: fits a refrigerator (36.75 in with its sides).");
     expect(note.tone).toBe("info");
     applianceState.run = "";
   });
@@ -160,7 +165,7 @@ describe("a refrigerator between two pantries", () => {
     applianceState.run = "A";
     applianceState.edit = placed.appliances![0].id;
     const note = applianceSection(placed, true, cabs).find((c: { id: string }) => c.id === "appGap");
-    expect(note.text).toBe("Gap 37 in: fits a refrigerator (37 in with its sides).");
+    expect(note.text).toBe("Gap 37 in: fits a refrigerator (36.75 in with its sides).");
     applianceState.run = "";
     applianceState.edit = 0;
   });
@@ -168,12 +173,12 @@ describe("a refrigerator between two pantries", () => {
   it("refuses a gap that is too narrow in one line, with what to change", () => {
     const { room, cabs } = pantries(60); // a 35 in gap
     const x = addAppliance(room, cabs, "refrigerator", "A");
-    expect("error" in x && x.error).toBe("Run A has a 35 in gap; a refrigerator with its sides needs 37 in: move a cabinet, or add it on another run.");
+    expect("error" in x && x.error).toBe("Run A has a 35 in gap; a refrigerator with its sides needs 36.75 in: move a cabinet, or add it on another run.");
     applianceState.kind = "refrigerator";
     applianceState.run = "A";
     const note = applianceSection(room, true, cabs).find((c: { id: string }) => c.id === "appGap");
     expect(note.tone).toBe("warning");
-    expect(note.text).toBe("Gap 35 in: too narrow, needs 37 in.");
+    expect(note.text).toBe("Gap 35 in: too narrow, needs 36.75 in.");
     applianceState.run = "";
   });
 });
@@ -234,7 +239,7 @@ describe("a refrigerator's details", () => {
   const field = (room: Room, id: string, value: number) => applianceChange(room, [], id, value, value);
   const ids = (room: Room) => applianceSection(room, true, [], null).map((c: { id: string }) => c.id);
 
-  it("starts at the starting values, and a new fridge saves none of them", () => {
+  it("starts at the starting values, and a legacy fridge saves none of them", () => {
     const { room } = fridgeRoom();
     expect(room.appliances![0].look).toEqual({});
     expect(lookFor(room.appliances![0])).toEqual(FRIDGE_START);

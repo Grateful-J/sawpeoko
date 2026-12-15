@@ -26,7 +26,7 @@ function kitchen() {
   const F = run("F", 2, "base", 16,58,31.8125,24);
   room.runs = [A,B,C,D,E,F];
   room.appliances = [
-    { ...startSize("refrigerator"), id: 1, name: "Refrigerator", kind: "refrigerator", run: "A", at: 24.5*I, opens: "front", bottom: 0 },
+    { width:36*I, height:70*I, depth:29*I, clear:{left:.5*I,right:.5*I,above:I}, counter:"stop", id: 1, name: "Refrigerator", kind: "refrigerator", run: "A", at: 24.5*I, opens: "front", bottom: 0 },
     { ...startSize("range"), id: 2, name: "Range", kind: "range", run: "D", at: 0, opens: "front", bottom: 0 },
   ];
   const blind = cab(room,F,9,0,42,31.8125,3.5);
