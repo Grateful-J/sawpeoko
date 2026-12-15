@@ -128,8 +128,8 @@ describe("a gap that holds the appliance but not its sides", () => {
     const { room, cabs } = gap(36);
     const f = besideSection(blockIn(room, cabs));
     expect(f.map((x) => x.id)).toEqual(["besideKind", "besideFit_right", "besideWhy"]);
-    expect(f[1]).toEqual({ type: "button", id: "besideFit_right", label: "Add a 35 in refrigerator right of Pantry 29" });
-    expect(f[2]).toMatchObject({ type: "note", id: "besideWhy", tone: "info", text: "Pantry 30 stands 36 in right of Pantry 29; a refrigerator with its sides needs 37 in." });
+    expect(f[1]).toEqual({ type: "button", id: "besideFit_right", label: "Add a 35.25 in refrigerator right of Pantry 29" });
+    expect(f[2]).toMatchObject({ type: "note", id: "besideWhy", tone: "info", text: "Pantry 30 stands 36 in right of Pantry 29; a refrigerator with its sides needs 36.75 in." });
   });
 
   it("shows none for a gap narrower than the body: no kind can stand there, so the block is gone", () => {
@@ -138,15 +138,15 @@ describe("a gap that holds the appliance but not its sides", () => {
     expect(besideSection(blockIn(room, cabs))).toEqual([]);
   });
 
-  it("the press agrees with the offer: one room with the appliance 35 in wide, the step and the line named for it", () => {
+  it("the press agrees with the offer: one room with the appliance 35.25 in wide, the step and the line named for it", () => {
     const { room, cabs } = gap(36);
     besideSelect(29);
     const x = besidePress(room, cabs, blockIn(room, cabs), "right", makeIn(), true);
     if ("error" in x) throw new Error(x.error);
-    expect(x.title).toBe("Add 35 in refrigerator right of Pantry 29");
-    expect(x.said).toBe("Refrigerator added right of Pantry 29, 35 in wide: set its real width in Appliances.");
+    expect(x.title).toBe("Add 35.25 in refrigerator right of Pantry 29");
+    expect(x.said).toBe("Refrigerator added right of Pantry 29, 35.25 in wide: set its real width in Appliances.");
     expect(x.room.appliances).toHaveLength(1);
-    expect(Math.round(x.room.appliances![0].width / IN)).toBe(35);
+    expect(x.room.appliances![0].width / IN).toBeCloseTo(35.25,8);
     expect(x.edit).toBe(x.room.appliances![0].id);
     // The same press on a side with no fit is refused.
     expect(besidePress(room, cabs, blockIn(room, cabs), "left", makeIn(), true)).toEqual({ error: "That gap does not take it." });
@@ -160,8 +160,8 @@ describe("the buttons and the note, by the rules", () => {
     ({ id: 29, name: "A1 · Pantry 29", tall: true, kinds: Object.keys(offers) as Beside["kinds"], offers: offers as Beside["offers"] });
   const ok: Side = { ok: true };
   const no = (error: string): Side => ({ ok: false, error });
-  const WALL = "Wall 1 ends 30 in left of Pantry 29; a refrigerator with its sides needs 37 in.";
-  const POST = "Pantry 30 stands 36 in right of Pantry 29; a refrigerator with its sides needs 37 in.";
+  const WALL = "Wall 1 ends 30 in left of Pantry 29; a refrigerator with its sides needs 36.75 in.";
+  const POST = "Pantry 30 stands 36 in right of Pantry 29; a refrigerator with its sides needs 36.75 in.";
   const ids = (f: { id?: string }[]) => f.map((x) => x.id);
 
   it("both sides ok: the kind, a button each side, no note", () => {
@@ -181,10 +181,10 @@ describe("the buttons and the note, by the rules", () => {
   });
 
   it("left cannot, right fits a narrower one: the fit button for the right, and the note is the right side's reason only", () => {
-    const f = besideSection(block({ refrigerator: { left: no(WALL), right: { ok: false, error: POST, fit: { width: 0.889, label: "35 in" } } } }));
+    const f = besideSection(block({ refrigerator: { left: no(WALL), right: { ok: false, error: POST, fit: { width: 35.25*IN, label: "35.25 in" } } } }));
     expect(f).toEqual([
       { type: "select", id: "besideKind", label: "Appliance", value: "refrigerator", options: [{ value: "refrigerator", label: "Refrigerator" }] },
-      { type: "button", id: "besideFit_right", label: "Add a 35 in refrigerator right of Pantry 29" },
+      { type: "button", id: "besideFit_right", label: "Add a 35.25 in refrigerator right of Pantry 29" },
       { type: "note", id: "besideWhy", text: POST, tone: "info" },
     ]);
   });
@@ -215,7 +215,7 @@ describe("the buttons and the note, by the rules", () => {
     const all = [
       besideSection(block({ refrigerator: { left: ok, right: ok } })),
       besideSection(block({ refrigerator: { left: no(WALL), right: no(POST) }, range: { left: ok, right: no("Other") } })),
-      besideSection(block({ refrigerator: { left: no(WALL), right: { ok: false, error: POST, fit: { width: 0.889, label: "35 in" } } } })),
+      besideSection(block({ refrigerator: { left: no(WALL), right: { ok: false, error: POST, fit: { width: 35.25*IN, label: "35.25 in" } } } })),
     ];
     for (const f of all) for (const x of f) expect(x).not.toHaveProperty("disabled");
   });

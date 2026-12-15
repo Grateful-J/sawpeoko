@@ -198,7 +198,8 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   const feeds = layerFeeds(l.name, tool, piece, input.shop, input.sheet.metric, finish);
   // A drilled hole's "the end mill must be smaller than the hole" is about pocketing it.
   const stops = (feeds?.warnings ?? []).filter((w) => w.level === "stop" && !(drills && w.id === "hole-size"));
-  for (const w of stops) why.push(`${l.name}: ${w.text}`);
+  // The spindle's speed is wrong for every layer alike: said once for the sheet, not once a layer.
+  for (const w of stops) why.push(w.id === "rpm-range" ? w.text : `${l.name}: ${w.text}`);
   const rpm = feeds?.dial?.rpm.value ?? feeds?.rpm ?? null;
   const pass = feeds?.depth.recommended ?? null;
   if (!feeds || feeds.feedMmMin === null || feeds.rampIpm === null || rpm === null || pass === null) why.push(`${l.name}: feeds for ${tool.name} could not be worked out (CNC setup > Feeds).`);

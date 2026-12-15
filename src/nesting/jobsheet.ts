@@ -542,6 +542,22 @@ function bitFor(shop: Shop, kind: LayerKind): { tool: Tool | null; why: string }
   return { tool: t, why: t ? `the bit for ${label} (CNC setup > Bits > Which bit cuts what)` : `no bit is set for ${label} (CNC setup > Bits > Which bit cuts what)` };
 }
 
+/**
+ * The outline bit for one sheet: the profile bit, unless it is a compression bit whose up-cut
+ * part reaches through the sheet. It would cut the whole edge as an up-cut bit and chip the top
+ * face (an 8 mm one with a 3/8 in up-cut part, in a 1/4 in back). Then the widest of the job's
+ * other compression bits that does cut it, no wider than the profile bit: the gap is sized for that.
+ */
+function outlineFor(shop: Shop, piece: Pick<StockPiece, "thickness">): { tool: Tool | null; why: string } {
+  const pick = bitFor(shop, "profile");
+  const t = pick.tool;
+  if (!t || t.type !== "compression" || t.upcut === null || t.diameter === null || !tooShallowFor(t, piece.thickness)) return pick;
+  const other = [bitFor(shop, "pocket").tool, bitFor(shop, "narrow").tool]
+    .filter((b): b is Tool => b?.type === "compression" && b.diameter !== null && b.diameter <= t.diameter! + 1e-9 && !tooShallowFor(b, piece.thickness) && b.cuttingLength !== null && b.cuttingLength >= piece.thickness + THROUGH_EXTRA - 1e-9)
+    .sort((a, b) => b.diameter! - a.diameter!)[0];
+  return other ? { tool: other, why: `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${other.name} cuts it` } : pick;
+}
+
 const fitsIn = (t: Tool | null, w: number) => (t && t.diameter !== null ? t.diameter < w - 1e-9 : null);
 
 /** The bit types each kind of layer takes first: a compression bit through a faced sheet (it
@@ -774,6 +790,8 @@ export function jobSheet(input: JobSheetInput): JobSheet {
   const routerOnly = finish ? routerOnlyNote(piece, features) : null;
   if (routerOnly) notes.push(routerOnly);
 
+  const sheetOutline = outlineFor(shop, piece);
+  const outline = (kind: LayerKind) => (sheetOutline.tool === profileTool(shop) ? bitFor(shop, kind) : sheetOutline);
   const layers: JobLayer[] = names.map((name) => {
     const { toolpath, kind, cut } = toolpathOf(name, metric, finish);
     const job = layerJob(name);
@@ -786,7 +804,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     if (!cut || !kind) return layer;
     const reach = job && job.depth !== null ? job.depth : piece.thickness + THROUGH_EXTRA;
     const prefer = preferred(kind, material.faced);
-    let pick = bitFor(shop, kind);
+    let pick = kind === "profile" || (kind === "cutout" && shop.jobs.tools.cutout === null) ? outline(kind) : bitFor(shop, kind);
     // A shallow score with a compression bit cuts only with its up-cut tip, which lifts a laminate
     // face: score with the down-cut pocket bit when it is no wider (the gap is sized for the wider).
     // With a compression bit on the dados too, that is the small pocket bit.
@@ -801,7 +819,10 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     // one a compression dado bit would cut with its up-cut part, or its flutes do not reach.
     if (kind === "hole" && job?.hole) {
       const dado = bitFor(shop, "pocket").tool;
-      if (dadoBores(dado, pick.tool, job.hole.diameter, reach)) pick = { tool: dado, why: "the dado bit: the hole is at least twice as wide as it, so it clears it in fewer passes (CNC setup > Bits)" };
+      // The outline bit, when it is wider still and goes in for the outlines anyway: no more bit changes.
+      const wider = finish ? null : sheetOutline.tool;
+      if (wider && wider.diameter !== null && (dado?.diameter == null || wider.diameter > dado.diameter + 1e-9) && dadoBores(wider, pick.tool, job.hole.diameter, reach)) pick = { tool: wider, why: "the outline bit: the hole is at least twice as wide as it, and it goes in for the outlines anyway" };
+      else if (dadoBores(dado, pick.tool, job.hole.diameter, reach)) pick = { tool: dado, why: "the dado bit: the hole is at least twice as wide as it, so it clears it in fewer passes (CNC setup > Bits)" };
     }
     const w = narrowest?.width ?? Infinity;
     const where = narrowest ? shapeWhere(narrowest) : "";

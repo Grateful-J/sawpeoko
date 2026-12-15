@@ -64,6 +64,8 @@ export interface Spindle {
   table: DialTable | null;
   /** Your router's RPM, when it is not a built-in one. */
   rpm: number | null;
+  /** The speeds the spindle runs, when they are known (the VFD spindle): an RPM outside is a Stop. */
+  range?: { low: Sourced; high: Sourced };
 }
 
 export interface FeedsOptions {
@@ -88,7 +90,7 @@ export interface FeedsOptions {
   metric?: boolean;
 }
 
-export type WarningId = "compression-first-pass" | "compression-upcut-unknown" | "compression-depth-unknown" | "downcut-underside" | "feed" | "chipload-low" | "rubbing" | "chipload-high" | "collet" | "shank-unknown" | "hinge-bit" | "hole-size" | "hole-depth" | "upcut-face" | "too-deep" | "no-rpm" | "no-flutes" | "no-figure";
+export type WarningId = "compression-first-pass" | "compression-upcut-unknown" | "compression-depth-unknown" | "downcut-underside" | "feed" | "chipload-low" | "rubbing" | "chipload-high" | "collet" | "shank-unknown" | "hinge-bit" | "hole-size" | "hole-depth" | "upcut-face" | "too-deep" | "no-rpm" | "rpm-range" | "no-flutes" | "no-figure";
 
 export interface Warning {
   id: WarningId;
@@ -249,7 +251,7 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
   const floor = COMMUNITY.rubbingFloor.value;
   let start: FeedsResult["start"] = null;
   if (row) {
-    start = { chipload: row.chipload.value, from: row.chipload, row, why: `The research's starting value for this job (§8a: ${row.job}).` };
+    start = { chipload: row.chipload.value, from: row.chipload, row, why: row.src === "report8a" ? `The research's starting value for this job (§8a: ${row.job}).` : `A starting value: ${row.chipload.note}.` };
   } else if (makerFigures.length) {
     const lowOf = (fs: ChartFigure[]) => fs.reduce((a, b) => (clMin(b) < clMin(a) ? b : a));
     const dialWhy = near ? ` It runs at the dial §8a uses for its nearest row ("${near.job}", ${rpmText(near.rpm.value)} RPM on Carbide's shop-page table).` : ` It runs near ${rpmText(CHART_DEPTH.rpm.value)} RPM, the charts' speed (§8b).`;
@@ -300,6 +302,8 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
   }
   if (tool.type === "oflute") {
     warnings.push({ id: "no-figure", level: "caution", text: "No bit maker's chipload for an O-flute in wood, MDF or laminate was found (Amana's O-flute charts are for aluminum and plastic). Sawhorse does not know a starting value: ask the bit's maker.", src: ["amana-a1"] });
+  } else if (!figures.length && row) {
+    warnings.push({ id: "no-figure", level: "caution", text: `No bit maker's chart here has a row for a ${fmtIn(D!, 4)} ${tool.type} bit. It starts at a smaller bit's figure: cut scrap first.`, src: [row.chipload.src] });
   } else if (!figures.length) {
     warnings.push({
       id: "no-figure",
@@ -349,6 +353,8 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
     }
   } else if (spindle.rpm !== null && spindle.rpm > 0) {
     rpm = spindle.rpm;
+    const range = spindle.range;
+    if (range && (rpm < range.low.value || rpm > range.high.value)) warnings.push({ id: "rpm-range", level: "stop", text: `The spindle runs ${rpmText(range.low.value)} to ${rpmText(range.high.value)} RPM, not ${rpmText(rpm)}. Type another in Project setup > Router.`, src: [range.low.src] });
   } else {
     warnings.push({ id: "no-rpm", level: "caution", text: "Type your router's RPM in Machine.", src: [] });
   }

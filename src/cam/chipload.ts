@@ -206,6 +206,17 @@ const dial3: Sourced = { value: 18250, unit: "rpm", src: "ccr-shop", note: "Dial
  * the bit and material (Amana), except HPL (derived) and the 1/8 in end mill (the e-book). */
 export const START_ROWS: StartRow[] = [
   {
+    src: "amana-a1",
+    job: "Outlines in Baltic birch with an 8 mm compression bit",
+    kinds: ["compression"],
+    flutes: 2,
+    diaIn: 8 / 25.4,
+    materials: PLY,
+    chipload: { value: 0.0031, unit: "in/tooth", src: "amana-a1", confidence: "low", note: "Amana A1, 2-flute 1/4\", Plywood. The chart has no 8 mm row: the next size up, 3/8\", is .0056. Started at the smaller bit's" },
+    rpm: { value: 18000, unit: "rpm", src: "amana-a1", note: "The chart's speed" },
+    depth: "compression",
+  },
+  {
     src: "report8a",
     job: "Profile Baltic birch, plain or laminate-faced",
     kinds: ["compression"],

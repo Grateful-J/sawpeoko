@@ -88,7 +88,7 @@ export function beside(room, cabs, cabId, side, kind, fmt, sizes = defaults(fals
   const had = room.appliances ?? [];
   const placed = room.appliances ? { appliances: had.map((a) => (target && a.run === run.id && lift > TOL ? { ...a, at: a.at + lift } : a)) } : {};
   const next = { ...room, ...placed, runs: target ? room.runs.map((o) => (o.id === run.id ? run : o)) : [...room.runs, run] };
-  const hit = blocker(next, cabs, cabId, ax, x0, x1, s.depth, z0, z0 + s.height, right ? c1 : c0, right);
+  const hit = blocker(next, cabs, cabId, ax, x0, x1, s.depth+(s.clear.rear ?? 0), z0, z0 + s.height, right ? c1 : c0, right);
   if (hit) {
     const where = hit.gap > TOL ? `${hit.name} stands ${fmt(hit.gap)} ${side} of ${name}` : `${hit.name} stands against ${name}`;
     return { error: `${where}; ${what}.`, more: `Move ${hit.name} away${hit.cab ? " (Place)" : ""}, or make the ${k.label.toLowerCase()} narrower (Appliances).`, gap: hit.gap };

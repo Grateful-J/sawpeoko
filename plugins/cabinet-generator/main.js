@@ -55,7 +55,7 @@ import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
-import { frontLines, obstaclesOf, wholeAppliances } from "./clearance.js";
+import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, wholeAppliances } from "./clearance.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -2685,10 +2685,11 @@ async function openings(snap) {
   const group = snap.nodes.find((n) => n.kind === "group" && n.parent == null && (n.name === "Room" || n.label === "Room"));
   if (!group) return [];
   const raw = await plugin.ask("com.sawhorse3d.room-layout", "openings", group.id).catch(() => null);
-  /** @type {{ id?: number, overDepth?: number, name: string, kind: string, width: number, left: number, right: number, above: number, before: number | null, after: number | null, uppers: number[] }[]} */
+  /** @type {{ id?: number, overDepth?: number, rear?: number, name: string, kind: string, width: number, left: number, right: number, above: number, before: number | null, after: number | null, uppers: number[] }[]} */
   const valid = [];
   if (Array.isArray(raw)) for (const a of raw) {
     if (!a || typeof a.name !== "string" || typeof a.kind !== "string" || !(a.width > 0)) continue;
+    if (a.rear !== undefined && !(Number.isFinite(a.rear) && a.rear>=0 && a.rear<100)) continue;
     if (![a.width, a.left, a.right, a.above].every((x) => Number.isFinite(x) && x >= 0) || !Number.isFinite(a.width + a.left + a.right)) continue;
     if (Array.isArray(a.uppers) && a.uppers.every(Number.isSafeInteger) && [a.before, a.after].every((x) => x === null || Number.isSafeInteger(x))) valid.push(a);
   }
@@ -2791,7 +2792,7 @@ async function overFridgeNow(depth, s, id) {
   if (!all) return warn("The refrigerator has no box to go over: draw it again in Room layout.");
   const [left, right] = extentOf(all, X);
   const top = all.max[2];
-  const wallFridge = extentOf(caseBox, Y)[1];
+  const backOfCase = extentOf(caseBox, Y)[1];
   // The cabinets of ours standing on this wall, facing the room the same way, with their faces and backs.
   const { list } = await placed(snap);
   const same = (/** @type {number[][]} */ a) => a.every((row, r) => row.every((v, c) => Math.abs(v - want.linear[r][c]) < 1e-6));
@@ -2809,6 +2810,7 @@ async function overFridgeNow(depth, s, id) {
   const matching = gaps.filter((a) => a.kind === "refrigerator" && a.name === fridge.case.name);
   const a = matching[0];
   if (matching.length !== 1 || Math.abs(right - left - a.width) > TOUCH) return warn("Enable Room layout and check the refrigerator dimensions before adding its upper.");
+  const wallFridge = backOfCase + (a.rear ?? 0);
   const space = overFridgeSpace({ left: left - a.left, right: right + a.right, top, side: 0, above: a.above, upperTop: heights.upperTop, beside, fmt: said });
   if ("error" in space) return warn(space.error);
   if (beside.some((c) => Math.min(c.z1, heights.upperTop) - Math.max(c.z0, space.z0) > TOUCH && Math.min(c.to, space.x1) - Math.max(c.from, space.x0) > TOUCH && c.back > wallFridge - depth && c.back <= wallFridge + TOUCH)) return warn("Clear the space over the refrigerator before adding an upper.");
@@ -3226,6 +3228,8 @@ let diffsNow = [];
 /** The doors and drawers that cannot open, per cabinet, as of the last sync (clearance.js): one line per clash or
  * warning, and the cabinet's hinge side when hinging it the other way would clear its door. */
 let clashesNow = /** @type {{ id: number, name: string, hinge: "left" | "right", lines: import("./clearance.js").Line[] }[]} */ ([]);
+/** What that check left out, as of the last sync: said, since an empty list would read as a pass. */
+let uncheckedNow = /** @type {import("./clearance.js").Line[]} */ ([]);
 /** The base frames off the floor, from the last sync (follow.js offFloor). @type {ReturnType<typeof offFloor>} */
 let floorNow = [];
 
@@ -3322,35 +3326,49 @@ function runnerOf(s, inMetric) {
 
 /** The clashes of every cabinet, from clearance.js, on the model as it stands (once per sync; nothing is written). The
  * room's walls and appliances count when the Room group stands where it was drawn (fillFor's rule); when it is moved they
- * do not, and a cabinet's front may clash with a wall the check does not see.
- * @param {Snapshot} snap */
+ * do not. `unchecked` says what was left out (clearance.js notChecked): never an empty list for a check that did not run.
+ * @param {Snapshot} snap @returns {Promise<{ clashes: typeof clashesNow, unchecked: typeof uncheckedNow }>} */
 async function clashesOf(snap) {
   try {
     const { list } = await placed(snap);
-    if (!list.length) return [];
+    if (!list.length) return { clashes: [], unchecked: [] };
     const room = snap.nodes.find((n) => n.kind === "group" && n.parent == null && (n.name === "Room" || n.label === "Room"));
     /** @type {{ name: string, min: number[], max: number[] }[]} */
     const solids = [];
+    let moved = false;
     if (room) {
       const home = worldOf(snap.byId, room.id);
-      if (unturned(home) && home.translation.every((v) => Math.abs(v) < 1e-9))
+      moved = !unturned(home) || home.translation.some((v) => Math.abs(v) > 1e-9);
+      if (!moved)
         for (const x of await model.solids()) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.name ?? (x.tag === "Room walls" ? "a wall" : "an appliance"), min: x.min, max: x.max });
     }
     const say = said;
+    const ranges = bareRanges(solids);
     const inWay = wholeAppliances(solids);
-    return list.flatMap((c) => {
+    /** @type {string[]} */
+    const cabinets = [];
+    /** @type {import("./clearance.js").Line[]} */
+    const pulls = [];
+    const clashes = list.flatMap((c) => {
       const zones = frontZones(c.sizes, c.metric);
+      const runner = zones?.drawers.length ? runnerOf(c.sizes, c.metric) : null;
+      // No fronts to read, or drawers with no runner that are not a bought pull-out's: it cannot be built as it is.
+      const bought = c.sizes.layout === "trash" && c.sizes.trashUnit !== "built";
+      if (!zones || (zones.drawers.length && !runner && !bought)) cabinets.push(c.name);
       if (!zones) return [];
-      const runner = zones.drawers.length ? runnerOf(c.sizes, c.metric) : null;
+      const obstacles = obstaclesOf(c, list, inWay);
+      const room = bought ? pullRoom(c.name, c.sizes.depth, zones.drawers, obstacles, say) : null;
+      if (room) pulls.push(room);
       const s = c.sizes;
       const blind = blindOn(s) ? (s.blind === "right" ? { x0: s.width - s.blindWidth, x1: s.width } : { x0: 0, x1: s.blindWidth }) : null;
-      const lines = frontLines({ name: c.name, zones, travel: runner ? runner.nl * MM : 0, runner: runner ? `${runner.part}, ${runner.nl} mm` : "", blind }, obstaclesOf(c, list, inWay), say);
+      const lines = frontLines({ name: c.name, zones, travel: runner ? runner.nl * MM : 0, runner: runner ? `${runner.part}, ${runner.nl} mm` : "", blind }, obstacles, say);
       const hinge = /** @type {"left" | "right"} */ (s.hingeSide === "left" ? "right" : "left");
       return lines.length ? [{ id: c.id, name: c.name, hinge, lines }] : [];
     });
+    return { clashes, unchecked: notChecked({ moved, cabinets, pulls, ranges }) };
   } catch (e) {
     console.error("The doors and drawers could not be checked:", e instanceof Error ? e.message : String(e));
-    return [];
+    return { clashes: [], unchecked: notChecked({ failed: true }) };
   }
 }
 
@@ -3359,8 +3377,7 @@ async function clashesOf(snap) {
 function clashFields() {
   /** @type {Field[]} */
   const out = [];
-  if (!clashesNow.length) return out;
-  out.push(heading("Cannot open"));
+  if (clashesNow.length) out.push(heading("Cannot open"));
   let shown = 0;
   let more = 0;
   for (const d of clashesNow) {
@@ -3375,6 +3392,9 @@ function clashFields() {
     });
   }
   if (more) out.push(help(`And ${more} more.`));
+  if (uncheckedNow.length) out.push(heading("Not checked"));
+  uncheckedNow.slice(0, MOST_CLASHES).forEach((l, i) => out.push({ type: "note", id: `unchecked_${i}`, text: l.text, more: l.why, tone: "warning" }));
+  if (uncheckedNow.length > MOST_CLASHES) out.push(help(`And ${uncheckedNow.length - MOST_CLASHES} more.`));
   return out;
 }
 
@@ -3683,7 +3703,7 @@ async function pictureOf(layout, length) {
 let rowsShown = "";
 async function rowsRefresh() {
   const b = rowsBody();
-  const ids = idsOf(b) + JSON.stringify(gapFixes) + JSON.stringify(diffsNow) + JSON.stringify(clashesNow) + JSON.stringify(floorNow.map((o) => [o.base.id, o.drop, o.cabs.length]));
+  const ids = idsOf(b) + JSON.stringify(gapFixes) + JSON.stringify(diffsNow) + JSON.stringify([clashesNow, uncheckedNow]) + JSON.stringify(floorNow.map((o) => [o.base.id, o.drop, o.cabs.length]));
   if (ids !== rowsShown) {
     rowsShown = ids;
     lastSent.delete("rows");
@@ -3756,7 +3776,7 @@ async function rowsSync(/** @type {Snapshot} */ snap) {
   const gaps = roomHolds === "runs" ? await openings(snap) : [];
   gapFixes = await openingFixes(snap, gaps);
   diffsNow = await projectDiffs(snap, new Set(gaps.flatMap((a) => a.uppers)));
-  clashesNow = await clashesOf(snap);
+  ({ clashes: clashesNow, unchecked: uncheckedNow } = await clashesOf(snap));
   floorNow = Object.keys(snap.bases).length ? offFloor(await placedBases(snap.byId, snap), (await placed(snap)).list) : [];
   rowView = await rowFocus(snap);
   rowFixes = rowView.kind === "none" || !rowView.row.length ? [] : blindFixes(rowView.row, (await placed(snap)).list);
@@ -3799,7 +3819,7 @@ const rowsPanel = await ui.registerPanel({
     if (depth) return setOverDepth(/** @type {"uppers" | "base"} */ (depth[1]), values[id]);
     baseSizes = readBase(id, values);
     if (["stock", "joints"].includes(id)) rowsShown = "";
-    if (rowView.kind === "base") liveBase();
+    if (editingBase !== null) liveBase();
     else {
       baseDraft = baseSizes;
       void storage.app.set("base", baseDraft);
@@ -3870,7 +3890,7 @@ const rowsPanel = await ui.registerPanel({
       if (id === "previewBase" && (v.kind === "row" || v.kind === "base")) return ui.activateTool("frame");
     }),
 });
-rowsShown = idsOf(rowsBody()) + JSON.stringify(diffsNow) + JSON.stringify(clashesNow) + JSON.stringify(floorNow.map((o) => [o.base.id, o.drop, o.cabs.length]));
+rowsShown = idsOf(rowsBody()) + JSON.stringify(diffsNow) + JSON.stringify([clashesNow, uncheckedNow]) + JSON.stringify(floorNow.map((o) => [o.base.id, o.drop, o.cabs.length]));
 rowsReady = true;
 
 let baseTimer = /** @type {ReturnType<typeof setTimeout> | null} */ (null);
@@ -3880,10 +3900,11 @@ let pendingBase = null;
 const queuedBase = /** @type {Set<{ id: number, sizes: BaseSizes, doc: number }>} */ (new Set());
 /** Frames not rebuilt for holding what the plugin did not make, with what the panel says. */
 const baseHeld = /** @type {Map<number, string>} */ (new Map());
-/** Rebuild the selected base frame a moment after the last change. */
+/** Rebuild the base frame the fields show a moment after the last change. Its id is `editingBase`, which a rebuild sets at
+ * once: `rowView` still has the old one until the next sync, and a change bound to that was never built. */
 function liveBase() {
-  if (rowView.kind !== "base") return;
-  pendingBase = { id: rowView.base.id, sizes: baseSizes, doc: docCount };
+  if (editingBase === null) return;
+  pendingBase = { id: editingBase, sizes: baseSizes, doc: docCount };
   if (baseTimer) clearTimeout(baseTimer);
   baseTimer = setTimeout(() => void flushBase(), 250);
 }

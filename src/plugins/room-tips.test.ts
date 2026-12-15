@@ -293,7 +293,7 @@ describe.each(KITS)("refrigerator (%s)", (_n, metric) => {
     const t = k.run("T", 0, l, l + w + 2 * clear, "tall");
     const b = k.run("B", 0, l + w + 2 * clear, l + w + 2 * clear + r);
     rm.runs = [a, t, b];
-    rm.appliances = [k.app(rm, t, "refrigerator", l + clear, w, clear)];
+    rm.appliances = [{...k.app(rm, t, "refrigerator", l + clear, w, clear),depth:29*IN}];
     const cabs = [...(l > 0 ? k.row(rm, a, 0, [l]) : []), ...(r > 0 ? k.row(rm, b, l + w + 2 * clear, [r]) : [])];
     return { rm, cabs };
   };

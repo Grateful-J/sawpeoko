@@ -110,6 +110,10 @@ export const COMPACT_ROUTER: Router = {
   ],
 };
 
+/** The speeds Carbide 3D's 65 mm VFD spindle runs. A file can ask for any number: the spindle
+ * cannot run it, so one outside these is refused. */
+export const VFD_RPM: { low: Sourced; high: Sourced } = { low: rpm(8000, "c3d-vfd"), high: rpm(24000, "c3d-vfd") };
+
 export const MAKITA_RT0701C: Router = {
   id: "makita-rt0701c",
   name: "Makita RT0701C",
