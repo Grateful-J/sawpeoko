@@ -8,7 +8,7 @@ import type { CheckOptions } from "../c2d/options";
 import { defaultShop, type Shop } from "../cam/store";
 import type { Nesting, Placement, StockPiece } from "../kernel/types";
 import { applyToShop, defaultBits, defaultSetup } from "../cam/project";
-import { OFF_FOR_SAW, sheetC2d, toolNumber, wholePasses, type SheetC2dResult } from "./c2dJob";
+import { OFF_FOR_SAW, sheetC2d, sheetTime, toolNumber, wholePasses, type SheetC2dInput, type SheetC2dResult } from "./c2dJob";
 import { nestingDxf } from "./dxf";
 import { parseDxfEntities } from "./dxfVerify";
 import { jobSheets, sheetScoreDepth } from "./jobsheet";
@@ -44,14 +44,15 @@ const SIDE = feat({ pockets: [pocket(rect(0.1, 0.05, 0.1184, 0.3), 6 * MM)], dri
 const parts = () => [part("1", "Left side", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.02, 0.45, 0.1, 0.6)];
 
 interface Setup { finish?: boolean; hold?: CheckOptions["hold"]; features?: Record<string, BlankFeatures>; shop?: (s: Shop) => void; scoreDepth?: number; parts?: Placement[] }
-function make(o: Setup = {}): { res: SheetC2dResult; dxf: string; shop: Shop } {
+function make(o: Setup = {}): { res: SheetC2dResult; dxf: string; shop: Shop; input: SheetC2dInput } {
   const n = nesting(o.parts ?? parts(), o.finish ?? true, o.scoreDepth);
   const measured: MeasuredNest = { features: new Map(Object.entries(o.features ?? { "1": SIDE })), skipped: [], flipped: [] };
   const shop = { ...defaultShop(), profileTool: "seed-downcut" };
   o.shop?.(shop);
   const sheets = jobSheets(n, measured, shop, "half_mm", "Kitchen", () => "Base 1");
   const dxf = nestingDxf(n, "lwpolyline", measured.features, { piece: 0, overcut: true, ...cncDxfOptions(sheets[0]) });
-  return { res: sheetC2d({ n, index: 0, sheet: sheets[0], dxf, shop, options: { hold: o.hold ?? "skin", through: 0.5, chips: true } }), dxf, shop };
+  const input = { n, index: 0, sheet: sheets[0], dxf, shop, options: { hold: o.hold ?? "skin", through: 0.5, chips: true } };
+  return { res: sheetC2d(input), dxf, shop, input };
 }
 const ok = (r: SheetC2dResult) => {
   if (!r.ok) throw new Error(`refused: ${r.why.join(" | ")}`);
@@ -187,6 +188,24 @@ describe("the outline when the router cuts it (Finish on the saw off)", () => {
       const m = decodeC2d(sheet.file);
       expect(sheet.tabs).toBeUndefined();
       expect([m.shapes.some((s) => s.tabs > 0), m.toolpaths[m.toolpaths.length - 1].type]).toEqual([false, "cutout"]);
+    }
+  });
+
+  it("the time on screen counts four tabs a part without placing them, near the file's own", () => {
+    const time = (o: Setup) => {
+      const { res, input } = make(o);
+      const [about, bare] = [sheetTime(input), sheetTime(input, false)];
+      if (!about.ok || !bare.ok) throw new Error("not timed");
+      return { about: about.time.total, bare: bare.time.total, file: ok(res).time.total, tabs: ok(res).tabs?.tabs.length ?? 0 };
+    };
+    const t = time({ finish: false, hold: "tabs" });
+    const each = (t.file - t.bare) / t.tabs;
+    expect(each).toBeGreaterThan(0);
+    expect((t.about - t.bare) / each).toBeCloseTo(2 * 4, 6);
+    // Held another way, or finished on the saw, there are none to count.
+    for (const o of [{ finish: false, hold: "other" }, { finish: true, hold: "tabs" }] as const) {
+      const r = time(o);
+      expect([r.about, r.bare]).toEqual([r.file, r.file]);
     }
   });
 

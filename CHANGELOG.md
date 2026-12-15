@@ -12,7 +12,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - The Carbide Create writer can put tabs on an outline, and refuses a file whose tabs would be cut away, missing or off the part.
 - Sawpeoko knows which edges of each nested part show once the cabinet is built: front edges, drawer tops, doors all round.
 - Sawpeoko can work out where a sheet's tabs go: on straight edges clear of the corners, where a trim router sits flat, off the edges that show where it can, and enough of them that no part can turn. A part that cannot be held is refused by its tag. [Holding tabs](docs/HOLDING-TABS.md) has the rules and how to trim them off.
-- A sheet's cutting time counts its tabs: about a second each.
+- A sheet's cutting time counts its tabs: about a second each. On screen they are counted as four a part, so the Nesting section is as quick as before, and the time changes when **Parts held by** does.
 
 ### Changed (Project setup, 2026-12-15)
 

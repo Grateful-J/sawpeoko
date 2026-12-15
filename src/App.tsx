@@ -3761,7 +3761,7 @@ export function App() {
       const measured = await jobMeasure.current.measured;
       const shop = loadShop();
       const bits = await pickBits(router, measured, shop);
-      const full = `${key}:${nestUnits}:${cutTitle}:${bits ? `${loadOptions().through}:${cutSeq}` : ""}:${JSON.stringify(shop)}`;
+      const full = `${key}:${nestUnits}:${cutTitle}:${bits ? `${loadOptions().through}:${loadOptions().hold}:${cutSeq}` : ""}:${JSON.stringify(shop)}`;
       if (jobCache.current?.key !== full || jobCache.current.measured !== measured) jobCache.current = { key: full, measured, sheets: jobSheets(n, measured, shop, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement, bits) };
       return { n: router, sheets: jobCache.current.sheets, measured, shop };
     },
@@ -3777,10 +3777,10 @@ export function App() {
       const sheet = r.sheets.find((js) => js.index === piece.index);
       if (index < 0 || !sheet) return null;
       const dxf = nestingDxf(r.n, "lwpolyline", r.measured?.features, { piece: index, overcut: true, ...cncDxfOptions(sheet) });
-      const [{ sheetTime }, edges] = await Promise.all([import("./nesting/c2dJob"), edgesOf(r.measured)]);
-      return sheetTime({ n: r.n, index, sheet, dxf, shop: r.shop, options: loadOptions(), edges });
+      const { sheetTime } = await import("./nesting/c2dJob");
+      return sheetTime({ n: r.n, index, sheet, dxf, shop: r.shop, options: loadOptions() });
     },
-    [routerSheets, edgesOf],
+    [routerSheets],
   );
   const saveNestPdf = useCallback(async (n: Nesting) => {
     try {

@@ -33,6 +33,7 @@ import { parseDxfEntities } from "./dxfVerify";
 import { layerFeeds, type JobLayer, type JobSheet } from "./jobsheet";
 import { finishOn } from "./sawFinish";
 import { tabSheet, tabWood, type SheetTabs } from "./sheetTabs";
+import { TAB_WIDTH } from "./tabs";
 import type { EdgeUses } from "./tabEdges";
 import { toolpathMinutes } from "./cutTime";
 
@@ -316,6 +317,22 @@ function planSheet(input: SheetC2dInput, place = true): SheetPlan {
   return { ...plan, shapes: held.held.shapes, tabs: held.held };
 }
 
+/** Tabs a part, before they are placed: every part gets 4 or more, 4.1 on average in a kitchen. */
+const ABOUT_TABS = 4;
+
+/** The plan with each outline's tabs counted, not placed: for the time only, never for a file. */
+function withAboutTabs(plan: SheetPlan, input: SheetC2dInput): Pick<SheetPlan, "planned" | "shapes"> {
+  const layers = new Set<string>();
+  const planned = plan.planned.map((p) => {
+    const size = base(p.path.layer) === "PROFILE_THRU" && p.path.enabled ? tabWood(input.n.pieces[input.index].thickness * 1000, p.tool) : null;
+    if (!size || "why" in size) return p;
+    layers.add(p.path.layer);
+    return { ...p, path: { ...p.path, tabs: { width: TAB_WIDTH, height: size.wood + input.options.through } } };
+  });
+  const shapes = plan.shapes.map((s) => (s.kind === "poly" && layers.has(s.layer) ? { ...s, tabs: Array.from({ length: ABOUT_TABS }, () => s.points[0]) } : s));
+  return { planned, shapes };
+}
+
 const minutesOf = (p: Planned, shapes: readonly WriteShape[]): number => toolpathMinutes(p.path, shapes.filter((s) => s.layer === p.path.layer));
 
 function timeOf(planned: readonly Planned[], shapes: readonly WriteShape[], finish: boolean, scoreDepth: number, notches: readonly (readonly [number, number])[][]): SheetTime {
@@ -342,14 +359,17 @@ function timeOf(planned: readonly Planned[], shapes: readonly WriteShape[], fini
 const scoreMm = (input: SheetC2dInput): number => Number((input.sheet.scoreDepth * 1000).toFixed(2));
 
 /** About how long the router cuts a sheet, from the toolpaths its Carbide Create file would have,
- * without writing the file; or why it cannot be worked out. `place` false: tabs are not placed, and
- * their second or so each is not counted (to compare one bit with another). */
-export function sheetTime(input: SheetC2dInput, place = true): { ok: true; time: SheetTime } | { ok: false; why: string[] } {
+ * without writing the file; or why it cannot be worked out. Tabs are not placed here, which
+ * takes 20 to 60 ms a sheet and would hold the screen up on a big job: they are counted as `ABOUT_TABS`
+ * a part. The file's own time counts the ones it has. `tabs` false: their second or so each is left
+ * out (to compare one bit with another). */
+export function sheetTime(input: SheetC2dInput, tabs = true): { ok: true; time: SheetTime } | { ok: false; why: string[] } {
   const piece = input.n.pieces[input.index];
   if (!piece || piece.saw) return { ok: false, why: ["This sheet is cut on the track saw."] };
-  const plan = planSheet(input, place);
+  const plan = planSheet(input, false);
   if (plan.why.length) return { ok: false, why: plan.why };
-  return { ok: true, time: timeOf(plan.planned, plan.shapes, finishOn(input.n), scoreMm(input), input.sheet.sawNotches) };
+  const { planned, shapes } = tabs && input.options.hold === "tabs" ? withAboutTabs(plan, input) : plan;
+  return { ok: true, time: timeOf(planned, shapes, finishOn(input.n), scoreMm(input), input.sheet.sawNotches) };
 }
 
 /** The sheet's Carbide Create file, or why there is none. */
