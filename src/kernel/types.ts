@@ -933,6 +933,7 @@ export type RequestBody =
   | { kind: "openShz"; bytes: Uint8Array }
   | { kind: "cutList"; options: CutOptions }
   | { kind: "sheetOrder"; rotateFronts: boolean }
+  | { kind: "blankPreview"; op: KernelOp }
   | { kind: "nest"; options: NestOptions }
   | { kind: "stockLibrary" }
   | { kind: "sample"; object: number; face: number }
@@ -1230,7 +1231,11 @@ export interface StockDef {
   grain: StockGrain;
 }
 
+/** X is stock length, Y is stock width. Distances in metres. */
+export interface BlankPreference { x: boolean; size: number; band: number; error: number; bit: number }
+
 export interface NestSettings {
+  blank?: BlankPreference;
   /** Width of every cut (metres). */
   kerf: number;
   /** Taken off each edge of a sheet, each end of a board (metres). */

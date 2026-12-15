@@ -3087,7 +3087,7 @@ export function App() {
       let changed = 0;
       void applyFromStock(
         (lib) => {
-          const plan = stockPlan(lib, setup, metric, profile);
+          const plan = stockPlan(lib, setup, metric, profile, shop.tools);
           changed = plan.lines.length;
           rememberSheets(plan.measured.map((m) => caliperKey(m.stock, m.thickness)));
           return plan.op;

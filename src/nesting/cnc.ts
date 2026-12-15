@@ -516,7 +516,13 @@ export function routerSheetProblems(n: Nesting, units: Units): NestProblem[] {
   const fp = n.settings.sheetSize;
   if (!fp) return [];
   const same = (a: number, b: number) => Math.abs(a - b) <= 1e-6;
-  const fits = (p: StockPiece) => (same(p.width, fp.width) && same(p.length, fp.length)) || (same(p.width, fp.length) && same(p.length, fp.width));
+  const full = (p: Pick<StockPiece,"width"|"length">) => (same(p.width, fp.width) && same(p.length, fp.length)) || (!n.settings.blank && same(p.width, fp.length) && same(p.length, fp.width));
+  const fits = (p: StockPiece) => {
+    if (full(p)) return true;
+    const b=n.settings.blank, stock=n.library.stocks.find(s=>s.name===p.stock);
+    return b && stock && full(stock) && (b.x ? same(p.width,stock.width) && same(p.length,b.size) && b.size<stock.length
+      : same(p.length,stock.length) && same(p.width,b.size) && b.size<stock.width);
+  };
   const size = (a: number, b: number) => `${fineU(Math.min(a, b), units).replace(/ (in|mm)$/, "")} x ${fineU(Math.max(a, b), units)}`;
   const defaults = n.library.defaults ?? {};
   const groups = new Map<string, { piece: StockPiece; sheets: number; tags: string[] }>();

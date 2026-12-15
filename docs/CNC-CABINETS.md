@@ -130,6 +130,16 @@ These settings are saved with the model, so set them in each new model (or start
 
 In the Nesting section, click **CNC setup…**. Pick your machine, router and collets under **Machine**. Under **Bits**, tick **In hand** for each bit you own (fill in what a bit's orange **Measure** line asks for), and under **Which bit cuts what** pick the **Outlines** bit (the profile bit): spacing and the check before saving read it, and nothing is saved without one. **Project setup…** sets all of this in one go. This is kept on this device, not in the model, so you do it once. [Feeds, speeds and your bits](#feeds-speeds-and-your-bits) says what each tab holds.
 
+### Batch shorter CNC blanks
+
+In **Project setup → Stock**, check **Prefer shorter CNC blanks**. Give the largest usable X (across) and Y (depth), select one axis and enter a target. Set the target equal to the maximum to try a single size. Enter the clear band and placement error per edge. **No grain on all project sheets** allows rotation of the measured sheet stocks and keeps their thicknesses and machining faces. Use **Stock** to restore individual grain directions.
+
+Under **Check**, choose **Preview batch before applying**. Compare CNC blanks, track saw sheets and unplaced parts. Apply only after checking the setup. The model keeps the stock settings. Recheck the cutter assignments on each device.
+
+In **Cut list → Nesting**, expand **Batch by stock and job number**. Match the X and Y of each blank with its final job sheet. The purchasing estimate uses its own sheet split. Leave saw kerf and squaring room before trimming. Regenerate files after any change.
+
+Use **Review hold-down space** to inspect waste on each job. Gray is part stock. Red adds cutter and positioning room. The front-right outline shows how much of that corner lies outside those zones. Verify workholding, the BitSetter, boot, tracks and all moves separately. [See the math and machine checks](research/short-blanks.md).
+
 ## Make and edit a cabinet
 
 After editing an existing cabinet or base frame, press Enter or leave the field to commit the value. **Save** and **Save As** wait for the live rebuild and its settings. If the app asks you to finish an edit, check the panel and save again. An unbuilt draft or an invalid measurement stays out of the saved model.

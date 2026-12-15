@@ -34,6 +34,8 @@ export function cncToolProblems(n: Nesting, measured: MeasuredNest | null, shop:
       if (!layer.cut || (options.profiles === false && layer.kind === "profile")) continue;
       const reasons: string[] = [];
       const tool = layer.tool;
+      if (n.settings.blank && piece.kind==="sheet" && !(tool?.diameter && tool.diameter<=n.settings.blank.bit+1e-9))
+        return [{kind:"sheetcheck",tag:pieceNumber(piece),name:layer.name,text:"Check this cutter and reapply Project setup to reserve room for all bits."}];
       const width = layer.narrowest?.width ?? Math.max(piece.length, piece.width) + 1;
       const depth = layerJob(layer.name)?.depth ?? piece.thickness + 0.0005;
       if (!tool) reasons.push("no bit chosen: choose a bit in CNC setup");

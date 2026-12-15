@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (CNC blank sizes, 2026-12-15)
+
+- **Project setup → Stock** can prefer shorter X or Y blanks, keep larger exceptions within measured limits and allow rotation on grain-free sheets. Preview quantities by size and review hold-down space before trimming. Nesting favors an open front-right corner. Verify fixtures and machine travel separately.
+
 ### Added (VFD spindle, 2026-12-15)
 
 - **The spindle's speed is checked.** Project setup takes 8,000 to 24,000 RPM, what the spindle runs, and starts at 18,000. A speed outside that is refused before a file is written.

@@ -43,7 +43,7 @@ export function orderSheets(doc: WasmDoc, rotateFronts: boolean): Nesting {
     }
   }
   if (!wanted.size) throw Error("Add generated cabinet parts to estimate the order.");
-  ops.push({op:"set_nest_settings",settings:{...settings, sheetSize:{width,length:half}, overflow:{...saw,sheetSize:{width,length}},share:true,mix:false}});
+  ops.push({op:"set_nest_settings",settings:{...settings, blank:undefined, sheetSize:{width,length:half}, overflow:{...saw,sheetSize:{width,length}},share:true,mix:false}});
   doc.apply_op(JSON.stringify({op:"batch",ops}));
   const nest: Nesting = JSON.parse(doc.nest("{}"));
   nest.pieces = nest.pieces.filter(s => labels.has(s.stock));
