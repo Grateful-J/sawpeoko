@@ -69,6 +69,9 @@ export interface NestingSectionProps {
   onCnc?: (order?: string) => void;
   /** One Carbide Create project per router sheet with its toolpaths already set up, and the run sheet. */
   onC2d?: (order?: string) => void;
+  /** The sheets' numbers in the cut order picked here ("3,1,2"), or "" for file order: the bits are
+   * picked for it when bit changes are counted. */
+  onSequence?: (order: string) => void;
   onPdf?: () => void;
   /** The tag of the part lit up from the model side (its rectangle shows it). */
   lit?: string | null;
@@ -499,7 +502,7 @@ type DiagramView = { route: string; at: number; all?: boolean };
 const initialView: DiagramView = { route: "", at: 0 };
 const routeOf = (piece: StockPiece) => piece.kind === "board" ? "Boards" : piece.saw ? "Track saw" : "Sheets";
 
-function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem }: NestingSectionProps) {
+function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem, onSequence }: NestingSectionProps) {
   const navRef = useRef<HTMLDivElement>(null);
   const waiting = !!(busy || blocked || problem || !nesting);
   const [search, find] = useState("");
@@ -507,6 +510,8 @@ function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, f
   const [priority, prioritize] = useState<string>(defaultOrder ?? "");
   const choices = useMemo(() => nesting && assemblyOf ? buildChoices(nesting, assemblyOf) : null, [nesting, assemblyOf]);
   const order = useMemo(() => nesting && choices && priority ? buildOrder(nesting, choices, priority) : undefined, [nesting, choices, priority]);
+  const steps = order ? order.pieces.map((q) => q.index).join(",") : "";
+  useEffect(() => onSequence?.(steps), [steps, onSequence]);
   const [normal, setNormal] = useState(initialView);
   // Keep the user's place in the full layout while following a link from Parts.
   const [linked, setLinked] = useState<DiagramView & { target: CutFocus }>();

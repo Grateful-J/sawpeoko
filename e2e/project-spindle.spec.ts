@@ -50,6 +50,10 @@ test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and a speed
   await expect(dlg.locator('[data-field="bit-pocket"]')).toHaveValue("sharpro-compression-14");
   await dlg.screenshot({ path: test.info().outputPath("bits.png") });
 
+  // Bit changes not counted: the 8 mm on every sheet it can cut. The second test counts them.
+  await expect(dlg.locator('[data-field="change-minutes"]')).toHaveValue("4");
+  await typeIn("change-minutes", "");
+
   // A speed the spindle cannot run holds Apply.
   const apply = dlg.locator('[data-action="project-apply"]');
   await dlg.locator('[data-tab="head"]').click();
@@ -87,4 +91,56 @@ test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and a speed
   }
   // The three 3/4 in sheets with the 8 mm, the 1/4 in back's with the 1/4 in.
   expect(eight).toBe(3);
+});
+
+test("minutes for a bit change: the files, the run sheet and the screen all name the bits picked", async ({ page }) => {
+  test.setTimeout(180_000);
+  await start(page);
+  await fld(page, panel, "preset").selectOption("base");
+  await generate(page, "Base 1");
+  await empty(page);
+  const nesting = page.getByTestId("nesting");
+  const button = page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" });
+  /** Apply the setup with these minutes, save the files, and count the changes in cutting order. */
+  const job = async (minutes: string) => {
+    const dlg = await openProjectSetup(page);
+    const typeIn = async (field: string, v: string) => {
+      await dlg.locator(`[data-field="${field}"]`).fill(v);
+      await dlg.locator(`[data-field="${field}"]`).press("Enter");
+    };
+    await dlg.locator('[data-tab="head"]').click();
+    await dlg.locator('[data-field="head-spindle"]').check();
+    await dlg.locator('[data-tab="stock"]').click();
+    await typeIn("t-carcass", "0.71875");
+    await typeIn("t-back", "0.21875");
+    await dlg.locator('[data-tab="bits"]').click();
+    await typeIn("change-minutes", minutes);
+    await dlg.screenshot({ path: test.info().outputPath(`bits-${minutes || "blank"}.png`) });
+    await dlg.locator('[data-tab="check"]').click();
+    await dlg.locator('[data-action="project-apply"]').click();
+    await expect(dlg).toHaveCount(0);
+    await expect(nesting).toContainText("Kerf 25/64 in");
+    await expect(button).toBeEnabled({ timeout: 20_000 });
+    const files = await savedFiles(page, 5, () => button.click());
+    const sheets = files.filter((f) => f.name.endsWith(".c2d")).map((f) => ({ name: f.name, paths: toolpaths(f.bytes) }));
+    const run = files.find((f) => f.name === "Run sheet.txt")!.bytes.toString("utf8");
+    const bits = sheets.flatMap((s) => s.paths.map((p) => p.tool.name));
+    return { sheets, run, changes: bits.filter((b, i) => i > 0 && b !== bits[i - 1]).length };
+  };
+  const blank = await job("");
+  expect(blank.run).not.toContain("STILL IN");
+  const counted = await job("60");
+  expect(counted.changes).toBeLessThan(blank.changes);
+  // The screen's job sheet names the outline bit the file has, sheet by sheet.
+  for (const [i, s] of counted.sheets.entries()) {
+    const outline = s.paths.find((p) => /Outlines/.test(p.name))!.tool.name;
+    const view = nesting.locator("figure.nest-piece").nth(i);
+    await view.locator('[data-action="job-sheet"]').click();
+    await expect(view.getByTestId("job-order")).toBeVisible({ timeout: 20_000 });
+    await expect(view.locator(".job-order li").last()).toContainText(outline);
+    await view.locator('[data-action="job-sheet"]').click();
+  }
+  // Blank again: the same files' bits as before.
+  const again = await job("");
+  expect(again.sheets.map((s) => s.paths.map((p) => [p.name, p.tool.name]))).toEqual(blank.sheets.map((s) => s.paths.map((p) => [p.name, p.tool.name])));
 });

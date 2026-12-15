@@ -50,7 +50,7 @@ function countOf(s: C2dStep): string {
 }
 
 /** The toolpaths in order, a line before each run with one bit. */
-function cutLines(steps: C2dStep[], finish: boolean): string[] {
+function cutLines(steps: C2dStep[], finish: boolean, keeps?: number): string[] {
   const out: string[] = [];
   const on = steps.filter((x) => x.enabled);
   on.forEach((s, i) => {
@@ -61,7 +61,7 @@ function cutLines(steps: C2dStep[], finish: boolean): string[] {
     let start = i;
     while (start > 0 && on[start - 1].toolNumber === s.toolNumber) start--;
     const oneFeed = on.slice(start, end + 1).every((x) => feedLine(x) === feedLine(on[start]));
-    if (first) out.push(`  ${i === 0 ? "LOAD" : "CHANGE TO"} ${bitLine(s)}`, ...(oneFeed ? [`        ${feedLine(s)}`] : []));
+    if (first) out.push(`  ${i === 0 ? (keeps ? `STILL IN after sheet #${keeps}:` : "LOAD") : "CHANGE TO"} ${bitLine(s)}`, ...(oneFeed ? [`        ${feedLine(s)}`] : []));
     const text = `  [ ] ${s.name}`;
     const count = `${countOf(s)}, ${s.minutes < 1 ? "<1" : Math.round(s.minutes)} min`;
     out.push(text.length + count.length + 2 <= WIDTH ? `${text}${" ".repeat(WIDTH - text.length - count.length)}${count}` : `${text} (${count})`);
@@ -137,7 +137,7 @@ export function runSheetText(r: RunSheet, n: Pick<Nesting, "settings">, units: U
   const t = c2d.time;
   out.push("", ...wrap(`ROUTER TIME: ${minutesText(t.total)} of cutting (Sawhorse's estimate: moves between cuts not counted, so expect more).`, "  ", ""));
   if (t.sawSaves !== null && t.sawSaves >= 1) out.push(...wrap(`The outlines take ${minutesText(t.outlines)}. Finish on the saw (Nesting) and it is ${minutesText(t.sawSaves)} less: score the outlines, pull the sheet, cut them on the track saw while the next sheet runs.`, "  ", "  "));
-  out.push("", "CUTS: already set up in the file, in this order", ...cutLines(c2d.steps, finish));
+  out.push("", "CUTS: already set up in the file, in this order", ...cutLines(c2d.steps, finish, job.keeps));
   for (const w of c2d.check.warnings.filter((x) => x.layer !== "PROFILE_THRU" || !finish)) out.push(...wrap(`Check: ${w.layer ? `${w.layer}: ` : ""}${w.text}. ${w.fix}.`, "    ", "  ! "));
   for (const note of job.notes.filter((x) => x.startsWith(HAND_DRILL))) out.push(...wrap(note, "    ", "  ! "));
   out.push("", "THE SHEET, from above", ...sheetMap(piece));
