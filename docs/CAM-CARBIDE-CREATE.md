@@ -313,6 +313,27 @@ Try a flip on scrap before a real part. A flip mirrored the wrong way puts the c
 - The sheet's title is drawn above the sheet, starting at its left edge (`src/nesting/dxf.ts`). If Carbide Create keeps it, it lies outside the stock, above it; nothing in the file lies left of or below 0,0.
 - Keep `STOCK` for measuring ([Each sheet](#each-sheet), step 4), with no toolpath.
 
+## Demo files for tabs and spindle
+
+**The shop has supplied the four demos. No repeat is needed.** The private `cam-fixtures/` folder at the repository root is ignored by git. Keep the files there.
+
+| File | What the shop example contains |
+|---|---|
+| `squares-with-tabs.c2d` | Tab positions on outlines, plus width, height and the ignore-tabs setting on Cutout and Contour toolpaths |
+| `rpm-tests-.c2d` | Five pocket toolpaths with individual RPM values |
+| `drill+keyhole.c2d` | Drilling and keyhole toolpaths |
+| `v-carve-demo.c2d` | An advanced V-carve toolpath |
+
+The shop selects its spindle in Carbide Motion. The RPM example already shows how Create stores speed per toolpath. The measurements in the tab example describe that practice job only. **Project setup → Router → Parts held by → Tabs** tells the checker to flag missing tabs. Automatic tab placement still needs a generated sample opened and checked in Create.
+
+### If a new example is needed
+
+1. Pick a small practice job. Use **Save As** to keep a copy with a closed outline, an outline toolpath and no tabs.
+2. Add tabs on the same outline, make sure the path uses them, check the simulation and save a second copy. Keep stock, origin, units, bit and other path settings the same.
+3. Include a short note with the Create build, Core or Pro, units, toolpath type, tab count, width, height and approximate positions. Mention anything Create changed on its own. A screenshot helps if a setting has no number.
+
+No cutting or G-code export is needed. The [separate comparison below](#comparison-fixtures-carbides-g-code-for-a-test-dxf) is for testing G-code.
+
 ## Comparison fixtures: Carbide's G-code for a test DXF
 
 Sawhorse's own G-code is to be compared with Carbide's on small test pieces. These steps save Carbide's G-code for one DXF, with what made it. The report suggests this route; it has not been tried end to end (§ 8d).

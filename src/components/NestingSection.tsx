@@ -26,6 +26,7 @@ import { ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueTe
 export interface NestingSectionProps {
   nesting: Nesting | null;
   focus?: CutFocus | null;
+  defaultOrder?: import("../cam/project").CutOrder;
   assemblyOf?: (item: Placement["item"]) => Assembly | null;
   ownerOf?: (item: Placement["item"]) => string | null;
   instanceOf?: (item: Placement["item"]) => string | null;
@@ -498,11 +499,12 @@ type DiagramView = { route: string; at: number; all?: boolean };
 const initialView: DiagramView = { route: "", at: 0 };
 const routeOf = (piece: StockPiece) => piece.kind === "board" ? "Boards" : piece.saw ? "Track saw" : "Sheets";
 
-function useDiagrams({ nesting, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem }: NestingSectionProps) {
+function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem }: NestingSectionProps) {
   const navRef = useRef<HTMLDivElement>(null);
   const waiting = !!(busy || blocked || problem || !nesting);
   const [search, find] = useState("");
-  const [priority, prioritize] = useState("");
+  // A run or a single cabinet is a temporary override. Follow a changed setup immediately.
+  const [priority, prioritize] = useState<string>(defaultOrder ?? "");
   const choices = useMemo(() => nesting && assemblyOf ? buildChoices(nesting, assemblyOf) : null, [nesting, assemblyOf]);
   const order = useMemo(() => nesting && choices && priority ? buildOrder(nesting, choices, priority) : undefined, [nesting, choices, priority]);
   const [normal, setNormal] = useState(initialView);
@@ -519,11 +521,16 @@ function useDiagrams({ nesting, assemblyOf, ownerOf, instanceOf, focus, busy, bl
   useEffect(() => {
     if (!focus) setLinked(undefined);
     if (!nesting) {
-      prioritize("");
+      prioritize(defaultOrder ?? "");
       find("");
       setNormal(initialView);
     }
-  }, [nesting, focus]);
+  }, [nesting, focus, defaultOrder]);
+  useLayoutEffect(() => {
+    prioritize(defaultOrder ?? "");
+    find("");
+    setNormal(initialView);
+  }, [defaultOrder]);
   useLayoutEffect(() => {
     if (!focus || waiting) return;
     navRef.current?.focus({ preventScroll: true });

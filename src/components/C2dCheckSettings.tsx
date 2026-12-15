@@ -4,12 +4,12 @@
 import { useId, useState } from "react";
 import { clampThrough, HOLDS, THROUGH_MAX, THROUGH_MIN, type CheckOptions, type Hold } from "../c2d/options";
 
-const HOLD_LABEL: Record<Hold, string> = { unsaid: "Not said", tabs: "Tabs", skin: "Onion skin", other: "Tape, screws or vacuum" };
+export const HOLD_LABEL: Record<Hold, string> = { unsaid: "Not said", tabs: "Tabs", skin: "Onion skin", other: "Tape, screws or vacuum" };
 
 export function C2dCheckSettings({ options, onChange }: { options: CheckOptions; onChange: (o: CheckOptions) => void }) {
   const id = useId();
   // What is typed in the mm box; a half-typed number is kept as typed until the box is left.
-  const [typed, setTyped] = useState(String(options.through));
+  const [typed, setTyped] = useState<string | null>(null);
   const through = (text: string) => {
     setTyped(text);
     const n = Number(text);
@@ -38,9 +38,9 @@ export function C2dCheckSettings({ options, onChange }: { options: CheckOptions;
             min={THROUGH_MIN}
             max={THROUGH_MAX}
             step={0.1}
-            value={typed}
+            value={typed ?? String(options.through)}
             onChange={(e) => through(e.currentTarget.value)}
-            onBlur={() => setTyped(String(options.through))}
+            onBlur={() => setTyped(null)}
           />
           mm
         </span>
