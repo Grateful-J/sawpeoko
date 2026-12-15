@@ -3549,7 +3549,7 @@ export function App() {
     [cutList, cutVisibleOnly],
   );
   const saveNestCnc = useCallback(
-    async (all: Nesting, prepared: NestCuts) => {
+    async (all: Nesting, prepared: NestCuts, order?: string) => {
       // The router's sheets only: the track saw's are cut from their diagrams, by hand.
       const n = routerShare(all);
       const features = prepared.cuts;
@@ -3565,7 +3565,7 @@ export function App() {
         const bit = profileBit(prepared.shop);
         const failed = lastCheck(n, files.map((f, i) => ({ index: i, text: f.text })), bit);
         if (failed.length) return blockSave("the CNC files", failed);
-        const sheetsText = jobSheetsText(sheets, cutTitle);
+        const sheetsText = jobSheetsText(sheets, cutTitle, order);
         const sawSheets = all.pieces.filter((p) => p.saw).length;
         const items = prepared.saw ? handWork(sawShare(all), prepared.saw.measured?.features, nestUnits) : [];
         const hand = prepared.saw ? { parts: items.length, saved: false, note: handWorkNote(prepared.saw.measured) } : null;
@@ -3602,7 +3602,7 @@ export function App() {
    * the run sheet. Every file is made and checked before the first save dialog; one sheet that
    * cannot be set up completely, or fails a check, and nothing is saved. */
   const saveNestC2d = useCallback(
-    async (all: Nesting, prepared: NestCuts) => {
+    async (all: Nesting, prepared: NestCuts, order?: string) => {
       const n = routerShare(all);
       const features = prepared.cuts;
       const what = "the Carbide Create files";
@@ -3619,7 +3619,7 @@ export function App() {
         const refused: NestProblem[] = made.flatMap((r, i) => (r.ok ? [] : r.why.map((text) => ({ kind: "sheetcheck" as const, tag: "", name: pieceNumber(n.pieces[i]), text }))));
         if (refused.length) return blockSave(what, refused);
         const runs: RunSheet[] = made.flatMap((r, i) => (r.ok ? [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet }] : []));
-        const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf);
+        const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf, order);
         // One folder for the job (or one .zip): the sheets in CNC/, the run sheet at its top.
         const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
         const job = await saveJob(cutTitle, new Date(), toSave);
@@ -4600,6 +4600,7 @@ export function App() {
             <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
               focus={focus}
+              assemblyOf={nestScene === scene ? assemblyOf : undefined}
               ownerOf={nestScene === scene ? ownerOfItem : undefined}
               instanceOf={nestScene === scene ? instanceOfItem : undefined}
               nesting={nesting}
@@ -4621,8 +4622,8 @@ export function App() {
               onGrain={grainPlacement}
               onSvg={(piece) => void saveNestSvg(piece)}
               onDxf={(f) => guardNest("the DXF", "dxf", (n, m) => void saveNestDxf(f, n, m?.cuts ?? null, profileBit(m?.shop)))}
-              onCnc={() => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }))}
-              onC2d={() => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }))}
+              onCnc={(order) => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order))}
+              onC2d={(order) => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order))}
               onPdf={() => guardNest("the PDF", "plain", (n) => void saveNestPdf(n))}
               lit={nestLit}
               onOverflow={(on) => void setOverflow(on)}
