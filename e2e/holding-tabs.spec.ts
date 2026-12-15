@@ -60,7 +60,7 @@ test("parts held by tabs: the files come with them, off a side's front edge, and
   await dlg.locator('[data-tab="stock"]').click();
   await typeIn("t-carcass", "0.71875");
   await typeIn("t-back", "0.21875");
-  await dlg.getByText("CNC materials and hold-down").click();
+  await dlg.locator('[data-tab="head"]').click();
   await dlg.getByLabel("Parts held by").selectOption("tabs");
   await dlg.locator('[data-tab="check"]').click();
   await dlg.locator('[data-action="project-apply"]').click();
