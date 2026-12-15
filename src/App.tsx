@@ -3090,11 +3090,12 @@ export function App() {
       void applyFromStock(
         (lib) => {
           const plan = stockPlan(lib, setup, metric, profile);
-          changed = plan.lines.length;
+          // A sheet that only got another grain was not set to a thickness.
+          changed = plan.lines.filter((l) => l.from !== l.to).length;
           rememberSheets(plan.measured.map((m) => caliperKey(m.stock, m.thickness)));
           return plan.op;
         },
-        () => `Project set up: ${changed ? `${changed} ${changed === 1 ? "sheet" : "sheets"} set to your caliper thickness, ` : ""}nesting, CNC setup and new cabinets follow your answers.`,
+        () => `Project set up: ${changed ? `${changed} ${changed === 1 ? "sheet" : "sheets"} set to your caliper thickness, ` : ""}${setup.grain === "free" ? "no grain on any sheet, " : setup.grain ? "grain kept on every sheet, " : ""}nesting, CNC setup and new cabinets follow your answers.`,
       );
       // The project's sheets, base and facing for the cabinet plugin (docs/PROJECT-DEFAULTS.md): in
       // the document's own store, so the .shz carries them (nothing marks a document store

@@ -25,6 +25,11 @@ The cut order is an optional `cutOrder` in the setup on the device. CNC preferen
   3/4 in do not measure the same, so each is its own sheet in the stock library, named
   `<footprint> sheet, <nominal> (<name>)`, for example `4 x 4 sheet, 3/4 (Baltic birch)`. A main
   sheet with no name keeps its old name, `4 x 4 sheet, 3/4`.
+- **Grain** (`grain`): one answer for every sheet. `"free"`: every sheet in Stock has grain `"none"`,
+  measured here or not, and **Share sheets** is turned on, so parts turn to fit and materials on one
+  stock share its sheets. `"length"`: every sheet has its grain back; Share sheets stays as it is.
+  Absent (a setup kept from before): the boxes below decide, as they did. `defaultSetup()` has none;
+  this fork's `shopSetup()` starts on `"free"`. The laminate's own No grain box is apart from it.
 - **No grain** (`carcassNoGrain` for the main sheet, `noGrain` on each extra one; off to start,
   absent in answers from before, which read as off). A laminate both sides has no grain: its parts
   may turn 90 degrees when nested. Ticked, `stockPlan` sets the sheet's stock to grain `"none"` on
@@ -33,7 +38,7 @@ The cut order is an optional `cutOrder` in the setup on the device. CNC preferen
 - **Base**: `"toekick"` (each cabinet says) or `"frame"` (no toe kicks, every row on a ladder base).
   `defaultSetup()` starts on `"toekick"` and a setup kept on the device is read as it was saved.
   This fork's `shopSetup()`, what the dialog opens with when nothing is kept, starts on `"frame"`
-  (the shop builds no toe kicks) with the track saw on; the heights stay unset.
+  (the shop builds no toe kicks) with the track saw on, grain free; the heights stay unset.
 - **Facing**: laminate on the plywood edges instead of edge banding: its measured thickness
   (0.1 mm to 6.35 mm, the plugin's limits for a measured band) and a name (default "Laminate").
   `null` when each cabinet says how its edges are done. A facing not yet measured is `null` here.
@@ -135,7 +140,8 @@ the store is written in the same step, before any save can read it.
 - **Stock library and nesting** (`stockPlan`): one sheet per carcass sheet at the CNC's footprint
   (and 4 x 8 with the track saw), set to its caliper thickness. An existing sheet within 1.5 mm is
   renamed and retuned, not duplicated; two carcass sheets never claim the same one. A sheet ticked
-  No grain is grain `"none"`; the summary line says so.
+  No grain is grain `"none"`; the summary line says so. With one **Grain** answer, the sheets not
+  measured here change too, counted in one line.
 - **Cabinet panel, new cabinets** (`cabinetDraft`, app store key `sizes`): as before
   (`thickness`, `frontThickness`, `drawerThickness`, `backThickness`, `bit`), and `stock`, the main
   carcass sheet's name, when it has one. The cabinet panel starts each later new cabinet from the

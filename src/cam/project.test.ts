@@ -17,6 +17,7 @@ const lib = (): StockLibrary => ({
   settings: { kerf: IN / 8, trim: 0, algorithm: "guillotine" },
 });
 const measured = (patch: Partial<ProjectSetup> = {}): ProjectSetup => ({ ...defaultSetup(), thickness: { carcass: 0.752 * IN, box: null, back: null }, ...patch });
+const settingsOf = (op: KernelOp) => opsOf(op).flatMap((o) => (o.op === "set_nest_settings" ? [o.settings] : []))[0];
 const opsOf = (op: KernelOp) => (op as { op: "batch"; ops: KernelOp[] }).ops;
 
 describe("stockPlan", () => {
@@ -416,7 +417,7 @@ describe("cabinetDraft with a laminate facing, through the plugin's own normaliz
 
 describe("the fork's own starting answers", () => {
   it("are the plain start with the track saw on and a ladder base: a Shapeoko 5 Pro on 4 x 4 sheets, the saw for what does not fit, no toe kicks", () => {
-    expect(shopSetup()).toEqual({ ...defaultSetup(), trackSaw: true, base: "frame" });
+    expect(shopSetup()).toEqual({ ...defaultSetup(), trackSaw: true, base: "frame", grain: "free" });
     expect(shopSetup().base).toBe("frame");
     expect(shopSetup().heights).toBeNull();
     expect(shopSetup().cnc).toBe(true);
@@ -603,6 +604,36 @@ describe("a carcass sheet with no grain (laminate both sides)", () => {
     const plan = stockPlan({ stocks: [byHand], defaults: {}, settings: { kerf: IN / 8, trim: 0, algorithm: "guillotine" } }, measured(), false, IN / 4);
     expect(defines(opsOf(plan.op))).toEqual([]);
     expect(plan.lines).toEqual([]);
+  });
+
+  it("one answer for the project: every sheet in Stock has no grain, box and back too, and materials share sheets", () => {
+    const plan = stockPlan(lib(), measured({ grain: "free" }), false, IN / 4);
+    const after = new Map(lib().stocks.map((x) => [x.name, x]));
+    for (const { stock, replace } of defines(opsOf(plan.op))) { if (replace) after.delete(replace); after.set(stock.name, stock); }
+    expect([...after.values()].filter((x) => x.kind === "sheet").map((x) => x.grain)).toEqual(lib().stocks.filter((x) => x.kind === "sheet").map(() => "none"));
+    // Boards keep theirs, and no sheet changes its size for it.
+    expect([...after.values()].filter((x) => x.kind !== "sheet")).toEqual(lib().stocks.filter((x) => x.kind !== "sheet"));
+    for (const x of lib().stocks.filter((y) => !plan.measured.some((m) => m.stock === y.name))) expect(after.get(x.name)).toEqual(x.kind === "sheet" ? { ...x, grain: "none" } : x);
+    expect(settingsOf(plan.op).share).toBe(true);
+    expect(plan.grain).toMatchObject({ to: "none", share: true });
+  });
+
+  it("keeping the grain puts it back on every sheet, whatever the boxes say, and leaves sharing as it is", () => {
+    const free = lib();
+    free.stocks = free.stocks.map((x) => (x.kind === "sheet" ? { ...x, grain: "none" as const } : x));
+    const plan = stockPlan(free, measured({ grain: "length", carcassNoGrain: true }), false, IN / 4);
+    const set = new Map(defines(opsOf(plan.op)).map((o) => [o.stock.name, o.stock.grain]));
+    for (const x of free.stocks.filter((y) => y.kind === "sheet")) expect(set.get(x.name)).toBe("length");
+    expect(settingsOf(plan.op).share).toBeUndefined();
+  });
+
+  it("a kept setup with no such answer plans exactly what it did; a bad one is no answer", () => {
+    for (const grain of ["none", 1, null, "FREE"]) expect(readSetup({ version: 1, grain })).not.toHaveProperty("grain");
+    expect(readSetup({ version: 1, grain: "free" }).grain).toBe("free");
+    const plan = stockPlan(lib(), measured({ trackSaw: true }), false, IN / 4);
+    expect(plan).not.toHaveProperty("grain");
+    expect(defines(opsOf(plan.op)).every((o) => o.stock.grain === "length")).toBe(true);
+    expect(settingsOf(plan.op).share).toBeUndefined();
   });
 
   it("with the track saw, the no-grain sheet is set on both footprints", () => {
