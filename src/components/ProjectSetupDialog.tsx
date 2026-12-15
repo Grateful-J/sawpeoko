@@ -5,8 +5,8 @@ import { lazy, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChanges } from "./ProjectCnc";
 import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
-import type { Nesting, StockLibrary } from "../kernel/types";
-import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, CHANGE_MINUTES_START, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
+import type { KernelOp, Nesting, StockLibrary } from "../kernel/types";
+import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, CHANGE_MINUTES_START, blankBit, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
 import type { Tool } from "../cam/tools";
 import { exactU, lenU, type Units } from "../nesting/format";
 import type { UnitSystem } from "../lib/units";
@@ -19,6 +19,7 @@ import { ProjectSharedFields, sharedLine } from "./ProjectShared";
 import { Deferred } from "./Deferred";
 import type { WallData } from "./WallSurvey";
 
+const BlankPreview=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankPreview})));
 const WallSurvey = lazy(() => import("./WallSurvey"));
 
 export interface ProjectSetupDialogProps {
@@ -26,7 +27,7 @@ export interface ProjectSetupDialogProps {
   units: UnitSystem;
   rounding: Units;
   nesting: Nesting | null;
-  kernel?: { stockLibrary(): Promise<StockLibrary> } | null;
+  kernel?: { stockLibrary(): Promise<StockLibrary>; blankPreview?(op:KernelOp):Promise<Nesting> } | null;
   /** CNC setup's bits, with the project bits added. */
   tools: Tool[];
   initial: ProjectSetup;
@@ -112,10 +113,22 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     });
     return () => { closed = true; };
   }, [lib, p.kernel]);
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (!lib || initialized.current) return;
+    initialized.current = true;
+    const {blank, sheetSize} = lib.settings;
+    if (blank && sheetSize) {
+      const {x, size, band, error} = blank;
+      setS(prev => ({...prev, cnc:true, sheet:sheetSize, blank:{x,size,band,error}}));
+    }
+  }, [lib]);
   const diameter = toolOf(s.profile)?.diameter ?? null;
-  const plan = useMemo(() => lib && s.thickness.carcass !== null ? stockPlan(lib, s, metric, diameter) : null, [lib, s, metric, diameter]);
+  const plan = useMemo(() => lib && s.thickness.carcass !== null ? stockPlan(lib, s, metric, diameter, p.tools) : null, [lib, s, metric, diameter, p.tools]);
   const stocks = [...new Set(plan?.measured.map(m => m.stock))];
   const problem = setupProblem(s, p.tools) ?? (s.cnc ? cncProblem(cnc) : null) ?? (p.kernel && !lib ? error || "Loading stock…" : null);
+  const blank=s.blank;
+  const changeBlank=(patch:Partial<NonNullable<ProjectSetup["blank"]>>)=>blank && set({blank:{...blank,...patch}});
   const apply = () => {
     if (problem) return;
     const changes = s.cnc ? cncChanges(original, cnc, stocks) : undefined;
@@ -260,8 +273,8 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
       {step === "stock" ? (
         <div role="tabpanel" aria-label="Stock" className="cam-panel">
           <div className="cam-form">
-            <LenInput label="Sheet width" value={s.sheet.width} units={p.units} onCommit={(v) => v !== null && set({ sheet: { ...s.sheet, width: v } })} field="sheet-width" />
-            <LenInput label="Sheet length" value={s.sheet.length} units={p.units} onCommit={(v) => v !== null && set({ sheet: { ...s.sheet, length: v } })} field="sheet-length" />
+            <LenInput label={s.cnc && blank ? "Maximum Y · depth" : "Sheet width"} value={s.sheet.width || null} units={p.units} onCommit={(v) => set({ sheet: { ...s.sheet, width: v ?? 0 } })} field="sheet-width" />
+            <LenInput label={s.cnc && blank ? "Maximum X · across" : "Sheet length"} value={s.sheet.length || null} units={p.units} onCommit={(v) => set({ sheet: { ...s.sheet, length: v ?? 0 } })} field="sheet-length" />
             <label>
               <span>Grain</span>
               <select aria-label="Grain" data-field="grain" value={s.grain ?? ""} onChange={(e) => set({ grain: (e.currentTarget.value || undefined) as ProjectSetup["grain"] })}>
@@ -271,6 +284,20 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               </select>
             </label>
           </div>
+          {s.cnc && <>
+            <label className="check"><input type="checkbox" checked={!!blank} onChange={e=>set({blank:e.target.checked?{x:false,size:45*IN,band:0,error:0}:undefined})}/>Prefer shorter CNC blanks</label>
+            {blank && <>
+              <p className="note">Set both maxima for the registered stock, including clearance for fixtures. Exceptions use those maxima. For one size, set the target equal to its maximum. Leave room for Sweepy at the front right.</p>
+              <div className="cam-form">
+                <label><span>Shorten</span><select aria-label="Shorten" value={blank.x?"x":"y"} onChange={e=>changeBlank({x:e.target.value==="x"})}>
+                  <option value="y">Y · depth</option><option value="x">X · across</option></select></label>
+                <LenInput label="Preferred size" units={p.units} value={blank.size||null} onCommit={v=>changeBlank({size:v??0})}/>
+                <LenInput label="Hold-down band per edge" units={p.units} value={blank.band||null} onCommit={v=>changeBlank({band:v??0})}/>
+                <LenInput label="Placement error per edge" units={p.units} value={blank.error||null} onCommit={v=>changeBlank({error:v??0})}/>
+              </div>
+              <p className="note">Starting example only · 45 in target, ½ in hold-down band, ¼ in error. Measure your setup. The widest assigned bit ({exactU(blankBit(s,p.tools),p.rounding)}) or half the gap is added automatically. A larger margin may need extra sheets or track saw work.</p>
+            </>}
+          </>}
           <h5>Measured with calipers</h5>
           <label className="check">
             <input type="checkbox" data-field="dealer-fronts" checked={!!s.dealer} onChange={e=>{
@@ -374,6 +401,12 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "check" ? (
         <div role="tabpanel" aria-label="Check" className="cam-panel">
+          {s.cnc && blank && <>
+            <h5>Preferred {blank.x?"X":"Y"} · {exactU(blank.size,p.rounding)}</h5>
+            {plan && !problem && p.kernel && <Deferred what="Batch preview" fallback={<p>Loading batch preview…</p>} fail={setError}>
+              <BlankPreview kernel={p.kernel} op={plan.op} units={p.rounding} current={p.nesting}/>
+            </Deferred>}
+          </>}
           <h5>New cabinets</h5>
           <div className="setup-measures" role="group" aria-label="Measured thicknesses">
             {measure(s.carcassName.trim() || "Carcass", s.thickness.carcass, "main")}

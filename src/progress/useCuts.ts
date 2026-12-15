@@ -60,14 +60,15 @@ async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise<{ want
 }
 
 /** The numbers a layout of what is left starts after: those of the plan it already is (`stands`:
- * every sheet of it can still be cut as saved), else every number used. */
+ * every sheet of it can still be cut as saved), else every number used. A sheet of another size is
+ * another file, wherever its parts lie: a file is measured from the near edge, a layout from the far one. */
 export function numberBase(log: CutLog, n: Nesting, stands: boolean): number {
   const uncut = log.sheets.filter((s) => !s.cut);
   if (!stands || !uncut.length || uncut.length !== n.pieces.length) return log.top;
   const base = uncut[0].no - 1;
   const same = n.pieces.every((p, i) => {
     const s = uncut[i];
-    return s.no === base + p.index && s.stock === p.stock && s.parts.length === p.placements.length && s.parts.every((a, j) => {
+    return s.no === base + p.index && s.stock === p.stock && s.size[1] === unit(p.width) && s.size[2] === unit(p.length) && s.parts.length === p.placements.length && s.parts.every((a, j) => {
       const q = p.placements[j];
       return a.tag === q.tag && [q.x, q.y, q.dx, q.dy].every((v, c) => unit(v) === a.at[c]);
     });

@@ -211,7 +211,7 @@ describe("a new plan", () => {
 });
 
 describe("the numbers of a layout of what is left", () => {
-  const same = (): Nesting => ({ pieces: [{ index: 1, stock: "4 x 4", placements: [{ tag: "4", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }, { tag: "5", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }] }, { index: 2, stock: "4 x 4", placements: [{ tag: "3", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }, { tag: "6", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }] }] }) as unknown as Nesting;
+  const same = (): Nesting => ({ pieces: [{ index: 1, stock: "4 x 4", width: 1.2192, length: 1.2192, placements: [{ tag: "4", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }, { tag: "5", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }] }, { index: 2, stock: "4 x 4", width: 1.2192, length: 1.2192, placements: [{ tag: "3", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }, { tag: "6", x: 0, y: 0, dx: 0.00001, dy: 0.00001 }] }] }) as unknown as Nesting;
   it("are the plan's own while it is that plan and all of it stands, and new ones otherwise", () => {
     const cut = markCut(plan(), 1, true, NOW);
     expect(numberBase(cut, same(), true)).toBe(1);
@@ -220,6 +220,14 @@ describe("the numbers of a layout of what is left", () => {
     const other = same();
     other.pieces[1].placements[0].x = 0.1;
     expect(numberBase(cut, other, true)).toBe(3);
+  });
+  it("are new ones when a sheet is another size, though its parts lie where they did", () => {
+    const cut = markCut(plan(), 1, true, NOW);
+    for (const side of ["width", "length"] as const) {
+      const short = same();
+      short.pieces[1][side] -= 0.0762;
+      expect(numberBase(cut, short, true), side).toBe(3);
+    }
   });
 });
 
