@@ -51,7 +51,7 @@ About one second of machine time a tab: one lift and one plunge, in the last pas
 
 The run sheet's map marks each tab **T**.
 
-1. **Cut across the middle of each tab** with a multi-tool or a fine saw. Do not lever the part out: a tab that is torn takes veneer with it.
+1. **Saw or chisel through each tab**, across its middle. Do not lever the part out: a torn tab takes veneer with it. On a door, tape the front along the edge first.
 2. **Turn the part over, tabs up**, and clamp it.
 3. **Set a flush-trim bit with its bearing on the end** so the cutter reaches just past the tab (4 mm below the base) and the bearing rides the clean edge under it. Check this on a part with a dado along its edge: the bearing must be above the dado.
 4. **Keep the base flat on the part**, with your weight over the part and not over the edge. Near a corner, clamp a scrap of the same thickness beside the part for the base to sit on.

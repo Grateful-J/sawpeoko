@@ -14,6 +14,7 @@ import { parseDxfEntities } from "./dxfVerify";
 import { jobSheets, sheetScoreDepth } from "./jobsheet";
 import type { BlankFeatures, MachineDrill, MachineLoop } from "./machine";
 import type { MeasuredNest } from "./measure";
+import { tabWood } from "./sheetTabs";
 import { cncDxfOptions } from "./tool-layers";
 
 const MM = 0.001;
@@ -42,9 +43,9 @@ function nesting(placements: Placement[], finish: boolean, scoreDepth = 0.0015):
 const SIDE = feat({ pockets: [pocket(rect(0.1, 0.05, 0.1184, 0.3), 6 * MM)], drills: [hole(0.3, 0.1, 5 * MM, 13 * MM), hole(0.3, 0.2, 5 * MM, 13 * MM)] });
 const parts = () => [part("1", "Left side", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.02, 0.45, 0.1, 0.6)];
 
-interface Setup { finish?: boolean; hold?: CheckOptions["hold"]; features?: Record<string, BlankFeatures>; shop?: (s: Shop) => void; scoreDepth?: number }
+interface Setup { finish?: boolean; hold?: CheckOptions["hold"]; features?: Record<string, BlankFeatures>; shop?: (s: Shop) => void; scoreDepth?: number; parts?: Placement[] }
 function make(o: Setup = {}): { res: SheetC2dResult; dxf: string; shop: Shop } {
-  const n = nesting(parts(), o.finish ?? true, o.scoreDepth);
+  const n = nesting(o.parts ?? parts(), o.finish ?? true, o.scoreDepth);
   const measured: MeasuredNest = { features: new Map(Object.entries(o.features ?? { "1": SIDE })), skipped: [], flipped: [] };
   const shop = { ...defaultShop(), profileTool: "seed-downcut" };
   o.shop?.(shop);
@@ -165,8 +166,46 @@ describe("the outline when the router cuts it (Finish on the saw off)", () => {
     expect(sheet.check).toMatchObject({ ready: true, warnings: [] });
   });
 
-  it("is refused for parts held by tabs or a skin, which Sawhorse cannot write", () => {
-    expect(why(make({ finish: false, hold: "tabs" }).res)).toEqual(["PROFILE_THRU: you hold the parts with tabs, and Sawhorse does not draw tabs. Turn on Nesting > Finish on the saw, or use the DXF for this sheet."]);
+  it("is a Contour outside that leaves tabs, when the parts are held by tabs", () => {
+    const { res } = make({ finish: false, hold: "tabs" });
+    const sheet = ok(res);
+    const m = decodeC2d(sheet.file);
+    expect(sheet.steps.map((s) => s.name)).toEqual(["1. Holes 5 mm - pocket 13 mm deep", "2. Dados and grooves - pocket 6 mm deep", "3. Outlines - outside, through 18.5 mm, tabs 3 mm thick"]);
+    // Carbide Create measures a Contour's tabs from the bottom of the cut, 0.5 mm past the sheet.
+    expect(m.toolpaths[2]).toMatchObject({ type: "contour", offsetDir: 1, enabled: true, depth: 18.5, ignoreTabs: false, tabHeight: 3.5, tabWidth: 12 });
+    const outlines = m.shapes.filter((s) => s.layerName.startsWith("PROFILE_THRU"));
+    expect(outlines.map((s) => s.tabs >= 4)).toEqual([true, true]);
+    expect(sheet.tabs!.tabs).toHaveLength(outlines.reduce((n, s) => n + s.tabs, 0));
+    // Nothing else on the sheet has any, and every other toolpath goes on ignoring them.
+    expect(m.shapes.filter((s) => !outlines.includes(s)).every((s) => s.tabs === 0)).toBe(true);
+    expect(sheet.check).toMatchObject({ ready: true, warnings: [] });
+  });
+
+  it("finished on the saw, or held another way, the file has no tabs", () => {
+    for (const o of [{ finish: true, hold: "tabs" }, { finish: false, hold: "other" }] as const) {
+      const sheet = ok(make(o).res);
+      const m = decodeC2d(sheet.file);
+      expect(sheet.tabs).toBeUndefined();
+      expect([m.shapes.some((s) => s.tabs > 0), m.toolpaths[m.toolpaths.length - 1].type]).toEqual([false, "cutout"]);
+    }
+  });
+
+  it("is refused, by the part's tag, when a part has no room for tabs", () => {
+    const tiny = part("2", "Cleat", 0.02, 0.45, 0.03, 0.03);
+    const r = make({ finish: false, hold: "tabs", parts: [parts()[0], tiny] }).res;
+    expect(why(r)).toEqual(["PROFILE_THRU: 2 Cleat: no room for enough tabs clear of its corners, its cuts and the next part. Hold this sheet with tape, screws or vacuum (Project setup > Router > Parts held by)."]);
+  });
+
+  it("the tabs are as thick as the bit and the sheet allow, or the bit is refused", () => {
+    expect(tabWood(11.5, { name: "8 mm", type: "compression", upcut: 9.525 * MM, upcutTol: 1 * MM })).toEqual({ why: expect.stringContaining("0.9 mm thick") });
+    expect(tabWood(11.91, { name: "8 mm", type: "compression", upcut: 9.525 * MM, upcutTol: 1 * MM })).toEqual({ wood: 1.33, chips: false });
+    expect(tabWood(18.26, { name: "8 mm", type: "compression", upcut: 9.525 * MM, upcutTol: 1 * MM })).toEqual({ wood: 3, chips: false });
+    expect(tabWood(5.56, { name: "1/4 in", type: "compression", upcut: 5 * MM, upcutTol: 0.5 * MM })).toEqual({ wood: 1.5, chips: true });
+    expect(tabWood(5.56, { name: "1/4 in", type: "downcut", upcut: null, upcutTol: null })).toEqual({ wood: 2.78, chips: false });
+    expect(tabWood(2, { name: "1/4 in", type: "downcut", upcut: null, upcutTol: null })).toEqual({ why: expect.any(String) });
+  });
+
+  it("is refused for parts held by a skin, which Sawhorse cannot write", () => {
     expect(why(make({ finish: false, hold: "skin" }).res)).toEqual(["PROFILE_THRU: you hold the parts with a skin, and Sawhorse does not know how thick. Turn on Nesting > Finish on the saw, or use the DXF for this sheet."]);
   });
 });

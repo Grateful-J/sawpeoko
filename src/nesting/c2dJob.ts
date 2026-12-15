@@ -11,8 +11,10 @@
 // - CUTOUT_THRU (openings): a Contour, Inside / Left, through;
 // - PROFILE_THRU (outlines): a Cutout through the sheet, last. On a sheet finished on the saw it is
 //   written switched off (the score marks the parts, the saw frees them), and left out when it
-//   could not be set up safely. Otherwise it is on; parts held by tabs or a skin are refused,
-//   because the file would need tabs drawn or a skin's thickness, which Sawhorse does not have.
+//   could not be set up safely. Otherwise it is on. Parts held by tabs get them (sheetTabs.ts), and
+//   their outline is a Contour, Outside / Right, through: a Cutout may go round twice and wider, into
+//   the next part (docs/research/holding-tabs-sources.md). Parts held by a skin are refused,
+//   because the file would need its thickness, which Sawhorse does not have.
 // A through cut goes the check's "cut through by" past the sheet (src/c2d/options.ts).
 //
 // Fails closed. A sheet Sawhorse cannot set up completely is refused with the reasons: a layer
@@ -26,10 +28,12 @@ import { depthFactor } from "../cam/feeds";
 import { layerJob } from "../cam/layers";
 import type { Shop } from "../cam/store";
 import { pastUpcut, type Tool } from "../cam/tools";
-import type { Nesting } from "../kernel/types";
+import type { Nesting, Placement } from "../kernel/types";
 import { parseDxfEntities } from "./dxfVerify";
 import { layerFeeds, type JobLayer, type JobSheet } from "./jobsheet";
 import { finishOn } from "./sawFinish";
+import { tabSheet, tabWood, type SheetTabs } from "./sheetTabs";
+import type { EdgeUses } from "./tabEdges";
 import { toolpathMinutes } from "./cutTime";
 
 /** One toolpath of the file, in cut order: what the run sheet prints and the person ticks off. */
@@ -80,6 +84,8 @@ export interface SheetC2d {
   check: C2dResult;
   /** About how long the router cuts this sheet (`SheetTime`). */
   time: SheetTime;
+  /** The tabs that hold its parts, when they are held by tabs. */
+  tabs?: SheetTabs;
 }
 
 /** About how long a sheet cuts: every toolpath switched on, and what the outlines alone take. */
@@ -106,6 +112,8 @@ export interface SheetC2dInput {
   shop: Shop;
   /** The person's check settings: how the parts are held, and how far a through cut goes. */
   options: CheckOptions;
+  /** What each edge of a part is for (tabEdges.ts), so its tabs go where they do not show. */
+  edges?: (q: Placement) => EdgeUses;
 }
 
 /** A bit this near a hole's size drills it (mm): the check's own slack. */
@@ -161,7 +169,6 @@ export const OFF_FOR_SAW = "finish on the saw instead";
 /** Why the router cannot be given the outlines of parts held this way (null: it can). */
 function holdRefusal(hold: CheckOptions["hold"]): string | null {
   const instead = "Turn on Nesting > Finish on the saw, or use the DXF for this sheet";
-  if (hold === "tabs") return `PROFILE_THRU: you hold the parts with tabs, and Sawhorse does not draw tabs. ${instead}.`;
   if (hold === "skin") return `PROFILE_THRU: you hold the parts with a skin, and Sawhorse does not know how thick. ${instead}.`;
   return null;
 }
@@ -241,6 +248,11 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   if (b === "CUTOUT_THRU") return { tool, step: { ...step, what: "Openings", how: `inside, through ${mm(through)} mm` }, path: { ...shared, kind: "contour", side: "inside", depth: through, enabled: true } };
   if (b === "PROFILE_THRU") {
     const off = finish ? OFF_FOR_SAW : null;
+    if (!finish && input.options.hold === "tabs") {
+      const size = tabWood(t, tool);
+      if ("why" in size) return [size.why];
+      return { tool, step: { ...step, what: "Outlines", how: `outside, through ${mm(through)} mm, tabs ${mm(size.wood)} mm thick` }, path: { ...shared, kind: "contour", side: "outside", depth: through, enabled: true } };
+    }
     return { tool, step: { ...step, what: "Outlines", how: `outside, through ${mm(through)} mm`, enabled: off === null, off }, path: { ...shared, kind: "cutout", depth: through, breakThrough: input.options.through, enabled: off === null } };
   }
   return [`${l.name}: not a layer Sawhorse can set up.`];
@@ -260,6 +272,7 @@ function shapesOf(dxf: string, why: string[]): WriteShape[] {
 }
 
 interface SheetPlan {
+  tabs?: SheetTabs;
   planned: Planned[];
   why: string[];
   shapes: WriteShape[];
@@ -267,7 +280,7 @@ interface SheetPlan {
 }
 
 /** Each cut layer's toolpath in cut order, and the reasons any cannot be set up. */
-function planSheet(input: SheetC2dInput): SheetPlan {
+function planSheet(input: SheetC2dInput, place = true): SheetPlan {
   const { sheet } = input;
   const why: string[] = [];
   const shapes = shapesOf(input.dxf, why);
@@ -291,7 +304,13 @@ function planSheet(input: SheetC2dInput): SheetPlan {
   }
   for (const [name, l] of byName) if (l.cut && count.get(name) && !seen.has(name)) why.push(`${l.name}: not in the cut order.`);
   if (!planned.length && !why.length) why.push("Nothing on this sheet is cut.");
-  return { planned, why: [...new Set(why)], shapes, count };
+  const plan: SheetPlan = { planned, why: [...new Set(why)], shapes, count };
+  const outline = planned.findIndex((p) => base(p.path.layer) === "PROFILE_THRU" && p.path.enabled);
+  if (!place || plan.why.length || input.options.hold !== "tabs" || outline < 0) return plan;
+  const held = tabSheet(input.n.pieces[input.index], shapes, planned[outline].tool, input.options.through, input.edges);
+  if (!held.ok) return { ...plan, why: held.why };
+  planned[outline] = { ...planned[outline], path: { ...planned[outline].path, tabs: held.held.size } };
+  return { ...plan, shapes: held.held.shapes, tabs: held.held };
 }
 
 const minutesOf = (p: Planned, shapes: readonly WriteShape[]): number => toolpathMinutes(p.path, shapes.filter((s) => s.layer === p.path.layer));
@@ -309,7 +328,7 @@ function timeOf(planned: readonly Planned[], shapes: readonly WriteShape[], fini
     const shallow = p.tool.type === "compression" && (p.tool.upcut === null || scoreDepth <= (p.tool.upcut + (p.tool.upcutTol ?? 0)) * 1000);
     const down = shallow ? planned.find((q) => q.tool.type === "downcut" && q.path.tool.diameter <= p.path.tool.diameter + 1e-6) : undefined;
     const by = down ?? p;
-    const score = { ...by.path, kind: "contour" as const, side: "outside" as const, depth: scoreDepth, passDepth: wholePasses(by.path.passDepth, scoreDepth, by.path.tool.diameter) };
+    const score = { ...by.path, tabs: undefined, kind: "contour" as const, side: "outside" as const, depth: scoreDepth, passDepth: wholePasses(by.path.passDepth, scoreDepth, by.path.tool.diameter) };
     const pockets = notches.map((points): WriteShape => ({ layer: "NOTCH_THRU", kind: "poly", points: points.map(([x, y]): [number, number] => [x, y]) }));
     return t + toolpathMinutes(score, shapes.filter((s) => s.layer === p.path.layer)) + toolpathMinutes({ ...p.path, kind: "pocket" }, pockets);
   }, 0);
@@ -320,11 +339,12 @@ function timeOf(planned: readonly Planned[], shapes: readonly WriteShape[], fini
 const scoreMm = (input: SheetC2dInput): number => Number((input.sheet.scoreDepth * 1000).toFixed(2));
 
 /** About how long the router cuts a sheet, from the toolpaths its Carbide Create file would have,
- * without writing the file; or why it cannot be worked out. */
-export function sheetTime(input: SheetC2dInput): { ok: true; time: SheetTime } | { ok: false; why: string[] } {
+ * without writing the file; or why it cannot be worked out. `place` false: tabs are not placed, and
+ * their second or so each is not counted (to compare one bit with another). */
+export function sheetTime(input: SheetC2dInput, place = true): { ok: true; time: SheetTime } | { ok: false; why: string[] } {
   const piece = input.n.pieces[input.index];
   if (!piece || piece.saw) return { ok: false, why: ["This sheet is cut on the track saw."] };
-  const plan = planSheet(input);
+  const plan = planSheet(input, place);
   if (plan.why.length) return { ok: false, why: plan.why };
   return { ok: true, time: timeOf(plan.planned, plan.shapes, finishOn(input.n), scoreMm(input), input.sheet.sawNotches) };
 }
@@ -334,7 +354,7 @@ export function sheetC2d(input: SheetC2dInput): SheetC2dResult {
   const { n, index, options } = input;
   const piece = n.pieces[index];
   if (!piece || piece.saw) return { ok: false, why: ["This sheet is cut on the track saw: it has no CNC file."] };
-  const { planned, why, shapes, count } = planSheet(input);
+  const { planned, why, shapes, count, tabs } = planSheet(input);
   if (why.length) return { ok: false, why };
 
   // A group for each run of toolpaths with one bit, and a last one for what is switched off.
@@ -366,5 +386,5 @@ export function sheetC2d(input: SheetC2dInput): SheetC2dResult {
   }
   const check = checkC2d(file, options);
   if (!check.ready) return { ok: false, why: check.problems.map(problemLine) };
-  return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check, time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };
+  return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check, ...(tabs ? { tabs } : {}), time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };
 }

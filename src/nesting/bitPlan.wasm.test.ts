@@ -138,4 +138,15 @@ run("bits picked with bit changes counted", () => {
     expect(ids(with14({ diameter: 0.0095 }), 19.1)).toEqual([E]);
     expect(ids(with14({ type: "upcut" }), 19.1)).toEqual([E]);
   });
+
+  it("parts held by tabs: a sheet too thin for the 8 mm to leave any gets the 1/4 in, and only then", async () => {
+    const nest = await cabinetNest("drawers", false, renestPatch(0.008, false, 0));
+    const at = (mm: number) => ({ ...nest.n, pieces: nest.n.pieces.map((p) => (Math.abs(p.thickness - 0.01191) < 2e-4 ? { ...p, thickness: mm / 1000 } : p)) });
+    const half = nest.n.pieces.findIndex((p) => Math.abs(p.thickness - 0.01191) < 2e-4);
+    // An hour a change: the bits are never swapped to save cutting time.
+    const pick = (mm: number, tabs: boolean) => planBits({ n: at(mm), measured: nest.measured, shop: shopWith(60), units: "sixteenth", through: 0.5, tabs })!.bits[half].outline;
+    // The 8 mm's first pass goes 10.58 down: 0.92 mm of tab at 11.5, 1.42 at 12.
+    expect(pick(11.5, true)).toBe(Q);
+    expect([pick(11.5, false), pick(12, true)]).toEqual([pick(12, false), pick(12, false)]);
+  }, 240000);
 });

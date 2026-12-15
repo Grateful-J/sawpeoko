@@ -16,7 +16,7 @@ Open **Project setup** from the empty model or the Shop menu. You can jump strai
 
 The cut order is an optional `cutOrder` in the setup on the device. CNC preferences use the same local settings as **CNC setup** and **Check Carbide Create file**. They apply across models on this device. An open file is checked again on Apply. The model keeps the sheet library and cabinet settings described below.
 
-**Tabs** makes missing tabs a problem in the checker. **Onion skin** flags outlines that cut through. For either choice the automatic .c2d writer blocks enabled through profiles. Use the DXF and set up the hold in Carbide Create, or finish on the saw. See [demo files for tabs and spindle](CAM-CARBIDE-CREATE.md#demo-files-for-tabs-and-spindle).
+**Tabs** puts tabs in the Carbide Create files ([Holding tabs](HOLDING-TABS.md)) and makes missing tabs a problem in the checker. A DXF has none: add them in Carbide Create. **Onion skin** flags outlines that cut through, and the automatic .c2d writer blocks enabled through profiles: use the DXF and set up the skin in Carbide Create, or finish on the saw. See [demo files for tabs and spindle](CAM-CARBIDE-CREATE.md#demo-files-for-tabs-and-spindle).
 
 ## What the project holds
 

@@ -49,7 +49,7 @@ it("previews measured stock before nesting, stages changes and rechecks a previo
   tab(/Check/);
   const stock = dialog().getByRole("group", { name: "Measured thicknesses" }).textContent;
   expect(stock).toMatch(/19.10 mm.*12.00 mm.*6.00 mm/);
-  expect(dialog().getByText(/Add tabs in Carbide Create/)).toBeTruthy();
+  expect(dialog().getByText(/come with the tabs in them/)).toBeTruthy();
   expect(localStorage.getItem(OPTIONS_KEY)).toBeNull();
   fireEvent.click(applyButton());
   expect(apply.mock.calls[0][0].cutOrder).toBe("lowers");

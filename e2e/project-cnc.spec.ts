@@ -21,7 +21,7 @@ test("set stock, checks and assembly order before the first cabinet, then skip t
   await expect(d.getByLabel(/^Material for /)).toHaveCount(3);
   await d.getByRole("tab", { name: /Check/ }).click();
   await expect(d.getByRole("group", { name: "Measured thicknesses" })).toContainText("0.750 in");
-  await expect(d).toContainText("Add tabs in Carbide Create");
+  await expect(d).toContainText("come with the tabs in them");
   await d.getByRole("button", { name: "Apply" }).click();
   await expect(d).toBeHidden();
   await page.getByRole("tab", { name: "Kitchen" }).click();
