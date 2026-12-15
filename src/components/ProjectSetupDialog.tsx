@@ -6,7 +6,7 @@ import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChang
 import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
 import type { Nesting, StockLibrary } from "../kernel/types";
-import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
+import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, CHANGE_MINUTES_START, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
 import type { Tool } from "../cam/tools";
 import { exactU, lenU, type Units } from "../nesting/format";
 import type { UnitSystem } from "../lib/units";
@@ -436,6 +436,11 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           {bitPick("Dados", "pocket", true)}
           {bitPick("Dados it can't cut", "narrow", true)}
           {bitPick("Holes", "hole", true)}
+          <NumInput label="Minutes for a bit change" value={s.changeMinutes ?? null} onCommit={(v) => set({ changeMinutes: v })} placeholder="blank" field="change-minutes" />
+          <details className="cam-more">
+            <summary>Why?</summary>
+            <p>Each sheet then gets the bits that finish the whole job soonest, counting the changes, and starts with the bit the last sheet left in where that helps. Only bits safe for that sheet are picked. {CHANGE_MINUTES_START} is a guess: time one and type it. Blank puts the outline bit on every sheet it can cut.</p>
+          </details>
         </div>
       ) : null}
 

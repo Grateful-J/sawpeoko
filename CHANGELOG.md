@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Fewer bit changes, 2026-12-15)
+
+- **Project setup → Bits → Minutes for a bit change.** Type how long a change takes you, and each sheet gets the outline bit that finishes the whole job soonest, counting the changes. It follows the cut order you pick, starts a sheet with the bit the last one left in where that helps, and the run sheet says so. Only bits already safe for that sheet are picked. It starts at 4 minutes with the spindle; blank, every file is what it was.
+
 ### Added (VFD spindle, 2026-12-15)
 
 - **The spindle's speed is checked.** Project setup takes 8,000 to 24,000 RPM, what the spindle runs, and starts at 18,000. A speed outside that is refused before a file is written.

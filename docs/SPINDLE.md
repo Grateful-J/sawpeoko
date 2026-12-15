@@ -49,6 +49,8 @@ For swapping the Carbide Compact Router for the Carbide 3D 65 mm VFD spindle on 
 | Dados and grooves | 1/4 in compression | |
 | 5 and 6 mm holes, and what the 1/4 in does not fit | 1/8 in down-cut | 1/8 in down-cut |
 
+**Bit changes.** Project setup > Bits > **Minutes for a bit change** starts at 4, a guess: time one and type it. With it, each sheet's outlines get the #214 or the 1/4 in compression bit, whichever finishes the whole job sooner with the changes counted, and the run sheet says when the bit **STILL IN** from the last sheet starts the next. Cut the sheets in the **Cut order** picked under Nesting: in another order it costs extra changes, never a wrong cut. Blank, the table above is used on every sheet.
+
 The #214 stays out of 1/4 in sheets and dados because its up-cut part is longer than they are deep. The #213 rougher is on no job: it is an up-cut bit, and it lifts a prefinished face.
 
 ## First cut

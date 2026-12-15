@@ -1526,6 +1526,23 @@ describe("Base lumber in the Nesting section", () => {
     return n;
   }
 
+  it("says the cut order picked, sheet by sheet, so the bits are picked for it; stock order is no order", () => {
+    const nesting = smallNesting();
+    const sheet = nesting.pieces.find((q) => q.kind === "sheet")!;
+    const parts = (index: number, ...names: string[]): StockPiece => ({ ...sheet, index, placements: names.map((name, i) => ({ ...sheet.placements[0], item: { node: index === 2 ? 1 : 2 }, name, tag: `${index}-${i}` })) });
+    nesting.pieces = [parts(1, "Left side", "Right side", "Bottom"), parts(2, "Left side", "Right side", "Bottom")];
+    nesting.unplaced = [];
+    const owner = (item: { node?: number }) => ({ id: item.node!, name: item.node === 1 ? "A1 · Sink base 1" : "A2 · Wall 1" });
+    const onSequence = vi.fn();
+    const p = props({ nesting, assemblyOf: owner as unknown as NestingSectionProps["assemblyOf"], onSequence });
+    render(<NestingSection {...p} />);
+    expect(onSequence).toHaveBeenLastCalledWith("");
+    fireEvent.change(screen.getByLabelText("Cut order"), { target: { value: "lowers" } });
+    expect(onSequence).toHaveBeenLastCalledWith("2,1");
+    fireEvent.change(screen.getByLabelText("Cut order"), { target: { value: "" } });
+    expect(onSequence).toHaveBeenLastCalledWith("");
+  });
+
   it("a ripped Base lumber board shows the lumber alert with Use 2x4s, which runs onLumber", () => {
     const onLumber = vi.fn();
     render(<NestingSection {...props({ nesting: rippedLadder(), onLumber })} />);
