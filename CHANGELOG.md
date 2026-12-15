@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Lock and Unlock where you look, 2026-12-15)
+
+- **Select something and a Lock button shows over the top left of the view.** On something locked it says **Unlock** and its name, such as Unlock Room. **Ctrl+L** does the same.
+- **Edit** and the right-click menu now say **Unlock** on something locked. They only ever offered Lock, so the padlock in the Outliner was the one way back.
+
 ### Added (Bar cabinet latches, 2026-12-15)
 
 - **6 · Hardware → Zenyoung push latch** leaves door pulls and their holes off the selected cabinet. The shopping list counts the latches and **Cuts and holes** shows how to locate them by hand. Drawer pulls and the chosen hinges stay in place.
