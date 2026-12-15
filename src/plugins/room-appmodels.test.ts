@@ -46,7 +46,8 @@ describe("an appliance drawn as what it is", () => {
           expect(span(p.positions, 2)[0]).toBeGreaterThanOrEqual(box.z0 - 1e-9);
           // A range's burners and grates stand on its top; nothing else is above its box.
           expect(span(p.positions, 2)[1]).toBeLessThanOrEqual(box.z1 + (/burner|grates/.test(p.name) ? 0.85 * IN : 0) + 1e-9);
-          // A pull or a knob stands at most 1 1/4 in out of the front.
+          // A pull or a knob stands at most 1 1/4 in out of the front; a range's handle where it was measured (below).
+          if (p.name.endsWith(", front handle")) continue;
           expect(span(p.positions, 1 - u)[0]).toBeGreaterThanOrEqual(d0 - 1.25 * IN - 1e-9);
           expect(span(p.positions, 1 - u)[1]).toBeLessThanOrEqual(d1 + 1.25 * IN + 1e-9);
         }
@@ -93,6 +94,8 @@ describe("an appliance drawn as what it is", () => {
     const boxOf = (i: { name: string; positions: number[][] }) => ({ name: i.name, min: [0, 1, 2].map((k) => Math.min(...i.positions.map((p) => p[k]))), max: [0, 1, 2].map((k) => Math.max(...i.positions.map((p) => p[k]))) });
     for (const kind of [...DRAWN, "other" as const]) for (const wall of [0, 1, 2, 3]) {
       const { room } = roomWith(kind, wall);
+      // As saved before its handle was measured.
+      room.appliances = room.appliances!.map(({ reach: _, ...a }) => a);
       const a = room.appliances![0];
       const { box } = applianceBox(room, a)!;
       const seen = wholeAppliances(partsOf(room).map(boxOf));

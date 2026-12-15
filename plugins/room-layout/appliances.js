@@ -29,7 +29,7 @@ export const applianceState = { kind: /** @type {ApplianceKind} */ ("range"), ru
  * @param {ApplianceKind} kind */
 export function startSize(kind) {
   const k = KINDS[kind];
-  return { width: k.width * IN, height: k.height * IN, depth: k.depth * IN, clear: { left: k.left * IN, right: k.right * IN, above: k.above * IN, ...(k.rear!=null ? {rear:k.rear*IN} : {}) }, counter: k.counter };
+  return { width: k.width * IN, height: k.height * IN, depth: k.depth * IN, clear: { left: k.left * IN, right: k.right * IN, above: k.above * IN, ...(k.rear!=null ? {rear:k.rear*IN} : {}) }, counter: k.counter, ...(k.reach != null ? { reach: k.reach * IN } : {}) };
 }
 
 // Depth with doors less the 24 in case, including the hinge and door assembly.
@@ -92,7 +92,7 @@ export function addAppliance(room, cabs, kind, runId, opt = {}) {
   if (!spanFree(room, r, cabs, at - s.clear.left, at + s.width + s.clear.right)) return { error: `${aKind(kind, true)} at that place on run ${r.id} would stand in a cabinet or another appliance.` };
   const id = Math.max(0, ...(room.appliances ?? []).map((a) => a.id)) + 1;
   /** @type {Appliance} */
-  const appliance = { id, kind, name: nameFor(room, kind), run: r.id, at, width: s.width, height: s.height, depth: s.depth, bottom: opt.bottom ?? (k.run === "wall" ? r.bottom : 0), clear: s.clear, counter: s.counter, opens: "front", ...(kind === "refrigerator" ? {...fridgeStart,look:{...fridgeStart.look}} : {}) };
+  const appliance = { id, kind, name: nameFor(room, kind), run: r.id, at, width: s.width, height: s.height, depth: s.depth, bottom: opt.bottom ?? (k.run === "wall" ? r.bottom : 0), clear: s.clear, counter: s.counter, opens: "front", ...(s.reach != null ? { reach: s.reach } : {}), ...(kind === "refrigerator" ? {...fridgeStart,look:{...fridgeStart.look}} : {}) };
   return { room: { ...room, appliances: [...(room.appliances ?? []), appliance] }, appliance };
 }
 
@@ -205,6 +205,7 @@ export function changeAppliance(room, cabs, id, patch) {
   if (why) return { error: why };
   if (next.clear.left < (next.trim?.left ?? 0) || next.clear.right < (next.trim?.right ?? 0)) return {error:"Keep installation clearances at zero or above."};
   if (!(next.width > 0 && next.height > 0 && next.depth > 0)) return { error: `${a.name}'s width, height and depth must be more than 0.` };
+  if (next.reach != null && !(Number.isFinite(next.reach) && next.reach >= next.depth && next.reach < 100)) return { error: `${a.name}'s handle stands ${fmtIn(next.reach)} from the wall, behind its ${fmtIn(next.depth)} front: type a Depth to handle of ${fmtIn(next.depth)} or more.` };
   const r = room.runs.find((x) => x.id === a.run);
   if (r) {
     // Its own old place is not in its way: the check is made without it.
@@ -289,7 +290,7 @@ export function applianceFindings(room, cabs, fmt) {
         const plan = onRun && packPlan(room, r, cabs, byRun);
         const canPack = plan && plan.fits && plan.moves && !plan.held.has(c.id);
         out.push(canPack ? { tone: "error", spot:{cabs:[c.id], appliance:a.id}, text: `${c.name} stands in ${a.name.toLowerCase()}: click Close gaps in run ${r.id} to clear it.`, fix: { kind: "pack", run: r.id } } : { tone: "error", spot:{cabs:[c.id], appliance:a.id}, text: `${c.name} stands in ${a.name.toLowerCase()}: move it (Place).`, fix: { kind: "place", cab: c.id } });
-      } else if (Math.min(f.z1, b.space.z1) - Math.max(f.z0, b.space.z0) > TOL && overlaps(f.corners, b.space.poly)) out.push({ tone: "warning", text: `${c.name} is in the space ${a.name.toLowerCase()} needs (${fmt(a.clear.left)} left, ${fmt(a.clear.right)} right, ${fmt(a.clear.above)} above).`, fix: { kind: "place", cab: c.id } });
+      } else if (Math.min(f.z1, b.space.z1) - Math.max(f.z0, b.space.z0) > TOL && overlaps(f.corners, b.space.poly)) out.push({ tone: "warning", text: `${c.name} is in the space ${a.name.toLowerCase()} needs (${fmt(a.clear.left)} left, ${fmt(a.clear.right)} right, ${fmt(a.clear.above)} above${a.reach != null ? `, ${fmt(a.reach)} out to its handle` : ""}).`, fix: { kind: "place", cab: c.id } });
     }
   }
   for (const r of room.runs) {
@@ -570,6 +571,14 @@ function editFields(room, a, cabs, heights) {
   out.push({ type: "number", id: "appWidth", label: "Width", unit: "length", value: a.width, min: 0 });
   out.push({ type: "number", id: "appHeight", label: "Height", unit: "length", value: a.height, min: 0 });
   out.push({ type: "number", id: "appDepth", label: "Depth", unit: "length", value: a.depth, min: 0 });
+  if (a.kind === "range") {
+    if (a.reach != null) out.push({ type: "number", id: "appReach", label: "Depth to handle", unit: "length", value: a.reach, min: 0 });
+    else
+      out.push(
+        { type: "note", id: "appNoHandle", tone: "warning", text: "Its handle is not counted in the door checks.", more: "Measure from the wall to the front of the handle. Doors and drawers near the range are checked against that." },
+        { type: "button", id: "appHandle", label: `Handle at ${fmtIn((KINDS.range.reach ?? 0) * IN)}` },
+      );
+  }
   if (a.kind==="refrigerator") {
     out.push({type:"number",id:"appRear",label:"Space behind",unit:"length",value:a.clear.rear ?? 0,min:0});
     out.push({type:"note",id:"appInstalled",tone:"info",text:"From wall · "+sizeIn(a.depth+(a.clear.rear ?? 0))+" deep",
@@ -660,6 +669,10 @@ export function applianceChange(room, cabs, id, v, num) {
     if (why) return { error: why };
     return applianceEdit(room, cabs, { style }, "Style");
   }
+  else if (id === "appReach" && num != null) {
+    if (room.appliances?.find((x) => x.id === st.edit)?.kind !== "range") return {};
+    return applianceEdit(room, cabs, { reach: num }, "Depth to handle");
+  }
   else if (num != null && id in FRIDGE_FIELDS) return fridgeEdit(room, cabs, id, num);
   else if (num != null && /^app(At|Width|Height|Depth|Bottom|Left|Right|Above)$/.test(id)) {
     const trim = room.appliances?.find((x) => x.id === st.edit)?.trim;
@@ -732,6 +745,7 @@ export function applianceAction(room, cabs, id, heights) {
   }
   const a = (room.appliances ?? []).find((x) => x.id === st.edit);
   if (!a) return { error: "Pick an appliance first." };
+  if (id === "appHandle" && a.kind === "range") return applianceEdit(room, cabs, { reach: startSize("range").reach }, "Depth to handle");
   if (id==="appSamsung" && KINDS[a.kind].model) {
     // Keep the opening's left edge and any extra trim. The regular editor
     // refuses a wider opening if it would run through an existing cabinet.

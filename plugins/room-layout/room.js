@@ -502,7 +502,7 @@ export function applianceBox(room, a) {
   };
   return {
     box: { poly: poly(a.at, a.at + a.width, a.depth+rear, rear), z0: a.bottom, z1: a.bottom + a.height },
-    space: { poly: poly(a.at - a.clear.left, a.at + a.width + a.clear.right, a.depth+rear), z0: a.bottom, z1: a.bottom + a.height + a.clear.above },
+    space: { poly: poly(a.at - a.clear.left, a.at + a.width + a.clear.right, Math.max(a.depth, a.reach ?? 0)+rear), z0: a.bottom, z1: a.bottom + a.height + a.clear.above },
     opens: a.opens,
   };
 }

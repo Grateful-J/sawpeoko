@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Range handle in the door checks, 2026-12-15)
+
+- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall. For a range you already placed, press **Handle at 30 in**.
+- **Cannot open** now says what it did not check: a range with no handle depth, walls and appliances after the Room was moved, or a cabinet that cannot be built. For a bought pull-out it gives the clear room in front, to compare with the maker's sheet. It used to show nothing, which looked like a pass.
+
 ### Fixed (Base frame edits, 2026-12-15)
 
 - A base frame setting changed just as the frame was being rebuilt is now built. The panel showed the new number while the frame kept the old one.

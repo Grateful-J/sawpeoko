@@ -10,12 +10,13 @@
 // across, 0.2 in a side, and 0.1 in over it: room to slide it out for service, under a countertop that runs over it.
 
 /** @typedef {"range" | "refrigerator" | "dishwasher" | "wine" | "winerack" | "microwave" | "other"} ApplianceKind */
-/** `taped`: the sizes are the shop's own tape measurements of its `model`, not the maker's sheet.
+/** `reach`: how far a range's front handle stands from the wall (the shop's tape, docs/research/bespoke-appliances.md).
+ * `taped`: the sizes are the shop's own tape measurements of its `model`, not the maker's sheet.
  * The run kind a kind goes on: base (a floor strip), tall (floor to the upper top) or wall (a microwave in the uppers' band).
  * `counter`: a countertop over a base run passes `over` the appliance (a dishwasher under the counter) or `stop`s at it.
- * Sizes in inches here (starting values); room.js keeps metres. @type {Record<ApplianceKind, { label: string, run: "base" | "tall" | "wall", width: number, height: number, depth: number, left: number, right: number, above: number, rear?: number, model?: string, taped?: boolean, counter: "over" | "stop" }>} */
+ * Sizes in inches here (starting values); room.js keeps metres. @type {Record<ApplianceKind, { label: string, run: "base" | "tall" | "wall", width: number, height: number, depth: number, left: number, right: number, above: number, rear?: number, reach?: number, model?: string, taped?: boolean, counter: "over" | "stop" }>} */
 export const KINDS = {
-  range: { label: "Range", run: "base", width: 30, height: 36, depth: 25, left: 0, right: 0, above: 0, counter: "stop" },
+  range: { label: "Range", run: "base", width: 30, height: 36, depth: 25, reach: 30, left: 0, right: 0, above: 0, counter: "stop" },
   refrigerator: { label: "Refrigerator", run: "tall", model: "RF24BB620012", taped: true, width: 36, height: 70.25, depth: 28.75, left: 0.375, right: 0.375, above: 0.375, rear: 2, counter: "stop" },
   dishwasher: { label: "Dishwasher", run: "base", model: "DW80BB707012AA", width: 23.875, height: 33.875, depth: 25, left: 0.0625, right: 0.0625, above: 0.25, counter: "over" },
   // TCL TRW052S3AS (above): it slides in under the countertop, which runs over it.
@@ -72,7 +73,8 @@ export const KIND_KEYS = /** @type {ApplianceKind[]} */ (Object.keys(KINDS));
  * split (absent: French door, as drawn before styles existed). `look` is a refrigerator's details (FRIDGE_START), kept only
  * where they differ from the start: absent on a fridge saved before details existed (fridge.js lookFor), `{}` on a new one.
  * `finish` is the colour of a kind that has one (FINISHED; absent: white).
- * @typedef {{ id: number, kind: ApplianceKind, name: string, run: string, at: number, width: number, height: number, depth: number, bottom: number, hood?: Hood, trim?: { left: number, right: number }, recessed?: boolean, clear: { left: number, right: number, above: number, rear?: number }, counter: "over" | "stop", opens: "front" | "left" | "right", style?: FridgeStyle, look?: Partial<FridgeLook>, finish?: Finish }} Appliance */
+ * `reach` is how far a range's front handle stands from the wall, `depth` or more; absent: nobody measured it (a range saved before).
+ * @typedef {{ id: number, kind: ApplianceKind, name: string, run: string, at: number, width: number, height: number, depth: number, bottom: number, hood?: Hood, trim?: { left: number, right: number }, recessed?: boolean, clear: { left: number, right: number, above: number, rear?: number }, counter: "over" | "stop", opens: "front" | "left" | "right", style?: FridgeStyle, look?: Partial<FridgeLook>, finish?: Finish, reach?: number }} Appliance */
 
 const finite = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v);
 const nonneg = (/** @type {unknown} */ v) => finite(v) && /** @type {number} */ (v) >= 0;
@@ -129,8 +131,10 @@ export function readAppliance(raw) {
   const style = a.kind === "refrigerator" && FRIDGE_STYLES.includes(a.style) ? { style: a.style } : {};
   const look = a.kind === "refrigerator" ? readLook(a.look) : undefined;
   const finish = FINISHED.includes(a.kind) && FINISHES.includes(a.finish) ? { finish: a.finish } : {};
+  // A handle that cannot be (behind its front) is dropped: the range is read as one nobody measured.
+  const reach = a.kind === "range" && finite(a.reach) && a.reach >= a.depth && a.reach < 100 ? { reach: a.reach } : {};
   return { id: a.id, kind: a.kind, name: a.name.slice(0, 40), run: a.run, at: a.at, width: a.width, height: a.height, depth: a.depth, bottom: a.bottom, clear: { left: c.left, right: c.right, above: c.above, ...(a.kind==="refrigerator" && c.rear!==undefined ? {rear:c.rear} : {}) }, ...(a.kind==="refrigerator" && a.recessed===true ? {recessed:true} : {}), counter: a.counter, opens: a.opens, ...style, ...finish, ...(hood ? { hood } : {}),
-    ...(a.kind === "dishwasher" && a.trim && nonneg(a.trim.left) && nonneg(a.trim.right) && a.trim.left <= c.left && a.trim.right <= c.right ? { trim: { left:a.trim.left, right:a.trim.right } } : {}), ...(look ? { look } : {}) };
+    ...(a.kind === "dishwasher" && a.trim && nonneg(a.trim.left) && nonneg(a.trim.right) && a.trim.left <= c.left && a.trim.right <= c.right ? { trim: { left:a.trim.left, right:a.trim.right } } : {}), ...(look ? { look } : {}), ...reach };
 }
 
 /** The appliances a saved room holds, the valid ones. Absent in a room saved before appliances existed: [].

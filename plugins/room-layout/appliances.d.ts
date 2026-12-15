@@ -3,7 +3,7 @@ import type { Appliance, ApplianceKind } from "./appliancekinds.js";
 export type Patch = Partial<Omit<Appliance, "clear">> & { clear?: Partial<Appliance["clear"]> };
 export declare const applianceState: { kind: ApplianceKind; run: string; edit: number; overDepth: number };
 export declare function applianceForPart(room: Room, name: string | null): Appliance | null;
-export declare function startSize(kind: ApplianceKind): { width: number; height: number; depth: number; clear: { left: number; right: number; above: number; rear?: number }; counter: "over" | "stop" };
+export declare function startSize(kind: ApplianceKind): { width: number; height: number; depth: number; clear: { left: number; right: number; above: number; rear?: number }; counter: "over" | "stop"; reach?: number };
 export type Carried = { kind: ApplianceKind; id?: number };
 export declare function standIn(room: Room, what: Carried): Cab | null;
 export declare function withoutCarried(room: Room, what: Carried): Room;
