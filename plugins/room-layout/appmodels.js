@@ -133,7 +133,13 @@ function range(k, a) {
     if (i === 3) k.knob("dial", "appliance_steel", w * at, (panel + top) / 2, dp, spun([[0.85, 0], [0.85, 0.52], [0.74, 0.6]]));
     else k.knob(`knob ${i > 3 ? i : i + 1}`, "appliance_steel", w * at, (panel + top) / 2, dp, spun([[1, 0], [1, 0.14], [0.8, 0.2], [0.76, 0.9], [0.64, 1]]));
   // The door: its top band is the pull, then the glass, then a band as the drawer.
-  k.panel("door pull", mat, [0, w, band, panel - gap / 2], body, dp + 1 * IN, 0, 0.5 * IN);
+  // With the handle's depth measured, a bar stands that far out: "front handle", the one part past the box the cabinet checks
+  // count (clearance.js). Where it is level and how thick are starting values: only how far out it stands was measured.
+  const out = a.reach == null ? null : a.reach - dp;
+  if (out != null && out >= 0.75 * IN) {
+    k.panel("door top", mat, [0, w, band, panel - gap / 2], body, dp, 0);
+    k.pull("front handle", "appliance_steel", { t: w / 2, z: (band + panel) / 2, len: w * 0.9, upright: false, d: dp, out, thick: 0.875 * IN });
+  } else k.panel(out == null ? "door pull" : "front handle", mat, [0, w, band, panel - gap / 2], body, dp + (out ?? 1 * IN), 0, out == null ? 0.5 * IN : Math.min(EASE, out));
   k.front("oven glass", "appliance_black", rect(0, w, glass, band), body, dp);
   k.front("oven window", "appliance_trim", rounded(w * 0.18, w * 0.82, glass + (band - glass) * 0.25, glass + (band - glass) * 0.8, Math.min(0.75 * IN, w / 12, (band - glass) / 6)), dp, dp + PROUD);
   k.panel("door", mat, [0, w, drawerTop + gap, glass], body, dp, 0);
@@ -207,13 +213,26 @@ function winerack(k, a) {
 function microwave(k, a) {
   const { width: w, height: h, depth: dp } = a;
   const mat = coat(a);
-  const body = dp - 1 * IN;
+  const body = dp - Math.min(1 * IN,dp/2);
   const side = w * 0.78;
   k.flat("", "appliance_trim", rect(0, w, 0, body), 0, h);
   k.panel("door", mat, [0, side, 0, h], body, dp, 0);
   k.front("window", "appliance_black", rounded(side * 0.08, side * 0.82, h * 0.18, h * 0.84, Math.min(0.5 * IN, side / 10, h / 10)), dp, dp + PROUD);
   k.pull("handle", "appliance_steel", { t: side * 0.91, z: h / 2, len: h * 0.76, upright: true, d: dp, out: 1.25 * IN, thick: Math.min(0.625 * IN, side * 0.1) });
   k.panel("controls", "appliance_black", [side, w, 0, h], body, dp, 0);
+}
+
+/** ME19CB704112AA has the same vertical pull and right-hand controls as
+ * the stand-alone microwave. The pull is illustrative, outside the body.
+ * @param {Room} room @param {Appliance} a @param {import("./appliancekinds.js").Hood} h */
+export function bespokeParts(room, a, h) {
+  const unit = {...a, name:a.name+" · microwave", finish:h.microwave,
+    width:h.width, height:h.height, depth:h.depth,
+    at:a.at+(a.width-h.width)/2, bottom:a.bottom+a.height+h.gap};
+  const k = drawer(room,unit);
+  if (!k) return [];
+  microwave(k,unit);
+  return k.out;
 }
 
 const DRAW = { range, dishwasher, wine, winerack, microwave };

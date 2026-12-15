@@ -29,8 +29,11 @@ export const applianceState = { kind: /** @type {ApplianceKind} */ ("range"), ru
  * @param {ApplianceKind} kind */
 export function startSize(kind) {
   const k = KINDS[kind];
-  return { width: k.width * IN, height: k.height * IN, depth: k.depth * IN, clear: { left: k.left * IN, right: k.right * IN, above: k.above * IN }, counter: k.counter };
+  return { width: k.width * IN, height: k.height * IN, depth: k.depth * IN, clear: { left: k.left * IN, right: k.right * IN, above: k.above * IN, ...(k.rear!=null ? {rear:k.rear*IN} : {}) }, counter: k.counter, ...(k.reach != null ? { reach: k.reach * IN } : {}) };
 }
+
+// Depth with doors less the 24 in case, including the hinge and door assembly.
+const fridgeStart = /** @type {const} */ ({recessed:true,finish:"white",look:{door:4.75*IN}});
 
 /** A name for the next one of a kind: its label, numbered from 2 when one is there already.
  * @param {Room} room @param {ApplianceKind} kind */
@@ -89,7 +92,7 @@ export function addAppliance(room, cabs, kind, runId, opt = {}) {
   if (!spanFree(room, r, cabs, at - s.clear.left, at + s.width + s.clear.right)) return { error: `${aKind(kind, true)} at that place on run ${r.id} would stand in a cabinet or another appliance.` };
   const id = Math.max(0, ...(room.appliances ?? []).map((a) => a.id)) + 1;
   /** @type {Appliance} */
-  const appliance = { id, kind, name: nameFor(room, kind), run: r.id, at, width: s.width, height: s.height, depth: s.depth, bottom: opt.bottom ?? (k.run === "wall" ? r.bottom : 0), clear: s.clear, counter: s.counter, opens: "front", ...(kind === "refrigerator" ? { look: {} } : {}) };
+  const appliance = { id, kind, name: nameFor(room, kind), run: r.id, at, width: s.width, height: s.height, depth: s.depth, bottom: opt.bottom ?? (k.run === "wall" ? r.bottom : 0), clear: s.clear, counter: s.counter, opens: "front", ...(s.reach != null ? { reach: s.reach } : {}), ...(kind === "refrigerator" ? {...fridgeStart,look:{...fridgeStart.look}} : {}) };
   return { room: { ...room, appliances: [...(room.appliances ?? []), appliance] }, appliance };
 }
 
@@ -102,7 +105,7 @@ export function standIn(room, what) {
   const a = what.id == null ? null : (room.appliances ?? []).find((x) => x.id === what.id);
   if (what.id != null && !a) return null;
   const s = a ?? startSize(what.kind);
-  return { id: -1, name: a?.name ?? KINDS[what.kind].label, min: [0, 0, 0], max: [s.clear.left + s.width + s.clear.right, s.depth, s.height + s.clear.above], world: IDENTITY, kind: KINDS[what.kind].run };
+  return { id: -1, name: a?.name ?? KINDS[what.kind].label, min: [0, 0, 0], max: [s.clear.left + s.width + s.clear.right, s.depth+(s.clear.rear ?? 0), s.height + s.clear.above], world: IDENTITY, kind: KINDS[what.kind].run };
 }
 
 /** The room without a carried appliance of its own: its old place is not in its own way. @param {Room} room @param {Carried} what @returns {Room} */
@@ -196,10 +199,13 @@ export function changeAppliance(room, cabs, id, patch) {
   if (!a) return { error: "That appliance is gone." };
   const next = { ...a, ...patch, clear: { ...a.clear, ...(patch.clear ?? {}) } };
   if (patch.hood === undefined && "hood" in patch) delete next.hood;
+  if (next.clear.rear!=null && !(Number.isFinite(next.clear.rear) && next.clear.rear>=0 && next.clear.rear<100))
+    return {error:"Enter a valid rear clearance of zero or more."};
   const why = hoodProblem(room, next, cabs);
   if (why) return { error: why };
   if (next.clear.left < (next.trim?.left ?? 0) || next.clear.right < (next.trim?.right ?? 0)) return {error:"Keep installation clearances at zero or above."};
   if (!(next.width > 0 && next.height > 0 && next.depth > 0)) return { error: `${a.name}'s width, height and depth must be more than 0.` };
+  if (next.reach != null && !(Number.isFinite(next.reach) && next.reach >= next.depth && next.reach < 100)) return { error: `${a.name}'s handle stands ${fmtIn(next.reach)} from the wall, behind its ${fmtIn(next.depth)} front: type a Depth to handle of ${fmtIn(next.depth)} or more.` };
   const r = room.runs.find((x) => x.id === a.run);
   if (r) {
     // Its own old place is not in its way: the check is made without it.
@@ -227,7 +233,7 @@ export function removeAppliance(room, id) {
 export function overAppliance(room, id, depth, heights) {
   const a = (room.appliances ?? []).find((x) => x.id === id);
   if (!a) return { error: "Pick the appliance first." };
-  if (a.hood) return { error: "Remove the range hood before adding uppers over this range." };
+  if (a.hood) return { error: a.hood.microwave ? "Remove the microwave and its cabinet before adding uppers." : "Remove the range hood before adding uppers over this range." };
   const r = room.runs.find((x) => x.id === a.run);
   if (!r) return { error: `${a.name} is on run ${a.run}, which is gone: remove it.` };
   if (typeof r.wall !== "number") return { error: `Uppers go on the room's walls only: ${a.name} is on a half wall.` };
@@ -284,7 +290,7 @@ export function applianceFindings(room, cabs, fmt) {
         const plan = onRun && packPlan(room, r, cabs, byRun);
         const canPack = plan && plan.fits && plan.moves && !plan.held.has(c.id);
         out.push(canPack ? { tone: "error", spot:{cabs:[c.id], appliance:a.id}, text: `${c.name} stands in ${a.name.toLowerCase()}: click Close gaps in run ${r.id} to clear it.`, fix: { kind: "pack", run: r.id } } : { tone: "error", spot:{cabs:[c.id], appliance:a.id}, text: `${c.name} stands in ${a.name.toLowerCase()}: move it (Place).`, fix: { kind: "place", cab: c.id } });
-      } else if (Math.min(f.z1, b.space.z1) - Math.max(f.z0, b.space.z0) > TOL && overlaps(f.corners, b.space.poly)) out.push({ tone: "warning", text: `${c.name} is in the space ${a.name.toLowerCase()} needs (${fmt(a.clear.left)} left, ${fmt(a.clear.right)} right, ${fmt(a.clear.above)} above).`, fix: { kind: "place", cab: c.id } });
+      } else if (Math.min(f.z1, b.space.z1) - Math.max(f.z0, b.space.z0) > TOL && overlaps(f.corners, b.space.poly)) out.push({ tone: "warning", text: `${c.name} is in the space ${a.name.toLowerCase()} needs (${fmt(a.clear.left)} left, ${fmt(a.clear.right)} right, ${fmt(a.clear.above)} above${a.reach != null ? `, ${fmt(a.reach)} out to its handle` : ""}).`, fix: { kind: "place", cab: c.id } });
     }
   }
   for (const r of room.runs) {
@@ -316,11 +322,15 @@ function fridgeFields(a) {
   out.push({ type: "number", id: "appFDoor", label: "Door thickness", unit: "length", value: look.door, min: 0 });
   out.push({ type: "number", id: "appFGap", label: "Gap between doors", unit: "length", value: look.gap, min: 0 });
   out.push({ type: "number", id: "appFGrille", label: "Toe grille height", unit: "length", value: look.grille, min: 0 });
-  out.push({ type: "number", id: "appFHandle", label: "Handle length", unit: "length", value: look.handle, min: 0 });
-  out.push({ type: "number", id: "appFOut", label: "Handle stands out", unit: "length", value: look.out, min: 0 });
+  out.push({type:"checkbox",id:"appRecessed",label:"Recessed handles",value:!!a.recessed});
+  if (!a.recessed) out.push({ type: "number", id: "appFHandle", label: "Handle length", unit: "length", value: look.handle, min: 0 });
+  if (!a.recessed) out.push({ type: "number", id: "appFOut", label: "Handle stands out", unit: "length", value: look.out, min: 0 });
   if (style === "side") out.push({ type: "number", id: "appFSideFreezer", label: "Freezer door, % of the width", unit: "none", value: pct(look.sideFreezer), min: 0, max: 100 });
   else if (style !== "single") out.push({ type: "number", id: "appFFreezer", label: "Freezer, % of the height", unit: "none", value: pct(look.freezer), min: 0, max: 100 });
-  out.push({
+  if (a.clear.rear!=null) out.push({type:"note",id:"appFNote",tone:"info",
+    text:"Front details are editable starting values.",
+    more:"Allow extra swing space by a wall. Samsung calls for 2.5 in on a hinge side where the handle may meet a wall. Check the actual doors and drawer."});
+  else out.push({
     type: "note", id: "appFNote", tone: "info",
     // The sources searched, kept off the screen: docs/research/refrigerator-enclosure-sources.md gives none of these sizes.
     text: "Starting values. Type your model's sizes.",
@@ -339,6 +349,9 @@ const hoodFields = /** @type {const} */ ([
   ["appHoodHeight", "Total hood height", "height"], ["appHoodGap", "Above range top", "gap"],
 ]);
 
+// Samsung ME19CB704112AA example. Use the same dimensions in a wall run and above a range.
+const {width:mwWidth, height:mwHeight, depth:mwDepth} = startSize("microwave");
+const bespoke = {width:mwWidth, height:mwHeight, depth:mwDepth};
 const cabinetFields = /** @type {const} */ ([
   ["appHoodTop", "Cabinet top from floor", "top"],
   ["appHoodCase", "Cabinet width", "width"],
@@ -399,7 +412,7 @@ function storageFields(a,h,error) {
   if (!c) return [{type:"button",id:"appHoodUnder",label:"Try storage over a 30″ hood"}];
   const space = hoodSpace(a,h,c);
   /** @type {any[]} */
-  const out = [
+  const out = h.microwave ? [] : [
     {type:"select", id:"appHoodRoute", label:"Duct route", value:c.route, options:[
       {value:"rear",label:"Straight out the back"},
       {value:"turn",label:"Turn inside · storage above"},
@@ -407,7 +420,12 @@ function storageFields(a,h,error) {
     ]},
   ];
   if (c.route !== "rear") out.push({type:"number",id:"appHoodZone",unit:"length",min:0,value:c.zone,
-    label:space.split ? "Clear chase width" : "Reserved height"});
+    label:h.microwave ? "Clear duct bay height" : space.split ? "Clear chase width" : "Reserved height"});
+  if (h.microwave && (Math.abs(c.width-30*IN)>1e-9 || c.depth+c.stock>12*IN+1e-9 || a.width>36*IN+1e-9))
+    out.push({type:"note",id:"appHoodGuide",tone:"warning",text:"Check Samsung’s 30 in opening, 12 in maximum upper depth and 36 in maximum range width."});
+  if (h.microwave && !error) out.push({type:"note",id:"appHoodBay",tone:"info",
+    text:"Hidden bay · "+sizeIn(space.service)+" to "+sizeIn(space.start)+" from floor",
+    more:"Compare both edges of the wall opening and the outlet with this band. It is "+sizeIn(space.width)+" wide and "+sizeIn(c.depth)+" deep, above the mounting panel. Allow for all fittings, wiring and access."});
   out.push({type:"number",id:"appHoodShelves",unit:"count",value:c.shelves,min:0,max:12,label:space.split ? "Shelves per side" : "Shelves"});
   out.push({type:"checkbox",id:"appHoodOpen",label:"Show interior",value:c.open});
   if (!error) {
@@ -416,7 +434,7 @@ function storageFields(a,h,error) {
       text:count+(count===1 ? " opening" : " openings")+" · "+sizeIn(space.width)+" wide × "+sizeIn(space.depth)+" deep × "+sizeIn(space.high)+" high",
       more:"Clear boxes before hinges, fasteners and wiring. The finished cabinet is "+sizeIn(c.depth+c.stock)+" deep. Allow room for access and any trim."});
     out.push({type:"note",id:"appHoodReach",tone:"info",
-      text:"Lowest shelf "+sizeIn(space.start+c.stock)+" from floor · hood projects "+sizeIn(Math.max(0,h.depth-c.depth-c.stock))+" past doors."});
+      text:"Lowest shelf "+sizeIn(space.start+c.stock)+" from floor · "+(h.microwave ? "microwave" : "hood")+" projects "+sizeIn(Math.max(0,h.depth-c.depth-c.stock))+" past doors."});
     out.push({type:"checkbox",id:"appHoodCheck",label:"Check an item",value:item?.id===a.id});
     if (item?.id===a.id) {
       for (const [id,label,key] of itemFields) out.push({type:"number",id,label,unit:"length",min:0,value:item[key]});
@@ -427,8 +445,17 @@ function storageFields(a,h,error) {
         label:(fit.shelves===0 ? "Try no shelves" : "Try "+fit.shelves+(fit.shelves===1 ? " shelf" : " shelves"))+(space.split ? " per side" : "")});
     }
   }
-  for (const [id,label,key] of cabinetFields) out.push({type:"number",id,label,unit:"length",min:0,value:c[key]});
-  out.push({type:"note",id:"appHoodRouteNote",tone:"warning",
+  for (const [id,label,key] of cabinetFields) {
+    out.push({type:"number",id,label,unit:"length",min:0,value:c[key]});
+    if (h.microwave && key==="depth" && !error) out.push({type:"note",id:"appHoodFinished",tone:"info",
+      text:"With fronts · "+sizeIn(c.depth+c.stock)+" deep"});
+  }
+  if (h.microwave) {
+    out.push({type:"note",id:"appHoodRouteNote",tone:"warning",
+      text:"Starting layout only. Check both manuals, the wall vent, power and support.",
+      more:"Samsung shows a 30 in opening, 12 in maximum upper depth and ranges up to 36 in. The gap and duct bay are starting values. Verify the actual template, clearances, adjacent cabinets, damper, route outdoors and access behind the removable front. No parts or holes are cut."});
+    out.push({type:"button",id:"appHoodUnder",label:"Try an under-cabinet hood"});
+  } else out.push({type:"note",id:"appHoodRouteNote",tone:"warning",
     text:"Starting sizes only. Verify the outlet, support and both appliance manuals.",
     more:"Check the complete outdoor duct path, fittings, damper, access and local makeup air requirements. The shaded space reserves the full depth including room for fittings. The 30″ example uses listing dimensions. Its linked manual names another model. No cabinet parts or installation holes are cut."});
   out.push({type:"button",id:"appHoodChimney",label:"Try a chimney hood"});
@@ -463,7 +490,7 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   else out.push({ type: "button", id: "appAdd", label: `Add ${KINDS[st.kind].label.toLowerCase()}`, disabled: !picked });
   if (!onKind.length) out.push({ type: "note", id: "appNoRun", text: `No ${RUN_WORD[KINDS[st.kind].run]} run yet: Place makes one where you put it.`, tone: "info" });
   else if (!picked) out.push({ type: "note", id: "appPick", text: PICK_RUN, tone: "info" });
-  out.push({ type: "note", id: "appStart", text: "Starting sizes, not a maker's: type the owner's.", tone: "info" });
+  out.push({ type: "note", id: "appStart", text: KINDS[st.kind].model ? "New · Samsung "+KINDS[st.kind].model+" · white glass" : st.kind==="range" ? "White gas range · starting sizes, model unknown." : "Starting sizes, not a maker's: type the owner's.", tone: "info" });
   // The one being changed is not in its own way: the gap is the room it would have if it were not there.
   const others = { ...room, appliances: list.filter((x) => x.id !== st.edit) };
   const gap = st.run ? gapNote(others, cabs, st.kind, st.run) : null;
@@ -480,21 +507,47 @@ function editFields(room, a, cabs, heights) {
   /** @type {any[]} */
   const out = [{ type: "button", id: "appMove", label: `Move ${a.name.toLowerCase()}` }];
   const r = room.runs.find((x) => x.id === a.run);
+  const source = KINDS[a.kind].model;
+  if (source) {
+    const dims=startSize(a.kind);
+    const match=Math.abs(a.width-dims.width)+Math.abs(a.depth-dims.depth)+Math.abs(a.height-dims.height)<1e-9;
+    if (!match) out.push({type:"button",id:"appSamsung",label:(KINDS[a.kind].taped ? "Use measured size of " : "Use Samsung ")+source});
+    out.push({type:"note",id:"appModel",tone:"info",text:(match ? (KINDS[a.kind].taped ? "Measured size of " : "Dimensions match ") : "Custom sizes · default ")+source,
+      more:a.kind==="dishwasher" ? "Adjustable height 33⅞ to 35 in. Check the 24 in wide, 34⅛ in high, 24 in deep minimum opening. Samsung lists depths of 24¾ and 25 in. Verify the installed face." :
+        a.kind==="microwave" ? "For a concealed duct bay, select the range and add the Bespoke microwave there instead." : "Check the hinge side and door swing near a wall."});
+  }
   if (a.kind === "range") {
     const h = draft?.id === a.id ? draft.sizes : a.hood;
     if (!h) out.push({ type: "button", id: "appHoodStart", label: "Add range hood", primary: true });
-    else {
-      for (const [id, label, key] of hoodFields) out.push({ type: "number", id, label:h.cabinet && key==="height" ? "Hood body height" : label, unit: "length", value: h[key], min: 0 });
+    if (!h?.microwave) out.push({type:"button",id:"appHoodBespoke",primary:true,
+      label:h ? "Replace hood with Samsung Bespoke microwave" : "Add Samsung Bespoke microwave"});
+    if (h) {
+      const unit = h.microwave ? "microwave" : "hood";
+      if (h.microwave) {
+        const custom = Math.abs(h.width-bespoke.width)+Math.abs(h.height-bespoke.height)+Math.abs(h.depth-bespoke.depth)>1e-9;
+        out.push({type:"note",id:"appHoodModel",tone:"info",
+          text:custom ? "Custom microwave · check your model" : "Samsung Bespoke · ME19CB704112AA",
+          more:"Set the gap from the cooking surface to the underside of the microwave. Allow separately for the handle and door swing."});
+        out.push({type:"select",id:"appHoodFinish",label:"Microwave finish",value:h.microwave,
+          options:FINISHES.map(value=>({value,label:FINISH_LABEL[value]}))});
+      }
+      for (const [id,label,key] of hoodFields) {
+        const title = h.microwave ? (key==="gap" ? "Gap above cooktop" : "Microwave "+key)
+          : h.cabinet && key==="height" ? "Hood body height" : label;
+        out.push({type:"number",id,label:title,unit:"length",value:h[key],min:0});
+      }
       const bottom = a.bottom + a.height + h.gap;
       const error = hoodProblem(room, { ...a, hood: h }, cabs);
-      out.push({ type: "note", id: "appHoodSize", text: error || (h.cabinet ? `Hood · bottom ${sizeIn(bottom)} · top ${sizeIn(bottom + h.height)}` : `Centered · bottom ${fmtIn(bottom)} · top ${fmtIn(bottom + h.height)}`), tone: error ? "error" : "info" });
+      const position = h.cabinet ? (h.microwave ? "Microwave" : "Hood")+" · bottom "+sizeIn(bottom)+" · top "+sizeIn(bottom+h.height)
+        : "Centered · bottom "+fmtIn(bottom)+" · top "+fmtIn(bottom+h.height);
+      out.push({type:"note",id:"appHoodSize",text:error || position,tone:error ? "error" : "info"});
       out.push(...storageFields(a,h,error));
       if (!h.cabinet) out.push({ type: "note", id: "appHoodNote", text: "Planning sizes only. Check both installation manuals.", more: "Use the cooking surface for the range height. Measure the hood including its flue. This drawing reserves the full envelope. No shroud or duct parts are cut.", tone: "warning" });
       if (draft?.id === a.id) {
-        out.push({ type: "button", id: "appHoodApply", label: a.hood ? "Update hood" : "Place hood", primary: true, disabled: !!error });
-        out.push({ type: "button", id: "appHoodCancel", label: "Cancel hood changes" });
+        out.push({ type: "button", id: "appHoodApply", label: (a.hood ? "Update " : "Place ")+unit, primary: true, disabled: !!error });
+        out.push({ type: "button", id: "appHoodCancel", label: "Cancel "+unit+" changes" });
       }
-      if (a.hood) out.push({ type: "button", id: "appHoodRemove", label: "Remove hood" });
+      if (a.hood) out.push({ type: "button", id: "appHoodRemove", label: a.hood.microwave ? "Remove microwave and cabinet" : "Remove hood" });
     }
   }
   /** @type {any[]} */
@@ -518,6 +571,19 @@ function editFields(room, a, cabs, heights) {
   out.push({ type: "number", id: "appWidth", label: "Width", unit: "length", value: a.width, min: 0 });
   out.push({ type: "number", id: "appHeight", label: "Height", unit: "length", value: a.height, min: 0 });
   out.push({ type: "number", id: "appDepth", label: "Depth", unit: "length", value: a.depth, min: 0 });
+  if (a.kind === "range") {
+    if (a.reach != null) out.push({ type: "number", id: "appReach", label: "Depth to handle", unit: "length", value: a.reach, min: 0 });
+    else
+      out.push(
+        { type: "note", id: "appNoHandle", tone: "warning", text: "Its handle is not counted in the door checks.", more: "Measure from the wall to the front of the handle. Doors and drawers near the range are checked against that." },
+        { type: "button", id: "appHandle", label: `Handle at ${fmtIn((KINDS.range.reach ?? 0) * IN)}` },
+      );
+  }
+  if (a.kind==="refrigerator") {
+    out.push({type:"number",id:"appRear",label:"Space behind",unit:"length",value:a.clear.rear ?? 0,min:0});
+    out.push({type:"note",id:"appInstalled",tone:"info",text:"From wall · "+sizeIn(a.depth+(a.clear.rear ?? 0))+" deep",
+      more:"Samsung’s sheet gives 1 in minimum behind. The builder catalog lists 2 in. Allow for the actual connections."});
+  }
   if (r?.kind === "wall") out.push({ type: "number", id: "appBottom", label: "Bottom above floor", unit: "length", value: a.bottom, min: 0 });
   out.push({ type: "number", id: "appLeft", label: "Space on the left", unit: "length", value: a.clear.left - (a.trim?.left ?? 0), min: 0 });
   out.push({ type: "number", id: "appRight", label: "Space on the right", unit: "length", value: a.clear.right - (a.trim?.right ?? 0), min: 0 });
@@ -527,7 +593,7 @@ function editFields(room, a, cabs, heights) {
   if (a.kind === "refrigerator") out.push(...fridgeFields(a));
   if (FINISHED.includes(a.kind)) out.push({ type: "select", id: "appFinish", label: "Color", value: a.finish ?? "white", options: FINISHES.map((v) => ({ value: v, label: FINISH_LABEL[v] })) });
   if (a.hood) {
-    out.push({ type: "button", id: "appRemove", label: "Remove range and hood" });
+    out.push({ type: "button", id: "appRemove", label: a.hood.microwave ? "Remove range, microwave and cabinet" : "Remove range and hood" });
     return out;
   }
   if (a.kind !== "refrigerator") out.push(...above);
@@ -545,6 +611,11 @@ export function applianceChange(room, cabs, id, v, num) {
     const a = room.appliances?.find(x=>x.id===st.edit);
     const h = draft?.id===st.edit ? draft.sizes : a?.hood;
     if (a && h?.cabinet) {
+      if (h.microwave && id==="appHoodFinish") {
+        const microwave = FINISHES.find(f=>f===v);
+        if (microwave) draft={id:a.id,sizes:{...h,microwave}};
+        return {};
+      }
       if (id==="appHoodCheck") {
         item = v===true ? {id:a.id,width:0,depth:0,height:0} : null;
         return {};
@@ -557,7 +628,7 @@ export function applianceChange(room, cabs, id, v, num) {
       const cabinet = {...h.cabinet};
       const setting = cabinetFields.find(([key])=>key===id);
       if (setting && num!=null) cabinet[setting[2]]=num;
-      else if (id==="appHoodRoute" && (v==="rear" || v==="turn" || v==="rise")) cabinet.route=v;
+      else if (id==="appHoodRoute" && !h.microwave && (v==="rear" || v==="turn" || v==="rise")) cabinet.route=v;
       else if (id==="appHoodZone" && num!=null) cabinet.zone=num;
       else if (id==="appHoodShelves" && num!=null) cabinet.shelves=num;
       else if (id==="appHoodOpen" && typeof v==="boolean") cabinet.open=v;
@@ -580,6 +651,15 @@ export function applianceChange(room, cabs, id, v, num) {
   else if (id === "appCounter" && (v === "over" || v === "stop")) return applianceEdit(room, cabs, { counter: v }, "Countertop");
   else if (id === "appOpens" && typeof v === "string" && (/** @type {string[]} */ (OPENS)).includes(v)) return applianceEdit(room, cabs, { opens: /** @type {Appliance["opens"]} */ (v) }, "Door");
   else if (id === "appFinish" && typeof v === "string" && (/** @type {string[]} */ (FINISHES)).includes(v)) return applianceEdit(room, cabs, { finish: /** @type {Appliance["finish"]} */ (v) }, "Color");
+  else if (id==="appRear" || id==="appRecessed") {
+    const a=room.appliances?.find(a=>a.id===st.edit);
+    if (a?.kind!=="refrigerator") return {};
+    if (id==="appRear" && num!=null) return applianceEdit(room,cabs,{clear:{rear:num}},"Rear clearance");
+    if (id==="appRecessed" && typeof v==="boolean") {
+      const error=lookError({...a,recessed:v},lookFor(a));
+      return error ? {error} : applianceEdit(room,cabs,{recessed:v || undefined},"Recessed handles");
+    }
+  }
   else if (id === "appStyle" && typeof v === "string" && (/** @type {string[]} */ (FRIDGE_STYLES)).includes(v)) {
     // A refrigerator's door split (the other kinds have none).
     const a = room.appliances?.find((x) => x.id === st.edit);
@@ -588,6 +668,10 @@ export function applianceChange(room, cabs, id, v, num) {
     const why = lookError({ ...a, style }, lookFor(a));
     if (why) return { error: why };
     return applianceEdit(room, cabs, { style }, "Style");
+  }
+  else if (id === "appReach" && num != null) {
+    if (room.appliances?.find((x) => x.id === st.edit)?.kind !== "range") return {};
+    return applianceEdit(room, cabs, { reach: num }, "Depth to handle");
   }
   else if (num != null && id in FRIDGE_FIELDS) return fridgeEdit(room, cabs, id, num);
   else if (num != null && /^app(At|Width|Height|Depth|Bottom|Left|Right|Above)$/.test(id)) {
@@ -661,6 +745,18 @@ export function applianceAction(room, cabs, id, heights) {
   }
   const a = (room.appliances ?? []).find((x) => x.id === st.edit);
   if (!a) return { error: "Pick an appliance first." };
+  if (id === "appHandle" && a.kind === "range") return applianceEdit(room, cabs, { reach: startSize("range").reach }, "Depth to handle");
+  if (id==="appSamsung" && KINDS[a.kind].model) {
+    // Keep the opening's left edge and any extra trim. The regular editor
+    // refuses a wider opening if it would run through an existing cabinet.
+    const sizes=startSize(a.kind);
+    sizes.clear.left+=a.trim?.left ?? 0;
+    sizes.clear.right+=a.trim?.right ?? 0;
+    const at=a.at-a.clear.left+sizes.clear.left;
+    return applianceEdit(room,cabs,{...sizes,at,finish:"white",
+      ...(a.kind==="refrigerator" ? {...fridgeStart,look:{...fridgeStart.look},style:"french"} : {})},
+      "Use Samsung "+KINDS[a.kind].model);
+  }
   if (a.kind === "range" && id.startsWith("appHood")) {
     if (id === "appHoodFewer") {
       const h = draft?.id===a.id ? draft.sizes : a.hood;
@@ -669,26 +765,33 @@ export function applianceAction(room, cabs, id, heights) {
       if (fit.shelves!=null) draft={id:a.id,sizes:{...h,cabinet:{...h.cabinet,shelves:fit.shelves}}};
       return {};
     }
-    if (id === "appHoodUnder") {
-      const gap = (draft?.id===a.id ? draft.sizes : a.hood ?? hoodStart(a)).gap;
+    if (id === "appHoodUnder" || id === "appHoodBespoke") {
+      const previous = draft?.id===a.id ? draft.sizes : a.hood;
+      const gap = previous && !previous.microwave ? previous.gap : hoodStart(a).gap;
       const wall = room.runs.find(r=>r.id===a.run)?.wall;
       const neighbor = room.corners?.find(c=>c.wall===wall || c.other===wall);
       const top = neighbor ? neighbor.bottom+neighbor.height : heights?.upperTop ?? Math.min(room.walls.height,93*IN);
       const stock = neighbor?.wrap?.stock ?? 0.75*IN;
-      draft = {id:a.id,sizes:{width:29.53*IN,height:6.1*IN,depth:19.7*IN,gap,
+      if (id === "appHoodBespoke") {
+        const old = previous?.cabinet;
+        const panel = old?.stock ?? stock;
+        draft={id:a.id,sizes:{...bespoke,microwave:"white",gap:Math.max(18*IN,a.clear.above),
+          cabinet:{route:"turn",width:old?.width ?? 30*IN,top:old?.top ?? top,stock:panel,depth:12*IN-panel,
+            zone:old?.route==="turn" ? old.zone : 8*IN,shelves:0,open:false}}};
+      } else draft = {id:a.id,sizes:{width:29.53*IN,height:6.1*IN,depth:19.7*IN,gap,
         cabinet:{route:"rear",width:30*IN,top,stock,depth:12*IN,zone:8*IN,shelves:1,open:true}}};
     }
     if (id === "appHoodChimney") draft={id:a.id,sizes:a.hood && !a.hood.cabinet ? a.hood : hoodStart(a)};
     if (id === "appHoodStart") draft = { id: a.id, sizes: a.hood ?? hoodStart(a) };
     if (id === "appHoodCancel") draft = null;
     if (id === "appHoodApply" && draft?.id === a.id) {
-      const x = applianceEdit(room, cabs, { hood: draft.sizes }, "Set range hood");
+      const x = applianceEdit(room, cabs, { hood: draft.sizes }, draft.sizes.microwave ? "Set microwave and cabinet" : "Set range hood");
       if ("room" in x) draft = null;
       return x;
     }
     if (id === "appHoodRemove") {
       draft = null;
-      return applianceEdit(room, cabs, { hood: undefined }, "Remove hood");
+      return applianceEdit(room, cabs, { hood: undefined }, a.hood?.microwave ? "Remove microwave and cabinet" : "Remove hood");
     }
     return {};
   }

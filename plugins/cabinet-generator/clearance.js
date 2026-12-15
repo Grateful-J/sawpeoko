@@ -8,7 +8,9 @@
 // Numbers: the swing is 90 degrees (a door blocked before that is plainly blocked). The drawer
 // travels the length of the runner the plan chose (TANDEM 563H, full extension: cabinet.js
 // RUNNERS). The clearance is 2 1/2 in (CLEARANCE, sources below). Pulls are not counted: the
-// project's pull settings give no projection and no source quotes one, so a pull is flat.
+// project's pull settings give no projection and no source quotes one, so a pull is flat. A range's front
+// handle is counted once its depth is typed in Room layout (the part "front handle"): how high it stands was
+// not measured, so it counts over the range's whole height. What could not be checked is said (notChecked).
 //
 // Sources for CLEARANCE (docs/research/blind-corner-sources.md and row-features-sources.md):
 // JLC, where cabinets meet at a corner: "use filler strips to provide at least 2 1/2 inches of
@@ -39,7 +41,8 @@ export const CLEARANCE = 2.5 * IN;
 
 const lap = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ b0, /** @type {number} */ b1) => Math.min(a1, b1) - Math.max(a0, b0);
 
-/** The parts a drawn appliance has past its own box (room-layout's appmodels.js): pulls, knobs and grates, which no check counts. */
+/** The parts a drawn appliance has past its own box (room-layout's appmodels.js): pulls, knobs and grates, which no check counts.
+ * A range's "front handle" is not one of them: it is measured. */
 const PAST_BOX = /, (door pull|knob \d+|dial|handle|window|oven window|burner \d+|grates(?: \d+)?)$/;
 
 /** The room's solids with each drawn appliance (a range, a dishwasher, a wine fridge, a wine rack, a microwave: a case, and parts
@@ -63,6 +66,36 @@ export function wholeAppliances(solids) {
     if (!/^Refrigerator\b/.test(x.name)) whole.set(x.name, copy);
     out.push(copy);
   }
+  return out;
+}
+
+/** The ranges among the room's solids with no measured handle: a range is known by its oven glass. @param {{ name: string }[]} solids @returns {string[]} */
+export function bareRanges(solids) {
+  const names = new Set(solids.map((x) => x.name));
+  return [...names].flatMap((n) => {
+    const range = /^(.*), oven glass$/.exec(n)?.[1];
+    return range && !names.has(`${range}, front handle`) ? [range] : [];
+  });
+}
+
+/** A bought pull-out's maker gives no travel (no source read has one), so whether it opens fully is not known: the room in front
+ * of its front is said instead. Null when that is twice the cabinet's depth or more: what sits inside a box cannot come out further.
+ * @param {string} name @param {number} depth the cabinet's @param {Front[]} fronts @param {Obstacle[]} obstacles @param {(m: number) => string} say @returns {Line | null} */
+export function pullRoom(name, depth, fronts, obstacles, say) {
+  const at = Math.min(...fronts.map((f) => drawerHit(f, Infinity, obstacles)?.at ?? Infinity));
+  return at >= 2 * depth ? null : { text: `${name}: ${say(at)} clear in front of its pull-out`, why: "How far a bought pull-out travels is not known here. Check its sheet: it must need less than this." };
+}
+
+/** What the check left out, a line each: an empty list of clashes is not a pass when something was not looked at.
+ * @param {{ failed?: boolean, moved?: boolean, cabinets?: string[], pulls?: Line[], ranges?: string[] }} left @returns {Line[]} */
+export function notChecked({ failed = false, moved = false, cabinets = [], pulls = [], ranges = [] }) {
+  if (failed) return [{ text: "Doors and drawers were not checked", why: "Something in the model could not be read. Undo the last change, or save and open the project again." }];
+  /** @type {Line[]} */
+  const out = [];
+  if (moved) out.push({ text: "Walls and appliances were not checked: the Room was moved", why: "Only cabinets are checked against each other. Undo the move, or put the Room back where it was drawn." });
+  for (const name of cabinets) out.push({ text: `${name}'s doors and drawers were not checked`, why: "It cannot be built with the sizes it has. Select it and follow the message in its panel." });
+  out.push(...pulls);
+  for (const name of ranges) out.push({ text: `${name}'s handle is not counted`, why: "Doors and drawers near it are checked against its front, not its handle. Select the range in the room and type Depth to handle." });
   return out;
 }
 

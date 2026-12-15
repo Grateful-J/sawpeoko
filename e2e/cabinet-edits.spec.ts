@@ -473,3 +473,47 @@ test("#19 a cabinet scaled by hand is not rebuilt from its settings; the panel s
   expect((await extent(page))[0]).toBe(36);
 });
 
+
+test("#7 base frame: a setting changed as the rebuilt frame lands in the model is built, not only shown", async ({ page }) => {
+  test.setTimeout(180_000);
+  await start(page);
+  await make(page, 1);
+  await action(page, rows, "makeBase").click();
+  await expect(hint(page)).toContainText("Made Base frame 1");
+  // Slowed, so the moment between the new frame and the panel reading it is wide enough to land in.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  const wrong: string[] = [];
+  for (let k = 0; k < 16; k++) {
+    const want = 2.125 + k / 8;
+    const wait = 90 + k * 6;
+    await page.evaluate(({ wait, want, key }) => {
+      const steps = () => /undo (\d+)/.exec(document.body.innerText)?.[1];
+      const was = steps();
+      const watch = setInterval(() => {
+        if (steps() === was) return;
+        clearInterval(watch);
+        setTimeout(() => {
+          const i = document.querySelector<HTMLInputElement>(`[data-panel="${key}"] [data-field="setback"]`)!;
+          i.focus();
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, String(want));
+          i.dispatchEvent(new Event("input", { bubbles: true }));
+          i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          i.blur();
+        }, wait);
+      }, 1);
+    }, { wait, want, key: rows });
+    await fld(page, rows, "height").fill(k % 2 ? "4" : "5");
+    await fld(page, rows, "height").press("Enter");
+    await page.waitForTimeout(1800);
+    const shown = await fld(page, rows, "setback").inputValue();
+    // Selected again, the fields are read from the frame.
+    await empty(page);
+    await clickAt(page, [12, 11.6, 30]);
+    await action(page, rows, "selectBase").click();
+    await page.waitForTimeout(500);
+    const built = await fld(page, rows, "setback").inputValue();
+    if (built !== shown) wrong.push(`${wait} ms: shown ${shown}, built ${built}`);
+  }
+  expect(wrong).toEqual([]);
+});

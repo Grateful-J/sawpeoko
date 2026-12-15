@@ -4,6 +4,15 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Range handle in the door checks, 2026-12-15)
+
+- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall. For a range you already placed, press **Handle at 30 in**.
+- **Cannot open** now says what it did not check: a range with no handle depth, walls and appliances after the Room was moved, or a cabinet that cannot be built. For a bought pull-out it gives the clear room in front, to compare with the maker's sheet. It used to show nothing, which looked like a pass.
+
+### Fixed (Base frame edits, 2026-12-15)
+
+- A base frame setting changed just as the frame was being rebuilt is now built. The panel showed the new number while the frame kept the old one.
+
 ### Added (VFD spindle, 2026-12-15)
 
 - **The spindle's speed is checked.** Project setup takes 8,000 to 24,000 RPM, what the spindle runs, and starts at 18,000. A speed outside that is refused before a file is written.
@@ -59,6 +68,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Better appliances.** Ranges have round knobs, real burners and three grate sections; doors have eased edges; handles are round bars; the wine fridge shows its racks. A kitchen saved before shows them the next time its room is changed.
 
 ### Added (Room layout)
+
+- New microwaves, refrigerators and dishwashers use the shop’s Samsung white glass models. Apply the sizes to an existing appliance with **Use Samsung**. The refrigerator starts at the size measured in the shop, hinges included: 36 × 70 1/4 × 28 3/4 in. A saved one keeps its size until you press **Use measured size**. Set the fridge’s space behind it independently of its depth and choose recessed handles.
+
+- Replace a range hood with an editable Samsung Bespoke microwave. Hide the ductwork behind a separate access panel and check the clear shelf space left above it. The preview stays out of cut files.
 
 - **Inspect before cutting** walks through every Room layout error. See the affected cabinets on the plan, follow them in 3D and check how much of a window or doorway a cabinet covers. Jump to the relevant measurements or use an existing repair.
 
