@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (CNC blank sizes, 2026-12-15)
+
+- **Project setup → Stock** can prefer shorter X or Y blanks, and keep larger exceptions within measured limits. Parts turn on them as **Grain** there says. Preview quantities by size and review hold-down space before trimming. Nesting favors an open front-right corner. Verify fixtures and machine travel separately.
+- **What is left** gives a sheet a new file number when its blank is another size, so it never shares one with a file made for the old size.
+
 ### Added (Grain free by default, 2026-12-15)
 
 - **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.
@@ -69,6 +74,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Project setup** previews measured stock before you make a cabinet. Set the starting cut order, Carbide Create hold and cut-through depth, chip warnings, job materials, narrow-part flags, labels and DXF layers once. Check shows the measurements and warns when tabs or a skin require manual setup.
 - **Router → Carbide Create samples** lists how to save a new tab example if needed. The guide records all four demos already received.
 - **Cut list → Nesting → Cut order** brings forward the sheets for lowers, uppers, a run or one cabinet. See when the last carcass parts come off and follow the checklist in the CNC job sheets or Carbide Create run sheet. Mixed sheets, yield and file numbers stay the same.
+
+### Added (Wall measurements, 2026-12-15)
+
+- **Project setup → Hardware → Wall measurements** remembers vents, outlets and rectangles in each model. Change the tape origin per reading. Check the range center, microwave bottom, top exhaust access and remaining storage as the room changes.
 
 ### Added (Sheet order, 2026-12-14)
 

@@ -370,7 +370,10 @@ export function settingsText(n: Nesting, r: Units): string {
   // Finish on the saw: the router sheets are laid out as for a table saw (the nesting says so),
   // and the line adds the score.
   const finish = n.settings.finishSaw ? ` · finish on the saw, score ${fineU(scoreDepthOf(n.settings, sizeUnit(r) === "mm"), r)} deep` : "";
-  return `Kerf ${fineU(n.settings.kerf, r)} · trim ${n.settings.trim > 0 ? `${fineU(n.settings.trim, r)} per edge` : "none"}${joint} · ${alg}${finish}${saw}`;
+  const b = n.settings.blank;
+  const trim = b ? `CNC edge ${exactU(Math.max(n.settings.trim,n.settings.kerf,b.band+b.error+Math.max(b.bit,n.settings.kerf/2)),r)}`
+    : `trim ${n.settings.trim > 0 ? `${fineU(n.settings.trim, r)} per edge` : "none"}`;
+  return `Kerf ${fineU(n.settings.kerf, r)} · ${trim}${joint} · ${alg}${finish}${saw}`;
 }
 
 /** The footer every nesting output carries. */

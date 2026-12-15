@@ -78,8 +78,8 @@ use crate::hash::StableHasher;
 use crate::model::Model;
 use crate::nodes::Item;
 use crate::stock::{
-    NestAlgorithm, NestSettings, SHEET_THICKNESS_SLACK, STOCK_EPSILON, SawOverflow, StockDef,
-    StockGrain, StockKind, StockLibrary,
+    Blank, NestAlgorithm, NestSettings, SHEET_THICKNESS_SLACK, STOCK_EPSILON, SawOverflow,
+    StockDef, StockGrain, StockKind, StockLibrary,
 };
 
 /// Geometric slack in fits and gaps (1 nm): floating-point noise only.
@@ -727,7 +727,7 @@ fn choose_stock(list: &CutList, lib: &StockLibrary, settings: &NestSettings) -> 
         min_strip,
         ..
     } = settings;
-    let trim = effective_trim(settings.trim, kerf);
+    let trim = router_trim(settings);
     let n = list.rows.len();
     let mut out: Vec<Option<Choice>> = vec![None; n];
     // How well a part sits on a stock: fits, fits only across its grain, does not fit.
@@ -810,7 +810,7 @@ fn choose_stock(list: &CutList, lib: &StockLibrary, settings: &NestSettings) -> 
         let s = &lib.stocks[k];
         if row.sheet
             && s.kind == StockKind::Sheet
-            && footprint.is_some_and(|fp| fp.matches(s))
+            && footprint.is_some_and(|fp| router_matches(fp, s, settings))
             && rank(row, s, trim) != 0
             && let Some((saw, 0)) = saw_sheet(row, Some(s))
         {
@@ -862,7 +862,7 @@ fn choose_stock(list: &CutList, lib: &StockLibrary, settings: &NestSettings) -> 
         // unless it said what does not fit goes to the saw (`overflow`).
         let mut best = pick(
             row,
-            &|s| footprint.is_none_or(|fp| fp.matches(s)),
+            &|s| footprint.is_none_or(|fp| router_matches(fp, s, settings)),
             trim,
             None,
         );
@@ -879,6 +879,7 @@ fn choose_stock(list: &CutList, lib: &StockLibrary, settings: &NestSettings) -> 
         out[i] = Some(best.ok_or((UnplacedReason::NoStock, None)));
     }
     // Lumber, automatically: grouped by material and thickness class.
+    let trim = effective_trim(settings.trim, kerf);
     let boards: Vec<(usize, &StockDef)> = lib
         .stocks
         .iter()
@@ -1348,7 +1349,69 @@ fn better(a: &[Vec<Put>], b: &[Vec<Put>], u: Rect, kerf: f64) -> bool {
     offcut(a) > offcut(b) + EPS * EPS
 }
 
+// A router blank has fixed machine axes, even on grain-free stock.
+fn router_matches(fp: crate::stock::SheetSize, s: &StockDef, settings: &NestSettings) -> bool {
+    if settings.blank.is_some() {
+        (fp.length - s.length).abs() <= STOCK_EPSILON && (fp.width - s.width).abs() <= STOCK_EPSILON
+    } else {
+        fp.matches(s)
+    }
+}
+
+// Put the emptiest corner at the front right. Translate each bounding
+// rectangle as a unit. Do not flip machining faces or turn matched parts.
+fn favor_front_right(puts: &mut [Put], s: &StockDef) {
+    let gap = |flip_x, flip_y| {
+        puts.iter()
+            .map(|p| {
+                let dx = if flip_x { p.x } else { s.length - p.x - p.dx };
+                let dy = if flip_y { p.y } else { s.width - p.y - p.dy };
+                dx.max(dy)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    let mut best = (false, false, gap(false, false));
+    for (x, y) in [(true, false), (false, true), (true, true)] {
+        let space = gap(x, y);
+        if space > best.2 + EPS {
+            best = (x, y, space);
+        }
+    }
+    for p in puts {
+        if best.0 {
+            p.x = s.length - p.x - p.dx;
+        }
+        if best.1 {
+            p.y = s.width - p.y - p.dy;
+        }
+    }
+}
+
+fn router_trim(s: &NestSettings) -> f64 {
+    let edge = s.blank.map_or(s.trim, |b| s.trim.max(b.reserve(s.kerf)));
+    effective_trim(edge, s.kerf)
+}
+
+fn short_enough(puts: &[Put], b: Blank, trim: f64) -> bool {
+    puts.iter().all(|p| {
+        let end = if b.x { p.x + p.dx } else { p.y + p.dy };
+        end + trim <= b.size + EPS
+    })
+}
+
 fn sheet_layout(items: &[Item2], u: Rect, s: &NestSettings) -> Vec<Vec<Put>> {
+    let wins = |a: &[Vec<Put>], b: &[Vec<Put>]| {
+        if let Some(pref) = s.blank
+            && a.len() == b.len()
+        {
+            let count = |v: &[Vec<Put>]| v.iter().filter(|ps| short_enough(ps, pref, u.x)).count();
+            let (x, y) = (count(a), count(b));
+            if x != y {
+                return x > y;
+            }
+        }
+        better(a, b, u, s.kerf)
+    };
     let mut best: Option<Vec<Vec<Put>>> = None;
     for by in [SortBy::Area, SortBy::Long] {
         let tries: Vec<Vec<Vec<Put>>> = match s.algorithm {
@@ -1362,12 +1425,52 @@ fn sheet_layout(items: &[Item2], u: Rect, s: &NestSettings) -> Vec<Vec<Put>> {
                 .collect(),
         };
         for t in tries {
-            if best.as_ref().is_none_or(|b| better(&t, b, u, s.kerf)) {
+            if best.as_ref().is_none_or(|b| wins(&t, b)) {
                 best = Some(t);
             }
         }
     }
-    best.unwrap_or_default()
+    let mut layout = best.unwrap_or_default();
+    // Try to shorten each remaining sheet without borrowing parts or adding
+    // a sheet. Reuse the allowed orientations, including entire matched blocks.
+    if let Some(b) = s.blank {
+        let mut small = u;
+        if b.x {
+            small.w = b.size - 2.0 * u.x;
+        } else {
+            small.h = b.size - 2.0 * u.y;
+        }
+        let index: BTreeMap<_, _> = items.iter().map(|i| (i.need, i)).collect();
+        let trial = NestSettings { blank: None, ..*s };
+        for puts in &mut layout {
+            if short_enough(puts, b, u.x) {
+                continue;
+            }
+            let subset: Vec<_> = puts
+                .iter()
+                .map(|p| Item2 {
+                    need: p.need,
+                    orients: index[&p.need]
+                        .orients
+                        .iter()
+                        .copied()
+                        .filter(|&(dx, dy, _)| small.holds(dx, dy))
+                        .collect(),
+                })
+                .collect();
+            if subset.iter().any(|it| it.orients.is_empty()) {
+                continue;
+            }
+            let mut candidate = sheet_layout(&subset, small, &trial);
+            if candidate.len() == 1
+                && candidate[0].len() == puts.len()
+                && short_enough(&candidate[0], b, u.x)
+            {
+                *puts = candidate.swap_remove(0);
+            }
+        }
+    }
+    layout
 }
 
 // ---- boards ---------------------------------------------------------------------------------
@@ -1775,7 +1878,10 @@ fn block_stock(
         }
     }
     let router = |s: &StockDef| {
-        s.kind == StockKind::Sheet && settings.sheet_size.is_some_and(|fp| fp.matches(s))
+        s.kind == StockKind::Sheet
+            && settings
+                .sheet_size
+                .is_some_and(|fp| router_matches(fp, s, settings))
     };
     // The saw's sheets that stand in for a router's sheet: its thickness and grain.
     let saws_like = |like: &StockDef| -> Vec<usize> {
@@ -1835,7 +1941,7 @@ fn block_stock(
             .map(|(_, o)| o);
         let (kerf, trim) = match saw {
             Some(o) => (o.kerf, effective_trim(o.trim, o.kerf)),
-            None => (settings.kerf, effective_trim(settings.trim, settings.kerf)),
+            None => (settings.kerf, router_trim(settings)),
         };
         let rows = || ms.iter().map(|m| &list.rows[m.row]);
         if !rows().all(|r| thickness_fits(s, r.size[0]) && fit(r, s, trim).is_ok()) {
@@ -1948,7 +2054,11 @@ fn nest_core(
         let o = settings.overflow?;
         (s.kind == StockKind::Sheet && o.sheet_size.matches(s) && !fp.matches(s)).then_some(o)
     };
-    let trim_of = |s: &StockDef| saw_of(s).map_or(trim, |o| effective_trim(o.trim, o.kerf));
+    let trim_of = |s: &StockDef| match saw_of(s) {
+        Some(o) => effective_trim(o.trim, o.kerf),
+        None if s.kind == StockKind::Sheet => router_trim(&settings),
+        None => trim,
+    };
     let mut glue_ups: Vec<GlueUp> = Vec::new();
     let mut needs: Vec<Need> = Vec::new();
     let mut unplaced: Vec<Unplaced> = Vec::new();
@@ -2199,8 +2309,20 @@ fn nest_core(
                     ..settings
                 },
             ),
-            None => (kerf, trim, settings),
+            None => (kerf, trim_of(s), settings),
         };
+        let mut layout_settings = layout_settings;
+        // Only the chosen router footprint. Explicit other stocks, boards
+        // and oversize work on the track saw retain their own dimensions.
+        let pref = settings.blank.filter(|b| {
+            saw.is_none()
+                && s.kind == StockKind::Sheet
+                && settings
+                    .sheet_size
+                    .is_some_and(|fp| router_matches(fp, s, &settings))
+                && b.size <= (if b.x { s.length } else { s.width })
+        });
+        layout_settings.blank = pref;
         let u = usable(s, trim);
         let layout = match s.kind {
             StockKind::Sheet => sheet_layout(items, u, &layout_settings),
@@ -2242,7 +2364,27 @@ fn nest_core(
                         .then(a.need.cmp(&b.need))
                 });
             };
+            // The full margin must survive the crosscut. Resolve the real
+            // stock before deriving the cut sequence and the machine origin.
+            let mut short;
+            let s = if let Some(b) = pref.filter(|b| short_enough(&puts, *b, trim)) {
+                short = s.clone();
+                if b.x {
+                    short.length = b.size;
+                } else {
+                    short.width = b.size;
+                }
+                g.stock_area -= stock_area - short.length * short.width;
+                &short
+            } else {
+                s
+            };
+            let u = usable(s, trim);
+            let stock_area = s.length * s.width;
             let mut puts = puts;
+            if pref.is_some() {
+                favor_front_right(&mut puts, s);
+            }
             reading(&mut puts);
             let (mut cuts, guillotine) = decompose(u, &puts, kerf, s.kind, &blocks);
             // A block's rectangle as its parts, each in its own place.

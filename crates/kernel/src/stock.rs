@@ -186,6 +186,25 @@ pub struct SawOverflow {
     pub trim: f64,
 }
 
+/// A shorter CNC blank, in stock axes. All lengths are metres. The edge
+/// reserve is additional to the cutting envelope and positioning error.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Blank {
+    /// True for length (X), false for depth (Y).
+    pub x: bool,
+    pub size: f64,
+    pub band: f64,
+    pub error: f64,
+    pub bit: f64,
+}
+
+impl Blank {
+    pub fn reserve(self, kerf: f64) -> f64 {
+        self.band + self.error + self.bit.max(kerf / 2.0)
+    }
+}
+
 /// The saw and the layout.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -252,6 +271,8 @@ pub struct NestSettings {
         skip_serializing_if = "Option::is_none"
     )]
     pub score_depth: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blank: Option<Blank>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -284,6 +305,7 @@ impl Default for NestSettings {
             share: false,
             finish_saw: false,
             score_depth: None,
+            blank: None,
         }
     }
 }
@@ -334,6 +356,24 @@ impl NestSettings {
                 "the minimum strip must be 0 to 12 in",
             ));
         }
+        if let Some(b) = self.blank {
+            let edge = b.reserve(self.kerf).max(self.trim).max(self.kerf);
+            if ![b.bit, b.band, b.error, b.size]
+                .into_iter()
+                .all(|v| v.is_finite() && v > 0.0)
+                || b.bit > MAX_KERF
+                || edge > MAX_TRIM
+                || b.size <= 2.0 * edge
+                || self.sheet_size.is_none_or(|fp| {
+                    b.size > (if b.x { fp.length } else { fp.width })
+                        || fp.width.min(fp.length) <= 2.0 * edge
+                })
+            {
+                return Err(StockError::BadSettings(
+                    "check the preferred blank, bit and edge reserve",
+                ));
+            }
+        }
         if let Some(d) = self.score_depth
             && !(d.is_finite() && (MIN_SCORE_DEPTH..=MAX_SCORE_DEPTH).contains(&d))
         {
@@ -382,6 +422,13 @@ impl NestSettings {
         }
         if self.finish_saw {
             h.tag("finishSaw");
+        }
+        if let Some(b) = self.blank {
+            h.tag("blank");
+            h.u64(u64::from(b.x));
+            for v in [b.size, b.band, b.error, b.bit] {
+                h.len(v);
+            }
         }
         if let Some(d) = self.score_depth {
             h.tag("scoreDepth");

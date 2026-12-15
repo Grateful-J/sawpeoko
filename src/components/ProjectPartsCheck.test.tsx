@@ -82,3 +82,14 @@ it("does not reassign MDF by thickness, but honors an explicitly named MDF sheet
   expect(named.byStock.get(mdf.name)?.stock).toContain("Painted MDF");
   expect(named.byStock.has(plywood.name)).toBe(false);
 });
+
+it("claims for short CNC blanks only a sheet lying the same way, and still no MDF", () => {
+  const n = smallNesting();
+  const sheet = (name: string, width: number, length: number) => ({ ...n.library.stocks[0], name, thickness: 0.75 * IN, width: width * IN, length: length * IN });
+  const library = { ...n.library, stocks: [sheet("MDF, 3/4", 47, 48), sheet("Turned", 48, 47), sheet("Plywood", 47, 48)] };
+  const s = { ...setup, sheet: { width: 47 * IN, length: 48 * IN }, thickness: { carcass: 0.752 * IN, box: null, back: null } };
+  const blank = { x: false, size: 45 * IN, band: 0.5 * IN, error: 0.25 * IN };
+  const claimed = (b?: typeof blank) => [...stockPlan(library, { ...s, trackSaw: false, blank: b }, false, 0.25 * IN).byStock.keys()];
+  expect(claimed(blank)).toEqual(["Plywood"]);
+  expect(claimed()).toEqual(["Turned"]);
+});
