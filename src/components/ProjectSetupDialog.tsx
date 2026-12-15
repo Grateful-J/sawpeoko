@@ -17,9 +17,13 @@ import { ProjectPullsFields, pullsLine } from "./ProjectPulls";
 import { ProjectSharedFields, sharedLine } from "./ProjectShared";
 
 import { Deferred } from "./Deferred";
+import type { WallData } from "./WallSurvey";
+
 const BlankPreview=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankPreview})));
+const WallSurvey = lazy(() => import("./WallSurvey"));
 
 export interface ProjectSetupDialogProps {
+  wallData?: WallData;
   units: UnitSystem;
   rounding: Units;
   nesting: Nesting | null;
@@ -63,6 +67,8 @@ function NoGrain({ checked, onChange, field }: { checked: boolean; onChange: (v:
 export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const [s, setS] = useState<ProjectSetup>(p.initial);
   const [step, showStep] = useState<Step>("hardware");
+  const [walls, showWalls] = useState(false);
+  const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLElement>(null);
   // An invalid length stays in its editor. Don't silently apply the previous measurement instead.
   const setStep = (next: Step) => {
@@ -169,6 +175,14 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     </label>
   );
 
+  if (walls && p.wallData) return <Deferred what="Wall measurements" fallback={<div role="status">Loading wall measurements…</div>}
+    fail={text => { showWalls(false); setNotice(text); }}>
+    <WallSurvey data={p.wallData} units={p.units} back={saved => {
+      showWalls(false);
+      if (saved) setNotice("Measurements updated. Save the model to keep them.");
+    }} />
+  </Deferred>;
+
   return (
     <section
       ref={dialog}
@@ -194,6 +208,10 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "hardware" ? (
         <div role="tabpanel" aria-label="Hardware" className="cam-panel">
+          {p.wallData && <div className="cam-next">
+            <button className="btn" type="button" onClick={() => showWalls(true)}>Wall measurements…</button>
+            <small role="status">{notice || "Vents, outlets and microwave fit in this model"}</small>
+          </div>}
           <label className="check">
             <input type="checkbox" checked={s.cnc} onChange={(e) => set({ cnc: e.currentTarget.checked })} data-field="cnc" />
             <span>CNC: Shapeoko 5 Pro 4×4</span>
