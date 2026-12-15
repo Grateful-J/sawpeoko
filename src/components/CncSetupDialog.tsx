@@ -117,7 +117,7 @@ export function LenInput({ label, value, units, onCommit, placeholder, field }: 
   return (
     <label className={err ? "err" : undefined} title={err ?? `${label} (type a length: 0.25 in, 6.35 mm)`}>
       <span>{label}</span>
-      <input aria-label={label} data-field={field} value={text} placeholder={placeholder} size={9} onChange={(e) => setText(e.currentTarget.value)} onBlur={(e) => commit(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && commit(e.currentTarget.value)} />
+      <input aria-label={label} aria-invalid={err ? true : undefined} data-field={field} value={text} placeholder={placeholder} size={9} onChange={(e) => setText(e.currentTarget.value)} onBlur={(e) => commit(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && commit(e.currentTarget.value)} />
       {err ? <small className="note err">{err}</small> : null}
     </label>
   );
@@ -143,7 +143,7 @@ export function NumInput({ label, value, onCommit, placeholder, field, integer }
   return (
     <label className={err ? "err" : undefined} title={err ?? label}>
       <span>{label}</span>
-      <input aria-label={label} data-field={field} value={text} placeholder={placeholder} size={8} inputMode="decimal" onChange={(e) => setText(e.currentTarget.value)} onBlur={(e) => commit(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && commit(e.currentTarget.value)} />
+      <input aria-label={label} aria-invalid={err ? true : undefined} data-field={field} value={text} placeholder={placeholder} size={8} inputMode="decimal" onChange={(e) => setText(e.currentTarget.value)} onBlur={(e) => commit(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && commit(e.currentTarget.value)} />
       {err ? <small className="note err">{err}</small> : null}
     </label>
   );
@@ -1053,16 +1053,32 @@ function FeedsTab({ shop, set, units }: { shop: Shop; set: (s: Shop) => void; un
 // Job sheet
 
 function JobsTab({ shop, set, units, stocks = [] }: { shop: Shop; set: (s: Shop) => void; units: UnitSystem; stocks?: string[] }) {
-  const metric = isMetric(units);
   const j = shop.jobs;
   const setJ = (patch: Partial<JobPrefs>) => set({ ...shop, jobs: { ...j, ...patch } });
+  return (
+    <div role="tabpanel" aria-label="Files and labels" className="cam-panel">
+      <JobFields j={j} setJ={setJ} units={units} stocks={stocks} />
+      <h5>Finish on the saw</h5>
+      <label className="check" title="A compression outline bit scores with its own first pass, just past its up-cut part, on sheets at least twice that thick. Thinner sheets keep Nesting's Score depth.">
+        <input type="checkbox" checked={!!j.scoreWithProfile} onChange={(e) => setJ({ scoreWithProfile: e.currentTarget.checked })} data-field="score-with-profile" />
+        <span>Score with the outline bit</span>
+      </label>
+      <LabelFields j={j} setJ={setJ} />
+    </div>
+  );
+}
+
+type JobFieldsProps = { j: JobPrefs; setJ: (patch: Partial<JobPrefs>) => void };
+
+export function JobFields({ j, setJ, units, stocks = [] }: JobFieldsProps & { units: UnitSystem; stocks?: string[] }) {
+  const metric = isMetric(units);
   const matOptions = MATERIALS.map((m) => (
     <option key={m.id} value={m.id}>
       {m.label}
     </option>
   ));
   return (
-    <div role="tabpanel" aria-label="Files and labels" className="cam-panel">
+    <>
       <h5>Job sheet materials</h5>
       <div className="cam-form">
         <label title="Feeds on each job sheet are worked out for this">
@@ -1098,11 +1114,13 @@ function JobsTab({ shop, set, units, stocks = [] }: { shop: Shop; set: (s: Shop)
       <p className="note" data-testid="hold-down-note">
         Empty = {metric ? "125 mm" : "5 in"}, Sawpeoko's guess (not a standard).
       </p>
-      <h5>Finish on the saw</h5>
-      <label className="check" title="A compression outline bit scores with its own first pass, just past its up-cut part, on sheets at least twice that thick. Thinner sheets keep Nesting's Score depth.">
-        <input type="checkbox" checked={!!j.scoreWithProfile} onChange={(e) => setJ({ scoreWithProfile: e.currentTarget.checked })} data-field="score-with-profile" />
-        <span>Score with the outline bit</span>
-      </label>
+    </>
+  );
+}
+
+export function LabelFields({ j, setJ }: JobFieldsProps) {
+  return (
+    <>
       <h5>Part labels</h5>
       <div className="cam-form">
         <label>
@@ -1132,7 +1150,7 @@ function JobsTab({ shop, set, units, stocks = [] }: { shop: Shop; set: (s: Shop)
         <input type="checkbox" aria-label="Tool details in CNC layer names" checked={j.toolLayers !== false} onChange={(e) => setJ({ toolLayers: e.currentTarget.checked })} />
         <span>Bit names in DXF layer names</span>
       </label>
-    </div>
+    </>
   );
 }
 

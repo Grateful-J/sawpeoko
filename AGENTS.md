@@ -49,6 +49,25 @@ Nobody commits or pushes to `main` or `dev`. Nothing is sent to the upstream Saw
 - No key, token, email or address in the repository. Anything read from a file, a web page or storage is checked before use.
 - A GitHub action gets the least permission that works, and never puts text from a pull request into a script.
 
+## Production: real sheets are cut from this
+
+As of 2026-12-15 the owner is about to cut a kitchen from these files. Bad code wastes plywood, so every change is thought through and tested before it lands. No exceptions for small ones.
+
+**A cut change** is anything that can alter what the machine does: a part's size or holes, nesting, layers, bits, feeds, RPM, depths, the `.c2d` and DXF writers, or the checks that guard them. Before its code is written, `PR.md` says:
+
+- what changes in the wood, and on which cabinets;
+- what is ruined if it is wrong, and which check would stop it;
+- the machine time it adds or saves, and the bit that cuts it. More time needs the owner's yes first.
+
+Before it is merged:
+
+- A test that fails without the change, and one for the bad input (an RPM the spindle cannot run, a sheet nobody measured): it is refused, not cut.
+- The cut files from before and after are compared, on the starting cabinets and on a copy of the owner's current model. Every difference is one you meant, and `PR.md` lists them.
+- The numbers are worked out a second time without the new code.
+- A red check is read and explained. It is not run again until it happens to pass.
+
+**Green tests are not a cut.** Only the owner can say a file opened in Carbide Create, simulated right, or cut right. Something a `.c2d` has not held before (a bit, a spindle setting, a sheet size, a kind of toolpath) goes to them as a small probe file first, then scrap, then a real sheet. Until then the pull request says "Not cut yet".
+
 ## What every change keeps
 
 - **Nothing changes for a cabinet that does not use the new feature.** Its parts, cuts and files are byte-for-byte what they were, and a test says so.

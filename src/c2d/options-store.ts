@@ -14,11 +14,20 @@ export function loadOptions(): CheckOptions {
   }
 }
 
-/** Keep the settings on this device. */
-export function saveOptions(o: CheckOptions): void {
+const listeners = new Set<(o: CheckOptions) => void>();
+
+export function onOptions(f: (o: CheckOptions) => void) {
+  listeners.add(f);
+  return () => { listeners.delete(f); };
+}
+
+/** Project setup needs to know when the exporter's settings could not be updated. */
+export function saveOptions(o: CheckOptions): boolean {
   try {
     localStorage.setItem(OPTIONS_KEY, JSON.stringify(o));
   } catch {
-    /* storage blocked: the settings last until the page closes */
+    return false;
   }
+  for (const f of listeners) f(o);
+  return true;
 }
