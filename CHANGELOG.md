@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Holding tabs, 2026-12-15)
+
+- **The Carbide Create check catches tabs that would be cut away.** Carbide Create measures a Contour's tabs from the bottom of the cut, so a cut 0.5 mm past the sheet takes 0.5 mm off each one. When nothing would be left, the check says so and what to type.
+
 ### Added (Grain free by default, 2026-12-15)
 
 - **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.
