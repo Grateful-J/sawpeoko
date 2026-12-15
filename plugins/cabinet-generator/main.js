@@ -42,7 +42,7 @@ import { writers } from "./unitsay.js";
 import { withNext } from "./nextstep.js";
 import { nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
-import { sheetNamed } from "./sheetname.js";
+import { doorsTyped, sheetNamed } from "./sheetname.js";
 import { differences } from "./differ.js";
 import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
@@ -1653,7 +1653,7 @@ const panel = await ui.registerPanel({
         shown = "";
       } else if (id === "doorThickness" && sizes.doorStock && !project?.stocks.some((x) => x.name === sizes.doorStock && Math.abs(x.thickness - sizes.doorThickness) < 1e-9)) {
         // Typed by hand to what is no project sheet: no sheet is named for the doors.
-        sizes = { ...sizes, doorStock: "" };
+        sizes = doorsTyped(sizes);
       } else if (id === "thickness" || id === "frontThickness") {
         // The sheet's name stays while the thicknesses are a project sheet's; typed to anything else, no sheet is named.
         const named = sheetNamed(project, sizes.dealerFronts ? {...sizes, frontThickness:sizes.thickness} : sizes);
