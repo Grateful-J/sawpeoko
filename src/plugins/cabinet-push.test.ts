@@ -72,3 +72,41 @@ it("keeps the original pull setting when switching back, including the original 
     expect(plan({ ...s, hingeClose }, false).rows.some((r) => r[1].startsWith("Pull,"))).toBe(true);
   }
 });
+
+it.each([[24, 36], [23, 12]])("plans the %i by %i bar cabinet with a hand-fitted Zenyoung latch", (width, depth) => {
+  const s = hidden({ width: width * inch, depth: depth * inch, hingeClose: "soft", doorLook: "knob", zenyoung: true });
+  const p = plan(s, false);
+  expect(p.error).toBeNull();
+  expect(unpack(pack(s, false), false)).toEqual(s);
+  const original = { ...s, zenyoung: false };
+  expect(pack(normalize(original, false), false).d).not.toHaveProperty("zenyoung");
+  const plain = plan({ ...original, doorPull: "none" }, false);
+  expect(p.holes).toBe(plain.holes);
+  expect(p.holes + 1).toBe(plan(original, false).holes);
+  expect(p.grips).toEqual(plain.grips);
+  expect(p.parts.map(({ mesh, copies }) => [mesh, copies])).toEqual(plain.parts.map(({ mesh, copies }) => [mesh, copies]));
+  const door = p.parts.find(part => part.name === "Door")!;
+  expect(door.bom?.filter(b => b.sku === "B0GVHQD2P4")).toEqual([expect.objectContaining({ qty: 1, unit: "each" })]);
+  expect(door.bom?.some(b => /pull|TIP-ON|knob/i.test(b.item))).toBe(false);
+  expect(p.rows.some(r => r[1].includes("Check full closure") && r[4] === "By hand")).toBe(true);
+  expect(plan({ ...s, hingeClose: "push" }, false).error).toMatch(/one opener/);
+  expect(applyPreset(s, "wall", false).zenyoung).toBeUndefined();
+});
+
+it("counts one latch per door without changing a drawer or adding any door pull holes", () => {
+  const s = { ...applyPreset(defaults(false), "mixed", false), doors: "two" as const };
+  const p = plan({ ...s, zenyoung: true }, false);
+  expect(p.error).toBeNull();
+  expect(p.parts.flatMap(x => x.bom ?? []).filter(b => b.sku === "B0GVHQD2P4").reduce((n,b) => n + b.qty, 0)).toBe(2);
+  const drawer = (result: typeof p) => result.parts.find(part => part.name === "Drawer front");
+  expect(drawer(p)).toEqual(drawer(plan(s, false)));
+  expect(p.holes).toBe(plan({ ...s, doorPull: "none" }, false).holes);
+});
+
+it("checks Zenyoung's damped hinge limit against the finished leaf", () => {
+  const s = { ...base, width: 0.45, zenyoung: true, base: "none" as const, gap: 0.004, height: 2.004 };
+  const atLimit = plan(s, false);
+  expect(atLimit.error).toBeNull();
+  expect(atLimit.rows.some(r => r[1].includes("finished cabinet edge"))).toBe(true);
+  expect(plan({ ...s, height: s.height + 0.001 }, false)).toMatchObject({ error: expect.stringContaining("2 m"), parts: [] });
+});

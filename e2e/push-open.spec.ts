@@ -25,3 +25,29 @@ test("choose handleless doors, check mounting instructions and change back", asy
   await openSection(page, "secFronts");
   await expect(fld(page, panel, "doorPull")).toHaveValue("horizontal");
 });
+
+test("a hand-fitted Zenyoung latch leaves the hinges selected and hides door pulls", async ({ page }) => {
+  await start(page);
+  await fld(page, panel, "preset").selectOption("base");
+  await openSection(page, "secFronts");
+  await pick(page, "doorPull", "horizontal");
+  await openSection(page, "secHardware");
+  const latch = fld(page, panel, "zenyoung");
+  await expect(latch).not.toBeChecked();
+  await latch.click();
+  await expect(latch).toBeChecked();
+  await expect(fld(page, panel, "hingeClose")).toHaveValue("soft");
+  await openSection(page, "secFronts");
+  await expect(fld(page, panel, "doorPull")).toHaveCount(0);
+  await openSection(page, "secCuts");
+  const holes = page.locator(`[data-panel="${panel}"] [data-table="holes"]`);
+  await expect(holes).toContainText("B0GVHQD2P4");
+  await expect(holes).not.toContainText("Pull, 2 holes");
+  await generate(page, "Base 1");
+  await openSection(page, "secHardware");
+  await expect(latch).toBeChecked();
+  await latch.click();
+  await expect(latch).not.toBeChecked();
+  await openSection(page, "secFronts");
+  await expect(fld(page, panel, "doorPull")).toHaveValue("horizontal");
+});

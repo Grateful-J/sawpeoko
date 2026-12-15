@@ -12,6 +12,9 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Fixed (Base frame edits, 2026-12-15)
 
 - A base frame setting changed just as the frame was being rebuilt is now built. The panel showed the new number while the frame kept the old one.
+### Added (Bar cabinet latches, 2026-12-15)
+
+- **6 · Hardware → Zenyoung push latch** leaves door pulls and their holes off the selected cabinet. The shopping list counts the latches and **Cuts and holes** shows how to locate them by hand. Drawer pulls and the chosen hinges stay in place.
 
 ### Fixed (Saving right after Generate, 2026-12-15)
 
