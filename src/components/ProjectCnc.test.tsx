@@ -119,3 +119,19 @@ it("keeps a bad caliper entry visible and refuses measurements the saved setup c
   expect(applyButton().hasAttribute("disabled")).toBe(true);
   expect(dialog().getByText(/50.8 mm/)).toBeTruthy();
 });
+
+it("keeps dealer fronts separate from the carcass at the same measured thickness", () => {
+  openSetup();
+  tab(/Stock/);
+  fireEvent.click(dialog().getByLabelText("Dealer laminated both sides of the fronts"));
+  const field = dialog().getByLabelText("Double-faced sheet");
+  fireEvent.change(field, { target: { value: "19.1 mm" } });
+  fireEvent.blur(field);
+  tab(/Router/);
+  expect(dialog().getByLabelText(/^Material for .*Baltic birch/)).toBeTruthy();
+  fireEvent.change(dialog().getByLabelText(/^Material for .*Double-faced/), { target: { value: "laminate-bb" } });
+  tab(/Check/);
+  const group = within(dialog().getByRole("group", { name: "Measured thicknesses" }));
+  expect(group.getAllByText("19.10 mm")).toHaveLength(2);
+  expect(group.getByText("Double-faced fronts")).toBeTruthy();
+});

@@ -1,7 +1,7 @@
 // Typing a thickness keeps the project sheet's name while the thicknesses are still that sheet's;
 // otherwise the Sheet select reads "Typed by hand" (and so does the Fronts sheet select).
 import { describe, expect, it, vi } from "vitest";
-import { sheetNamed } from "../../plugins/cabinet-generator/sheetname.js";
+import { doorsTyped, sheetNamed } from "../../plugins/cabinet-generator/sheetname.js";
 
 type Raw = { type: string; id?: string; label?: string; value?: unknown; options?: { value: string; label: string }[] };
 const host = { cfg: null as { onChange(id: string, values: Record<string, unknown>): Promise<void> } | null, body: [] as Raw[], fields: {} as Record<string, Record<string, unknown>> };
@@ -37,6 +37,14 @@ describe("the project sheet a cabinet still is", () => {
     expect(sheetNamed(project, { stock: "Laminated birch", thickness: 0.02, frontThickness: 0.0185 })).toBe("");
     expect(sheetNamed(project, { stock: "Laminated birch", thickness: 0.019, frontThickness: 0.019 })).toBe("");
     expect(sheetNamed(null, { stock: "x", thickness: 0.02, frontThickness: 0.02 })).toBe("");
+  });
+});
+
+describe("a door thickness typed by hand", () => {
+  it("names no sheet for the doors and stops counting them as dealer-faced; the rest stays", () => {
+    const typed = doorsTyped({ doorStock: "Double-faced", dealerFronts: true as const, doorThickness: 0.02, stock: "Baltic birch" });
+    expect(typed).toEqual({ doorStock: "", doorThickness: 0.02, stock: "Baltic birch" });
+    expect("dealerFronts" in typed).toBe(false);
   });
 });
 

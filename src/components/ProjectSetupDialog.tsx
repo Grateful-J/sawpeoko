@@ -138,6 +138,12 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
       <input aria-label={label} data-field={field} value={value} placeholder={placeholder} maxLength={NAME_MAX} style={{ width: 150 }} onChange={(e) => onChange(e.currentTarget.value)} />
     </label>
   );
+  const measure = (label: string, thickness: number | null, key = label) => (
+    <button type="button" className="btn" key={key} onClick={() => setStep("stock")}>
+      <span>{label}</span>
+      <b>{thickness === null ? "Unset" : caliper(thickness, metric)}</b>
+    </button>
+  );
   const owned = p.tools.filter((t) => s.owned.includes(t.id) && t.diameter !== null);
   const bitPick = (label: string, key: "profile" | "pocket" | "narrow" | "hole", optional: boolean) => (
     <label>
@@ -242,15 +248,28 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <LenInput label="Sheet length" value={s.sheet.length} units={p.units} onCommit={(v) => v !== null && set({ sheet: { ...s.sheet, length: v } })} field="sheet-length" />
           </div>
           <h5>Measured with calipers</h5>
+          <label className="check">
+            <input type="checkbox" data-field="dealer-fronts" checked={!!s.dealer} onChange={e=>{
+              if(!e.target.checked) return set({dealer:undefined});
+              const facing = s.facing;
+              set({dealer:{thickness:null,noGrain:false},carcassName:"Baltic birch",carcassNoGrain:false,
+                ...(facing?.sheets ? {facing:{...facing,sheets:{...facing.sheets,fronts:false}}}:{})});
+            }}/>
+            <span>Dealer laminated both sides of the fronts</span>
+          </label>
           <div className="cam-form">
             {ROLES.map((r) => (
               <Fragment key={r.id}>
-                <LenInput label={r.label} value={s.thickness[r.id]} units={p.units} onCommit={(v) => setThickness(r.id, v)} placeholder={r.id === "carcass" ? (metric ? "e.g. 19.1 mm" : "e.g. 0.752") : "not used"} field={`t-${r.id}`} />
+                <LenInput label={s.dealer && r.id==="carcass" ? "Plain carcass" : r.label} value={s.thickness[r.id]} units={p.units} onCommit={(v) => setThickness(r.id, v)} placeholder={r.id === "carcass" ? (metric ? "e.g. 19.1 mm" : "e.g. 0.752") : "not used"} field={`t-${r.id}`} />
                 {r.id === "carcass" ? nameField("Carcass name", s.carcassName, (v) => set({ carcassName: v }), "optional", "carcass-name") : null}
                 {r.id === "carcass" ? <NoGrain checked={s.carcassNoGrain} onChange={(v) => set({ carcassNoGrain: v })} field="carcass-no-grain" /> : null}
               </Fragment>
             ))}
           </div>
+          {s.dealer && <div className="cam-form">
+            <LenInput label="Double-faced sheet" value={s.dealer.thickness} units={p.units} onCommit={thickness=>set({dealer:{thickness,noGrain:s.dealer!.noGrain}})} field="dealer-thickness" placeholder="including laminate"/>
+            <NoGrain checked={s.dealer.noGrain} onChange={noGrain=>set({dealer:{thickness:s.dealer!.thickness,noGrain}})} field="dealer-no-grain"/>
+          </div>}
           {s.moreCarcass.map((m, i) => (
             <div className="cam-form" key={i} data-row={`carcass-${i + 2}`}>
               <LenInput label={`Carcass ${i + 2}`} value={m.thickness} units={p.units} onCommit={(v) => setMore(i, { thickness: v })} placeholder={metric ? "e.g. 18 mm" : "e.g. 0.709"} field={`t-carcass-${i + 2}`} />
@@ -261,7 +280,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               </button>
             </div>
           ))}
-          {s.moreCarcass.length < MORE_CARCASS ? (
+          {s.moreCarcass.length + Number(!!s.dealer) < MORE_CARCASS ? (
             <div className="btnrow">
               <button type="button" className="btn" onClick={() => set({ moreCarcass: [...s.moreCarcass, { name: "", thickness: null }] })} data-action="carcass-add">
                 Add a carcass sheet
@@ -324,7 +343,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <input type="radio" name="edges" checked={!!s.facing} onChange={() => set({ facing: s.facing ?? { thickness: null, name: FACING_NAME } })} data-field="facing-on" />
             <span>Laminate facing</span>
           </label>
-          {s.facing ? <ProjectLaminateFields value={s.facing} units={p.units} nameField={nameField} onChange={(facing) => set({ facing })} /> : null}
+          {s.facing ? <ProjectLaminateFields dealer={!!s.dealer} value={s.facing} units={p.units} nameField={nameField} onChange={(facing) => set({ facing:s.dealer && facing.sheets ? {...facing,sheets:{...facing.sheets,fronts:false}}:facing })} /> : null}
           <p className="note">Each new cabinet starts from these.</p>
         </div>
       ) : null}
@@ -333,10 +352,10 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
         <div role="tabpanel" aria-label="Check" className="cam-panel">
           <h5>New cabinets</h5>
           <div className="setup-measures" role="group" aria-label="Measured thicknesses">
-            {ROLES.map(r => <button type="button" className="btn" key={r.id} onClick={() => setStep("stock")}>
-              <span>{r.id === "carcass" ? "Carcass" : r.label}</span>
-              <b>{s.thickness[r.id] === null ? "Unset" : caliper(s.thickness[r.id]!, metric)}</b>
-            </button>)}
+            {measure(s.carcassName.trim() || "Carcass", s.thickness.carcass, "main")}
+            {s.dealer && measure("Double-faced fronts", s.dealer.thickness)}
+            {s.moreCarcass.map((m, i) => measure(m.name || "Extra sheet", m.thickness, "extra-" + i))}
+            {ROLES.slice(1).map(r => measure(r.label, s.thickness[r.id]))}
           </div>
           <p className="note">Existing cabinets keep their dimensions. Edit a thickness under Stock.</p>
           <h5>{ORDERS[s.cutOrder ?? ""]}{s.cnc && (s.head === "spindle" ? " · VFD spindle" : " · Compact Router")}</h5>
@@ -377,6 +396,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
                 {s.base === "frame" ? <li>Ladder base, no toe kicks</li> : null}
                 {s.shared ? <li>{sharedLine(s.shared, metric)}</li> : null}
                 {s.pulls ? <li>{pullsLine(s.pulls, metric)}</li> : null}
+                {s.dealer && <li>Plain boxes · dealer-faced doors and drawer fronts</li>}
                 {s.facing ? <li>{laminateLine(s.facing, metric)}</li> : null}
               </ul>
             </>
