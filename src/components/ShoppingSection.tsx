@@ -28,6 +28,7 @@ export interface ShoppingSectionProps {
   /** The sheets laminate is cut from (Project setup's), and how its sizes are written. */
   laminate?: Pick<ShoppingOptions, "laminate" | "say" | "metric">;
   /** Show the laminate's cut plan; without it there is no button. */
+  onOrder?: () => void;
   onLaminatePlan?: () => void;
   /** Save the list as CSV; without it there is no button. */
   onCsv?: () => void;
@@ -230,6 +231,7 @@ export function ShoppingSection(p: ShoppingSectionProps) {
           </button>
         ) : null}
       </header>
+      {p.onOrder && <button type="button" className="btn" onClick={p.onOrder}>4 × 8 sheet order</button>}
       <div className="cut-controls shop-controls">
         <label className={currencyOk ? undefined : "err"} title="The currency your prices are in (a three-letter code: USD, CAD, EUR, GBP…); empty: plain numbers">
           <span>Prices in</span>

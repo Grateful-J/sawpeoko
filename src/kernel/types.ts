@@ -932,6 +932,7 @@ export type RequestBody =
   | { kind: "saveShz"; displayUnits: string; thumbnail: Uint8Array; pluginData: string; failForTest?: string }
   | { kind: "openShz"; bytes: Uint8Array }
   | { kind: "cutList"; options: CutOptions }
+  | { kind: "sheetOrder"; rotateFronts: boolean }
   | { kind: "nest"; options: NestOptions }
   | { kind: "stockLibrary" }
   | { kind: "sample"; object: number; face: number }

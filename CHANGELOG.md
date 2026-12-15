@@ -8,9 +8,18 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **6 · Hardware → Zenyoung push latch** leaves door pulls and their holes off the selected cabinet. The shopping list counts the latches and **Cuts and holes** shows how to locate them by hand. Drawer pulls and the chosen hinges stay in place.
 
+### Fixed (Saving right after Generate, 2026-12-15)
+
+- Save pressed the moment a cabinet is made waits for it and saves. It used to say "Finish the cabinet edit, then save again" although nothing was left to finish.
+
 ### Added (Cabinet cut order, 2026-12-15)
 
 - **Cut list → Nesting → Cut order** brings forward the sheets for lowers, uppers, a run or one cabinet. See when the last carcass parts come off and follow the checklist in the CNC job sheets or Carbide Create run sheet. Mixed sheets, yield and file numbers stay the same.
+
+### Added (Sheet order, 2026-12-14)
+
+- **Project setup → Stock** separates measured Baltic birch and dealer-faced fronts, even at equal thickness. Apply both stock choices to existing cabinets and pick visible sides in Edge banding.
+- **Shopping list → 4 × 8 sheet order** pairs short CNC blanks after the saw cut, separates long parts, double-faced fronts and plain birch, and shows numbered layouts. Try exposed faces and oversize loose laminate with a separate cutting gap. Save the layout as CSV.
 
 ### Added (Laminate bought as sheets, 2026-12-13)
 

@@ -1,0 +1,16 @@
+.order-dialog{width:min(850px,96vw)}
+.order-dialog header,.order-dialog .order-faces{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.order-dialog .order-faces{margin:4px 0;flex-wrap:wrap}
+.order-dialog .order-faces span{margin-right:auto}
+.order-dialog button[aria-pressed=true]{background:#146558;color:white}
+.order-dialog .order-cards,.order-dialog .order-fields{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.order-dialog article{flex:1;min-width:180px;border:1px solid currentColor;border-radius:8px;padding:12px}
+.order-dialog article h3{font-size:22px;margin:6px 0}
+.order-dialog summary{cursor:pointer;padding:7px 0}
+.order-dialog details details{margin-left:12px}
+.order-dialog select{display:block}
+.order-dialog svg{width:100%;max-height:480px;background:#f0ede2}
+.order-dialog rect{fill:#b9dbd1;stroke:#325b55;stroke-width:.0015}
+.order-dialog text{fill:#142b24;text-anchor:middle;dominant-baseline:central}
+.order-dialog table{width:100%;text-align:left;font-variant-numeric:tabular-nums}
+.order-dialog [role=alert]{color:var(--danger,#b43c25)}
