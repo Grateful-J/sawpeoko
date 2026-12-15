@@ -12,16 +12,16 @@ Part one is the plan ahead, ranked by what it saves at the machine. Part two (fr
 - **Math is checked twice.** The builder's tests, then an independent check of the same numbers.
 - **Short screens.** A label of a few words, the answer first, reasons folded away.
 
-## Now: the VFD spindle (arrives the week of 2026-12-07)
+## Now: the VFD spindle (in the shop since 2026-12-15)
 
-The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes from the file, not a dial. Carbide Create needs the right machine and spindle choice, and every tool needs an RPM inside the spindle's range. Done in this order:
+The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes from the file, not a dial. The spindle is chosen in Carbide Motion only, and every tool needs an RPM inside the spindle's range. Done in this order:
 
 | Step | What you get | Waiting on |
 |---|---|---|
 | First-day checklist | A one-page sheet for mounting, wiring, Carbide Motion's setup wizard ("VFD Spindle"), warm-up, collets, and an RPM check at four speeds. `docs/SPINDLE.md` | Nothing: from Carbide's guide |
-| Spindle as the head | Project setup's head set to **VFD spindle**: every toolpath gets an RPM inside 8,000 to 24,000 (Carbide's guide), and a file asking for less or more is refused with the fix. Router files stay exactly as they are. | The owner's yes to switch |
-| The 8 mm bits | Carbide 3D #213 (rougher) and #214 (compression) are already project bits, but **today no file can be written for either**: no feed is carried for an 8 mm bit, so the layer is refused. Carbide Create's own preset feeds (its built-in library) become their starting values. | Calipers: the #214's up-cut length (its first pass must go below it), flute count and flute length. Neither is published on Carbide's page. |
-| Carbide Create files for the spindle | The tool records in each .c2d carry the spindle RPM. Checked the usual way: a probe file the owner opens, edits and saves in Carbide Create 876. | How Carbide Create stores the spindle choice: not public, so it has to be read from a saved file |
+| Spindle as the head | Project setup's head set to **VFD spindle**: every toolpath gets an RPM inside 8,000 to 24,000 (Carbide's guide), and a file asking for less or more is refused with the fix. Router files stay exactly as they are. | **Built 2026-12-15** |
+| The 8 mm bits | The #214 (compression) cuts the outlines of 1/2 and 3/4 in sheets and the hinge cups; the 1/4 in compression bit cuts the dados and 1/4 in sheets. The #213 (rougher) is on no job: an up-cut bit lifts a prefinished face. | **Built 2026-12-15, not cut yet.** Scrap, then one real sheet |
+| Carbide Create files for the spindle | The tool records in each .c2d carry the spindle RPM. Checked the usual way: a probe file the owner opens, edits and saves in Carbide Create 876. | The owner opening one. The file does not store the spindle |
 | Tool library for the spindle | A Carbide Create tool library CSV for the spindle bits, beside the Compact Router one. | The bits measured |
 | RPM as measured | The speed the VFD shows against the speed asked for. Forum users report 5 to 10% under at high speed (opinion). If it differs, Project setup keeps the shop's own correction. | The owner's readings at 8k, 16k, 18k and 24k |
 | Feed ladder on scrap | A test file that cuts the same slot at rising feeds per bit and sheet, so the shop's own numbers replace the presets. | The spindle running |
@@ -68,7 +68,7 @@ Carried over from the work so far. Nothing here is built until its numbers are q
 
 ## Open questions for the owner
 
-1. **Spindle:** is it the ER-16 kit (collets 1/8, 1/4 and 3/8 in, no 8 mm)? Which 8 mm ER-16 collet did you get?
+1. **Bit changes:** how long does one take with the spindle? The 8 mm saves about 5 minutes of cutting for each change it adds on 3/4 in sheets, but under 2 on 1/2 in ones.
 2. **Tiling:** registration pins in the spoilboard, or a fence and a stop?
 3. **Labels:** what label printer or sticker size?
 4. **Remnants:** the smallest offcut worth keeping?
