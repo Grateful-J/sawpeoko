@@ -161,3 +161,13 @@ the store is written in the same step, before any save can read it.
   project (a thickness not among `stocks`, a toe kick under a frame base, banding that is not the
   facing).
 - **Review file** (`src/review`): reads the saved setup, not this object.
+
+## Wall measurements
+
+1. Draw the walls in **Kitchen → Room layout**. Open **Shop → Project setup → Hardware → Wall measurements**. You can do this before adding cabinets or measuring stock.
+2. Face the wall and select its number. Add a round vent, an outlet or a named rectangle such as a plumbing access area. Width and height can both stay blank for an outlet center. Use the full envelope to reserve room for access. Mark what could be moved.
+3. For each measurement choose where the tape starts and which edge or center you read. Changing the reference converts an existing reading in place. Enter the measurement afterward to move the feature. Use inches or mm, or type a unit suffix.
+4. For a round vent on a wall with a range, preview the Samsung ME19CB704112AA. Compare the modeled cooktop, saved project counter, upper cabinet line, panel thickness, service space and storage. Use **Match upper bottoms** to copy the saved height. See the [measurement example and limits](research/wall-survey.md).
+5. **Update measurements** changes this model independently of Apply. Save the model to keep the survey in its .shz. Back discards edits in this pane. Existing models have no survey. Measurements stay off the device defaults.
+
+Moving the range leaves the openings in place. Room layout and the review file flag offsets, cabinet coverage on runs and service space conflicts. If a wall changes, check the references before confirming the new wall. Check loose cabinets, corners and depth separately. These planning checks leave the existing appliance geometry and machining untouched.

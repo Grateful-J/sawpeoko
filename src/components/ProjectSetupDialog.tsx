@@ -1,7 +1,7 @@
 // Project setup: the few questions that used to be answered in four places, asked once at the
 // start of a project, in order. Nothing is changed until Apply; then one Apply sets the stock
 // library and nesting (one undo step), CNC setup and the cabinet panel (src/cam/project.ts).
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChanges } from "./ProjectCnc";
 import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
@@ -16,7 +16,13 @@ import { ProjectLaminateFields, laminateLine } from "./ProjectLaminate";
 import { ProjectPullsFields, pullsLine } from "./ProjectPulls";
 import { ProjectSharedFields, sharedLine } from "./ProjectShared";
 
+import { Deferred } from "./Deferred";
+import type { WallData } from "./WallSurvey";
+
+const WallSurvey = lazy(() => import("./WallSurvey"));
+
 export interface ProjectSetupDialogProps {
+  wallData?: WallData;
   units: UnitSystem;
   rounding: Units;
   nesting: Nesting | null;
@@ -60,6 +66,8 @@ function NoGrain({ checked, onChange, field }: { checked: boolean; onChange: (v:
 export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const [s, setS] = useState<ProjectSetup>(p.initial);
   const [step, showStep] = useState<Step>("hardware");
+  const [walls, showWalls] = useState(false);
+  const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLElement>(null);
   // An invalid length stays in its editor. Don't silently apply the previous measurement instead.
   const setStep = (next: Step) => {
@@ -154,6 +162,14 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     </label>
   );
 
+  if (walls && p.wallData) return <Deferred what="Wall measurements" fallback={<div role="status">Loading wall measurements…</div>}
+    fail={text => { showWalls(false); setNotice(text); }}>
+    <WallSurvey data={p.wallData} units={p.units} back={saved => {
+      showWalls(false);
+      if (saved) setNotice("Measurements updated. Save the model to keep them.");
+    }} />
+  </Deferred>;
+
   return (
     <section
       ref={dialog}
@@ -179,6 +195,10 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "hardware" ? (
         <div role="tabpanel" aria-label="Hardware" className="cam-panel">
+          {p.wallData && <div className="cam-next">
+            <button className="btn" type="button" onClick={() => showWalls(true)}>Wall measurements…</button>
+            <small role="status">{notice || "Vents, outlets and microwave fit in this model"}</small>
+          </div>}
           <label className="check">
             <input type="checkbox" checked={s.cnc} onChange={(e) => set({ cnc: e.currentTarget.checked })} data-field="cnc" />
             <span>CNC: Shapeoko 5 Pro 4×4</span>
