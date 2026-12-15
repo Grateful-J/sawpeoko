@@ -2,16 +2,20 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { blankBit, readSetup, setupProblem, shopSetup, stockPlan, switchHead, withProjectBits } from "../cam/project";
+import { applyToShop, blankBit, readSetup, setupProblem, shopSetup, stockPlan, switchHead, withProjectBits } from "../cam/project";
 import { defaultShop } from "../cam/store";
 import { decodeC2d } from "../c2d/model";
+import { applyPreset, defaults, importOp, MATERIALS, plan as planCabinet } from "../../plugins/cabinet-generator/cabinet.js";
+import type { Nesting } from "../kernel/types";
 import { cabinetNest, newDoc, pkg } from "./cabinetNest.testkit";
+import { nestLeft } from "../progress/nestLeft";
+import { planBits } from "./bitPlan";
 import { blankStats, excluded } from "./blanks";
 import { routerSheetProblems } from "./cnc";
 import { sheetC2d } from "./c2dJob";
 import { nestingDxf } from "./dxf";
 import { jobSheets } from "./jobsheet";
-import { sheetGate } from "./sheetGate";
+import { blankProblem, sheetGate } from "./sheetGate";
 import { cncDxfOptions } from "./tool-layers";
 
 const inch = .0254;
@@ -91,6 +95,44 @@ run("CNC blank preference", () => {
     expect(!refused.ok && refused.why.join()).toMatch(/reserve room/);
     n.pieces[0].placements[0].y = inch/2;
     expect(sheetGate(n,[],bit)).toHaveLength(1);
+  });
+
+  it("holds its edge room with the 8 mm bit and the bits picked to save changes", async () => {
+    const s = {...switchHead(setup,"spindle"), changeMinutes:4};
+    const shop = applyToShop(defaultShop(),s);
+    const wide = blankBit(s,shop.tools);
+    expect(wide).toBe(.008);
+    const {all,n,measured} = await cabinetNest("drawers",false,{blank:{...pref,bit:wide},kerf:25/64*inch});
+    const {bits} = planBits({n,measured,shop,units:"sixteenth",through:.5})!;
+    const jobs = jobSheets(all,measured,shop,"sixteenth","Test",()=>"Base",undefined,bits);
+    // Worked out here, not with the app's reserve: band, error and the whole bit, in mm.
+    const edge = 12.7+6.35+8;
+    for(const [index,p] of n.pieces.entries()) {
+      const dxf = nestingDxf(n,"lwpolyline",measured.features,{piece:index,overcut:true,...cncDxfOptions(jobs[index])});
+      expect(sheetGate(n,[{index,text:dxf}],{diameter:wide,name:"8 mm"})).toEqual([]);
+      const res = sheetC2d({n,index,sheet:jobs[index],dxf,shop,options:{hold:"other",through:.5,chips:true}});
+      if(!res.ok) throw Error(res.why.join(", "));
+      const file = decodeC2d(res.sheet.file);
+      expect([file.width,file.height].map(v=>v!.toFixed(2))).toEqual([p.length,p.width].map(v=>(1000*v).toFixed(2)));
+      for(const q of p.placements)
+        expect(1000*Math.min(q.x,q.y,p.length-q.x-q.dx,p.width-q.y-q.dy)).toBeGreaterThan(edge-1e-6);
+    }
+  });
+
+  it("lays out what is left on the same blanks", async () => {
+    const d = await newDoc();
+    const cab = planCabinet(applyPreset(defaults(false),"base",false),false);
+    d.apply_named_batch(JSON.stringify({name:"Base",ops:[importOp(cab.parts,[0,0,0],"Base","Base",Object.values(MATERIALS))]}));
+    d.apply_op(JSON.stringify(stockPlan(JSON.parse(d.stock_library()),setup,false,bit.diameter,tools).op));
+    const whole: Nesting = JSON.parse(d.nest("{}"));
+    const rest = whole.pieces.slice(1).flatMap(p=>p.placements).map(q=>q.item);
+    const copy = await newDoc();
+    copy.open_shz(d.save_shz("frac-in",new Uint8Array(),""));
+    const left = nestLeft(copy,{},rest);
+    expect(left.settings.blank).toEqual(whole.settings.blank);
+    expect(blankStats(left)!.short).toBeGreaterThan(0);
+    expect(routerSheetProblems(left,"sixteenth")).toEqual([]);
+    expect(blankProblem(left,bit)).toBeNull();
   });
 
   it("plans one uniform size when the preferred depth equals the maximum", async () => {
