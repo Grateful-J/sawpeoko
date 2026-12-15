@@ -127,6 +127,9 @@ textarea{width:100%;min-height:54px;resize:vertical;border:1px solid var(--line)
 .units-hint button:hover{background:var(--accent);color:var(--accent-ink)}
 /* The hint sits clear of the demo banner's band (centred, bottom 52px, which the chip's column crosses at every width). */
 .vcb .hint.err b{color:var(--warn-ink)}
+.vp .hud button{display:inline-flex;align-items:center;gap:4px;font:600 12px var(--mono);padding:2px 9px;border-radius:4px;background:var(--panel);border:1px solid var(--accent);color:var(--fg);cursor:pointer;pointer-events:auto}
+.vp .hud button:hover{background:var(--rail)}
+.vp .hud button.on{background:var(--accent);color:var(--accent-ink)}
 .vp .hud span.err{color:var(--warn-ink)}
 .vp .tip[hidden]{display:none}
 .vp canvas{touch-action:none}
