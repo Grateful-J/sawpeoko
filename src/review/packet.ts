@@ -9,6 +9,7 @@ import { checksAround } from "../../plugins/cabinet-generator/blindrow.js";
 import { underLam } from "../../plugins/cabinet-generator/laminate.js";
 import { frontProud, laminateOf, trimChecks, trimEnds } from "../../plugins/cabinet-generator/trim.js";
 import { check, membership, withGrid, type Room } from "../../plugins/room-layout/room.js";
+import { surveyFindings } from "../../plugins/room-layout/survey.js";
 import { applianceFindings } from "../../plugins/room-layout/appliances.js";
 import type { ProjectSetup } from "../cam/project";
 import type { Shop } from "../cam/store";
@@ -40,6 +41,7 @@ export interface ReviewInput {
   objects?: { id: number; parent: number | null }[];
   /** `pluginManager.doc.get("com.sawhorse3d.room-layout", "rooms")`. */
   roomStore: unknown;
+  wallSurvey?: unknown;
   /** `pluginManager.doc.get(CABINET_PLUGIN, "project")`: the project every cabinet is meant to follow (docs/PROJECT-DEFAULTS.md). */
   projectStore?: unknown;
   cutList: CutList | null;
@@ -122,7 +124,7 @@ export function reviewPacket(input: ReviewInput) {
       // The panel's check reads the project's heights (with the grid the document's units give) and the base frames: a cabinet on a
       // frame is not "above the floor", as the panel says.
       const project = withGrid(input.projectStore ?? null, metric);
-      roomFindings = [...check(room, rcabs, fmt, project, baseFramesOf(nodes, defs, found.group)), ...applianceFindings(room, rcabs, fmt)].map((f) => ({ tone: f.tone, text: f.text }));
+      roomFindings = [...check(room, rcabs, fmt, project, baseFramesOf(nodes, defs, found.group)), ...applianceFindings(room, rcabs, fmt), ...surveyFindings(room, rcabs, input.wallSurvey, fmt)].map((f) => ({ tone: f.tone, text: f.text }));
     } catch (e) {
       notes.push(`The room's check could not run (${e instanceof Error ? e.message : String(e)}).`);
     }
