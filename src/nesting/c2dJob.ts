@@ -283,6 +283,9 @@ interface SheetPlan {
 function planSheet(input: SheetC2dInput, place = true): SheetPlan {
   const { sheet } = input;
   const why: string[] = [];
+  const blank=input.n.settings.blank;
+  if (blank && sheet.layers.some(l=>l.cut && !(l.tool?.diameter && l.tool.diameter<=blank.bit+1e-9)))
+    why.push("Reapply Project setup to reserve room for every cutter.");
   const shapes = shapesOf(input.dxf, why);
   const count = new Map<string, number>();
   for (const s of shapes) count.set(s.layer, (count.get(s.layer) ?? 0) + 1);

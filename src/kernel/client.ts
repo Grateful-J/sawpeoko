@@ -521,6 +521,12 @@ export class KernelClient {
     return c;
   }
 
+  async blankPreview(op: KernelOp): Promise<Nesting> {
+    const n = (await this.call({kind:"blankPreview", op})).nesting;
+    if (!n) throw new Error("Could not preview stock.");
+    return n;
+  }
+
   async sheetOrder(rotateFronts: boolean): Promise<Nesting> {
     const n = (await this.call({ kind: "sheetOrder", rotateFronts })).nesting;
     if (!n) throw new Error("No supplier sheet plan returned.");

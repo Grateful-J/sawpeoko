@@ -3143,7 +3143,7 @@ export function App() {
       let changed = 0;
       void applyFromStock(
         (lib) => {
-          const plan = stockPlan(lib, setup, metric, profile);
+          const plan = stockPlan(lib, setup, metric, profile, shop.tools);
           // A sheet that only got another grain was not set to a thickness.
           changed = plan.lines.filter((l) => l.from !== l.to).length;
           rememberSheets(plan.measured.map((m) => caliperKey(m.stock, m.thickness)));

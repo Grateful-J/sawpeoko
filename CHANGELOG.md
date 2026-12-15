@@ -14,6 +14,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Sawpeoko can work out where a sheet's tabs go: on straight edges clear of the corners, where a trim router sits flat, off the edges that show where it can, and enough of them that no part can turn. A part that cannot be held is refused by its tag. [Holding tabs](docs/HOLDING-TABS.md) has the rules and how to trim them off.
 - A sheet's cutting time counts its tabs: about a second each.
 
+### Added (CNC blank sizes, 2026-12-15)
+
+- **Project setup → Stock** can prefer shorter X or Y blanks, and keep larger exceptions within measured limits. Parts turn on them as **Grain** there says. Preview quantities by size and review hold-down space before trimming. Nesting favors an open front-right corner. Verify fixtures and machine travel separately.
+- **What is left** gives a sheet a new file number when its blank is another size, so it never shares one with a file made for the old size.
+
 ### Added (Grain free by default, 2026-12-15)
 
 - **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.

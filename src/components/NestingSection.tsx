@@ -5,12 +5,14 @@
 // labelled with its tag (hover: its name and size, and the part lights up in the model;
 // click: select it), the cuts in order underneath; the SVG, DXF and PDF exports; and a check of
 // a Carbide Create file before it is cut (C2dCheck).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CutFocus } from "./CutListPane";
 import { buildChoices, buildOrder, orderText } from "../nesting/buildOrder";
 import { cabinetLabel, cutMatch, type Assembly } from "../lib/assembly";
 import { onShop } from "../cam/shop";
 import { C2dCheck } from "./C2dCheck";
+import { Deferred } from "./Deferred";
+const BlankBatch=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankBatch})));
 import type { SheetTime } from "../nesting/c2dJob";
 import { minutesText } from "../nesting/cutTime";
 import { bitName, LAYER_ZERO, narrowestText, orderSummary, stepBefore, stepText, type JobSheet } from "../nesting/jobsheet";
@@ -22,7 +24,7 @@ import { handWorkLegend, KERF_MAX, nestProblems, type HandWork } from "../nestin
 import { spacingLine, trimMin } from "../nesting/spacingFix";
 import type { NestSettingsPatch } from "../nesting/settingsQueue";
 import { FINISH_SAW_HELP, SCORE_INCH, SCORE_METRIC, SCORE_MIN, scoreDepthOf } from "../nesting/sawFinish";
-import { ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueText, JOINT_LOSS_DEFAULT, type Units, nestNote, nestSummary, pieceCount, pieceNumber, pieceYield, placedSize, reasonText, stripText } from "../nesting/format";
+import { exactU, ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueText, JOINT_LOSS_DEFAULT, type Units, nestNote, nestSummary, pieceCount, pieceNumber, pieceYield, placedSize, reasonText, stripText } from "../nesting/format";
 
 export interface NestingSectionProps {
   nesting: Nesting | null;
@@ -669,6 +671,7 @@ export function NestingSection(p: NestingSectionProps) {
   // The part last clicked in a diagram: its grain can be set under that diagram.
   const [picked, setPicked] = useState<string | null>(null);
   // The router sheet whose job sheet is open (its number in the nesting), if any.
+  const [blankError,setBlankError]=useState("");
   const [jobFor, setJobFor] = useState<number | null>(null);
   const r = p.rounding;
   const s = n ? nestSummary(n, r) : null;
@@ -951,6 +954,10 @@ export function NestingSection(p: NestingSectionProps) {
             </div>
           ) : null}
           {n.pieces.length === 0 && !n.unplaced.length ? <p className="placeholder">No parts to nest yet: the cut list is empty.</p> : null}
+          {n.settings.blank && <Deferred what="Blank sizes" fail={setBlankError} fallback={<p>Loading blank sizes…</p>}>
+            <BlankBatch n={n} units={r}/>
+          </Deferred>}
+          {blankError && <p role="alert">{blankError}</p>}
           {browse.nav}
           {browse.shown.map((piece) => (
             <figure key={piece.index} className="nest-piece" data-piece={piece.index} data-kind={piece.kind} data-saw={piece.saw ? "true" : undefined}>
@@ -961,6 +968,7 @@ export function NestingSection(p: NestingSectionProps) {
                 <b>{pieceNumber(piece)}</b> {saw || piece.kind === "board" ? <span className={`via${piece.saw ? " saw" : ""}`}>{piece.kind === "board" ? "Miter saw" : piece.saw ? "Track saw" : "CNC"}</span> : null} <span className="stock">{piece.stock}</span>
                 {piece.material ? <span className="mat"> · {piece.material}</span> : null}
                 <small>
+                  {n.settings.blank && piece.kind==="sheet" && !piece.saw && <b>Blank X {exactU(piece.length,r)} × Y {exactU(piece.width,r)} · </b>}
                   {pieceYield(piece, r)}
                   {piece.guillotine ? "" : " · not all straight cuts"}
                 </small>
