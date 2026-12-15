@@ -12,7 +12,9 @@ Samsung’s [RF24BB6200 specification sheet V12](https://image-us.samsung.com/Sa
 
 The [Samsung builder catalog](https://image-us.samsung.com/SamsungUS/samsungbusiness/samsung-builder/product-catalog/2024_07_29_SEA_Catalog_2024_FullBook_7.29.24.pdf#page=80), printed p. 157, RF24BB6200 air clearances, gives each side and top as “3/8"” and the back as “2"”. The V12 sheet agrees on sides and top but gives a 1 in rear minimum. Use 2 in as the editable planning allowance until the connections and installation guide are checked. V12 also calls for 2½ in on a hinge side where the handle could contact a wall. Check door and drawer travel separately.
 
-A 36½ in opening less two ⅜ in allowances gives the 35¾ in unit. With ⅜ in above, the cabinet bottom is 70⅜ in from the floor. Depth from the wall is 2 + 24 + 4¾ = 30¾ in. The upper stays on the wall.
+**Measured in the shop, 2026-12-15, by tape (the owner allows for error):** 36 in wide, 70 in tall and 70¼ in with the upper hinges, 28¾ in deep. The parts of that depth were given as 24 in case, ½ in seal and 4½ in doors, which add to 29 in. The width is ¼ in more than Samsung's and the height ¼ in more; the depth agrees. The app starts from the larger: 36 × 70¼ × 28¾ in.
+
+A 36¾ in opening less two ⅜ in allowances gives the 36 in unit. With ⅜ in above the hinges, the cabinet bottom is 70⅝ in from the floor. Depth from the wall is 2 + 24 + 4¾ = 30¾ in. The upper stays on the wall.
 
 ## DW80BB707012AA
 

@@ -48,7 +48,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Room layout)
 
-- New microwaves, refrigerators and dishwashers use the shop’s Samsung white glass models. Apply the sizes to an existing appliance with **Use Samsung**. Set the fridge’s space behind it independently of its depth and choose recessed handles.
+- New microwaves, refrigerators and dishwashers use the shop’s Samsung white glass models. Apply the sizes to an existing appliance with **Use Samsung**. The refrigerator starts at the size measured in the shop, hinges included: 36 × 70 1/4 × 28 3/4 in. A saved one keeps its size until you press **Use measured size**. Set the fridge’s space behind it independently of its depth and choose recessed handles.
 
 - Replace a range hood with an editable Samsung Bespoke microwave. Hide the ductwork behind a separate access panel and check the clear shelf space left above it. The preview stays out of cut files.
 

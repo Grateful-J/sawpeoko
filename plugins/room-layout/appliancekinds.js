@@ -3,18 +3,20 @@
 // round it, and how a read-back appliance is checked. Pure data, no imports, so room.js can read a saved room with it.
 //
 // Editable starting values. Samsung models and clearance choices are documented in
-// docs/research/bespoke-appliances.md. The gas range model is still unknown.
+// docs/research/bespoke-appliances.md, with the shop's own tape measurements: the larger of the two is the start.
+// The gas range model is still unknown.
 // Wine fridge: TCL TRW052S3AS, from TCL's manual (docs/research/hardware-sources.md): unit
 // 23.4 x 33.1 x 22.4 in (W x H x D, p. 10) in a cut-out of more than 23.8 W x 33.2 H in (p. 13). That leaves 0.4 in
 // across, 0.2 in a side, and 0.1 in over it: room to slide it out for service, under a countertop that runs over it.
 
 /** @typedef {"range" | "refrigerator" | "dishwasher" | "wine" | "winerack" | "microwave" | "other"} ApplianceKind */
-/** The run kind a kind goes on: base (a floor strip), tall (floor to the upper top) or wall (a microwave in the uppers' band).
+/** `taped`: the sizes are the shop's own tape measurements of its `model`, not the maker's sheet.
+ * The run kind a kind goes on: base (a floor strip), tall (floor to the upper top) or wall (a microwave in the uppers' band).
  * `counter`: a countertop over a base run passes `over` the appliance (a dishwasher under the counter) or `stop`s at it.
- * Sizes in inches here (starting values); room.js keeps metres. @type {Record<ApplianceKind, { label: string, run: "base" | "tall" | "wall", width: number, height: number, depth: number, left: number, right: number, above: number, rear?: number, model?: string, counter: "over" | "stop" }>} */
+ * Sizes in inches here (starting values); room.js keeps metres. @type {Record<ApplianceKind, { label: string, run: "base" | "tall" | "wall", width: number, height: number, depth: number, left: number, right: number, above: number, rear?: number, model?: string, taped?: boolean, counter: "over" | "stop" }>} */
 export const KINDS = {
   range: { label: "Range", run: "base", width: 30, height: 36, depth: 25, left: 0, right: 0, above: 0, counter: "stop" },
-  refrigerator: { label: "Refrigerator", run: "tall", model: "RF24BB620012", width: 35.75, height: 70, depth: 28.75, left: 0.375, right: 0.375, above: 0.375, rear: 2, counter: "stop" },
+  refrigerator: { label: "Refrigerator", run: "tall", model: "RF24BB620012", taped: true, width: 36, height: 70.25, depth: 28.75, left: 0.375, right: 0.375, above: 0.375, rear: 2, counter: "stop" },
   dishwasher: { label: "Dishwasher", run: "base", model: "DW80BB707012AA", width: 23.875, height: 33.875, depth: 25, left: 0.0625, right: 0.0625, above: 0.25, counter: "over" },
   // TCL TRW052S3AS (above): it slides in under the countertop, which runs over it.
   wine: { label: "Wine fridge", run: "base", width: 23.4, height: 33.1, depth: 22.4, left: 0.2, right: 0.2, above: 0.1, counter: "over" },

@@ -5,7 +5,7 @@ import { aKind, KINDS } from "../../plugins/room-layout/appliancekinds.js";
 import { applianceBox, check, cutTop, emptyRoom, footprint, frameOnRun, membership, readHeights, readRoom, tops, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
 import { roomItems } from "../../plugins/room-layout/items.js";
 
-// The fridge wall (the owner's): a tall pantry 25 in wide off the wall, room for a 35.75 in refrigerator with 3/8 in
+// The fridge wall (the owner's): a tall pantry 25 in wide off the wall, room for a 36 in refrigerator with 3/8 in
 // either side and 3/8 in above it, a second 25 in pantry, and a 24 in deep cabinet over the fridge from above its
 // clearance up to the project's upper top. The room is 12 ft long on wall 0 and 8 ft high; the project has heights
 // (ceiling 96 in, 1 1/2 in ceiling gap: upper top 94 1/2 in).
@@ -82,8 +82,8 @@ describe("the fridge wall", () => {
     const { room, fridge } = fridgeWall();
     expect(fridge.name).toBe("Refrigerator");
     expect(fridge.at / IN).toBeCloseTo(25.375, 6);
-    expect(fridge.width / IN).toBeCloseTo(35.75, 6);
-    expect(fridge.height / IN).toBeCloseTo(70, 6);
+    expect(fridge.width / IN).toBeCloseTo(36, 6);
+    expect(fridge.height / IN).toBeCloseTo(70.25, 6);
     expect(room.appliances).toHaveLength(1);
   });
 
@@ -105,9 +105,9 @@ describe("the fridge wall", () => {
     const over = x.run;
     expect(over.kind).toBe("wall");
     expect(over.over).toBe(fridge.id);
-    expect(inch(over.from)).toBeCloseTo(25.5, 6);
+    expect(inch(over.from)).toBeCloseTo(25.25, 6);
     expect(inch(over.to)).toBeCloseTo(62, 6);
-    expect(inch(over.bottom)).toBeCloseTo(70.375, 6);
+    expect(inch(over.bottom)).toBeCloseTo(70.625, 6);
     expect(inch(over.bottom + over.height)).toBeCloseTo(94.5, 6);
     expect(inch(over.depth)).toBe(24);
   });
@@ -120,7 +120,7 @@ describe("the fridge wall", () => {
     const over = x.run;
     const p1 = cab(room, A, 1, "Pantry 1", 25, 23, 94.5, 0);
     const p2 = cab(room, A, 2, "Pantry 2", 25, 23, 94.5, 62);
-    const top = cab(room, over, 3, "Over fridge", 36.5, 24, 24.125, 0, 70.375);
+    const top = cab(room, over, 3, "Over fridge", 36.75, 24, 23.875, 0, 70.625);
     expect(top.name).toBe("Over fridge");
     const findings = check(room, [p1, p2, top], fmt, project).filter((f) => f.tone === "error");
     expect(findings).toEqual([]);
@@ -173,7 +173,7 @@ describe("placing an appliance", () => {
     const room = wall(30);
     room.runs = [run("A", 0, 30, "tall", 24, 94.5)];
     const x = addAppliance(room, [], "refrigerator", "A");
-    expect("error" in x && x.error).toBe("Run A has a 30 in gap; a refrigerator with its sides needs 36.5 in: move a cabinet, or add it on another run.");
+    expect("error" in x && x.error).toBe("Run A has a 30 in gap; a refrigerator with its sides needs 36.75 in: move a cabinet, or add it on another run.");
   });
 
   it("puts a microwave in the uppers, at the run's bottom, and refuses it on a base run", () => {
@@ -244,10 +244,10 @@ describe("the box and the space it needs", () => {
   it("is the box along its run, the space its clearance wider, and up to the space above", () => {
     const { room, fridge } = fridgeWall();
     const b = applianceBox(room, fridge)!;
-    expect(b.box.poly.map((p) => [inch(p[0]), inch(p[1])])).toEqual([[25.875, 2], [61.625, 2], [61.625, 30.75], [25.875, 30.75]]);
-    expect(inch(b.box.z1)).toBeCloseTo(70, 6);
-    expect(inch(b.space.z1)).toBeCloseTo(70.375, 6);
-    expect(inch(b.space.poly[0][0])).toBeCloseTo(25.5, 6);
+    expect(b.box.poly.map((p) => [inch(p[0]), inch(p[1])])).toEqual([[25.625, 2], [61.625, 2], [61.625, 30.75], [25.625, 30.75]]);
+    expect(inch(b.box.z1)).toBeCloseTo(70.25, 6);
+    expect(inch(b.space.z1)).toBeCloseTo(70.625, 6);
+    expect(inch(b.space.poly[0][0])).toBeCloseTo(25.25, 6);
     expect(inch(b.space.poly[1][0])).toBeCloseTo(62, 6);
     expect(b.opens).toBe("front");
   });
@@ -321,7 +321,7 @@ describe("a run with more than one space that holds the appliance", () => {
   });
 
   it("a refrigerator stands its side clearance in from the space's edge", () => {
-    // Tall run, 144 in; a 25 in pantry from 50 to 75 in. A refrigerator with its sides takes 36.5 in: both spaces hold it.
+    // Tall run, 144 in; a 25 in pantry from 50 to 75 in. A refrigerator with its sides takes 36.75 in: both spaces hold it.
     const room = wall(144);
     const A = run("A", 0, 144, "tall", 24, 94.5);
     room.runs = [A];
@@ -531,7 +531,7 @@ describe("the shop's white glass appliances", () => {
     for (const [kind,model,w,h,d,opening,top] of [
       ["microwave","ME19CB704112AA",29+7/8,17+1/16,16.5,30,17+1/16],
       ["dishwasher","DW80BB707012AA",23+7/8,33+7/8,25,24,34+1/8],
-      ["refrigerator","RF24BB620012",35+3/4,70,28+3/4,36.5,70+3/8],
+      ["refrigerator","RF24BB620012",36,70+1/4,28+3/4,36.75,70+5/8],
     ] as const) {
       const x=startSize(kind);
       expect(KINDS[kind].model).toBe(model);

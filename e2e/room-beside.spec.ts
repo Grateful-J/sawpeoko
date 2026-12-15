@@ -11,7 +11,7 @@ const panel = (page: Page) => page.locator(`[data-panel="${roomPanel}"]`);
 const runLength = (page: Page) => panel(page).locator('[data-table="runTable"] tbody tr', { hasText: "Tall" }).locator("td").nth(3);
 /** Run A's Left as the run table shows it: its length less its cabinets and its appliances with their clearances. */
 const runLeft = (page: Page) => panel(page).locator('[data-table="runTable"] tbody tr', { hasText: "Tall" }).locator("td").nth(5);
-const fridge = async (page: Page) => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 35.75) < 0.01 && Math.abs(s.max[2] - 70) < 0.01);
+const fridge = async (page: Page) => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 36) < 0.01 && Math.abs(s.max[2] - 70.25) < 0.01);
 /** The cabinet's own parts (the 84 in tall ones), as [lowest x, highest x]. */
 const cabinetX = async (page: Page) => {
   const own = (await solids(page)).filter((s) => Math.abs(s.max[2] - 84) < 0.01);
@@ -40,14 +40,14 @@ test("a refrigerator right of a placed pantry: its box against the cabinet, the 
 
   const [c0] = await cabinetX(page);
   await right.click();
-  // Facing wall 1, right is toward x = 0: the box's high end is 3/8 in off the cabinet's low end, and it is 35.75 in wide.
+  // Facing wall 1, right is toward x = 0: the box's high end is 3/8 in off the cabinet's low end, and it is 36 in wide.
   await expect.poll(async () => (await fridge(page)).length).toBe(1);
   const box = (await fridge(page))[0];
   expect(Math.abs(box.max[0] - (c0 - 0.375))).toBeLessThan(0.01);
   expect(Math.abs(box.min[1]-2)).toBeLessThan(0.01);
-  // The run was the cabinet's width; it is lengthened by the 36.5 in the refrigerator needs. The selection is still the cabinet.
-  await expect(runLength(page)).toHaveText("61 1/2 in");
-  // Left: 61.5 in less the 25 in cabinet less the 36.5 in the refrigerator takes (35.75 in and 3/8 in each side) is 0 in.
+  // The run was the cabinet's width; it is lengthened by the 36.75 in the refrigerator needs. The selection is still the cabinet.
+  await expect(runLength(page)).toHaveText("61 3/4 in");
+  // Left: 61.75 in less the 25 in cabinet less the 36.75 in the refrigerator takes (36 in and 3/8 in each side) is 0 in.
   await expect(runLeft(page)).toHaveText("0 in");
   await expect(action(page, roomPanel, "besideLeft")).toBeVisible();
   await expect(action(page, roomPanel, "besideRight")).toHaveCount(0);
@@ -102,13 +102,13 @@ test("two tall cabinets 36 in apart: the refrigerator does not fit with its side
   const fit = action(page, roomPanel, "besideFit_right");
   await expect(fit).toHaveText("Add a 35 1/4 in refrigerator right of Cabinet 2");
   await fit.click();
-  await expect.poll(async () => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 35.25) < 0.01 && Math.abs(s.max[2] - 70) < 0.01).length).toBe(1);
-  const box = (await solids(page)).find((s) => Math.abs(s.max[0] - s.min[0] - 35.25) < 0.01 && Math.abs(s.max[2] - 70) < 0.01)!;
+  await expect.poll(async () => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 35.25) < 0.01 && Math.abs(s.max[2] - 70.25) < 0.01).length).toBe(1);
+  const box = (await solids(page)).find((s) => Math.abs(s.max[0] - s.min[0] - 35.25) < 0.01 && Math.abs(s.max[2] - 70.25) < 0.01)!;
   expect(box.min[0]).toBeCloseTo(a + 0.375, 2);
   expect(box.max[0]).toBeCloseTo(b - 0.375, 2);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+z");
-  await expect.poll(async () => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 35.25) < 0.01 && Math.abs(s.max[2] - 70) < 0.01).length).toBe(0);
+  await expect.poll(async () => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 35.25) < 0.01 && Math.abs(s.max[2] - 70.25) < 0.01).length).toBe(0);
   // Escape let go of the cabinet: select it again, and the offer is back.
   await selectCabinet(page, "Cabinet 2");
   await expect(action(page, roomPanel, "besideFit_right")).toBeVisible();

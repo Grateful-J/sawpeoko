@@ -44,8 +44,8 @@ test("a cabinet over the refrigerator fills the space between two pantries, and 
   await openRoomSection(page, "appliances");
   await page.locator(`[data-panel="${roomPanel}"] [data-field="appKind"]`).selectOption("refrigerator");
   await roomAction(page, "appAdd").click();
-  // Its box (35.75 in wide, 70 in high), once the room has been rebuilt with it.
-  const fridgeBox = async () => (await solids(page)).find((s) => Math.abs(s.max[0] - s.min[0] - 35.75) < 0.01 && Math.abs(s.max[2] - 70) < 0.01);
+  // Its box (36 in wide, 70 1/4 in high), once the room has been rebuilt with it.
+  const fridgeBox = async () => (await solids(page)).find((s) => Math.abs(s.max[0] - s.min[0] - 36) < 0.01 && Math.abs(s.max[2] - 70.25) < 0.01);
   await expect.poll(fridgeBox, { message: "the refrigerator's box" }).toBeTruthy();
   const fridge = (await fridgeBox())!;
 
@@ -69,8 +69,8 @@ test("a cabinet over the refrigerator fills the space between two pantries, and 
   }, { message: "pantries either side of the fridge" }).toBe(true);
   const { p1: pantry1, p2: pantry2 } = await pantries();
   const gap = { left: pantry2.max[0], right: pantry1.min[0] };
-  expect(gap.right - gap.left).toBeGreaterThan(36.3);
-  expect(gap.right - gap.left).toBeLessThan(36.7);
+  expect(gap.right - gap.left).toBeGreaterThan(36.55);
+  expect(gap.right - gap.left).toBeLessThan(36.95);
 
   // Nothing of ours selected: the fridge's button is offered. Its depth is the panel's, 24 in to start.
   await empty(page);

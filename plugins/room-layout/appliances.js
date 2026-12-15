@@ -510,8 +510,8 @@ function editFields(room, a, cabs, heights) {
   if (source) {
     const dims=startSize(a.kind);
     const match=Math.abs(a.width-dims.width)+Math.abs(a.depth-dims.depth)+Math.abs(a.height-dims.height)<1e-9;
-    if (!match) out.push({type:"button",id:"appSamsung",label:"Use Samsung "+source});
-    out.push({type:"note",id:"appModel",tone:"info",text:(match ? "Dimensions match " : "Custom sizes · default ")+source,
+    if (!match) out.push({type:"button",id:"appSamsung",label:(KINDS[a.kind].taped ? "Use measured size of " : "Use Samsung ")+source});
+    out.push({type:"note",id:"appModel",tone:"info",text:(match ? (KINDS[a.kind].taped ? "Measured size of " : "Dimensions match ") : "Custom sizes · default ")+source,
       more:a.kind==="dishwasher" ? "Adjustable height 33⅞ to 35 in. Check the 24 in wide, 34⅛ in high, 24 in deep minimum opening. Samsung lists depths of 24¾ and 25 in. Verify the installed face." :
         a.kind==="microwave" ? "For a concealed duct bay, select the range and add the Bespoke microwave there instead." : "Check the hinge side and door swing near a wall."});
   }

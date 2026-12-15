@@ -25,7 +25,7 @@ function fridgeRoom(style?: string): { room: Room; cabs: Cab[] } {
   if (!("room" in added)) throw new Error(added.error);
   // Reproduce a saved generic refrigerator with projecting pulls, before the Samsung defaults.
   const legacy = added.appliance;
-  Object.assign(legacy,{width:36*IN,depth:29*IN,clear:{left:.5*IN,right:.5*IN,above:IN},look:{}});
+  Object.assign(legacy,{width:36*IN,height:70*IN,depth:29*IN,clear:{left:.5*IN,right:.5*IN,above:IN},look:{}});
   delete legacy.recessed;
   delete legacy.finish;
   const out = style ? { ...added.room, appliances: added.room.appliances!.map((a) => ({ ...a, style: style as never })) } : added.room;
@@ -152,7 +152,7 @@ describe("a refrigerator between two pantries", () => {
     applianceState.kind = "refrigerator";
     applianceState.run = "A";
     const note = applianceSection(room, true, cabs).find((c: { id: string }) => c.id === "appGap");
-    expect(note.text).toBe("Gap 37 in: fits a refrigerator (36.5 in with its sides).");
+    expect(note.text).toBe("Gap 37 in: fits a refrigerator (36.75 in with its sides).");
     expect(note.tone).toBe("info");
     applianceState.run = "";
   });
@@ -165,7 +165,7 @@ describe("a refrigerator between two pantries", () => {
     applianceState.run = "A";
     applianceState.edit = placed.appliances![0].id;
     const note = applianceSection(placed, true, cabs).find((c: { id: string }) => c.id === "appGap");
-    expect(note.text).toBe("Gap 37 in: fits a refrigerator (36.5 in with its sides).");
+    expect(note.text).toBe("Gap 37 in: fits a refrigerator (36.75 in with its sides).");
     applianceState.run = "";
     applianceState.edit = 0;
   });
@@ -173,12 +173,12 @@ describe("a refrigerator between two pantries", () => {
   it("refuses a gap that is too narrow in one line, with what to change", () => {
     const { room, cabs } = pantries(60); // a 35 in gap
     const x = addAppliance(room, cabs, "refrigerator", "A");
-    expect("error" in x && x.error).toBe("Run A has a 35 in gap; a refrigerator with its sides needs 36.5 in: move a cabinet, or add it on another run.");
+    expect("error" in x && x.error).toBe("Run A has a 35 in gap; a refrigerator with its sides needs 36.75 in: move a cabinet, or add it on another run.");
     applianceState.kind = "refrigerator";
     applianceState.run = "A";
     const note = applianceSection(room, true, cabs).find((c: { id: string }) => c.id === "appGap");
     expect(note.tone).toBe("warning");
-    expect(note.text).toBe("Gap 35 in: too narrow, needs 36.5 in.");
+    expect(note.text).toBe("Gap 35 in: too narrow, needs 36.75 in.");
     applianceState.run = "";
   });
 });

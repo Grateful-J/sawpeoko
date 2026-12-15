@@ -129,7 +129,7 @@ describe("a gap that holds the appliance but not its sides", () => {
     const f = besideSection(blockIn(room, cabs));
     expect(f.map((x) => x.id)).toEqual(["besideKind", "besideFit_right", "besideWhy"]);
     expect(f[1]).toEqual({ type: "button", id: "besideFit_right", label: "Add a 35.25 in refrigerator right of Pantry 29" });
-    expect(f[2]).toMatchObject({ type: "note", id: "besideWhy", tone: "info", text: "Pantry 30 stands 36 in right of Pantry 29; a refrigerator with its sides needs 36.5 in." });
+    expect(f[2]).toMatchObject({ type: "note", id: "besideWhy", tone: "info", text: "Pantry 30 stands 36 in right of Pantry 29; a refrigerator with its sides needs 36.75 in." });
   });
 
   it("shows none for a gap narrower than the body: no kind can stand there, so the block is gone", () => {
@@ -160,8 +160,8 @@ describe("the buttons and the note, by the rules", () => {
     ({ id: 29, name: "A1 · Pantry 29", tall: true, kinds: Object.keys(offers) as Beside["kinds"], offers: offers as Beside["offers"] });
   const ok: Side = { ok: true };
   const no = (error: string): Side => ({ ok: false, error });
-  const WALL = "Wall 1 ends 30 in left of Pantry 29; a refrigerator with its sides needs 36.5 in.";
-  const POST = "Pantry 30 stands 36 in right of Pantry 29; a refrigerator with its sides needs 36.5 in.";
+  const WALL = "Wall 1 ends 30 in left of Pantry 29; a refrigerator with its sides needs 36.75 in.";
+  const POST = "Pantry 30 stands 36 in right of Pantry 29; a refrigerator with its sides needs 36.75 in.";
   const ids = (f: { id?: string }[]) => f.map((x) => x.id);
 
   it("both sides ok: the kind, a button each side, no note", () => {
