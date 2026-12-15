@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (CNC blank sizes, 2026-12-15)
 
 - **Project setup → Stock** can prefer shorter X or Y blanks, and keep larger exceptions within measured limits. Parts turn on them as **Grain** there says. Preview quantities by size and review hold-down space before trimming. Nesting favors an open front-right corner. Verify fixtures and machine travel separately.
+- **What is left** gives a sheet a new file number when its blank is another size, so it never shares one with a file made for the old size.
 
 ### Added (Grain free by default, 2026-12-15)
 
