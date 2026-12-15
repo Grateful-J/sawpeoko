@@ -10,7 +10,7 @@ import { PROJECT_BITS, applyToShop, defaultBits, defaultSetup } from "../cam/pro
 import { profileBit } from "../cam/shop";
 import { defaultShop } from "../cam/store";
 import { decodeC2d } from "../c2d/model";
-import type { Placement } from "../kernel/types";
+import type { NestSettings, Placement } from "../kernel/types";
 import { sheetC2d } from "./c2dJob";
 import { cabinetNest, pkg } from "./cabinetNest.testkit";
 import { cutOut } from "./cutout.testkit";
@@ -24,8 +24,8 @@ const built = existsSync(path.join(pkg, "sawhorse_wasm_bg.wasm"));
 const run = built || process.env.REQUIRE_KERNEL ? describe : describe.skip;
 const shop = applyToShop(defaultShop(), { ...defaultSetup(), head: "spindle", spindleRpm: 18000, ...defaultBits("spindle"), owned: PROJECT_BITS.map((b) => b.id) });
 
-async function files(id: string) {
-  const { all, n, measured } = await cabinetNest(id, false, renestPatch(profileBit(shop)!.diameter, false, 0));
+async function files(id: string, extra: Partial<NestSettings> = {}) {
+  const { all, n, measured } = await cabinetNest(id, false, { ...renestPatch(profileBit(shop)!.diameter, false, 0), ...extra });
   const sheets = jobSheets(all, measured, shop, "sixteenth", "Kitchen", () => "Cabinet 1");
   const edges = (q: Placement) => edgeUses(q.name, measured.axes?.get(q.tag), IDENTITY);
   return n.pieces.map((piece, i) => {
@@ -81,6 +81,17 @@ run("holding tabs on real cabinets", () => {
       all.forEach((a, k) => {
         for (const b of [all[(k + 1) % all.length], all[(k + 5) % all.length]]) expect(cutOut(m, { without: [a, b] }).joined.every(Boolean), `sheet ${piece.index}: without ${a} and ${b}`).toBe(true);
       });
+    }
+  }, 240000);
+
+  it("on a shorter blank the tabs are on its parts and hold them, as on a full sheet", async () => {
+    const inch = 0.0254;
+    const sheets = await files("base", { blank: { x: false, size: 45 * inch, band: inch / 2, error: inch / 4, bit: profileBit(shop)!.diameter } });
+    expect(sheets.some(({ piece }) => Math.abs(piece.width - 45 * inch) < 1e-9)).toBe(true);
+    for (const { piece, made } of sheets) {
+      const cut = cutOut(decodeC2d(made("tabs").file), { narrow: true });
+      expect(cut.joined, `sheet ${piece.index}`).toEqual(piece.placements.map(() => true));
+      expect(cut.eaten, `sheet ${piece.index}`).toEqual(piece.placements.map(() => 0));
     }
   }, 240000);
 
