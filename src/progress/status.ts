@@ -41,6 +41,10 @@ export interface SheetState {
   spare: LogPart[];
   /** Its sheet goods' thickness in Stock now, when the file was made for another: do not cut it. */
   thickness: number | null;
+  /** The emptiest of its stock, kept for last: a part that fails can still go on it. */
+  room?: true;
+  /** It is the last of its stock, and this many parts of that stock are on no sheet: they may fit on it. */
+  short?: number;
 }
 
 export interface CabState {
@@ -165,6 +169,13 @@ export function statusOf(log: CutLog, wants: readonly Want[], stock: ReadonlyMap
   });
 
   const cabs = cabinets(wants, done, on);
+  keepRoom(ready, on, log.first);
+  for (const s of ready) {
+    if (s.sheet.kind !== "sheet" || s.sheet.saw || ready.some((r) => r !== s && r.sheet.stock === s.sheet.stock && !r.sheet.saw)) continue;
+    const of = new Set(log.sheets.filter((x) => x.stock === s.sheet.stock).flatMap((x) => x.parts.map((p) => p.material)));
+    const n = left.filter((l) => l.sheet === null && of.has(l.want.material)).length;
+    if (n) s.short = n;
+  }
   const order = cutOrder(ready, cabs, log.first);
   const timed = order.filter((s) => s.sheet.min !== undefined);
   return { total: wants.length, done: [...done], left, failed: recut, questions, cut, ready: order, stale, cabs, minutes: timed.reduce((m, s) => m + s.sheet.min!, 0), timed: timed.length };
@@ -186,8 +197,21 @@ function cabinets(wants: readonly Want[], done: ReadonlySet<Want>, on: ReadonlyM
   return [...out.values()].sort((a, b) => byName.compare(a.name, b.name)).map(({ at, ...c }) => ({ ...c, sheets: [...at].sort((a, b) => a - b) }));
 }
 
+/** Marks each stock's emptiest router sheet, when one is emptier than the rest. Not one that a
+ * cabinet asked for first is waiting for. */
+function keepRoom(ready: SheetState[], on: ReadonlyMap<Want, number>, first: string[]): void {
+  const wanted = new Set([...on].filter(([w]) => first.includes(w.cab ?? "No cabinet")).map(([, no]) => no));
+  const full = (s: LogSheet) => s.parts.reduce((a, p) => a + p.at[2] * p.at[3], 0) / (s.size[1] * s.size[2]);
+  const by = new Map<string, SheetState[]>();
+  for (const s of ready) if (s.sheet.kind === "sheet" && !s.sheet.saw) by.set(s.sheet.stock, [...(by.get(s.sheet.stock) ?? []), s]);
+  for (const of of by.values()) {
+    const [a, b] = [...of].sort((x, y) => full(x.sheet) - full(y.sheet));
+    if (b && full(a.sheet) < full(b.sheet) && !wanted.has(a.sheet.no)) a.room = true;
+  }
+}
+
 /** The cabinets asked for first, in order; then whichever needs the fewest more sheets, a sheet
- * other cabinets wait for breaking a tie. */
+ * other cabinets wait for breaking a tie. The sheets kept for their room are last. */
 function cutOrder(ready: SheetState[], cabs: CabState[], first: string[]): SheetState[] {
   const waiting = new Map(cabs.filter((c) => c.sheets.length).map((c) => [c.name, new Set(c.sheets)]));
   const order: number[] = [];
@@ -204,7 +228,7 @@ function cutOrder(ready: SheetState[], cabs: CabState[], first: string[]): Sheet
     take(name);
   }
   const rank = new Map(order.map((no, i) => [no, i]));
-  return [...ready].sort((a, b) => (rank.get(a.sheet.no) ?? Infinity) - (rank.get(b.sheet.no) ?? Infinity) || a.sheet.no - b.sheet.no);
+  return [...ready].sort((a, b) => Number(!!a.room) - Number(!!b.room) || (rank.get(a.sheet.no) ?? Infinity) - (rank.get(b.sheet.no) ?? Infinity) || a.sheet.no - b.sheet.no);
 }
 
 /** The cabinets a ready sheet is the last one for. */

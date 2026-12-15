@@ -217,6 +217,7 @@ export function ProgressSection(p: ProgressProps) {
         <div className="cuts-now" data-testid="cuts-next">
           <b>Next: {sheetName(open.sheet).toLowerCase()}</b> <small>{line(open)}</small>
           {open.sheet.file ? <div className="cuts-file">{open.sheet.file}</div> : null}
+          {open.short ? <p className="note" role="status"><b>Before you cut it:</b> {plural(open.short, "part")} on no sheet yet may fit on this one. Press Lay out everything left.</p> : null}
           <Sheet sheet={open.sheet} mark={(q) => (open.spare.includes(q) ? "spare" : "")} />
           <button type="button" className="btn primary" onClick={() => { p.onCut(open.sheet.no, true); setAt(open.sheet.no); }}>It is cut</button>
         </div>
@@ -238,7 +239,7 @@ export function ProgressSection(p: ProgressProps) {
       {s.ready.length > 1 ? (
         <details>
           <summary>To cut, in order ({s.ready.length})</summary>
-          <ol className="cuts-list">{s.ready.map((r) => <li key={r.sheet.no} data-sheet={r.sheet.no}><b>{sheetName(r.sheet)}</b> <small>{line(r)}</small> <button type="button" className="linkish" onClick={() => { p.onCut(r.sheet.no, true); setAt(r.sheet.no); }}>It is cut</button></li>)}</ol>
+          <ol className="cuts-list">{s.ready.map((r) => <li key={r.sheet.no} data-sheet={r.sheet.no}><b>{sheetName(r.sheet)}</b> <small>{line(r)}{r.room ? " · kept for last, most room" : ""}</small> <button type="button" className="linkish" onClick={() => { p.onCut(r.sheet.no, true); setAt(r.sheet.no); }}>It is cut</button></li>)}</ol>
         </details>
       ) : null}
       {s.cut.length ? (
