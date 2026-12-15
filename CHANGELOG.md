@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Holding tabs, 2026-12-15)
 
 - **The Carbide Create files come with holding tabs.** Set **Project setup → Router → Parts held by** to **Tabs**: each part gets four or more, off the edges that show where it can be done, in places a trim router can take them off. Before, such a sheet was refused. Files saved with any other answer are what they were. Not cut yet: check one in Carbide Create, then cut scrap.
+- **The run sheet lists the tabs**: how many, how to take them off, which parts need care, and a **T** on the map for each.
 - **The Carbide Create check catches tabs that would be cut away.** Carbide Create measures a Contour's tabs from the bottom of the cut, so a cut 0.5 mm past the sheet takes 0.5 mm off each one. When nothing would be left, the check says so and what to type.
 - The Carbide Create writer can put tabs on an outline, and refuses a file whose tabs would be cut away, missing or off the part.
 - Sawpeoko knows which edges of each nested part show once the cabinet is built: front edges, drawer tops, doors all round.
