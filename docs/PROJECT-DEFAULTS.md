@@ -161,3 +161,11 @@ the store is written in the same step, before any save can read it.
   project (a thickness not among `stocks`, a toe kick under a frame base, banding that is not the
   facing).
 - **Review file** (`src/review`): reads the saved setup, not this object.
+
+## Checking an existing layout
+
+**Check** compares the current layout with the measurements you propose. The total includes every copy of a sheet part and excludes lumber. Each row shows a part count, drawn thickness and sheet. The names below it are examples. Unplaced parts have their own warning even when their thickness matches.
+
+The check follows sheet renames and includes track-saw sheets. If a sheet has no measurement here, check it in Stock. Changing to a different sheet size may require a new layout. Review the resulting nest after Apply.
+
+The preview and CNC warnings both use the existing inclusive 0.1 mm limit. For example, 18.0 and 18.1 mm match, while 18.0 and 18.101 mm trigger a warning. The comparison allows for floating-point rounding in the subtraction. The 1.5 mm search for an existing stock record serves a separate purpose. It cannot clear a cut warning. A stock name containing the word MDF is eligible for automatic reassignment only to a project sheet also named MDF.

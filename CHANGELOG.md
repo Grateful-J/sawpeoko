@@ -8,6 +8,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.
 
+### Fixed (Stock and part checks, 2026-12-15)
+
+- **Project setup → Check** counts every sheet part, shows unplaced copies separately and compares each group with its assigned stock. A closer thickness on another sheet no longer hides a mismatch. Plywood measurements leave MDF separate. Check and the CNC warning agree at exactly 0.1 mm.
+
 ### Added (What is cut and what is left, 2026-12-15)
 
 - **Cut list > Progress** follows the job at the machine. Saving the Carbide Create or CNC files sets the plan; it shows the next sheet, how long is left and how far each cabinet is. Mark a sheet cut, click a part that failed, tick the cabinet to finish first.

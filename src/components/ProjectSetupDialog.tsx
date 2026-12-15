@@ -8,12 +8,13 @@ import "./ProjectSetupDialog.css";
 import type { Nesting, StockLibrary } from "../kernel/types";
 import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, CHANGE_MINUTES_START, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
 import type { Tool } from "../cam/tools";
-import { exactU, lenU, type Units } from "../nesting/format";
+import { lenU, type Units } from "../nesting/format";
 import type { UnitSystem } from "../lib/units";
 import { FINISH_SAW_HELP } from "../nesting/sawFinish";
 import { LenInput, NumInput } from "./CncSetupDialog";
 import { ProjectLaminateFields, laminateLine } from "./ProjectLaminate";
 import { ProjectPullsFields, pullsLine } from "./ProjectPulls";
+import { ProjectPartsCheck } from "./ProjectPartsCheck";
 import { ProjectSharedFields, sharedLine } from "./ProjectShared";
 
 export interface ProjectSetupDialogProps {
@@ -122,7 +123,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   // "Base boxes 31 5/16 in, uppers 39 in, tall 89 1/2 in", from the one place the arithmetic lives.
   const readout = s.heights ? (() => { const r = heightsOf(s.heights, s.base, heightGrid(metric)); return `${s.base === "frame" ? "Base boxes" : "Base cabinets"} ${lenU(r.baseBox, p.rounding)}${s.base === "frame" ? "" : " with the kick"}, uppers ${lenU(r.upperHeight, p.rounding)}, tall ${lenU(r.tallBox, p.rounding)}`; })() : null;
   const setHeight = (patch: Partial<ProjectHeights>) => s.heights && set({ heights: { ...s.heights, ...patch } });
-  const drawn = useMemo(() => drawnCheck(p.nesting, s), [p.nesting, s]);
+  const drawn = useMemo(() => step === "check" ? drawnCheck(p.nesting, s, plan) : [], [step, p.nesting, s, plan]);
 
   const setHead = (head: Head) => setS((x) => switchHead(x, head));
   const setThickness = (role: (typeof ROLES)[number]["id"], v: number | null) => set({ thickness: { ...s.thickness, [role]: v } });
@@ -408,20 +409,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             </>
           ) : null}
           {drawn.length ? (
-            <>
-              <h5>Parts in the model</h5>
-              <ul className="project-list" aria-label="Parts by thickness">
-                {drawn.map((d) => (
-                  <li key={d.drawn} className={d.status === "ok" ? undefined : "err"} data-status={d.status}>
-                    {d.status === "ok" ? "✓ " : "⚠ "}
-                    {exactU(d.drawn, p.rounding)}: {d.parts.length} {d.parts.length === 1 ? "part" : "parts"}
-                    {d.status === "off" && d.sheet !== null ? <small> drawn at {caliper(d.drawn, metric)}, your sheet is {caliper(d.sheet, metric)}: rebuild these cabinets (Cabinets panel › 4 · Materials) before cutting.</small> : null}
-                    {d.status === "none" ? <small> no measured sheet this thick.</small> : null}
-                    <small className="note"> {d.parts.slice(0, 6).join(", ")}{d.parts.length > 6 ? "…" : ""}</small>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <ProjectPartsCheck rows={drawn} units={p.rounding} />
           ) : null}
         </div>
       ) : null}
