@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Carbide Create check, 2026-12-15)
+
+- A pocket the bit plainly fits is no longer refused with "can't confirm the bit fits". It hit about 1 pocket in 130, by where the pocket lay on the sheet, and stopped the whole sheet's Carbide Create file.
+
 ### Added (Cabinet cut order, 2026-12-15)
 
 - **Cut list → Nesting → Cut order** brings forward the sheets for lowers, uppers, a run or one cabinet. See when the last carcass parts come off and follow the checklist in the CNC job sheets or Carbide Create run sheet. Mixed sheets, yield and file numbers stay the same.
