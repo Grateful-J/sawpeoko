@@ -2,9 +2,9 @@
 // cut" or the problems that would waste the sheet, by layer, each with its fix. The file is read
 // here and goes nowhere (src/c2d/check.ts); nothing is written. Anything it cannot read is a
 // problem, never a pass.
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { checkC2d, type C2dResult } from "../c2d/check";
-import { loadOptions, saveOptions } from "../c2d/options-store";
+import { loadOptions, onOptions, saveOptions } from "../c2d/options-store";
 import type { CheckOptions } from "../c2d/options";
 import { C2dCheckSettings } from "./C2dCheckSettings";
 import { C2dFixCopy } from "./C2dFixCopy";
@@ -29,12 +29,15 @@ export function C2dCheck() {
   const [over, setOver] = useState(false);
   const [options, setOptions] = useState(loadOptions);
 
+  const latest = useRef(options);
+  useEffect(() => onOptions(recheck), []);
+
   async function take(f: File) {
     let result: C2dResult;
     let file: Uint8Array | null = null;
     try {
       file = await bytesOf(f);
-      result = checkC2d(file, options);
+      result = checkC2d(file, latest.current);
     } catch {
       file = null;
       result = { ready: false, problems: [{ layer: null, text: "This file could not be read", fix: "Pick the .c2d again" }], warnings: [], cuts: [] };
@@ -44,8 +47,12 @@ export function C2dCheck() {
 
   /** A changed setting is kept on this device and the file already picked is checked again. */
   function change(o: CheckOptions) {
+    if (!saveOptions(o)) recheck(o);
+  }
+
+  function recheck(o: CheckOptions) {
+    latest.current = o;
     setOptions(o);
-    saveOptions(o);
     setShown((s) => (s?.file ? { ...s, result: checkC2d(s.file, o), run: s.run + 1 } : s));
   }
 

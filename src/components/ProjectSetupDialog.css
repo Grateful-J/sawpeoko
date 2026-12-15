@@ -1,0 +1,13 @@
+.project-dialog .cam-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.project-dialog .cam-tabs:has(:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.setup-measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 8px; }
+.setup-measures .btn { display: grid; text-align: left; padding: 10px; gap: 4px; white-space: normal; }
+.setup-measures span { font-size: 12px; color: var(--muted); }
+.setup-measures b { font: 600 17px var(--display); font-variant-numeric: tabular-nums; }
+.setup-links { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 600px) {
+  .project-dialog .cam-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .project-dialog .cam-tabs:has(:nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+  .setup-measures { grid-template-columns: 1fr; }
+  .setup-measures .btn { grid-template-columns: 1fr auto; align-items: center; }
+}
