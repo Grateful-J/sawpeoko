@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Cabinet cut order, 2026-12-15)
+
+- **Cut list → Nesting → Cut order** brings forward the sheets for lowers, uppers, a run or one cabinet. See when the last carcass parts come off and follow the checklist in the CNC job sheets or Carbide Create run sheet. Mixed sheets, yield and file numbers stay the same.
+
 ### Added (Laminate bought as sheets, 2026-12-13)
 
 - **A cabinet can be planned for laminate you glue on yourself**: both faces of its doors and drawer faces, its edges as strips of the same sheet, its sides and its underside. The sizes you type stay the finished ones, so every layer comes off the wood: a hinge cup is bored shallower and ends up Blum's 13 mm deep once the laminate is on. A cabinet without it is cut exactly as before.
