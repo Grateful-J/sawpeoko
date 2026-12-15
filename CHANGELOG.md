@@ -18,6 +18,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A pocket the bit plainly fits is no longer refused with "can't confirm the bit fits". It hit about 1 pocket in 130, by where the pocket lay on the sheet, and stopped the whole sheet's Carbide Create file.
 
+### Added (Bar cabinet latches, 2026-12-15)
+
+- **6 · Hardware → Zenyoung push latch** leaves door pulls and their holes off the selected cabinet. The shopping list counts the latches and **Cuts and holes** shows how to locate them by hand. Drawer pulls and the chosen hinges stay in place.
+
 ### Fixed (Saving right after Generate, 2026-12-15)
 
 - Save pressed the moment a cabinet is made waits for it and saves. It used to say "Finish the cabinet edit, then save again" although nothing was left to finish.

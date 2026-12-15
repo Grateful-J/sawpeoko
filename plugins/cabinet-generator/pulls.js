@@ -31,7 +31,7 @@ export function pullPatch(s, pulls) {
   if (!pulls) return {};
   /** @type {Record<string, string | number>} */
   const out = {};
-  const doors = hasDoors(s) && s.hingeClose !== "push";
+  const doors = hasDoors(s) && !s.zenyoung && s.hingeClose !== "push";
   const kind = heightKind(s);
   const style = styleOf(pulls);
   const doorPick = kind === "wall" ? style.upperDoor : style.lowerDoor;

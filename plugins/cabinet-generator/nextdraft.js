@@ -36,6 +36,7 @@ export function nextDraft(typed, project, metric) {
   for (const k of RESET) reset[k] = start[k];
   /** @type {Sizes} */
   let s = { ...typed, ...reset, ...bowlDefaults(), ...microDefaults() };
+  delete s.zenyoung;
   // One microwave to a kitchen: its section is shelves in the next cabinet.
   for (const k of /** @type {const} */ (["sec1In", "sec2In", "sec3In", "sec4In"])) if (s[k] === "microwave") s[k] = "shelves";
   if (!project) return s;
