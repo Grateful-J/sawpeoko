@@ -1940,6 +1940,8 @@ async function exclusive(fn) {
 /** A button press (or the frame tool's click, or the command) being handled: a second one
  * meanwhile is dropped, so a double-click does it once. */
 let pressing = false;
+/** Settles when the last button press is done: after the model change it made, which is in `chain`. */
+let pressed = /** @type {Promise<unknown>} */ (Promise.resolve());
 /** Recheck the current selection and row before applying the preview or the Rows shortcut.
  * @param {string} id */
 async function convertBlind(id) {
@@ -1963,11 +1965,18 @@ async function convertBlind(id) {
 async function press(fn) {
   if (pressing) return undefined;
   pressing = true;
-  try {
-    return await fn();
-  } finally {
-    pressing = false;
-  }
+  const run = (async () => {
+    try {
+      return await fn();
+    } finally {
+      pressing = false;
+    }
+  })();
+  pressed = run.then(
+    () => {},
+    () => {},
+  );
+  return run;
 }
 
 /** Why a cabinet is not rebuilt as the panel changes, or null. @param {Focus} f @param {Snapshot} snap */
@@ -2246,10 +2255,14 @@ async function prepareSave(queuedSave) {
   if (!busy()) return;
   const retry = "Finish the cabinet edit, then save again.";
   if (queuedSave) throw new Error(retry);
-  await flushEdit();
-  await flushBase();
-  await chain;
-  if (doc !== docCount || busy()) throw new Error(retry);
+  // A press ends after the change it made (the panels are read again), and can make more than one change.
+  while (doc === docCount && busy()) {
+    await flushEdit();
+    await flushBase();
+    await chain;
+    await pressed;
+  }
+  if (doc !== docCount) throw new Error(retry);
 }
 
 /** Rebuild the cabinet being edited a moment after the last change. */
