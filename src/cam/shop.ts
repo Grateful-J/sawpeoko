@@ -6,7 +6,7 @@
 //   const r = feedsFor(toolById(shop, "seed-compression")!, "baltic-birch", "profile");
 //   r.feedIpm, r.dial, r.warnings
 import type { MaterialId } from "./chipload";
-import { ROUTERS, SHAPEOKO_5_PRO_4X4, metres, type DialTable, type Router } from "./data";
+import { ROUTERS, SHAPEOKO_5_PRO_4X4, VFD_RPM, metres, type DialTable, type Router } from "./data";
 import { computeFeeds, type FeedsOptions, type FeedsResult, type MachineView, type Spindle } from "./feeds";
 import { layerJob, type Operation } from "./layers";
 import { CUSTOM_MACHINE, CUSTOM_ROUTER, loadShop, pushOf, type Shop } from "./store";
@@ -41,7 +41,8 @@ export function tableOf(shop: Shop = loadShop()): DialTable | null {
 
 export function spindleOf(shop: Shop = loadShop()): Spindle {
   const router = routerOf(shop);
-  return { router, table: tableOf(shop), rpm: router ? null : shop.rpm };
+  // On the Shapeoko, a typed RPM is the VFD spindle's. On a machine of your own it is whatever you have.
+  return { router, table: tableOf(shop), rpm: router ? null : shop.rpm, ...(!router && shop.machine !== CUSTOM_MACHINE ? { range: VFD_RPM } : {}) };
 }
 
 export function shopTools(shop: Shop = loadShop()): Tool[] {

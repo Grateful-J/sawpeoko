@@ -13,6 +13,16 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A base frame setting changed just as the frame was being rebuilt is now built. The panel showed the new number while the frame kept the old one.
 
+### Added (VFD spindle, 2026-12-15)
+
+- **The spindle's speed is checked.** Project setup takes 8,000 to 24,000 RPM, what the spindle runs, and starts at 18,000. A speed outside that is refused before a file is written.
+- **The 8 mm #214 writes Carbide Create files.** With the spindle picked, it cuts the outlines of 1/2 in and 3/4 in sheets and bores the hinge cups in the same go, so the cups add no bit change. The 1/4 in compression bit cuts the dados, and the outlines of 1/4 in sheets, where the #214's up-cut part would reach the top face. The 1/8 in bit cuts only what the 1/4 in does not fit.
+- The #214's feed is a starting value, marked low confidence: cut scrap first. To take the new bits, open **Project setup** and press **Apply**. Router setups cut as before.
+
+### Fixed (Carbide Create check, 2026-12-15)
+
+- A pocket the bit plainly fits is no longer refused with "can't confirm the bit fits". It hit about 1 pocket in 130, by where the pocket lay on the sheet, and stopped the whole sheet's Carbide Create file.
+
 ### Added (Bar cabinet latches, 2026-12-15)
 
 - **6 · Hardware → Zenyoung push latch** leaves door pulls and their holes off the selected cabinet. The shopping list counts the latches and **Cuts and holes** shows how to locate them by hand. Drawer pulls and the chosen hinges stay in place.
