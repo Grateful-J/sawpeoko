@@ -3796,7 +3796,7 @@ const rowsPanel = await ui.registerPanel({
     if (depth) return setOverDepth(/** @type {"uppers" | "base"} */ (depth[1]), values[id]);
     baseSizes = readBase(id, values);
     if (["stock", "joints"].includes(id)) rowsShown = "";
-    if (rowView.kind === "base") liveBase();
+    if (editingBase !== null) liveBase();
     else {
       baseDraft = baseSizes;
       void storage.app.set("base", baseDraft);
@@ -3877,10 +3877,11 @@ let pendingBase = null;
 const queuedBase = /** @type {Set<{ id: number, sizes: BaseSizes, doc: number }>} */ (new Set());
 /** Frames not rebuilt for holding what the plugin did not make, with what the panel says. */
 const baseHeld = /** @type {Map<number, string>} */ (new Map());
-/** Rebuild the selected base frame a moment after the last change. */
+/** Rebuild the base frame the fields show a moment after the last change. Its id is `editingBase`, which a rebuild sets at
+ * once: `rowView` still has the old one until the next sync, and a change bound to that was never built. */
 function liveBase() {
-  if (rowView.kind !== "base") return;
-  pendingBase = { id: rowView.base.id, sizes: baseSizes, doc: docCount };
+  if (editingBase === null) return;
+  pendingBase = { id: editingBase, sizes: baseSizes, doc: docCount };
   if (baseTimer) clearTimeout(baseTimer);
   baseTimer = setTimeout(() => void flushBase(), 250);
 }

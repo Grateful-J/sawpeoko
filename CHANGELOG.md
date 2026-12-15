@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Base frame edits, 2026-12-15)
+
+- A base frame setting changed just as the frame was being rebuilt is now built. The panel showed the new number while the frame kept the old one.
+
 ### Fixed (Saving right after Generate, 2026-12-15)
 
 - Save pressed the moment a cabinet is made waits for it and saves. It used to say "Finish the cabinet edit, then save again" although nothing was left to finish.
