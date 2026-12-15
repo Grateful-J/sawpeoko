@@ -13,6 +13,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - The app can tell whether a part already cut is still the part the model asks for: same cabinet, material, size, holes and dados, to 0.1 mm. If not, it works out whether the part can be sawn down, fits another cabinet, or has to be cut again.
 - What is left can be laid out by itself, on a copy of the model. Every part keeps the tag on its label.
 
+### Added (Pulls in the door checks, 2026-12-15)
+
+- **Cabinet pulls count when doors and drawers are checked**, 7/8 in out of their fronts. A drawer meets a wall that much sooner. An open door's pull can hit what is beside its hinges, and the line says so. The pulls of a cabinet round the corner or across an aisle count too.
+- **A new range is 27 1/2 in deep**, 30 in to its handle, as measured in the shop. For a range you already placed, press **Use measured depth**.
+
 ### Added (Lock and Unlock where you look, 2026-12-15)
 
 - **Select something and a Lock button shows over the top left of the view.** On something locked it says **Unlock** and its name, such as Unlock Room. **Ctrl+L** does the same.
@@ -24,7 +29,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Range handle in the door checks, 2026-12-15)
 
-- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall. For a range you already placed, press **Handle at 30 in**.
+- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall.
 - **Cannot open** now says what it did not check: a range with no handle depth, walls and appliances after the Room was moved, or a cabinet that cannot be built. For a bought pull-out it gives the clear room in front, to compare with the maker's sheet. It used to show nothing, which looked like a pass.
 
 ### Fixed (Base frame edits, 2026-12-15)

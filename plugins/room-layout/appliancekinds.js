@@ -16,7 +16,7 @@
  * `counter`: a countertop over a base run passes `over` the appliance (a dishwasher under the counter) or `stop`s at it.
  * Sizes in inches here (starting values); room.js keeps metres. @type {Record<ApplianceKind, { label: string, run: "base" | "tall" | "wall", width: number, height: number, depth: number, left: number, right: number, above: number, rear?: number, reach?: number, model?: string, taped?: boolean, counter: "over" | "stop" }>} */
 export const KINDS = {
-  range: { label: "Range", run: "base", width: 30, height: 36, depth: 25, reach: 30, left: 0, right: 0, above: 0, counter: "stop" },
+  range: { label: "Range", run: "base", width: 30, height: 36, depth: 27.5, reach: 30, left: 0, right: 0, above: 0, counter: "stop" },
   refrigerator: { label: "Refrigerator", run: "tall", model: "RF24BB620012", taped: true, width: 36, height: 70.25, depth: 28.75, left: 0.375, right: 0.375, above: 0.375, rear: 2, counter: "stop" },
   dishwasher: { label: "Dishwasher", run: "base", model: "DW80BB707012AA", width: 23.875, height: 33.875, depth: 25, left: 0.0625, right: 0.0625, above: 0.25, counter: "over" },
   // TCL TRW052S3AS (above): it slides in under the countertop, which runs over it.
