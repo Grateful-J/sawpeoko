@@ -14,6 +14,8 @@ Part one is the plan ahead, ranked by what it saves at the machine. Part two (fr
 
 ## Now: the VFD spindle (arrives the week of 2026-12-07)
 
+[Carbide Create demo requests and how to save them](CAM-CARBIDE-CREATE.md#demo-files-for-tabs-and-spindle) cover both the spindle choice and tabs. No cutting is needed.
+
 The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes from the file, not a dial. Carbide Create needs the right machine and spindle choice, and every tool needs an RPM inside the spindle's range. Done in this order:
 
 | Step | What you get | Waiting on |

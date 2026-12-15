@@ -313,6 +313,17 @@ Try a flip on scrap before a real part. A flip mirrored the wrong way puts the c
 - The sheet's title is drawn above the sheet, starting at its left edge (`src/nesting/dxf.ts`). If Carbide Create keeps it, it lies outside the stock, above it; nothing in the file lies left of or below 0,0.
 - Keep `STOCK` for measuring ([Each sheet](#each-sheet), step 4), with no toolpath.
 
+## Demo files for tabs and spindle
+
+These three **Save As** files let us check how Carbide Create stores tabs and the spindle choice. Use one small practice job with one closed rectangular outline and an outline toolpath. **No machine, cutting, or G-code export is needed.** Keep the files in the private, ignored `cam-fixtures/` folder at the top of this repository.
+
+1. Save **`base.c2d`** with the Compact Router selected and no tabs. Use your normal units. Leave the same stock, shape, origin, bit and toolpath in all copies.
+2. From that file, add tabs to the outline and make sure the toolpath uses them. Recalculate, check that the simulation shows them, and save as **`tabs.c2d`**. Leave the router choice alone.
+3. Reopen **`base.c2d`**. Change only the router choice to the VFD spindle if your build offers it. Save as **`spindle.c2d`**. If there is no such choice, note what you see and send just the first two files.
+4. In **`notes.txt`**, record the Create build (the existing reader was tested with 876), Core or Pro, units, toolpath type, tab count, width, height and approximate positions, plus the exact router and spindle labels. Include any settings Create changed on its own. A screenshot helps if a setting has no number.
+
+Leave the originals untouched. These are data samples only. The [separate comparison below](#comparison-fixtures-carbides-g-code-for-a-test-dxf) is for testing G-code.
+
 ## Comparison fixtures: Carbide's G-code for a test DXF
 
 Sawhorse's own G-code is to be compared with Carbide's on small test pieces. These steps save Carbide's G-code for one DXF, with what made it. The report suggests this route; it has not been tried end to end (§ 8d).

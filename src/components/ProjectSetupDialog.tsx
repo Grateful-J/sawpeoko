@@ -1,8 +1,11 @@
 // Project setup: the few questions that used to be answered in four places, asked once at the
 // start of a project, in order. Nothing is changed until Apply; then one Apply sets the stock
 // library and nesting (one undo step), CNC setup and the cabinet panel (src/cam/project.ts).
-import { Fragment, useMemo, useState } from "react";
-import type { Nesting } from "../kernel/types";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChanges } from "./ProjectCnc";
+import { saveOptions } from "../c2d/options-store";
+import "./ProjectSetupDialog.css";
+import type { Nesting, StockLibrary } from "../kernel/types";
 import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, defaultBits, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
 import type { Tool } from "../cam/tools";
 import { exactU, lenU, type Units } from "../nesting/format";
@@ -17,14 +20,17 @@ export interface ProjectSetupDialogProps {
   units: UnitSystem;
   rounding: Units;
   nesting: Nesting | null;
+  kernel?: { stockLibrary(): Promise<StockLibrary> } | null;
   /** CNC setup's bits, with the project bits added. */
   tools: Tool[];
   initial: ProjectSetup;
-  onApply: (s: ProjectSetup) => void;
+  onApply: (s: ProjectSetup, jobs?: CncChanges["jobs"]) => void;
   onClose: () => void;
 }
 
 type Step = "hardware" | "head" | "stock" | "bits" | "cabinets" | "check";
+
+const ORDERS = { "": "Stock order", all: "Group carcasses", lowers: "Lowers first", uppers: "Uppers first" } as const;
 
 const IN = 0.0254;
 const isMetric = (u: UnitSystem) => u === "mm" || u === "cm" || u === "m";
@@ -53,7 +59,17 @@ function NoGrain({ checked, onChange, field }: { checked: boolean; onChange: (v:
 
 export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const [s, setS] = useState<ProjectSetup>(p.initial);
-  const [step, setStep] = useState<Step>("hardware");
+  const [step, showStep] = useState<Step>("hardware");
+  const dialog = useRef<HTMLElement>(null);
+  // An invalid length stays in its editor. Don't silently apply the previous measurement instead.
+  const setStep = (next: Step) => {
+    const invalid = dialog.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
+    if (invalid) return invalid.focus();
+    showStep(next);
+  };
+  const [original] = useState(cncDraft);
+  const [cnc, setCnc] = useState(original);
+  const [error, setError] = useState("");
   const metric = isMetric(p.units);
   const set = (patch: Partial<ProjectSetup>) => setS((x) => ({ ...x, ...patch }));
   // The numbers run in order, with the CNC steps (Router, Bits) or without.
@@ -68,7 +84,6 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const steps: [Step, string][] = order.map(([id, name], i) => [id, `${i + 1} · ${name}`]);
   const at = Math.max(0, steps.findIndex(([id]) => id === step));
   const last = at === steps.length - 1;
-  const problem = setupProblem(s, p.tools);
   const pulls = <>
     <h5>Pulls</h5>
     <label className="check">
@@ -78,7 +93,30 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     {s.pulls ? <ProjectPullsFields p={s.pulls} units={p.units} onChange={(pulls) => set({ pulls })} /> : null}
   </>;
   const toolOf = (id: string | null) => p.tools.find((t) => t.id === id) ?? null;
-  const plan = useMemo(() => (p.nesting && s.thickness.carcass !== null ? stockPlan(p.nesting.library, s, metric, toolOf(s.profile)?.diameter ?? null) : null), [p.nesting, s, metric]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The start card can open this before the first cabinet or nest exists.
+  const [library, setLibrary] = useState<StockLibrary>();
+  const lib = p.nesting?.library ?? library;
+  useEffect(() => {
+    if (lib || !p.kernel) return;
+    let closed = false;
+    void p.kernel.stockLibrary().then(value => { if (!closed) setLibrary(value); }, () => {
+      if (!closed) setError("Stock preview unavailable. Reopen Project setup to retry.");
+    });
+    return () => { closed = true; };
+  }, [lib, p.kernel]);
+  const diameter = toolOf(s.profile)?.diameter ?? null;
+  const plan = useMemo(() => lib && s.thickness.carcass !== null ? stockPlan(lib, s, metric, diameter) : null, [lib, s, metric, diameter]);
+  const stocks = [...new Set(plan?.measured.map(m => m.stock))];
+  const problem = setupProblem(s, p.tools) ?? (s.cnc ? cncProblem(cnc) : null) ?? (p.kernel && !lib ? error || "Loading stock…" : null);
+  const apply = () => {
+    if (problem) return;
+    const changes = s.cnc ? cncChanges(original, cnc, stocks) : undefined;
+    if (changes?.options && !saveOptions(changes.options)) {
+      setError("Allow local storage to save Carbide Create settings, then apply again.");
+      return;
+    }
+    p.onApply(s, changes?.jobs);
+  };
   // With more than one carcass sheet, the ones already right are listed too.
   const unchanged = plan && s.moreCarcass.length ? plan.measured.filter((m) => !plan.lines.some((l) => l.name === m.stock)) : [];
   // "Base boxes 31 5/16 in, uppers 39 in, tall 89 1/2 in", from the one place the arithmetic lives.
@@ -117,6 +155,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
   return (
     <section
+      ref={dialog}
       className="name-dialog stock-dialog cam-dialog project-dialog"
       role="dialog"
       aria-label="Project setup"
@@ -127,7 +166,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     >
       <header>
         <b>Project setup</b>
-        <small> what you're cutting on and with, once</small>
+        <small>Set once for new cabinets and CNC jobs</small>
       </header>
       <div className="tabs cam-tabs" role="tablist" aria-label="Project setup">
         {steps.map(([id, label]) => (
@@ -168,6 +207,15 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <summary>Why?</summary>
             Every part you measure or set a saw to is a whole {metric ? "millimetre" : "1/32 in"}, never 22.9566 in. Parts are rounded down, so a joint only gets looser, by at most half a step a side. New cabinets take it; Rows and base frames offers it to the ones made before.
           </details>
+          <h5>Assembly</h5>
+          <label>
+            <span>Default cut order</span>
+            <select value={s.cutOrder ?? ""} onChange={e => set({ cutOrder: (e.target.value || undefined) as ProjectSetup["cutOrder"] })}>
+              {Object.entries(ORDERS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <p className="note">Mixed sheets keep their yield. Pick a run or one cabinet in Nesting.</p>
+          {s.cnc && <button type="button" className="btn" onClick={() => setStep("head")}>Tabs and CNC preferences</button>}
           {pulls}
         </div>
       ) : null}
@@ -183,6 +231,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             <span>VFD spindle</span>
           </label>
           {s.head === "spindle" ? <NumInput label="Spindle RPM" value={s.spindleRpm} onCommit={(v) => set({ spindleRpm: v })} placeholder="unknown" field="spindle-rpm" integer /> : null}
+          <ProjectCnc stocks={stocks} d={cnc} units={p.units} set={setCnc} />
         </div>
       ) : null}
 
@@ -219,7 +268,8 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               </button>
             </div>
           ) : null}
-          <p className="note">Dados, grooves and cabinet parts are cut to these numbers. Leave a sheet empty if this project doesn't use it.</p>
+          <p className="note">New cabinets use these measurements for parts, dados and grooves. Leave unused sheets empty.</p>
+          {s.cnc && <button type="button" className="btn" onClick={() => setStep("head")}>CNC materials and hold-down</button>}
           <details>
             <summary>Why?</summary>
             <p className="note">A laminate has no grain, so a part cut from a sheet with no grain may turn 90 degrees on it, and fewer sheets are needed. Plain birch plywood has grain: leave its box off.</p>
@@ -281,6 +331,20 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "check" ? (
         <div role="tabpanel" aria-label="Check" className="cam-panel">
+          <h5>New cabinets</h5>
+          <div className="setup-measures" role="group" aria-label="Measured thicknesses">
+            {ROLES.map(r => <button type="button" className="btn" key={r.id} onClick={() => setStep("stock")}>
+              <span>{r.id === "carcass" ? "Carcass" : r.label}</span>
+              <b>{s.thickness[r.id] === null ? "Unset" : caliper(s.thickness[r.id]!, metric)}</b>
+            </button>)}
+          </div>
+          <p className="note">Existing cabinets keep their dimensions. Edit a thickness under Stock.</p>
+          <h5>{ORDERS[s.cutOrder ?? ""]}{s.cnc && (s.head === "spindle" ? " · VFD spindle" : " · Compact Router")}</h5>
+          {s.cnc && <CncSummary stocks={stocks} d={cnc} metric={metric} />}
+          <div className="setup-links">
+            {s.cnc && <button className="linkish" type="button" onClick={() => setStep("head")}>Edit CNC preferences</button>}
+            <button className="linkish" type="button" onClick={() => setStep("cabinets")}>Edit cabinet defaults</button>
+          </div>
           {plan ? (
             <>
               <h5>Sheets</h5>
@@ -303,7 +367,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               </ul>
             </>
           ) : (
-            <p className="note">Type the carcass thickness under Stock first.</p>
+            <p className="note">{s.thickness.carcass === null ? "Type the carcass thickness under Stock first." : "Waiting for the stock library…"}</p>
           )}
           {readout ? <p className="note" data-readout="check">{readout}</p> : null}
           {s.base === "frame" || s.facing || s.pulls || s.shared ? (
@@ -359,7 +423,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
         </div>
       ) : null}
 
-      {last && problem ? <p className="note err" data-problem="">{problem}</p> : null}
+      {last && (problem || error) ? <p className="note err" data-problem="">{problem || error}</p> : null}
       <div className="btnrow">
         {at > 0 ? (
           <button type="button" className="btn" onClick={() => setStep(steps[at - 1][0])}>
@@ -367,7 +431,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           </button>
         ) : null}
         {last ? (
-          <button type="button" className="btn primary" disabled={!!problem} title={problem ?? "Set the stock, nesting, CNC setup and cabinet panel to these answers"} onClick={() => p.onApply(s)} data-action="project-apply">
+          <button type="button" className="btn primary" disabled={!!problem} title={problem ?? "Set the stock, nesting, CNC setup and cabinet panel to these answers"} onClick={apply} data-action="project-apply">
             Apply
           </button>
         ) : (

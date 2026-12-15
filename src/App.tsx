@@ -3073,11 +3073,12 @@ export function App() {
    * check, and the cabinet panel's thicknesses, bit and banding for new cabinets and the project
    * itself for the cabinet plugin (src/cam/project.ts, docs/PROJECT-DEFAULTS.md). */
   const applyProject = useCallback(
-    (setup: ProjectSetup) => {
+    (setup: ProjectSetup, jobs?: Partial<Shop["jobs"]>) => {
       setProjectOpen(false);
       saveSetup(setup);
       setSavedSetup(loadSetup() ?? setup);
       const shop = applyToShop(loadShop(), setup);
+      if (jobs) shop.jobs = { ...shop.jobs, ...jobs };
       saveShop(shop);
       const metric = units === "mm" || units === "cm" || units === "m";
       const profile = shopToolById(shop, shop.profileTool)?.diameter ?? null;
@@ -4401,6 +4402,7 @@ export function App() {
       {projectOpen ? (
         <Deferred what="Project setup" fail={(text) => { setProjectOpen(false); setMessage({ text, error: true }); }}>
           <ProjectSetupDialog
+            kernel={kernelRef.current}
             units={units}
             rounding={nestUnits}
             nesting={nesting}
@@ -4599,6 +4601,7 @@ export function App() {
           nesting: nestShown ? (focus) => (
             <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
+              defaultOrder={savedSetup?.cutOrder}
               focus={focus}
               assemblyOf={nestScene === scene ? assemblyOf : undefined}
               ownerOf={nestScene === scene ? ownerOfItem : undefined}

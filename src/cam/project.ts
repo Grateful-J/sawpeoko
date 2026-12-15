@@ -184,7 +184,11 @@ const LAM_EXTRA_MAX = 2 * IN;
 
 const HEIGHT_KEYS = ["ceiling", "ceilingGap", "counter", "counterThickness", "ladder", "upperBottom"] as const;
 
+export type CutOrder = "all" | "lowers" | "uppers";
+
 export interface ProjectSetup {
+  /** Initial cut sequence. Absent keeps stock order. Runs and individual cabinets are local to one nest. */
+  cutOrder?: CutOrder;
   version: 1;
   cnc: boolean;
   tableSaw: boolean;
@@ -443,6 +447,7 @@ export function readSetup(x: unknown): ProjectSetup {
   const bool = (v: unknown, b: boolean) => (typeof v === "boolean" ? v : b);
   return {
     version: 1,
+    ...(o.cutOrder === "all" || o.cutOrder === "lowers" || o.cutOrder === "uppers" ? { cutOrder: o.cutOrder } : {}),
     cnc: bool(o.cnc, d.cnc),
     tableSaw: bool(o.tableSaw, d.tableSaw),
     trackSaw: bool(o.trackSaw, d.trackSaw),
@@ -518,6 +523,7 @@ function heightsProblem(h: ProjectHeights, base: "toekick" | "frame"): string | 
 export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
   if (!(s.sheet.width > 0 && s.sheet.length > 0)) return "Type the sheet's width and length.";
   if (s.thickness.carcass === null) return "Measure the carcass sheet with calipers and type it.";
+  if ([...Object.values(s.thickness), ...s.moreCarcass.map(m => m.thickness)].some(t => t !== null && len(t, 2 * IN) === null)) return "Under Stock, enter measured thicknesses above zero and up to 2 in (50.8 mm).";
   if (s.thickness.back !== null && s.thickness.back >= s.thickness.carcass) return "The back must be thinner than the carcass.";
   if (s.thickness.box !== null && s.thickness.box > s.thickness.carcass) return "The drawer-box sheet cannot be thicker than the carcass.";
   const names = new Set<string>(s.carcassName.trim() ? [s.carcassName.trim().toLowerCase()] : []);

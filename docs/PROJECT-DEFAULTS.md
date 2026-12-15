@@ -4,6 +4,20 @@ What Project setup (`src/cam/project.ts`, the dialog in `src/components/ProjectS
 holds for the cabinet plugin, where it is stored, and who reads it. Nothing is assumed: a
 thickness nobody typed stays empty and nothing is cut from it.
 
+## Set up once
+
+Open **Project setup** from the empty model or the Shop menu. You can jump straight to any step.
+
+1. **Hardware** sets a default cut order on this device. Stock order keeps the existing sequence. Group carcasses, Lowers first and Uppers first reorder whole sheets and boards. In **Nesting**, pick a particular run or cabinet for this job. If the selected group is unavailable or the nest is incomplete, the list uses stock order.
+2. **Stock** takes caliper measurements for the carcass, drawer boxes, and backs and drawer bottoms. Leave unused roles empty. The preview reads the model's library even before the first nest. Check the measurements each time stock changes.
+3. **Router** sets how parts are held, how far a through cut goes beyond the sheet in mm and whether the face chips easily. Set the default material for feeds, override it per measured CNC sheet by stock name, and set the narrow-part warning, label stock and DXF layer names here too. A changed stock name needs its material checked again.
+4. **Bits** assigns cutters. **Cabinets** sets heights, shared construction choices and facing. New cabinets start with these choices. Existing cabinet dimensions stay as drawn.
+5. **Check** shows the measured thicknesses even when no sheet changes. Select a measurement to edit it. **Apply** saves the choices. **Cancel** discards the draft.
+
+The cut order is an optional `cutOrder` in the setup on the device. CNC preferences use the same local settings as **CNC setup** and **Check Carbide Create file**. They apply across models on this device. An open file is checked again on Apply. The model keeps the sheet library and cabinet settings described below.
+
+**Tabs** makes missing tabs a problem in the checker. **Onion skin** flags outlines that cut through. For either choice the automatic .c2d writer blocks enabled through profiles. Use the DXF and set up the hold in Carbide Create, or finish on the saw. See [demo files for tabs and spindle](CAM-CARBIDE-CREATE.md#demo-files-for-tabs-and-spindle).
+
 ## What the project holds
 
 - **Carcass sheets**: the main one (`carcassName`, thickness `thickness.carcass`) and up to 3 more

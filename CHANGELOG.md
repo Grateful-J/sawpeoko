@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Cabinet cut order, 2026-12-15)
 
+- **Project setup** previews measured stock before you make a cabinet. Set the starting cut order, Carbide Create hold and cut-through depth, chip warnings, job materials, narrow-part flags, labels and DXF layers once. Check shows the measurements and warns when tabs or a skin require manual setup.
 - **Cut list → Nesting → Cut order** brings forward the sheets for lowers, uppers, a run or one cabinet. See when the last carcass parts come off and follow the checklist in the CNC job sheets or Carbide Create run sheet. Mixed sheets, yield and file numbers stay the same.
 
 ### Added (Laminate bought as sheets, 2026-12-13)
