@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
 import { applyPreset, bandList, defaults, issue, normalize, plan } from "../../plugins/cabinet-generator/cabinet.js";
-import { BASE_LUMBER_MATERIAL, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, withProjectBits, type ProjectSetup } from "./project";
+import { BASE_LUMBER_MATERIAL, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, switchHead, withProjectBits, type ProjectSetup } from "./project";
 import { lumberOps, lumberStock } from "../nesting/cnc";
+import { sheetScoreDepth } from "../nesting/jobsheet";
 import { pastUpcut } from "./tools";
 import { COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4 } from "./data";
 import { CUSTOM_ROUTER, defaultShop } from "./store";
@@ -162,14 +163,16 @@ describe("the bits as measured", () => {
     expect(pastUpcut(tool("sharpro-downcut-18"))).toBeNull();
   });
 
-  it("the spindle bits have Carbide Create's sizes, and the #214's up-cut length is still asked for", () => {
+  it("the spindle bits have Carbide Create's sizes, and the #214's up-cut length is the owner's 3/8 in, 1 mm allowed", () => {
     for (const [id, flutes] of [["c3d-213-rougher-8", 3], ["c3d-214-compression-8", 2]] as const) {
       expect(tool(id).flutes).toBe(flutes);
       expect(tool(id).shank).toBeCloseTo(0.008, 9);
       expect(tool(id).cuttingLength).toBeCloseTo(0.026, 9);
     }
-    expect(tool("c3d-214-compression-8").upcut).toBeNull();
-    expect(pastUpcut(tool("c3d-214-compression-8"))).toBeNull();
+    expect(tool("c3d-214-compression-8")).toMatchObject({ upcut: expect.closeTo(0.009525, 9), upcutTol: 0.001 });
+    expect(pastUpcut(tool("c3d-214-compression-8"))).toBeCloseTo(0.01058, 9);
+    // Two passes through a 1/2 in and a 3/4 in sheet, with 0.5 mm of allowance or with 1.
+    for (const sheet of [13.208, 19.1008]) for (const tol of [0.5, 1]) expect(Math.ceil((sheet + 0.5) / (9.525 + tol))).toBe(2);
   });
 
   it("a bit kept from before gains what is measured and keeps what was typed", () => {
@@ -191,10 +194,35 @@ describe("starterShop: a device with no CNC setup kept", () => {
     expect(s.jobs.scoreWithProfile).toBe(true);
   });
 
-  it("the spindle has its ER-16 collets and the 8 mm one, and no score with a #214 whose up-cut length is not measured", () => {
+  it("a spindle setup kept with the #214 on the dados comes back with the 1/4 in on them; one picked otherwise stays", () => {
+    const kept = { ...measured({ head: "spindle", spindleRpm: 18000 }), ...defaultBits("spindle"), pocket: "c3d-214-compression-8" };
+    expect(readSetup(JSON.parse(JSON.stringify(kept))).pocket).toBe("sharpro-compression-14");
+    expect(readSetup(JSON.parse(JSON.stringify({ ...kept, narrow: "c3d-201-endmill-14" }))).pocket).toBe("c3d-214-compression-8");
+    expect(defaultBits("spindle")).toMatchObject({ profile: "c3d-214-compression-8", pocket: "sharpro-compression-14", narrow: "sharpro-downcut-18", hole: "sharpro-downcut-18" });
+    // The router's are what they were.
+    expect(defaultBits("router")).toEqual({ owned: ["sharpro-compression-14", "sharpro-downcut-18", "c3d-201-endmill-14"], profile: "sharpro-compression-14", pocket: "sharpro-compression-14", narrow: "sharpro-downcut-18", hole: "sharpro-downcut-18" });
+  });
+
+  it("picking the spindle puts the 8 mm on the outlines, and going back puts the router's bits back; a hand-picked one stays", () => {
+    const router = measured({});
+    const sp = switchHead(router, "spindle");
+    expect(sp).toMatchObject({ head: "spindle", spindleRpm: 18000, ...{ ...defaultBits("spindle"), owned: sp.owned } });
+    expect(sp.owned).toEqual(expect.arrayContaining(defaultBits("spindle").owned));
+    const back = switchHead(sp, "router");
+    expect(back).toMatchObject({ head: "router", ...defaultBits("router"), owned: back.owned });
+    expect(back.owned).not.toContain("c3d-214-compression-8");
+    expect(switchHead({ ...router, pocket: "c3d-201-endmill-14" }, "spindle").pocket).toBe("c3d-201-endmill-14");
+    expect(switchHead({ ...sp, spindleRpm: 16000 }, "spindle").spindleRpm).toBe(16000);
+  });
+
+  it("the spindle has its ER-16 collets and the 8 mm one", () => {
     const sp = applyToShop(defaultShop(), measured({ head: "spindle", spindleRpm: 18000, ...defaultBits("spindle") }));
     expect(sp.collets!.map((c) => Number((c * 1000).toFixed(3)))).toEqual([3.175, 6.35, 9.525, 8]);
-    expect(sp.jobs.scoreWithProfile).toBe(false);
+    // The #214's up-cut is measured, so it may score, but only a sheet twice its 10.58 mm first pass: never a 3/4 in one.
+    expect(sp.jobs.scoreWithProfile).toBe(true);
+    const n = { settings: { scoreDepth: 0.0016 } } as never;
+    expect(sheetScoreDepth(n, { thickness: 0.0191 }, sp)).toBe(0.0016);
+    expect(sheetScoreDepth(n, { thickness: 0.0254 }, sp)).toBeCloseTo(0.01058, 9);
   });
 });
 
