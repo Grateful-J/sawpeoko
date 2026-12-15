@@ -933,6 +933,7 @@ export type RequestBody =
   | { kind: "openShz"; bytes: Uint8Array }
   | { kind: "cutList"; options: CutOptions }
   | { kind: "sheetOrder"; rotateFronts: boolean }
+  | { kind: "nestLeft"; options: NestOptions; items: Item[] }
   | { kind: "nest"; options: NestOptions }
   | { kind: "stockLibrary" }
   | { kind: "sample"; object: number; face: number }
