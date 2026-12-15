@@ -80,6 +80,13 @@ run("the spindle's bits, through the kernel", () => {
     }
   }, 240000);
 
+  it("sheets still spaced for the 1/4 in bit are stopped until they are re-nested for the 8 mm", async () => {
+    const bit = profileBit(shopAt(18000))!;
+    expect(bit.diameter).toBeCloseTo(0.008, 9);
+    const { all } = await cabinetNest("base", false, renestPatch(0.00635, false, 0));
+    expect(leadProblems(all, "sixteenth", bit).map((p) => p.kind)).toEqual(["spacing"]);
+  }, 240000);
+
   it("finished on the saw: the 8 mm is not put in for the cups alone", async () => {
     const { made } = await files("base", 18000, true);
     for (const m of made) {
