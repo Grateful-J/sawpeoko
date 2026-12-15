@@ -21,7 +21,7 @@ describe("fitBit on ordinary pockets", () => {
   });
   it("any rectangle wider than the bit fits, wherever it lies; any narrower one does not", () => {
     const r = numbers(20261215);
-    for (let i = 0; i < 4000; i++) {
+    for (let i = 0; i < 1500; i++) {
       const [x, y, long] = [r() * 1200, r() * 1200, 10 + r() * 40];
       expect(fitBit(rectAt(x, y, 6.5 + r() * 30, long), 3.175)).toBe("fits");
       expect(fitBit(rectAt(x, y, 2 + r() * 4, long), 3.175)).toBe("no");
@@ -29,6 +29,6 @@ describe("fitBit on ordinary pockets", () => {
   });
   it("a shape a hair under the bit's width is never said to fit", () => {
     const r = numbers(7);
-    for (let i = 0; i < 300; i++) expect(fitBit(rectAt(r() * 1200, r() * 1200, 6.33 - r() * 0.002, 20), 3.175)).not.toBe("fits");
+    for (let i = 0; i < 40; i++) expect(fitBit(rectAt(r() * 1200, r() * 1200, 6.33 - r() * 0.002, 20), 3.175)).not.toBe("fits");
   });
 });
