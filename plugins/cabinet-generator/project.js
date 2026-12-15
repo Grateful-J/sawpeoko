@@ -170,7 +170,7 @@ export function readPulls(raw) {
  * a drawer box or back thickness out of range. Any base but "frame" is "toekick". `heights` is
  * there only when the stored project has some: all of them good, or null (ignored whole).
  * @param {unknown} raw @param {boolean} [metric] the document's units: when given, `grid` is the step its heights are rounded down to
- * @returns {{ v: 1, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: import("./project.js").ProjectFacing | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, shared?: import("./shared.js").Shared, grid?: number, shopStep?: number } | null}
+ * @returns {{ v: 1, dealerFronts?:true, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: import("./project.js").ProjectFacing | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, shared?: import("./shared.js").Shared, grid?: number, shopStep?: number } | null}
  */
 export function readProject(raw, metric) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -198,6 +198,7 @@ export function readProject(raw, metric) {
   return {
     v: 1,
     stocks,
+    ...(o.dealerFronts===true && stocks[0]?.name && stocks[1]?.name==="Double-faced" && !sheets?.fronts ? {dealerFronts:/** @type {const} */ (true)} : {}),
     base,
     facing: ft !== null && fn && sheets !== null ? { thickness: ft, name: fn, ...(sheets ? { sheets } : {}) } : null,
     box: (() => { const b = within(o.box, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
@@ -269,7 +270,21 @@ export const withFacing = (s, facing) => ({ ...withoutLaminate(s), ...facingPatc
 
 /** The same, for a cabinet just started as another kind (what goes under it depends on the kind), and only when the project's laminate is
  * sheets: with a roll a cabinet keeps the banding it has. @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} project @returns {S} */
-export const withSheets = (s, project) => (project?.facing?.sheets ? withFacing(s, project.facing) : s);
+export const withSheets = (s, project) => dealerStock(project?.facing?.sheets ? withFacing(s, project.facing) : s, project);
+
+/** The project's two measured sheets. The finished width is unchanged.
+ * @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} p @returns {S} */
+export function dealerStock(s,p) {
+  if (!p?.dealerFronts || !p.stocks[1]) {
+    if (!s.dealerFronts) return s;
+    const {dealerFronts:_, ...rest} = s;
+    return /** @type {S} */ ({...rest, doorStock:"", doorThickness:0, frontThickness:s.thickness});
+  }
+  const [box,face]=p.stocks;
+  const {lamFronts:_,...bare}=s;
+  return /** @type {S} */ ({...bare, dealerFronts:true, stock:box.name, thickness:box.thickness, doorStock:face.name, doorThickness:face.thickness,
+    frontThickness:face.thickness, endStock:"carcass", ...(s.kickSkin==="doors" ? {kickSkin:"carcass"} : {})});
+}
 
 /** Whether a cabinet's laminate is the project's: its settings the same, a thickness within 0.1 mm. Its underside may be left bare on purpose
  * (`lamUnder` "none"). @param {import("./cabinet.js").Sizes} s @param {import("./project.js").ProjectFacing} facing */
