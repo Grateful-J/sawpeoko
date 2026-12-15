@@ -19,6 +19,18 @@ const measured = (patch: Partial<ProjectSetup> = {}): ProjectSetup => ({ ...defa
 const opsOf = (op: KernelOp) => (op as { op: "batch"; ops: KernelOp[] }).ops;
 
 describe("stockPlan", () => {
+  it("separates equal thickness birch and factory fronts, sharing only the two front materials",()=>{
+    const s=measured({carcassName:"Baltic birch",dealer:{thickness:.752*IN,noGrain:true}});
+    const plan=stockPlan(lib(),s,false,IN/4);
+    const [box,face]=plan.measured;
+    expect(box.stock).toContain("Baltic birch");
+    expect(face.stock).toContain("Double-faced");
+    expect(opsOf(plan.op).filter(o=>o.op==="set_material_stock")).toEqual([
+      {op:"set_material_stock",material:"Cabinet plywood · Baltic birch",stock:box.stock},
+      {op:"set_material_stock",material:"Door plywood · Double-faced",stock:face.stock},
+      {op:"set_material_stock",material:"Drawer front plywood · Double-faced",stock:face.stock}
+    ]);
+  });
   it("sets the 23/32 sheet to the caliper thickness, keeps its name, and spaces for the 1/4 in bit", () => {
     const plan = stockPlan(lib(), measured(), false, IN / 4);
     const ops = opsOf(plan.op);

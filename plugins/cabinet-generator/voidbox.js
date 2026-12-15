@@ -292,7 +292,7 @@ export function buildVoid(ask, s, metric) {
       parts.push({ name: n, material: sideL.material, blank: size, copies: [{ at: [right ? ask.width - cleat.from - cleat.width : cleat.from, 0, s.toeKick], name: n }], mesh: partMesh(n, size), grain: grainFor(s, "Blind stile", size) });
     }
     for (const [strip, right] of /** @type {const} */ ([[stripL, false], [stripR, true]]))
-      if (strip) parts.push(stripPart(s, metric, door.material, [strip.width, doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, -td, z0], right ? "Void right filler" : "Void left filler"));
+      if (strip) parts.push(stripPart(s, metric, s.dealerFronts ? sideL.material : door.material, [strip.width, s.dealerFronts ? t : doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, s.dealerFronts ? -td+doorThick(s)-t : -td, z0], right ? "Void right filler" : "Void left filler"));
     const normals = ask.outline.map((p, i) => ({ n: left(edge(ask.outline, i).d), wall: i > 0 && ask.wall[i] })).slice(1);
     // Behind a blind end the neighbour stands in front of it.
     /** @type {VoidInfo["goes"]} */

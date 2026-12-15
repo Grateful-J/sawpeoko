@@ -201,6 +201,8 @@ export interface ProjectSetup {
   thickness: Record<SheetRole, number | null>;
   /** A name for the main carcass sheet ("Laminated birch"); "" keeps the sheet's own name. */
   carcassName: string;
+  /** A separate factory-faced sheet, measured including both faces. */
+  dealer?: { thickness: number | null; noGrain: boolean };
   /** Whether the main carcass sheet has no grain (laminate both sides): its parts may turn 90
    * degrees on it when nested (`StockDef.grain` "none"). Off: the sheet keeps the grain it has. */
   carcassNoGrain: boolean;
@@ -467,6 +469,7 @@ export function readSetup(x: unknown): ProjectSetup {
     sheet: w && l ? { width: w, length: l } : d.sheet,
     thickness: { carcass: len(t.carcass, 2 * IN), box: len(t.box, 2 * IN), back: len(t.back, 2 * IN) },
     carcassName: nameOf(o.carcassName),
+    ...(o.dealer && typeof o.dealer === "object" ? {dealer:{thickness:len((o.dealer as Record<string,unknown>).thickness,2*IN),noGrain:(o.dealer as Record<string,unknown>).noGrain===true}} : {}),
     carcassNoGrain: bool(o.carcassNoGrain, d.carcassNoGrain),
     moreCarcass: Array.isArray(o.moreCarcass)
       ? o.moreCarcass
@@ -543,6 +546,13 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
   if (s.thickness.back !== null && s.thickness.back >= s.thickness.carcass) return "The back must be thinner than the carcass.";
   if (s.thickness.box !== null && s.thickness.box > s.thickness.carcass) return "The drawer-box sheet cannot be thicker than the carcass.";
   const names = new Set<string>(s.carcassName.trim() ? [s.carcassName.trim().toLowerCase()] : []);
+  if (s.dealer) {
+    if (!(s.dealer.thickness && s.dealer.thickness > 0 && s.dealer.thickness <= 2*IN)) return "Measure the front sheet including both faces.";
+    if (!s.carcassName.trim() || names.has("double-faced")) return "Give the plain sheet a different name from Double-faced.";
+    if (s.moreCarcass.length >= MORE_CARCASS) return "Remove one extra sheet to make room for the fronts.";
+    if (s.facing?.sheets?.fronts) return "Set loose laminate on fronts to edges only.";
+    names.add("double-faced");
+  }
   for (const m of s.moreCarcass) {
     if (!m.name.trim()) return "Name each extra carcass sheet.";
     if (m.thickness === null) return `Measure the ${m.name.trim()} sheet and type it.`;
@@ -624,6 +634,7 @@ export function carcassSheets(s: ProjectSetup): { name: string; thickness: numbe
   const out: { name: string; thickness: number; noGrain: boolean }[] = [];
   if (s.thickness.carcass === null) return out;
   out.push({ name: s.carcassName.trim(), thickness: s.thickness.carcass, noGrain: s.carcassNoGrain });
+  if (s.dealer?.thickness) out.push({name:"Double-faced",thickness:s.dealer.thickness,noGrain:s.dealer.noGrain});
   for (const m of s.moreCarcass) if (m.thickness !== null && m.name.trim()) out.push({ name: m.name.trim(), thickness: m.thickness, noGrain: m.noGrain === true });
   return out;
 }
@@ -660,11 +671,11 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       if (near) {
         name = tag ? want : near.name;
         const renamed = name !== near.name;
-        const grain = noGrain ? "none" : near.grain;
+        const grain = noGrain ? "none" : s.dealer && (tag === s.carcassName.trim() || tag === "Double-faced") ? "length" : near.grain;
         const regrained = grain !== near.grain;
         if (renamed || regrained || Math.abs(near.thickness - t) > 1e-9) {
           ops.push({ op: "define_stock", stock: { ...near, name, thickness: t, grain }, replace: near.name });
-          lines.push({ name, from: near.thickness, to: t, ...(renamed ? { was: near.name } : {}), ...(regrained ? { grain: "none" as const } : {}) });
+          lines.push({ name, from: near.thickness, to: t, ...(renamed ? { was: near.name } : {}), ...(regrained && noGrain ? { grain: "none" as const } : {}) });
         }
       } else {
         name = want;
@@ -699,6 +710,11 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       const t = s.thickness[role.id];
       if (t !== null) make(t, role.nominal[metric ? 1 : 0], "", nearest(t), false);
     }
+  }
+  // Same thickness does not make the two surface finishes interchangeable.
+  if (s.dealer?.thickness && measured.length >= 2) {
+    ops.push({op:"set_material_stock",material:"Cabinet plywood · "+s.carcassName.trim(),stock:measured[0].stock});
+    for(const kind of ["Door","Drawer front"]) ops.push({op:"set_material_stock",material:kind+" plywood · Double-faced",stock:measured[1].stock});
   }
   // A ladder of lumber: its 2x4 stick is in the library and the ladder parts come from it.
   if (s.heights?.ladderStock === "lumber") {
@@ -738,6 +754,7 @@ export interface CabinetProject {
   v: 1;
   /** The carcass sheets, the project's main one first. `name` is "" for an unnamed main sheet. */
   stocks: { name: string; thickness: number }[];
+  dealerFronts?: true;
   base: "toekick" | "frame";
   facing: { thickness: number; name: string; sheets?: ProjectSheets } | null;
   /** Drawer box and back thicknesses, null when the project has none. */
@@ -757,7 +774,7 @@ export interface CabinetProject {
  * store (new documents start from it) and its document store (saved in the .shz). Empty `stocks`
  * when the main carcass thickness is not typed; a facing not yet measured is null. */
 export function cabinetProject(s: ProjectSetup): CabinetProject {
-  return { v: 1, stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
+  return { v: 1, ...(s.dealer?.thickness ? {dealerFronts:true as const}:{}), stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
 }
 
 /** The laminate's sheets of a stored project (`cabinetProject`, from the document), for the shopping list: null when it has none, or
@@ -791,6 +808,7 @@ export function cabinetDraft(s: ProjectSetup, tools: Tool[]): Record<string, Dra
     // The main sheet's name, when it has one: the default sheet is named on the materials.
     if (s.carcassName.trim()) out.stock = s.carcassName.trim();
   }
+  if (s.dealer?.thickness) Object.assign(out,{dealerFronts:true,doorStock:"Double-faced",doorThickness:s.dealer.thickness,frontThickness:s.dealer.thickness});
   if (t.box !== null) out.drawerThickness = t.box;
   if (t.back !== null) out.backThickness = t.back;
   const bit = tools.find((x) => x.id === s.pocket)?.diameter ?? null;

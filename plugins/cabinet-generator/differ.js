@@ -12,7 +12,7 @@ import { sharedDiffers } from "./shared.js";
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./project.js").Project} Project */
 /** One difference: its text (no cabinet name) and the fix that settles it: "kick" (remove its toe
- * kick), "facing" (use the laminate facing), "height" (make it the project's height, the button's words in `label`), or null (none: the owner chooses). @typedef {{ text: string, fix: "kick" | "facing" | "height" | "pulls" | "shared" | "shop" | null, label?: string }} Difference */
+ * kick), "facing" (use the laminate facing), "height" (make it the project's height, the button's words in `label`), or null (none: the owner chooses). @typedef {{ text: string, fix: "kick" | "facing" | "stock" | "height" | "pulls" | "shared" | "shop" | null, label?: string }} Difference */
 
 /** Whether two lengths are the same stock: within a tenth of a millimetre. @param {number} a @param {number} b */
 const same = (a, b) => Math.abs(a - b) < 1e-4;
@@ -28,7 +28,12 @@ export function differences(s, project, say, len = say) {
   const out = [];
   if (!project) return out;
   if (project.base === "frame" && s.base === "toekick") out.push({ text: "has a toe kick", fix: "kick" });
-  if (project.stocks.length) {
+  if (project.dealerFronts && project.stocks[1]) {
+    const [box,face] = project.stocks;
+    if (!s.dealerFronts || s.stock!==box.name || s.doorStock!==face.name || s.thickness!==box.thickness ||
+        s.doorThickness!==face.thickness || s.frontThickness!==face.thickness || s.lamFronts)
+      out.push({text:"Use plain boxes and dealer-faced fronts",fix:"stock"});
+  } else if (project.stocks.length) {
     const isSheet = (/** @type {number} */ t) => project.stocks.some((x) => same(x.thickness, t));
     const choose = "choose its sheet in 4 · Materials";
     if (!isSheet(s.thickness)) out.push({ text: `${say(s.thickness)} is not a project sheet: ${choose}`, fix: null });

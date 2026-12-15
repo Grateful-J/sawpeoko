@@ -69,3 +69,23 @@ The model holds the wood. Room layout asks the Cabinet generator how far each ca
 ## Settings a cabinet keeps
 
 `lamName`, `lamThick`, `lamEdges`, `lamFronts`, `lamUnder` (`same`, `other`, or `none` for a bottom left bare on purpose), `lamUnderName`, `lamUnderThick`. None of them is stored for a cabinet without laminate.
+
+## Order 4 × 8 sheets for the 4 × 4 bed
+
+Open **Cut list → Shopping list → 4 × 8 sheet order** with the full cut list. The estimate runs on a copy and leaves the model, undo history, machining files and shop's stock settings alone. Use it in place of adding up the regular shopping rows for these parts.
+
+- It assumes the dealer has already laminated both faces of the doors and drawer fronts. Turn off rotation for directional fronts. The rest of the cabinet plywood goes to plain Baltic birch. Drawer boxes, back stock, purchased fittings and lumber stay on their own regular rows.
+- Thicknesses come from the cut list. Check the actual material with calipers. Changing thickness or edge treatment calls for rebuilding the cabinet. If loose laminate is still specified for front faces, the estimate asks for that correction first.
+- One supplier sheet makes two shorter blanks. Each blank is 48 in across and half of (96 in less the saw kerf) along the grain. With a ⅛ in splitting cut this is 47 15/16 in. Nesting takes the CNC margin off that actual blank. Oversize parts take full sheets with saw spacing and trim. With no overflow settings, the shop's editable saw starting values are a ⅛ in kerf and ¼ in trim.
+- For each stock and thickness take half the number of short blanks rounded up, then add the number of full sheets. The stock groups never share a sheet. A missing placement stops the count. An odd half is left over. No spares are added. The result is one achievable layout. Other cutting sequences can use fewer sheets.
+- Set loose laminate to **Sheets I cut and glue** and update existing cabinets first. Edge strips and other actual pieces come from the included parts. **Paint visible faces** adds temporary allowances for unassigned ends and upper bottoms. Choose which ends show. These use the whole finished rectangular face and leave the cabinet sizes unchanged until you update the cabinet. Faces already in the model stay in the list.
+- Set the extra **per edge**. With ¼ in on each edge, a 24 × 36 in face takes a 24½ × 36½ in blank. A separate gap at least as wide as the saw cut stays between blanks. Allow for damaged factory edges before ordering. Choose the sheet size and check the pattern. An impossible placement blocks the laminate total and CSV.
+- Expand a sheet for a numbered drawing. Save the layout CSV before closing. Coordinates start at the upper left of each diagram, in inches. This is a measuring plan for oversize rectangles. Use the regular checked machining workflow for cabinet files.
+
+### Fronts already laminated by the dealer
+
+In Project setup → Stock, check **Dealer laminated both sides of the fronts**. Measure the plain Baltic birch and the finished double-faced sheet separately, even if both are sold as ¾ inch. Only doors and drawer faces use that second sheet. The two materials can share the same measured thickness. Drawer box, bottom, back and lumber settings stay separate.
+
+Choose sheet laminate for strips and exposed surfaces. Pick the underside treatment for uppers. In **Edge banding**, check the exposed left or right side on each cabinet. An end already occupied by a filler or panel stays under Ends. Rebuilding accounts for the laminate inside the finished cabinet size. Only the edges of factory-faced fronts take loose strips.
+
+For existing cabinets use **Rows and base frames → Use plain boxes and dealer-faced fronts**, then apply the project laminate to any remaining cabinets with roll banding. Each rebuild can be undone separately. Review custom assemblies, voids and base frames separately before cutting. Check the cut list for any older thicknesses. In **4 × 8 sheet order** the side buttons reserve extra blanks for pricing only. Choose rotation only for nondirectional finishes. The CSV is a measuring layout, with trim allowance included on loose pieces. Rebuild with the measured sheets and regenerate toolpaths before cutting.

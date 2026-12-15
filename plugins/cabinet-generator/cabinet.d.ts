@@ -213,6 +213,7 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   doorThickness: number;
   /** That sheet's name ("" none, then `stock`): the door and drawer front materials are named with it. */
   doorStock: string;
+  dealerFronts?: true;
 }
 /** The operating gap behind the overlay door. */
 export function doorStandOff(s: Sizes): number;
