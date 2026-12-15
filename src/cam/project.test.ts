@@ -4,6 +4,7 @@ import { applyPreset, bandList, defaults, issue, normalize, plan } from "../../p
 import { BASE_LUMBER_MATERIAL, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, switchHead, withProjectBits, type ProjectSetup } from "./project";
 import { lumberOps, lumberStock } from "../nesting/cnc";
 import { sheetScoreDepth } from "../nesting/jobsheet";
+import { readJobs } from "./jobs";
 import { pastUpcut } from "./tools";
 import { COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4 } from "./data";
 import { CUSTOM_ROUTER, defaultShop } from "./store";
@@ -225,6 +226,25 @@ describe("starterShop: a device with no CNC setup kept", () => {
     expect(back.owned).not.toContain("c3d-214-compression-8");
     expect(switchHead({ ...router, pocket: "c3d-201-endmill-14" }, "spindle").pocket).toBe("c3d-201-endmill-14");
     expect(switchHead({ ...sp, spindleRpm: 16000 }, "spindle").spindleRpm).toBe(16000);
+  });
+
+  it("minutes for a bit change: 4 to start on the spindle, blank stays blank, and a router setup is untouched", () => {
+    const router = measured({});
+    expect("changeMinutes" in readSetup(JSON.parse(JSON.stringify(router)))).toBe(false);
+    expect("changeMinutes" in applyToShop(defaultShop(), router).jobs).toBe(false);
+    const sp = switchHead(router, "spindle");
+    expect(sp.changeMinutes).toBe(4);
+    expect(applyToShop(defaultShop(), sp).jobs.changeMinutes).toBe(4);
+    const kept = (v: object) => readSetup(JSON.parse(JSON.stringify({ ...sp, ...v }))).changeMinutes;
+    expect(kept({ changeMinutes: 3.5 })).toBe(3.5);
+    expect(kept({ changeMinutes: null })).toBeNull();
+    // Blanked after it was on: CNC setup forgets it.
+    expect("changeMinutes" in applyToShop(applyToShop(defaultShop(), sp), { ...sp, changeMinutes: null }).jobs).toBe(false);
+    expect(switchHead({ ...sp, changeMinutes: null }, "spindle").changeMinutes).toBeNull();
+    expect(setupProblem({ ...sp, changeMinutes: 61 }, withProjectBits(defaultShop().tools))).toContain("60 minutes");
+    expect(setupProblem({ ...sp, changeMinutes: null }, withProjectBits(defaultShop().tools))).toBeNull();
+    expect(readJobs({ ...defaultShop().jobs, changeMinutes: 4 }, defaultShop().tools).changeMinutes).toBe(4);
+    for (const bad of ["4", 0, -1, 1e9]) expect("changeMinutes" in readJobs({ ...defaultShop().jobs, changeMinutes: bad }, defaultShop().tools)).toBe(false);
   });
 
   it("the spindle has its ER-16 collets and the 8 mm one", () => {
