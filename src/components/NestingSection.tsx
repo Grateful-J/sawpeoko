@@ -13,6 +13,7 @@ import { onOptions } from "../c2d/options-store";
 import { onShop } from "../cam/shop";
 import { C2dCheck } from "./C2dCheck";
 import { Deferred } from "./Deferred";
+import { UnplacedParts } from "./UnplacedParts";
 const BlankBatch=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankBatch})));
 import type { SheetTime } from "../nesting/c2dJob";
 import { minutesText } from "../nesting/cutTime";
@@ -22,6 +23,7 @@ import { parseLength, type UnitSystem } from "../lib/units";
 import type { Layout } from "../progress/useCuts";
 import { diagram } from "../nesting/diagram";
 import { handWorkLegend, KERF_MAX, nestProblems, type HandWork } from "../nesting/cnc";
+import { missingSheets, type MissingSheet } from "../nesting/missingSheet";
 import { canTryFewer } from "../nesting/fewer/can";
 import { spacingLine, trimMin } from "../nesting/spacingFix";
 import type { NestSettingsPatch } from "../nesting/settingsQueue";
@@ -55,6 +57,10 @@ export interface NestingSectionProps {
   onStock: () => void;
   /** Base lumber comes from a 2x4 stick (one undo step): the "Use 2x4s" button of a ripped ladder. */
   onLumber?: () => void;
+  /** The sheet measures what its parts are drawn at: set it so in Stock (one undo step). */
+  onMeasured?: (m: MissingSheet) => void;
+  /** It measures something else: Project setup, on its Stock step. */
+  onMeasuredOther?: () => void;
   /** Open CNC setup: the machine, the bits, feeds and speeds (shop data, kept on this device). */
   onCncSetup?: (tab?: "tools") => void;
   /** Open Project setup: machines, router or spindle, measured sheets and bits, asked once. */
@@ -521,7 +527,7 @@ type DiagramView = { route: string; at: number; all?: boolean };
 const initialView: DiagramView = { route: "", at: 0 };
 const routeOf = (piece: StockPiece) => piece.kind === "board" ? "Boards" : piece.saw ? "Track saw" : "Sheets";
 
-function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem, onSequence }: NestingSectionProps) {
+function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem, onSequence, rounding }: NestingSectionProps) {
   const navRef = useRef<HTMLDivElement>(null);
   const waiting = !!(busy || blocked || problem || !nesting);
   const [search, find] = useState("");
@@ -645,7 +651,7 @@ function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, f
           <button type="button" className="linkish" onClick={focus.back}>Back to parts</button>
           <strong>{focus.label}</strong>
           <button type="button" className="btn" onClick={() => { focus.clear(); find(""); setNormal(initialView); }}>Clear</button>
-          {unplaced.map((u) => <span key={u.tag} className="note err">#{u.tag} {u.name} · {reasonText(u)}</span>)}
+          {unplaced.map((u) => <span key={u.tag} className="note err">#{u.tag} {u.name} · {reasonText(u, rounding)}</span>)}
         </div>
       ) : (
         <div className="cut-find">
@@ -724,8 +730,10 @@ export function NestingSection(p: NestingSectionProps) {
   // Router parts closer than the bit: one line, one button.
   const problems = useMemo(() => n ? nestProblems(n, r, reasonText) : [], [n, r]);
   const spaced = n && p.bit !== undefined ? spacingLine(n, p.bit, r) : null;
+  // Parts drawn for a sheet that is in Stock at another thickness.
+  const missing = useMemo(() => (n ? missingSheets(n) : []), [n]);
   // Parts the CNC's sheet cannot take, that the track saw could.
-  const tooBig = n && settings?.sheetSize && !saw ? n.unplaced.filter((u) => u.sheet && (u.reason === "too_large" || u.reason === "grain" || u.reason === "no_stock")) : [];
+  const tooBig = n && settings?.sheetSize && !saw ? n.unplaced.filter((u) => u.sheet && !missing.some((m) => m.parts.includes(u)) && (u.reason === "too_large" || u.reason === "grain" || u.reason === "no_stock")) : [];
   return (
     <section className="nesting" aria-label="Nesting" data-testid="nesting">
       <header className="nest-head">
@@ -895,23 +903,13 @@ export function NestingSection(p: NestingSectionProps) {
             </p>
           ) : null}
           {n.unplaced.length ? (
-            <div className="nest-unplaced" role="alert" data-testid="nest-unplaced">
-              <b>
-                {n.unplaced.length} part{n.unplaced.length === 1 ? "" : "s"} on no stock
-              </b>
-              <details open={n.unplaced.length <= 3}><summary>View parts</summary><ul>
-                {n.unplaced.map((u) => (
-                  <li key={u.tag}>
-                    <span className="tag">{u.tag}</span> {u.name}: {reasonText(u)}
-                  </li>
-                ))}
-              </ul></details>
+            <UnplacedParts n={n} units={r} missing={missing} onMeasured={p.onMeasured} onMeasuredOther={p.onMeasuredOther}>
               {tooBig.length && p.onOverflow ? (
                 <button type="button" className="btn" data-action="overflow" onClick={() => p.onOverflow?.(true)} title="Cut the parts the CNC's sheet cannot take on a track saw, from 4 x 8 sheets in straight cuts; the rest stays on the CNC">
                   Cut {tooBig.length === 1 ? "it" : "them"} on the track saw
                 </button>
               ) : null}
-            </div>
+            </UnplacedParts>
           ) : null}
           {p.handWork?.length || p.handWorkNote ? (
             <div className="nest-handwork" data-testid="nest-handwork">

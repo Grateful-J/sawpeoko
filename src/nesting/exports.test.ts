@@ -33,8 +33,9 @@ describe("nesting in shop words", () => {
     expect(cutText({ ...n.pieces[0].cuts[0], trim: true, size: 0.5 * IN }, "sixteenth")).toBe("Trim an end (1/2 in off)");
     expect(reasonText(n.unplaced[0])).toBe("fits 4/4 x 12 x 96 only with its grain across; turn its grain or pick other stock");
     expect(reasonText({ ...n.unplaced[0], reason: "too_large" })).toContain("larger than 4/4 x 12 x 96");
-    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true })).toContain("no sheet in the stock library is this thickness");
-    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true, asked: [48 * IN, 48 * IN] })).toBe("no 48 × 48 in sheet of this thickness; add one (Stock…), or choose Automatic");
+    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true })).toContain("no sheet in the stock library is 3/4 in thick");
+    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true, asked: [48 * IN, 48 * IN] })).toBe("no 48 × 48 in sheet is 3/4 in thick; add one (Stock…), or choose Automatic");
+    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true, asked: [1.22, 1.22], size: [0.0125, 0.1, 0.1] }, "half_mm")).toBe("no 1220 × 1220 mm sheet is 12.5 mm thick; add one (Stock…), or choose Automatic");
     // Kept together (grain-matched fronts): the block, and the part's place in it.
     const kept = { ...n.unplaced[0], sheet: true, stock: "4 x 4 sheet, 3/4", together: { key: "Grain-matched fronts", index: 0, n: 1, of: 4, stack: "along" as const } };
     expect(reasonText({ ...kept, reason: "together_too_large" })).toBe(

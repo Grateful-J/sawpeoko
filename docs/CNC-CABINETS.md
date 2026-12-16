@@ -680,6 +680,7 @@ A base cabinet cut to the shape of a space no square box fills: behind an angled
 
 1. Open the **Cut list** tab and click **Nesting ›**.
 2. Check the tiles (sheets, boards, yield) and the **Parts on no stock** list. Nothing is ever dropped silently: each part that has no stock says why (too large, no sheet of that thickness, grain, or kept together with grain-matched fronts that cannot be cut whole).
+   When parts are drawn for a sheet that **Stock…** has at another thickness (drawers drawn 0.52 in, the 1/2 in sheet set to 0.45 in), it asks once: **What does it measure?** Measure the sheet with calipers. If it is what the parts are drawn at, press that number: the sheet is set so, and the parts go onto sheets. If not, press **Something else…** and type it in Project setup; the Kitchen tab then lists the cabinets drawn for the other thickness, with one button that redraws them (their dados and drawers are sized for it).
 3. Hover a part in a diagram to light it up in the model; click it to select it. Under a diagram you can set a part's grain (**Along its length**, **Across its width**, **Free to turn**).
 4. Count the sheets before you buy. Each of the cabinet's materials nests on sheets of its own: carcass, doors, drawer faces, drawer boxes and backs never share a sheet, even at the same thickness. With the starting sizes, one Base · door and shelf takes four 4 x 4 sheets (the door alone on one, two of carcass parts, one for the back), and one Drawer base takes six. A second cabinet's parts share those sheets where they fit, material by material.
 
@@ -1449,6 +1450,7 @@ Prices, pack sizes, overage, currency and the labour line are your shop's, not t
 | "The … lands on a dado" / "runs into the …" | Move the hinges (**From top, bottom**), change the drawer sizes, or turn hardware holes off. |
 | Back groove and dados on the same layer | Not allowed: make **Groove depth** different from **Dado depth**. |
 | Too much plywood used | Set inside parts and hidden sides **Free to turn** (**4 · Materials** > Grain); try **Tightest (CNC)**. |
+| Many parts on no stock, "no sheet is 0.52 in thick" | The sheet in **Stock…** is set to another thickness than the parts are drawn at. Measure it, and answer the question above the list. |
 | A part on no stock as too large | Turn on **Track saw what won't fit**, or nest on a bigger sheet. |
 | A banded part too big or too small with its band on | The band is not the thickness typed: measure it with calipers and type it (**10 · Edge banding** > **Thickness** > **Measured: type it**). With an edgebander, check **Edgebander pre-mill** against what yours takes off. |
 | A hinge cup too near or too far from a banded door's edge | The same: the cup is placed from the finished edge, so a band thicker than typed moves the edge, not the cup. |
