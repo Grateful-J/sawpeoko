@@ -96,8 +96,16 @@ class Pool {
       else this.by.set(k, [w]);
     }
   }
-  find(p: Ident, ok: (w: Want) => boolean): Want | null {
-    return this.by.get(this.key(p))?.find(ok) ?? null;
+  find(p: Ident, ok: (w: Want) => boolean, tag?: string): Want | null {
+    const group = this.by.get(this.key(p));
+    if (!group) return null;
+    // A sibling with identical machining may still be on another saved sheet.
+    // Prefer the printed copy only within the group and under the same fit checks.
+    if (tag && group.length > 1) {
+      const labelled = group.find((w) => w.tag === tag);
+      if (labelled && ok(labelled)) return labelled;
+    }
+    return group.find(ok) ?? null;
   }
 }
 
@@ -114,7 +122,7 @@ export function statusOf(log: CutLog, wants: readonly Want[], stock: ReadonlyMap
       failed.push(part);
       continue;
     }
-    const w = pool.find(part, (x) => !done.has(x) && sameShape(part.shape, x.shape));
+    const w = pool.find(part, (x) => !done.has(x) && sameShape(part.shape, x.shape), part.tag);
     if (w) done.add(w);
     else over.push({ part, sheet });
   }
@@ -129,7 +137,7 @@ export function statusOf(log: CutLog, wants: readonly Want[], stock: ReadonlyMap
     const s: SheetState = { sheet, wrong: [], spare: [], thickness: t !== undefined && Math.abs(t - sheet.size[0]) > SAME ? t : null };
     for (const part of sheet.parts) {
       const fits = (x: Want) => sameShape(part.shape, x.shape);
-      const w = pool.find(part, (x) => !done.has(x) && !on.has(x) && fits(x));
+      const w = pool.find(part, (x) => !done.has(x) && !on.has(x) && fits(x), part.tag);
       if (w) {
         on.set(w, sheet.no);
         took.push(w);
@@ -158,15 +166,18 @@ export function statusOf(log: CutLog, wants: readonly Want[], stock: ReadonlyMap
   });
 
   const left = wants.filter((w) => !done.has(w)).map((want) => ({ want, sheet: on.get(want) ?? null }));
-  // A failed part stays in the list until a good one of it is cut.
-  const missing = new Map<string, number>();
-  for (const { want } of left) missing.set(place(want), (missing.get(place(want)) ?? 0) + 1);
-  const recut = failed.filter((p) => {
-    const k = place(p);
-    const n = missing.get(k) ?? 0;
-    if (n) missing.set(k, n - 1);
-    return n > 0;
-  });
+  // Keep just the latest failure of each outstanding label. A sibling still on
+  // another sheet is not a reason to ask for a successful replacement again.
+  const recut: LogPart[] = [];
+  if (failed.length) {
+    const outstanding = new Map(left.map(({ want }) => [want.tag, want]));
+    for (const p of failed.reverse()) {
+      const w = outstanding.get(p.tag);
+      if (!w || ident(w) !== ident(p) || !sameShape(p.shape, w.shape)) continue;
+      recut.push(p);
+      outstanding.delete(p.tag);
+    }
+  }
 
   const cabs = cabinets(wants, done, on);
   keepRoom(ready, on, log.first);

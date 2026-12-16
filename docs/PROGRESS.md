@@ -15,7 +15,9 @@ This order is not the **Cut order** in Nesting. With **Minutes for a bit change*
 
 ## A part failed
 
-It goes on the list of parts on no sheet. Two ways to cut it again:
+Open **Recut queue** to see the labels, cabinets, materials and thicknesses that need a layout. Keep working until you want to group the replacements. Failed parts and other changes that need a new layout are listed separately by status. Compatible parts can share a sheet. Different thicknesses need separate stock even within one order.
+
+For identical copies, the planner prefers the original tag after checking the cabinet, material and machining. Saving a replacement takes it out of the queue. Mark the replacement sheet cut when finished. Choose one of these actions to make a layout.
 
 | Button | What you get |
 |---|---|

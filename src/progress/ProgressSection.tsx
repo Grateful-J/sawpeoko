@@ -164,7 +164,10 @@ export function ProgressSection(p: ProgressProps) {
       </section>
     );
   }
-  const unplanned = s.left.filter((l) => l.sheet === null).length;
+  const queue = s.left.filter((l) => l.sheet === null);
+  const unplanned = queue.length;
+  const failures = new Set(s.failed.map((q) => q.tag));
+  const waiting = queue.filter(({ want }) => failures.has(want.tag)).length;
   const hasRuns = s.ready.some((r) => r.sheet.file?.toLowerCase().endsWith(".c2d"));
   const open: SheetState | null = s.ready[0] ?? null;
   const shown = at !== null ? log.sheets.find((x) => x.no === at && x.cut) : undefined;
@@ -213,7 +216,13 @@ export function ProgressSection(p: ProgressProps) {
 
       {unplanned ? (
         <div className="cuts-recut" data-testid="cuts-recut">
-          <b>{plural(unplanned, "part")} on no sheet yet{s.failed.length ? ` (${s.failed.length} failed)` : ""}</b>
+          <b>{plural(unplanned, "part")} on no sheet yet{waiting ? ` (${waiting} failed)` : ""}</b>
+          <details>
+            <summary>Recut queue ({unplanned})</summary>
+            <ul className="cuts-list">{queue.map(({ want: q }) => (
+              <li key={q.tag}>#{q.tag} {who(q)} <small>{q.material} · {fineU(metres(q.shape.s[0]), units)} · {failures.has(q.tag) ? "Failed" : "Needs layout"}</small></li>
+            ))}</ul>
+          </details>
           <div className="cuts-do">
             <button type="button" className="btn primary" onClick={() => p.onLayout("left")}>Lay out everything left</button>
             {s.ready.length ? <button type="button" className="btn" onClick={() => p.onLayout("recuts")}>Only these, keep my other files</button> : null}
