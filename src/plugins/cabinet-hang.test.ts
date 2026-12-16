@@ -36,8 +36,8 @@ describe("hangZ: the height a cabinet beside the other kind stands at", () => {
 
   it("with no project heights, an upper beside a base has no height to hang at: null, and the refusal says why", () => {
     expect(hangZ("wall", "base", none)).toBeNull();
-    expect(hangRefusal("wall", "base", none)).toBe("An upper beside a base needs the project's upper height: set the heights in Project setup.");
-    expect(hangRefusal("wall", "base", null)).toBe("An upper beside a base needs the project's upper height: set the heights in Project setup.");
+    expect(hangRefusal("wall", "base", none)).toBe("How high your uppers hang is not set yet. Set it once for the kitchen: Shop > Project setup > Cabinets > Set the heights.");
+    expect(hangRefusal("wall", "base", null)).toBe("How high your uppers hang is not set yet. Set it once for the kitchen: Shop > Project setup > Cabinets > Set the heights.");
   });
 
   it("the refusal is only for an upper beside a non-upper: nothing else is refused", () => {

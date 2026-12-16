@@ -2858,7 +2858,7 @@ async function overFridgeNow(depth, s, id) {
   const snap = await snapshot();
   const warn = (/** @type {string} */ text) => ui.notify(text, { kind: "warning" });
   const proj = snap.project;
-  if (!proj?.heights) return warn("Set the project's heights first (Project setup): the cabinet over the fridge goes up to the upper top.");
+  if (!proj?.heights) return warn("Set the project's heights first, in Shop > Project setup > Cabinets: the cabinet over the fridge goes up to the upper top.");
   const gaps = await openings(snap);
   let wanted = "";
   if (id != null) {

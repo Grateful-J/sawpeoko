@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (The first upper, 2026-12-16)
+
+- **The first upper beside a base says where to set its height**: "Shop > Project setup > Cabinets > Set the heights". So does the cabinet over the fridge.
+
 ### Changed (Turning a plugin on, 2026-12-16)
 
 - **The question before the cabinet and room tools are turned on is nine short lines**: what it is, what it asks for by name, and **What each one means** for the rest. A plugin that did not come with the app, or one that asks for more than before, still shows everything at once.

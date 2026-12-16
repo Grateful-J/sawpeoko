@@ -31,7 +31,7 @@ test("an upper beside a base is refused with no heights and hangs at 54 in with 
   await empty(page);
   await fld(page, panel, "preset").selectOption("wall");
   await action(page, panel, "generate").click();
-  await expect(page.getByText("An upper beside a base needs the project's upper height: set the heights in Project setup.").first()).toBeVisible();
+  await expect(page.getByText("How high your uppers hang is not set yet. Set it once for the kitchen: Shop > Project setup > Cabinets > Set the heights.").first()).toBeVisible();
   expect(await topNames(page)).toEqual(["Base 1", "Base 2", "Base 3"]);
 
   await applyProject(page, { carcass: "0.752", heights: true });
