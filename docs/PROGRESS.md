@@ -45,7 +45,7 @@ Trimming is offered only when every hole, dado and notch lands where the new par
 
 ## Where it is kept
 
-In the project file, so it goes with Save As. Undo in the model does not change it; **Undo last mark** does. This browser also keeps the newest one, and offers it if you open a file that was saved before your last marks.
+**Save project** in Progress saves the model and cut record together. When switching computers, take the latest `.shz` and the separate cut files. See [the handoff checklist](SHOP-HANDOFF.md). The project also carries the record through Save As. Undo in the model does not change it; **Undo last mark** does. This browser also keeps the newest one, and offers it if you open a file that was saved before your last marks.
 
 A record that cannot be read is never guessed at: nothing is marked cut, the app says so, and it stays in the file.
 

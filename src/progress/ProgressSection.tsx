@@ -14,6 +14,8 @@ import "./ProgressSection.css";
 
 export interface ProgressProps {
   log: CutLog | null;
+  dirty: boolean;
+  onSave: () => void;
   status: Status | null;
   /** Parts no stock takes: on no sheet, and not counted. */
   unplaced: number;
@@ -139,10 +141,22 @@ export function ProgressSection(p: ProgressProps) {
       </section>
     );
   }
+  const handoff = (
+    <div className="cuts-save">
+      <span role="status">{p.dirty ? "Unsaved changes" : "Progress in project"}</span>
+      {p.dirty ? <button type="button" className="btn" onClick={p.onSave}>Save project</button> : null}
+      <details>
+        <summary>Switch computers</summary>
+        <p>Save and close this project. Open the latest .shz on the other computer and check the counts. Keep the cut files with it.</p>
+        <p>Marks don’t sync. Check Project setup and CNC setup on the shop computer before exporting.</p>
+      </details>
+    </div>
+  );
   if (!s) {
     return (
       <section className="cuts" data-testid="progress">
         <h4>Progress</h4>
+        {handoff}
         <p className={`note${p.problem ? " err" : ""}`} role={p.problem ? "alert" : undefined}>{p.problem ?? "Checking what is cut against the model…"}</p>
       </section>
     );
@@ -171,6 +185,7 @@ export function ProgressSection(p: ProgressProps) {
         <b>{s.done.length} of {plural(s.total, "part")} cut</b> · {plural(s.cut.length, "sheet")} done, {s.ready.length} to go
         {s.timed ? <> · {minutesText(s.minutes)} left{s.timed < s.ready.filter((r) => !r.sheet.saw && r.sheet.kind === "sheet").length ? " on the timed sheets" : ""}</> : null}
       </p>
+      {handoff}
       {p.unplaced ? <p className="note err" role="alert">{plural(p.unplaced, "part")} fit no sheet and are not counted: see Nesting.</p> : null}
 
       {s.stale.length ? (

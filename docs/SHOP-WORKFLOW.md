@@ -1,5 +1,7 @@
 # From an empty kitchen to parts on the bench
 
+**Design upstairs and cut in the shop?** Follow the [two-computer checklist](SHOP-HANDOFF.md#one-person-one-working-copy).
+
 Each step: where to click, what you get, and the section of the long guide that covers it. The long guide is [CNC-CABINETS.md](CNC-CABINETS.md).
 
 On an empty model, choose **Draw the room** or **Make cabinets** in the Outliner. Each opens its section in **Kitchen**. On first use, click **Enable Room layout…** or **Enable Cabinet…**, review the permissions and choose **Enable**. Press Tab after a jump to reach the first control in that section.

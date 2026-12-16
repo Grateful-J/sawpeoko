@@ -13,7 +13,7 @@ const log: CutLog = {
   sheets: ["A1", "A2"].map((cab, i) => ({ no: i + 1, kind: "sheet" as const, stock: "4 x 4", material: "Birch", size: [1800, 121920, 121920] as [number, number, number], file: `0${i + 1}.c2d`, min: 20, parts: [{ id: `${i + 1}:${i + 1}`, tag: String(i + 1), name: "Shelf", cab, material: "Birch", at: [0, 0, 70000, 55000] as [number, number, number, number], shape: shelf(55000) }] })),
 };
 function show(l: CutLog | null, wants: Want[], more: Partial<ProgressProps> = {}) {
-  const p: ProgressProps = { log: l, status: l && statusOf(l, wants), unplaced: 0, busy: false, problem: null, units: "sixteenth", startBlocked: null, onStart: vi.fn(), onCut: vi.fn(), onBad: vi.fn(), onAccept: vi.fn(), onFirst: vi.fn(), onUndo: null, onLayout: vi.fn(), offers: [], onBringBack: vi.fn(), ...more };
+  const p: ProgressProps = { log: l, dirty: false, onSave: vi.fn(), status: l && statusOf(l, wants), unplaced: 0, busy: false, problem: null, units: "sixteenth", startBlocked: null, onStart: vi.fn(), onCut: vi.fn(), onBad: vi.fn(), onAccept: vi.fn(), onFirst: vi.fn(), onUndo: null, onLayout: vi.fn(), offers: [], onBringBack: vi.fn(), ...more };
   render(<ProgressSection {...p} />);
   return p;
 }
@@ -21,6 +21,13 @@ function show(l: CutLog | null, wants: Want[], more: Partial<ProgressProps> = {}
 afterEach(cleanup);
 
 describe("Progress", () => {
+  it("offers a project save even while progress cannot be checked", () => {
+    const p = show(log, [], { dirty: true, status: null, problem: "Layout unavailable" });
+    expect(screen.getByRole("alert").textContent).toContain("Layout unavailable");
+    expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save project" }));
+    expect(p.onSave).toHaveBeenCalledOnce();
+  });
   it("shows the next sheet with its file, and marks it cut", () => {
     const p = show(log, [want("A1", 1), want("A2", 2)]);
     expect(screen.getByTestId("cuts-sum").textContent).toContain("0 of 2 parts cut");

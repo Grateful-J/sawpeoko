@@ -4844,6 +4844,8 @@ export function App() {
             <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { openProgress(false); setMessage({ text, error: true }); }}>
               <ProgressSection
                 log={cuts.log}
+                dirty={dirty}
+                onSave={() => void save(false)}
                 status={cuts.status}
                 unplaced={cuts.unplaced}
                 busy={cuts.busy}

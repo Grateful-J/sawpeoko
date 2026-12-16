@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Shop handoff, 2026-12-16)
+
+- **Save project** in Progress keeps the model and cut marks together. **Switch computers** explains what to take to the shop.
+
 ### Changed (The first upper, 2026-12-16)
 
 - **The first upper beside a base says where to set its height**: "Shop > Project setup > Cabinets > Set the heights". So does the cabinet over the fridge.

@@ -117,3 +117,37 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   await expect(sum).toContainText(`${on - 1} of ${parts} parts cut`, { timeout: 30_000 });
   await expect(sum).toContainText(`${n.pieces.length} to go`);
 });
+
+test("the project carries a failed part to a clean computer without local recovery", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await shop(page);
+  const n = await nest(page);
+  await save(page, n.pieces.filter((p) => !p.saw && p.kind === "sheet").length + 1);
+  await page.locator('[data-jump-to="progress"]').click();
+  const panel = page.getByTestId("progress");
+  const saveProject = panel.getByRole("button", { name: "Save project" });
+  await expect(saveProject).toBeVisible();
+  await page.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
+  await page.getByTestId("cuts-just").locator(".part").first().click();
+  const counts = await page.getByTestId("cuts-sum").innerText();
+  const [file] = await Promise.all([page.waitForEvent("download"), saveProject.click()]);
+  await expect(saveProject).toHaveCount(0);
+  await expect(panel).toContainText("Progress in project");
+  await panel.getByText("Undo last mark").click();
+  await expect(saveProject).toBeVisible();
+
+  const other = await browser.newPage();
+  try {
+    await other.goto(page.url());
+    await expect(other.locator("main.vp")).toHaveAttribute("data-kernel", "ready", { timeout: 15_000 });
+    await other.getByTestId("file-input").setInputFiles({ name: "Shop.shz", mimeType: "application/vnd.sawhorse.shz", buffer: readFileSync(await file.path()) });
+    await expect(other.locator("#hint")).toContainText("Opened Shop.shz");
+    await other.getByRole("tab", { name: "Cut list" }).click();
+    await other.locator('[data-jump-to="progress"]').click();
+    await expect(other.getByTestId("cuts-sum")).toHaveText(counts);
+    await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
+    await expect(other.getByTestId("progress")).toContainText("Progress in project");
+  } finally {
+    await other.close();
+  }
+});
