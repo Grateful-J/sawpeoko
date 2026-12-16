@@ -8,6 +8,14 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **The fit report no longer says a pantry's trays cannot come out.** It took the pantry's doors for part of its box. The parts and the cut files were right and are the same.
 
+### Added (A sheet measured again, 2026-12-16)
+
+- **Redraw every cabinet for a sheet that measures something else, with one button.** Type the new number in Project setup. The Kitchen tab then says "7 cabinets: drawer boxes drawn for 0.520 in, the sheet is 0.500 in", with **Redraw all 7 for your sheets**. Carcass, doors, drawer boxes and backs. Each cabinet is one undo step. A sheet that cannot be built from (Blum's runners take 12 to 16 mm) is refused once, and those cabinets stay as they were.
+
+### Changed (Differs from Project setup, 2026-12-16)
+
+- **A difference is one line and one button, whatever number of cabinets has it.** "C1, C2 and 3 more: 31.319 in tall, the project's base boxes are 31.312 in", **Make them 31.312 in tall: all 5**. Cabinets of another height are a line of their own, so a bar kept low on purpose is no longer in one button with the boxes a hair off.
+
 ### Fixed (Drawers on no sheet, 2026-12-16)
 
 - **Parts drawn for a sheet that is in Stock at another thickness are one question, not a line each.** "92 parts are drawn 0.52 in thick. Your 4 x 4 sheet, 1/2 is set to 0.45 in. What does it measure?" One press sets the sheet (one undo step), or **Something else…** opens Project setup on its sheets. The same button is on the dialog that refuses the files.
@@ -780,7 +788,6 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Where each Blum figure and starting value comes from.** [docs/research/dado-vs-dowel-sources.md](docs/research/dado-vs-dowel-sources.md) quotes Blum's 563H specification and Process 32 on what makes a drawer moveable and what dowels and Confirmat need off the CNC, and the cabinet generator's constants now carry those quotes, or say plainly that they are starting values. Comments only: no value, part, cut or file changes.
 
-
 ### Fixed (app: Project setup's steps in order, 2026-12-05)
 
 - **Check is the last step.** Project setup runs 1 Hardware, 2 Router, 3 Stock, 4 Bits, 5 Cabinets, 6 Check (Bits was last, after Check), so Apply and the line saying what is missing sit on the summary. Without the CNC it is Hardware, Stock, Cabinets, Check, numbered 1 to 4. What each step holds is unchanged.
@@ -831,7 +838,6 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Changed (Cabinet generator: a new cabinet starts from the project, 2026-12-06)
 
 - **A new cabinet starts from Project setup, not from the last cabinet.** After **Generate**, the next cabinet takes the project's sheet and its name, the drawer box and back thicknesses, a ladder base's no-toe-kick box, the height for its kind (base, wall or tall), the pulls and the laminate facing. From the cabinet before it keeps only the width, height, depth, layout, shelves, drawers, doors and hinge side. Its end pieces, fillers, appliance openings, blind corner, sink and microwave start over, so a sink base's sink or a blind corner no longer turns up on the next cabinet. A width typed before a **Start from** pick now stays. With no project, and for the first cabinet, nothing changes: a test plans every starting point as before. Project setup now also passes the main sheet's name (when it has one) to new cabinets.
-
 
 ### Fixed (plugins: a base frame goes where another plugin moves its cabinet, 2026-12-05)
 
@@ -982,7 +988,6 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **The window, tab and top bar say Sawpeoko.** The page title, the desktop window's title bar and the installed app's name. Files, saved models and settings are not touched: they are named and read as before.
 - **Menus, dialogs and messages say Sawpeoko.** "Quit Sawpeoko" on macOS, the close question, the title of the desktop's confirm dialogs, and the lines that name the app (files it cannot open, the fixed-copy panel, the plugin panel, the render line). What the app writes into a file, and the name of its file formats, are as before.
-
 
 ### Added (Cabinets: doors and drawers that cannot open, 2026-12-05)
 
@@ -1329,7 +1334,6 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
   - A file with these contents, written by a script with real SQLite, was opened and saved in Carbide Create 876 by the shop on 2026-11-25; the docs say what that showed and what is not checked there yet (a file from the app's own writer among them).
 
   How: `src/c2d/write.ts` (the file, from an empty project Carbide Create saved: `src/c2d/blank.ts`, made by `scripts/make-c2d-blank.mjs`), `src/c2d/sqlite-changes.ts` and `sqlite-write.ts` (new rows), `src/c2d/rules-saw.ts`; `src/nesting/c2dJob.ts` (each layer's toolpath, the refusals), `src/nesting/runsheet.ts`, `layerFeeds` in `src/nesting/jobsheet.ts`; the button in `src/components/NestingSection.tsx` and `saveNestC2d` in `src/App.tsx`. Docs: `docs/CAM-CARBIDE-CREATE.md`, "Skip the setup". Tests: `src/c2d/write.test.ts` (real SQLite reads it; every item has exactly the keys Carbide Create writes for its kind in the nine fixtures), `src/c2d/sqlite-insert.test.ts`, `src/c2d/rules-saw.test.ts`, `src/nesting/c2dJob.test.ts`, `src/nesting/c2dJob.wasm.test.ts` (base, drawer and sink cabinets through the kernel, inch and metric), `src/nesting/runsheet.test.ts`.
-
 
 ### Fixed (Shapeoko CAM preflight, 2026-11-15)
 
