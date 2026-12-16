@@ -1,13 +1,14 @@
 // A void filler's sheet (plugins/cabinet-generator/voidbox.js): a base cabinet cut to the shape of a space. It has no square front view
-// to be read from, so its page is the cabinet seen from above, its front at the bottom of the page, each piece with its letter, and the
-// order it goes together in, one straight move a line. The parts, their places and the order are the plugin's own, planned again from
+// to be read from, so its page is the cabinet seen from above, its front at the bottom of the page, each piece with its label (its letter with
+// no nesting), and the order it goes together in, one straight move a line. The parts, their places and the order are the plugin's own, planned again from
 // what the document keeps.
 import { goesLine, stepLines } from "../../plugins/cabinet-generator/voidbox.js";
 import { standing } from "../../plugins/cabinet-generator/voidkeep.js";
 import type { ReviewInput } from "../review/packet";
 import { hardware, type PlanSummary } from "../review/plansummary";
 import { letterOf } from "./assembly";
-import { cutSize, partCols } from "./assemblyPages";
+import { cutSize, idsOf, partCols } from "./assemblyPages";
+import type { NestPiece } from "./nestmatch";
 import { BOTTOM, framed, TOP, WIDTH } from "./pageframe";
 import { FAINT, GRAY, INK, line, MARGIN, text, wrap, type Page, type Shape } from "./shapes";
 import { layoutTable, SIZE } from "./tables";
@@ -56,9 +57,9 @@ const RIGHT_W = WIDTH - LEFT_W - 20;
 const LEAD = SIZE + 2;
 
 /** The view from above in a box: the bottom's outline and every standing piece, each with its letter. */
-export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: number }): Shape[] {
+export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: number }, ids: string[][] = idsOf(v.parts)): Shape[] {
   const standingParts = v.parts.filter((p) => !/^Void (top|shelf)/.test(p.name));
-  const feet = standingParts.flatMap((p) => p.copies.map((_, k) => ({ p, foot: footOf(p, k) })));
+  const feet = standingParts.flatMap((p) => p.copies.map((_, k) => ({ p, id: ids[v.parts.indexOf(p)][k], foot: footOf(p, k) })));
   const all = feet.flatMap((f) => f.foot);
   const [x0, x1] = [Math.min(...all.map((a) => a[0])), Math.max(...all.map((a) => a[0]))];
   const [y0, y1] = [Math.min(...all.map((a) => a[1])), Math.max(...all.map((a) => a[1]))];
@@ -71,7 +72,7 @@ export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: 
   const ring = (foot: P2[], width: number, rgb = INK, dash?: [number, number]) =>
     foot.forEach((a, i) => { const [p, q] = [at(a), at(foot[(i + 1) % foot.length])]; out.push(line(p[0], p[1], q[0], q[1], { width, rgb, ...(dash ? { dash } : {}) })); });
   const middle: P2 = [(x0 + x1) / 2, (y0 + y1) / 2];
-  for (const { p, foot } of feet) {
+  for (const { p, id, foot } of feet) {
     const deck = p.name === "Void bottom";
     const kick = p.name === "Toe kick";
     ring(foot, deck ? 0.5 : 0.9, deck ? GRAY : kick ? FAINT : INK, deck || kick ? [3, 2] : undefined);
@@ -81,23 +82,24 @@ export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: 
     const l = Math.hypot(middle[0] - c[0], middle[1] - c[1]) || 1;
     const [px, py] = at(c);
     const [dx, dy] = deck ? [0, 0] : front ? [0, 12] : [((middle[0] - c[0]) / l) * 12, (-(middle[1] - c[1]) / l) * 12];
-    out.push(text(px + dx, py + dy + 3, p.letter, { size: 9, bold: true, align: "center", tag: `letter ${p.name}`, ...(deck ? { rgb: GRAY } : {}) }));
+    out.push(text(px + dx, py + dy + 3, id, { size: 9, bold: true, align: "center", tag: `letter ${p.name}`, ...(deck ? { rgb: GRAY } : {}) }));
   }
   return out;
 }
 
-/** Every page of one filler's sheet. `labels`: each part's nest labels; none when there is no nesting. */
-export function voidPages(v: VoidFact, title: string, now: Date, L: Lengths, labels?: string[]): Page[] {
+/** Every page of one filler's sheet. `pieces`: the nest's pieces for each copy of each part; none when there is no nesting. */
+export function voidPages(v: VoidFact, title: string, now: Date, L: Lengths, pieces?: NestPiece[][][]): Page[] {
   const { info, sizes, steps } = v.plan;
-  const letters = new Map(v.parts.flatMap((p) => p.copies.map((c) => [c.name ?? p.name, p.letter])));
+  const ids = idsOf(v.parts, pieces);
+  const letters = new Map(v.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name ?? p.name, ids[i][k]])));
   const sub = `Cut to its space: ${L.len(info.opening)} clear between its posts, ${L.len(info.deep)} deep, ${L.len(sizes.height)} high. ${v.goes}`.trim();
   const first = framed(title, v.name, sub, now);
   const pages = [first];
   const say = (m: number) => `${L.len(m)} ${L.short}`;
   let lines = stepLines(steps, info, say, (n) => letters.get(n) ?? "").map((l, i) => ({ n: `${i + 1}`, l }));
-  let parts = v.parts.map((p, i) => [p.letter, p.copies.length > 1 || (p.copies[0].name ?? p.name) !== p.name ? `${p.name} (${p.copies.map((c) => c.name ?? p.name).join(", ")})` : p.name, `${p.copies.length}`, cutSize(p.blank, L), p.material, labels?.[i] ?? "-"]);
+  let parts = v.parts.map((p, i) => [[...new Set(ids[i])].join(", "), p.copies.length > 1 || (p.copies[0].name ?? p.name) !== p.name ? `${p.name} (${p.copies.map((c) => c.name ?? p.name).join(", ")})` : p.name, `${p.copies.length}`, cutSize(p.blank, L), p.material]);
   let hw = v.hardware.map((h) => [h.item, h.sku ?? "", h.unit === "each" ? `${h.qty}` : `${h.qty} ${h.unit}`]);
-  first.shapes.push(...topView(v, { x: MARGIN, y: TOP, w: LEFT_W, h: 250 }));
+  first.shapes.push(...topView(v, { x: MARGIN, y: TOP, w: LEFT_W, h: 250 }, ids));
   first.shapes.push(text(MARGIN + LEFT_W / 2, TOP + 262, "From above, its front at the bottom. Top and shelves are the same shape as the bottom.", { size: SIZE, align: "center", rgb: GRAY }));
   /** The build order from (x, y) down, as far as `maxY`. */
   const order = (p: Page, x: number, w: number, y0: number, maxY: number) => {
@@ -118,7 +120,7 @@ export function voidPages(v: VoidFact, title: string, now: Date, L: Lengths, lab
   const tables = (p: Page, x: number, w: number, y0: number) => {
     let y = y0;
     if (parts.length) {
-      const t = layoutTable(partCols(L, w), parts, x, y, BOTTOM - y, p !== first);
+      const t = layoutTable(partCols(L, w, !!pieces), parts, x, y, BOTTOM - y, p !== first);
       p.shapes.push(...t.shapes);
       parts = t.rest;
       y += t.height + 8;

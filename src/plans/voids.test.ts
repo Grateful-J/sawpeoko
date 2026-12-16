@@ -1,5 +1,6 @@
 // A void filler in the build plans: its own sheet (seen from above, each piece with its letter, the order it goes together in) and its
 // own section of the parts checklist, so two fillers' "back 1" are never mixed up. Planned again from what the document keeps.
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { packVoid, planMakeVoid } from "../../plugins/cabinet-generator/voidkeep.js";
@@ -13,6 +14,8 @@ import { MARGIN, MIN_PT, PAGE, type Shape } from "./shapes";
 import { footOf, topView, voidFacts } from "./voids";
 
 const IN = 0.0254;
+/** A file's bytes as one short string: a PDF of pictures is slow to compare byte by byte. */
+const print = (f: { bytes: Uint8Array }) => createHash("sha256").update(f.bytes).digest("hex");
 const AT = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] as [number, number, number] };
 /** The sample kitchen with two fillers in it, as the document holds them. */
 function withFillers(spaces: Space[] = [bay, blind]): ReviewInput {
@@ -78,7 +81,7 @@ describe("a void filler's sheet", () => {
       expect(t.size).toBeGreaterThanOrEqual(MIN_PT);
       expect(t.y).toBeLessThan(PAGE[1]);
     }
-    expect(planFiles(input).map((f) => f.bytes)).toEqual(planFiles(input).map((f) => f.bytes));
+    expect(planFiles(input).map(print)).toEqual(planFiles(input).map(print));
     const dir = process.env.SAWHORSE_PLANS_OUT;
     if (dir) { mkdirSync(dir, { recursive: true }); for (const f of planFiles(input)) writeFileSync(`${dir}/void ${f.name}`, f.bytes); }
   });
@@ -92,9 +95,9 @@ describe("a void filler's sheet", () => {
   });
 
   it("a kitchen without one, or with what is kept of one that is gone or changed by hand, is printed as before", () => {
-    const plain = planFiles(lKitchen()).map((f) => f.bytes);
-    expect(planFiles({ ...lKitchen(), voidStore: null }).map((f) => f.bytes)).toEqual(plain);
-    expect(planFiles({ ...lKitchen(), voidStore: input.voidStore }).map((f) => f.bytes)).toEqual(plain);
+    const plain = planFiles(lKitchen()).map(print);
+    expect(planFiles({ ...lKitchen(), voidStore: null }).map(print)).toEqual(plain);
+    expect(planFiles({ ...lKitchen(), voidStore: input.voidStore }).map(print)).toEqual(plain);
     expect(voidFacts({ ...input, voidStore: { n500: { v: "x" }, n550: 3 } })).toEqual([]);
     expect(voidFacts({ ...input, nodes: input.nodes.filter((n) => n.parent !== 500) }).map((v) => v.id)).toEqual([550]);
     expect(facts[0].plan.info.deep / IN).toBeCloseTo(16, 4);

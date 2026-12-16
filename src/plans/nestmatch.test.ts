@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Placement, StockPiece } from "../kernel/types";
-import { labelsOf, matchPieces, nestPieces, partLabels, type NestPiece } from "./nestmatch";
+import { labelsOf, matchPieces, nestPieces, type NestPiece } from "./nestmatch";
 import type { ReviewInput } from "../review/packet";
 import { placement } from "./sample.testkit";
 
@@ -18,7 +18,6 @@ describe("matchPieces: the kernel names a placement by its part", () => {
     const { copies: got, leftover } = matchPieces(parts, placed);
     expect(leftover).toEqual([]);
     expect(got[0].map((pieces) => pieces.map((q) => q.p.tag))).toEqual([["28a"], ["28b"], ["28c"], ["28d"]]);
-    expect(partLabels(parts, placed)).toEqual(["28a, 28b, 28c, 28d"]);
   });
 
   it("four 'Drawer side' parts each take their own row, in plan order, so their letters and tags stay apart", () => {
@@ -40,14 +39,12 @@ describe("matchPieces: the kernel names a placement by its part", () => {
     const { copies: got, leftover } = matchPieces(parts, placed);
     expect(leftover).toEqual([]);
     expect(got.map((part) => part.map((pieces) => pieces.map((q) => q.p.tag)))).toEqual([[["11a"], ["11b"]], [["12a"], ["12b"]], [["13a"]], [["14a"]]]);
-    expect(partLabels(parts, placed)).toEqual(["11a, 11b", "12a, 12b", "13a", "14a"]);
   });
 
   it("a glue-up's strips are one copy: its tags list every strip in strip order", () => {
     const strip = (n: number) => ({ n, of: 2 });
     const parts = [{ name: "Top", copies: copies(1) }];
     const placed = [piece({ ...placement("12a2", "Top", 1, undefined, at(0, 1)), strip: strip(2) } as Placement), piece({ ...placement("12a", "Top", 2, undefined, at(0, 1)), strip: strip(1) } as Placement)];
-    expect(partLabels(parts, placed)).toEqual(["12a, 12a2"]);
     expect(labelsOf(matchPieces(parts, placed).copies[0][0])).toBe("12a, 12a2");
   });
 
@@ -58,8 +55,7 @@ describe("matchPieces: the kernel names a placement by its part", () => {
     const m = matchPieces(parts, placed);
     expect(m.copies[0].map((pieces) => pieces.map((q) => q.p.tag))).toEqual([["7a"], []]);
     expect(m.leftover).toEqual([extra]);
-    expect(partLabels(parts, placed)).toEqual(["7a"]);
-    expect(partLabels([{ name: "Side", copies: copies(1) }], [])).toEqual(["-"]);
+    expect(labelsOf(m.copies[0][1])).toBe("-");
   });
 });
 
