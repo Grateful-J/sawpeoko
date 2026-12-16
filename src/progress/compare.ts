@@ -1,5 +1,6 @@
 // Compare the saved records, never combine them. Two computers can reach the same revision
 // independently. Both inputs have been normalised by readLog (including object key order).
+import { batchCode } from "../io/batch";
 import type { CutLog, LogSheet } from "./record";
 
 export function competingMarks(file: CutLog, local: CutLog): boolean {
@@ -8,7 +9,7 @@ export function competingMarks(file: CutLog, local: CutLog): boolean {
   const incoming = new Map(file.sheets.map((s) => [s.no, s]));
   return local.sheets.some((s) => {
     const next = incoming.get(s.no);
-    return s.cut && (!next?.cut || layout(s) !== layout(next) || marks(s) !== marks(next));
+    return s.cut && (!next?.cut || s.batch !== next.batch || layout(s) !== layout(next) || marks(s) !== marks(next));
   });
 }
 
@@ -22,7 +23,7 @@ function marks(sheet?: LogSheet): string {
 // Ignore when a mark was made. A change of stock, geometry, filename, or assigned part
 // needs review even when both copies have the same marks.
 function layout(s: LogSheet) {
-  const { cut: _cut, parts, ...sheet } = s;
+  const { cut: _cut, parts, batch: _batch, ...sheet } = s;
   return JSON.stringify({ ...sheet, parts: parts.map(({ bad: _bad, ...p }) => p) });
 }
 
@@ -36,8 +37,11 @@ export function differences(here: CutLog, other: CutLog): string[] {
     const y = b.get(no);
     const kind = (x ?? y)?.kind === "board" ? "Board" : "Sheet";
     const changed = x && y && layout(x) !== layout(y);
-    if (changed || marks(x) !== marks(y)) {
-      rows.push(`${kind} ${no} · here ${marks(x)} · other ${marks(y)}${changed ? ". Layout, file or part assignment differs." : ""}`);
+    const batches = x && y && x.batch !== y.batch;
+    if (changed || batches || marks(x) !== marks(y)) {
+      const full = batches && x.batch && y.batch && batchCode(x.batch) === batchCode(y.batch);
+      const code = (s?: LogSheet) => batches ? (s?.batch ? ` (batch ${full ? s.batch : batchCode(s.batch)})` : " (no batch ID)") : "";
+      rows.push(`${kind} ${no} · here ${marks(x)}${code(x)} · other ${marks(y)}${code(y)}${changed ? ". Layout, file or part assignment differs." : ""}`);
     }
   }
   if (JSON.stringify(here.first) !== JSON.stringify(other.first)) rows.push("Cabinet priorities differ.");

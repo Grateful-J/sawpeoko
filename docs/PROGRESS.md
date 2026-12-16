@@ -4,7 +4,7 @@
 
 ## At the machine
 
-1. In **Nesting**, save the Carbide Create files (or CNC files). That layout is the plan Progress follows.
+1. In **Nesting**, save the Carbide Create files (or CNC files). Tick [Include batch index](SHOP-HANDOFF.md#match-an-export-to-the-pieces-on-the-bench) to identify the folder for each sheet. Save the project after exporting to carry this record to another computer.
 2. **Next** suggests a sheet by cabinet. For CAM order, follow `Run sheet.txt`. Under **Remaining sheets**, match the full filename, then press **It is cut** on the sheet you actually cut. The number within a material can repeat. The Cut tick needs all sheets marked and all parts accounted for.
 3. Click any part that failed. Press **The whole sheet failed** if it did.
 4. **Cabinets** lists how far each one is. Tick **first** on the one you want done soonest and its sheets move up.

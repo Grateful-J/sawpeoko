@@ -82,9 +82,9 @@ export interface NestingSectionProps {
   onSvg?: (piece: StockPiece | null) => void;
   onDxf?: (flavour: "lwpolyline" | "r12") => void;
   /** One DXF per sheet for a CNC router: the sheet's corner at the origin, a layer per cut. */
-  onCnc?: (order?: string) => void;
+  onCnc?: (order?: string, indexed?: boolean) => void;
   /** One Carbide Create project per router sheet with its toolpaths already set up, and the run sheet. */
-  onC2d?: (order?: string) => void;
+  onC2d?: (order?: string, indexed?: boolean) => void;
   /** The sheets' numbers in the cut order picked here ("3,1,2"), or "" for file order: the bits are
    * picked for it when bit changes are counted. */
   onSequence?: (order: string) => void;
@@ -710,6 +710,7 @@ function FewerSheets({ n, on, set, busy }: { n: Nesting; on: boolean; set: (on: 
 export function NestingSection(p: NestingSectionProps) {
   const n = p.nesting;
   const browse = useDiagrams(p);
+  const [indexed, setIndexed] = useState(false);
   // The part last clicked in a diagram: its grain can be set under that diagram.
   const [picked, setPicked] = useState<string | null>(null);
   // The router sheet whose job sheet is open (its number in the nesting), if any.
@@ -1104,6 +1105,12 @@ export function NestingSection(p: NestingSectionProps) {
           ))}
         </div>
       )}
+      {n?.pieces.length && (p.onCnc || p.onC2d) ? (
+        <label className="check" title="Add a folder ID and list each part by cabinet, sheet and file for Carbide Create or CNC files.">
+          <input type="checkbox" checked={indexed} onChange={(e) => setIndexed(e.currentTarget.checked)} />
+          Include batch index
+        </label>
+      ) : null}
       {p.onSvg && p.onDxf && p.onPdf ? (
         <div className="btnrow" data-blocked={off ? "true" : undefined}>
           <button type="button" className="btn" disabled={off || !n || !n.pieces.length} onClick={() => p.onSvg?.(null)} title={why("Save every piece's cutting diagram as an SVG drawing (one file each, 1:1 in mm)")}>
@@ -1120,7 +1127,7 @@ export function NestingSection(p: NestingSectionProps) {
               type="button"
               className="btn"
               disabled={off || !n || !n.pieces.length}
-              onClick={() => p.onCnc?.(browse.order ? orderText(browse.order) : undefined)}
+              onClick={() => p.onCnc?.(browse.order ? orderText(browse.order) : undefined, indexed)}
               title={why("One DXF per sheet, origin at the sheet's lower-left corner. Layers: PROFILE_THRU (outlines), POCKET_<depth> (dados, grooves), DRILL_<size>_<depth> (holes), CUTOUT_THRU (openings).")}
             >
               CNC files
@@ -1131,7 +1138,7 @@ export function NestingSection(p: NestingSectionProps) {
               type="button"
               className="btn primary"
               disabled={off || !n || !n.pieces.length}
-              onClick={() => p.onC2d?.(browse.order ? orderText(browse.order) : undefined)}
+              onClick={() => p.onC2d?.(browse.order ? orderText(browse.order) : undefined, indexed)}
               data-action="c2d-files"
               title={why("One Carbide Create file (.c2d) per router sheet with every toolpath already set up from CNC setup: the bit, depth, feeds and cut order. Open it, watch the simulation, save it there and cut. With a job sheet to follow at the machine.")}
             >

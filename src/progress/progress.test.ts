@@ -244,6 +244,23 @@ describe("a model changed after something was cut", () => {
 describe("a new plan", () => {
   const nest = (tags: string[]): Nesting => ({ pieces: [{ index: 1, kind: "sheet", stock: "4 x 4", material: "Birch", thickness: 0.018, width: 1.2192, length: 1.2192, placements: tags.map((tag) => ({ tag, name: "Shelf", x: 0, y: 0, dx: 0.7, dy: 0.55 })) }] }) as unknown as Nesting;
   const info = { shapes: new Map([["3", shelf], ["6", shelf]]), cabOf: () => "A1", materialOf: () => "Birch", now: NOW, newId: () => "new", files: new Map([[4, { file: "04.c2d", min: 12.34 }]]) };
+  it("keeps the original batch for cut and retained sheets and compares full IDs across copies", () => {
+    const old = "abcdef12-3444-4123-8333-abcdef123456";
+    const batch = "abcdef12-3444-4123-8333-abcdef123457";
+    const cut = markCut(plan(), 1, true, NOW);
+    for (const sheet of cut.sheets) sheet.batch = old;
+    const l = recordPlan(cut, numberedFrom(nest(["3"]), 3), { ...info, batch }, new Set([2]));
+    expect(l.sheets.map((s) => s.batch)).toEqual([old, old, batch]);
+    expect(logIn(withLog(null, l))).toEqual(l);
+    const other = structuredClone(l);
+    other.sheets[0].batch = batch;
+    expect(competingMarks(l, other)).toBe(true);
+    expect(differences(l, other)).toEqual([`Sheet 1 · here cut (batch ${old}) · other cut (batch ${batch})`]);
+    other.sheets[0].batch = "../invalid";
+    expect(readLog(other)?.sheets[0].batch).toBeUndefined();
+    expect(readLog(other)?.sheets[0].cut).toBeTruthy();
+    expect(logIn(withLog(null, plan()))).toEqual(plan());
+  });
   it("keeps what is cut, replaces the rest, and never gives a new sheet an old number", () => {
     const cut = markCut(plan(), 1, true, NOW);
     const l = recordPlan(cut, numberedFrom(nest(["3"]), cut.top), info);
