@@ -2,7 +2,7 @@
 // Design tips 8 and 9: a refrigerator's landing and a dishwasher's place (its distance from a sink, its standing room to a
 // cabinet at a right angle). Pure; tips.js reads it.
 
-import { applianceBox, apply, at, project, TOL } from "./room.js";
+import { applianceBox, apply, at, footprint, project, TOL } from "./room.js";
 import { stopAt } from "./tipscorner.js";
 import { polyGap } from "./tipsgeo.js";
 import { facing } from "./tipsaisle.js";
@@ -36,6 +36,45 @@ export function fridgeTips(x) {
   return out;
 }
 
+const STANDING = 21 * IN;
+
+/** Right-angle cabinet fronts bordering the standing area in front of a dishwasher. A peninsula
+ * can stop short of the corner, have cabinets on both sides and run either way. Project each
+ * actual front onto the appliance wall. In those axes s runs along that wall and d into the room.
+ * @param {Ctx} x @param {import("./tipsgeo.js").Entry} e
+ * @param {import("./tipsgeo.js").Entry["apps"][number]} p */
+function nearbyFronts(x, e, p) {
+  const closed = p.a.depth + (p.a.clear.rear ?? 0);
+  const fronts = [];
+  for (const other of x.es) {
+    const toward = e.g.dir[0] * other.g.n[0] + e.g.dir[1] * other.g.n[1];
+    if (Math.abs(toward) < 1 - 1e-6) continue;
+    for (const { cab, label } of other.cabs) {
+      const [left, right] = footprint(cab).corners;
+      const a = project(e.g, left), b = project(e.g, right);
+      const near = Math.min(a.d, b.d) - closed;
+      // Only fronts bordering the first 21 in in front of the closed appliance.
+      if (Math.max(a.d, b.d) <= closed + TOL || near >= STANDING - TOL) continue;
+      const gap = toward > 0 ? p.s[0] - a.s : a.s - p.s[1];
+      if (gap < -TOL || gap - other.lip >= STANDING - TOL) continue;
+      fronts.push({ label, gap: Math.max(0, gap), standing: Math.max(0, gap - other.lip), reach: Math.max(0, near) });
+    }
+  }
+  return fronts.sort((a, b) => a.standing - b.standing || a.reach - b.reach);
+}
+
+/** @param {Ctx} x @param {ReturnType<typeof nearbyFronts>} fronts */
+function tryTogether(x, fronts) {
+  const steps = fronts.map((f) =>
+    `${f.label} begins ${x.fmt(f.reach)} out from the closed dishwasher. Its front is ${x.fmt(f.gap)} from the dishwasher side.`);
+  return [
+    ...steps,
+    "Try the lowest door or drawer with the dishwasher down. Check heights, pulls and travel before assuming a collision.",
+    x.room.top.on ? "Standing room includes the configured overhang." : "Allow separately for any custom countertop overhang.",
+    "",
+  ].join("\n");
+}
+
 /** Tip 9: a dishwasher more than 36 in (914 mm) from the nearest sink edge, or with less than 21 in (533 mm) of standing room to a run
  * at a right angle. @param {Ctx} x @returns {Tip[]} */
 export function dishwasherTips(x) {
@@ -57,8 +96,17 @@ export function dishwasherTips(x) {
       const hi = stopAt(x.cs, e.run.wall, e.g.len, "hi", ["base", "tall"]);
       /** @type {number[]} */
       const room = [lo.partner ? p.s[0] - lo.at : Infinity, hi.partner ? hi.at - p.s[1] : Infinity];
-      const least = Math.min(...room);
-      if (least < 21 * IN - TOL) says.push(`${x.fmt(Math.max(0, least))} of standing room to the cabinet at a right angle`);
+      const fronts = nearbyFronts(x, e, p);
+      const least = Math.max(0, Math.min(...room, fronts[0]?.standing ?? Infinity));
+      if (fronts.length && fronts[0].standing <= least + TOL) {
+        says.push(`${x.fmt(least)} of standing room to the cabinet at a right angle (guideline 21 in / 533 mm)`);
+        out.push({
+          text: `${p.a.name} has ${says.join(", ")}. Test ${fronts[0].label} with the door down.`,
+          more: tryTogether(x, fronts) + WHY.dishwasher,
+        });
+        continue;
+      }
+      if (least < STANDING - TOL) says.push(`${x.fmt(least)} of standing room to the cabinet at a right angle`);
       if (says.length) out.push({ text: `${p.a.name}: ${says.join(", ")}. The kitchen planning guideline puts a dishwasher within 36 in (914 mm) of the sink, with 21 in (533 mm) of standing space clear of the cabinets at a right angle to it.`, more: WHY.dishwasher });
     }
   return out;
