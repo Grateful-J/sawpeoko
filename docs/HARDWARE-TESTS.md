@@ -12,7 +12,7 @@ What hardware was tried against what the files cut, how it went, and what was do
 | Runner, Blum 563H5330B, 21 in | 5 mm holes at 37, 261 and 517 mm from the front | First test cabinet, late Nov 2026 | **Lines up.** Not screwed on yet: the screws are not here | The places in that day's file are the ones cut now. Mount it when the screws come |
 | Runner's rear hooks | 6 mm holes, 10 mm deep, 7 mm from each end of the drawer's back | | Not tried | **Scrap file 2** |
 | Locking device, Blum T51.1901 | Nothing: placed with Blum's template | | Not tried | **Scrap file 2** |
-| Goldenwarm edge pull, 5 in | Two 4 mm holes, 4 mm deep, 8 mm from the edge, 128 mm apart | | Not tried | Whether 8, 4 and 4 were measured is not known. **Scrap file 1** |
+| Goldenwarm edge pull, 5 in | Two 4 mm holes, 4 mm deep, 8 mm from the edge, 128 mm apart | | Not tried | 128 is the maker's. The 8 is in no listing or drawing: measure the pull, from the inside of its bend to a hole's middle. Its screws are labelled both 1 in and 18 mm: a 1 in screw comes out through a door's front. **Scrap file 1** |
 | Shelf pins, 5 mm | 5 mm holes, 10 mm deep | | Not tried | **Scrap file 1** |
 | Push latch, Zenyoung | Nothing | | Not tried | Whether it opens a door against a soft-close hinge. By hand, on file 1's door |
 | Dados, and putting a box together | The dados as planned | First test cabinet, late Nov 2026 | **Passed** by the owner: "so far so good" | |
@@ -25,9 +25,16 @@ What hardware was tried against what the files cut, how it went, and what was do
 | Holding tabs | 12 mm wide; 3 mm thick in 3/4 in, 1.35 to 2.6 mm in 1/2 in by its thickness, 1.5 mm in 1/4 in; nothing moves; trims flush | Not cut yet |
 | 1/4 in sheet, 0.217 in and over | No chips on the top edge | Not cut yet |
 | 1/4 in sheet, 0.210 in | The same. **The app refuses this sheet:** the 1/4 in compression bit's up-cut part is 5 mm, with 0.5 allowed, and the sheet is 5.33. The scrap file allows 0.3, only to find out | Not cut yet |
+| A door from a sheet the dealer laminated, 0.780 in | No chips in the laminate: the front's edges, where a tab was, the cup's rim, the small holes. The cup 13 mm deep | Not cut yet. **Scrap file 4** |
 | A sheet that is not 48 x 48 in | Opens in Carbide Create at its own size | Not opened yet |
 
 Rooms, walls, uppers over bases and the panels' buttons cut nothing: there is nothing to try in scrap.
+
+## Doors the dealer laminated
+
+The owner's doors come laminated on both faces (said 2026-12-16). Their project was set to laminate glued on by hand, which bores each cup a layer shallow, 11.98 mm with the 1.016 mm typed, for the laminate to make up. On a laminated sheet that cup is too shallow for the hinge. **Project setup > Stock > Dealer laminated both sides of the fronts** bores the full 13 mm; type the sheet's whole thickness under it. A test holds both.
+
+A door lies front down, so its tabs are in the front's laminate, and nothing is glued over them afterwards. Cut file 4 from a corner of the laminated sheet, after file 1 has passed and before any door.
 
 ## Stock that cannot be used as typed
 
@@ -41,6 +48,7 @@ Rooms, walls, uppers over bases and the panels' buttons cut nothing: there is no
 |---|---|---|
 | `1 hinges - 3-4 scrap 0.720` | 16 x 16 in | 0.700 to 0.731 in |
 | `1 hinges - 3-4 scrap 0.752` | 16 x 16 in | 0.732 to 0.762 in |
+| `4 door - laminated 0.780` | 16 x 10 in, of the laminated sheet | 0.763 to 0.794 in |
 | `2 drawer - 1-2 scrap 0.470` | 14 x 10 in | 0.465 to 0.480 in |
 | `2 drawer - 1-2 scrap 0.490` | 14 x 10 in | 0.481 to 0.500 in |
 | `2 drawer - 1-2 scrap 0.520` | 14 x 10 in | 0.501 to 0.530 in |

@@ -78,39 +78,45 @@ run("hardware test files", () => {
     }, 60_000);
   }
 
+  /** Blum's cups with their screw marks, and the pull's two holes, and nothing else. Gives the cups back. */
+  function doorHoles(door: Piece, thickness: number): Hole[] {
+    const { hinge, pull } = owned;
+    // The cups: along one long edge, wide enough for the measured hinge.
+    const cups = pick(door, hinge.hole.cup, hinge.hole.deep);
+    expect(cups.length).toBe(2);
+    const top = door.y1 - cups[0].y < cups[0].y - door.y0;
+    const fromEdge = (h: Hole) => (top ? door.y1 - h.y : h.y - door.y0);
+    for (const c of cups) {
+      expect(fromEdge(c)).toBeCloseTo(hinge.hole.centreFromEdge, 2);
+      expect(c.dia).toBeGreaterThan(hinge.measured.cup);
+      expect(c.dia - hinge.measured.cup).toBeLessThan(0.5);
+      expect(thickness - c.deep, "wood left under the cup").toBeGreaterThan(5);
+    }
+    // Each cup's two screw marks: a short spot the drill starts in.
+    const marks = pick(door, 4, 2);
+    expect(marks.length).toBe(4);
+    for (const c of cups) {
+      const two = marks.filter((k) => Math.abs(k.x - c.x) < 30);
+      expect(two.length).toBe(2);
+      expect(two[1].x - two[0].x).toBeCloseTo(hinge.hole.screwsApart, 2);
+      expect((two[0].x + two[1].x) / 2).toBeCloseTo(c.x, 2);
+      for (const k of two) expect(fromEdge(k)).toBeCloseTo(hinge.hole.screwsFromEdge, 2);
+    }
+    // The pull, along the other edge or an end.
+    const pilots = pick(door, pull.hole.across, pull.hole.deep);
+    expect(pilots.length).toBe(2);
+    expect(Math.hypot(pilots[1].x - pilots[0].x, pilots[1].y - pilots[0].y)).toBeCloseTo(pull.hole.apart, 2);
+    for (const h of pilots) expect(Math.min(h.x - door.x0, door.x1 - h.x, h.y - door.y0, door.y1 - h.y)).toBeCloseTo(pull.hole.fromEdge, 2);
+    only(door, cups, marks, pilots);
+    return cups;
+  }
+
   for (const sheet of load("hinges")) {
     it(`${sheet.file}: Blum's cups, screws and plates, the pull and the shelf pins`, async () => {
       const m = decodeC2d((await testFile(sheet)).made.file);
       const [door, side] = parts(m).sort((a, b) => (b.y1 - b.y0) - (a.y1 - a.y0));
-      const { hinge, plate, pull, pin } = owned;
-
-      // The cups: along one long edge, wide enough for the measured hinge.
-      const cups = pick(door, hinge.hole.cup, hinge.hole.deep);
-      expect(cups.length).toBe(2);
-      const top = door.y1 - cups[0].y < cups[0].y - door.y0;
-      const fromEdge = (h: Hole) => (top ? door.y1 - h.y : h.y - door.y0);
-      for (const c of cups) {
-        expect(fromEdge(c)).toBeCloseTo(hinge.hole.centreFromEdge, 2);
-        expect(c.dia).toBeGreaterThan(hinge.measured.cup);
-        expect(c.dia - hinge.measured.cup).toBeLessThan(0.5);
-        expect(m.thickness! - c.deep, "wood left under the cup").toBeGreaterThan(5);
-      }
-      // Each cup's two screw marks: a short spot the drill starts in.
-      const marks = pick(door, 4, 2);
-      expect(marks.length).toBe(4);
-      for (const c of cups) {
-        const two = marks.filter((k) => Math.abs(k.x - c.x) < 30);
-        expect(two.length).toBe(2);
-        expect(two[1].x - two[0].x).toBeCloseTo(hinge.hole.screwsApart, 2);
-        expect((two[0].x + two[1].x) / 2).toBeCloseTo(c.x, 2);
-        for (const k of two) expect(fromEdge(k)).toBeCloseTo(hinge.hole.screwsFromEdge, 2);
-      }
-      // The pull, along the other edge or an end.
-      const pilots = pick(door, pull.hole.across, pull.hole.deep);
-      expect(pilots.length).toBe(2);
-      expect(Math.hypot(pilots[1].x - pilots[0].x, pilots[1].y - pilots[0].y)).toBeCloseTo(pull.hole.apart, 2);
-      for (const h of pilots) expect(Math.min(h.x - door.x0, door.x1 - h.x, h.y - door.y0, door.y1 - h.y)).toBeCloseTo(pull.hole.fromEdge, 2);
-      only(door, cups, marks, pilots);
+      const { plate, pin } = owned;
+      const cups = doorHoles(door, m.thickness!);
 
       // The plates, in the side, and the pins.
       const plates = pick(side, plate.hole.across, plate.hole.deep);
@@ -129,6 +135,21 @@ run("hardware test files", () => {
       expect(middles[1] - middles[0]).toBeCloseTo(cups[1].x - cups[0].x, 2);
       // And with the door centred on the side's height, they line up.
       expect(middles[0] - side.x0 - (cups[0].x - door.x0)).toBeCloseTo((side.x1 - side.x0 - (door.x1 - door.x0)) / 2, 2);
+    }, 60_000);
+  }
+
+  for (const sheet of load("door")) {
+    it(`${sheet.file}: one door from the dealer's laminated sheet, its cups the full 13 mm, that hangs on file 1's side`, async () => {
+      const m = decodeC2d((await testFile(sheet)).made.file);
+      const all = parts(m);
+      expect(all.length, "the door alone").toBe(1);
+      const cups = doorHoles(all[0], m.thickness!);
+      // Its cups are as far apart and as far from its ends as the door's in file 1, for the same plates.
+      const plain = parts(decodeC2d((await testFile(load("hinges")[0])).made.file)).sort((a, b) => (b.y1 - b.y0) - (a.y1 - a.y0))[0];
+      const was = pick(plain, owned.hinge.hole.cup, owned.hinge.hole.deep);
+      expect(cups[1].x - cups[0].x).toBeCloseTo(was[1].x - was[0].x, 2);
+      expect(all[0].x1 - all[0].x0).toBeCloseTo(plain.x1 - plain.x0, 2);
+      expect(cups[0].x - all[0].x0).toBeCloseTo(was[0].x - plain.x0, 2);
     }, 60_000);
   }
 
@@ -161,6 +182,10 @@ run("hardware test files", () => {
     }, 60_000);
   }
 
+  it("the laminated door's file starts where the plain 3/4 in files stop", () => {
+    expect(load("door")[0].fits[0] - load("hinges")[1].fits[1]).toBeCloseTo(0.001, 6);
+  });
+
   it("the files' ranges leave no gap but the one under 1/2 in, where the 8 mm bit leaves no room for a tab", async () => {
     for (const id of ["hinges", "drawer", "thin"] as const) {
       const all = load(id);
@@ -178,6 +203,20 @@ run("hardware test files", () => {
 });
 
 describe("the hardware against the planner", () => {
+  it("a door to be laminated by hand is bored a layer shallower, so a laminated sheet needs the dealer's setting", () => {
+    const base = { ...defaults(false), base: "none", nailers: "none", layout: "doors", doors: "one", width: 24 * 0.0254, height: 31 * 0.0254, thickness: 0.72 * 0.0254, frontThickness: 0.78 * 0.0254 };
+    const cup = (more: object) => {
+      const p = plan(normalize({ ...base, ...more } as Record<string, unknown>, false), false);
+      expect(p.error).toBeFalsy();
+      return p.rows.filter((r) => r[0] === "Door" && r[1].startsWith("Hinge cup")).map((r) => r[3]);
+    };
+    const { deep } = owned.hinge.hole;
+    const dealer = cup({ dealerFronts: true, doorStock: "Double-faced", doorThickness: 0.78 * 0.0254 });
+    expect(dealer.length).toBeGreaterThan(1);
+    expect(new Set(dealer)).toEqual(new Set([`${deep} mm`]));
+    const glued = cup({ lamName: "Laminate", lamThick: 0.001, lamEdges: true, lamFronts: true });
+    expect(new Set(glued)).toEqual(new Set([`${deep - 1} mm`]));
+  });
   it("the 21 in runner's screw holes in a side are where the first cabinet's were", () => {
     const p = plan(normalize({ ...defaults(false), layout: "drawers", drawers: 1, runner: 533, depth: 23.25 * 0.0254 } as Record<string, unknown>, false), false);
     expect(p.error).toBeFalsy();
