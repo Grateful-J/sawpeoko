@@ -1,0 +1,45 @@
+// Compare the saved records, never combine them. Two computers can reach the same revision
+// independently. Both inputs have been normalised by readLog (including object key order).
+import type { CutLog, LogSheet } from "./record";
+
+export function competingMarks(file: CutLog, local: CutLog): boolean {
+  if (file.id !== local.id) return false;
+  if (file.rev === local.rev) return differences(file, local).length > 0;
+  const incoming = new Map(file.sheets.map((s) => [s.no, s]));
+  return local.sheets.some((s) => {
+    const next = incoming.get(s.no);
+    return s.cut && (!next?.cut || layout(s) !== layout(next) || marks(s) !== marks(next));
+  });
+}
+
+function marks(sheet?: LogSheet): string {
+  if (!sheet) return "absent";
+  if (!sheet.cut) return "uncut";
+  const failed = sheet.parts.filter((p) => p.bad).map((p) => p.tag);
+  return failed.length ? `cut, failed #${failed.join(", #")}` : "cut";
+}
+
+// Ignore when a mark was made. A change of stock, geometry, filename, or assigned part
+// needs review even when both copies have the same marks.
+function layout(s: LogSheet) {
+  const { cut: _cut, parts, ...sheet } = s;
+  return JSON.stringify({ ...sheet, parts: parts.map(({ bad: _bad, ...p }) => p) });
+}
+
+export function differences(here: CutLog, other: CutLog): string[] {
+  if (here.id !== other.id) return ["Different cut records. Choose a copy of the same tracked project."];
+  const rows: string[] = [];
+  const a = new Map(here.sheets.map((s) => [s.no, s]));
+  const b = new Map(other.sheets.map((s) => [s.no, s]));
+  for (const no of [...new Set([...a.keys(), ...b.keys()])].sort((x, y) => x - y)) {
+    const x = a.get(no);
+    const y = b.get(no);
+    const kind = (x ?? y)?.kind === "board" ? "Board" : "Sheet";
+    const changed = x && y && layout(x) !== layout(y);
+    if (changed || marks(x) !== marks(y)) {
+      rows.push(`${kind} ${no} · here ${marks(x)} · other ${marks(y)}${changed ? ". Layout, file or part assignment differs." : ""}`);
+    }
+  }
+  if (JSON.stringify(here.first) !== JSON.stringify(other.first)) rows.push("Cabinet priorities differ.");
+  return rows;
+}

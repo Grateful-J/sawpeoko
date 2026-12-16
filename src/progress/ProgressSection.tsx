@@ -10,10 +10,12 @@ import { metres, sameShape, type Change, type Trim } from "./shape";
 import { finishes, type Question, type SheetState, type Status, type Want } from "./status";
 import type { Kept } from "./mirror";
 import type { Layout } from "./useCuts";
+import { CompareProgress } from "./CompareProgress";
 import "./ProgressSection.css";
 
 export interface ProgressProps {
   log: CutLog | null;
+  competing?: CutLog | null;
   dirty: boolean;
   onSave: () => void;
   status: Status | null;
@@ -145,11 +147,7 @@ export function ProgressSection(p: ProgressProps) {
     <div className="cuts-save">
       <span role="status">{p.dirty ? "Unsaved changes" : "Progress in project"}</span>
       {p.dirty ? <button type="button" className="btn" onClick={p.onSave}>Save project</button> : null}
-      <details>
-        <summary>Switch computers</summary>
-        <p>Save and close this project. Open the latest .shz on the other computer and check the counts. Keep the cut files with it.</p>
-        <p>Marks don’t sync. Check Project setup and CNC setup on the shop computer before exporting.</p>
-      </details>
+      <CompareProgress key={log.id} log={log} local={p.competing} />
     </div>
   );
   if (!s) {

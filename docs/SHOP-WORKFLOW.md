@@ -1,6 +1,6 @@
 # From an empty kitchen to parts on the bench
 
-**Design upstairs and cut in the shop?** Follow the [two-computer checklist](SHOP-HANDOFF.md#one-person-one-working-copy).
+**Design upstairs and cut in the shop?** Follow the [two-computer checklist](SHOP-HANDOFF.md#both-computers-may-edit-or-go-offline).
 
 Each step: where to click, what you get, and the section of the long guide that covers it. The long guide is [CNC-CABINETS.md](CNC-CABINETS.md).
 

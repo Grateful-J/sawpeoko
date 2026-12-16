@@ -159,6 +159,37 @@ test("the project carries a failed part to a clean computer without local recove
     await expect(other.getByTestId("cuts-sum")).toHaveText(counts);
     await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
     await expect(other.getByTestId("progress")).toContainText("Progress in project");
+
+    // Both computers advance one revision from the shared file. Here we undid a failure,
+    // while the second computer cut another sheet. The comparison must leave each copy alone.
+    await other.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
+    const [second] = await Promise.all([
+      other.waitForEvent("download"),
+      other.getByRole("button", { name: "Save project" }).click(),
+    ]);
+    const offline = { name: "Shop copy.shz", mimeType: "application/vnd.sawhorse.shz", buffer: readFileSync(await second.path()) };
+    const before = await page.getByTestId("cuts-sum").innerText();
+    await panel.getByText("Switch computers").click();
+    const compare = async (buffer: Buffer) => {
+      const [picker] = await Promise.all([page.waitForEvent("filechooser"), panel.getByRole("button", { name: "Compare progress" }).click()]);
+      await picker.setFiles({ ...offline, buffer });
+    };
+    await compare(offline.buffer);
+    await expect(panel).toContainText("other cut, failed #", { timeout: 20_000 });
+    await expect(panel).toContainText("here uncut · other cut");
+    await expect(page.getByTestId("cuts-sum")).toHaveText(before);
+    await expect(saveProject).toBeVisible();
+    await compare(Buffer.from("bad file"));
+    await expect(panel.getByRole("alert")).toContainText("Could not compare", { timeout: 20_000 });
+    await expect(page.getByTestId("cuts-sum")).toHaveText(before);
+
+    // Opening the other branch must surface a conflict with the same-revision local record.
+    await Promise.all([page.waitForEvent("download"), saveProject.click()]);
+    await expect(saveProject).toHaveCount(0);
+    await page.getByTestId("file-input").setInputFiles(offline);
+    await expect(panel.getByText("Conflicting marks on this device")).toBeVisible({ timeout: 20_000 });
+    await panel.getByText("Conflicting marks on this device").click();
+    await expect(panel).toContainText("here cut · other uncut");
   } finally {
     await other.close();
   }

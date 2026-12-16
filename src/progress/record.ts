@@ -2,7 +2,7 @@
 // happened in the shop, so it is not part of the model: Undo does not un-cut a sheet, and a
 // cabinet changed afterwards does not change what was cut. `status.ts` compares the two.
 //
-// Every change is a new record with `rev` one higher; the highest rev of one `id` is the newest.
+// Each change advances rev locally. Offline copies can reach the same rev independently.
 import type { Nesting, StockPiece } from "../kernel/types";
 import { unit, type Shape } from "./shape";
 

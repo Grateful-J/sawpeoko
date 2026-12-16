@@ -4857,6 +4857,7 @@ export function App() {
               <ProgressSection
                 log={cuts.log}
                 dirty={dirty}
+                competing={cuts.competing}
                 onSave={() => void save(false)}
                 status={cuts.status}
                 unplaced={cuts.unplaced}

@@ -1,6 +1,27 @@
 # From the design computer to the bench
 
-## One person, one working copy
+## Both computers may edit or go offline
+
+1. **Share a starting point.** Save a named project. Once the shop has a tracked plan, save again and give both computers that same `.shz`. A new, separately generated plan gets its own identity.
+2. **Work on separate copies.** Use **Save As** for identifiable upstairs and shop copies. Keep the common starting file. Save local edits before disconnecting or switching. Avoid two editors saving over the same path.
+3. **Reconcile.** Bring the other saved copy over. In **Cut list > Progress > Switch computers**, choose **Compare progress**. This reads the other file's cut record without opening it over your design. Compare actual marks and failures against the labelled parts. A different layout needs a fresh review. Equal counts or revision numbers do not prove the histories agree.
+4. **Resume deliberately.** Keep both originals. Choose one working copy, account for verified marks in Progress and review any design edits separately. Recheck the model, sheets and CAM files before resuming. There is no automatic merge. While disconnected, coordinate who is physically cutting a given batch.
+
+## Sync implementation plan
+
+The two machines can both edit. They need independent durable copies, change history and conflict handling. A larger revision counter or later clock cannot settle a disagreement.
+
+| Stage | Scope | Acceptance test |
+|---|---|---|
+| 1. Compare offline copies | Read-only sheet and failure differences for a shared cut record. Warn about competing local marks. | Two offline copies mark different sheets at the same revision. Compare without changing the open design, save target or marks. Reject unrelated and damaged files. |
+| 2. Identify the work | Persist a project ID before the first export, stable cabinet and part IDs, and an immutable ID per exported batch. Give each saved design a content digest and parent versions. Attach a batch manifest to the existing folder, preserving CNC filenames. | Rename, duplicate and rebuild a cabinet. Re-export twice on the same day. A changed layout never inherits another batch's marks by number. |
+| 3. Record local changes | Persist a unique event ID, device, parents, batch, part and action atomically with an outgoing queue. Keep cut, failed, re-cut, banded, assembled and installed separate. Undo records a correction. Keep portable snapshots in project saves. | Crash offline, reopen and replay twice without losing or doubling marks. Test blocked storage, quotas and restoring a backup. |
+| 4. Exchange changes | Both clients send and fetch missing events through an authenticated service when reachable. Show pending count, last confirmed exchange and unresolved conflicts. One service may own a local SQLite database. Keep IndexedDB for browser queues. | Disconnect either computer, edit both, reconnect in either order. Duplicate uploads, retries and clock skew have the same outcome. |
+| 5. Reconcile | Combine independent marks only on the same verified batch. Preserve both sides of competing marks, design edits or changed toolpaths. Resolve against the physical work before advancing affected items. Keep machine preferences local. | Cut versus failed, changed hole versus previously cut part, two edits to the same cabinet, and a deleted cabinet with offline marks must all require review. |
+
+Choose where the service runs and how devices authenticate before adding a dependency or exposing a listener. Start with a read-only exchange test on copies. Enabling remote marks to affect cut eligibility is a separate production cut change.
+
+## When only one computer is editing
 
 1. **Upstairs** — Name the project with **File > Save As**. Move the latest `.shz` to the shop. Close the upstairs copy before editing downstairs.
 2. **Shop** — Open that file. Check **Project setup** and **CNC setup** here. Machine, head, bits, grain preferences and cut order can differ between computers. Check the measured stock and resolve warnings before exporting.
@@ -30,4 +51,4 @@ The project already carries a versioned cut log in `plugin-data.json`. [Progress
 
 For sequential use, keep the file handoff. SQLite on each computer would still require synchronization. [SQLite documents risks with network file locking and write ordering](https://www.sqlite.org/useovernet.html). Avoid putting a live database on a share or syncing its files between computers.
 
-For live visibility, a small authenticated service on one reachable computer could own [a local SQLite file](https://www.sqlite.org/whentouse.html). Start with one shop writer and a read-only upstairs view. Bind updates to a project ID, exported batch and expected revision. Reject a stale write, preserve both copies and require reconciliation. Test disconnect, retry, duplicate submission, simultaneous edits and restore before relying on it. Keep the portable project usable without the service. No new dependency is needed for the file workflow.
+[SQLite changesets](https://www.sqlite.org/sessionintro.html) provide row-level change capture and conflict callbacks. The application must still decide whether two changes are compatible. [CouchDB’s replication guide](https://docs.couchdb.org/en/stable/replication/conflicts.html) illustrates why divergent versions need explicit handling. Use these principles with the existing file format. Keep automatic sync off until the offline tests above pass.

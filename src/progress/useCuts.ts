@@ -10,6 +10,7 @@ import { friendlyError } from "../lib/names";
 import type { NestStamp } from "../nesting/exportGuard";
 import { sameStamp } from "../nesting/exportGuard";
 import { measureNest } from "../nesting/measure";
+import { competingMarks } from "./compare";
 import { keepLog, keptLog, keptLogs, type Kept } from "./mirror";
 import { itemKey } from "./nestLeft";
 import { anyCut, logIn, numberedFrom, recordPlan, withLog, type CutLog, type PlanInfo } from "./record";
@@ -87,6 +88,7 @@ export function useCuts(i: CutsInput) {
   const unread = useRef<unknown>(undefined);
   const back = useRef<CutLog[]>([]);
   const [canUndo, setCanUndo] = useState(false);
+  const [competing, setCompeting] = useState<CutLog | null>(null);
   const [offers, setOffers] = useState<Kept[]>([]);
 
   const [layout, setLayoutState] = useState<Layout>("job");
@@ -139,6 +141,7 @@ export function useCuts(i: CutsInput) {
     setCanUndo(false);
     savedRef.current = saved;
     setSavedRev(saved);
+    setCompeting(null);
     setParts(null);
     setProblem(null);
     setLayout("job");
@@ -161,14 +164,22 @@ export function useCuts(i: CutsInput) {
     start(l, l?.rev ?? 0);
     if (l) void keptLog(l.id).then((k) => {
       if (logRef.current !== l) return;
+      // A higher counter alone cannot settle independently edited copies.
+      if (k && k.log.rev <= l.rev && competingMarks(l, k.log)) {
+        setCompeting(k.log);
+        now.current.say({ text: "Cut records differ. Compare the marks in Cut list > Progress before continuing.", error: true });
+        return;
+      }
       if (!k || k.log.rev <= l.rev) return void (k?.log.rev === l.rev || keepLog({ name: now.current.docName(), log: l }));
+      // Keep the existing recovery choice for a higher device revision, including an undo.
+      if (competingMarks(k.log, l)) setCompeting(k.log);
       const n = k.log.sheets.filter((s) => s.cut).length - l.sheets.filter((s) => s.cut).length;
       now.current.say({
-        text: `You marked more after this file was saved${n > 0 ? `: ${n} more ${n === 1 ? "sheet" : "sheets"} cut` : ""}. Use the newer cut record?`,
+        text: `This device has a higher cut revision${n > 0 ? `: ${n} more ${n === 1 ? "sheet" : "sheets"} cut` : ""}. Use the device’s record?`,
         error: true,
         actions: [
-          { label: "Use the newer one", run: () => logRef.current === l && (put(k.log), now.current.say({ text: "The newer cut record is in. Save the project to keep it in the file.", error: false })) },
-          { label: "Keep the file's", run: () => logRef.current === l && change(() => ({ ...l, rev: k.log.rev + 1 })) },
+          { label: "Use device marks", run: () => logRef.current === l && (setCompeting(null), put(k.log), now.current.say({ text: "Using this device’s marks. Save the project to keep it in the file.", error: false })) },
+          { label: "Keep the file's", run: () => logRef.current === l && (setCompeting(null), change(() => ({ ...l, rev: k.log.rev + 1 }))) },
         ],
       });
     });
@@ -323,6 +334,7 @@ export function useCuts(i: CutsInput) {
     change,
     undo: canUndo ? undo : null,
     offers,
+    competing,
     bringBack,
     layout,
     layoutRef,

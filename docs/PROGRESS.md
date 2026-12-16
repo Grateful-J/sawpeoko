@@ -45,6 +45,10 @@ Change the cabinet as usual. Every part is compared with the model: cabinet, nam
 
 Trimming is offered only when every hole, dado and notch lands where the new part needs it. A base cabinet made 1/8 in narrower: its sides still count, its shelf, back, rear stretcher and toe kick can be trimmed, and its door, bottom and front stretcher are cut again (a notch at both ends, or hinge cups on one edge and the pull on the other).
 
+## Two people or two offline copies
+
+Start from the same saved plan. In **Switch computers**, press **Compare progress** and pick the other saved project. Check sheet numbers, failures and any changed layouts against the labelled pieces. This compares cut records only. Keep both files and reconcile design edits separately. A revision number counts local changes, so two different histories can share a number.
+
 ## Where it is kept
 
 **Save project** in Progress saves the model and cut record together. When switching computers, take the latest `.shz` and the separate cut files. See [the handoff checklist](SHOP-HANDOFF.md). The project also carries the record through Save As. Undo in the model does not change it; **Undo last mark** does. This browser also keeps the newest one, and offers it if you open a file that was saved before your last marks.
