@@ -20,7 +20,7 @@
 import { createVoid } from "./voidblock.js";
 import { VOID_BOTTOM } from "./voidspace.js";
 import { events, model, plugin, storage, ui, units } from "sawhorse";
-import { overlaps, addSpot, alongRun, at, bareName, cabinetFrame, chainAt, chainsOf, check, clearOfDoors, defaults, emptyRoom, face, faces, floorFor, floorMoves, footprint, frameOnRun, frameUnder, halfOf, halvesAcross, IDENTITY, isLine, kindByPlace, kindFromParts, lineOf, kindOf, KIND_WORD, labelled, LABEL, MARK, membership, MIN_RUN, moveTo, movedBox, nearestWall, nextRunId, packPlan, readHeights, runLeft, readRoom, runEnds, runFor, runRect, seg, segs, snapOnWall, snapRuns, spansLeft, tops, TOL, uppersOver, wallCount, wallLabel, wallName, withProject, isPlain, looseRuns, withRun, applianceBox, withGrid } from "./room.js";
+import { overlaps, addSpot, alongRun, at, bareName, cabinetFrame, chainAt, chainsOf, check, clearOfDoors, defaults, emptyRoom, face, faces, floorFor, floorMoves, footprint, frameOnRun, frameUnder, hangBlocked, halfOf, halvesAcross, IDENTITY, isLine, kindByPlace, kindFromParts, lineOf, kindOf, KIND_WORD, labelled, LABEL, MARK, membership, MIN_RUN, moveTo, movedBox, nearestWall, nextRunId, packPlan, readHeights, runLeft, readRoom, runEnds, runFor, runRect, seg, segs, snapOnWall, snapRuns, spansLeft, tops, TOL, uppersOver, wallCount, wallLabel, wallName, withProject, isPlain, looseRuns, withRun, applianceBox, withGrid } from "./room.js";
 import { checkSlide, fitRuns, followUpper } from "./fit.js";
 import { baseSpaces, spaceRows } from "./support.js";
 import { MOST, tips } from "./tips.js";
@@ -502,6 +502,8 @@ async function hangUpper(id, to) {
   if (!c) return;
   const dz = to - footprint(c).z0;
   if (Math.abs(dz) <= TOL) return void (await ui.notify(`${bareName(c.name)} hangs at ${fmtU(to)} already.`));
+  const why = hangBlocked(room, c, cabs, to);
+  if (why) return void (await ui.notify(`${bareName(c.name)} would hang ${why}: place it somewhere else.`, { kind: "warning" }));
   const b = model.batch("Hang the upper");
   b.transform([{ node: c.id }], /** @type {import("sawhorse").Transform} */ ({ ...IDENTITY, translation: [0, 0, dz] }));
   try {

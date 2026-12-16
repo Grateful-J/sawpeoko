@@ -1364,6 +1364,22 @@ const inTheWay = (x, wall) => x.wall === null || x.wall === wall || x.by > ON_WA
  * @param {Room} room @param {{ min: V3, max: V3, world: Frame }} c @param {WallKey} wall */
 export const fixedIn = (room, c, wall) => fixedAt(room, footprint(/** @type {Cab} */ (c))).find((x) => inTheWay(x, wall))?.text ?? "";
 
+/** What a cabinet moved straight up, so its bottom is at `to`, would be in: another cabinet, an appliance's space, a window, a wall or the
+ * ceiling, in words ("over the window on wall 1"); "" when it is clear and can be hung there.
+ * @param {Room} room @param {Cab} c @param {Cab[]} cabs every cabinet @param {number} to */
+export function hangBlocked(room, c, cabs, to) {
+  const now = footprint(c);
+  const fp = { ...now, z0: to, z1: to + now.z1 - now.z0 };
+  if (wallCount(room.walls) > 0 && fp.z1 > room.walls.height + TOL) return "higher than the walls";
+  const hit = cabs.find((o) => {
+    const f = footprint(o);
+    return o.id !== c.id && Math.min(f.z1, fp.z1) - Math.max(f.z0, fp.z0) > TOL && overlaps(f.corners, fp.corners);
+  });
+  if (hit) return `in ${bareName(hit.name)}`;
+  if (hitCorner(room, fp.corners, fp.z0, fp.z1)) return "in the corner cabinet";
+  return inAppliance(room, fp) || (fixedAt(room, fp)[0]?.text ?? "");
+}
+
 /** What stands against a wall face, as something placed there can catch it: each cabinet with its back on the face (within
  * ON_WALL of it, square to it) and each appliance of the face's runs with the space it needs, by its two ends along the wall
  * (from the wall's first point) and its heights. @param {Room} room @param {WallKey} wall @param {Cab[]} cabs
@@ -2090,9 +2106,14 @@ export function check(room, cabs, fmt, project = null, frames = []) {
   // Off the floor: a base or tall cabinet whose bottom is not on the floor or on its base frame. A move that
   // carried a height (or a frame left behind) shows here, not three hours later in the cut.
   for (const c of cabs) {
-    // An upper standing on the floor (its bottom at or below 12 in, where bandTakes takes it for a base run) hangs at the uppers' height.
+    // An upper standing on the floor (its bottom at or below 12 in, where bandTakes takes it for a base run) hangs at the uppers' height:
+    // one its parts say is an upper (kindFromParts), not a shallow box guessed to be one by its depth.
     if (kindOf(c) === "wall") {
-      if (heights && footprint(c).z0 <= 12 * IN) out.push({ tone: "error", text: `${c.name} stands on the floor: an upper hangs at ${fmt(heights.upperBottom)}.`, fix: { kind: "hang", cab: c.id, to: heights.upperBottom } });
+      if (heights && c.kind === "wall" && footprint(c).z0 <= 12 * IN) {
+        const why = hangBlocked(room, c, cabs, heights.upperBottom);
+        const text = `${c.name} stands on the floor: an upper hangs at ${fmt(heights.upperBottom)}.`;
+        out.push(why ? { tone: "error", spot: { cabs: [c.id] }, text: `${text} There it would be ${why}.`, fix: { kind: "place", cab: c.id } } : { tone: "error", spot: { cabs: [c.id] }, text, fix: { kind: "hang", cab: c.id, to: heights.upperBottom } });
+      }
       continue;
     }
     const moves = floorMoves(c, frames);

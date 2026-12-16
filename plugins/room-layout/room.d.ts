@@ -194,6 +194,7 @@ export function overlaps(p: V2[], q: V2[], tol?: number): boolean;
 export function kindOf(c: Cab): RunKind;
 export function kindFromParts(names: string[], height: number): RunKind | null;
 export function kindByPlace(c: Cab, kind: RunKind | null): RunKind | null;
+export function hangBlocked(room: Room, c: Cab, cabs: Cab[], to: number): string;
 export function fixedIn(room: Room, c: { min: V3; max: V3; world: Frame }, wall: WallKey): string;
 export function alongRun(room: Room, r: Run, c: Cab): { t0: number; t1: number; back: number; front: number; z0: number; z1: number };
 export function runOf(room: Room, c: Cab, fronts?: Map<string, number>): { run: Run; t0: number; t1: number } | null;
