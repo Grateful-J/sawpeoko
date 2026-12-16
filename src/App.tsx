@@ -38,6 +38,7 @@ import pkg from "../package.json";
 import { loadOptions } from "./c2d/options-store";
 import { assemblyIndex } from "./lib/assembly";
 import { applyFromLibrary, ownStockMaterials, patchSettings, type NestSettingsPatch } from "./nesting/settingsQueue";
+import { measuredAsDrawn, missingSheets, type MissingSheet } from "./nesting/missingSheet";
 import type { NestProblemRequest } from "./components/NestProblemDialog";
 import { overflowOps, sawDefaults, sheetSetOps } from "./nesting/sheetset";
 import { pieceFileName, pieceSvg, SVG_TYPE } from "./nesting/svg";
@@ -627,7 +628,8 @@ export function App() {
   const [cncSetupOpen, setCncSetupOpen] = useState(false);
   /** The tab CNC setup opens on: Bits when a nest problem sends you there for a bit, else its first tab. */
   const [cncTab, setCncTab] = useState<"tools" | undefined>(undefined);
-  const [projectOpen, setProjectOpen] = useState(false);
+  /** Open, and on which step ("stock": a sheet was measured). */
+  const [projectOpen, setProjectOpen] = useState<boolean | "stock">(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [laminateOpen, setLaminateOpen] = useState(false);
   const [finishes, setFinishes] = useState(loadFinishes);
@@ -3123,6 +3125,11 @@ export function App() {
       () => `Base lumber now comes from ${stick}.`,
     );
   }, [applyFromStock, units]);
+  /** A sheet measured, and it is what the parts are drawn at (the Nesting section and the export dialog). */
+  const sheetAsDrawn = useCallback(
+    (m: MissingSheet) => void applyFromStock((lib) => measuredAsDrawn(lib, m), () => `${m.stocks.join(" and ")} set to ${exactU(m.drawn, nestUnits)}.`),
+    [applyFromStock, nestUnits],
+  );
   /** Change some nesting settings, the rest as the kernel has them when the change is applied. */
   const patchNestSettings = useCallback(
     (patch: NestSettingsPatch) => {
@@ -3533,6 +3540,10 @@ export function App() {
           }
           // Lumber ripped from a wider board: the ladder's 2x4 stick, the one button.
           if (problems.some((x) => x.kind === "lumber")) fixes.push({ label: "Use 2x4s", title: USE_2X4S_TITLE, run: useTwoByFours });
+          // Drawn for a sheet that is in Stock at another thickness: it measures what they are drawn at.
+          for (const m of problems.some((x) => x.kind === "unplaced") && shownNest ? missingSheets(shownNest) : []) {
+            fixes.push({ label: `${m.stock} is ${exactU(m.drawn, nestUnits)}`, title: "Set it so in Stock. Only if you measured it with calipers.", run: () => sheetAsDrawn(m) });
+          }
           // The sheets as drawn: only when the user says their sheets measure that.
           const drawn = problems.filter((x) => x.sheet);
           if (drawn.length) {
@@ -3558,7 +3569,7 @@ export function App() {
         save,
       }).catch((e) => setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true }));
     },
-    [shownNest, nestUnits, renest, applyFromStock, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
+    [shownNest, nestUnits, renest, applyFromStock, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {
@@ -4566,6 +4577,7 @@ export function App() {
       {projectOpen ? (
         <Deferred what="Project setup" fail={(text) => { setProjectOpen(false); setMessage({ text, error: true }); }}>
           <ProjectSetupDialog
+            start={projectOpen === "stock" ? "stock" : undefined}
             kernel={kernelRef.current}
             units={units}
             rounding={nestUnits}
@@ -4799,6 +4811,8 @@ export function App() {
               onSettings={(s, patch) => (patch ? void patchNestSettings(patch) : setNestSettings(s))}
               onStock={() => setStockOpen(true)}
               onLumber={useTwoByFours}
+              onMeasured={sheetAsDrawn}
+              onMeasuredOther={() => setProjectOpen("stock")}
               onCncSetup={(tab) => { setCncTab(tab); setCncSetupOpen(true); }}
               onProjectSetup={() => setProjectOpen(true)}
               onPlans={() => void exportPlans()}

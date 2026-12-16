@@ -421,8 +421,8 @@ function thicknessText(m: ThicknessMismatch, units: Units): string {
  * - a part whose material names a sheet it is not on, because that sheet is another
  *   thickness: the nester quietly took the first sheet that fits instead.
  */
-export function nestProblems(n: Nesting, units: Units, reason: (u: Nesting["unplaced"][number]) => string): NestProblem[] {
-  const out: NestProblem[] = n.unplaced.map((u) => ({ kind: "unplaced" as const, tag: u.tag, name: u.name, text: reason(u) }));
+export function nestProblems(n: Nesting, units: Units, reason: (u: Nesting["unplaced"][number], units: Units) => string): NestProblem[] {
+  const out: NestProblem[] = n.unplaced.map((u) => ({ kind: "unplaced" as const, tag: u.tag, name: u.name, text: reason(u, units) }));
   for (const g of n.glue_ups ?? []) out.push({ kind: "glued", tag: g.tag, name: g.name, text: `glued up from ${g.widths.length} strips of ${g.stock}: its cuts are not on the strips` });
   // Lumber ripped from a wider board: the ladder's 2x4s are bought, not made from a 6 in board.
   for (const p of n.pieces) {

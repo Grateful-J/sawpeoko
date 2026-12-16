@@ -54,6 +54,28 @@ describe("Nesting section", () => {
     localStorage.clear();
   });
 
+  it("asks once what a sheet measures when its parts are drawn at another thickness, and says each reason once", () => {
+    const n = smallNesting();
+    const size = { width: 48 * IN, length: 48 * IN };
+    n.settings = { ...n.settings, sheetSize: size };
+    n.library = { ...n.library, stocks: [{ ...n.library.stocks[0], name: "4 x 4 sheet, 1/2", kind: "sheet", thickness: 0.45 * IN, ...size }] };
+    const part = (tag: string, name: string): Nesting["unplaced"][number] => ({ ...n.unplaced[0], tag, name, sheet: true, reason: "no_stock", stock: null, asked: [size.width, size.length], size: [0.52 * IN, 4 * IN, 20 * IN] });
+    n.unplaced = [part("90a", "Tray side"), part("90b", "Tray side"), part("91", "Tray back"), part("92", "Tray front"), ...n.unplaced];
+    const onMeasured = vi.fn();
+    const onMeasuredOther = vi.fn();
+    render(<NestingSection {...props({ nesting: n, onMeasured, onMeasuredOther, onOverflow: vi.fn() })} />);
+    const box = screen.getByTestId("nest-unplaced");
+    expect(within(box).getByTestId("missing-sheet").textContent).toContain("4 parts are drawn 0.52 in thick. Your 4 x 4 sheet, 1/2 is set to 0.45 in. What does it measure?");
+    fireEvent.click(within(box).getByRole("button", { name: "0.52 in" }));
+    expect(onMeasured).toHaveBeenCalledWith(expect.objectContaining({ stock: "4 x 4 sheet, 1/2", drawn: 0.52 * IN }));
+    fireEvent.click(within(box).getByRole("button", { name: "Something else…" }));
+    expect(onMeasuredOther).toHaveBeenCalled();
+    expect(box.textContent!.match(/no 48 × 48 in sheet is 0\.52 in thick/g)).toHaveLength(1);
+    expect(box.textContent).toContain("Tray side × 2: 90a, 90b");
+    // The track saw would not help them.
+    expect(within(box).queryByRole("button", { name: /track saw/ })).toBeNull();
+  });
+
   it("tries for fewer sheets when asked, says what it found, and goes back", () => {
     const set = vi.fn();
     const one = smallNesting();
