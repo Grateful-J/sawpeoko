@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (The plan in sight, 2026-12-15)
+
+- **Where the kitchen stands, in one row.** At the top of the Kitchen, Cut list and Outliner tabs: Setup, Room, Cabinets, Sheets, Cut, Plans, each with what there is of it ("20 cabinets", "26 sheets", "Cut 3 of 26"), done ones ticked, the next one lit. Click one to go there. Parts on no sheet show there at once ("92 left off"). A model with no room and no cabinets does not have the row.
+- **The header names the open file's sheet**, not the last one set up on this computer.
+
 ### Changed (When a file is refused, 2026-12-15)
 
 - **A reason is said once, with every sheet it is about** ("Sheets 2 to 4, 9 of 26: …"), not once a sheet. **CNC setup…** is on the dialog, and Esc closes it.
