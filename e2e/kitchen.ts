@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { at, floorShown, IN, point, solids, type as typeKeys, type Solid, type V3 } from "./helpers";
+import { at, floorShown, IN, point, solids, type as typeKeys, viewStill, type Solid, type V3 } from "./helpers";
 
 // Shared by the corner, run-fill and review specs: start the app with the cabinet generator (and
 // the Room layout), drive the cabinet panel as a person does, and read cabinets back from the
@@ -155,6 +155,7 @@ export async function drawRoom(page: Page, w = 42, d = 30) {
   await expect(roomAction(page, "unraise")).toBeVisible();
   // A room this small: closer, so the aims below are not a few pixels from its midpoints.
   await page.keyboard.press("Shift+Z");
+  await viewStill(page);
 }
 /** A base run along wall 1 from its corner end (x = 0), `length` typed: run A. Its left end, facing the wall, is x = length. */
 export async function drawRunA(page: Page, length: string) {
