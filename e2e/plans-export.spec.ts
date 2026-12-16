@@ -114,3 +114,15 @@ async function nestedCount(page: Page): Promise<number> {
     return n.totals.placed;
   });
 }
+
+test("an empty room exports only as a clearly marked draft", async ({ page }) => {
+  await start(page, true);
+  await drawRoom(page);
+  const { files } = await exportPlans(page);
+  expect(Object.values(files)).toHaveLength(3);
+  for (const bytes of Object.values(files)) {
+    for (const p of pdfPages(bytes)) expect(p).toContain("No parts to build");
+  }
+  await expect(page.locator("#hint")).toContainText("No parts to build");
+  await expect(page.locator("#hint")).not.toContainText("Can't do that");
+});

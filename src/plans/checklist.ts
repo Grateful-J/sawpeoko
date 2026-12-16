@@ -4,6 +4,8 @@
 // that belong to none of these. Rows come from the planner's copies (one per copy), matched to the
 // nesting's placements by part name, so a copy the nesting has not placed still has its row ("-").
 // Pure: the pages are shapes; nothing here changes a cabinet or the model.
+import { batchCode } from "../io/batch";
+import type { LogSheet } from "../progress/record";
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
 import { labelsOf, matchPieces, nestPieces, type NestPiece } from "./nestmatch";
@@ -127,31 +129,68 @@ const NOTE = "S = sheet, B = board, as numbered in the nesting";
 const NEST_FIRST = "Nest the parts first to get their labels and sheets.";
 
 /** The checklist's pages: one table per section, a section never parted from its first row. */
-export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), checks?: FrameCheck[], sheets?: ReadonlyMap<string, string>): Page[] {
+export function checklistPages(...args: Parameters<typeof buildChecklist>): Page[] {
+  return buildChecklist(...args).pages;
+}
+
+export function buildChecklist(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), checks?: FrameCheck[], sheets?: ReadonlyMap<string, string>, recorded?: readonly Pick<LogSheet, "no" | "kind" | "batch">[]) {
   const L = lengths(input);
   const sections = checklistSections(input, f, plan, L, checks);
   // The label names the part on every paper. The letter (on the assembly sheet's front view) stands in only with no nesting.
   const lettered = !input.nesting;
+  // Only look up a batch after Progress has verified the label and sheet. A new
+  // nesting can reuse numbers, and a recut can keep the original label.
+  const batches = new Map<string, string>();
+  const codes = new Map<string, string>();
+  const ambiguous = new Set<string>();
+  for (const s of recorded ?? []) {
+    if (!sheets || !s.batch) continue;
+    const code = batchCode(s.batch);
+    if (codes.has(code) && codes.get(code) !== s.batch) ambiguous.add(code);
+    codes.set(code, s.batch);
+    batches.set((s.kind === "sheet" ? "S" : "B") + s.no, code);
+  }
+  const batchWidth = batches.size ? 58 : 0;
   const cols: Col[] = [
     { head: "", w: 18 },
     { head: "Label", w: 44 },
-    { head: "Part", w: WIDTH - 18 - 44 - 40 - 150 - (lettered ? 60 : 0) },
+    { head: "Part", w: WIDTH - 18 - 44 - 40 - 150 - batchWidth - (lettered ? 60 : 0) },
     { head: "Sheet", w: 40 },
+    ...(batchWidth ? [{ head: "Batch", w: batchWidth }] : []),
     { head: `Size, T × W × L (${L.short})`, w: 150 },
     ...(lettered ? [{ head: "Letter", w: 60 }] : []),
   ];
   const at = (i: number) => MARGIN + cols.slice(0, i).reduce((n, c) => n + c.w, 0);
-  const sheetOf = (r: ChecklistRow) => {
-    if (!sheets) return r.sheet;
-    const ids = r.tag.split(", ").map((tag) => sheets.get(tag));
-    return ids.every(Boolean) ? [...new Set(ids)].join(", ") : "Check";
-  };
-  const cellsOf = (r: ChecklistRow) => ["", r.tag, r.part, sheetOf(r), r.size, ...(lettered ? [r.letter] : [])];
-  const rowH = (r: ChecklistRow) => rowLines(cols, cellsOf(r)) * LEAD + ROW;
-  const pieces = sections.reduce((n, s) => n + s.rows.length, 0);
-
+  const cells = new Map<ChecklistRow, string[]>();
+  let unmatched = 0;
+  let collision = false;
+  for (const row of sections.flatMap((sec) => sec.rows)) {
+    const ids = sheets ? row.tag.split(", ").map((tag) => sheets.get(tag)) : [row.sheet];
+    const verified = ids.every((id): id is string => !!id && id !== "-");
+    const refs = verified ? [...new Set(ids)] : [];
+    const batch = refs.map((id) => {
+      const code = batches.get(id);
+      if (code && ambiguous.has(code)) {
+        collision = true;
+        return "Check";
+      }
+      return code ?? "No ID";
+    });
+    if (!verified) unmatched++;
+    const sheet = verified ? refs.join(", ") : sheets || input.nesting ? "Check" : "-";
+    cells.set(row, ["", row.tag, row.part, sheet, ...(batchWidth ? [batch.join(", ") || "-"] : []), row.size, ...(lettered ? [row.letter] : [])]);
+  }
+  const rowH = (r: ChecklistRow) => rowLines(cols, cells.get(r)!) * LEAD + ROW;
+  const pieces = cells.size;
+  const missing = input.nesting?.unplaced?.length ?? 0;
+  const warning = missing ? `Draft · ${missing} ${missing === 1 ? "part has" : "parts have"} no sheet or board. Resolve in Nesting before building.`
+    : !pieces ? "Draft · No parts to build. Check the model and cabinet settings."
+    : !input.nesting ? "Draft · Nest the parts before using this list."
+    : collision ? "Draft · Two batches share a short code. Compare full IDs in Progress."
+    : unmatched ? `Draft · ${unmatched} ${unmatched === 1 ? "row needs" : "rows need"} a sheet check. Compare with ${sheets ? "Progress" : "Nesting"} before building.`
+    : sections.some((s) => s.note || s.warning) ? "Draft · Review the cabinet and frame notes before building." : null;
   const pages: Page[] = [];
-  const sub = sheets ? "Sheets from Progress. For rows marked Check, verify the label and sheet in Progress before using the part." : CHECKLIST_SUB;
+  const sub = warning ?? (sheets ? "Sheets from Progress. Check the sheet against the saved job before using the part." : CHECKLIST_SUB);
   let page = framed(input.title, "Parts checklist", sub, input.now);
   pages.push(page);
   let y = TOP;
@@ -161,13 +200,13 @@ export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), pl
     y = TOP;
   };
   // Page 1's first lines: the count, and the key to the sheet labels.
-  page.shapes.push(text(MARGIN, y + 9, `${pieces} ${pieces === 1 ? "piece" : "pieces"}: tick each as it comes off the machine or the saw.`, { size: 9, bold: true }));
+  page.shapes.push(text(MARGIN, y + 9, warning ? `${pieces} checklist rows. Verify the draft before marking parts.` : `${pieces} ${pieces === 1 ? "piece" : "pieces"}: tick each as it comes off the machine or the saw.`, { size: 9, bold: true }));
   y += 16;
-  page.shapes.push(text(MARGIN, y + 8, sheets ? "S = sheet, B = board. Match the number to the recorded file." : input.nesting ? NOTE : NEST_FIRST, { size: 8, rgb: GRAY }));
+  page.shapes.push(text(MARGIN, y + 8, batchWidth ? "S = sheet, B = board. Match each batch to its folder. No ID means the sheet has no recorded batch." : sheets ? "S = sheet, B = board. Match the number to the recorded file." : input.nesting ? NOTE : NEST_FIRST, { size: 8, rgb: GRAY }));
   y += 18;
   if (!sections.length) {
     page.shapes.push(text(MARGIN, y + 9, "There are no cabinets and no nested parts in this document, so there is nothing to tick.", { size: 9 }));
-    return pages;
+    return { pages, warning };
   }
 
   for (const sec of sections) {
@@ -197,8 +236,7 @@ export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), pl
       for (; k < rows.length; k++) {
         const h = rowH(rows[k]);
         if (y + h > BOTTOM && y > TOP) break;
-        const cells = cellsOf(rows[k]);
-        cells.forEach((c, i) => {
+        cells.get(rows[k])!.forEach((c, i) => {
           if (i === 0) page.shapes.push(rect(at(0) + 4, y + 1.5, 9, 9, { stroke: INK, width: 0.6 }));
           else wrap(c, SIZE, cols[i].w - PAD).forEach((l, j) => page.shapes.push(text(at(i), y + SIZE + j * LEAD, l, { size: SIZE, rgb: INK })));
         });
@@ -212,5 +250,5 @@ export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), pl
       cont = true;
     }
   }
-  return pages;
+  return { pages, warning };
 }
