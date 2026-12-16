@@ -62,3 +62,26 @@ test("another microwave: the panel says what it needs, and one button makes the 
   expect(Math.max(...all.map((x) => x.max[0])) - Math.min(...all.map((x) => x.min[0]))).toBeCloseTo(30, 1);
   await shot(page, "micro-whirlpool", true);
 });
+
+test("a finish picked before the new microwave panel arrives survives fitting", async ({ page }) => {
+  await start(page);
+  await fld(page, panel, "preset").selectOption("microwave");
+  await openSection(page, "secLayout");
+  await expect(fld(page, panel, "microFinish")).toBeVisible();
+  // Both models offer black. Make both picks before the worker can redraw the panel.
+  await page.locator(`[data-panel="${panel}"]`).evaluate(root => {
+    for (const [id, choice] of [["micro", "wmbt7030"], ["microFinish", "black"]]) {
+      const field = root.querySelector<HTMLSelectElement>(`[data-field="${id}"]`)!;
+      field.value = choice;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+  const fit = page.getByRole("button", { name: /Make it fit: 30 in wide/ });
+  await fit.click();
+  await expect(fit).toHaveCount(0);
+  await expect(fld(page, panel, "microFinish")).toHaveValue("black");
+  await fld(page, panel, "micro").selectOption("smbi24");
+  await expect(fld(page, panel, "microFinish")).toHaveCount(0);
+  await fld(page, panel, "micro").selectOption("wmbt7030");
+  await expect(fld(page, panel, "microFinish")).toHaveValue("stainless");
+});

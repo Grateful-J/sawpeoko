@@ -22,6 +22,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **The checklist follows replacement sheets.** With Progress tracking a job, each verified label gets its recorded sheet. Unmatched pieces say **Check**.
 
+### Fixed (Microwave finish, 2026-12-16)
+
+- **Make it fit** keeps a color picked immediately after changing microwave models.
+
 ### Fixed (Assembly sheets, 2026-12-16)
 
 - **Dry-fit the box first** appears with the first side of each glued box, before any joints go together. Check both diagonals again after gluing.
