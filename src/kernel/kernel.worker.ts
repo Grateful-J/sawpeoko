@@ -12,7 +12,7 @@
 // this worker's kernel unusable) is answered with `fatal`, so the app replaces the worker
 // instead of showing every later request refused.
 import type { SheetRow } from "./sheetTypes";
-import type { DocState, Inference, KernelOp, LibraryEntry, MeshData, OpOutcome, Picked, SceneData, SceneGraph, SectionView, TextureBlob, WasmDoc, WasmModule, WorkerRequest, WorkerResponse } from "./types";
+import type { DocState, Inference, KernelOp, LibraryEntry, MeshData, Nesting, OpOutcome, Picked, SceneData, SceneGraph, SectionView, TextureBlob, WasmDoc, WasmModule, WorkerRequest, WorkerResponse } from "./types";
 
 // import.meta.glob tolerates a missing package: the browser build still works
 // (with a "kernel not built" HUD) on a machine that has not run `npm run wasm`.
@@ -90,6 +90,11 @@ function scene(d: WasmDoc): SceneData {
   } finally {
     m.free();
   }
+}
+
+/** A nesting as the kernel made it, or on fewer sheets where that was asked for and found. */
+async function laidOut(n: Nesting, fewest?: boolean): Promise<Nesting> {
+  return fewest ? (await import("../nesting/fewer/fewer")).fewerSheets(n) : n;
 }
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
@@ -255,15 +260,18 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         const copy = mod.document_new();
         try {
           copy.open_shz(bytes);
-          res = { id: req.id, ok: true, nesting: nestLeft(copy, req.options, req.items) };
+          const { fewest, ...options } = req.options;
+          res = { id: req.id, ok: true, nesting: await laidOut(nestLeft(copy, options, req.items), fewest) };
         } finally {
           copy.free();
         }
         break;
       }
-      case "nest":
-        res = { id: req.id, ok: true, nesting: JSON.parse(document(mod).nest(JSON.stringify(req.options))) };
+      case "nest": {
+        const { fewest, ...options } = req.options;
+        res = { id: req.id, ok: true, nesting: await laidOut(JSON.parse(document(mod).nest(JSON.stringify(options))), fewest) };
         break;
+      }
       case "stockLibrary":
         res = { id: req.id, ok: true, stockLibrary: JSON.parse(document(mod).stock_library()) };
         break;

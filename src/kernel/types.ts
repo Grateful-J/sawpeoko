@@ -1286,6 +1286,8 @@ export interface StockLibrary {
 export interface NestOptions {
   visible_only?: boolean;
   algorithm?: NestAlgorithm;
+  /** Look for a layout on fewer sheets (src/nesting/fewer): asked of the worker, never of the kernel. */
+  fewest?: boolean;
 }
 
 export type CutDir = "rip" | "crosscut";
@@ -1423,5 +1425,8 @@ export interface Nesting {
     groups: NestGroup[];
     by_nominal: { nominal: string; count: number; board_feet: number }[];
   };
+  /** A layout on fewer sheets was looked for (NestOptions.fewest): how many the usual one takes,
+   * and the number no layout of these parts can go under (absent when nothing could be looked for). */
+  fewer?: { was: number; least?: number };
   hash: string;
 }

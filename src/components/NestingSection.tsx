@@ -24,6 +24,7 @@ import type { Layout } from "../progress/useCuts";
 import { diagram } from "../nesting/diagram";
 import { handWorkLegend, KERF_MAX, nestProblems, type HandWork } from "../nesting/cnc";
 import { missingSheets, type MissingSheet } from "../nesting/missingSheet";
+import { canTryFewer } from "../nesting/fewer/can";
 import { spacingLine, trimMin } from "../nesting/spacingFix";
 import type { NestSettingsPatch } from "../nesting/settingsQueue";
 import { FINISH_SAW_HELP, SCORE_INCH, SCORE_METRIC, SCORE_MIN, scoreDepthOf } from "../nesting/sawFinish";
@@ -70,6 +71,8 @@ export interface NestingSectionProps {
   bit?: { diameter: number; name: string } | null;
   /** Space the parts for that bit: Kerf and Trim, one undo step. */
   onRenest?: () => void;
+  /** Fewer sheets: whether a layout on fewer sheets is looked for in this project, and turning it on and off. */
+  fewer?: { on: boolean; set: (on: boolean) => void };
   /** The pointer is over a part's rectangle (null: over none). */
   onHover: (p: Placement | null) => void;
   onSelect: (p: Placement) => void;
@@ -681,6 +684,29 @@ function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, f
   return { nav, order, long, hits, names: index.names, shown: together ? pieces : pieces.slice(pos, pos + 1) };
 }
 
+/** "Try for fewer sheets", and once it is on, what it found. */
+function FewerSheets({ n, on, set, busy }: { n: Nesting; on: boolean; set: (on: boolean) => void; busy: boolean }) {
+  const is = n.totals.sheets;
+  if (!on)
+    return (
+      <p className="note" data-testid="nest-fewer">
+        <button type="button" className="btn" data-action="fewer-sheets" disabled={busy} onClick={() => set(true)} title="Moves parts between the CNC's sheets so that fewer are needed. Same parts, same gaps, same margins, no more machine time.">
+          Try for fewer sheets
+        </button>
+      </p>
+    );
+  const { was, least } = n.fewer ?? {};
+  const saved = was !== undefined && is < was;
+  return (
+    <p className="note" role="status" data-testid="nest-fewer">
+      {was === undefined ? "Looking for fewer sheets…" : saved ? <b>{is} {is === 1 ? "sheet" : "sheets"}, not {was}.</b> : is === least ? `${is} is the fewest these parts can take.` : "No layout with fewer sheets was found."}{" "}
+      <button type="button" className="btn" data-action="usual-sheets" onClick={() => set(false)} title="The usual layout: largest part first, each on the first sheet it fits">
+        {saved ? "Go back" : "Stop looking"}
+      </button>
+    </p>
+  );
+}
+
 export function NestingSection(p: NestingSectionProps) {
   const n = p.nesting;
   const browse = useDiagrams(p);
@@ -860,6 +886,7 @@ export function NestingSection(p: NestingSectionProps) {
               <span>{s!.yieldLabel}</span>
             </div>
           </div>
+          {p.fewer && canTryFewer(n) ? <FewerSheets n={n} on={p.fewer.on} set={p.fewer.set} busy={!!p.busy} /> : null}
           {settings?.finishSaw ? (
             <p className="note" data-testid="nest-finish-saw">
               Finish on the saw: sheets are in straight cuts. The router scores each part, then stop and cut the lines on the saw.

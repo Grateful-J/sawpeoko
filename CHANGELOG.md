@@ -9,6 +9,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Parts drawn for a sheet that is in Stock at another thickness are one question, not a line each.** "92 parts are drawn 0.52 in thick. Your 4 x 4 sheet, 1/2 is set to 0.45 in. What does it measure?" One press sets the sheet (one undo step), or **Something else…** opens Project setup on its sheets. The same button is on the dialog that refuses the files.
 - **Each reason a part is on no stock is said once**, with the thickness in it, and the parts under it by name. The track saw is no longer offered for parts it has no sheet for.
 
+### Added (Fewer sheets, 2026-12-15)
+
+- **Try for fewer sheets**, one button in Nesting. It moves parts between the CNC's sheets to empty one and says what it found: "49 sheets, not 51", or that these parts cannot take fewer. Same parts, gaps, margins and machine time. Kept with the project; **Go back** is the usual layout. Off until pressed, and nothing changes while it is off.
+
 ### Added (The plan in sight, 2026-12-15)
 
 - **Where the kitchen stands, in one row.** At the top of the Kitchen, Cut list and Outliner tabs: Setup, Room, Cabinets, Sheets, Cut, Plans, each with what there is of it ("20 cabinets", "26 sheets", "Cut 3 of 26"), done ones ticked, the next one lit. Click one to go there. Parts on no sheet show there at once ("92 left off"). A model with no room and no cabinets does not have the row.
