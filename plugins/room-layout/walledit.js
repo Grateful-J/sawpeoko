@@ -3,6 +3,7 @@
 // chain of points, closed or not. A new wall that starts or ends on a piece's open end joins it, so corners are
 // mitred and a room drawn a wall at a time still closes. Walls are numbered through the pieces in order; runs,
 // doors and windows follow their wall when its number changes. Pure.
+import { bendSide } from "./closure.js";
 import { chainsOf, ownCount, roomSide, seg, signedArea, TOL, wallName } from "./room.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -59,10 +60,14 @@ const reverse = (p) => ({ pts: [...p.pts].reverse(), closed: false, flip: !p.fli
 /** Whether a run, door or window stands on a piece: then its room side must not change. @param {Room} room @param {Piece} p */
 const used = (room, p) => [...room.runs, ...room.openings, ...(room.corners ?? []).flatMap(c => [c, { wall: c.other }])].some((x) => p.was.some((w) => w.old === x.wall));
 
-/** Which side of a new wall on its own the room is: toward what else is drawn; left of it when nothing is. @param {Room} room @param {V2[]} pts */
+/** Whether the room is on a chain's right when nothing else says: inside the corner it turns round; on its left when it turns
+ * round none. @param {V2[]} pts */
+const bendFlip = (pts) => bendSide(pts) < 0;
+
+/** Which side of a new wall on its own the room is: toward what else is drawn; inside its own corners when nothing is. @param {Room} room @param {V2[]} pts */
 function flipFor(room, pts) {
   const others = [...chainsOf(room.walls).flatMap((c) => c.pts), ...room.halves.flatMap((h) => [h.a, h.b])];
-  if (!others.length) return false;
+  if (!others.length) return bendFlip(pts);
   const [a, b] = [pts[0], pts[pts.length - 1]];
   return others.reduce((s, q) => s + (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), 0) < -TOL * TOL;
 }
@@ -86,7 +91,10 @@ export function addWalls(room, pts, closed) {
       continue;
     }
     const [p, q] = atEnd ? [o, turned] : [turned, o];
-    now = { pts: [...p.pts, ...q.pts.slice(1)], closed: false, flip: keep || !used(room, turned) ? o.flip : turned.flip, was: [...p.was, ...q.was] };
+    const pts = [...p.pts, ...q.pts.slice(1)];
+    // Nothing stands on either and no one has turned the walls round: the corner they now make says where the room is.
+    const free = !keep && !used(room, turned) && o.flip === bendFlip(o.pts);
+    now = { pts, closed: false, flip: free ? bendFlip(pts) : keep || !used(room, turned) ? o.flip : turned.flip, was: [...p.was, ...q.was] };
     list.splice(i, 1);
     place = Math.min(place, i);
     i = 0;
@@ -116,26 +124,27 @@ export function removeWall(room, i) {
   );
 }
 
-/** The room with the open piece wall `i` is in turned round: the room is on its other side. What stood on it goes. @param {Room} room @param {number} i @returns {Room} */
+/** The room with the open piece wall `i` is in turned round: the room is on its other side. Its doors, windows and walkways are
+ * holes in the wall and stay where they are; the runs in front of it, and the corner uppers on it, go. @param {Room} room @param {number} i @returns {Room} */
 export function flipWalls(room, i) {
   const list = pieces(room);
   const p = list.find((x) => x.was.some((w) => w.old === i));
   if (!p || p.closed) return room;
   const on = (/** @type {{ wall: import("./room.js").WallKey }} */ x) => p.was.some((w) => w.old === x.wall);
   p.flip = !p.flip;
-  return withPieces({ ...room, ...(room.corners ? { corners: room.corners.filter(c => !on(c) && !on({wall: c.other})) } : {}), runs: room.runs.filter((x) => !on(x)), openings: room.openings.filter((x) => !on(x)) }, list);
+  return withPieces({ ...room, ...(room.corners ? { corners: room.corners.filter(c => !on(c) && !on({wall: c.other})) } : {}), runs: room.runs.filter((x) => !on(x)) }, list);
 }
 
 /** A list in words: "run A", "run A and run B", "run A, run B and the door on wall 3". @param {string[]} xs */
 const listOf = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs.join(""));
 
-/** What stands on wall `i` alone (`only`), or on every wall of the open piece it is in (what `flipWalls` turns round):
- * the runs, doors, windows and walkways that go with that change. A closed piece flips as one too. @param {Room} room @param {number} i @param {boolean} [only] */
+/** What goes when wall `i` alone is removed (`only`), or the open piece it is in is turned round (`flipWalls`): the runs and
+ * corner uppers on it, and with the wall itself its doors, windows and walkways. @param {Room} room @param {number} i @param {boolean} [only] */
 export function standingOn(room, i, only = false) {
   const p = pieces(room).find((x) => x.was.some((w) => w.old === i));
   const walls = only || !p ? [i] : p.was.map((w) => w.old);
   const on = (/** @type {{ wall: import("./room.js").WallKey }} */ x) => typeof x.wall === "number" && walls.includes(x.wall);
-  return { runs: room.runs.filter(on), openings: room.openings.filter(on), ...(room.corners ? { corners: room.corners.filter(c => on(c) || on({ wall: c.other })) } : {}) };
+  return { runs: room.runs.filter(on), openings: only ? room.openings.filter(on) : [], ...(room.corners ? { corners: room.corners.filter(c => on(c) || on({ wall: c.other })) } : {}) };
 }
 
 /** The line a confirm shows before a wall is removed (`only`) or its piece turned round: what goes with it, and that Undo

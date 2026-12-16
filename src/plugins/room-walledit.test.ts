@@ -94,11 +94,12 @@ describe("what a destructive click removes is said first", () => {
     return { ...r, halves: [{ id: 1, a: [1, 2], b: [3, 2], thickness: 0, height: 0.9 }], runs: [base("A", 0, 1, 3), base("B", 1, 0, 2), base("C", 2, 0, 2), base("H", "h1a", 0, 2)], openings: [door(1, 1, "window"), door(2, 2)] };
   };
 
-  it("turning a piece round takes everything on its walls; one wall alone takes only its own", () => {
+  it("turning a piece round takes its runs and keeps its doors and windows; one wall alone takes both", () => {
     const r = two();
     const flip = standingOn(r, 0);
     expect(flip.runs.map((x) => x.id)).toEqual(["A", "B"]);
-    expect(flip.openings.map((o) => o.id)).toEqual([1]);
+    expect(flip.openings).toEqual([]);
+    expect(flipWalls(r, 0).openings).toEqual(r.openings);
     const one = standingOn(r, 1, true);
     expect(one.runs.map((x) => x.id)).toEqual(["B"]);
     expect(one.openings.map((o) => o.id)).toEqual([1]);
@@ -109,10 +110,12 @@ describe("what a destructive click removes is said first", () => {
 
   it("the confirm's line names each run and opening, and is empty when nothing stands there", () => {
     const r = two();
-    expect(goesLine(r, 0)).toBe("Run A, run B and the window on wall 2 go too. Undo brings them back. Cabinets stay.");
+    expect(goesLine(r, 0)).toBe("Run A and run B go too. Undo brings them back. Cabinets stay.");
     expect(goesLine(r, 1, true)).toBe("Run B and the window on wall 2 go too. Undo brings them back. Cabinets stay.");
     expect(goesLine({ ...r, openings: [] }, 1, true)).toBe("Run B goes too. Undo brings it back. Cabinets stay.");
-    expect(goesLine(r, 2)).toBe("Run C and the door on wall 3 go too. Undo brings them back. Cabinets stay.");
+    expect(goesLine(r, 2)).toBe("Run C goes too. Undo brings it back. Cabinets stay.");
+    // Nothing to ask about when only holes in the wall are there.
+    expect(goesLine({ ...r, runs: [] }, 0)).toBe("");
     expect(goesLine({ ...r, runs: [], openings: [] }, 0)).toBe("");
     expect(goesLine({ ...r, runs: [base("H", "h1a", 0, 2)], openings: [] }, 0, true)).toBe("");
   });
