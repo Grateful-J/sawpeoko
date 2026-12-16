@@ -5,6 +5,7 @@ import { dashedBox, type Page, type Shape } from "./shapes";
 
 function draw(p: ReturnType<PdfDoc["page"]>, s: Shape, H: number) {
   if (s.k === "line") p.lineRGB(s.x1, H - s.y1, s.x2, H - s.y2, s.width, s.rgb, s.dash);
+  else if (s.k === "poly") p.polyRGB(s.rings.map((r) => r.map(([x, y]): [number, number] => [x, H - y])), s);
   else if (s.k === "text") p.textRGB(s.x, H - s.y, s.s, s.size, { rgb: s.rgb, bold: s.bold, angle: s.angle, align: s.align });
   else if (s.dash && s.stroke && !s.fill) for (const l of dashedBox(s.x, s.y, s.w, s.h, { rgb: s.stroke, width: s.width ?? 0.6, dash: s.dash })) draw(p, l, H);
   else p.rectRGB(s.x, H - s.y - s.h, s.w, s.h, { stroke: s.stroke, fill: s.fill, width: s.width });

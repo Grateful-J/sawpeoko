@@ -95,9 +95,3 @@ export function matchPieces(parts: readonly MatchPart[], placed: NestPiece[]): {
 
 /** The tags of some pieces, in order ("12a, 12a2"), or "-" when there are none. */
 export const labelsOf = (pieces: NestPiece[]): string => pieces.map((q) => q.p.tag).join(", ") || "-";
-
-/** Each planner part's label: the tags of its copies' pieces, in copy order ("28a, 28b"); "-" for a part the nest does not place. */
-export function partLabels(parts: readonly MatchPart[], placed: NestPiece[]): string[] {
-  const { copies } = matchPieces(parts, placed);
-  return copies.map((c) => labelsOf(c.flat()));
-}

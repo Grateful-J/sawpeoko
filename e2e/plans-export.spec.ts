@@ -76,31 +76,34 @@ test("build plans: one .zip with the install plan and the assembly sheets, both 
   const itext = ip.join("\n");
   expect(itext).toContain("Wall");
   for (const t of ["A1", "A2", "Base 1", "Base 2"]) expect(itext, `install plan has ${t}`).toContain(t);
-  // The assembly sheets: a page per cabinet, each with its name and the diagonal both corners should read.
+  // The assembly sheets: for each cabinet its page, then its steps, all under its name.
   const ap = pdfPages(assembly);
-  expect(ap.length).toBe(2);
-  expect(ap[0]).toContain("Base 1");
-  expect(ap[1]).toContain("Base 2");
-  for (const p of ap) expect(p).toContain("Both diagonals should read the same");
-  // 12 in wide, 34 1/2 in tall: the diagonal across the back, sqrt(12^2 + 34.5^2) = 36.527 in (927.8 mm), to the plan's own printed digits.
-  expect(ap[0]).toMatch(/Both diagonals should read the same: 9\d\d\.\d mm \(36\.\d{3} in\)/);
+  const firsts = ap.flatMap((p, i) => (p.includes("From the front. Square when both diagonals across the back read") ? [i] : []));
+  expect(firsts).toHaveLength(2);
+  expect(firsts[0]).toBe(0);
+  ap.forEach((p, i) => expect(p).toContain(i < firsts[1] ? "Base 1" : "Base 2"));
+  for (const [i, p] of ap.entries()) if (!firsts.includes(i)) expect(p).toContain("put it together");
+  // 12 in wide, 34 1/2 in tall: the diagonal across the back, sqrt(12^2 + 34.5^2) = 36.527 in, on the page and at its step.
+  expect(ap[0]).toContain("read 36.53 in.");
+  const build = ap.slice(1, firsts[1]).join(" ");
+  for (const t of ["1  Left side", "Front and rear stretchers", "Right side", "Check it is square", "36.53 in", "Door on"]) expect(build, t).toContain(t);
   // The status line names the zip.
   // The install plan says what is left over on the run, as the room check does.
   expect(itext).toContain("12 left over");
   await expect(page.getByText(`Saved in ${folder}.zip`, { exact: false }).first()).toBeVisible();
 
-  // The parts checklist: "Left side" of Base 1 has a real nest label, the same tag the assembly sheet's Labels column shows.
+  // The parts checklist: "Left side" of Base 1 has a real nest label, the one the assembly sheet and its first step say.
   const cells = pdfCells(checklist).flat();
-  // A row's cells read: label, part, sheet, size, assembly letter; "Left side" is the part.
+  // A row's cells read: label, part, sheet, size; "Left side" is the part.
   const at = cells.indexOf("Left side");
   expect(at).toBeGreaterThan(0);
   const tag = cells[at - 1];
   // The kernel's tags: a row's number, with a letter when the row has more than one piece ("12a", "12a2" for a strip).
   expect(tag, "the checklist's label for Left side").toMatch(/^\d+[a-z]?\d?$/);
   expect(cells[at + 1], "its sheet").toMatch(/^[SB]\d+$/);
-  // The assembly sheet for Base 1 (its first page) shows the same tag in its Labels column.
-  const sheet1 = pdfCells(assembly)[0];
-  expect(sheet1, "Base 1's sheet has the tag in its Labels column").toContain(tag);
+  const [sheet1, steps1] = pdfCells(assembly);
+  expect(sheet1, "Base 1's sheet has the tag").toContain(tag);
+  expect(steps1, "and so does its first step").toContain(tag);
 });
 
 /** How many pieces the nest placed (0 when the nest has not run). */

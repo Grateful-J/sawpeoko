@@ -120,6 +120,17 @@ export class PdfPage {
     return this;
   }
 
+  /** Closed rings filled even-odd and stroked, as one path. */
+  polyRGB(rings: [number, number][][], o: { stroke?: RGB; fill?: RGB; width?: number }): this {
+    if (!o.stroke) return o.fill ? this.fillRings(rings, o.fill) : this;
+    const path = rings
+      .filter((r) => r.length >= 3)
+      .map((r) => `${r.map((p, i) => `${num(p[0])} ${num(p[1])} ${i ? "l" : "m"}`).join(" ")} h`)
+      .join(" ");
+    if (path) this.ops.push(`q ${o.fill ? `${col(o.fill)} rg ` : ""}${col(o.stroke)} RG ${num(o.width ?? 0.5)} w 1 j ${path} ${o.fill ? "B*" : "S"} Q`);
+    return this;
+  }
+
   /** A rectangle stroked and/or filled in RGB colours. */
   rectRGB(x: number, y: number, w: number, h: number, o: { stroke?: RGB; fill?: RGB; width?: number }): this {
     if (!o.stroke && !o.fill) return this;

@@ -14,6 +14,15 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **A reason is said once, with every sheet it is about** ("Sheets 2 to 4, 9 of 26: …"), not once a sheet. **CNC setup…** is on the dialog, and Esc closes it.
 - **A plugin's question goes when another file is opened.** "Remove 3 cabinets?" asked of one kitchen stayed on screen over the next, and could be answered there. It is cancelled, and nothing is removed.
 
+### Added (How to put it together, 2026-12-15)
+
+- **The assembly sheets show how to build each cabinet, a picture a step.** After a cabinet's page of parts come its steps, six to a page: what is there is grey, what goes in is amber with its label, and an arrow shows which way. The box, the check for square, the drawers, the hardware, then drawers, shelves and doors in. The order comes from the parts' own shapes: each piece has a straight way in and something to hold it. Nothing that is cut changes.
+- **One label for a part on every paper.** With the parts nested, the front view, the parts table, the steps and the checklist all use the label on the piece's sticker ("28a"). The second set of letters is gone; they stay only where there is no nesting.
+
+### Changed (Shorter assembly sheets, 2026-12-15)
+
+- The first page says the diagonals once, gives sizes in the document's own unit only, no finer than a thousandth, and leaves out rows that only name a setting to change before cutting.
+
 ### Fixed (A file's own sheets and heights, 2026-12-15)
 
 - **Project setup shows the open file's sheets, heights, laminate and pulls.** It showed what was last typed on this computer, over any file, and **Apply** then wrote that into the file: a template's heights and laminate were gone without a word. The machine, the bits and the cut order are still this computer's, and the line at the top says which is which.
