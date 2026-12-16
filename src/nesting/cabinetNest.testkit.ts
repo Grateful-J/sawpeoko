@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect } from "vitest";
 import { applyPreset, defaults, importOp, MATERIALS, plan } from "../../plugins/cabinet-generator/cabinet.js";
 import { cncSettings } from "../components/NestingSection";
-import type { DocState, FaceInfo, Nesting, NestSettings, V3 } from "../kernel/types";
+import type { DocState, FaceInfo, Nesting, NestSettings, StockDef, V3 } from "../kernel/types";
 import { routerShare } from "./cnc";
 import { measureNest, type MeasuredNest } from "./measure";
 import { sheetSetOps } from "./sheetset";
@@ -32,13 +32,14 @@ export async function cabinetNest(id: string, metric: boolean, extra: Partial<Ne
   return partsNest(id, importOp(p.parts, [0, 0, 0], s.name, s.name, Object.values(MATERIALS)), metric, extra);
 }
 
-/** The router sheets of what an import op makes, nested and measured as above. */
-export async function partsNest(id: string, op: object, metric: boolean, extra: Partial<NestSettings> = {}): Promise<{ all: Nesting; n: Nesting; measured: MeasuredNest }> {
+/** The router sheets of what an import op makes, nested and measured as above; on one piece of `scrap` when given. */
+export async function partsNest(id: string, op: object, metric: boolean, extra: Partial<NestSettings> = {}, scrap?: StockDef): Promise<{ all: Nesting; n: Nesting; measured: MeasuredNest }> {
   const d = await newDoc();
   d.apply_named_batch(JSON.stringify({ name: "Generate cabinet", ops: [op] }));
   const nest = () => JSON.parse(d.nest("{}")) as Nesting;
-  d.apply_op(JSON.stringify(sheetSetOps(nest().library, 48 * 0.0254, 48 * 0.0254, metric).op));
-  d.apply_op(JSON.stringify({ op: "set_nest_settings", settings: { ...nest().library.settings, ...cncSettings(metric), ...(metric ? { trim: SAVED_METRIC_TRIM } : {}), ...extra } }));
+  if (scrap) d.apply_op(JSON.stringify({ op: "define_stock", stock: scrap, replace: null }));
+  else d.apply_op(JSON.stringify(sheetSetOps(nest().library, 48 * 0.0254, 48 * 0.0254, metric).op));
+  d.apply_op(JSON.stringify({ op: "set_nest_settings", settings: { ...nest().library.settings, ...cncSettings(metric), ...(metric ? { trim: SAVED_METRIC_TRIM } : {}), ...(scrap ? { sheetSize: { width: scrap.width, length: scrap.length } } : {}), ...extra } }));
   const all = nest();
   const n = routerShare(all);
   const st = JSON.parse(d.state_json()) as DocState;

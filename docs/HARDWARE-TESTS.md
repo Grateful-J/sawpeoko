@@ -1,0 +1,62 @@
+# Hardware tests
+
+What hardware was tried against what the files cut, how it went, and what was done about it. A line is **Passed** only when the real hardware was in a real hole. The sizes are in [`owned.json`](../tests/fixtures/hardware/owned.json), typed from the makers' documents and calipers, and a test holds every written file against them.
+
+## The log
+
+| Hardware | What the file cuts | Tried | Result | Cause, and what was done |
+|---|---|---|---|---|
+| Hinge cup, Blum 71B3550 (34.75 mm by calipers) | 35 mm across, 13 mm deep, its centre 22.5 mm from the door's edge | First test door, late Nov 2026; measured 2026-12-15 | **Failed:** the hole is 33 mm | Not settled. That day's file draws 35 mm with nothing left. Which file was run is not known. 0.5 mm of stock to leave gives 34.0; a file set for the 8 mm bit, cut with the 1/4 in, gives 33.35. Neither is 33.0. **Scrap file 1** |
+| The hinge's two screws | Nothing then. Now, when asked for, two marks 4 mm across and 2 mm deep, 45 mm apart and 9.5 mm past the cup's centre | Same door | **Failed:** no holes | The planner never drew them. Marks added, off until scrap is cut. The pilot is 2.5 mm, under the smallest bit, so it is drilled by hand. **Scrap file 1** |
+| Hinge plate, Blum 173L8100 | Two 5 mm holes, 11.5 mm deep, 32 mm apart, 37 mm from the front | | Not tried | **Scrap file 1** |
+| Runner, Blum 563H5330B, 21 in | 5 mm holes at 37, 261 and 517 mm from the front | First test cabinet, late Nov 2026 | **Lines up.** Not screwed on yet: the screws are not here | The places in that day's file are the ones cut now. Mount it when the screws come |
+| Runner's rear hooks | 6 mm holes, 10 mm deep, 7 mm from each end of the drawer's back | | Not tried | **Scrap file 2** |
+| Locking device, Blum T51.1901 | Nothing: placed with Blum's template | | Not tried | **Scrap file 2** |
+| Goldenwarm edge pull, 5 in | Two 4 mm holes, 4 mm deep, 8 mm from the edge, 128 mm apart | | Not tried | Whether 8, 4 and 4 were measured is not known. **Scrap file 1** |
+| Shelf pins, 5 mm | 5 mm holes, 10 mm deep | | Not tried | **Scrap file 1** |
+| Push latch, Zenyoung | Nothing | | Not tried | Whether it opens a door against a soft-close hinge. By hand, on file 1's door |
+| Dados, and putting a box together | The dados as planned | First test cabinet, late Nov 2026 | **Passed** by the owner: "so far so good" | |
+
+## Cuts new since that cabinet
+
+| What | Right is | Result |
+|---|---|---|
+| #214 8 mm compression bit: outlines and cups | No chips, top or bottom; the door 352.4 x 200.0 mm | Not cut yet |
+| Holding tabs | 12 mm wide, 3 mm thick, nothing moves, trims flush | Not cut yet |
+| 1/4 in sheet, 0.217 in and over | No chips on the top edge | Not cut yet |
+| 1/4 in sheet, 0.210 in | The same. **The app refuses this sheet:** the 1/4 in compression bit's up-cut part is 5 mm, with 0.5 allowed, and the sheet is 5.33. The scrap file allows 0.3, only to find out | Not cut yet |
+| A sheet that is not 48 x 48 in | Opens in Carbide Create at its own size | Not opened yet |
+
+Rooms, walls, uppers over bases and the panels' buttons cut nothing: there is nothing to try in scrap.
+
+## Stock that cannot be used as typed
+
+- **1/2 in sheet at 0.45 in:** every drawer is refused. Blum's table for these runners starts at 12 mm (0.472 in); the app goes down to 11.5 mm (0.453 in), its own starting value. Measure the sheet before anything is cut for it.
+- **1/4 in sheet under 0.217 in:** every back and drawer bottom is refused, for the reason above. Do not loosen the rule before the scrap has answered.
+
+## The scrap files
+
+| File | Scrap | For a sheet that measures |
+|---|---|---|
+| `1 hinges - 3-4 scrap 0.720` | 16 x 16 in | 0.700 to 0.731 in |
+| `1 hinges - 3-4 scrap 0.752` | 16 x 16 in | 0.732 to 0.762 in |
+| `2 drawer - 1-2 scrap 0.470` | 14 x 10 in | 0.453 to 0.480 in |
+| `2 drawer - 1-2 scrap 0.490` | 14 x 10 in | 0.481 to 0.500 in |
+| `2 drawer - 1-2 scrap 0.520` | 14 x 10 in | 0.501 to 0.530 in |
+| `3 thin - 1-4 scrap 0.210` | 12 x 10 in | 0.200 to 0.215 in |
+| `3 thin - 1-4 scrap 0.230` | 12 x 10 in | 0.216 to 0.240 in |
+| `3 thin - 1-4 scrap 0.252` | 12 x 10 in | 0.241 to 0.262 in |
+
+The ranges are starting values. A file cuts 0.5 mm (0.020 in) past the thickness it is for: on a thicker sheet that is what is left to cut through, and on a thinner one the tabs come out thinner by the difference.
+
+The pieces are parts of real small cabinets, through the same planner, nesting and writer as the kitchen. To write the files again, into a folder that exists:
+
+```bash
+HARDWARE_TEST=<folder> npx vitest run src/fit/hardware.wasm.test.ts
+```
+
+## Adding a result
+
+1. Put the date, what was measured and the result in the log. A failure keeps its line: the cause and the fix go beside it.
+2. If a hole has to change, change its size in `owned.json` first, with where the number is from. The test then fails until the planner cuts it.
+3. Cut the scrap again and add that result too.

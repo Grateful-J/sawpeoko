@@ -12,7 +12,7 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 - **Software at the machine:** Carbide Create 876 opens the files Sawpeoko writes, and Carbide Motion runs them.
 - **Bits:** Sharpro 1/4 in compression and 1/8 in down-cut, the Carbide 3D #201, and for the spindle the Carbide 3D #213 and #214 (8 mm).
 - **Sheets:** 4 x 4 sheets, laminated on both sides or plain Baltic birch, each measured with calipers (a "3/4 in" sheet is whatever it measures). Bigger sheets are split on the track saw first.
-- **Hardware:** Blum CLIP top hinges, TANDEM runners, a Rev-A-Shelf waste pull-out ([what to buy](docs/HARDWARE.md)).
+- **Hardware:** Blum CLIP top hinges, TANDEM runners, a Rev-A-Shelf waste pull-out ([what to buy](docs/HARDWARE.md), [what was tried](docs/HARDWARE-TESTS.md)).
 
 ## Why it exists
 

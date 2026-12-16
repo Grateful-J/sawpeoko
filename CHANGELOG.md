@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Hardware tests, 2026-12-15)
 
 - The planner can mark where a hinge cup's two screws go, at Blum's places (45 mm apart, 9.5 mm past the cup's centre). Off, and with no control in the panel, until scrap has been cut: every cabinet's files are what they were.
+- Small scrap pieces with the holes for the hardware on hand (hinges, plates, pulls, shelf pins, runner hooks), as Carbide Create files: a test holds every hole to the makers' numbers, and [a log](docs/HARDWARE-TESTS.md) says what was tried, how it went and what was done. Not cut yet.
 
 ### Fixed (Heights that print the same, 2026-12-11)
 
