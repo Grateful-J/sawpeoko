@@ -1,6 +1,6 @@
 // The enable dialog lists what "Work with other plugins" reaches, each ask and each answer on a
 // line of its own, as plain text (a plugin's title is its own words, never markup).
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { validateManifest } from "../../packages/plugin-api/src/manifest.ts";
 import { permissionLines } from "../plugins/manager";
@@ -55,5 +55,37 @@ describe("the enable dialog for a plugin that works with others", () => {
   it("shows no list under a permission that has none", () => {
     render(<PluginDialog onClose={() => undefined} state={{ kind: "permissions", name: "T", version: "1", author: "A", description: "", lines: [{ permission: "ui", title: "Add to the window", detail: "panels" }], resolve: vi.fn() }} />);
     expect(screen.getByRole("dialog").querySelectorAll("[data-item]")).toHaveLength(0);
+  });
+});
+
+describe("the enable dialog of a plugin that came with the app", () => {
+  const lines = [
+    { permission: "model.read", title: "Read the model", detail: "solids, groups and components" },
+    { permission: "plugins", title: "Work with other plugins", detail: "asks", items: ["Answer: Make cabinets on a run"] },
+  ];
+  const ask = { kind: "permissions" as const, name: "Cabinet generator", version: "1", author: "Sawhorse", description: "A frameless cabinet for a CNC router: shelves, doors, 1.5 mm bands. Each part is a component.", lines, resolve: vi.fn() };
+
+  it("says in one line what it is, names every permission, and shows the rest when asked", () => {
+    render(<PluginDialog onClose={() => undefined} state={{ ...ask, bundled: true }} />);
+    const d = screen.getByRole("dialog");
+    expect(within(d).getByText("A frameless cabinet for a CNC router.")).toBeTruthy();
+    expect([...d.querySelectorAll("[data-permission]")].map((n) => n.textContent)).toEqual(["Read the model model.read", "Work with other plugins plugins"]);
+    expect(within(d).queryByText("solids, groups and components")).toBeNull();
+    fireEvent.click(within(d).getByText("What each one means"));
+    expect(within(d).getByText(ask.description)).toBeTruthy();
+    expect(within(d).getByText("solids, groups and components")).toBeTruthy();
+    expect(within(d).getByText("Answer: Make cabinets on a run")).toBeTruthy();
+    expect(within(d).queryByText("What each one means")).toBeNull();
+  });
+
+  it("one from anywhere else, or one that asks for more than before, shows everything at once", () => {
+    for (const state of [ask, { ...ask, bundled: true, more: ["plugins"] }]) {
+      render(<PluginDialog onClose={() => undefined} state={state} />);
+      const d = screen.getByRole("dialog");
+      expect(within(d).getByText(ask.description)).toBeTruthy();
+      expect(within(d).getByText("solids, groups and components")).toBeTruthy();
+      expect(within(d).queryByText("What each one means")).toBeNull();
+      cleanup();
+    }
   });
 });
