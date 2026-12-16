@@ -12,6 +12,8 @@ export type PluginDialogState =
       version: string;
       author: string;
       description: string;
+      /** It came with the app: what it asks for is listed by name, and the rest is one press away. One from anywhere else shows it all. */
+      bundled?: boolean;
       /** The bundled sample it takes the place of (same id), by name. */
       replaces?: string;
       lines: { permission: string; title: string; detail: string; items?: string[] }[];
@@ -29,8 +31,12 @@ export function formatBytes(n: number): string {
   return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${u}, ${exact}`;
 }
 
+/** A description's opening, up to its first full stop or colon: "A frameless cabinet for a CNC router." */
+export const firstWords = (text: string) => `${text.split(/[.:](?:\s|$)/)[0]}.`;
+
 export function PluginDialog({ state, onClose }: { state: PluginDialogState; onClose: () => void }) {
   const [text, setText] = useState(state.kind === "plugin" && state.req.kind === "prompt" ? state.req.value : "");
+  const [full, setFull] = useState(state.kind === "permissions" && !(state.bundled && !state.more));
   const finish = (v: string | boolean | null) => {
     onClose();
     if (state.kind === "permissions") state.resolve(v === true);
@@ -49,7 +55,7 @@ export function PluginDialog({ state, onClose }: { state: PluginDialogState; onC
             {state.version} · {state.author}
           </small>
         </header>
-        {state.description ? <p className="plugin-desc">{state.description}</p> : null}
+        {state.description ? <p className="plugin-desc">{full ? state.description : firstWords(state.description)}</p> : null}
         {state.replaces ? (
           <p className="plugin-asks" data-replaces="">
             It has the same id as the bundled sample <b>{state.replaces}</b> and takes its place. It is not the copy that came with Sawpeoko.
@@ -68,12 +74,14 @@ export function PluginDialog({ state, onClose }: { state: PluginDialogState; onC
                 <li key={l.permission} data-permission={l.permission} {...(state.more?.includes(l.permission) ? { "data-new": "" } : {})}>
                   <b>{l.title}</b> <code>{l.permission}</code>
                   {state.more?.includes(l.permission) ? <b> new</b> : null}
-                  <span>{l.detail}</span>
-                  {l.items?.map((item, i) => (
-                    <span key={i} data-item="">
-                      {item}
-                    </span>
-                  ))}
+                  {full ? <span>{l.detail}</span> : null}
+                  {full
+                    ? l.items?.map((item, i) => (
+                        <span key={i} data-item="">
+                          {item}
+                        </span>
+                      ))
+                    : null}
                 </li>
               ))}
             </ul>
@@ -81,7 +89,14 @@ export function PluginDialog({ state, onClose }: { state: PluginDialogState; onC
         ) : (
           <p className="plugin-asks">It asks for no permissions: it cannot read or change the model, show anything, keep anything or reach the network.</p>
         )}
-        <p className="note">It runs in its own sandbox, apart from the app. Disable it any time in the Plugins pane.</p>
+        <p className="note">
+          {full ? "It runs in its own sandbox, apart from the app. Disable it any time in the Plugins pane." : "It came with Sawpeoko. Turn it off any time in Plugins. "}
+          {full ? null : (
+            <button type="button" className="linkish" data-do="what" onClick={() => setFull(true)}>
+              What each one means
+            </button>
+          )}
+        </p>
         <div className="btnrow">
           <button type="button" className="btn primary" autoFocus onClick={() => finish(true)}>
             Enable
