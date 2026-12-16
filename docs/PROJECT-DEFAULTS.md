@@ -164,6 +164,11 @@ the store is written in the same step, before any save can read it.
   depends on the cabinet's kind: a wall cabinet takes it, unless a microwave hangs under it. A cabinet
   that does not have the project's is listed under **Differs from Project setup**, with **Use the
   project's laminate** for one or all of them. Stored sheets that make no sense drop the whole facing.
+- **A sheet measured again** (`remeasured.js`): a cabinet's sheet is the project's of the same name. When
+  that one has another thickness now, or the drawer boxes' or the back's has, the cabinet is listed with
+  both numbers and **Redraw** draws it for the new one. A sheet with no name is the cabinet's only within
+  1/8 in, half the step between 1/4, 1/2 and 3/4 in sheets (a starting value). Any other thickness is left
+  to its "not a project sheet" line. A base frame made of plywood keeps its own thickness: check it there.
 - **The plugin (to build)**: reads `project` to choose among `stocks` for a cabinet, to put new
   rows on a ladder base when `base` is `"frame"`, and to tell which cabinets do not match the
   project (a thickness not among `stocks`, a toe kick under a frame base, banding that is not the

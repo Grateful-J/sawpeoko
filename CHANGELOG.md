@@ -8,6 +8,14 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Picked the next cabinet's kind with the last one still selected?** The panel says "Pantry 1 is now Wall 1." with **Keep Pantry 1 too**: the pantry comes back as it was, where it was, and the wall cabinet is the next one to add, with what you changed on it since.
 
+### Added (A sheet measured again, 2026-12-16)
+
+- **Redraw every cabinet for a sheet that measures something else, with one button.** Type the new number in Project setup. The Kitchen tab then says "7 cabinets: drawer boxes drawn for 0.520 in, the sheet is 0.500 in", with **Redraw all 7 for your sheets**. Carcass, doors, drawer boxes and backs. Each cabinet is one undo step. A sheet that cannot be built from (Blum's runners take 12 to 16 mm) is refused once, and those cabinets stay as they were.
+
+### Changed (Differs from Project setup, 2026-12-16)
+
+- **A difference is one line and one button, whatever number of cabinets has it.** "C1, C2 and 3 more: 31.319 in tall, the project's base boxes are 31.312 in", **Make them 31.312 in tall: all 5**. Cabinets of another height are a line of their own, so a bar kept low on purpose is no longer in one button with the boxes a hair off.
+
 ### Fixed (Drawers on no sheet, 2026-12-16)
 
 - **Parts drawn for a sheet that is in Stock at another thickness are one question, not a line each.** "92 parts are drawn 0.52 in thick. Your 4 x 4 sheet, 1/2 is set to 0.45 in. What does it measure?" One press sets the sheet (one undo step), or **Something else…** opens Project setup on its sheets. The same button is on the dialog that refuses the files.

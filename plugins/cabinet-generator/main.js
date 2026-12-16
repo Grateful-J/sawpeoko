@@ -43,7 +43,8 @@ import { withNext } from "./nextstep.js";
 import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
-import { differences } from "./differ.js";
+import { differences, grouped, who } from "./differ.js";
+import { remeasured } from "./remeasured.js";
 import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
@@ -3353,9 +3354,9 @@ async function floorBase(id) {
 }
 /** The blind-corner fixes for the row the rows panel shows, as of the last sync (a button each). @type {{ id: number, name: string, side: "left" | "right", width: number }[]} */
 let rowFixes = [];
-/** The most cabinets the list names: a kitchen full of them is one change in Project setup, not a wall of buttons. */
+/** The most differences the list names; the rest are counted. */
 const MOST_DIFFS = 8;
-const FIXES = { stock:"Use both project sheets", kick: "Remove its toe kick", facing: "Use the laminate facing", height: "", pulls: "Use the project's pulls", shared: "Use the project's", shop: "Sizes to 1/32 in" };
+const FIXES = { stock:"Use both project sheets", kick: "Remove its toe kick", facing: "Use the laminate facing", height: "", pulls: "Use the project's pulls", shared: "Use the project's", shop: "Sizes to 1/32 in", sheets: "Redraw it for your sheets" };
 
 /** What differs from the project, one line a cabinet's difference and a button under a line with a fix (none without a project or a difference).
  * Shop sizes is one line and one button for every cabinet without it: the same change, not a wall of buttons. @returns {Field[]} */
@@ -3369,13 +3370,22 @@ function diffFields() {
   const lam = project?.facing?.sheets ? diffsNow.filter((d) => d.lines.some((l) => l.fix === "facing")) : [];
   const stock = diffsNow.filter(d=>d.lines.some(l=>l.fix==="stock"));
   if (stock.length) out.push({type:"button",id:"fixall_stock",label:"Use plain boxes and dealer-faced fronts · "+stock.length});
-  const rest = diffsNow.map((d) => ({ ...d, lines: d.lines.filter((l) => l.fix !== "shop" && l.fix !== "stock" && !(lam.length > 1 && l.fix === "facing")) })).filter((d) => d.lines.length);
-  for (const d of rest.slice(0, MOST_DIFFS))
-    d.lines.forEach((l, i) => {
-      out.push({ type: "note", id: `diff_${d.id}_${i}`, text: `${d.name}: ${l.text}`, tone: "warning" });
-      if (l.fix) out.push({ type: "button", id: `fix_${d.id}_${l.fix}`, label: l.label ?? FIXES[l.fix] });
-    });
-  if (rest.length > MOST_DIFFS) out.push(help(`And ${rest.length - MOST_DIFFS} more cabinets.`));
+  // Sheets measured again: what changed said once with both numbers, and one button for every cabinet drawn for the old ones.
+  const old = diffsNow.filter((d) => d.lines.some((l) => l.fix === "sheets"));
+  /** @type {Map<string, string[]>} */
+  const texts = new Map();
+  for (const d of old) for (const l of d.lines) if (l.fix === "sheets") texts.set(l.text, [...(texts.get(l.text) ?? []), d.name]);
+  [...texts].forEach(([text, names], i) => out.push({ type: "note", id: `diff_sheets_${i}`, text: `${names.length === 1 ? names[0] : `${names.length} cabinets`}: ${text}`, tone: "warning" }));
+  if (old.length) out.push({ type: "button", id: "fixall_sheets", label: old.length === 1 ? FIXES.sheets : `Redraw all ${old.length} for your sheets` });
+  // Every other difference once, with the cabinets it is true of: ten base boxes a hair too tall are one line and one button.
+  const rest = grouped(diffsNow, (l) => l.fix !== "shop" && l.fix !== "stock" && l.fix !== "sheets" && !(lam.length > 1 && l.fix === "facing"));
+  rest.slice(0, MOST_DIFFS).forEach((g, i) => {
+    out.push({ type: "note", id: `diff_${g.cabs[0].id}_${i}`, text: `${who(g.cabs.map((c) => c.name))}: ${g.line.text}`, tone: "warning" });
+    if (!g.line.fix) return;
+    const label = g.line.label ?? FIXES[g.line.fix];
+    out.push(g.cabs.length === 1 ? { type: "button", id: `fix_${g.cabs[0].id}_${g.line.fix}`, label } : { type: "button", id: `fixsame_${g.cabs[0].id}_${g.line.fix}`, label: `${label.replace(/ it /, " them ").replace(/ its /, " their ")}: all ${g.cabs.length}` });
+  });
+  if (rest.length > MOST_DIFFS) out.push(help(`And ${rest.length - MOST_DIFFS} more.`));
   if (lam.length > 1) {
     out.push({ type: "note", id: "diff_facing", text: `${lam.length} cabinets: laminate is not the project's`, tone: "warning" });
     out.push({ type: "button", id: "fixall_facing", label: `Use the project's laminate: all ${lam.length}` });
@@ -3384,14 +3394,6 @@ function diffFields() {
     const line = /** @type {NonNullable<(typeof shop)[number]["lines"][number]>} */ (shop[0].lines.find((l) => l.fix === "shop"));
     out.push({ type: "note", id: "diff_shop", text: `${shop.length === 1 ? shop[0].name : `${shop.length} cabinets`}: ${line.text}`, tone: "warning" });
     out.push({ type: "button", id: "fixall_shop", label: `${line.label ?? FIXES.shop}${shop.length > 1 ? `: all ${shop.length}` : ""}` });
-  }
-  // A height off the project's for two or more cabinets of one kind: one button for them all, "Make all 7 base boxes 31 13/16 in tall".
-  for (const kind of /** @type {const} */ (["base", "wall", "tall"])) {
-    const hs = diffsNow.filter((d) => d.lines.some((l) => l.fix === "height" && l.kind === kind));
-    const line = hs.length > 1 ? hs[0].lines.find((l) => l.fix === "height" && l.kind === kind) : undefined;
-    if (!line || line.want === undefined) continue;
-    const word = kind === "wall" ? "wall cabinets" : kind === "tall" ? "tall boxes" : "base boxes";
-    out.push({ type: "button", id: `fixall_height_${kind}`, label: `Make all ${hs.length} ${word} ${said(line.want)} tall` });
   }
   return out;
 }
@@ -3819,9 +3821,11 @@ async function projectDiffs(snap, uppers = new Set()) {
  * its blind width what the warning of a cabinet standing round the corner in front of it names
  * (blindrow.js blindFixes, read again now); "pulls" sets its pulls to the project's (pulls.js).
  * A rebuild the planner refuses changes nothing and says why.
- * "hinge" puts its hinges on the other side. @param {number} id @param {"kick" | "facing" | "stock" | "height" | "pulls" | "shared" | "shop" | "hinge" | "blind"} fix @param {"left" | "right"} [side] the end, for "blind"
+ * "hinge" puts its hinges on the other side; "sheets" draws it for its sheets as the project measures them now (remeasured.js).
+ * @param {number} id @param {"kick" | "facing" | "stock" | "height" | "pulls" | "shared" | "shop" | "sheets" | "hinge" | "blind"} fix @param {"left" | "right"} [side] the end, for "blind"
+ * @param {(name: string, why: string) => void} [refused] told of a refusal in place of a message: for one button over several cabinets
  */
-async function fixCabinet(id, fix, side) {
+async function fixCabinet(id, fix, side, refused) {
   await flushEdit();
   return exclusive(async () => {
     const snap = await snapshot();
@@ -3848,11 +3852,12 @@ async function fixCabinet(id, fix, side) {
     else if (fix === "shared") s = { ...f0.sizes, ...sharedPatch(f0.sizes, proj?.shared), ownShared: false };
     else if (fix === "stock") s = dealerStock(f0.sizes,proj);
     else if (fix === "shop") s = { ...f0.sizes, ...shopPatch(proj) };
+    else if (fix === "sheets") s = remeasured(f0.sizes, proj).sizes;
     else if (fix === "hinge") s = { ...f0.sizes, hingeSide: f0.sizes.hingeSide === "left" ? "right" : "left" };
     else s = fix === "kick" ? withoutKick(f0.sizes) : withFacing(f0.sizes, /** @type {import("./project.js").ProjectFacing} */ (proj?.facing));
     if (s === f0.sizes) return;
     const planned = planCabinet(/** @type {Sizes} */ (s), f0.metric);
-    if (planned.error) return void (await ui.notify(`${name}: ${planned.error}`, { kind: "warning" }));
+    if (planned.error) return void (refused ? refused(name, planned.error) : await ui.notify(`${name}: ${planned.error}`, { kind: "warning" }));
     await generateNow("update", /** @type {Sizes} */ (s), id, false, fix === "kick" ? { rowShift: 0, lift: f0.sizes.toeKick } : null);
   });
 }
@@ -3944,10 +3949,22 @@ const rowsPanel = await ui.registerPanel({
         for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === what))) await fixCabinet(d.id, what);
         return;
       }
-      // The same for the heights of one kind: each cabinet's own "Make it ... tall" fix, in turn.
-      const fixAllHeight = /^fixall_height_(base|wall|tall)$/.exec(id);
-      if (fixAllHeight) {
-        for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === "height" && l.kind === fixAllHeight[1]))) await fixCabinet(d.id, "height");
+      // Every cabinet drawn for a sheet that measures something else now. What the new sheet cannot be built from is said once.
+      if (id === "fixall_sheets") {
+        /** @type {Map<string, string[]>} */
+        const not = new Map();
+        const old = diffsNow.filter((x) => x.lines.some((l) => l.fix === "sheets"));
+        for (const d of old) await fixCabinet(d.id, "sheets", undefined, (name, why) => not.set(why, [...(not.get(why) ?? []), name]));
+        const done = old.length - [...not.values()].flat().length;
+        if (done && old.length > 1) await ui.notify(`${done} ${done === 1 ? "cabinet" : "cabinets"} redrawn for your sheets. Each is one undo step.`);
+        for (const [why, names] of not) await ui.notify(`${names.length === 1 ? `${names[0]} is` : `${names.length} cabinets are`} as before: ${why}`, { kind: "warning" });
+        return;
+      }
+      // One difference on several cabinets: each cabinet's own fix, in turn.
+      const several = /^fixsame_(\d+)_(kick|facing|height|pulls|shared)$/.exec(id);
+      if (several) {
+        const g = grouped(diffsNow, (l) => l.fix === several[2]).find((x) => x.cabs[0].id === Number(several[1]));
+        for (const c of g?.cabs ?? []) await fixCabinet(c.id, /** @type {"kick" | "facing" | "height" | "pulls" | "shared"} */ (several[2]));
         return;
       }
       const fix = /^fix_(\d+)_(kick|facing|height|pulls|shared|shop)$/.exec(id);

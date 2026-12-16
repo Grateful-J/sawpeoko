@@ -51,7 +51,7 @@ Enable **Room layout** and **Cabinet generator** in Kitchen → Plugins. If you 
    You get: each cabinet on its run, labelled (for example **A1 · Base 1**). Red lines in the check are things that do not fit.
    Guide: [Lay out the whole kitchen](CNC-CABINETS.md#lay-out-the-whole-kitchen), [End panels, fillers and appliance openings](CNC-CABINETS.md#end-panels-fillers-and-appliance-openings).
 
-5. **Check rows and base frames.** Select a cabinet of the row and open **Rows and base frames**. Read **Differs from Project setup** at its top: it lists every cabinet in the model that differs, not only the row's. Press the button under the line that matches: **Remove its toe kick**, **Use the laminate facing**, or choose its sheet in **4 · Materials**. For a base frame under the row, press **Put the row on a base frame** after reading its cut list.
+5. **Check rows and base frames.** Select a cabinet of the row and open **Rows and base frames**. Read **Differs from Project setup** at its top: it lists every cabinet in the model that differs, not only the row's. Press the button under the line that matches: **Remove its toe kick**, **Use the laminate facing**, or choose its sheet in **4 · Materials**. A sheet you measured again (a new batch of plywood) lists every cabinet drawn for the old number: press **Redraw all for your sheets** before you cut. For a base frame under the row, press **Put the row on a base frame** after reading its cut list.
    You get: the row named with its length and depth. Each fix is one undo step.
    Guide: [Put a row on a base frame](CNC-CABINETS.md#put-a-row-on-a-base-frame).
 
