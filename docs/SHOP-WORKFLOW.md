@@ -20,7 +20,7 @@ To fill just a gap, measure inside an existing run or use its **Fill** button. T
 - In **Cabinet > Overview**, pick **Start from**. Use **Size** or **Layout** to change the design. Check the name and the message by **Generate** at the bottom.
 - Press **Place** above the editor. Move the selected cabinet to the run and click to put it down. Press **Edit** to return to selection and change its settings in place.
 - Press **Appliances**. Choose the kind, then place it in the model or add it to a run. **Edit** returns to your cabinet settings. Check the cabinet name before making another change.
-- To start the next cabinet, use **New cabinet** at the bottom. **Add another like this** makes a copy.
+- To start the next cabinet, use **New cabinet** at the bottom. **Add another like this** makes a copy. If you picked the next kind first, press **Keep … too**: the last cabinet comes back and you have both.
 
 ### Editing a kitchen
 
