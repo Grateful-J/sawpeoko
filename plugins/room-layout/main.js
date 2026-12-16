@@ -42,7 +42,7 @@ import { flipWalls, goesLine, removeRoomLine, removeWall } from "./walledit.js";
 import { CATCH_END_IN, penPoint, ring } from "./pen.js";
 import { isOpeningKind, isPaintKind, PAINT_KINDS, paintRoom } from "./paint.js";
 /** @typedef {import("./paint.js").PaintKind} PaintKind */
-import { closeGap, lengthChange, sketchFindings } from "./closure.js";
+import { closeGap, insideFindings, lengthChange, sketchFindings } from "./closure.js";
 import { facesOf, lengthOf, pickFrom, pickOf, pickStatus, wallUnder } from "./pick.js";
 import { measureWindow, underWindow, windowOnWall } from "./window.js";
 import { runsAlong } from "./runalong.js";
@@ -1116,7 +1116,7 @@ function rowMembers(run, both, byRun) {
 function findingFields(out,f,k) {
   out.push({ type: "note", id: `f${k}`, text: f.text, tone: f.tone });
   if (f.fill) out.push({ type: "button", id: `gap${k}`, label: `Fill the ${fmtU(f.fill.b - f.fill.a)}` });
-  if (f.fix) out.push({ type: "button", id: `fix${k}`, label: f.fix.kind === "void" ? `Refit ${f.fix.what}` : f.fix.kind === "pack" ? `Close gaps in run ${f.fix.run}` : f.fix.kind === "shorten" ? (f.fix.half != null ? `Stop run ${f.fix.run} at half wall H${f.fix.half}` : `Stop run ${f.fix.run} at the ${f.fix.what ?? "door"}`) : f.fix.kind === "place" ? "Place it" : f.fix.kind === "change" ? `Change run ${f.fix.run}` : f.fix.kind === "lower" ? `Make H${f.fix.half} ${fmtU(f.fix.to ?? 0)} high` : f.fix.kind === "heights" ? "Set runs and top to the project's heights" : f.fix.kind === "close" ? "Close the room" : f.fix.kind === "tops" ? "Fit the countertops to the cabinets" : f.fix.kind === "run" ? `Make run ${f.fix.run} for them` : f.fix.kind === "runs" ? "Put them on runs" : f.fix.kind === "floor" ? (f.fix.what === "frame" ? "Put it on its base frame" : "Put it on the floor") : f.fix.kind === "depth" ? `Make run ${f.fix.run} ${fmtU(f.fix.to ?? 0)} deep` : f.fix.kind === "tall" ? tallButton(f.fix.what ?? "it") : f.fix.kind === "hang" ? `Hang it at ${fmtU(f.fix.to ?? 0)}` : "Label cabinets", primary: f.tone === "error" });
+  if (f.fix) out.push({ type: "button", id: `fix${k}`, label: f.fix.kind === "void" ? `Refit ${f.fix.what}` : f.fix.kind === "pack" ? `Close gaps in run ${f.fix.run}` : f.fix.kind === "shorten" ? (f.fix.half != null ? `Stop run ${f.fix.run} at half wall H${f.fix.half}` : `Stop run ${f.fix.run} at the ${f.fix.what ?? "door"}`) : f.fix.kind === "place" ? "Place it" : f.fix.kind === "change" ? `Change run ${f.fix.run}` : f.fix.kind === "lower" ? `Make H${f.fix.half} ${fmtU(f.fix.to ?? 0)} high` : f.fix.kind === "heights" ? "Set runs and top to the project's heights" : f.fix.kind === "close" ? "Close the room" : f.fix.kind === "turn" ? "Put the room inside" : f.fix.kind === "tops" ? "Fit the countertops to the cabinets" : f.fix.kind === "run" ? `Make run ${f.fix.run} for them` : f.fix.kind === "runs" ? "Put them on runs" : f.fix.kind === "floor" ? (f.fix.what === "frame" ? "Put it on its base frame" : "Put it on the floor") : f.fix.kind === "depth" ? `Make run ${f.fix.run} ${fmtU(f.fix.to ?? 0)} deep` : f.fix.kind === "tall" ? tallButton(f.fix.what ?? "it") : f.fix.kind === "hang" ? `Hang it at ${fmtU(f.fix.to ?? 0)}` : "Label cabinets", primary: f.tone === "error" });
 }
 
 /** @param {number} index */
@@ -1524,7 +1524,7 @@ function refresh() {
       wallsMode = !walls.length || walls.some((x) => x.visible) ? "full" : solids.some((x) => x.tag === LOW_TAG && x.visible) ? "low" : "hidden";
       await voids.read(look.odd);
       voids.selected(room, lastCabs, look.odd.length ? await oddSelected(look.odd) : null);
-      findings = [...sketchFindings(room, fmtU), ...voids.findings(room, lastCabs), ...check(room, lastCabs, fmtU, proj, lastFrames), ...applianceFindings(room, lastCabs, fmtU), ...surveyFindings(room, lastCabs, survey, fmtU)];
+      findings = [...insideFindings(room), ...sketchFindings(room, fmtU), ...voids.findings(room, lastCabs), ...check(room, lastCabs, fmtU, proj, lastFrames), ...applianceFindings(room, lastCabs, fmtU), ...surveyFindings(room, lastCabs, survey, fmtU)];
       // A run with no cabinet on it says so, with the fill's button (not the run the block at the top is asking about already).
       const asking = fill.shown(room, lastCabs, editRun);
       for (const s of emptySpans(room, lastCabs)) if (s.run !== asking) findings.push({ tone: "info", text: emptyLine(s, fmtU), fill: s });
@@ -1575,6 +1575,14 @@ const rebuild = async (next, title) => {
   await refresh();
   return ok;
 };
+
+/** Turn the open walls wall `i` is in round, so the room is on their other side: asked first when a run goes with it.
+ * @param {number} i @param {string} title */
+async function turnWalls(i, title) {
+  const goes = goesLine(room, i);
+  if (goes && !(await ui.confirm({ title: `${title}?`, text: goes, ok: "Turn" }))) return;
+  return rebuild(flipWalls(room, i), title);
+}
 
 /** Add the appliance beside the selected cabinet as one undo step, then change it in Appliances; a refusal shows under the buttons.
  * @param {"left" | "right"} side @param {boolean} [fit] sized to the gap beside it */
@@ -1938,6 +1946,7 @@ panel = await ui.registerPanel({
         const to = f.to;
         if (await rebuild({ ...room, runs: room.runs.map((r) => (r.id === f.run ? { ...r, depth: to } : r)) }, `Run ${f.run} depth`)) await ui.notify(`Run ${f.run} is ${fmtU(to)} deep now.`);
       }
+      else if (f?.kind === "turn" && typeof f.wall === "number") return turnWalls(f.wall, "Put the room inside its walls");
       else if (f?.kind === "close") {
         const c = closeGap(room);
         if ("error" in c) await ui.notify(c.error, { kind: "error" });
@@ -2099,10 +2108,7 @@ panel = await ui.registerPanel({
       // With the walls in one piece there is nothing to pick: the piece turns. In several, the picked wall says which.
       const i = editWall === "" ? (room.walls.more ? -1 : 0) : Number(editWall);
       if (i < 0 || i >= wallCount(room.walls)) return void (await ui.notify(PICK_WALL, { kind: "warning" }));
-      const what = room.walls.more ? `Room on the other side of wall ${wallName(i)}` : "Room on the other side of the walls";
-      const goes = goesLine(room, i);
-      if (goes && !(await ui.confirm({ title: `${what}?`, text: goes, ok: "Turn" }))) return;
-      return rebuild(flipWalls(room, i), what);
+      return turnWalls(i, room.walls.more ? `Room on the other side of wall ${wallName(i)}` : "Room on the other side of the walls");
     }
     if (id === "deleteWall") {
       const i = editWall === "" ? -1 : Number(editWall);

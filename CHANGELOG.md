@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (The room on the right side of its walls, 2026-12-15)
+
+- **Cabinets no longer go outside the house without a word.** Walls drawn clockwise and left open had the room on their outside: a run on one, its cabinets and its countertop stood outside, and the check said "Layout fits". The check now says "The room is set to the outside of these walls", with one button, **Put the room inside**. A saved room is not changed until you press it.
+- **Turning the walls round keeps the doors, windows and walkways.** They are holes in the wall and stay where they are. Only runs and corner uppers go, and the question is asked only when there are some.
+- **New walls have the room inside their corners**, whichever way round they are drawn. Turn them yourself and they stay as you put them.
+
 ### Fixed (Range landing areas, 2026-12-16)
 
 - **Room Tips** explains a gap beside a range. It gives the nearest base span and the distance from the opening on each side, so you can check the actual countertop.
