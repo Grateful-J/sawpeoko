@@ -31,6 +31,26 @@ export function sayBoth(a, b, metric) {
   return [`${a}`, `${b}`];
 }
 
+/** The same difference on several cabinets is one line: each line of the list once, in the order first met, with the cabinets it is
+ * true of. Two heights that read differently are two lines, so a bar kept low on purpose is never in one button with the boxes a hair off.
+ * @param {{ id: number, name: string, lines: Difference[] }[]} list @param {(l: Difference) => boolean} [keep]
+ * @returns {{ line: Difference, cabs: { id: number, name: string }[] }[]} */
+export function grouped(list, keep = () => true) {
+  /** @type {Map<string, { line: Difference, cabs: { id: number, name: string }[] }>} */
+  const by = new Map();
+  for (const { id, name, lines } of list)
+    for (const line of lines.filter(keep)) {
+      const key = JSON.stringify([line.fix, line.text]);
+      const g = by.get(key) ?? { line, cabs: [] };
+      by.set(key, g);
+      g.cabs.push({ id, name });
+    }
+  return [...by.values()];
+}
+
+/** Cabinets by name in one short line: up to three of them, or two and how many more. @param {string[]} names */
+export const who = (names) => (names.length <= 3 ? names.join(", ") : `${names[0]}, ${names[1]} and ${names.length - 2} more`);
+
 /** Whether two lengths are the same stock: within a tenth of a millimetre. @param {number} a @param {number} b */
 const same = (a, b) => Math.abs(a - b) < 1e-4;
 
@@ -74,7 +94,8 @@ export function differences(s, project, say, len = say, metric = false) {
     const name = kind === "wall" ? "wall cabinets are" : kind === "tall" ? "tall boxes are" : "base boxes are";
     // Two heights that print the same (31 13/16 in and 31.8189 in) are written finer, so the line shows the difference.
     let [a, b] = [len(s.height), len(want)];
-    if (a === b) [a, b] = sayBoth(s.height, want, metric);
+    // "~ 31 5/16 in" and "31 5/16 in" read as the same size too.
+    if (a.replace(/^~ /, "") === b.replace(/^~ /, "")) [a, b] = sayBoth(s.height, want, metric);
     out.push({ text: `${a} tall, the project's ${name} ${b}`, fix: "height", label: `Make it ${b} tall`, kind, want });
   }
   const f = project.facing;

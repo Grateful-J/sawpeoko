@@ -43,7 +43,7 @@ import { withNext } from "./nextstep.js";
 import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
-import { differences } from "./differ.js";
+import { differences, grouped, who } from "./differ.js";
 import { remeasured } from "./remeasured.js";
 import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
@@ -3314,7 +3314,7 @@ async function floorBase(id) {
 }
 /** The blind-corner fixes for the row the rows panel shows, as of the last sync (a button each). @type {{ id: number, name: string, side: "left" | "right", width: number }[]} */
 let rowFixes = [];
-/** The most cabinets the list names: a kitchen full of them is one change in Project setup, not a wall of buttons. */
+/** The most differences the list names; the rest are counted. */
 const MOST_DIFFS = 8;
 const FIXES = { stock:"Use both project sheets", kick: "Remove its toe kick", facing: "Use the laminate facing", height: "", pulls: "Use the project's pulls", shared: "Use the project's", shop: "Sizes to 1/32 in", sheets: "Redraw it for your sheets" };
 
@@ -3337,13 +3337,15 @@ function diffFields() {
   for (const d of old) for (const l of d.lines) if (l.fix === "sheets") texts.set(l.text, [...(texts.get(l.text) ?? []), d.name]);
   [...texts].forEach(([text, names], i) => out.push({ type: "note", id: `diff_sheets_${i}`, text: `${names.length === 1 ? names[0] : `${names.length} cabinets`}: ${text}`, tone: "warning" }));
   if (old.length) out.push({ type: "button", id: "fixall_sheets", label: old.length === 1 ? FIXES.sheets : `Redraw all ${old.length} for your sheets` });
-  const rest = diffsNow.map((d) => ({ ...d, lines: d.lines.filter((l) => l.fix !== "shop" && l.fix !== "stock" && l.fix !== "sheets" && !(lam.length > 1 && l.fix === "facing")) })).filter((d) => d.lines.length);
-  for (const d of rest.slice(0, MOST_DIFFS))
-    d.lines.forEach((l, i) => {
-      out.push({ type: "note", id: `diff_${d.id}_${i}`, text: `${d.name}: ${l.text}`, tone: "warning" });
-      if (l.fix) out.push({ type: "button", id: `fix_${d.id}_${l.fix}`, label: l.label ?? FIXES[l.fix] });
-    });
-  if (rest.length > MOST_DIFFS) out.push(help(`And ${rest.length - MOST_DIFFS} more cabinets.`));
+  // Every other difference once, with the cabinets it is true of: ten base boxes a hair too tall are one line and one button.
+  const rest = grouped(diffsNow, (l) => l.fix !== "shop" && l.fix !== "stock" && l.fix !== "sheets" && !(lam.length > 1 && l.fix === "facing"));
+  rest.slice(0, MOST_DIFFS).forEach((g, i) => {
+    out.push({ type: "note", id: `diff_${g.cabs[0].id}_${i}`, text: `${who(g.cabs.map((c) => c.name))}: ${g.line.text}`, tone: "warning" });
+    if (!g.line.fix) return;
+    const label = g.line.label ?? FIXES[g.line.fix];
+    out.push(g.cabs.length === 1 ? { type: "button", id: `fix_${g.cabs[0].id}_${g.line.fix}`, label } : { type: "button", id: `fixsame_${g.cabs[0].id}_${g.line.fix}`, label: `${label.replace(/ it /, " them ").replace(/ its /, " their ")}: all ${g.cabs.length}` });
+  });
+  if (rest.length > MOST_DIFFS) out.push(help(`And ${rest.length - MOST_DIFFS} more.`));
   if (lam.length > 1) {
     out.push({ type: "note", id: "diff_facing", text: `${lam.length} cabinets: laminate is not the project's`, tone: "warning" });
     out.push({ type: "button", id: "fixall_facing", label: `Use the project's laminate: all ${lam.length}` });
@@ -3352,14 +3354,6 @@ function diffFields() {
     const line = /** @type {NonNullable<(typeof shop)[number]["lines"][number]>} */ (shop[0].lines.find((l) => l.fix === "shop"));
     out.push({ type: "note", id: "diff_shop", text: `${shop.length === 1 ? shop[0].name : `${shop.length} cabinets`}: ${line.text}`, tone: "warning" });
     out.push({ type: "button", id: "fixall_shop", label: `${line.label ?? FIXES.shop}${shop.length > 1 ? `: all ${shop.length}` : ""}` });
-  }
-  // A height off the project's for two or more cabinets of one kind: one button for them all, "Make all 7 base boxes 31 13/16 in tall".
-  for (const kind of /** @type {const} */ (["base", "wall", "tall"])) {
-    const hs = diffsNow.filter((d) => d.lines.some((l) => l.fix === "height" && l.kind === kind));
-    const line = hs.length > 1 ? hs[0].lines.find((l) => l.fix === "height" && l.kind === kind) : undefined;
-    if (!line || line.want === undefined) continue;
-    const word = kind === "wall" ? "wall cabinets" : kind === "tall" ? "tall boxes" : "base boxes";
-    out.push({ type: "button", id: `fixall_height_${kind}`, label: `Make all ${hs.length} ${word} ${said(line.want)} tall` });
   }
   return out;
 }
@@ -3926,10 +3920,11 @@ const rowsPanel = await ui.registerPanel({
         for (const [why, names] of not) await ui.notify(`${names.length === 1 ? `${names[0]} is` : `${names.length} cabinets are`} as before: ${why}`, { kind: "warning" });
         return;
       }
-      // The same for the heights of one kind: each cabinet's own "Make it ... tall" fix, in turn.
-      const fixAllHeight = /^fixall_height_(base|wall|tall)$/.exec(id);
-      if (fixAllHeight) {
-        for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === "height" && l.kind === fixAllHeight[1]))) await fixCabinet(d.id, "height");
+      // One difference on several cabinets: each cabinet's own fix, in turn.
+      const several = /^fixsame_(\d+)_(kick|facing|height|pulls|shared)$/.exec(id);
+      if (several) {
+        const g = grouped(diffsNow, (l) => l.fix === several[2]).find((x) => x.cabs[0].id === Number(several[1]));
+        for (const c of g?.cabs ?? []) await fixCabinet(c.id, /** @type {"kick" | "facing" | "height" | "pulls" | "shared"} */ (several[2]));
         return;
       }
       const fix = /^fix_(\d+)_(kick|facing|height|pulls|shared|shop)$/.exec(id);
