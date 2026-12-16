@@ -51,6 +51,11 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .tabs button:hover{color:var(--fg);background:var(--hover)}
 .tabs button{flex:1 1 auto;padding:9px 2px;font-family:var(--display);font-weight:600;font-size:12.5px;letter-spacing:.01em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--fg);background:var(--panel);border-bottom-color:var(--accent);font-weight:700}
+.plan-strip{display:flex;flex-wrap:wrap;gap:2px 4px;padding:5px 12px;border-bottom:1px solid var(--line)}
+.plan-strip button{padding:2px 5px;border:1px solid transparent;border-radius:4px;background:none;color:var(--fg);font:600 11px var(--body);white-space:nowrap}
+.plan-strip button.done{color:var(--muted);font-weight:400}
+.plan-strip button:hover{background:var(--hover)}
+.plan-strip button[aria-current="step"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
 .pane{padding:12px;overflow:auto;flex:1;min-height:0}
 .pane h3{font-family:var(--display);font-weight:600;font-size:15px;margin:0 0 8px;letter-spacing:.02em}
 .pane h3 small{font-family:var(--body);font-weight:400;color:var(--muted);font-size:11px;margin-left:6px;text-transform:none;letter-spacing:0}

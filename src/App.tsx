@@ -4,6 +4,7 @@ import { TopBar, type MenuItem } from "./components/TopBar";
 import { DemoBanner } from "./components/DemoBanner";
 import { isWebDemo } from "./lib/site";
 import { helpLinks, openLink } from "./lib/help";
+import { kitchenPlan } from "./lib/kitchenPlan";
 import { ToolRail } from "./components/ToolRail";
 import { Viewport, type KernelState, type ViewportPointer, type ViewportProps } from "./components/Viewport";
 import { SidePanel, type PaneId } from "./components/SidePanel";
@@ -3215,6 +3216,21 @@ export function App() {
   const fileProject = () => pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project");
   const projectAnswers = () => withFileProject(loadSetup() ?? shopSetup(), fileProject());
 
+  /** What the machine chip says: the open file's own sheets over this computer's answers, as Project setup shows them. */
+  const shownSetup = useMemo(() => {
+    const own = savedSetup ? fileProject() : null;
+    return savedSetup && own ? withFileProject(savedSetup, own) : savedSetup;
+    // The kept project is read again with each model and each Project setup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSetup, scene, projectOpen, plugins.version]);
+  /** The kitchen's plan, a step each with what there is of it: read again with each model, layout and sheet cut. */
+  const planSteps = useMemo(() => {
+    const doc = pluginsRef.current?.manager.doc;
+    const now = nesting && !nestProblem && nestScene === scene ? { sheets: nesting.totals.sheets, boards: nesting.totals.boards, unplaced: nesting.unplaced.length } : null;
+    return kitchenPlan({ setup: !!savedSetup, rooms: doc?.get(ROOM_PLUGIN, "rooms"), cabinets: doc?.get(CABINET_PLUGIN, "cabinets"), nodes: scene?.state.graph.nodes ?? [], sheets: now, log: cuts.log });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSetup, scene, projectOpen, plugins.version, nesting, nestProblem, nestScene, cuts.log]);
+
   /** Keep the finishes on this device, and give the plugins their part of them. */
   const changeFinishes = useCallback(
     (next: Finishes) => {
@@ -4623,7 +4639,7 @@ export function App() {
         creditsTitle={chipTitle}
         onCredits={() => setRenderFocus((n) => n + 1)}
         menus={menus}
-        setup={savedSetup}
+        setup={shownSetup}
         metric={units === "mm" || units === "cm" || units === "m"}
         onSetup={() => setProjectOpen(true)}
       />
@@ -4730,6 +4746,7 @@ export function App() {
         focusRender={renderFocus}
         focusTags={focusTags}
         onPane={setPane}
+        plan={{ steps: planSteps, onSetup: () => setProjectOpen(true), onPlans: () => void exportPlans() }}
         plugins={{ ...plugins.pane, pick: kitchenPick }}
         focusPlugins={focusPlugins}
         cutlist={{

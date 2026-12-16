@@ -16,6 +16,8 @@ import { anyBanded, BOARD_FEET_NOTE, formatSteps, geometryNote, listStyle, mater
 import { nameRuns, sizeChars, sizePieces } from "../cutlist/wrap";
 
 export interface CutListPaneProps {
+  /** Asked for from outside (the kitchen plan's row): open this section and bring it to the top. A new object each time. */
+  bring?: { section: "nesting" | "progress" };
   list: CutList | null;
   /** Why there is no list (the kernel is not ready, or it refused). */
   problem?: string | null;
@@ -670,6 +672,16 @@ export function CutListPane(p: CutListPaneProps) {
     } else if (k === "shopping" && !p.shopping) toggleShop();
     else go(k);
   };
+
+  // Once there is a list: the tab may have just been opened, and the list is still being worked out.
+  const brought = useRef<CutListPaneProps["bring"]>(undefined);
+  useEffect(() => {
+    if (!p.bring || brought.current === p.bring || !list || empty) return;
+    brought.current = p.bring;
+    jump(p.bring.section);
+    // `jump` is this render's own; the request is taken once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.bring, list, empty]);
 
   return (
     <div className="cutlist" data-testid="cutlist" ref={rootRef}>

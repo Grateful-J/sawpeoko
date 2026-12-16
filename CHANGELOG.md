@@ -8,6 +8,16 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Try for fewer sheets**, one button in Nesting. It moves parts between the CNC's sheets to empty one and says what it found: "49 sheets, not 51", or that these parts cannot take fewer. Same parts, gaps, margins and machine time. Kept with the project; **Go back** is the usual layout. Off until pressed, and nothing changes while it is off.
 
+### Added (The plan in sight, 2026-12-15)
+
+- **Where the kitchen stands, in one row.** At the top of the Kitchen, Cut list and Outliner tabs: Setup, Room, Cabinets, Sheets, Cut, Plans, each with what there is of it ("20 cabinets", "26 sheets", "Cut 3 of 26"), done ones ticked, the next one lit. Click one to go there. Parts on no sheet show there at once ("92 left off"). A model with no room and no cabinets does not have the row.
+- **The header names the open file's sheet**, not the last one set up on this computer.
+
+### Changed (When a file is refused, 2026-12-15)
+
+- **A reason is said once, with every sheet it is about** ("Sheets 2 to 4, 9 of 26: …"), not once a sheet. **CNC setup…** is on the dialog, and Esc closes it.
+- **A plugin's question goes when another file is opened.** "Remove 3 cabinets?" asked of one kitchen stayed on screen over the next, and could be answered there. It is cancelled, and nothing is removed.
+
 ### Added (How to put it together, 2026-12-15)
 
 - **The assembly sheets show how to build each cabinet, a picture a step.** After a cabinet's page of parts come its steps, six to a page: what is there is grey, what goes in is amber with its label, and an arrow shows which way. The box, the check for square, the drawers, the hardware, then drawers, shelves and doors in. The order comes from the parts' own shapes: each piece has a straight way in and something to hold it. Nothing that is cut changes.

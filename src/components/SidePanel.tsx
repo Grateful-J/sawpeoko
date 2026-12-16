@@ -3,7 +3,9 @@ import { CutListPane, type CutListPaneProps } from "./CutListPane";
 import type { CreditsHandle } from "../credits/useCredits";
 import type { RenderPasses } from "../render/passes";
 import { MaterialsPane, type MaterialsPaneProps } from "./MaterialsPane";
+import type { PlanStep, PlanStepId } from "../lib/kitchenPlan";
 import { Outliner, type OutlinerProps } from "./Outliner";
+import { PlanStrip } from "./PlanStrip";
 import { DRAW_RUN, PluginsPane, type PluginsPaneProps } from "./PluginsPane";
 import { RenderPane } from "./RenderPane";
 import { StylesPane, type StylesPaneProps } from "./StylesPane";
@@ -113,11 +115,13 @@ export interface SidePanelProps {
   plugins: PluginsPaneProps;
   /** Bumped to bring the Plugins pane forward (the Plugins menu's Manage, an install). */
   focusPlugins?: number;
+  /** Where the kitchen stands (null: the model is not one), and what its Setup and Plans steps do. */
+  plan?: { steps: PlanStep[] | null; onSetup: () => void; onPlans: () => void };
   /** The pane shown changed (the viewport draws grain arrows while the Cut list is open). */
   onPane?: (pane: PaneId) => void;
 }
 
-export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, outliner, tags, focusTags = 0, cutlist, materials, styles, focusMaterials = 0, plugins, focusPlugins = 0, onPane }: SidePanelProps) {
+export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, outliner, tags, focusTags = 0, cutlist, materials, styles, focusMaterials = 0, plugins, focusPlugins = 0, plan, onPane }: SidePanelProps) {
   const [pane, setPane] = useState<PaneId>(storedPane);
   const [kitchenRequest, setKitchenRequest] = useState<PluginsPaneProps["request"]>();
   useEffect(() => {
@@ -129,6 +133,14 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
     if (destination === "cutlist") return setPane("cutlist");
     setKitchenRequest({ destination });
     setPane("plugins");
+  };
+  const [bring, setBring] = useState<CutListPaneProps["bring"]>();
+  const goStep = (step: PlanStepId) => {
+    if (step === "setup") return plan?.onSetup();
+    if (step === "plans") return plan?.onPlans();
+    if (step === "room" || step === "cabinet") return fromStart(step);
+    setPane("cutlist");
+    setBring({ section: step === "cut" ? "progress" : "nesting" });
   };
   useEffect(() => {
     if (plugins.toolId === DRAW_RUN) {
@@ -268,6 +280,8 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
         ))}
       </div>
 
+      {plan?.steps && (pane === "plugins" || pane === "cutlist" || pane === "outliner") ? <PlanStrip steps={plan.steps} go={goStep} /> : null}
+
       <section className="pane" id="pane-outliner" role="tabpanel" aria-labelledby="tab-outliner" hidden={pane !== "outliner"}>
         <h3>
           Outliner <small>groups and components</small>
@@ -284,7 +298,7 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
 
       <section className="pane" id="pane-cutlist" role="tabpanel" aria-labelledby="tab-cutlist" hidden={pane !== "cutlist"}>
         <h3>Cut list</h3>
-        <CutListPane {...cutlist} wide={wide} panelWidth={width} onWide={wideWidth > SIDE_WIDTH ? (w) => setWidth(w ? wideWidth : SIDE_WIDTH) : undefined} />
+        <CutListPane {...cutlist} bring={bring} wide={wide} panelWidth={width} onWide={wideWidth > SIDE_WIDTH ? (w) => setWidth(w ? wideWidth : SIDE_WIDTH) : undefined} />
       </section>
 
       <section className="pane" id="pane-materials" role="tabpanel" aria-labelledby="tab-materials" hidden={pane !== "materials"}>
