@@ -18,8 +18,7 @@ import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
-import { readShared } from "../plugins/cabinet-generator/shared.js";
-import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, readPulls, saveSetup, shopSetup, stockPlan, withProjectBits, type ProjectSetup } from "./cam/project";
+import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withFileProject, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
 import { cabinetFinish, finishOps, projectPullKind, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
 import { renestPatch } from "./nesting/spacingFix";
@@ -3190,12 +3189,9 @@ export function App() {
     },
     [applyFromStock, units],
   );
-  const projectWithPulls = () => {
-    const initial = loadSetup() ?? shopSetup();
-    const saved = pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project");
-    if (!saved || typeof saved !== "object" || !("pulls" in saved)) return initial;
-    return { ...initial, pulls: readPulls(saved.pulls), shared: "shared" in saved ? readShared(saved.shared) : null };
-  };
+  /** The open document's own project, or undefined: it has none until Project setup is applied to it. */
+  const fileProject = () => pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project");
+  const projectAnswers = () => withFileProject(loadSetup() ?? shopSetup(), fileProject());
 
   /** Keep the finishes on this device, and give the plugins their part of them. */
   const changeFinishes = useCallback(
@@ -4516,7 +4512,7 @@ export function App() {
       ) : null}
       {finishesOpen ? (
         <Deferred what="Finishes" fail={(text) => { setFinishesOpen(false); setMessage({ text, error: true }); }}>
-          <FinishesDialog projectPulls={projectPullKind(projectWithPulls().pulls)} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
+          <FinishesDialog projectPulls={projectPullKind(projectAnswers().pulls)} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
         </Deferred>
       ) : null}
       {orderOpen && (
@@ -4537,7 +4533,8 @@ export function App() {
             rounding={nestUnits}
             nesting={nesting}
             tools={withProjectBits(loadShop().tools)}
-            initial={projectWithPulls()}
+            initial={projectAnswers()}
+            fromFile={!!fileProject()}
             wallData={{
               nodes: st?.graph.nodes ?? [],
               rooms: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "rooms"),

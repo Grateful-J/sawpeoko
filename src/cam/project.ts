@@ -886,6 +886,41 @@ export function cabinetProject(s: ProjectSetup): CabinetProject {
   return { v: 1, ...(s.dealer?.thickness ? {dealerFronts:true as const}:{}), stocks: carcassSheets(s).map(({ name, thickness }) => ({ name, thickness })), base: s.base, facing: usableFacing(s), ...edgeDefaults(s), box: s.thickness.box, back: s.thickness.back, heights: s.heights ? { ...s.heights } : null, pulls: s.pulls ? structuredClone(s.pulls) : null, ...(s.shared ? { shared: { ...s.shared } } : {}), ...(s.shopSizes ? { shop: true as const } : {}) };
 }
 
+/**
+ * The answers Project setup shows for an open document: its own project (what `cabinetProject` stored in it) over this
+ * computer's answers. The sheets, box and back thicknesses, base, heights, edges, pulls and shared fronts are the document's;
+ * the machine, head, bits, grain and cut order are this computer's. Without it the dialog showed the last project's sheets
+ * over another file, and Apply wrote them into it. Anything that is no project gives the answers back unchanged. A key an
+ * older file never had (heights, pulls) keeps this computer's answer.
+ */
+export function withFileProject(s: ProjectSetup, raw: unknown): ProjectSetup {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || (raw as { v?: unknown }).v !== 1) return s;
+  const o = raw as Record<string, unknown>;
+  const stocks = (Array.isArray(o.stocks) ? o.stocks : []).filter((x): x is { name?: unknown; thickness?: unknown } => !!x && typeof x === "object");
+  const dealt = o.dealerFronts === true && stocks.length > 1;
+  const [main, ...rest] = stocks;
+  const face = dealt ? rest.shift() : undefined;
+  // A document does not say which sheets have no grain: a sheet of the same name here does.
+  const plain = new Map<string, boolean>([[s.carcassName.trim(), s.carcassNoGrain], ...s.moreCarcass.map((m): [string, boolean] => [m.name.trim(), m.noGrain === true])]);
+  const noGrain = (x: { name?: unknown } | undefined) => plain.get(nameOf(x?.name)) === true;
+  const { dealer, edgeBand: _edge, ...base } = s;
+  return readSetup({
+    ...base,
+    thickness: { carcass: main?.thickness, box: o.box, back: o.back },
+    carcassName: main?.name,
+    carcassNoGrain: noGrain(main),
+    moreCarcass: rest.map((x) => ({ name: x.name, thickness: x.thickness, noGrain: noGrain(x) })),
+    ...(face ? { dealer: { thickness: face.thickness, noGrain: dealer?.noGrain === true } } : {}),
+    base: o.base,
+    heights: "heights" in o ? o.heights : s.heights,
+    facing: o.facing,
+    ...("edgeBand" in o ? { edgeBand: o.edgeBand } : {}),
+    pulls: "pulls" in o ? o.pulls : s.pulls,
+    shared: "pulls" in o ? o.shared : s.shared,
+    shopSizes: o.shop === true,
+  });
+}
+
 /** The laminate's sheets of a stored project (`cabinetProject`, from the document), for the shopping list: null when it has none, or
  * when they make no sense. `kerf` is the track saw's. */
 export function laminateStock(raw: unknown, kerf: number): LaminateStock | null {

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (A file's own sheets and heights, 2026-12-15)
+
+- **Project setup shows the open file's sheets, heights, laminate and pulls.** It showed what was last typed on this computer, over any file, and **Apply** then wrote that into the file: a template's heights and laminate were gone without a word. The machine, the bits and the cut order are still this computer's, and the line at the top says which is which.
+
 ### Added (Hardware tests, 2026-12-15)
 
 - The planner can mark where a hinge cup's two screws go, at Blum's places (45 mm apart, 9.5 mm past the cup's centre). Off, and with no control in the panel, until scrap has been cut: every cabinet's files are what they were.

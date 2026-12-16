@@ -33,6 +33,8 @@ export interface ProjectSetupDialogProps {
   /** CNC setup's bits, with the project bits added. */
   tools: Tool[];
   initial: ProjectSetup;
+  /** The open document has its own project: `initial` has its sheets and heights, and its sheet size is read from its stock. */
+  fromFile?: boolean;
   onApply: (s: ProjectSetup, jobs?: CncChanges["jobs"]) => void;
   onClose: () => void;
 }
@@ -125,8 +127,8 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     if (blank && sheetSize) {
       const {x, size, band, error} = blank;
       setS(prev => ({...prev, cnc:true, sheet:sheetSize, blank:{x,size,band,error}}));
-    }
-  }, [lib]);
+    } else if (p.fromFile && sheetSize) setS(prev => ({...prev, sheet:{width:sheetSize.width, length:sheetSize.length}}));
+  }, [lib, p.fromFile]);
   const diameter = toolOf(s.profile)?.diameter ?? null;
   const plan = useMemo(() => lib && s.thickness.carcass !== null ? stockPlan(lib, s, metric, diameter, p.tools) : null, [lib, s, metric, diameter, p.tools]);
   const stocks = [...new Set(plan?.measured.map(m => m.stock))];
@@ -222,7 +224,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     >
       <header>
         <b>Project setup</b>
-        <small>Set once for new cabinets and CNC jobs</small>
+        <small>{p.fromFile ? "This file's sheets and heights, this computer's machine and bits" : "Set once for new cabinets and CNC jobs"}</small>
       </header>
       <div className="tabs cam-tabs" role="tablist" aria-label="Project setup">
         {steps.map(([id, label]) => (
