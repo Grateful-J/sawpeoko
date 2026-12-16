@@ -148,6 +148,8 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   /** TIP-ON replaces door pulls with a magnetic latch. */
   hingeClose: HingeClose;
   zenyoung?: boolean;
+  /** Mark where each hinge cup's two screws go (CUP_SCREW). Absent: not marked. */
+  hingeMarks?: boolean;
   drawerPull: DrawerPull;
   drawerPullFromTop: number;
   pullSpacing: number;
@@ -362,6 +364,8 @@ export const WEB: number;
 export const BLUM: { insideDeduct: number; bottomRecess: number; minInside: number; hookDia: number; hookDepth: number; hookIn: number; hookUp: number };
 /** CLIP top: cup size, its centre's distance from the hinge edge less the boring distance, and the mounting plate's holes (mm). */
 export const CUP: { dia: number; depth: number; radius: number; minK: number; maxK: number; plateSetback: number; plateSpacing: number };
+/** A screw-on cup's two screws: apart, past the cup's centre, and the mark's size (mm). */
+export const CUP_SCREW: { spacing: number; back: number; dia: number; depth: number };
 /** Hinge mounting plate holes (mm). */
 export const PLATE_HOLE: { dia: number; depth: number };
 /** Shelf slots' spacing to start from (metres): a starting value, 2 in or 50 mm. */

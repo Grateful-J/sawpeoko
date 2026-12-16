@@ -85,7 +85,7 @@ const MM = 0.001;
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
- *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean,
+ *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hingeMarks?: boolean,
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
  *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
@@ -308,6 +308,11 @@ export const doorStandOff = (s) => s.hingeClose === "push" && s.front === "overl
  * Blum's default 4.5) from the hinge edge. System 32 mounting plates sit 37 mm back with their
  * two screws 32 apart. */
 export const CUP = { dia: 35, depth: 13, radius: 17.5, minK: 3, maxK: 7, plateSetback: 37, plateSpacing: 32 };
+/** Where a screw-on cup's two screws go: 45 mm apart, 9.5 mm past the cup's centre, away from the
+ * hinge edge (Blum Inc. Concealed hinges (c) 2025 p. 2, its drawing; docs/research/hardware-sources.md).
+ * `dia` and `depth` are starting values: a mark that shows where to drill, a little over the 1/8 in
+ * bit. It is no pilot: the 2.5 mm one Blum drills for this screw is under any bit on the router. */
+export const CUP_SCREW = { spacing: 45, back: 9.5, dia: 4, depth: 2 };
 /** CLIP top 110, straight arm, frameless (Blum Inc. hinge catalog (c) 2021 p. 12): overlay = 11 +
  * boring distance - plate height, on plates of 0, 3, 6 or 9 mm (4.5 is for face frames only);
  * the front screw moves the door 2 mm either way (hinge catalog (c) 2016 p. 10). */
@@ -903,6 +908,7 @@ export function normalize(saved, metric) {
     hingeInset: num("hingeInset"),
     cupDistance: num("cupDistance"),
     ...(s.zenyoung === true ? { zenyoung: true } : {}),
+    ...(s.hingeMarks === true ? { hingeMarks: true } : {}),
     hingeClose: pick("hingeClose", /** @type {const} */ (["soft", "self", "push"])),
     drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "goldenwarm", "none"])),
     drawerPullFromTop: num("drawerPullFromTop"),
@@ -1594,6 +1600,7 @@ const holeWhat = (h) => {
   if (Math.abs(h.radius - CUP.radius * MM) < 1e-9) return "hinge cup";
   if (h.through && h.axis === 0 && Math.abs(h.radius - (CONFIRMAT.through * MM) / 2) < 1e-9) return "Confirmat hole";
   if (h.through) return "pull hole";
+  if (Math.abs(h.radius - (CUP_SCREW.dia * MM) / 2) < 1e-9 && Math.abs(h.depth - CUP_SCREW.depth * MM) < 1e-9) return "hinge screw's mark";
   if (Math.abs(h.radius - (DOWEL.dia * MM) / 2) < 1e-9 && Math.abs(h.depth - DOWEL.face * MM) < 1e-9) return "dowel hole";
   if (Math.abs(h.depth - PIN.depth * MM) < 1e-9) return "shelf pin hole";
   if (Math.abs(h.depth - PLATE_HOLE.depth * MM) < 1e-9) return "hinge plate hole";
@@ -2584,6 +2591,16 @@ function build(s, metric) {
           // The cup is in the back face (y = td, the door's own thickness), the face against the cabinet.
           holes.push(placeHole(name, size, [], { axis: 1, at: td, inward: -1, center: [cx, cz], radius: r, depth: CUP.depth * MM }, "hinge cup"));
           note(who, `Hinge cup, ${both(cz)} up, centre ${both(cupCenter)} from the hinge edge, back face${moved}${lamF ? `, ${CUP.depth} mm deep once the laminate is on` : ""}`, `${CUP.dia} mm`, `${Math.round((CUP.depth - lamF / MM) * 100) / 100} mm`, "CNC");
+          // The cup's two screws, marked on request. Not under laminate glued on after cutting: it would cover them.
+          if (s.hingeMarks && !lamF) {
+            const mr = (CUP_SCREW.dia * MM) / 2;
+            for (const d of [-1, 1]) {
+              const mark = /** @type {Hole} */ ({ axis: 1, at: td, inward: -1, center: [cx + (leaf.hinge === "left" ? 1 : -1) * CUP_SCREW.back * MM, cz + (d * CUP_SCREW.spacing * MM) / 2], radius: mr, depth: CUP_SCREW.depth * MM });
+              if (holes.some((o) => Math.hypot(o.center[0] - mark.center[0], o.center[1] - mark.center[1]) < o.radius + mr + WEB - 1e-9)) throw new Error(`${who}: a hinge screw's mark runs into another hole. Change the hinge inset.`);
+              holes.push(placeHole(name, size, [], mark, "hinge screw's mark", "Change the hinge inset."));
+            }
+            note(who, `Hinge screw marks, 2 holes ${CUP_SCREW.spacing} mm apart, ${CUP_SCREW.back} mm past the cup's centre, back face. Set the hinge in its cup and drill 2.5 mm, 10 mm deep, through its two holes`, `${CUP_SCREW.dia} mm`, `${CUP_SCREW.depth} mm`, "CNC");
+          }
           hingeAt.push(fb.z0 + cz);
           if (overlay) {
             for (const dz of [-CUP.plateSpacing / 2, CUP.plateSpacing / 2]) sideHole(which, CUP.plateSetback * MM, fb.z0 + cz + dz * MM, "hinge plate hole", undefined, PLATE_HOLE);
@@ -2610,6 +2627,7 @@ function build(s, metric) {
         } else if (pullAt.length) {
           for (const [x, z] of pullAt) {
             if (cups.some(([cx2, cz2]) => Math.hypot(x - cx2, z - cz2) < r + pullR + WEB)) throw new Error(`${who}: the pull lands on a hinge cup. Move the pull, or change the hinge inset.`);
+            if (s.hingeMarks && holes.some((o) => !o.through && Math.hypot(x - o.center[0], z - o.center[1]) < o.radius + pullR + WEB - 1e-9)) throw new Error(`${who}: the pull lands on a hinge screw's mark. Move the pull, or change the hinge inset.`);
             holes.push(placeHole(name, size, [], pullHoleAt(x, z, td), "pull hole", "Move the pull (its distance from the edge and the end), or change its spacing."));
             const hit = pullBehind("door", leaf.x0, fb.z0, fw, fh, x, z);
             if (hit) throw new Error(`${who}: a pull hole is ${both(s.doorPull === "vertical" || x === pullAt[0][0] ? s.doorPullEdge : s.doorPullEdge + s.doorPullSpacing)} from the opening edge and ${both(pullFrom === "top" ? fh - z : z)} from the ${pullFrom}, and ${hit}.`);

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Hardware tests, 2026-12-15)
+
+- The planner can mark where a hinge cup's two screws go, at Blum's places (45 mm apart, 9.5 mm past the cup's centre). Off, and with no control in the panel, until scrap has been cut: every cabinet's files are what they were.
+
 ### Fixed (Heights that print the same, 2026-12-11)
 
 - **A height that differs by less than its print shows both sizes.** A box 31.8189 in tall against the project's 31 13/16 in printed as "31 13/16 in tall, the project's base boxes are 31 13/16 in": the same words for a real difference. Two heights that print the same are now written to the thousandth (31.819 in and 31.813 in), and to one decimal more in millimetres (800.4 mm and 800.0 mm).
