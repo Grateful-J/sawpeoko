@@ -39,7 +39,7 @@ export interface CutsInput {
 const asGraph = (s: DocState) => s.graph;
 
 /** Every part of a nesting as the model has it: shape, cabinet, material. */
-async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise<{ wants: Want[]; info: Omit<PlanInfo, "now" | "newId" | "files"> }> {
+export async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise<{ wants: Want[]; info: Omit<PlanInfo, "now" | "newId" | "files"> }> {
   const list: CutList = await k.cutList({ rounding: "sixteenth", visible_only: false });
   const material = new Map(list.rows.flatMap((r) => r.occurrences.map((o) => [itemKey(o.item), r.material] as const)));
   const measured = await measureNest(k, asGraph(s).objects, unturned(n));

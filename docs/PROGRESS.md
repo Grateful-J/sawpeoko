@@ -24,6 +24,8 @@ It goes on the list of parts on no sheet. Two ways to cut it again:
 
 New sheets always get numbers no earlier file had, so an old file is never taken for a new one. Once anything is cut, the whole job cannot be saved again: it would cut those sheets twice.
 
+**Print the parts checklist again** after saving replacement files. With a cut record, **Build plans** checks each label against Progress. A verified replacement gets its new sheet number. **Check** means there is no confirmed match. Compare the physical part, its label and the recorded sheet before using it.
+
 ### Use the waste
 
 The emptiest sheet of each stock is kept for last. A part that fails can then go in its empty area instead of on a new sheet (what is left always shares a stock's sheets between doors, fronts and boxes, whatever **Share sheets** says): press **Lay out everything left** while that sheet is still uncut. When it is the last of its stock and a part is on no sheet yet, **Next** says so. Ticking a cabinet **first** that needs the sheet moves it up.

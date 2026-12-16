@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { accept, logIn, markBad, markCut, numberedFrom, readLog, recordPlan, setFirst, withLog, type CutLog, type LogPart } from "./record";
 import { changeOf, sameShape, trimTo, type Shape } from "./shape";
 import { finishes, statusOf, type Want } from "./status";
+import { recordedSheets } from "../plans/recordedSheets";
 import { numberBase } from "./useCuts";
 import type { Nesting } from "../kernel/types";
 
@@ -74,6 +75,28 @@ function plan(): CutLog {
   return { v: 1, id: "k", rev: 1, at: NOW.toISOString(), top: 3, first: [], sheets: [sheet(1, [m[0], m[1]], 20), sheet(2, [m[3], m[4]], 20), sheet(3, [m[2], m[5]], 10)] };
 }
 const nos = (s: { sheet: { no: number } }[]) => s.map((x) => x.sheet.no);
+
+describe("recorded sheets on paper", () => {
+  it("uses the replacement sheet while it is pending and after it is cut", () => {
+    const log = markBad(markCut(plan(), 1, true, NOW), new Set(["1:1"]), true, NOW);
+    const m = model();
+    expect(recordedSheets(log, m, []).get("1")).toBeUndefined();
+    log.sheets.push({ ...log.sheets[0], no: 4, cut: undefined, parts: [part(4, m[0])] });
+    const refs = recordedSheets(log, m, []);
+    expect([refs.get("1"), refs.get("2")]).toEqual(["S4", "S1"]);
+    expect(recordedSheets(markCut(log, 4, true, NOW), m, []).get("1")).toBe("S4");
+    expect(recordedSheets(log, m, [{ name: "4 x 4", thickness: 0.015 }]).get("1")).toBeUndefined();
+  });
+  it("leaves changed shapes, reused tags and stale sheet mates for review", () => {
+    const log = plan();
+    const m = model();
+    m[0].shape = shelf;
+    const refs = recordedSheets(log, m, []);
+    expect(refs.has("1") || refs.has("2")).toBe(false);
+    log.sheets[0].parts[0].tag = "4";
+    expect(recordedSheets(log, model(), []).has("4")).toBe(false);
+  });
+});
 
 describe("what is cut and what is left", () => {
   it("counts parts, sheets, minutes and cabinets", () => {

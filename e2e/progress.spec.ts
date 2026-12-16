@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { readPdf } from "../src/cutlist/pdf";
 import { unsavedDialog } from "./helpers";
 import { savedFiles } from "./saved-files";
 
@@ -99,6 +100,13 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   await expect(page.getByTestId("cuts-recut")).toHaveCount(0, { timeout: 20_000 });
   await expect(sum).toContainText(`${n.pieces.length} to go`);
   await expect(section).toContainText("All placed parts are cut or on a tracked sheet.");
+
+  // Build plans re-nest the whole model. Paper must still point to the replacement file.
+  const plans = await savedFiles(page, 3, () => section.getByRole("button", { name: "Build plans", exact: true }).click());
+  const cells = readPdf(plans.find((f) => f.name === "Parts checklist.pdf")!.bytes).text.flat();
+  const at = cells.findIndex((c, i) => c === tag && /^S\d+$/.test(cells[i + 2] ?? ""));
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(cells[at + 2]).toBe(`S${n.pieces.length + 1}`);
 
   // Saved and opened again: the same record. Undo in the model does not un-cut a sheet.
   const [dl] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("ControlOrMeta+s")]);

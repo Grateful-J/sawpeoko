@@ -31,7 +31,7 @@ import { cncDxfOptions } from "./nesting/tool-layers";
 import type { SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
 import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
-import { useCuts, type SavedSheets } from "./progress/useCuts";
+import { partsOf, useCuts, type SavedSheets } from "./progress/useCuts";
 import { jobSaySaved, saveJob, ZIP_TYPE, type JobFile } from "./io/jobFolder";
 import { reviewFiles } from "./review/exportReview";
 import pkg from "../package.json";
@@ -2297,11 +2297,23 @@ export function App() {
    * cabinet) as PDFs, in the job's folder under Plans/ (src/plans). */
   const exportPlans = useCallback(async () => {
     try {
+      const state = live.current.scene?.state;
+      const log = cutLog.current;
+      const kernel = kernelRef.current;
+      if (!state || !kernel) return;
       const input = await gatherReview();
       if (!input) return;
       // The plans load when first exported (AGENTS.md, Performance): not in the start download.
-      const { planFiles } = await import("./plans/planFiles");
-      const job = await saveJob(input.title, input.now, planFiles(input));
+      const { planFiles, recordedSheets } = await import("./plans/planFiles");
+      let sheets: Map<string, string> | undefined;
+      if (log && input.nesting) {
+        const { wants } = await partsOf(kernel, state, input.nesting);
+        sheets = recordedSheets(log, wants, input.nesting.library.stocks);
+      }
+      if (log !== cutLog.current || !sameStamp(stampOf(state, false), stampOf(live.current.scene?.state, false))) {
+        throw new Error("The project changed. Export the plans again.");
+      }
+      const job = await saveJob(input.title, input.now, planFiles(input, sheets));
       setMessage({ text: job.ok ? `${jobSaySaved(job)} The install plan, the assembly sheets and the parts checklist are in Plans.` : jobSaySaved(job), error: !job.ok && !job.cancelled });
     } catch (e) {
       setMessage({ text: `Could not save the build plans: ${e instanceof Error ? e.message : String(e)}`, error: true });
