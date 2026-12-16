@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (A scrap file for laminated doors, 2026-12-16)
+
+- **A small door to cut from the dealer's laminated sheet before any real one**: 0.763 to 0.794 in thick, one hinge side and one pull, and it hangs on the side the first scrap file cuts. The [hardware tests](docs/HARDWARE-TESTS.md) say what to look for. No cabinet and no other file changes.
+
 ### Changed (The first upper, 2026-12-16)
 
 - **The first upper beside a base says where to set its height**: "Shop > Project setup > Cabinets > Set the heights". So does the cabinet over the fridge.

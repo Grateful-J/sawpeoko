@@ -9,7 +9,7 @@ Sawpeoko's Carbide Create files come with tabs in them, unless **Project setup >
 A bridge of wood across the bit's slot, left at the **bottom** of the sheet by the last pass: 12 mm wide and 3 mm thick in 1/2 in and 3/4 in plywood, 1.5 mm thick in 1/4 in. It is on the face that is **down** on the machine:
 
 - **A side, top or bottom:** its outside face, since dados are cut face up.
-- **A door:** its front, since the hinge cups are bored from the back. A chip there shows on a bare or prefinished door. Where laminate is glued on after cutting, it covers the chip, so trim the tabs before the laminate goes on.
+- **A door:** its front, since the hinge cups are bored from the back. A chip there shows on a bare or prefinished door. Where laminate is glued on after cutting, it covers the chip, so trim the tabs before the laminate goes on. On a door from a sheet the dealer laminated nothing covers it: cut the scrap door first ([Hardware tests](HARDWARE-TESTS.md#doors-the-dealer-laminated)).
 
 ## Where they go
 
