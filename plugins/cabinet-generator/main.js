@@ -25,7 +25,7 @@ import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesO
 import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
-import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
+import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, hangRefusal, hangZ, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, standOut, trimChecks, trimEnds } from "./trim.js";
 import { PAN, cookwareFit, panRoom, replaceBlind, withoutPan } from "./panbase.js";
 import { insert, JARS, onTracks } from "./spiceinserts.js";
@@ -52,7 +52,7 @@ import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, l
 import { frontLam, lamOn, lamStrips, readPiece, sheetOf, underLam, withoutLaminate } from "./laminate.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
-import { overRowOffer, standingIn } from "./overrowplan.js";
+import { overRowOffer, selectedOf, standingIn } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
 import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
@@ -2438,6 +2438,16 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
       s = corner.sizes;
     }
   }
+  // An upper beside a base hangs at the project's upper bottom (row.js hangZ): with no heights to hang it at, it is refused.
+  if (mode === "new" && !over && anchor && (place === "right" || place === "left")) {
+    const row = rowOf(list, anchor.id);
+    const end = place === "right" ? row[row.length - 1] : row[0];
+    const refusal = end?.sizes ? hangRefusal(heightKind(s), heightKind(end.sizes), snap.project) : null;
+    if (refusal) {
+      await ui.notify(refusal, { kind: "warning" });
+      return;
+    }
+  }
   const planned = planCabinet(s, m);
   if (planned.error) {
     // A live change that cannot be made: the panel's note says why.
@@ -2547,7 +2557,10 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
       // Against the anchor's row, at the end the place names.
       const row = rowOf(list, at.id);
       const end = place === "right" || place === "cornerRight" || place === "deadRight" ? row[row.length - 1] : row[0];
-      frame = compose(invert(await contextFrame()), dead?.frame ?? corner?.frame ?? placeNext(end, { ...made, ends: trimEnds(made) }, /** @type {import("./row.js").Place} */ (place), filler));
+      const next = dead?.frame ?? corner?.frame ?? placeNext(end, { ...made, ends: trimEnds(made) }, /** @type {import("./row.js").Place} */ (place), filler);
+      // Beside a row's end of the other kind: an upper hangs at the upper bottom, a base stands on the floor (hangZ).
+      const hung = place === "right" || place === "left" ? hangZ(heightKind(made), end?.sizes ? heightKind(end.sizes) : null, snap.project) : null;
+      frame = compose(invert(await contextFrame()), hung === null ? next : { ...next, translation: [next.translation[0], next.translation[1], hung] });
       if ((place === "right" || place === "left") && heightKind(made) !== "wall") {
         const gap = besideOpening(await openings(snap), end.id, place);
         if (gap) {
@@ -2859,23 +2872,30 @@ async function setOverDepth(mode, value) {
   await syncOnce();
 }
 
-/** The rows panel's fields for an offer: its note, and, when it can be made, the depth and the button. @param {NonNullable<typeof overRow>} o @returns {Field[]} */
-function overRowFields(o) {
+/** The rows panel's fields for an offer: its note, and, when it can be made, the depth and the button; with the offer for the
+ * selected cabinets (two or more of the row), its button too. @param {NonNullable<typeof overRow>} o @param {typeof overRow} sel @param {number} n the cabinets selected in the row @returns {Field[]} */
+function overRowFields(o, sel, n) {
   /** @type {Field[]} */
   const out = [{ type: "note", id: "overRow", text: "", tone: "info" }];
   if (o.error === undefined) {
     const up = o.mode === "uppers";
     out.push(len(`overDepth_${o.mode}`, up ? "Uppers depth" : "Base depth", o.depth), help(`A starting value: the ${up ? "wall" : "base"} cabinet's own depth. Kept for next time.`), { type: "button", id: `overGo_${o.mode}`, label: o.label });
   }
+  // Offered on its own too: a row with uppers over part of it is refused as a whole, and the cabinets without any are the ones selected.
+  if (sel && sel.error === undefined && sel.mode === o.mode) out.push({ type: "button", id: "overGo_selected", label: `${sel.mode === "uppers" ? "Uppers over these" : "Base under these"} ${n}` });
   return out;
 }
 
-/** Make the offer's cabinets for the selected row, all in one undo step, each kept as a cabinet of ours. @param {"uppers" | "base"} mode */
-async function overRowNow(mode, spice = false) {
+/** Make the offer's cabinets for the selected row, all in one undo step, each kept as a cabinet of ours. `of`: "picked" for the row's
+ * selected cabinets only (two or more), "spice" for a spice rack over the one selected. @param {"uppers" | "base"} mode @param {"row" | "picked" | "spice"} [of] */
+async function overRowNow(mode, of = "row") {
   const snap = await snapshot();
   const v = await rowFocus(snap);
   if (v.kind !== "row") return;
-  const o = await overRowFor(snap, spice ? v.selected : v.row, spice);
+  const spice = of === "spice";
+  const row = of === "row" ? v.row : spice ? v.selected : selectedOf(v.row, new Set(v.selected.map((c) => c.id)));
+  if (of === "picked" && row.length < 2) return;
+  const o = await overRowFor(snap, row, spice);
   if (!o || o.mode !== mode) return;
   if (o.error !== undefined) return void (await ui.notify(o.error, { kind: "warning" }));
   // Made in the open context, a new cabinet inside one of ours would go with it at its next rebuild.
@@ -3176,6 +3196,10 @@ const ladderRow = (v) => (v.kind === "row" ? v.floor : v.kind === "base" ? v.row
 let fill = null;
 /** What "Uppers over it" / "Base under it" would make for the selected row, as of the last sync (overrowplan.js); null for none. @type {import("./overrowplan.js").Offer | null} */
 let overRow = null;
+/** The same offer for the row's selected cabinets, when two or more are selected (overrowplan.js selectedOf); null for none. @type {import("./overrowplan.js").Offer | null} */
+let overSel = null;
+/** How many cabinets are selected in the row, for the button's words. */
+let overSelCount = 0;
 /** The depth typed for each, kept for next time; null: the starting point's own depth (12 in / 300 mm for an upper). */
 const overDepths = { uppers: /** @type {number | null} */ (Number(await storage.app.get("overRowUppers")) || null), base: /** @type {number | null} */ (Number(await storage.app.get("overRowBase")) || null) };
 /** The run strips of the Room layout plugin's room: solids named `Run A` on the tag `Room runs`, in the top-level
@@ -3320,6 +3344,14 @@ function diffFields() {
     const line = /** @type {NonNullable<(typeof shop)[number]["lines"][number]>} */ (shop[0].lines.find((l) => l.fix === "shop"));
     out.push({ type: "note", id: "diff_shop", text: `${shop.length === 1 ? shop[0].name : `${shop.length} cabinets`}: ${line.text}`, tone: "warning" });
     out.push({ type: "button", id: "fixall_shop", label: `${line.label ?? FIXES.shop}${shop.length > 1 ? `: all ${shop.length}` : ""}` });
+  }
+  // A height off the project's for two or more cabinets of one kind: one button for them all, "Make all 7 base boxes 31 13/16 in tall".
+  for (const kind of /** @type {const} */ (["base", "wall", "tall"])) {
+    const hs = diffsNow.filter((d) => d.lines.some((l) => l.fix === "height" && l.kind === kind));
+    const line = hs.length > 1 ? hs[0].lines.find((l) => l.fix === "height" && l.kind === kind) : undefined;
+    if (!line || line.want === undefined) continue;
+    const word = kind === "wall" ? "wall cabinets" : kind === "tall" ? "tall boxes" : "base boxes";
+    out.push({ type: "button", id: `fixall_height_${kind}`, label: `Make all ${hs.length} ${word} ${said(line.want)} tall` });
   }
   return out;
 }
@@ -3489,7 +3521,7 @@ function rowsBody() {
     out.push({ type: "button", id: "lineUp", label: "Line up the selected cabinets" }, help("The longest row among them stays put; the others butt against its ends in the order they stand, backs in line, on its floor."));
   }
   if (v.kind === "row" && overRow) {
-    out.push(...overRowFields(overRow));
+    out.push(...overRowFields(overRow, overSel, overSelCount));
     if (v.selected.length === 1 && heightKind(v.selected[0].sizes) === "base")
       out.push({ type: "button", id: "overSpice", label: `Spice rack above ${v.selected[0].name}` });
   }
@@ -3735,7 +3767,7 @@ async function projectDiffs(snap, uppers = new Set()) {
   if (!snap.project) return [];
   const { list } = await placed(snap);
   return list.flatMap((c) => {
-    const lines = differences(c.sizes, snap.project, (m) => exactThickness(m, c.metric), said).filter((l) => l.fix !== "height" || !uppers.has(c.id));
+    const lines = differences(c.sizes, snap.project, (m) => exactThickness(m, c.metric), said, c.metric).filter((l) => l.fix !== "height" || !uppers.has(c.id));
     return lines.length ? [{ id: c.id, name: c.name, lines }] : [];
   });
 }
@@ -3799,6 +3831,10 @@ async function rowsSync(/** @type {Snapshot} */ snap) {
   rowFixes = rowView.kind === "none" || !rowView.row.length ? [] : blindFixes(rowView.row, (await placed(snap)).list);
   fill = rowView.kind === "row" ? await fillFor(snap, rowView.row) : null;
   overRow = rowView.kind === "row" ? await overRowFor(snap, rowView.row) : null;
+  // Two or more of the row's cabinets selected, but not all of them: the same offer for those only ("Uppers over these").
+  const picked = rowView.kind === "row" ? selectedOf(rowView.row, new Set(rowView.selected.map((c) => c.id))) : [];
+  overSel = rowView.kind === "row" && picked.length >= 2 && picked.length < rowView.row.length ? await overRowFor(snap, picked) : null;
+  overSelCount = picked.length;
   const isBase = rowView.kind === "base" ? rowView.base.id : null;
   // Another frame (a frame rebuilt for a change made here keeps what is typed meanwhile).
   if (isBase !== editingBase) {
@@ -3868,11 +3904,22 @@ const rowsPanel = await ui.registerPanel({
         for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === what))) await fixCabinet(d.id, what);
         return;
       }
+      // The same for the heights of one kind: each cabinet's own "Make it ... tall" fix, in turn.
+      const fixAllHeight = /^fixall_height_(base|wall|tall)$/.exec(id);
+      if (fixAllHeight) {
+        for (const d of diffsNow.filter((x) => x.lines.some((l) => l.fix === "height" && l.kind === fixAllHeight[1]))) await fixCabinet(d.id, "height");
+        return;
+      }
       const fix = /^fix_(\d+)_(kick|facing|height|pulls|shared|shop)$/.exec(id);
       if (fix) return fixCabinet(Number(fix[1]), /** @type {"kick" | "facing" | "height" | "pulls" | "shared" | "shop"} */ (fix[2]));
+      if (id === "overGo_selected" && v.kind === "row" && overSel && overSel.error === undefined) {
+        await flushEdit();
+        const mode = overSel.mode;
+        return exclusive(() => overRowNow(mode, "picked"));
+      }
       if (id === "overSpice" && v.kind === "row") {
         await flushEdit();
-        return exclusive(() => overRowNow("uppers", true));
+        return exclusive(() => overRowNow("uppers", "spice"));
       }
       const over = /^overGo_(uppers|base)$/.exec(id);
       if (over && v.kind === "row") {

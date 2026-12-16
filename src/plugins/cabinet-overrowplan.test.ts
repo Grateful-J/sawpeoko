@@ -4,7 +4,7 @@
 // overRowOffer returns, in one batch.
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, plan, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { overRowOffer, startedOver, type Offer, type Standing } from "../../plugins/cabinet-generator/overrowplan.js";
+import { overRowOffer, selectedOf, startedOver, type Offer, type Standing } from "../../plugins/cabinet-generator/overrowplan.js";
 import { heightsOf, projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
 import { pullPatch } from "../../plugins/cabinet-generator/pulls.js";
 import { IDENTITY, type Frame } from "../../plugins/cabinet-generator/row.js";
@@ -92,6 +92,26 @@ describe("uppers over a row of base cabinets", () => {
   });
 });
 
+describe("uppers over these: only the selected cabinets of the row", () => {
+  it("the selected cabinets, in the row's order; a selection of one has no offer of its own", () => {
+    const row = row3();
+    expect(selectedOf(row, new Set([3, 1])).map((c) => c.name)).toEqual(["Base 1", "Sink base 3"]);
+    expect(selectedOf(row, new Set([2])).length).toBe(1);
+    expect(selectedOf(row, new Set([9]))).toEqual([]);
+  });
+
+  it("the spans cover only the selected cabinets' x ranges: the unselected one between them gets none", () => {
+    const row = row3();
+    const picked = selectedOf(row, new Set([1, 3]));
+    // Others are the whole row, so a new upper is checked against the drawer base left out of the selection.
+    const o = good(overRowOffer({ row: picked, others: row, project: project(), draft, metric: false, taken: new Set(row.map((c) => c.name)), say }));
+    expect(o.made.map((m) => [inch(m.frame.translation[0]), inch(m.frame.translation[0]) + inch(m.sizes.width)])).toEqual([[0, 24], [42, 72]]);
+    expect(o.made.map((m) => m.over)).toEqual([["Base 1"], ["Sink base 3"]]);
+    expect(o.made.map((m) => m.sizes.name)).toEqual(["Wall 1", "Wall 2"]);
+    expect(o.done).toBe("Made 2 uppers over the row.");
+  });
+});
+
 describe("base cabinets under a row of uppers", () => {
   const walls = () => [stand(1, "Wall 1", "wall", 0, 30, { height: 39 * IN }), stand(2, "Wall 2", "wall", 30, 24, { height: 39 * IN })];
   const hung = (rows: Standing[]) => rows.map((c) => ({ ...c, world: { ...c.world, translation: [c.world.translation[0], 11.25 * IN, 54 * IN] as [number, number, number] } }));
@@ -116,6 +136,17 @@ describe("base cabinets under a row of uppers", () => {
     expect(o.made[0].sizes.base).toBe("none");
     // Hand: 36 in - 30 mm - 3.5 in = 31.3189 in.
     expect(inch(o.made[0].sizes.height)).toBeCloseTo(31.3189, 4);
+  });
+
+  it("under a ladder-base project the new bases stand on the ladder (3.5 in), not on the floor; a toe-kick project's stay at 0", () => {
+    const row = hung(walls());
+    const ladder = good(overRowOffer({ row, others: row, project: project("frame"), draft, metric: false, taken: new Set(), say }));
+    expect(ladder.made.map((m) => m.frame.translation.map((v) => inch(v) + 0))).toEqual([[0, 0, 3.5], [30, 0, 3.5]]);
+    const kick = good(overRowOffer({ row, others: row, project: project("toekick"), draft, metric: false, taken: new Set(), say }));
+    expect(kick.made.map((m) => m.frame.translation.map((v) => inch(v) + 0))).toEqual([[0, 0, 0], [30, 0, 0]]);
+    // The uppers are not moved by the ladder: they hang at the upper bottom on either project.
+    const up = good(offer(row3(), { project: project("frame") }));
+    expect(up.made.every((m) => inch(m.frame.translation[2]) === 54)).toBe(true);
   });
 });
 

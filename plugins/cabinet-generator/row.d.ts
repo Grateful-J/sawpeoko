@@ -58,6 +58,8 @@ export function floorRow<T extends { id: number; sizes: { top: string; nailers: 
 export function rightOf<C extends Cab>(cabs: C[], id: number): C[];
 export function placeNext(anchor: Cab, size: { width: number; depth: number; ends?: Cab["ends"] }, where: Place, filler?: number): Frame;
 export function lineUp(cabs: Cab[], all?: Cab[]): Map<number, Frame>;
+export function hangZ(kind: "base" | "wall" | "tall", endKind: "base" | "wall" | "tall" | null, project: { base: string; heights?: { upperBottom: number; ladder: number } | null } | null): number | null;
+export function hangRefusal(kind: "base" | "wall" | "tall", endKind: "base" | "wall" | "tall" | null, project: { heights?: unknown } | null): string | null;
 export interface BaseSizes {
   height: number;
   setback: number;

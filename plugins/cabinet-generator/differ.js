@@ -12,7 +12,23 @@ import { sharedDiffers } from "./shared.js";
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./project.js").Project} Project */
 /** One difference: its text (no cabinet name) and the fix that settles it: "kick" (remove its toe
- * kick), "facing" (use the laminate facing), "height" (make it the project's height, the button's words in `label`), or null (none: the owner chooses). @typedef {{ text: string, fix: "kick" | "facing" | "stock" | "height" | "pulls" | "shared" | "shop" | null, label?: string }} Difference */
+ * kick), "facing" (use the laminate facing), "height" (make it the project's height, the button's words in `label`; `kind` the height's kind and
+ * `want` the project's height in metres, for one button over several), or null (none: the owner chooses).
+ * @typedef {{ text: string, fix: "kick" | "facing" | "stock" | "height" | "pulls" | "shared" | "shop" | null, label?: string, kind?: "base" | "wall" | "tall", want?: number }} Difference */
+
+/** Two lengths, each written with the digits that tell them apart when they print the same: inches to the thousandth (31.819 in),
+ * millimetres one decimal more than a whole millimetre (800.4 mm); more digits only when a thousandth does not tell them apart.
+ * @param {number} a @param {number} b @param {boolean} metric @returns {[string, string]} */
+export function sayBoth(a, b, metric) {
+  const q = metric ? 0.001 : 0.0254;
+  const unit = metric ? "mm" : "in";
+  for (let d = metric ? 1 : 3; d <= 6; d++) {
+    const x = `${(a / q).toFixed(d)} ${unit}`;
+    const y = `${(b / q).toFixed(d)} ${unit}`;
+    if (x !== y || d === 6) return [x, y];
+  }
+  return [`${a}`, `${b}`];
+}
 
 /** Whether two lengths are the same stock: within a tenth of a millimetre. @param {number} a @param {number} b */
 const same = (a, b) => Math.abs(a - b) < 1e-4;
@@ -21,9 +37,10 @@ const same = (a, b) => Math.abs(a - b) < 1e-4;
  * The lines for one cabinet, in the order: toe kick, sheets, edges. Nothing when there is no project.
  * @param {Sizes} s @param {Project | null} project @param {(m: number) => string} say a thickness as text
  * @param {(m: number) => string} [len] a height as text (the panel's length writer); `say` when none
+ * @param {boolean} [metric] the cabinet's units: a height that prints the same as the project's is written to the finer step (sayBoth)
  * @returns {Difference[]}
  */
-export function differences(s, project, say, len = say) {
+export function differences(s, project, say, len = say, metric = false) {
   /** @type {Difference[]} */
   const out = [];
   if (!project) return out;
@@ -50,7 +67,10 @@ export function differences(s, project, say, len = say) {
   // before is offered the 31 13/16 in one; without it, half a millimetre is the same.
   if (want !== null && Math.abs(s.height - want) > (project.grid ? 1e-6 : 0.0005)) {
     const name = kind === "wall" ? "wall cabinets are" : kind === "tall" ? "tall boxes are" : "base boxes are";
-    out.push({ text: `${len(s.height)} tall, the project's ${name} ${len(want)}`, fix: "height", label: `Make it ${len(want)} tall` });
+    // Two heights that print the same (31 13/16 in and 31.8189 in) are written finer, so the line shows the difference.
+    let [a, b] = [len(s.height), len(want)];
+    if (a === b) [a, b] = sayBoth(s.height, want, metric);
+    out.push({ text: `${a} tall, the project's ${name} ${b}`, fix: "height", label: `Make it ${b} tall`, kind, want });
   }
   const f = project.facing;
   if (f) {

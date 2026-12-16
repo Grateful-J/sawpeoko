@@ -4,6 +4,24 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Heights that print the same, 2026-12-11)
+
+- **A height that differs by less than its print shows both sizes.** A box 31.8189 in tall against the project's 31 13/16 in printed as "31 13/16 in tall, the project's base boxes are 31 13/16 in": the same words for a real difference. Two heights that print the same are now written to the thousandth (31.819 in and 31.813 in), and to one decimal more in millimetres (800.4 mm and 800.0 mm).
+- **One button for every box of a kind.** With two or more cabinets off the project's height for their kind, **Make all 7 base boxes 31.813 in tall** (or upper cabinets, tall boxes) applies each cabinet's own "Make it ... tall" fix in turn. Each is its own undo step, as "Sizes to 1/32 in: all" is.
+
+### Added (Uppers over these, 2026-12-11)
+
+- **Uppers over some of a row.** Select two or more cabinets of a row and the rows panel offers **Uppers over these 2** beside "Uppers over it": one upper per selected base cabinet, over that cabinet only, at the project's upper bottom and height, as "Uppers over it" makes them. A row of uppers gets **Base under these 2** the same way. It is there too when the rest of the row has its uppers already. Each made cabinet is editable like any other; one undo step.
+
+### Added (Hang an upper on the floor, 2026-12-11)
+
+- **An upper on the floor has one fix.** An upper made before, or moved down onto the floor, stands at its base row's height and the room's check says so: "Wall 53 stands on the floor: an upper hangs at 54 in.", with **Hang it at 54 in**. It moves the upper straight up so its bottom is at the project's upper bottom, in one undo step, "Hang the upper". Without the project's heights it is not offered. Where another cabinet, an appliance, a window, a wall or the ceiling is in the way, the line says which and offers **Place it** instead.
+
+### Fixed (Uppers beside bases, 2026-12-11)
+
+- **Base under it stands on the ladder.** On a ladder-base project, "Base under it" made new bases on the floor, 3 1/2 in below their ladder; they now stand on the ladder's top, as the project's bases do. Uppers over it are unchanged.
+- **An upper made beside a base hangs at the project's upper bottom, and a base made beside an upper stands on the floor.** An upper added right or left of a base row was made at the base's floor, so it joined the row of bases and no longer offered "Uppers over it". Now it hangs at the upper bottom, and a base beside an upper stands on the floor (the ladder's top on a ladder project). With no project heights it is refused: "An upper beside a base needs the project's upper height: set the heights in Project setup." Cabinets beside one of their own kind are as they were.
+
 ### Fixed (Flaw hunt, 2026-12-12)
 
 - **Place**, **Add to run**, a run's fill and **Close gaps** no longer put a cabinet in a half wall, a doorway, over a window or through a wall. They say which, and nothing moves.

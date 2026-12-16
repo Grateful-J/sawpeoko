@@ -118,7 +118,7 @@ export interface Finding {
   spot?: Spot;
   tone: "error" | "warning" | "info";
   text: string;
-  fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void"; run?: string; half?: number; to?: number; cab?: number; what?: string; wall?: WallKey; cabs?: number[] };
+  fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void" | "hang"; run?: string; half?: number; to?: number; cab?: number; what?: string; wall?: WallKey; cabs?: number[] };
   /** Free space on a run a cabinet could stand in: from `a` to `b` from the run's left end, and where that is in words ("at its right end"). */
   fill?: { run: string; a: number; b: number; where: string };
 }
@@ -194,6 +194,7 @@ export function overlaps(p: V2[], q: V2[], tol?: number): boolean;
 export function kindOf(c: Cab): RunKind;
 export function kindFromParts(names: string[], height: number): RunKind | null;
 export function kindByPlace(c: Cab, kind: RunKind | null): RunKind | null;
+export function hangBlocked(room: Room, c: Cab, cabs: Cab[], to: number): string;
 export function fixedIn(room: Room, c: { min: V3; max: V3; world: Frame }, wall: WallKey): string;
 export function alongRun(room: Room, r: Run, c: Cab): { t0: number; t1: number; back: number; front: number; z0: number; z1: number };
 export function runOf(room: Room, c: Cab, fronts?: Map<string, number>): { run: Run; t0: number; t1: number } | null;

@@ -38,35 +38,37 @@ async function moveAlong(page: Page, from: V3, d: number) {
 test("an upper has no ladder base: its row's ladder runs under the floor cabinets only, and the panel says so", async ({ page }) => {
   test.setTimeout(240_000);
   await start(page);
-  await fld(page, panel, "preset").selectOption("base");
-  await type(page, "width", "24");
-  await generate(page, "Base 1");
-  await empty(page);
-  await pick(page, "place", "right");
+  // The upper first, on the floor with nothing beside it: beside a base it would hang at the project's upper bottom.
   await fld(page, panel, "preset").selectOption("wall");
   await type(page, "width", "24");
-  await generate(page, "Wall 2");
+  await generate(page, "Wall 1");
+  await empty(page);
+  await pick(page, "place", "right");
+  await fld(page, panel, "preset").selectOption("base");
+  await type(page, "width", "24");
+  await generate(page, "Base 2");
 
   // The upper is selected: no ladder fields, no button, one line.
+  await selectCabinet(page, "Wall 1");
   await expect(note(page, rows, "noBase")).toHaveText("Uppers hang on the wall: no ladder base.");
   await expect(action(page, rows, "makeBase")).toHaveCount(0);
   await expect(action(page, rows, "previewBase")).toHaveCount(0);
   await expect(page.locator(`[data-panel="${rows}"]`)).not.toContainText("Put the row on a ladder base");
 
   // The base cabinet beside it (the same row): its ladder runs under it alone, 24 in, and the upper stays where it was.
-  await selectCabinet(page, "Base 1");
+  await selectCabinet(page, "Base 2");
   await expect(note(page, rows, "noBase")).toHaveCount(0);
-  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText("Row of 2: Base 1, Wall 2");
+  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText("Row of 2: Wall 1, Base 2");
   await action(page, rows, "makeBase").click();
   await expect(hint(page)).toContainText("Made Base frame 1 under 1 cabinet");
-  await expect.poll(() => frameSpan(page)).toEqual([0, 24]);
+  await expect.poll(() => frameSpan(page)).toEqual([24, 48]);
   const ss = await solids(page);
-  expect(Math.min(...cabSolids(ss).map((s) => s.min[0]))).toBeCloseTo(0, 3);
-  // Wall 2 (x from 24) is on the floor still: nothing of it was lifted.
-  expect(Math.min(...ss.filter((s) => s.min[0] >= 24 - 1e-3).map((s) => s.min[2]))).toBeCloseTo(0, 3);
+  expect(Math.min(...cabSolids(ss).filter((s) => s.max[0] > 24 + 1e-3).map((s) => s.min[0]))).toBeCloseTo(24, 3);
+  // Wall 1 (x to 24) is on the floor still: nothing of it was lifted.
+  expect(Math.min(...ss.filter((s) => s.max[0] <= 24 + 1e-3).map((s) => s.min[2]))).toBeCloseTo(0, 3);
 
   // Select the upper again: still no ladder block.
-  await selectCabinet(page, "Wall 2");
+  await selectCabinet(page, "Wall 1");
   await expect(note(page, rows, "noBase")).toHaveText("Uppers hang on the wall: no ladder base.");
   await expect(action(page, rows, "selectBase")).toHaveCount(0);
 });

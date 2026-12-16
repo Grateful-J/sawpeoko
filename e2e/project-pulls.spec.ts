@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, empty, fld, generate, graph, openSection, panel, rows, selectCabinet, start } from "./kitchen";
+import { action, empty, fld, generate, graph, openSection, panel, pick, rows, selectCabinet, start } from "./kitchen";
 import { cutRowsM, openProjectSetup } from "./project";
 
 // Project setup > Hardware: one style, spacing and finish for upper and lower doors and drawers. Every cabinet is made with them,
@@ -54,8 +54,9 @@ test("the project's pulls are drawn on every new cabinet, one cabinet has its ow
   expect((await cutRowsM(page)).some((r) => r.name.includes(HANDLE))).toBe(false);
   await page.getByRole("tab", { name: "Kitchen" }).click();
 
-  // A wall cabinet takes the upper ones: two knobs.
+  // A wall cabinet takes the upper ones: two knobs. On its own: beside a base it needs the project's heights to hang at.
   await fld(page, panel, "preset").selectOption("wall");
+  await pick(page, "place", "apart");
   await openSection(page, "secFronts");
   await expect(page.locator(`[data-panel="${panel}"]`)).toContainText("Doors: knob · matte black.");
   await generate(page, "Wall 3");
