@@ -10,6 +10,8 @@ For the agent that builds it, step by step, and for the owner, who answers the q
 
 Nothing here changes a part, a cut or a file. It only reads.
 
+**2026-12-15:** the steps are on paper too, in `Assembly sheets.pdf` (`src/plans/steps.ts`, `stepView.ts`, `stepPages.ts`), in the order of decision 5 below, with the nest's label on every part in place of a letter. The clear names of decision 3 are still a question for the owner.
+
 ## What the owner decided (2026-12-06)
 
 1. **Order**: the report first (stages 1 to 3), then the screen.

@@ -4,12 +4,12 @@ import { IDENTITY } from "../../plugins/cabinet-generator/row.js";
 import type { Run } from "../../plugins/room-layout/room.js";
 import { base, IN, kitchen } from "../review/kitchen.testkit";
 import { planSummary } from "../review/plansummary";
-import { assembly, byLabel, letterOf, sentenceAbout } from "./assembly";
-import { assemblyPages } from "./assemblyPages";
+import { assembly, byLabel, letterOf } from "./assembly";
+import { assemblyPages, benchRows } from "./assemblyPages";
 import { frontView } from "./assemblyView";
 import { factsOf, type Fact } from "./facts";
 import { MIN_PT, type Shape } from "./shapes";
-import { lengths } from "./units";
+import { lengths, oneUnit, squareText } from "./units";
 
 const L = lengths({ units: "frac-in" });
 const NOW = new Date(2026, 11, 3);
@@ -60,14 +60,13 @@ describe("the square check", () => {
     expect(a.diagonal).toBe(Math.hypot(24 * IN, 34.5 * IN));
   });
 
-  it("prints the planner's sentence about the diagonals when a Hand row has one, and always the number", () => {
+  it("is said once on the first page, in the document's unit, and again at its step", () => {
     const a = assembly(alone("base"));
-    expect(a.diagonalSentence).toMatch(/check the diagonals \(equal within 1\/32 in, 1 mm\)/);
-    expect(a.hand.some((r) => r.text.includes(a.diagonalSentence!.replace(/\.$/, "")))).toBe(true);
-    expect(sentenceAbout([{ text: "No diagonal talk." }])).toBeNull();
     const pages = assemblyPages(a, "on no run", "Kitchen", NOW, L);
-    const texts = pages[0].shapes.filter((s): s is Extract<Shape, { k: "text" }> => s.k === "text").map((s) => s.s);
-    expect(texts.join(" ")).toContain("Both diagonals should read the same: 1067.5 mm (42.027 in)");
+    const texts = (ps: typeof pages) => ps.flatMap((p) => p.shapes).filter((s): s is Extract<Shape, { k: "text" }> => s.k === "text").map((s) => s.s);
+    expect(texts(pages.slice(0, 1))).toContain("From the front. Square when both diagonals across the back read 42.03 in.");
+    expect(texts(pages.slice(1))).toContain("42.03 in");
+    expect(squareText(a, lengths({ units: "mm" }))).toBe("1067.5 mm");
   });
 });
 
@@ -116,7 +115,7 @@ describe("a cabinet the planner refuses", () => {
 });
 
 describe("the sheet's page", () => {
-  it.each(PRESETS)("%s: nothing under %s pt, and the planner's Hand and Check rows are there verbatim", (preset) => {
+  it.each(PRESETS)("%s: nothing under %s pt, and every Hand and Check row for the bench is there verbatim", (preset) => {
     const f = alone(preset);
     const a = assembly(f);
     const pages = assemblyPages(a, "on no run", "Kitchen", NOW, L);
@@ -125,11 +124,14 @@ describe("the sheet's page", () => {
     const words = (t: string) => t.split(/\s+/).join(" ");
     const printed = words(pages.flatMap((p) => p.shapes).filter((s) => s.k === "text").map((s) => (s as { s: string }).s).join(" "));
     // Each row's text, wrapped across lines, reads back whole (checked by its first and last six words).
-    for (const r of a.hand) {
-      const w = words(r.text).split(" ");
+    const bench = benchRows(a);
+    for (const r of bench) {
+      const w = words(oneUnit(r.text, L)).split(" ");
       expect(printed).toContain(w.slice(0, 6).join(" ").split(" ").slice(0, 3).join(" "));
       expect(printed).toContain(w.slice(-3).join(" "));
     }
+    // Left out: the glue-up, which is the steps', and the rows that only name a setting to change before cutting.
+    for (const r of a.hand.filter((x) => !bench.includes(x))) expect(r.about === "Assembly" || (r.kind === "Check" && /: (choose |check the part's outline|no setting removes it|a saw can finish it)/.test(r.text)), r.text).toBe(true);
     expect(a.hand.length).toBe(f.plan!.rows.filter((r) => r[4] === "Hand" || r[4] === "Check").length);
   });
 

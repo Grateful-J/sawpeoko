@@ -130,16 +130,18 @@ const NEST_FIRST = "Nest the parts first to get their labels and sheets.";
 export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), checks?: FrameCheck[]): Page[] {
   const L = lengths(input);
   const sections = checklistSections(input, f, plan, L, checks);
+  // The label names the part on every paper. The letter (on the assembly sheet's front view) stands in only with no nesting.
+  const lettered = !input.nesting;
   const cols: Col[] = [
     { head: "", w: 18 },
     { head: "Label", w: 44 },
-    { head: "Part", w: WIDTH - 18 - 44 - 40 - 150 - 60 },
+    { head: "Part", w: WIDTH - 18 - 44 - 40 - 150 - (lettered ? 60 : 0) },
     { head: "Sheet", w: 40 },
     { head: `Size, T × W × L (${L.short})`, w: 150 },
-    { head: "Assembly", w: 60 },
+    ...(lettered ? [{ head: "Letter", w: 60 }] : []),
   ];
   const at = (i: number) => MARGIN + cols.slice(0, i).reduce((n, c) => n + c.w, 0);
-  const cellsOf = (r: ChecklistRow) => ["", r.tag, r.part, r.sheet, r.size, r.letter];
+  const cellsOf = (r: ChecklistRow) => ["", r.tag, r.part, r.sheet, r.size, ...(lettered ? [r.letter] : [])];
   const rowH = (r: ChecklistRow) => rowLines(cols, cellsOf(r)) * LEAD + ROW;
   const pieces = sections.reduce((n, s) => n + s.rows.length, 0);
 

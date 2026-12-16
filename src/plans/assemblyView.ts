@@ -1,8 +1,9 @@
 // The front view of a cabinet to scale: its parts as they stand (sides, top or stretchers, bottom,
 // shelves, the back's outline dotted, the toe kick, a blind stile, the drawer boxes), the doors and
-// drawer fronts outlined over them (dashed) with each door's hinge side marked, a letter on each
-// part (keyed to the parts table), and the carcass's width and height. Points, y down.
+// drawer fronts outlined over them (dashed) with each door's hinge side marked, its label on each
+// part (keyed to the parts table; a letter with no nest), and the carcass's width and height. Points, y down.
 import type { Assembly, PartItem, Placed } from "./assembly";
+import { textWidth } from "../cutlist/pdf";
 import { labelIn, type Box } from "./labels";
 import { dashedBox, GRAY, INK, line, MIN_PT, rect, text, type RGB, type Shape } from "./shapes";
 import type { Lengths } from "./units";
@@ -21,17 +22,18 @@ export interface View {
 }
 
 /** Where the badge goes: first free spot at or beside its anchor, so no two badges touch. */
-function free(anchor: [number, number], taken: Box[]): [number, number] {
+function free(anchor: [number, number], taken: Box[], w: number): [number, number] {
   for (let k = 0; k < 14; k++) {
-    const dx = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (BADGE + 1.5);
-    const b = { x: anchor[0] + dx - BADGE / 2, y: anchor[1] - BADGE / 2, w: BADGE, h: BADGE };
+    const dx = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (w + 1.5);
+    const b = { x: anchor[0] + dx - w / 2, y: anchor[1] - BADGE / 2, w, h: BADGE };
     if (!taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h)) return [anchor[0] + dx, anchor[1]];
   }
   return anchor;
 }
 
-/** The view in `box` (its top-left and size); `L` writes the carcass's width and height. */
-export function frontView(a: Assembly, L: Lengths, box: Box): View {
+/** The view in `box` (its top-left and size); `L` writes the carcass's width and height. `idOf` is what is written on a
+ * part's copy: its label off the nest, else the part's letter. */
+export function frontView(a: Assembly, L: Lengths, box: Box, idOf: (p: PartItem, copy: number) => string = (p) => p.letter): View {
   const all: Placed[] = a.parts.flatMap((p) => p.copies);
   const x0 = Math.min(0, ...all.map((c) => c.x0));
   const x1 = Math.max(a.width, ...all.map((c) => c.x1));
@@ -54,8 +56,9 @@ export function frontView(a: Assembly, L: Lengths, box: Box): View {
   const left = X(x0);
   const right = X(x1);
   const badge = (letter: string, anchor: [number, number], to?: [number, number]) => {
-    const [bx, by] = free(anchor, taken);
-    const b = { x: bx - BADGE / 2, y: by - BADGE / 2, w: BADGE, h: BADGE };
+    const w = Math.max(BADGE, textWidth(letter, MIN_PT, true) + 4);
+    const [bx, by] = free(anchor, taken, w);
+    const b = { x: bx - w / 2, y: by - BADGE / 2, w, h: BADGE };
     taken.push(b);
     badges.push({ letter, box: b });
     if (to) top.push(line(bx, by, to[0], to[1], { width: 0.4, rgb: GRAY }));
@@ -71,15 +74,16 @@ export function frontView(a: Assembly, L: Lengths, box: Box): View {
         else shapes.push(rect(r.x, r.y, r.w, r.h, { fill: FILL[kind], stroke: kind === "drawer" ? GRAY : INK, width: kind === "drawer" ? 0.4 : 0.7, tag }));
         // One badge per copy of a carcass part or a front; one per part for the drawer boxes and the back.
         if (k > 0 && (kind === "drawer" || kind === "back")) return;
+        const id = idOf(p, k);
         const cx = r.x + r.w / 2;
         const cy = r.y + r.h / 2;
-        if (kind === "front") badge(p.letter, [cx, r.y + Math.min(14, r.h / 2)]);
-        else if (kind === "back") badge(p.letter, [r.x + 9, r.y + 9]);
-        else if (Math.min(r.w, r.h) >= BADGE + 1 && kind !== "drawer") badge(p.letter, [cx, cy]);
+        if (kind === "front") badge(id, [cx, r.y + Math.min(14, r.h / 2)]);
+        else if (kind === "back") badge(id, [r.x + 9, r.y + 9]);
+        else if (Math.min(r.w, r.h) >= BADGE + 1 && kind !== "drawer") badge(id, [cx, cy]);
         else if (r.h > r.w && kind !== "drawer") {
           const leftSide = cx < (left + right) / 2;
-          badge(p.letter, [leftSide ? left - 12 : right + 12, cy], [leftSide ? left : right, cy]);
-        } else badge(p.letter, [r.x + Math.min(r.w / 2, 14), cy]);
+          badge(id, [leftSide ? left - 12 : right + 12, cy], [leftSide ? left : right, cy]);
+        } else badge(id, [r.x + Math.min(r.w / 2, 14), cy]);
       });
     }
   // Each door's hinge side.
