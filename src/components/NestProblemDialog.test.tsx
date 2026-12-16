@@ -172,3 +172,46 @@ describe("a missing sheet margin", () => {
     expect(container.textContent).not.toContain("Parts too close");
   });
 });
+
+describe("nest problem dialog, many of one problem", () => {
+  const open = (problems: Parameters<typeof NestProblemDialog>[0]["req"]["problems"], over: object = {}) => {
+    const onClose = vi.fn();
+    const onCnc = vi.fn();
+    const { container } = render(<NestProblemDialog req={{ what: "the Carbide Create files", problems, onSave: () => {}, onStock: () => {}, onCnc, ...over }} onClose={onClose} />);
+    return { container, onClose, onCnc };
+  };
+  const refused = [2, 3, 4, 9].map((n) => ({ kind: "sheetcheck" as const, tag: "", name: `Sheet ${n} of 26`, text: "the first pass must be deeper than the bit's up-cut part." }));
+
+  it("says a reason once, with every sheet it is about", () => {
+    const { container } = open(refused);
+    const rows = [...container.querySelectorAll(".nest-problems li")].map((x) => x.textContent);
+    expect(rows).toEqual(["Sheets 2 to 4, 9 of 26: the first pass must be deeper than the bit's up-cut part."]);
+  });
+
+  it("a refused file leads to CNC setup, and Esc closes it without a click first", () => {
+    const { container, onClose, onCnc } = open(refused);
+    expect([...container.querySelectorAll("button")].map((x) => x.textContent)).toEqual(["CNC setup…", "Cancel"]);
+    expect(container.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onCnc).not.toHaveBeenCalled();
+    fireEvent.click(within(container).getByRole("button", { name: "CNC setup…" }));
+    expect(onCnc).toHaveBeenCalledTimes(1);
+  });
+
+  it("has the focus inside whatever the problem, so Esc always works", () => {
+    for (const kind of ["sheetcheck", "spacing", "nobit", "toolfit", "cuts", "unplaced", "thickness", "measure"] as const)
+      for (const onCnc of [undefined, () => {}]) {
+        const { container } = open([{ kind, tag: "", name: "Sheet 1 of 1", text: "x" }], { onCnc });
+        expect(container.contains(document.activeElement), kind).toBe(true);
+      }
+  });
+
+  it("names six parts and counts the rest, all of them in the tooltip", () => {
+    const { container } = open(Array.from({ length: 9 }, (_, i) => ({ kind: "unplaced" as const, tag: `${i + 1}a`, name: `Side ${i + 1}`, text: "larger than every sheet" })));
+    const row = container.querySelector(".nest-problems li")!;
+    expect(row.textContent).toContain("6a Side 6 and 3 more: larger than every sheet");
+    expect(row.getAttribute("title")).toContain("9a Side 9");
+    expect(container.querySelector("header")!.textContent).toBe("9 parts will not be cut as drawn");
+  });
+});
