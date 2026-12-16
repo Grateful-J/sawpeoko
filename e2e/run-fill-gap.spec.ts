@@ -57,7 +57,7 @@ test("space left on a run is filled from its own line: the cabinets stand in it,
     near(c.x[1], hi, 0.01);
   }
   // Nothing left to say: the space is taken, the countertop was fitted in the same press, and the question is gone.
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 3 cabinets on 1 run.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 3 cabinets on 1 run.");
   await expect(room(page)).not.toContainText("left over");
   await expect(room(page)).not.toContainText("countertops do not match");
   await expect(line(page)).toHaveCount(0);
@@ -70,7 +70,7 @@ test("space left on a run is filled from its own line: the cabinets stand in it,
   await expect(line(page)).toHaveText("Run A · 28 1/4 in free at its left end");
   await fill(page, 2).click();
   await expect.poll(() => names(page)).toEqual(["A1 · Base 1", "A2 · Base 4", "A3 · Base 2", "A4 · Base 3"]);
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 4 cabinets on 1 run.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 4 cabinets on 1 run.");
   await expect(room(page)).not.toContainText("labels are out of date");
 
   // Leave it empty puts the question away; the line and its button stay.
@@ -108,7 +108,7 @@ test("on a ladder project the new cabinets stand on the ladder that is there: no
   await expect(hint(page)).toContainText("Run A: 2 cabinets, 14 1/8 in each, on Base frame 1.");
   near(await left(), 0.5, 0.01);
   for (const [lo, hi] of [[14.625, 28.75], [0.5, 14.625]]) near((await standing(page, lo, hi, true)).z[0], floor, 0.01);
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 3 cabinets on 1 run.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 3 cabinets on 1 run.");
 });
 
 test("deleting the middle splits the ladder, then selecting the row clears both frames in one step", async ({ page }) => {

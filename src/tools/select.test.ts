@@ -34,6 +34,21 @@ describe("Select tool", () => {
     expect(h.sel).toEqual([{ kind: "object", object: 1 }]);
   });
 
+  it("passes the hit inside a closed group to its editor only on a plain click", () => {
+    const hits: number[][] = [];
+    const graph = { context: null, path: [], nodes: [{ id:3, kind:"group", parent:null, name:"Room", label:"Room", locked:true }],
+      objects:[{id:1,parent:3}], sketches:[], meshes:[], definitions:[], tag_colors:{} };
+    const h = fakeHost({ _state: { groups: [], graph } as never, inspectPart: (node, part) => {
+      hits.push([node, part]);
+      return "Editing the appliance";
+    }});
+    const tool = new SelectTool(h);
+    for (const mods of [{shift:true},{ctrl:true},{}]) tool.onEvent(ev("click",[0,0,0],{picked:pickOf(face), ...mods}));
+    expect(hits).toEqual([[3,1]]);
+    expect(h.sel).toEqual([]);
+    expect(h.statuses.at(-1)?.text).toBe("Editing the appliance");
+  });
+
   it("a click on a grouped solid selects the group; a double-click opens it", () => {
     let entered: number | null = null;
     const I = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] };

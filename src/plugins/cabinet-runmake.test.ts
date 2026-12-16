@@ -87,13 +87,14 @@ describe("run-offers", () => {
   });
 
   it("refuses data that is not a question, with one line, and plans nothing", () => {
-    const bad: unknown[] = [null, 5, "base", [], { kind: "floor", length: 1, counts: [1] }, { kind: "base", length: 0, counts: [1] }, { kind: "base", length: -1, counts: [1] }, { kind: "base", length: Infinity, counts: [1] }, { kind: "base", length: NaN, counts: [1] }, { kind: "base", length: "5", counts: [1] }, { kind: "base", length: 1, counts: [] }, { kind: "base", length: 1, counts: [0] }, { kind: "base", length: 1, counts: [4] }, { kind: "base", length: 1, counts: [1.5] }, { kind: "base", length: 1, counts: [1, 1] }, { kind: "base", length: 1, counts: [1, 2, 3, 3] }, { kind: "base", length: 1, counts: "123" }, { kind: "base", length: 1 }];
+    const bad: unknown[] = [null, 5, "base", [], { kind: "floor", length: 1, counts: [1] }, { kind: "base", length: 0, counts: [1] }, { kind: "base", length: -1, counts: [1] }, { kind: "base", length: Infinity, counts: [1] }, { kind: "base", length: NaN, counts: [1] }, { kind: "base", length: "5", counts: [1] }, { kind: "base", length: 1, counts: [] }, { kind: "base", length: 1, counts: [0] }, { kind: "base", length: 1, counts: [9] }, { kind: "base", length: 1, counts: [1, 2, 3, 4] }, { kind: "base", length: 1, counts: [1.5] }, { kind: "base", length: 1, counts: [1, 1] }, { kind: "base", length: 1, counts: [1, 2, 3, 3] }, { kind: "base", length: 1, counts: "123" }, { kind: "base", length: 1 }];
     for (const b of bad) {
       const line = thrown(() => runOffers(b, at()));
       expect(line, JSON.stringify(b)).toMatch(/^[A-Z].*\.$/);
       expect(line).not.toContain("\n");
     }
     expect(readOffers({ kind: "wall", length: 2, counts: [3, 1] })).toEqual({ kind: "wall", length: 2, counts: [1, 3] });
+    expect(readOffers({ kind: "base", length: 6, counts: [8, 6, 7] }).counts).toEqual([6, 7, 8]);
   });
 });
 

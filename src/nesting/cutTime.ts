@@ -7,6 +7,7 @@
 //   contour, cutout: the outline (outside: plus the bit's circumference) once a pass;
 //   pocket: the area over the stepover (half the bit, as the file has it), once a pass;
 //   drill: a plunge to the depth at each circle.
+// A holding tab is a lift over it and a plunge back down, in each pass that goes deeper than its top.
 import type { WriteShape, WriteToolpath } from "../c2d/write";
 
 type P2 = readonly [number, number];
@@ -38,7 +39,7 @@ export function passesOf(depth: number, passDepth: number): number {
 }
 
 /** The minutes one toolpath cuts its shapes (lengths in mm, feeds in mm/min). */
-export function toolpathMinutes(t: Pick<WriteToolpath, "kind" | "side" | "depth" | "feed" | "plunge" | "passDepth"> & { tool: { diameter: number } }, shapes: readonly WriteShape[]): number {
+export function toolpathMinutes(t: Pick<WriteToolpath, "kind" | "side" | "depth" | "feed" | "plunge" | "passDepth" | "tabs"> & { tool: { diameter: number } }, shapes: readonly WriteShape[]): number {
   if (!(t.feed > 0) || !(t.plunge > 0) || !shapes.length) return 0;
   const d = t.tool.diameter;
   const passes = passesOf(t.depth, t.passDepth);
@@ -51,7 +52,14 @@ export function toolpathMinutes(t: Pick<WriteToolpath, "kind" | "side" | "depth"
   }
   const around = t.kind === "cutout" || t.side !== "inside" ? Math.PI * d : 0;
   const path = shapes.reduce((sum, s) => sum + outlineOf(s) + around, 0);
-  return passes * (path / t.feed) + plunges;
+  return passes * (path / t.feed) + plunges + (t.tabs ? tabMinutes(t.depth, t.passDepth, t.plunge, t.tabs.height, shapes) : 0);
+}
+
+function tabMinutes(depth: number, passDepth: number, plunge: number, height: number, shapes: readonly WriteShape[]): number {
+  const tabs = shapes.reduce((n, s) => n + (s.kind === "poly" ? (s.tabs?.length ?? 0) : 0), 0);
+  let up = 0;
+  for (let k = 1; k <= passesOf(depth, passDepth); k++) up += Math.max(0, Math.min(k * passDepth, depth) - (depth - height));
+  return (tabs * 2 * up) / plunge;
 }
 
 /** "about 42 min", "under a minute", "about 1 h 05 min". */

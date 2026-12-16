@@ -1,10 +1,13 @@
 // The cut list by assembly: each piece under the cabinet or base frame it is in.
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, Occurrence } from "../kernel/types";
+import { cutListCsv } from "../cutlist/csv";
 import { row } from "../cutlist/fixture";
 import { CutListPane, groupRows, type CutListPaneProps } from "./CutListPane";
 import { bookshelf } from "../cutlist/fixture";
+import { gluedNesting } from "../nesting/fixture";
+import { NestingSection } from "./NestingSection";
 
 afterEach(cleanup);
 
@@ -83,6 +86,62 @@ describe("Cut list pane: by assembly", () => {
     ...over,
   });
 
+  it("finds the exact copy, including its glue strips, even with identical assembly and part names", () => {
+    const n = gluedNesting();
+    const list = { ...bookshelf(), rows: [
+      row("Shelf", 2, [12, 176, 552], { occurrences: [occ(3), occ(4)], total: 2 }),
+      row("Back", 1, [12, 176, 552], { occurrences: [occ(7)] }),
+      row("Top", 1, [12, 176, 552], { occurrences: [occ(9)] }),
+    ] };
+    const before = JSON.stringify({ list, n });
+    const p = props({
+      list, byAssembly: true, ownerOf: () => "Twin",
+      ownerKeyOf: (item) => "node" in item && item.node === 4 ? "b" : "a",
+      onNest: vi.fn(), nestOpen: true,
+      nesting: (focus) => <NestingSection focus={focus} nesting={n} rounding="sixteenth" units="frac-in"
+        onStock={vi.fn()} onSettings={vi.fn()} onHover={vi.fn()} onSelect={vi.fn()} />,
+    });
+    const { rerender } = render(<CutListPane {...p} />);
+    const tags = () => Array.from(document.querySelectorAll("g.part.on"), (e) => e.getAttribute("data-tag"));
+    fireEvent.change(screen.getByLabelText("Find diagrams"), { target: { value: "#2" } });
+    expect(tags()).toEqual(["2"]);
+    const shelves = screen.getAllByRole("button", { name: "Find cuts for Twin · Shelf" });
+    fireEvent.click(shelves[0]);
+    expect(tags()).toEqual(["1a.1", "1a.2"]);
+    expect(document.querySelectorAll("g.part")).toHaveLength(3);
+    expect(screen.getByLabelText("Matching parts").textContent).not.toContain("1b");
+    fireEvent.click(screen.getByText("Back to parts"));
+    expect(document.activeElement).toBe(shelves[0]);
+    expect(tags()).toEqual(["2"]);
+    fireEvent.click(shelves[1]);
+    expect(tags()).toEqual(["1b"]);
+    fireEvent.click(screen.getByText("Clear"));
+    expect(tags()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Find cuts for Twin · Top" }));
+    expect(document.querySelector(".cut-focus")?.textContent).toContain("only with its grain across");
+    expect(document.querySelector("figure.nest-piece")).toBeNull();
+    expect(p.onSelectRows).not.toHaveBeenCalled();
+    expect(JSON.stringify({ list, n })).toBe(before);
+    rerender(<CutListPane {...p} list={{ ...list }} />);
+    expect(screen.queryByText("Back to parts")).toBeNull();
+  });
+
+  it("only locates counted, visible copies in the matching assembly rows", () => {
+    const list = { ...bookshelf(), visible_only: true, rows: [
+      row("Shelf", 1, [12, 176, 552], { occurrences: [occ(3), occ(4, false)], hidden: 1, total: 2 }),
+      row("Shelf pin", 1, [12, 10, 10], { occurrences: [occ(7)], included: false }),
+      row("Top", 1, [12, 176, 552], { occurrences: [occ(9)] }),
+    ] };
+    render(<CutListPane {...props({
+      list, visibleOnly: true, byAssembly: true, ownerOf, onNest: vi.fn(), nestOpen: true,
+      nesting: (focus) => focus && <output>{[3, 4, 7, 9].filter((node) => focus.includes({ node })).join(",")}</output>,
+    })} />);
+    expect(screen.queryByRole("button", { name: "Find cuts for Base 1 · Shelf pin" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Find parts"), { target: { value: "Shelf" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find cuts for Base 1" }));
+    expect(document.querySelector("output")?.textContent).toBe("3");
+  });
+
   it("draws a heading per assembly with its pieces, and the switch says so", () => {
     const onByAssembly = vi.fn();
     render(<CutListPane {...props({ byAssembly: true, onByAssembly, ownerOf })} />);
@@ -156,6 +215,48 @@ describe("Cut list pane: by assembly", () => {
     list.rows[1] = { ...list.rows[1], included: false };
     render(<CutListPane {...props({ list, byAssembly: true, ownerOf: named, ownerKeyOf })} />);
     expect([...document.querySelectorAll("tr.group")].map((tr) => tr.textContent)).toEqual(["Base 1 · 3 pieces", "Base 1 · 2 pieces"]);
+  });
+
+  it("opens a large kitchen by position, finds individual names and keeps the full export", () => {
+    const list = { ...bookshelf(), rows: Array.from({ length: 42 }, (_, i) => row("Side " + i, 1, [12, 372, 488], { key: { definition: i + 1 }, occurrences: [occ(i + 1)] })) };
+    const before = cutListCsv(list);
+    const exportList = vi.fn(() => cutListCsv(list));
+    const owner = (item: Item) => "node" in item && item.node <= 20 ? "C10 · Drawer base 34" : "C2 · Drawer base 2";
+    const instance = (item: Item) => "node" in item && item.node === 21 ? "Drawer 3 left" : null;
+    const p = props({ list, ownerOf: owner, instanceOf: instance, onCsv: exportList });
+    const { rerender } = render(<CutListPane {...p} />);
+    expect(rowsDrawn()).toHaveLength(0);
+    expect([...document.querySelectorAll("tr.group b")].map((b) => b.textContent)).toEqual(["C2 · Drawer base", "C10 · Drawer base"]);
+    fireEvent.click(screen.getByText("C2 · Drawer base"));
+    expect(rowsDrawn()).toHaveLength(22);
+    const find = screen.getByRole("searchbox");
+    fireEvent.change(find, { target: { value: "C2 drawer 3 LEFT" } });
+    expect(rowsDrawn()).toHaveLength(1);
+    fireEvent.click(screen.getByText("Drawer 3 left"));
+    expect(nodesOf(vi.mocked(p.onSelectRows).mock.calls[0][0])).toEqual([[21]]);
+    fireEvent.change(find, { target: { value: "C10 · Drawer base 34" } });
+    expect(rowsDrawn()).toHaveLength(20);
+    fireEvent.change(find, { target: { value: "absent" } });
+    expect(screen.getByRole("status").textContent).toContain("No matches");
+    fireEvent.click(screen.getByText("CSV"));
+    expect(exportList.mock.results[0].value).toEqual(before);
+    fireEvent.click(screen.getByText("Clear"));
+    expect(rowsDrawn()).toHaveLength(22);
+    fireEvent.click(screen.getByText("Expand all"));
+    expect(rowsDrawn()).toHaveLength(42);
+    fireEvent.click(screen.getByText("Collapse all"));
+    expect(rowsDrawn()).toHaveLength(0);
+    rerender(<CutListPane {...p} byAssembly={false} />);
+    expect(rowsDrawn()).toHaveLength(42);
+  });
+
+  it("Shift selects only matching rows, even across cabinets", () => {
+    const onSelectRows = vi.fn();
+    render(<CutListPane {...props({ list: shared(), byAssembly: true, ownerOf, onSelectRows })} />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "left" } });
+    fireEvent.click(rowsDrawn()[0]);
+    fireEvent.click(rowsDrawn()[1], { shiftKey: true });
+    expect(nodesOf(onSelectRows.mock.calls[1][0])).toEqual([[1], [11]]);
   });
 
   it("without the switch, no headings", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, frontZones, normalize, plan, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { CLEARANCE, doorHit, drawerHit, frontLines, obstaclesOf, sideGap, type Leaf, type Obstacle, type Self } from "../../plugins/cabinet-generator/clearance.js";
+import { CLEARANCE, doorHit, drawerHit, frontLines, obstaclesOf, pullHit, PULL_OUT, pullRoom, pullsOf, sideGap, type Leaf, type Obstacle, type Self, roomWall } from "../../plugins/cabinet-generator/clearance.js";
 import type { Cab } from "../../plugins/cabinet-generator/row.js";
 
 const IN = 0.0254;
@@ -147,6 +147,85 @@ describe("inside corner", () => {
   });
 });
 
+describe("pulls, 7/8 in out of their fronts", () => {
+  const pulls = { door: PULL_OUT, drawer: PULL_OUT };
+  const base = (o: Partial<Sizes> = {}, preset = "base") => normalize({ ...applyPreset(defaults(false), preset, false), ...o }, false);
+
+  it("are 7/8 in on a front that has one, and nothing on a push latch, a notch or no pull", () => {
+    expect(PULL_OUT / IN).toBeCloseTo(0.875, 12);
+    expect(pullsOf(base())).toEqual({ door: PULL_OUT, drawer: 0 });
+    expect(pullsOf(base({}, "drawers"))).toEqual({ door: 0, drawer: PULL_OUT });
+    expect(pullsOf(base({}, "mixed"))).toEqual({ door: PULL_OUT, drawer: PULL_OUT });
+    expect(pullsOf(base({ doorPull: "none" })).door).toBe(0);
+    expect(pullsOf(base({ zenyoung: true } as Partial<Sizes>)).door).toBe(0);
+    expect(pullsOf(base({ drawerPull: "notch" }, "drawers")).drawer).toBe(0);
+    expect(pullsOf(base({}, "open"))).toEqual({ door: 0, drawer: 0 });
+  });
+
+  it("a drawer's pull meets a wall 7/8 in before its face", () => {
+    // The wall is 21 1/2 in in front of a drawer that runs 21 in: the face clears it by 1/2 in, the pull does not (21 1/2 - 7/8 = 20 5/8).
+    const wall = ob("Wall", -5, 20, -22, -21.5);
+    const f = front(0.5, 14.5, 4, 8);
+    expect(drawerHit(f, 21 * IN, [wall])).toBeNull();
+    expect(drawerHit(f, 21 * IN, [wall], PULL_OUT)!.at / IN).toBeCloseTo(20.625, 9);
+    expect(drawerHit(f, 20.625 * IN, [wall], PULL_OUT)).toBeNull();
+    // Nearer than the pull: it meets at once, never at less than nothing.
+    expect(drawerHit(f, 21 * IN, [ob("Wall", -5, 20, -4, -0.5)], PULL_OUT)!.at).toBe(0);
+    expect(pullRoom("Trash 3", 24 * IN, [f], [wall], say, PULL_OUT)?.text).toBe("Trash 3: 20.625 in clear in front of its pull-out");
+  });
+
+  it("an open door's pull hits a wall 1/2 in past its hinges, and clears one 7/8 in past", () => {
+    const l = leaf("left", 0, 18);
+    expect(pullHit(l, PULL_OUT, [ob("Wall", -4, -0.5, -40, 0)])!.gap / IN).toBeCloseTo(0.5, 9);
+    expect(pullHit(l, PULL_OUT, [ob("Wall", -4, -0.875, -40, 0)])).toBeNull();
+    expect(pullHit(l, 0, [ob("Wall", -4, -0.5, -40, 0)])).toBeNull();
+    // The same from the other side, hinged right.
+    expect(pullHit(leaf("right", 0, 18), PULL_OUT, [ob("Wall", 18.5, 22, -40, 0)])!.gap / IN).toBeCloseTo(0.5, 9);
+  });
+
+  it("does not hit a fridge that stands only a little deeper: the pull is out by the door's free edge", () => {
+    // Open, an 18 in door's outer half (its pull) is 9 to 18 in out from the face at 3/4; the fridge ends 5 in out.
+    const l = leaf("left", 0, 18);
+    expect(pullHit(l, PULL_OUT, [ob("Fridge", -36, -0.5, -5, 24)])).toBeNull();
+    expect(pullHit(l, PULL_OUT, [ob("Fridge", -36, -0.5, -12, 24)])).not.toBeNull();
+    // A narrow door: the edge pull reaches 175 mm (6 7/8 in) from its free edge, so to 5 1/8 in from the hinges.
+    expect(pullHit(leaf("left", 0, 12), PULL_OUT, [ob("Fridge", -36, -0.5, -6.5, 24)])).not.toBeNull();
+    expect(pullHit(l, PULL_OUT, [ob("Upper", -36, -0.5, -40, 0, 30, 60)])).toBeNull();
+  });
+
+  it("the circle the free edge draws holds the pull on the way there", () => {
+    for (const w of [6, 9, 12, 18, 24]) for (const e of [1, 1.5, 3]) expect(Math.hypot(w - e, 0.875), `${w} in door, ${e} in in`).toBeLessThan(w);
+  });
+
+  it("says so in one line, with the hinge fix only when the other side clears", () => {
+    const zones = { leaves: [leaf("left", 0, 18)], drawers: [], doorBands: 1 };
+    const wall = ob("Wall", -4, -0.5, -40, 0);
+    const one = frontLines(self({ zones, pulls }), [wall], say);
+    expect(one.map((l) => [l.text, l.fix])).toEqual([["Base 2: Door's pull hits Wall when opened", "hinge"]]);
+    expect(one[0].why).toContain("0.875 in past the hinge edge, and Wall is 0.5 in from that edge");
+    expect(frontLines(self({ zones, pulls }), [wall, ob("Wall 2", 18.5, 22, -40, 0)], say)[0].fix).toBeUndefined();
+    // With no pull it is the hinges' clearance that is short, as before.
+    expect(frontLines(self({ zones }), [wall], say)[0].text).toContain("hinge side is 0.5 in from Wall: add a filler");
+  });
+
+  it("count on a cabinet that faces this one, not on the one beside it; the corner is still measured to the carcass", () => {
+    const own = { id: 1, name: "Base 1", width: 15 * IN, depth: 23 * IN, height: 34 * IN, world: ID, ends: { left: [], right: [] } } as Cab;
+    const s = base({ front: "overlay" });
+    const t = s.doorThickness > 0 ? s.doorThickness : s.thickness;
+    const at = (linear: number[][], translation: number[]) => ({ id: 2, name: "Base 2", width: 24 * IN, depth: 23 * IN, height: 34 * IN, world: { linear, translation: translation.map((v) => v * IN) }, ends: { left: [], right: [] }, sizes: s }) as unknown as Cab & { sizes: Sizes };
+    const [beside] = obstaclesOf(own, [at(ID.linear, [15, 0, 0])], []);
+    expect(beside.proud).toBeCloseTo(t, 12);
+    // Across a 40 in aisle, turned half round: its carcass front at y = -40, its pulls 7/8 in nearer than its doors.
+    const [across] = obstaclesOf(own, [at([[-1, 0, 0], [0, -1, 0], [0, 0, 1]], [24, -40, 0])], []);
+    expect(across.y1).toBeCloseTo(-40 * IN + t + PULL_OUT, 9);
+    // Round the corner, its carcass front 3 in past this one's side, facing it.
+    const [corner] = obstaclesOf(own, [at([[0, 1, 0], [-1, 0, 0], [0, 0, 1]], [18, 0, 0])], []);
+    expect(corner.turned).toBe(true);
+    expect(corner.x0).toBeCloseTo(18 * IN - t - PULL_OUT, 9);
+    expect(frontLines(self({ zones: { leaves: [leaf("left", 0, 15)], drawers: [], doorBands: 1 }, pulls }), [corner], say)).toEqual([]);
+  });
+});
+
 describe("obstaclesOf", () => {
   it("a door hung at 71 in clears a 70 in fridge but catches a taller one", () => {
     const upper: Cab = { id: 1, name: "Upper", width: 37 * IN, depth: 26 * IN, height: 22 * IN, world: { ...ID, translation: [0, 0, 71 * IN] } };
@@ -198,4 +277,10 @@ describe("frontZones agrees with the cuts", () => {
     expect(z.leaves[0].x0).toBeCloseTo(IN / 32, 9);
     expect(z.leaves[0].x1).toBeCloseTo(18 * IN - IN / 32, 9);
   });
+});
+
+it("a wall of the room is not mistaken for an upper cabinet called Wall 2", () => {
+  expect(roomWall("Wall 2")).toBe("room wall 2");
+  expect(roomWall("Half wall H1")).toBe("Half wall H1");
+  expect(roomWall(null)).toBe("a wall");
 });

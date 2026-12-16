@@ -347,4 +347,16 @@ test("an unnamed solid in a group that holds a component reads by the group's na
   const names = page.locator(".cutlist tbody tr[data-part] .name");
   // In Outliner order: the group's component, then its solids as drawn.
   await expect(names).toHaveText(["Shelf", "Carcass · solid", "Side"], { useInnerText: true });
+
+  // Follow the component from a filtered list, with Nesting still closed.
+  const before = await save(page, "CSV");
+  await page.getByLabel("Find parts").fill("Shelf");
+  const cuts = page.getByRole("button", { name: "Find cuts for Shelf" });
+  await cuts.click();
+  await expect(page.locator(".cut-matches")).toContainText("Shelf");
+  await expect(page.locator("g.part.on")).toHaveCount(1);
+  expect((await save(page, "CSV")).bytes).toEqual(before.bytes);
+  await page.getByRole("button", { name: "Back to parts" }).click();
+  await expect(cuts).toBeFocused();
+  await expect(page.getByLabel("Find parts")).toHaveValue("Shelf");
 });

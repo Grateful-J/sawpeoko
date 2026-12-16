@@ -108,6 +108,8 @@ export interface ToolHost {
   showValue(text: string): void;
   selection(): Entity[];
   setSelection(es: Entity[]): void;
+  /** A plain Select click inside a closed node. An editor can take the click and return a status line. */
+  inspectPart?(node: number, part: number): string | void;
   hover(e: Entity | null): void;
   /** Request a re-render of `view()`. */
   changed(): void;

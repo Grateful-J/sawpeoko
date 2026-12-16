@@ -153,6 +153,15 @@ describe("S3 hold-down", () => {
     expect(run(set(3, { type: "contour", offsetDir: 1, tabHeight: 3 }))).toEqual(quiet);
     expect(run(set(3, { type: "contour", offsetDir: 1, ignoreTabs: true })).warnings).toEqual([none]);
   });
+  it("a contour measures its tabs from the bottom of the cut: one that goes as deep as they are high leaves none", () => {
+    const at = (tabHeight: number) => run(set(3, { type: "contour", offsetDir: 1, depth: 19.575, breakThrough: null, tabHeight }));
+    const gone = (h: number) => `PROFILE_THRU: the tabs are ${h} mm high from the bottom of the cut, which goes 0.5 mm past the sheet, so no wood is left in them. Set Tab Height to the wood you want plus 0.5 mm.`;
+    expect(at(0.5)).toEqual({ problems: [], warnings: [gone(0.5)], ready: true });
+    expect(at(0.7).warnings).toEqual([gone(0.7)]);
+    expect(at(1)).toEqual(quiet);
+    // A Cutout's are measured from the bottom of the sheet.
+    expect(run(set(3, { tabHeight: 0.5 }))).toEqual(quiet);
+  });
   it("only the profile through cut is judged: an opening's parts, pockets and holes are not", () => {
     expect(run((m) => opening(m, { type: "contour", offsetDir: 0 })).warnings).toEqual([]);
   });
@@ -190,6 +199,13 @@ describe("S4 passes", () => {
     expect(run(set(2, { passDepth: 6.35 }))).toEqual(quiet);
     expect(run(set(2, { passDepth: 6.3505 }))).toEqual(quiet);
     expect(run(set(2, { passDepth: null }))).toEqual(quiet);
+  });
+  it("a compression bit is not told to take less: a shallower pass would chip the top face", () => {
+    const name = "Carbide 3D #214 8 mm compression (C3D214E)";
+    expect(run(set(3, { toolDiameter: 8, passDepth: 10.58, toolName: name })).warnings).toEqual(["PROFILE_THRU: takes 10.58 mm per pass with an 8 mm compression bit, deeper than the bit is wide. Right only when it is just past the bit's up-cut tip: deeper can snap the bit, shallower chips the top face."]);
+    expect(run(set(3, { toolDiameter: 8, passDepth: 8, toolName: name })).warnings).toEqual([]);
+    // The same pass in any other bit is still one to lower.
+    expect(run(set(3, { toolDiameter: 8, passDepth: 10.58, toolName: "8 mm up-cut" })).warnings).toEqual(["PROFILE_THRU: takes 10.58 mm per pass with an 8 mm bit, which can snap the bit or stall the router. Set depth per pass to 4 mm or less."]);
   });
   it("a pocket's stepover must be less than the bit", () => {
     expect(run(set(2, { stepover: 6.35 })).problems).toEqual(["POCKET_6.35MM: stepover 6.35 mm is not less than the 6.35 mm bit, so strips are left on the pocket's floor. Set stepover to 3.175 mm or less."]);

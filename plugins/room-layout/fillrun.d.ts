@@ -15,6 +15,8 @@ export const CABINETS: string;
 export const OFFERS: string;
 export const MAKE: string;
 export const COUNTS: number[];
+export const NEAR: number;
+export function countsFor(length: number): number[];
 export const LEAVE_ID: string;
 export function withUnit(shown: string, system: string, short: string): string;
 export interface Span {
@@ -24,6 +26,7 @@ export interface Span {
 export function offersAsk(r: Run, length?: number): { kind: string; length: number; counts: number[] };
 export function spanFree(room: Room, r: Run, cabs: Cab[], a: number, b: number): boolean;
 export function readOffers(answer: unknown, length: number): { offers: Offer[] | null; packs: Offer[]; why: string };
+export function runState(room: Room, id: string, cabs: Cab[]): "empty" | "space" | "filled";
 export function ladderOf(answer: unknown): string | null;
 export function fillNote(id: string, length: string, offers: Offer[] | null, why?: string, where?: string, kept?: string): { text: string; more?: string };
 export function scribeRoom(metric: boolean): number;

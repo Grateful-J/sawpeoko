@@ -38,7 +38,7 @@ test("Run from the toolbar measures a clear 56 in and builds two pairs without s
   await expect(note(page, roomPanel, "fillDepth")).toHaveText("Lowers 23 1/4 in deep · Uppers 12 in deep");
   expect(await topNames(page)).toEqual([]);
   await run(page, "2").click();
-  await expect(status(page)).toHaveText("No problems. 4 cabinets on 2 runs.");
+  await expect(status(page)).toHaveText("Layout fits. 4 cabinets on 2 runs.");
   await expect.poll(() => topNames(page)).toEqual(["A1 · Base 1", "A2 · Base 2", "B1 · Wall 1", "B2 · Wall 2"]);
   await checkSides(page, [20, 48, 76], 0, 23.25);
   await checkSides(page, [20, 48, 76], 54, 12);
@@ -60,7 +60,7 @@ test("upper-only replaces the empty lower run and removes the preview countertop
   await expect(run(page, "mode_wall")).toHaveAttribute("aria-pressed", "true");
   await expect(run(page, "2")).toContainText("2 × 27 3/4 in");
   await run(page, "2").click();
-  await expect(status(page)).toHaveText("No problems. 2 cabinets on 1 run.");
+  await expect(status(page)).toHaveText("Layout fits. 2 cabinets on 1 run.");
   expect(await topNames(page)).toEqual(["A1 · Wall 1", "A2 · Wall 2"]);
   expect(await tops(page)).toHaveLength(0);
 });
@@ -72,7 +72,7 @@ test("a user can mirror unequal lowers in one press with the same wall allowance
   await run(page, "p0").click();
   await expect(run(page, "match")).toBeInViewport();
   await run(page, "match").click();
-  await expect(status(page)).toHaveText("No problems. 4 cabinets on 2 runs.");
+  await expect(status(page)).toHaveText("Layout fits. 4 cabinets on 2 runs.");
   await checkSides(page, [.5, 20, 56], 0, 23.25);
   await checkSides(page, [.5, 20, 56], 54, 12);
 });
@@ -88,7 +88,7 @@ test("both on a ladder project keeps the uppers off the ladder", async ({ page }
   await run(page, "mode_both").click();
   await expect(run(page, "mode_both")).toHaveAttribute("aria-pressed", "true");
   await run(page, "2").click();
-  await expect(status(page)).toHaveText("No problems. 4 cabinets on 2 runs.");
+  await expect(status(page)).toHaveText("Layout fits. 4 cabinets on 2 runs.");
   expect(await topNames(page)).toContain("Base frame 1");
   near((await cab(page, "A1 · Base 1")).t[2], 3.5);
   await checkSides(page, [.5, 28.25, 56], 54, 12);
@@ -121,7 +121,7 @@ test("measuring inside a longer empty run uses only the marked stretch", async (
   await run(page, "mode_both").click();
   await expect(run(page, "2")).toHaveText("Build 2 × 28 in per row");
   await run(page, "2").click();
-  await expect(status(page)).toHaveText("No problems. 4 cabinets on 2 runs.");
+  await expect(status(page)).toHaveText("Layout fits. 4 cabinets on 2 runs.");
   await checkSides(page, [20, 48, 76], 0, 23.25);
   await checkSides(page, [20, 48, 76], 54, 12);
 });

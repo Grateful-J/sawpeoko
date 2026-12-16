@@ -49,7 +49,7 @@ You also need one drilling template for the shop, **Blum T65.1600.01**: [WW Hard
 
 | Part | Pick | Price seen 2026-12-03 | Link |
 |---|---|---|---|
-| Cabinet laminate | Merino 27112 Shibori Blue, matte | | [Merino](https://www.merinolaminates.com/en/design/27112-shibori-blue/) |
+| Cabinet laminate | Merino 27112 Shibori Blue, matte. No matching edge band: 4 x 10 ft sheets, glued on and flush trimmed ([LAMINATE.md](LAMINATE.md)) | | [Merino](https://www.merinolaminates.com/en/design/27112-shibori-blue/) |
 | Quartz countertop | MSI Calacatta Miraggio | $65 a sq ft installed | [Granite Selection](https://graniteselection.com/stone/calacatta-miraggio) |
 | | MSI Calacatta Luccia | $75 a sq ft installed | [Granite Selection](https://graniteselection.com/msi-quartz-countertops/calacatta-luccia/) |
 | | MSI Carrara Marmi | MSI's lowest price tier | [MSI](https://www.msisurfaces.com/BLOGS/post/2022/05/12/calculate-your-countertop-cost-for-10-popular-quartz-countertop-colors.aspx) |
@@ -60,7 +60,7 @@ You also need one drilling template for the shop, **Blum T65.1600.01**: [WW Hard
 
 A pull listed only as "5 in" can be 127 or 128 mm between the holes. Measure it before drilling.
 
-The Goldenwarm aluminum edge pull (LS7030, 128 mm centres, champagne bronze) is in Project setup > Cabinets > pulls, under "Use a saved pull" > "Known pulls". Its maker's page gives 40 mm by 20 mm and 150 mm long, M4 screws of 25 and 40 mm, and not where the screw holes sit: [docs/research/pulls-sources.md](research/pulls-sources.md). Measure the pull you have before drilling.
+**Goldenwarm champagne bronze finger edge pulls** are a style in Shop → Project setup → Hardware → Pulls. The 5-inch listing has a 150 mm grip and 128 mm screw centers. Enter the three measured pilot dimensions once. Existing door and drawer fronts can be updated in Kitchen. Match the test piece to the actual metal, screw and stock before machining the kitchen. See [the measurements](research/pulls-sources.md) and [project setup](PROJECT-DEFAULTS.md).
 
 ## Under-cabinet lights
 

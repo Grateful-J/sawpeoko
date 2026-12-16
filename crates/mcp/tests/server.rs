@@ -203,10 +203,10 @@ fn a_board_lands_where_it_is_asked_on_every_axis() {
         json!({"name": "Inch", "thickness": 0.75, "width": 12.0, "length": 36.0, "units": "in"}),
     );
     let hi = out["board"]["max_mm"].as_array().unwrap();
-    // Answers are to 0.1 mm: 36 in is 914.4 mm, and 3/4 in (19.05 mm) reads 19.0. The
+    // Answers are to 0.1 mm: 36 in is 914.4 mm, and 3/4 in (19.05 mm) reads 19.1. The
     // cut list keeps the exact sizes.
     assert_eq!(hi[0].as_f64().unwrap(), 914.4, "{out}");
-    assert_eq!(hi[2].as_f64().unwrap(), 19.0, "{out}");
+    assert_eq!(hi[2].as_f64().unwrap(), 19.1, "{out}");
     let rows = s.ok("cut_list", json!({}))["rows"].clone();
     let inch = rows
         .as_array()
@@ -261,6 +261,33 @@ fn each_change_is_one_undo_step_and_reports_the_cut_list_rows_it_moved() {
     // The library adds Walnut to the model with the board; one undo takes both away.
     let sum = s.ok("summary", json!({}));
     assert_eq!(sum["parts"][0]["material"], "Walnut");
+}
+
+/// A 3/4 in board is 19.05 mm, halfway between two tenths: moving it by any inch must not read
+/// as a change of size, and two boards of one thickness must read the same.
+#[test]
+fn a_three_quarter_inch_board_that_only_moves_keeps_its_size() {
+    let mut s = Session::new(&folder("halfway"));
+    let board = |s: &mut Session, x: f64| {
+        s.ok(
+            "add_board",
+            json!({"name": "Side", "thickness": 19.05, "width": 600.0, "length": 800.0, "length_axis": "z", "thickness_axis": "x", "position": [x, 0.0, 0.0]}),
+        )
+    };
+    let first = board(&mut s, 0.0);
+    let object = first["board"]["object"].as_u64().unwrap();
+    let size = first["changes"]["added"][0]["size_mm"].clone();
+    assert_eq!(size[0], 19.1, "{first}");
+    for inches in 1..40 {
+        let out = s.ok(
+            "apply_ops",
+            json!({"name": "Move", "ops": [{"op": "transform", "objects": [object], "nodes": [],
+                "xform": {"linear": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "translation": [f64::from(inches) * 0.0254, 0, 0]}}]}),
+        );
+        assert_eq!(out["changes"]["changed"], json!([]), "{inches} in: {out}");
+    }
+    let second = board(&mut s, 2000.0);
+    assert_eq!(second["changes"]["added"][0]["size_mm"], size);
 }
 
 /// #116: copy and array of a component instance by `nodes` alone, as an agent first wrote

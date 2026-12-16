@@ -64,6 +64,7 @@ export function regionOf(sketch: number, region: number): string {
 export function friendlyError(msg: string): string {
   return msg
     .replace(/\bno (object|solid) #\d+/g, "that solid no longer exists")
+    .replace(/\bthat is locked: unlock it first\b/g, "that is locked: unlock it first (select it, then press Unlock or Ctrl+L)")
     .replace(/\bno sketch #\d+/g, "that sketch no longer exists")
     .replace(/\bno region #\d+ in this sketch/g, "that region no longer exists")
     .replace(/\bno group #\d+/g, "that group no longer exists")

@@ -474,9 +474,12 @@ fn hex(h: u64) -> String {
 }
 
 /// Metres as millimetres to the nearest 0.1 mm, for answers (finer is not a size in wood,
-/// and the conversion leaves noise like 19.000000000000018). `-0.0` comes out as `0.0`.
+/// and the conversion leaves noise like 19.000000000000018). Rounded to the nanometre first:
+/// 3/4 in is 19.05 mm, halfway, and that noise alone sent one side of a cabinet to 19.0 and the
+/// other to 19.1, or said a board had changed size when it had only moved. `-0.0` comes out as `0.0`.
 fn mm(m: f64) -> f64 {
-    (m * 10_000.0).round() / 10.0 + 0.0
+    let nanometres = (m * 1e9).round();
+    (nanometres / 1e5).round() / 10.0 + 0.0
 }
 
 /// Where a file is on this machine, as the server sees it.
@@ -741,6 +744,25 @@ pub fn list() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 3/4 in is 19.05 mm, halfway between two tenths: it reads the same however it was worked out.
+    #[test]
+    fn a_size_halfway_between_tenths_reads_the_same_from_either_side() {
+        for m in [
+            0.01905,
+            0.01905 + 2e-17,
+            0.01905 - 2e-17,
+            0.1 + 0.01905 - 0.1,
+            3.0 + 0.01905 - 3.0,
+            0.6 - (0.6 - 0.01905),
+        ] {
+            assert_eq!(mm(m), 19.1, "{m:e}");
+        }
+        assert_eq!(mm(0.019), 19.0);
+        assert_eq!(mm(0.01904), 19.0);
+        assert_eq!(mm(-0.01905), -19.1);
+        assert!(mm(-1e-12).is_sign_positive());
+    }
 
     /// The read-back check: a file that does not read back as the model is never moved
     /// over the target, and one that does is.

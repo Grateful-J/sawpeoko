@@ -21,6 +21,7 @@
 // Lengths are metres inside. The guide's numbers are for calipers: inches to 0.001 with
 // millimetres, or millimetres, whatever the document's display precision.
 import { BLUM, CUP, MATERIALS, PIN, PLATE_HOLE, WEB, backInsetOf, holeClear, plan, runnerLine, stockMaterial, validate } from "./cabinet.js";
+import { frontLam } from "./laminate.js";
 import { partMesh } from "./mesh.js";
 import { apronOn } from "./sinkbase.js";
 
@@ -559,10 +560,12 @@ export function testCut(kind, s, metric, steps) {
       const sideTrim = side?.offset ? side.offset[1] : 0;
       const raw = ms.bandPremill > 0 ? "from the blank's edge as cut, before the pre-mill and the band" : "from the raw edge, before banding";
       const cupAt = CUP.radius * MM + ms.cupDistance;
+      const lam = frontLam(ms);
+      const mm2 = (/** @type {number} */ m) => Math.round((m / MM) * 100) / 100;
       const moved = planned.rows.filter((r) => /^Hinge cup, .*\(moved /.test(r[1]));
       out.rows = [
         ["Hinge cup centre, from the door's hinge edge", band ? `${L(cupAt)} from the banded edge (${L(cupAt - doorTrim)} ${raw})` : L(cupAt), `${CUP.radius} mm plus the boring distance${band ? ": Blum gives the boring distance from the door's edge, and with a band on, that edge is the band's face" : ""}. Off: the door turned or mirrored in the CAM program, or X and Y zero.${band ? " Off by about the band's thickness once banded: the band is not the thickness typed in Edge banding (measure it with calipers)." : ""}`],
-        ["Hinge cup depth", `${CUP.depth} mm`, "Off: Z zero or the CAM job's thickness (Machine check)."],
+        ["Hinge cup depth", lam ? `${mm2(CUP.depth * MM - lam)} mm in the bare wood: ${CUP.depth} once the laminate is on` : `${CUP.depth} mm`, "Off: Z zero or the CAM job's thickness (Machine check)."],
         ["Hinge cup centres, from the door's ends", moved.length ? `${L(ms.hingeInset)} (From top, bottom), but ${moved.length === 1 ? "one cup moved" : `${moved.length} cups moved`}: see the rows below that say moved` : `${L(ms.hingeInset)} (From top, bottom)`, "Off at both ends the same way: the door turned end for end."],
         ...(ms.front === "overlay"
           ? [["Mounting plate holes", `${PLATE_HOLE.dia} mm, ${PLATE_HOLE.depth} deep, ${CUP.plateSpacing} mm apart, ${CUP.plateSetback} mm from the side's ${sideBand ? `banded front edge (${L(CUP.plateSetback * MM - sideTrim)} ${raw})` : "front edge"}`, "Off: X and Y zero."]]

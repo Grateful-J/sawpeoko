@@ -120,7 +120,7 @@ test("an uppers run is filled at the run's bottom, with no ladder, even on a lad
   // so the room has nothing to warn about.
   await expect(hint(page)).toContainText("Run A: 2 cabinets, 28 1/4 in each. Run A is 12 3/4 in deep now, as they are.");
   await expect(hint(page)).not.toContainText("Base frame");
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 2 cabinets on 1 run.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 2 cabinets on 1 run.");
   await expect(page.locator(`[data-panel="${roomPanel}"]`)).not.toContainText("deeper than run");
   // Two steps back: the run's depth (the room then says what is deeper than it, with its button), then the cabinets.
   await undo(page);
@@ -164,7 +164,7 @@ test("a wall of base and wall cabinets is one flow at the top of the panel: fill
   await expect(line(page)).toHaveText("Run B · 57 in (1/2 in kept at the wall)");
   await fill(page, 2).click();
   await expect.poll(() => names(page)).toEqual(["A1 · Base 1", "A2 · Base 2", "B1 · Wall 1", "B2 · Wall 2"]);
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 4 cabinets on 2 runs.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 4 cabinets on 2 runs.");
   // Nothing more is asked: uppers are not offered over uppers, nor twice over run A.
   await expect(next).toHaveCount(0);
   await expect(line(page)).toHaveCount(0);
@@ -208,7 +208,7 @@ test("the shop's standard widths are offered first: 36 in + 20 1/2 in makes a 36
     near(c.y[0], 0, 0.01);
     near(c.z[0], 0, 0.01);
   }
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 2 cabinets on 1 run.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 2 cabinets on 1 run.");
   // One undo takes both (no ladder here), and the run asks again.
   await undo(page);
   await expect.poll(() => names(page)).toEqual([]);

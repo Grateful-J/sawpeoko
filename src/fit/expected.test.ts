@@ -284,6 +284,81 @@ describe("joints that are not compared", () => {
   });
 });
 
+describe("Drawer box corners > Step in the sides: the walls in the sides' steps, by hand", () => {
+  const step = { drawerCorner: "step" } as Partial<Sizes>;
+
+  it("with butt corners no wall is in a side: no such joint", () => {
+    const { pieces } = build("drawers");
+    expect(jointsOf(pieces).filter((j) => /sub-front|back$/.test(j.tongue) && /^Drawer \d+ (left|right)$/.test(j.socket))).toEqual([]);
+  });
+
+  it("inch drawers (15/32 in sides, 7/32 in bottom, Fit 0.015 in): 5.953 deep, tight at the floor and the shoulder, 5.937 under the back", () => {
+    const { s, pieces } = build("drawers", false, false, step);
+    const joints = jointsOf(pieces);
+    for (const side of ["Drawer 1 left", "Drawer 1 right", "Drawer 3 left"]) {
+      const front = expectedFor(jointOf(joints, side.replace(/ (left|right)$/, " sub-front"), side), pieces, s);
+      expect(front.kind).toBe("wall-step");
+      expect(front.cheekAxis).toBe(1);
+      expect(front.cheeks[0]).toBeNull();
+      value(front.cheeks[1], 0);
+      value(front.floorGap, 0);
+      value(front.depth, 5.953125);
+      expect(front.ends.filter(Boolean)).toEqual([]);
+      const jb = jointOf(joints, side.replace(/ (left|right)$/, " back"), side);
+      const back = expectedFor(jb, pieces, s);
+      expect(back.kind).toBe("wall-step");
+      value(back.cheeks[0], 0);
+      expect(back.cheeks[1]).toBeNull();
+      value(back.floorGap, 0);
+      value(back.depth, 5.953125);
+      expect(jb.ends).toHaveLength(1);
+      // 7/32 in (5.55625) and 0.015 in (0.381).
+      value(back.ends[0], 5.93725);
+    }
+  });
+
+  it("every stepped preset, both units: each wall's measured numbers are the expected ones, four or more a joint", () => {
+    let walls = 0;
+    for (const metric of [false, true]) {
+      for (const id of ["drawers", "mixed", "pantry"]) {
+        const { s, pieces } = build(id, metric, false, step);
+        for (const j of jointsOf(pieces)) {
+          if (!/^(Drawer \d+ (sub-front|back)|Tray \d+ (front|back))$/.test(j.tongue) || !/ (left|right)$/.test(j.socket)) continue;
+          expect(expectedFor(j, pieces, s).kind, `${id}: ${j.tongue} in ${j.socket}`).toBe("wall-step");
+          const r = compare(j, pieces, s);
+          expect(r.bad).toEqual([]);
+          expect(r.compared).toBeGreaterThanOrEqual(/back$/.test(j.tongue) ? 4 : 3);
+          walls++;
+        }
+      }
+    }
+    // Two units, each: 3 drawers, 1 drawer and the pantry's trays, 4 joints a box.
+    expect(walls).toBeGreaterThanOrEqual(2 * 4 * (3 + 1 + 1));
+  });
+
+  it("metric pantry trays (12 mm sides, 6 mm bottom, Fit 0.4 mm): 6 deep, 6.4 under the back", () => {
+    const { s, pieces } = build("pantry", true, false, step);
+    const joints = jointsOf(pieces);
+    const back = expectedFor(jointOf(joints, "Tray 1 back", "Tray 1 right"), pieces, s);
+    value(back.depth, 6);
+    value(back.ends[0], 6.4);
+    value(expectedFor(jointOf(joints, "Tray 1 front", "Tray 1 left"), pieces, s).depth, 6);
+  });
+
+  it("a wrong setting fails the comparison: a thicker side than was built gives another depth", () => {
+    const { s, pieces } = build("drawers", false, false, step);
+    const j = jointOf(jointsOf(pieces), "Drawer 1 sub-front", "Drawer 1 left");
+    expect(compare(j, pieces, { ...s, drawerThickness: 0.3 * 0.0254 } as Sizes).bad).toHaveLength(1);
+    const jb = jointOf(jointsOf(pieces), "Drawer 1 back", "Drawer 1 left");
+    expect(compare(jb, pieces, { ...s, fit: s.fit * 2 } as Sizes).bad).toHaveLength(1);
+  });
+
+  it("a trash pull-out is not stepped: its walls have no expected step", () => {
+    const { s, pieces } = build("trash", false, false, step);
+    expect(jointsOf(pieces).filter((j) => expectedFor(j, pieces, s).kind === "wall-step")).toEqual([]);
+  });
+});
+
 describe("the gap between two pieces that are not a joint", () => {
   const { s, pieces } = build("mixed");
   const piece = (n: string) => pieces.find((p) => p.name === n)!;

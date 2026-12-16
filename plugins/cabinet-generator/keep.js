@@ -181,8 +181,9 @@ export function liveKeysOf(all, nodes) {
 export const keptMetric = (kept, fallback) => (kept.d && typeof kept.d === "object" ? kept.m === 1 : fallback);
 
 /** Of the plugin's 64 KB: the cabinets (with their earlier states), and the base frames. The
- * rest is left for the other keys (the last cabinet, the legacy one) and the JSON around them. */
-export const BUDGET = { cabinets: 52 * 1024, bases: 10 * 1024 };
+ * rest is left for the other keys (the last cabinet, the legacy one) and the JSON around them.
+ * The void fillers' undone states are kept up to `voids`, out of the cabinets' share (main.js). */
+export const BUDGET = { cabinets: 52 * 1024, bases: 10 * 1024, voids: 6 * 1024 };
 
 /** The version of the panel's remembered draft (the new-cabinet settings). 2: the joint clearance
  * starts at 0.015 in (0.4 mm). A draft kept without a stamp, or with an older one, whose clearance is

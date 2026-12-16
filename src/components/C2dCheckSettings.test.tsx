@@ -27,7 +27,7 @@ describe("Check settings", () => {
     const hold = within(box).getByLabelText("Parts held by") as HTMLSelectElement;
     expect(hold).toBe(screen.getByTestId("c2d-hold"));
     expect([...hold.options].map((o) => o.textContent)).toEqual(["Not said", "Tabs", "Onion skin", "Tape, screws or vacuum"]);
-    expect(hold.value).toBe("unsaid");
+    expect(hold.value).toBe("tabs");
     const through = within(box).getByLabelText("Cut through by") as HTMLInputElement;
     expect(through).toBe(screen.getByTestId("c2d-through"));
     expect([through.type, through.value, through.step]).toEqual(["number", "0.5", "0.1"]);
@@ -47,13 +47,14 @@ describe("Check settings", () => {
 
   it("a change is kept, and checks the file already picked again at once", async () => {
     render(<C2dCheck />);
+    fireEvent.change(screen.getByTestId("c2d-hold"), { target: { value: "unsaid" } });
     pick(file("test-3-4-01.c2d"));
     const before = await screen.findByTestId("c2d-warnings");
     expect(before.textContent).toContain(loose);
     expect(screen.getByTestId("c2d-problems").textContent).not.toContain(loose);
 
     fireEvent.change(screen.getByTestId("c2d-hold"), { target: { value: "tabs" } });
-    expect(kept()).toEqual({ hold: "tabs", through: 0.5, chips: false });
+    expect(kept()).toMatchObject({ hold: "tabs", through: 0.5, chips: false });
     expect(screen.getByTestId("c2d-problems").textContent).toContain("Add tabs to every part.");
     expect(screen.getByTestId("c2d-warnings").textContent).not.toContain(loose);
     expect(screen.getByText("test-3-4-01.c2d")).toBeTruthy();
@@ -65,7 +66,7 @@ describe("Check settings", () => {
     expect(screen.getByTestId("c2d-warnings").textContent).not.toContain("is an up-cut bit");
 
     fireEvent.click(screen.getByTestId("c2d-chips"));
-    expect(kept()).toEqual({ hold: "other", through: 0.5, chips: true });
+    expect(kept()).toMatchObject({ hold: "other", through: 0.5, chips: true });
     expect(screen.getByTestId("c2d-warnings").textContent).toContain("is an up-cut bit");
 
     fireEvent.click(screen.getByTestId("c2d-chips"));
@@ -121,10 +122,10 @@ describe("Check settings", () => {
       throw new Error("blocked");
     });
     render(<C2dCheck />);
-    expect((screen.getByTestId("c2d-hold") as HTMLSelectElement).value).toBe("unsaid");
+    expect((screen.getByTestId("c2d-hold") as HTMLSelectElement).value).toBe("tabs");
     pick(file("test-3-4-01.c2d"));
-    await screen.findByTestId("c2d-warnings");
-    fireEvent.change(screen.getByTestId("c2d-hold"), { target: { value: "tabs" } });
-    expect(screen.getByTestId("c2d-problems").textContent).toContain("Add tabs to every part.");
+    expect((await screen.findByTestId("c2d-problems")).textContent).toContain("Add tabs to every part.");
+    fireEvent.change(screen.getByTestId("c2d-hold"), { target: { value: "other" } });
+    expect(screen.getByTestId("c2d-problems").textContent).not.toContain("Add tabs to every part.");
   });
 });

@@ -66,6 +66,14 @@ export const SOURCES = {
     confidence: "medium",
     report: "§2",
   },
+  "c3d-vfd": {
+    maker: "Carbide 3D",
+    document: "65 mm VFD spindle, ER-16 (guide)",
+    where: 'Specifications: 8,000 to 24,000 RPM, ±5%; "RPM is fully controlled by your G-code"',
+    url: "https://guides.carbide3d.com/65mm-vfd-er16/",
+    confidence: "high",
+    report: "§ The spindle (vfd-spindle-sources.md)",
+  },
   // §3: routers
   "ccr-shop": {
     maker: "Carbide 3D",

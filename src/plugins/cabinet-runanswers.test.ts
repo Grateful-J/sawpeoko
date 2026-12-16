@@ -68,11 +68,11 @@ const line = async (data: unknown) => {
 };
 
 describe("the Cabinet generator's answers to the Room layout", () => {
-  it("registers both requests", async () => {
+  it("registers its requests", async () => {
     // @ts-expect-error the plugin entry has no declaration file (it is a script, not a module others import)
     await import("../../plugins/cabinet-generator/main.js");
     await new Promise((r) => setTimeout(r, 300));
-    expect(Object.keys(host.answers).sort()).toEqual(["make-on-run", "run-offers"]);
+    expect(Object.keys(host.answers).sort()).toEqual(["laminated", "make-on-run", "make-void", "run-offers", "void-offers", "voids"]);
   });
 
   it("run-offers answers what fits and starts no batch; a bad question is one line", async () => {

@@ -6,7 +6,8 @@
 // A cabinet with `apron: "none"` never uses this.
 //
 // Axes are the cabinet's (cabinet.js): y = 0 the carcass front, z up from the floor.
-import { partMesh } from "./mesh.js";
+import { loft, rounded } from "./drawn.js";
+import { bowlRings, strainer } from "./undermount.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -130,29 +131,42 @@ export function apronRows(s, say, narrowed) {
 
 /** The sink's material in the model. @type {{ name: string, color: [number, number, number, number] }} */
 export const SINK = { name: "Farmhouse sink", color: [246, 246, 242, 255] };
+/** Its drain's. @type {{ name: string, color: [number, number, number, number] }} */
+export const SINK_DRAIN = { name: "Farmhouse sink drain", color: [96, 98, 102, 255] };
 /** How far the apron stands in front of the cabinet, and the rim's thickness: the same on all three sheets. */
 const APRON_DEEP = 2.25 * IN;
 const RIM = 0.4375 * IN;
-/** The bowl's walls as drawn: for the eye only. */
+/** The bowl's walls as drawn, its front one behind the apron, the apron's round edge and how far its drain is from its back: for the
+ * eye only (the sheets read print none). */
 const WALL = 1.75 * IN;
+const FRONT = 0.25 * IN;
+const EDGE = 0.375 * IN;
+const DRAIN = 5 * IN;
 
 /** The sink where it stands, to look at: never cut, and left out of the cut list. A typed sink's apron is not known, so it is not
- * drawn. @param {Sizes} s @returns {import("./cabinet.js").Part[]} */
+ * drawn. Two solids of one name, the bowl behind and the apron before it, and no line where they meet.
+ * @param {Sizes} s @returns {import("./cabinet.js").Part[]} */
 export function sinkShown(s) {
   if (!apronOn(s) || s.apron === "other" || s.apron === "none") return [];
   const k = sinkOf(s);
   const [w, h] = APRONS[s.apron].apron.map((v) => v * IN);
-  const side = (w - k.body) / 2;
-  const deep = APRON_DEEP + k.deep;
-  const size = /** @type {[number, number, number]} */ ([w, deep, k.high]);
-  const mesh = partMesh(SINK.name, size, [
-    { min: [0, APRON_DEEP, 0], max: [side, deep, k.high] },
-    { min: [w - side, APRON_DEEP, 0], max: [w, deep, k.high] },
-    // Under the rim, which lies on the rails: the bowl is an inch in.
-    { min: [0, APRON_DEEP, 0], max: [side + 1 * IN, deep, k.high - RIM] },
-    { min: [w - side - 1 * IN, APRON_DEEP, 0], max: [w, deep, k.high - RIM] },
-    { min: [0, 0, 0], max: [w, APRON_DEEP, k.high - h] },
-    { min: [side + WALL, APRON_DEEP, WALL / 2], max: [w - side - WALL, deep - WALL, k.high] },
-  ]);
-  return [{ name: SINK.name, material: SINK.name, blank: size, copies: [{ at: [(s.width - w) / 2, -APRON_DEEP, s.height - k.rail + RIM - k.high], name: SINK.name }], mesh, grain: "none", bought: true }];
+  const at = /** @type {[number, number, number]} */ ([(s.width - w) / 2, -APRON_DEEP, s.height - k.rail + RIM - k.high]);
+  const flat = (/** @type {number} */ z) => (/** @type {[number, number]} */ [x, y]) => /** @type {import("./mesh.js").V3} */ ([x, y, z]);
+  // The bowl, y = 0 at the apron's back: its rim lies on the rails, and under it the bowl is an inch in (and a hair in at its front
+  // and back, so the rim's under side is a face all round).
+  const tight = 1 * MM;
+  const body = (/** @type {number} */ inset) => rounded(inset, k.body - inset, inset ? tight : 0, inset ? k.deep - tight : k.deep, [tight, tight, 1 * IN, 1 * IN]);
+  const floor = WALL / 2;
+  const seam = (/** @type {import("./mesh.js").V3} */ a, /** @type {import("./mesh.js").V3} */ b) => a[1] < 2 * tight && b[1] < 2 * tight;
+  const bowl = loft(SINK.name, [body(IN).map(flat(0)), body(IN).map(flat(k.high - RIM)), body(0).map(flat(k.high - RIM)), body(0).map(flat(k.high)), ...bowlRings(WALL, k.body - WALL, FRONT, k.deep - WALL, k.high, floor)], { hide: seam });
+  // The apron, y = 0 its face: full size at its back, its face's edge rounded.
+  const face = (/** @type {number} */ inset, /** @type {number} */ y) => rounded(inset, w - inset, inset, h - inset, EDGE * 1.5 - inset).map(([x, z]) => /** @type {import("./mesh.js").V3} */ ([x, y, z]));
+  const apron = loft(SINK.name, [face(0, APRON_DEEP), ...[0, 1, 2, 3].map((i) => face(EDGE * (1 - Math.cos((Math.PI * i) / 6)), EDGE * (1 - Math.sin((Math.PI * i) / 6))))], { hide: (a, b) => a[1] > APRON_DEEP - tight && b[1] > APRON_DEEP - tight });
+  const drain = strainer(SINK_DRAIN.name);
+  const r = 1.75 * IN;
+  return [
+    { name: SINK.name, material: SINK.name, blank: [k.body, k.deep, k.high], copies: [{ at: [at[0] + (w - k.body) / 2, 0, at[2]], name: SINK.name }], mesh: bowl, grain: "none", bought: true },
+    { name: SINK.name, material: SINK.name, blank: [w, APRON_DEEP, h], copies: [{ at: [at[0], at[1], at[2] + k.high - h], name: SINK.name }], mesh: apron, grain: "none", bought: true },
+    { name: SINK_DRAIN.name, material: SINK_DRAIN.name, blank: [2 * r, 2 * r, 0.4 * IN], copies: [{ at: [s.width / 2 - r, k.deep - WALL - DRAIN - r, at[2] + floor], name: SINK_DRAIN.name }], mesh: drain, grain: "none", bought: true },
+  ];
 }

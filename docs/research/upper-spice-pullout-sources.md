@@ -99,3 +99,9 @@ Not read: any figure for heat or steam from a range below a spice rack (Rev-A-Sh
 - **Häfele and Knape & Vogt upper spice units**: their own spec sheets. Neither was found as a maker page.
 - **Blum TANDEM 563H technical data sheet**: the runner side allowance, the load in lb (static and dynamic), and whether a 563H may carry a pull-out shelf or tray (catalogue 2024, 563H section).
 - **Heat and steam beside a range**: the owner's range manual, and the maker's wording for a cabinet or pull-out beside a range.
+
+## Cabinet generator starting values
+
+The spice upper starts at 12 in (300 mm) wide, with 16 in (400 mm) of clear rack height, three tiers and one shelf above. The hinge inset starts at 2 in (50 mm). The pull-out sketch starts at 10 in (250 mm) deep and the door baskets at 3 in (75 mm). All are editable shop starting values. Rail and basket sizes and margins illustrate an organizer only. No mounting pattern or cut parts come from that sketch. The open option uses the cabinet floor as tier one and cuts one shelf per additional tier.
+
+The blind upper starts at 30 in (760 mm) wide with a 16 in (400 mm) blind end. Both are starting values. Check the [blind panel and filler notes](blind-corner-sources.md) for the return.

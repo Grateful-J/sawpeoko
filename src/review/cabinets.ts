@@ -6,8 +6,10 @@ import type { Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { keptFor, keptMetric, unpack, validFrame, type Kept } from "../../plugins/cabinet-generator/keep.js";
 import { heightKind } from "../../plugins/cabinet-generator/project.js";
 import { apply, compose, IDENTITY, invert, type Frame } from "../../plugins/cabinet-generator/row.js";
+import { microOn } from "../../plugins/cabinet-generator/microwave.js";
 import { sinkShown } from "../../plugins/cabinet-generator/sinkbase.js";
-import { frontProud, trimEnds } from "../../plugins/cabinet-generator/trim.js";
+import { frontProud, standOut, trimEnds } from "../../plugins/cabinet-generator/trim.js";
+import { withLaminateOn } from "../../plugins/room-layout/laminated.js";
 import { kindByPlace, type Cab as RoomCab, type FrameBox } from "../../plugins/room-layout/room.js";
 
 export type V3 = [number, number, number];
@@ -174,8 +176,11 @@ export function roomCabsOf(nodes: PacketNode[], defs: PacketDefinition[], roomGr
       const kind = kindByPlace(c, heightKind(m.sizes));
       if (kind) c.kind = kind;
     }
-    // A farmhouse sink is drawn in its cabinet, its apron in front of the doors, and is no part of it: the box starts at the doors.
-    if (m?.sizes && upright && sinkShown(m.sizes).length) {
+    // The model holds its wood: it is measured with its laminate on, as the room plugin does (laminated.js).
+    const lam = m?.sizes ? standOut(m.sizes) : null;
+    if (lam) Object.assign(out[out.length - 1], withLaminateOn(out[out.length - 1], lam), { under: lam[2] });
+    // A farmhouse sink, a microwave or a pull is drawn in its cabinet, in front of the doors, and is no part of it: the box starts at the doors.
+    if (m?.sizes && upright && (sinkShown(m.sizes).length || microOn(m.sizes) || m.sizes.doorLook || m.sizes.drawerLook || m.sizes.doorPull === "goldenwarm" || m.sizes.drawerPull === "goldenwarm")) {
       const c = out[out.length - 1];
       const front = apply(invert(c.world), m.world.translation)[1] - frontProud(m.sizes);
       c.min = [c.min[0], Math.max(c.min[1], front), c.min[2]];

@@ -55,6 +55,16 @@ describe("pullPatch: what a new cabinet takes from the project", () => {
     expect(tall).toMatchObject({ doorPull: "vertical", doorPullFrom: "bottom", doorPullEnd: 2.5 * IN });
   });
 
+  it("a farmhouse sink base keeps its pulls below the front stretcher, builds, and is not listed as off the project's", () => {
+    const farm = normalize(applyPreset(defaults(false), "farmhouse", false) as Partial<Sizes> & Record<string, unknown>, false);
+    expect(farm.doorPullEnd).toBeGreaterThan(project.base.end);
+    const s = { ...farm, ...pullPatch(farm, project) } as Sizes;
+    expect(s.doorPullEnd).toBe(farm.doorPullEnd);
+    expect(plan(s, false).error).toBeNull();
+    expect(plan({ ...s, doorPullEnd: project.base.end }, false).error).toMatch(/stretcher/);
+    expect(pullsDiffer(s, project)).toBeNull();
+  });
+
   it("a drawer takes the drawer rule and no door keys; a bought trash pull-out's front takes none", () => {
     const drawers = pullPatch(imperial({ layout: "drawers", drawers: 2 }), project);
     expect(drawers).toEqual({ pullHole: project.hole, drawerPull: "center", drawerPullFromTop: 1.5 * IN, pullSpacing: 3 * IN, drawerTwoAt: 0 });
@@ -192,4 +202,10 @@ it("project pulls leave a push-open door alone and still set drawer pulls", () =
   const mixed = pullPatch({ ...s, layout: "mixed" }, project);
   expect(mixed).toHaveProperty("drawerPull");
   expect(mixed).not.toHaveProperty("doorPull");
+});
+
+it("keeps project door pulls off a cabinet fitted with Zenyoung latches", () => {
+  const s = imperial({ layout: "mixed", zenyoung: true });
+  expect(pullPatch(s, project)).not.toHaveProperty("doorPull");
+  expect(pullPatch(s, project)).toHaveProperty("drawerPull");
 });

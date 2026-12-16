@@ -3,7 +3,7 @@
 // is the bottom, wall 2 the right, wall 3 the top, wall 4 the left) and checked again by reading each cabinet back with
 // alongRun, the way the room finds a cabinet on a run.
 import { describe, expect, it } from "vitest";
-import { COUNTS, doneLine, emptyLine, emptySpans, fillButtons, fillNote, fillPlan, ladderOf, LEAVE_ID, offersAsk, packDoneLine, packId, packLabel, filledRuns, readOffers, runNeeds, spanFree, withUnit, type Offer } from "../../plugins/room-layout/fillrun.js";
+import { countsFor, COUNTS, doneLine, emptyLine, emptySpans, fillButtons, fillNote, fillPlan, ladderOf, LEAVE_ID, offersAsk, packDoneLine, packId, packLabel, filledRuns, readOffers, runNeeds, spanFree, withUnit, type Offer } from "../../plugins/room-layout/fillrun.js";
 import { alongRun, apply, emptyRoom, frameOnRun, membership, runEnds, type Cab, type FrameBox, type Room, type Run } from "../../plugins/room-layout/room.js";
 
 const IN = 0.0254;
@@ -173,6 +173,32 @@ describe("the words", () => {
   it("what the room asks for", () => {
     expect(offersAsk(run(0, 10, 67))).toEqual({ kind: "base", length: 57 * IN, counts: [1, 2, 3] });
     expect(offersAsk(run(0, 10, 67, "wall")).kind).toBe("wall");
+  });
+});
+
+describe("how many cabinets a space is offered", () => {
+  it("up to 75 in: 1, 2 and 3, as before, but none under the smallest run, 9 in", () => {
+    for (const inches of [27, 33, 57, 66, 74]) expect(countsFor(inches * IN), `${inches} in`).toEqual(COUNTS);
+    expect(countsFor(18 * IN)).toEqual([1, 2]);
+    expect(countsFor(17.9 * IN)).toEqual([1]);
+    expect(countsFor(9 * IN)).toEqual([1]);
+    // Too short for any cabinet: one is still asked for, and the builder says why not.
+    expect(countsFor(5 * IN)).toEqual([1]);
+  });
+  it("a longer one: the three counts nearest 30 in each, worked out by hand", () => {
+    // 11 ft: 44, 33 and 26.4 in. 96 in: 48, 32, 24. 10 ft: 40, 30, 24.
+    expect(countsFor(132 * IN)).toEqual([3, 4, 5]);
+    expect(countsFor(96 * IN)).toEqual([2, 3, 4]);
+    expect(countsFor(120 * IN)).toEqual([3, 4, 5]);
+  });
+  it("never more than one fill makes, however long the wall", () => {
+    expect(countsFor(240 * IN)).toEqual([6, 7, 8]);
+    expect(countsFor(400 * IN)).toEqual([6, 7, 8]);
+  });
+  it("the answer is read for the counts that were asked", () => {
+    const length = 132 * IN;
+    const all = [2, 3, 4, 5].map((count) => ({ count, width: length / count, depth: 0.6, height: 0.8 }));
+    expect(readOffers({ offers: all }, length).offers?.map((o) => o.count)).toEqual([3, 4, 5]);
   });
 });
 

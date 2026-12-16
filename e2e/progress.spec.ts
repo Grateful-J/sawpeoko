@@ -1,0 +1,119 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { unsavedDialog } from "./helpers";
+import { savedFiles } from "./saved-files";
+
+// Progress (src/progress), as a person would at the machine: two Base cabinets nested on 4 x 4
+// plywood, Carbide Create files saved, a sheet marked cut, a part on it failed, what is left laid
+// out and saved under new numbers, the project saved and opened again, and a cabinet's part that
+// changed after it was cut.
+
+const CABINET = "com.sawhorse3d.cabinet-generator";
+const requireKernel = !!process.env.REQUIRE_KERNEL;
+type Nest = { pieces: { index: number; saw?: boolean; kind: string; placements: { tag: string }[] }[] };
+
+async function shop(page: Page) {
+  await page.goto("/?autosave=0&io=basic");
+  const vp = page.locator("main.vp");
+  await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
+  if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
+  await expect(vp).toHaveAttribute("data-kernel", "ready");
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  const plugin = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
+  await plugin.locator('[data-do="enable"]').click();
+  await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
+  await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
+  await page.locator(`[data-panel="${CABINET}/cabinet"] [data-field="preset"]`).selectOption("base");
+  await page.locator(`[data-panel="${CABINET}/cabinet"] [data-action="generate"]`).click();
+  await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await page.getByRole("button", { name: "Nesting ›" }).click();
+  const section = page.getByTestId("nesting");
+  await section.getByRole("button", { name: "Stock…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Stock" });
+  await dlg.getByRole("button", { name: /Use 4 × 4 plywood/ }).click();
+  await dlg.getByRole("button", { name: "Done" }).click();
+  await section.getByRole("button", { name: "CNC spacing" }).click();
+  await section.locator('[data-field="finish-saw"]').click();
+  await expect(section.locator('[data-field="finish-saw"]')).toBeChecked({ timeout: 10_000 });
+  await section.locator('[data-action="cnc-setup"]').click();
+  const setup = page.getByRole("dialog", { name: "CNC setup" });
+  await setup.getByRole("tab", { name: "Bits" }).click();
+  await setup.getByRole("combobox", { name: "Outlines" }).selectOption("seed-downcut");
+  await setup.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator('[data-testid="nesting"] > .btnrow')).not.toHaveAttribute("data-blocked", "true");
+  return section;
+}
+const nest = (page: Page) => page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never) as Promise<Nest>;
+async function save(page: Page, count: number) {
+  return savedFiles(page, count, async () => {
+    await page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" }).click();
+    const ask = page.getByRole("dialog", { name: "The nesting has problems" });
+    // The thickness is asked once ("Yes, cut"); after that only the bit warnings are left.
+    await ask.getByRole("button", { name: /^(Yes, cut|Save the Carbide Create files anyway)$/ }).first().click();
+  });
+}
+
+test("a saved plan is marked off as it is cut, a failed part is laid out again, and the record is in the project", async ({ page }) => {
+  test.setTimeout(180_000);
+  const section = await shop(page);
+  const progress = page.getByTestId("progress");
+  await page.locator('[data-jump-to="progress"]').click();
+  await expect(progress).toContainText("Save the Carbide Create files in Nesting");
+  const n = await nest(page);
+  const sheets = n.pieces.filter((p) => !p.saw && p.kind === "sheet");
+  const parts = n.pieces.reduce((k, p) => k + p.placements.length, 0);
+  const first = await save(page, sheets.length + 1);
+  const sum = page.getByTestId("cuts-sum");
+  await expect(sum).toContainText(`0 of ${parts} parts cut`, { timeout: 20_000 });
+  await expect(sum).toContainText(`${n.pieces.length} to go`);
+  await expect(sum).toContainText("min left");
+
+  // The next sheet is cut; one part on it failed.
+  const next = page.getByTestId("cuts-next");
+  const no = Number((await next.locator("b").first().innerText()).match(/\d+/)![0]);
+  const on = n.pieces.find((p) => p.index === no)!.placements.length;
+  expect(first.some((f) => f.name.startsWith(String(no).padStart(2, "0")))).toBe(true);
+  await next.getByRole("button", { name: "It is cut" }).click();
+  await expect(sum).toContainText(`${on} of ${parts} parts cut`);
+  const just = page.getByTestId("cuts-just");
+  const bad = just.locator(".part").first();
+  const tag = (await bad.getAttribute("data-part"))!.split(":")[1];
+  await bad.click();
+  await expect(sum).toContainText(`${on - 1} of ${parts} parts cut`);
+  await just.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("cuts-recut")).toContainText("1 part on no sheet yet (1 failed)");
+
+  // The whole job cannot be saved again: it would cut that sheet twice.
+  await page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" }).click();
+  await expect(page.locator("#hint")).toContainText("already cut");
+
+  // Only the failed part: one sheet, under a number no file has had, with the tag on its label.
+  await page.getByTestId("cuts-recut").getByRole("button", { name: /Only these/ }).click();
+  const figures = section.locator("figure.nest-piece");
+  await expect(figures).toHaveCount(1, { timeout: 20_000 });
+  await expect(figures.first()).toHaveAttribute("data-piece", String(n.pieces.length + 1));
+  await expect(figures.first().locator("g.part")).toHaveAttribute("data-tag", tag);
+  const again = await save(page, 2);
+  expect(again[0].name.startsWith(`${String(n.pieces.length + 1).padStart(2, "0")} `)).toBe(true);
+  await expect(page.getByTestId("cuts-recut")).toHaveCount(0, { timeout: 20_000 });
+  await expect(sum).toContainText(`${n.pieces.length} to go`);
+  await expect(section).toContainText("Every part is cut or on a sheet you have a file for.");
+
+  // Saved and opened again: the same record. Undo in the model does not un-cut a sheet.
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("ControlOrMeta+s")]);
+  const bytes = readFileSync(await dl.path());
+  await expect(page).toHaveTitle(/^(?!•)/);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(sum).toContainText(`1 sheet done`);
+  await page.reload();
+  await expect(page.locator("main.vp")).toHaveAttribute("data-kernel", "ready", { timeout: 15_000 });
+  await page.setInputFiles('input[type="file"]', { name: "shop.shz", mimeType: "application/zip", buffer: bytes }).catch(async () => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("ControlOrMeta+o")]);
+    await chooser.setFiles({ name: "shop.shz", mimeType: "application/zip", buffer: bytes });
+  });
+  if (await unsavedDialog(page).isVisible().catch(() => false)) await unsavedDialog(page).getByRole("button", { name: "Discard Changes" }).click();
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await expect(sum).toContainText(`${on - 1} of ${parts} parts cut`, { timeout: 30_000 });
+  await expect(sum).toContainText(`${n.pieces.length} to go`);
+});

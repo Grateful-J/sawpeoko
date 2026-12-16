@@ -20,5 +20,6 @@ export function apronIssue(s: Sizes, railEnd: number, wide: number, least: numbe
 /** How far from the doors' top their pull goes, in inches. */
 export function apronPull(s: { apron?: string }): number;
 export const SINK: { name: string; color: [number, number, number, number] };
+export const SINK_DRAIN: { name: string; color: [number, number, number, number] };
 export function sinkShown(s: Sizes): Part[];
 export function apronRows(s: Sizes, say: (m: number) => string, narrowed: boolean): [string, string, string, string, string][];

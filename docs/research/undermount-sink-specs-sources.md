@@ -2,6 +2,21 @@
 
 Researched 2026-12-12. Page fetching was down that day, so unless a row says otherwise a figure here was seen only in a search summary: re-read the linked document before the app, or a saw, cuts from it. This file holds what sources say. It holds no design: arithmetic, readings and recommendations were taken out.
 
+## Read later the same day: the makers' own sheets
+
+The PDFs were downloaded and read directly (Kraus's two sheets are pictures, read by eye). Where these differ from the search summaries below, these hold.
+
+| Sink | Overall | Bowl inside | Bowl depth | Least cabinet | Drain | Source | Conf. |
+|---|---|---|---|---|---|---|---|
+| Kraus KWU110-36 | 36 x 19 in, 9 1/2 in high | 34 x 16 in (17 in over the ledges) | 9 in | "39" Left to Right, 24" Front to Back" | "Rear Off-Set Drain", 3 1/2 in, its center 5 in from the bowl's right side and 5 in from its back | [spec sheet, rev. January 26, 2021](https://www.kraususa.com/media/catalog/product/documentation/KWU110-36-Spec-Sheet.pdf), p. 1 | High |
+| Kraus KWU110-32 | 32 x 19 in, 10 1/2 in high | 30 x 16 in (17 in over the ledges) | 10 in | "36" Left to Right, 24" Front to Back" | same | [spec sheet, rev. January 26, 2021](https://www.kraususa.com/media/catalog/product/documentation/KWU110-32-Spec-Sheet.pdf), p. 1 | High |
+| Ruvati RVG2080 | "32" (wide) x 19-1/4" (front-to-back)" | "30-1/4" (wide) x 16-3/4" (front-to-back)" | "9-1/2"" | "36" wide" | "Rear Center", "3 1/2"", no distance printed | [spec sheet](https://ruvati.com/wp-content/uploads/RVG2080.pdf), p. 1 (the Lowe's copy says the same) | High |
+
+- Reveal, both Kraus sheets: "It is not recommended to install this sink with a negative reveal. Doing so will prohibit the use of any workstation accessories as they will not fit."
+- Colors. Kraus's page for the 36 in lists "Sink Color Finish: Stainless Steel" and no other. The 32 in is also sold as KWU110-32/PGM: "Finish: Black Stainless Steel", "PVD GUNMETAL FINISH" ([page](https://www.kraususa.com/workstation-32-undermount-16-gauge-stainless-steel-single-bowl-kitchen-sink-in-gunmetal-pvd-finish-with-accessories.html)). Ruvati's sheet: "BK: Midnight Black WH: Arctic White ES: Espresso Brown UG: Urban Gray".
+- KWU110-30: its sheet could not be fetched. Kraus's page says 30 x 19 in overall, a 26 x 16 x 10 in bowl, a 33 in cabinet. The 26 in does not follow the other two (2 in less than the length), so it is not in the app.
+- Still not printed anywhere read: whether "cabinet" is framed or frameless, the clips' room, the cut-out's size (each box has a template).
+
 ## READ THIS FIRST: how solid these numbers are
 
 In this session every page fetch failed: Ferguson and Lowe's gave HTTP 403, and ruvati.com, kraususa.com, pdf.lowes.com, cdn.shopify.com and others failed with `getaddrinfo ENOTFOUND` (no DNS). Curl was not usable (sandbox; I did not try to get around that). I therefore did NOT open any maker PDF or retailer page myself. Everything below comes from the WebSearch tool, which returns a summary of the pages and sometimes quotes strings from them.

@@ -12,19 +12,28 @@
 //
 // Hardware is Blum: CLIP top cup hinges on System 32 mounting plates, and TANDEM 563H or
 // MOVENTO 763H undermount runners, sized and drilled from Blum's own tables (RUNNERS). Pulls
-// are two through holes, placed as asked, or a finger notch in a drawer front. Every hole is
+// use rear pilots, through holes or a finger notch in a drawer front. Every hole is
 // listed in `rows`, with whether the router drills it or a jig must (an edge bore).
 //
 // The parts are built in place (left side, right side, ...), so a part that is the mirror of
 // another is its own part with its own holes, and the DXF draws it from the face it is cut on.
+import { fitPull } from "./goldenwarm.js";
+import { heightKind } from "./project.js";
 import { matchFronts } from "./match.js";
 import { partMesh } from "./mesh.js";
+import { PAN, panBase, panRoom, panIssue, readPan, withoutPan } from "./panbase.js";
+import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
 import { normalizeTrim, trimDefaults } from "./trimsizes.js";
-import { hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsText } from "./sections.js";
+import { between, hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsOf, sectionsText } from "./sections.js";
+import { handleItem } from "./handles.js";
+import { DOOR_LOOKS, DRAWER_LOOKS, PULL_FINISHES } from "./pullstyle.js";
+import { microDefaults, microIssue, microRows, microStrip, normalizeMicro } from "./microwave.js";
+import { bowlDefaults, bowlIssue, bowlRows, bowlStretcher, normalizeBowl } from "./undermount.js";
 import { apronDefaults, apronDoorTop, apronIssue, apronLayout, apronOn, apronRows, normalizeApron } from "./sinkbase.js";
 import { trayPlan } from "./trays.js";
 import { cleanName } from "./project.js";
+import { LAM_DENSITY, LAM_MAX, LAM_MIN, faceLam, frontLam, lamStrips, pieceItem, readLaminate, sheetOf, stripItems, underFaces } from "./laminate.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -54,8 +63,8 @@ const MM = 0.001;
  * (butt joints), 8 mm dowels, or Confirmat screws. @typedef {"none" | "dowels" | "confirmat"} Fastener */
 /** Shelf-pin rows: a band around each shelf, or the full height on Blum Process 32's grid.
  * @typedef {"shelves" | "full"} LineBoring */
-/** @typedef {"center" | "top" | "notch" | "none"} DrawerPull */
-/** @typedef {"vertical" | "horizontal" | "none"} DoorPull */
+/** @typedef {"center" | "top" | "notch" | "goldenwarm" | "none"} DrawerPull */
+/** @typedef {"vertical" | "horizontal" | "goldenwarm" | "none"} DoorPull */
 /** @typedef {"top" | "bottom"} DoorPullFrom */
 /** Blum CLIP top hinges with BLUMOTION, self-closing or free swing with TIP-ON.
  * @typedef {"soft" | "self" | "push"} HingeClose */
@@ -71,15 +80,16 @@ const MM = 0.001;
  *   top: Top, stretcher: number,
  *   grainDoors: Run, grainFronts: Run, grainSides: SideGrain, grainHidden: HiddenGrain, grainMatch: boolean,
  *   base: Base, toeKick: number, toeSetback: number,
- *   back: boolean, backMount: BackMount, backInset: number, backGrooveDepth: number, wideGroove?: boolean, shopStep?: number,
+ *   back: boolean, backMount: BackMount, backInset: number, backGrooveDepth: number, wideGroove?: boolean, shopStep?: number, drawerCorner?: "step",
  *   front: Front, gap: number,
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
- *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose,
+ *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean,
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
- *   pullHole: number, drawerTwoAt: number,
+ *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
+ *   pullHole: number, drawerTwoAt: number, doorLook: import("./pullstyle.js").Look | "", drawerLook: import("./pullstyle.js").Look | "", pullFinish: import("./pullstyle.js").PullFinish, ownPulls: boolean, ownShared: boolean,
  *   doors: DoorCount, hingeSide: HingeSide, nailers: Nailers, nailerHeight: number,
  *   trashBins: TrashBins, trashUnit: TrashUnit, bin: Bin, binWidth: number, binLength: number, binHeight: number, trayHeight: number,
  *   band: boolean, bandCount: number,
@@ -89,8 +99,8 @@ const MM = 0.001;
  *   bandFronts: BandPick, bandCarcass: BandPick, bandShelves: BandPick,
  *   bandPremill: number, bandWasteEnd: number,
  *   stock: string,
- *   doorThickness: number, doorStock: string,
- * } & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./sections.js").SectionSizes} Sizes
+ *   doorThickness: number, doorStock: string, dealerFronts?:true,
+ * } & import("./laminate.js").LamSizes & import("./trimsizes.js").TrimSizes & import("./sinkbase.js").ApronSizes & import("./undermount.js").BowlSizes & import("./microwave.js").MicroSizes & import("./sections.js").SectionSizes & import("./specialuppers.js").SpiceSizes & import("./panbase.js").PanSizes} Sizes
  */
 /** @typedef {import("./mesh.js").Prism} Prism */
 /** @typedef {import("./mesh.js").Hole} Hole */
@@ -100,9 +110,10 @@ const MM = 0.001;
  *   name: string,
  *   material: string,
  *   blank: V3,
- *   copies: { at: V3, name?: string }[],
+ *   copies: { at: V3, name?: string, turn?: number[][] }[],
  *   mesh: import("./mesh.js").Mesh,
  *   grain: Grain,
+ *   bought?: boolean,
  *   bom?: BomItem[],
  *   finished?: V3,
  *   offset?: V3,
@@ -619,7 +630,7 @@ export function materialsFor(stock, doorStock) {
  * and leaves the stock, joinery and hardware (but the hinges' inset) as they were. Inches, then millimetres.
  * @typedef {{ id: string, label: string, name: string, layout: Layout, shelves: number, drawers: number, base: Base,
  *   in: [number, number, number], mm: [number, number, number], doorPullFrom?: DoorPullFrom, doorPullEnd?: [number, number],
- *   nailers?: Nailers, drawerPull?: DrawerPull, top?: Top, trashBins?: TrashBins, trashUnit?: TrashUnit, bin?: Bin, doors?: DoorCount, hingeInset?: [number, number], blind?: "left" | "right", apron?: "k6489" }} Preset
+ *   nailers?: Nailers, drawerPull?: DrawerPull, top?: Top, trashBins?: TrashBins, trashUnit?: TrashUnit, bin?: Bin, doors?: DoorCount, hingeInset?: [number, number], blind?: "left" | "right", apron?: "k6489", sections?: [Partial<import("./sections.js").SectionSizes>, Partial<import("./sections.js").SectionSizes>] }} Preset
  * @type {Preset[]}
  */
 export const PRESETS = [
@@ -646,6 +657,8 @@ export const PRESETS = [
   { id: "wall", label: "Wall cabinet · doors, nailers", name: "Wall", layout: "doors", shelves: 2, drawers: 0, base: "none", in: [30, 30, 12], mm: [600, 720, 300], doorPullFrom: "bottom", doorPullEnd: [2.5, 64], nailers: "both", hingeInset: [3.5, 50] },
   { id: "tall", label: "Tall pantry · needs sheets over 4 ft", name: "Pantry", layout: "doors", shelves: 4, drawers: 0, base: "toekick", in: [24, 84, 23.25], mm: [600, 2100, 560], doorPullFrom: "bottom", doorPullEnd: [30, 760], nailers: "top" },
   { id: "pantry", label: "Pull-out pantry · trays below, shelves above", name: "Pantry", layout: "sections", shelves: 0, drawers: 0, base: "toekick", in: [24, 84, 23.25], mm: [600, 2100, 560], nailers: "top" },
+  // The microwave's maker asks for 36 in from the floor to its opening: the section under it is the least, rounded up, that gives it.
+  { id: "microwave", label: "Tall · built-in microwave, doors over and under", name: "Microwave", layout: "sections", shelves: 0, drawers: 0, base: "toekick", in: [28, 84, 23.25], mm: [710, 2100, 600], nailers: "top", sections: [{ sections: 3, sec1In: "shelves", sec1Count: 1, sec1High: 30.75 * IN, sec2In: "microwave", sec3In: "shelves", sec3Count: 2 }, { sections: 3, sec1In: "shelves", sec1Count: 1, sec1High: 780 * MM, sec2In: "microwave", sec3In: "shelves", sec3Count: 2 }] },
   { id: "open", label: "Open shelves · no doors", name: "Shelves", layout: "shelves", shelves: 2, drawers: 0, base: "toekick", in: [30, 34.5, 12], mm: [600, 870, 300] },
 ];
 
@@ -660,13 +673,16 @@ export const PRESETS = [
  * @param {Sizes} s @param {string} id @param {boolean} metric @returns {Sizes}
  */
 export function applyPreset(s, id, metric) {
+  if (id === PAN.id) return panBase(applyPreset(s,"base",metric),metric);
+  if (SPECIAL_UPPERS.some((option) => option.id === id)) return specialUpper(applyPreset(s, "wall", metric), id, metric);
   const p = PRESETS.find((x) => x.id === id);
   if (!p) return s;
   const d = defaults(metric);
   const [w, h, dp] = metric ? p.mm.map((v) => v * MM) : p.in.map((v) => v * IN);
   const n = /(\d+)$/.exec(s.name)?.[1] ?? "1";
   /** @type {Sizes} */
-  const out = { ...s, name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
+  const out = { ...withoutPan(plainUpper(s)), name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
+  delete out.zenyoung;
   out.doorPullFrom = p.doorPullFrom ?? d.doorPullFrom;
   out.doorPullEnd = p.doorPullEnd ? (metric ? p.doorPullEnd[1] * MM : p.doorPullEnd[0] * IN) : d.doorPullEnd;
   out.nailers = p.nailers ?? d.nailers;
@@ -682,7 +698,7 @@ export function applyPreset(s, id, metric) {
   out.blind = p.blind ?? "none";
   out.blindWidth = d.blindWidth;
   out.blindPanel = d.blindPanel;
-  Object.assign(out, apronDefaults(), p.apron ? { apron: p.apron } : {}, sectionDefaults(metric));
+  Object.assign(out, apronDefaults(), bowlDefaults(), p.apron ? { apron: p.apron } : {}, sectionDefaults(metric), microDefaults(), p.sections ? (metric ? p.sections[1] : p.sections[0]) : {});
   return out;
 }
 
@@ -771,7 +787,7 @@ export function defaults(metric) {
         hardware: true, hingeInset: 100 * MM, cupDistance: 5 * MM, hingeClose: "soft",
         drawerPull: "center", drawerPullFromTop: 38 * MM, pullSpacing: 96 * MM, notchWidth: 100 * MM, notchDepth: 25 * MM,
         doorPull: "vertical", doorPullFrom: "top", doorPullEnd: 64 * MM, doorPullEdge: 38 * MM, doorPullSpacing: 96 * MM,
-        pullHole: 5 * MM, drawerTwoAt: 0,
+        pullHole: 5 * MM, drawerTwoAt: 0, doorLook: "", drawerLook: "", pullFinish: "champagne", ownPulls: false, ownShared: false,
         doors: "auto", hingeSide: "left", nailers: "none", nailerHeight: 75 * MM,
         // Placeholders (measure your bins): two 180 mm cutouts front to back fit the 457 mm runner
         // a 560 mm box takes.
@@ -779,7 +795,9 @@ export function defaults(metric) {
         ...bandDefaults(23 * MM),
         ...trimDefaults(true),
         ...apronDefaults(),
+        ...bowlDefaults(),
         ...sectionDefaults(true),
+        ...microDefaults(),
         stock: "", doorThickness: 0, doorStock: "",
       }
     : {
@@ -809,14 +827,16 @@ export function defaults(metric) {
         drawerPull: "center", drawerPullFromTop: 1.5 * IN, pullSpacing: 3 * IN, notchWidth: 4 * IN, notchDepth: 1 * IN,
         doorPull: "vertical", doorPullFrom: "top", doorPullEnd: 2.5 * IN, doorPullEdge: 1.5 * IN, doorPullSpacing: 3 * IN,
         // 3/16 in: the usual drill for the 8-32 screws US pulls take.
-        pullHole: (3 / 16) * IN, drawerTwoAt: 0,
+        pullHole: (3 / 16) * IN, drawerTwoAt: 0, doorLook: "", drawerLook: "", pullFinish: "champagne", ownPulls: false, ownShared: false,
         doors: "auto", hingeSide: "left", nailers: "none", nailerHeight: 3 * IN,
         // Bin cutouts are placeholders: measure your bins just under the lip.
         trashBins: "deep", trashUnit: "built", bin: "rv35", binWidth: 11 * IN, binLength: 8.5 * IN, binHeight: 17 * IN, trayHeight: 6 * IN,
         ...bandDefaults((15 / 16) * IN),
         ...trimDefaults(false),
         ...apronDefaults(),
+        ...bowlDefaults(),
         ...sectionDefaults(false),
+        ...microDefaults(),
         stock: "", doorThickness: 0, doorStock: "",
       };
 }
@@ -824,13 +844,13 @@ export function defaults(metric) {
 /** @param {Partial<Sizes> & Record<string, unknown> | null | undefined} saved @param {boolean} metric @returns {Sizes} */
 export function normalize(saved, metric) {
   const d = defaults(metric);
-  const s = /** @type {Record<string, unknown>} */ (saved && typeof saved === "object" ? { ...d, ...saved } : d);
+  const s = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (saved && typeof saved === "object" ? { ...d, ...saved } : d));
   const num = (/** @type {string} */ k) => {
     const v = s[k];
-    return typeof v === "number" && Number.isFinite(v) ? v : /** @type {number} */ (/** @type {Record<string, unknown>} */ (d)[k]);
+    return typeof v === "number" && Number.isFinite(v) ? v : /** @type {number} */ (/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d))[k]);
   };
   /** @template {string} T @param {string} k @param {readonly T[]} options @returns {T} */
-  const pick = (k, options) => (options.includes(/** @type {T} */ (s[k])) ? /** @type {T} */ (s[k]) : /** @type {T} */ (/** @type {Record<string, unknown>} */ (d)[k]));
+  const pick = (k, options) => (options.includes(/** @type {T} */ (s[k])) ? /** @type {T} */ (s[k]) : /** @type {T} */ (/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d))[k]));
   // An older save had no base: a toe kick of 0 meant none.
   const oldNoKick = !!saved && !("base" in saved) && s.toeKick === 0;
   const base = s.base === "none" || oldNoKick ? "none" : "toekick";
@@ -862,6 +882,8 @@ export function normalize(saved, metric) {
     // Only when on: a cabinet saved before the option keeps its record exactly.
     ...(s.wideGroove === true ? { wideGroove: true } : {}),
     ...(typeof s.shopStep === "number" && s.shopStep > 0 && s.shopStep <= SHOP_STEP_MAX + 1e-12 ? { shopStep: s.shopStep } : {}),
+    // Drawer box corners: only when stepped, so a cabinet saved before the option keeps its record exactly.
+    ...(s.drawerCorner === "step" ? { drawerCorner: /** @type {const} */ ("step") } : {}),
     front: pick("front", /** @type {const} */ (["overlay", "inset"])),
     gap: num("gap"),
     // Dowels or Confirmat screws replace the blind dados: never both.
@@ -880,19 +902,29 @@ export function normalize(saved, metric) {
     hardware: !!s.hardware,
     hingeInset: num("hingeInset"),
     cupDistance: num("cupDistance"),
+    ...(s.zenyoung === true ? { zenyoung: true } : {}),
     hingeClose: pick("hingeClose", /** @type {const} */ (["soft", "self", "push"])),
-    drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "none"])),
+    drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "goldenwarm", "none"])),
     drawerPullFromTop: num("drawerPullFromTop"),
     pullSpacing: num("pullSpacing"),
     notchWidth: num("notchWidth"),
     notchDepth: num("notchDepth"),
-    doorPull: pick("doorPull", /** @type {const} */ (["vertical", "horizontal", "none"])),
+    doorPull: pick("doorPull", /** @type {const} */ (["vertical", "horizontal", "goldenwarm", "none"])),
     doorPullFrom: pick("doorPullFrom", /** @type {const} */ (["top", "bottom"])),
     doorPullEnd: num("doorPullEnd"),
     doorPullEdge: num("doorPullEdge"),
     doorPullSpacing: num("doorPullSpacing"),
+    ...(s.doorPull === "goldenwarm" || s.drawerPull === "goldenwarm" ?
+      {edgeSetback:num("edgeSetback") ?? 0, edgeDiameter:num("edgeDiameter") ?? 0, edgeDepth:num("edgeDepth") ?? 0} : {}),
     pullHole: num("pullHole"),
     drawerTwoAt: num("drawerTwoAt"),
+    // How its pulls are drawn ("": drilled for, not drawn), and whether they are its own and not the project's (pulls.js).
+    doorLook: pick("doorLook", ["", ...DOOR_LOOKS]),
+    drawerLook: pick("drawerLook", ["", ...DRAWER_LOOKS]),
+    pullFinish: pick("pullFinish", /** @type {import("./pullstyle.js").PullFinish[]} */ (Object.keys(PULL_FINISHES))),
+    ownPulls: s.ownPulls === true,
+    // Its fronts, hinges or shelves are its own and not the project's (shared.js).
+    ownShared: s.ownShared === true,
     doors: pick("doors", /** @type {const} */ (["auto", "one", "two"])),
     hingeSide: pick("hingeSide", /** @type {const} */ (["left", "right"])),
     nailers: pick("nailers", /** @type {const} */ (["none", "top", "both"])),
@@ -937,20 +969,35 @@ export function normalize(saved, metric) {
     // Row features (trimsizes.js): what covers its sides, an opening beside it, a toe-kick skin, its sink.
     ...normalizeTrim(s, d),
     ...normalizeApron(s),
+    ...normalizeBowl(s),
     ...normalizeSections(s, metric),
+    ...normalizeMicro(s),
+    ...readSpice(s),
+    ...readPan(s),
     // The project sheet this cabinet is cut from, named in its materials: a bad name is none.
     stock: cleanName(s.stock) ?? "",
     // The doors' and drawer fronts' own sheet, when it is not the box's: its thickness (0 is the box's) and name.
     doorThickness: typeof s.doorThickness === "number" && Number.isFinite(s.doorThickness) && s.doorThickness >= 0 && s.doorThickness <= 2 * IN ? s.doorThickness : 0,
     doorStock: cleanName(s.doorStock) ?? "",
+    // Laminate cut from sheets (laminate.js): only when the cabinet has some, so one without it keeps its record exactly.
+    ...readLaminate(s),
+    ...(s.dealerFronts===true && s.doorStock==="Double-faced" ? {dealerFronts:/** @type {const} */ (true)} : {}),
   };
 }
 
-/** The doors' (and the blind panel's) own thickness: their own sheet's when `doorThickness` is set,
- * else the carcass's. @param {{ thickness: number, doorThickness?: number }} s */
-export function doorThick(s) {
+/** The sheet the doors (and the blind panel) are cut from: their own when `doorThickness` is set, else the carcass's.
+ * @param {{ thickness: number, doorThickness?: number }} s */
+export function doorCore(s) {
   return /** @type {number} */ (s.doorThickness) > 0 ? /** @type {number} */ (s.doorThickness) : s.thickness;
 }
+
+/** How thick a finished door (and the blind panel) is: its sheet, and the laminate on both its faces (laminate.js).
+ * @param {{ thickness: number, doorThickness?: number } & import("./laminate.js").LamSizes} s */
+export const doorThick = (s) => doorCore(s) + 2 * frontLam(s);
+
+/** How thick a finished drawer face is: its sheet, and the laminate on both its faces.
+ * @param {{ frontThickness: number } & import("./laminate.js").LamSizes} s */
+export const frontThick = (s) => s.frontThickness + 2 * frontLam(s);
 
 const BAND_SIZES = /** @type {const} */ (["0.018in", "1", "2", "3", "custom"]);
 /** A band's name or colour as typed: text without control characters, trimmed, at most 40
@@ -972,6 +1019,37 @@ export function nailerExtends(s) {
   const groove0 = s.depth - backInsetOf(s) - s.backThickness - s.fit / 2;
   return s.depth - s.thickness - s.fit / 2 - s.bit / 2 >= groove0 - 1e-9;
 }
+
+/**
+ * Drawer box corners > Step in the sides: how deep each side's inside face is cut down at its two
+ * ends, for the box's front and back walls to sit in; 0 when the corners are butt joints. As deep
+ * as the bottom's groove (`gd`: half the side or 1/4 in, the less), so one depth cuts both and they
+ * run into each other cleanly. 1/4 in in 1/2 in Baltic birch is the depth of a published drawer
+ * build (Popular Woodworking, "Fast-and-Easy Drawer Boxes"), and the standard lists rabbeted drawer
+ * sides, glued, with two or more fasteners a joint at most 3 in apart
+ * (docs/research/laminate-and-drawer-joint-sources.md, section 3; tested-joinery-sources.md, section 3).
+ * @param {Pick<Sizes, "drawerCorner">} s @param {number} gd
+ */
+export const drawerStep = (s, gd) => (s.drawerCorner === "step" ? gd : 0);
+
+/**
+ * The steps in one side of a drawer box or tray, in its inside face from x = `a`: at the front the
+ * whole height, for the front wall; at the rear from the top of the bottom's groove up, where the
+ * back stands (the bottom runs under it). Open at the side's end, so no fit is needed across them.
+ * @param {number} a @param {number} d the step's depth @param {number} wall the wall's thickness
+ * @param {number} length the side's @param {number} high the side's @param {number} grooveTop
+ * @returns {Prism[]}
+ */
+function stepCuts(a, d, wall, length, high, grooveTop) {
+  if (!d) return [];
+  return [
+    { min: [a, 0, 0], max: [a + d, wall, high] },
+    { min: [a, length - wall, grooveTop], max: [a + d, length, high] },
+  ];
+}
+
+/** The cut list's line for the steps. @param {number} wall @param {number} d @param {string} walls */
+const stepWords = (wall, d, walls) => `Sides stepped ${both(wall)} wide at both ends; ${walls} sit in the steps, each ${both(2 * d)} longer. Glue and brads, 2 or more a joint, at most ${both(3 * IN)} apart`;
 
 /** How much wider than the bit the back's groove is when `wideGroove` is on (1/64 in: a starting value, not a
  * maker's figure). The groove is then the bit's width plus this, so the bit cuts it as a pocket. */
@@ -1106,7 +1184,7 @@ export function issue(s, metric) {
 /**
  * @param {Sizes} s
  * @param {boolean} metric
- * @returns {{ error: string | null, parts: Part[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
+ * @returns {{ error: string | null, parts: Part[], grips?: import("./handles.js").Grip[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
  */
 export function plan(s, metric) {
   try {
@@ -1132,6 +1210,7 @@ export function binRoom(s, metric) {
 /** @param {Sizes} s @param {boolean} metric */
 export function validate(s, metric) {
   const t = s.thickness;
+  if (s.dealerFronts && s.lamFronts) return "The dealer already faced the fronts. Choose edges only.";
   const td = doorThick(s);
   /** A least value in the document's units: inches (with its text) or millimetres.
    * @param {number} inches @param {string} inText @param {number} mms */
@@ -1144,6 +1223,8 @@ export function validate(s, metric) {
   if (!stock(t)) return "The cabinet stock must be more than 0 and at most 2 in thick.";
   if (!stock(s.frontThickness)) return "The drawer front stock must be more than 0 and at most 2 in thick.";
   if (hasDoor && !stock(td)) return "The door stock must be more than 0 and at most 2 in thick.";
+  for (const [on, v] of /** @type {[unknown, unknown][]} */ ([[s.lamName, s.lamThick], [s.lamUnder === "other", s.lamUnderThick]]))
+    if (on && !(typeof v === "number" && v >= LAM_MIN - 1e-9 && v <= LAM_MAX + 1e-9)) return `The laminate must be ${LAM_MIN / MM} to ${LAM_MAX / MM} mm thick: measure the sheet.`;
   if (!stock(s.drawerThickness)) return "The drawer box stock must be more than 0 and at most 2 in thick.";
   if (!(s.backThickness > 0 && s.backThickness < t)) return "The back and drawer-bottom stock must be thinner than the cabinet stock.";
   const thinBack = least(3 / 32, "3/32 in", 2.5);
@@ -1242,6 +1323,7 @@ export function validate(s, metric) {
     const least = t + s.fit + WEB;
     if (!((s.slotStep ?? 0) >= least - 1e-9)) return `Shelf slots must be at least ${atLeast(least)} apart: a slot is ${both(t + s.fit)} wide and keeps 3 mm of wood to the next.`;
   }
+  if (hasDoor && s.zenyoung && s.hingeClose === "push") return "Choose one opener. Turn off the Zenyoung latch or change the TIP-ON hinge.";
   if (hasDoor && s.hingeClose === "push") {
     if (!overlay || blindOn(s)) return "TIP-ON needs a standard full-overlay door here. Change the front or choose another hinge.";
     if (!s.hardware) return "Turn on hardware drilling to check TIP-ON hinge spacing and plate clearances.";
@@ -1253,7 +1335,8 @@ export function validate(s, metric) {
   if (hasShelf && s.shelfType === "adjustable" && !(t - PIN.depth * MM >= WEB - 1e-9)) return `Shelf pin holes are ${PIN.depth} mm deep: adjustable shelves need cabinet stock at least ${PIN.depth + 3} mm thick, for 3 mm of wood behind each hole. Use fixed shelves, or thicker stock.`;
   if (s.hardware) {
     // Each check only where its holes are drilled: cups in a door, runner screws in the sides behind overlay drawers.
-    if (hasDoor && !(td - CUP.depth * MM >= WEB - 1e-9)) return `A Blum hinge cup is ${CUP.depth} mm deep: the door stock must be at least ${CUP.depth + 3} mm.`;
+    const cup = CUP.depth * MM - frontLam(s);
+    if (hasDoor && !(doorCore(s) - cup >= WEB - 1e-9)) return `A Blum hinge cup is ${CUP.depth} mm deep: the door stock must be at least ${Math.ceil(cup / MM - 1e-6) + 3} mm.`;
     if (hasDrawer && overlay && !(t - SYS.depth * MM >= WEB - 1e-9)) return `System screw holes are ${SYS.depth} mm deep: the cabinet stock must be at least ${SYS.depth + 3} mm.`;
     if (hasDoor && !(s.cupDistance >= CUP.minK * MM - 1e-9 && s.cupDistance <= CUP.maxK * MM + 1e-9)) return `The hinge cup boring distance must be ${CUP.minK} to ${CUP.maxK} mm (Blum CLIP top).`;
     if (!(s.pullHole > 0 && s.pullHole <= 12 * MM)) return "The pull hole must be more than 0 and at most 12 mm.";
@@ -1263,8 +1346,12 @@ export function validate(s, metric) {
   if (blindWrong) return blindWrong;
   const sectionsWrong = sectionsIssue(s);
   if (sectionsWrong) return sectionsWrong;
+  const microWrong = microIssue(s, sectionsOf(s), between(s), metric, both);
+  if (microWrong) return microWrong;
   const apronWrong = apronIssue(s, s.back && s.backMount !== "groove" ? s.depth - s.backThickness : s.depth, stretcherWidth(s, metric), stretcherWidth({ ...s, stretcher: metric ? 50 * MM : 2 * IN }, metric), both);
   if (apronWrong) return apronWrong;
+  const bowlWrong = bowlIssue(s, stretcherWidth(s, metric), metric, both);
+  if (bowlWrong) return bowlWrong;
   return bandIssue(s, metric);
 }
 
@@ -1272,7 +1359,7 @@ export function validate(s, metric) {
  * @param {Sizes} s
  * @returns {string | {
  *   t: number, kick: number, innerW: number, innerD: number, floor: number, ceiling: number,
- *   bands: import("./sections.js").Band[], zones?: { z0: number, z1: number, inside: string, count: number, door: boolean }[], dividers?: number[], seams?: number[],
+ *   bands: import("./sections.js").Band[], zones?: { z0: number, z1: number, inside: string, count: number, door: boolean }[], dividers?: number[], seams?: number[], rails?: { name: string, z0: number, z1: number }[],
  * }}
  */
 function openings(s) {
@@ -1396,10 +1483,17 @@ export function dowelLayout(d) {
  * The stretchers' width as built (metres). With dowels or Confirmat screws, at least the least
  * joint that takes Häfele's fewest dowels (DOWEL.upTo[0]): 37 mm from each edge, those between on
  * the 32 mm grid, 3 mm of wood to the rear one. Rounded up to a millimetre (metric) or a
- * sixteenth (inches). Blind dados and butt joints keep the width as set.
+ * sixteenth (inches). Blind dados and butt joints keep the width as set. An undermount sink between
+ * them makes them narrower, down to that least (undermount.js).
  * @param {Sizes} s @param {boolean} metric @returns {number}
  */
 export function stretcherWidth(s, metric) {
+  const narrowest = jointedWidth({ ...s, stretcher: 0 }, metric);
+  return bowlStretcher(s, jointedWidth(s, metric), narrowest, metric);
+}
+
+/** The stretchers' width their joints take, with no sink between them. @param {Sizes} s @param {boolean} metric */
+function jointedWidth(s, metric) {
   if (s.dados || s.fastener === "none") return s.stretcher;
   const n = DOWEL.upTo[0][1];
   const need = (2 * DOWEL.setback + (n - 2) * DOWEL.pitch + DOWEL.dia + WEB_MM) * MM;
@@ -1422,6 +1516,11 @@ const DOWEL_ITEM = `Dowel, ${DOWEL.dia} x 35 mm or shorter (the holes are ${DOWE
  * the one typed. @param {Sizes} s @param {boolean} metric @returns {Band[]}
  */
 export function bandList(s, metric) {
+  // Strips of the laminate: one band, as thick as the laminate and as wide as whatever it covers.
+  if (lamStrips(s)) {
+    const { name, thickness } = sheetOf(s);
+    return [{ n: 1, thickness, width: Math.max(s.thickness, doorCore(s), s.frontThickness), name, label: `${Math.round((thickness / MM) * 100) / 100} mm strips of ${name}` }];
+  }
   const raw = [
     { size: s.band1Size, thick: s.band1Thick, name: s.band1Name, width: s.band1Width },
     { size: s.band2Size, thick: s.band2Thick, name: s.band2Name, width: s.band2Width },
@@ -1456,6 +1555,7 @@ function bandIssue(s, metric) {
   // Nothing picked: nothing is banded, and nothing of the list is used.
   if (s.bandFronts === "none" && s.bandCarcass === "none" && s.bandShelves === "none") return null;
   if (!Number.isInteger(s.bandCount) || s.bandCount < 1 || s.bandCount > 3) return "Edge banding: list 1 to 3 bands.";
+  if (lamStrips(s) && s.bandPremill > 0) return "Strips of laminate are glued on by hand: set the edgebander pre-mill to 0.";
   const list = bandList(s, metric);
   for (const b of list) {
     if (!(b.thickness >= BAND.minThick - 1e-9 && b.thickness <= BAND.maxThick + 1e-9)) return `Band ${b.n} must be at least 0.1 mm and at most 6.35 mm (1/4 in) thick, Sawhorse's limits: thicker is solid-wood edging, not a band.`;
@@ -1466,7 +1566,7 @@ function bandIssue(s, metric) {
   const hasShelf = hasShelves(s) && s.shelfType === "adjustable";
   /** @type {[BandPick, string, string, number, boolean][]} which band each kind takes, what it is, what its edges are, the stock, and whether the cabinet has it */
   const kinds = [
-    [s.bandFronts, "Doors and drawer fronts", "the doors and drawer fronts", Math.max(hasDoor ? doorThick(s) : 0, hasDrawer ? s.frontThickness : 0), hasDoor || hasDrawer],
+    [s.bandFronts, "Doors and drawer fronts", "the doors and drawer fronts", Math.max(hasDoor ? doorCore(s) : 0, hasDrawer ? s.frontThickness : 0), hasDoor || hasDrawer],
     [s.bandCarcass, "The carcass's front edges", "the carcass", s.thickness, true],
     [s.bandShelves, "Adjustable shelves", "the adjustable shelves", s.thickness, hasShelf],
   ];
@@ -1709,20 +1809,22 @@ export function bandClash(parts) {
  * - shelves across the cabinet, along their span, where plywood is stiffest;
  * - everything else (the box's insides, the back, the toe kick, drawer boxes) free to turn,
  *   so the nester packs them tighter, or along their length if asked.
- * @param {Sizes} s @param {string} name @param {V3} blank @returns {Grain}
+ * - a door or drawer face laminated on both faces free to turn: none of its wood shows. `face` asks for its laminate's grain.
+ * @param {Sizes} s @param {string} name @param {V3} blank @param {boolean} [face] @returns {Grain}
  */
-export function grainFor(s, name, blank) {
+export function grainFor(s, name, blank, face = false) {
+  if (!face && MOVING.has(name) && frontLam(s) > 0) return "none";
   /** @type {"vertical" | "horizontal" | "any" | "length"} */
   const want = /door$/i.test(name) || name === "Blind panel"
     ? s.grainDoors
     : name === "Drawer front"
       ? // A trash pull-out's front is door-sized and reads as a door: it follows the doors.
         s.layout === "trash" ? s.grainDoors : s.grainFronts
-      : name === "Blind stile"
+      : name === "Blind stile" || name === "Microwave side strip"
         ? "vertical"
       : name === "Left side" || name === "Right side"
         ? s.grainSides
-        : name === "Shelf"
+        : name === "Shelf" || name === "Microwave rail"
           ? "horizontal"
           : s.grainHidden;
   if (want === "any") return "none";
@@ -1747,10 +1849,12 @@ export function flatImportOp(parts, at, materials = []) {
   const L = place.linear;
   /** @param {V3} p @returns {V3} */
   const apply = (p) => /** @type {V3} */ ([0, 1, 2].map((r) => L[r][0] * p[0] + L[r][1] * p[1] + L[r][2] * p[2] + place.translation[r]));
+  /** A copy turned in the cabinet's own axes (a void filler's upright on an angled wall): the cabinet's turn after it. @param {number[][] | undefined} turn */
+  const turned = (turn) => (turn ? L.map((row) => [0, 1, 2].map((c) => row[0] * turn[0][c] + row[1] * turn[1][c] + row[2] * turn[2][c])) : L);
   /** @type {Record<string, unknown>[]} */
   const nodes = [];
   parts.forEach((p, i) => {
-    for (const c of p.copies) nodes.push({ kind: "instance", definition: i, ...(c.name ? { name: c.name } : {}), xform: { linear: L, translation: apply(c.at) } });
+    for (const c of p.copies) nodes.push({ kind: "instance", definition: i, ...(c.name ? { name: c.name } : {}), xform: { linear: turned(c.turn), translation: apply(c.at) } });
   });
   /** @type {Record<string, unknown>} */
   const op = { op: "import", definitions: parts.map((p) => ({ name: p.name, items: [{ ...p.mesh, material: p.material }] })), nodes };
@@ -1816,7 +1920,7 @@ export function frontZones(s, metric) {
     .map((band, i) => ({ band, i }))
     .filter((x) => x.band.kind === "drawer")
     .map(({ i }) => {
-      const fb = shopBox(frontBox(i, s.frontThickness), step, true, cut);
+      const fb = shopBox(frontBox(i, frontThick(s)), step, true, cut);
       return { x0: fb.x0, x1: fb.x1, z0: fb.z0, z1: fb.z1, y: fb.y };
     });
   return { leaves, drawers, doorBands: doors.length };
@@ -1825,14 +1929,25 @@ export function frontZones(s, metric) {
 /**
  * @param {Sizes} s
  * @param {boolean} metric
- * @returns {{ parts: Part[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
+ * @returns {{ parts: Part[], grips?: import("./handles.js").Grip[], rows: string[][], runner: RunnerLength | null, holes: number, room: BinRoom | null }}
  */
 function build(s, metric) {
+  // A hand-fitted latch uses no door pull, whatever the project sets.
+  // Keep the pull preference for switching back. Drawer hardware is independent.
+  if (s.zenyoung) s = { ...s, doorPull: "none" };
   const wrong = validate(s, metric);
   if (wrong) throw new Error(wrong);
   const fit = openings(s);
   if (typeof fit === "string") throw new Error(fit);
-  const { t, kick, innerW, innerD, floor, ceiling, bands, zones = [], dividers = [], seams = [] } = fit;
+  const { t, kick, innerW, innerD, floor, ceiling, bands, zones = [], dividers = [], seams = [], rails: microRails = [] } = fit;
+  if (s.panSide) {
+    const problem = panIssue(s,innerD);
+    if (problem) throw new Error(problem);
+  }
+  if (s.spice) {
+    const problem = spiceIssue(s, innerD);
+    if (problem) throw new Error(problem);
+  }
   /** Stacked boxes (sections.js): each section a box of its own, and `seams` the planes they meet at. */
   const stackOn = seams.length > 0;
   /** Each box, bottom to top: the underside of its bottom (`z0`), the top of its top (`z1`), where its sides start (`edge`: the
@@ -1868,6 +1983,7 @@ function build(s, metric) {
   const parts = [];
   /** @type {string[][]} */
   const rows = [];
+  if (s.spice && s.spice !== "open") rows.push(["Spice rack", "Check the actual insert and its mounting template before cutting. No organizer mounting holes are drilled.", "-", "-", "Check"]);
   /** Each part copy's outline cuts (outlineCuts), for the shop sheet's list of non-rectangles. @type {{ who: string, why: string, fix: string, notch: boolean }[]} */
   const outlines = [];
 
@@ -1885,23 +2001,35 @@ function build(s, metric) {
    */
   const add = (name, material, size, prisms, holes, copy, bom = [], edges = []) => {
     for (const c of outlineCuts(size, prisms)) outlines.push({ who: copy.name ?? name, ...c });
-    let blank = size;
-    let cuts = prisms;
-    let drills = holes;
-    let place = copy;
+    // A laminated front: its wood is a layer thinner on each face, set in by one, every cut where it was in the finished part.
+    const lam = MOVING.has(name) ? lamF : 0;
+    const wood = lam ? underFaces(name, size, prisms, holes, 1, lam) : { size, prisms, holes };
+    let blank = wood.size;
+    let cuts = wood.prisms;
+    let drills = wood.holes;
+    let place = lam ? { ...copy, at: /** @type {V3} */ ([copy.at[0], copy.at[1] + lam, copy.at[2]]) } : copy;
     /** @type {{ finished?: V3, offset?: V3, bands?: PartBand[] }} */
     let banded = {};
     if (edges.length) {
-      const b = bandPart(name, size, prisms, holes, edges, s.bandPremill, shopStepOf(s));
+      const b = bandPart(name, blank, cuts, drills, edges, s.bandPremill, shopStepOf(s));
+      const stock = Math.min(...blank);
       blank = b.blank;
       cuts = b.prisms;
       drills = b.holes;
-      place = { ...copy, at: /** @type {V3} */ (copy.at.map((v, k) => v + b.move[k])) };
-      banded = { finished: b.finished, offset: b.offset, bands: b.bands };
-      bom = [...bom, ...bandBom(b.bands)];
+      place = { ...place, at: /** @type {V3} */ (place.at.map((v, k) => v + b.move[k])) };
+      // A strip of laminate is cut as wide as the edge it covers.
+      banded = { finished: b.finished, offset: b.offset, bands: lamStrips(s) ? b.bands.map((e) => ({ ...e, width: stock })) : b.bands };
+      bom = [...bom, ...(lamStrips(s) ? stripItems(s, b.bands.map((e) => e.run), stock) : bandBom(b.bands))];
+    }
+    if (lam) {
+      const [fw, , fh] = banded.finished ?? size;
+      banded = { ...banded, finished: [fw, size[1], fh], offset: [banded.offset?.[0] ?? 0, lam, banded.offset?.[2] ?? 0] };
+      // Along the sheet runs the way the front's grain is set to run.
+      const up = grainFor(s, name, [fw, size[1], fh], true) === "length" ? fh >= fw : fh < fw;
+      bom = [...bom, pieceItem(sheetOf(s), name === "Drawer front" ? "drawer face" : name === "Blind panel" ? "blind panel face" : "door face", up ? fh : fw, up ? fw : fh, 2)];
     }
     // Rounded to a micrometre: two fronts a float apart are the same part.
-    const key = JSON.stringify(edges.length ? [name, blank, cuts, drills, bom, banded] : [name, blank, cuts, drills, bom], (_k, v) => (typeof v === "number" ? Math.round(v * 1e6) : v));
+    const key = JSON.stringify(edges.length || lam ? [name, blank, cuts, drills, bom, banded] : [name, blank, cuts, drills, bom], (_k, v) => (typeof v === "number" ? Math.round(v * 1e6) : v));
     let part = /** @type {Part & { key?: string } | undefined} */ (parts.find((p) => /** @type {Part & { key?: string }} */ (p).key === key));
     if (!part) {
       let mesh;
@@ -1918,6 +2046,8 @@ function build(s, metric) {
     drilled += holes.length;
   };
   // --- edge banding: which band each kind of part takes (bandFor), and what it buys -----------
+  /** The laminate on each face of a door or drawer face (0: none). */
+  const lamF = frontLam(s);
   const bandFronts = bandFor(s, "fronts", metric) ?? null;
   /** A banded front's two bands, which Shop sizes keeps out of the step (shopBox). */
   const frontCut = bandFronts ? 2 * (bandFronts.thickness - s.bandPremill) : 0;
@@ -2186,13 +2316,13 @@ function build(s, metric) {
    * A pull and its two screws, on the front it goes through. Named by hole spacing and the
    * front's thickness (the screw's length depends on it); no part numbers. `count` pulls (two on a
    * wide drawer) take that many of each.
-   * @param {boolean} has @param {number} spacing @param {number} thick @param {number} [count] @returns {BomItem[]}
+   * @param {boolean} has @param {number} spacing @param {number} thick @param {number} count @param {import("./pullstyle.js").Look | ""} look @returns {BomItem[]}
    */
-  const pullBom = (has, spacing, thick, count = 1) =>
+  const pullBom = (has, spacing, thick, count, look) =>
     has
       ? [
-          { item: `Pull, ${both(spacing)} hole centres`, qty: count, unit: "each" },
-          { item: `Pull screw, through a ${both(thick)} front`, qty: 2 * count, unit: "each" },
+          { item: look ? handleItem(look, s.pullFinish, both(spacing)) : `Pull, ${both(spacing)} hole centres`, qty: count, unit: "each" },
+          { item: `Pull screw, through a ${both(thick)} front`, qty: (look === "knob" ? 1 : 2) * count, unit: "each" },
         ]
       : [];
 
@@ -2274,14 +2404,23 @@ function build(s, metric) {
   /**
    * The drawer front's pulls across `fw`: one centred pair of holes, or, from `twoAt` wide
    * (0: never), one pair centred over each half. Each pair's holes are `spacing` apart. Null when a
-   * pair would come within 5 mm of the front's end. @param {number} fw @param {number} spacing @returns {{ n: number, xs: number[] } | null}
+   * pair would come within 5 mm of the front's end. @param {number} fw @param {number} spacing @returns {{ n: number, centres: number[], xs: number[] } | null}
    */
   const pullCentres = (fw, spacing) => {
     const n = drawerPullCount(fw);
-    if (!(spacing / 2 + pullR < (n === 2 ? fw / 4 : fw / 2) - 5 * MM)) return null;
+    const one = s.drawerLook === "knob";
+    if (!((one ? 0 : spacing / 2) + pullR < (n === 2 ? fw / 4 : fw / 2) - 5 * MM)) return null;
     const centres = n === 2 ? [fw / 4, (3 * fw) / 4] : [fw / 2];
-    return { n, xs: centres.flatMap((c) => [c - spacing / 2, c + spacing / 2]) };
+    return { n, centres, xs: one ? centres : centres.flatMap((c) => [c - spacing / 2, c + spacing / 2]) };
   };
+  /** Draw a drawer front's pulls on their holes (handles.js), when it has a style. @param {V3} at the front's corner @param {number} fw @param {number} fh */
+  const drawDrawerPulls = (at, fw, fh) => {
+    if (!s.drawerLook || (s.drawerPull !== "center" && s.drawerPull !== "top")) return;
+    const z = s.drawerPull === "center" ? fh / 2 : fh - s.drawerPullFromTop;
+    for (const x of pullCentres(fw, s.pullSpacing)?.centres ?? []) grips.push({ look: s.drawerLook, finish: s.pullFinish, spacing: s.pullSpacing, along: "x", x: at[0] + x, y: at[1], z: at[2] + z });
+  };
+  /** What a drawer front's pulls are, for its shop sheet row. @param {number} n */
+  const drawerPullWords = (n) => s.drawerLook === "knob" ? (n === 2 ? "Two knobs, 1 hole each" : "Knob, 1 hole") : `${n === 2 ? "Two pulls, 2 holes" : "Pull, 2 holes"} ${both(s.pullSpacing)} apart${n === 2 ? " each" : ""}`;
 
   /** A rail's name as the text says it. @param {string} name */
   const railWord = (name) => (name === "Bottom" ? "bottom" : name === "Top" ? (s.top === "stretchers" ? "front stretcher" : "top") : name.replace(/^Shelf/, "fixed shelf").replace(/^Divider/, "divider").replace(/^Box (\d+) (.*)$/, "$2 of box $1"));
@@ -2315,6 +2454,8 @@ function build(s, metric) {
   /** @type {number[]} */
   const hingeAt = [];
 
+  /** @type {import("./handles.js").Grip[]} */
+  const grips = [];
   const doorBands = bands.filter((x) => x.kind === "door");
   for (const doorBand of doorBands) {
     const doorNo = doorBands.indexOf(doorBand) + 1;
@@ -2336,6 +2477,8 @@ function build(s, metric) {
     // Shop sizes: each leaf across on the step (a pair's leaves, a blind corner's door), half off each edge.
     for (const [k, l] of leaves.entries()) leaves[k] = shopBox(l, step, false, frontCut);
     const fh = fb.z1 - fb.z0;
+    // Zenyoung B0GVHQD2P4 instruction card, docs/research/push-open.md.
+    if (s.zenyoung && s.hingeClose === "soft" && fh > 2 + 1e-9) throw new Error("Zenyoung with damped hinges needs a door at most 2 m tall. Split the door or choose another latch.");
     // Hinges by height, as before (at or above Blum's US chart: 2 to about 940 mm, 3 to 1650,
     // 4 to 2210), and never fewer than Blum's weight bands ask for (2 under 15 lb, 3 to 30, 4 to
     // 45, 5 to 60). Blum's European chart adds one on a door wider than 600 mm ("Load and height
@@ -2358,7 +2501,7 @@ function build(s, metric) {
       if (!(fw > 2 * t) || !(fh > 2 * t)) throw new Error("The door has no room once the gaps are taken off.");
       if (blind && fw > MAX_LEAF + 1e-9) throw new Error(`A door ${both(fw)} wide sags on its hinges: at most ${metric ? "914 mm" : "36 in"}. Make the blind width larger, or the cabinet narrower.`);
       if (fw > MAX_LEAF + 1e-9) throw new Error(`A door ${both(fw)} wide sags on its hinges: at most ${metric ? "914 mm" : "36 in"}. ${pair ? "Make the cabinet narrower, or two cabinets." : "Choose Double doors, or make the cabinet narrower."}`);
-      const kg = fw * fh * td * 600 + 0.3;
+      const kg = fw * fh * (doorCore(s) * 600 + 2 * lamF * LAM_DENSITY) + 0.3;
       const byWeight = kg <= 6.8 ? 2 : kg <= 13.6 ? 3 : kg <= 20.4 ? 4 : kg <= 27.2 ? 5 : 0;
       if (!byWeight) throw new Error(`The door weighs about ${Math.round(kg)} kg, more than Blum's chart takes on CLIP top hinges (27 kg on five): make it two doors.`);
       const push = s.hingeClose === "push";
@@ -2377,6 +2520,16 @@ function build(s, metric) {
       const name = pair ? (leaf.hinge === "left" ? "Left door" : "Right door") : "Door";
       /** Its own name, when there are doors over doors. */
       const who = doorBands.length > 1 ? `${name} ${doorNo}` : name;
+      /** The pull's holes, the nearer first, on the opening edge (away from the hinges): a knob has one. @type {[number, number][]} */
+      const pullAt = [];
+      if (!push && s.doorPull !== "none" && s.doorPull !== "goldenwarm") {
+        const ox = (/** @type {number} */ d) => (leaf.hinge === "left" ? fw - d : d);
+        const end = pullFrom === "top" ? fh - s.doorPullEnd : s.doorPullEnd;
+        pullAt.push([ox(s.doorPullEdge), end]);
+        if (s.doorLook !== "knob") pullAt.push(s.doorPull === "vertical" ? [ox(s.doorPullEdge), end + (pullFrom === "top" ? -1 : 1) * s.doorPullSpacing] : [ox(s.doorPullEdge + s.doorPullSpacing), end]);
+        const far = pullAt[pullAt.length - 1];
+        if (s.doorLook) grips.push({ look: s.doorLook, finish: s.pullFinish, spacing: s.doorPullSpacing, along: s.doorPull === "vertical" ? "z" : "x", x: leaf.x0 + (pullAt[0][0] + far[0]) / 2, y: fb.y, z: fb.z0 + (pullAt[0][1] + far[1]) / 2 });
+      }
       /** @type {Hole[]} */
       const holes = [];
       /** @type {[number, number][]} */
@@ -2430,7 +2583,7 @@ function build(s, metric) {
           const moved = Math.abs(cz - want) > 1e-6 ? ` (moved ${Math.round((cz - want) / MM)} mm to clear ${why})` : "";
           // The cup is in the back face (y = td, the door's own thickness), the face against the cabinet.
           holes.push(placeHole(name, size, [], { axis: 1, at: td, inward: -1, center: [cx, cz], radius: r, depth: CUP.depth * MM }, "hinge cup"));
-          note(who, `Hinge cup, ${both(cz)} up, centre ${both(cupCenter)} from the hinge edge, back face${moved}`, `${CUP.dia} mm`, `${CUP.depth} mm`, "CNC");
+          note(who, `Hinge cup, ${both(cz)} up, centre ${both(cupCenter)} from the hinge edge, back face${moved}${lamF ? `, ${CUP.depth} mm deep once the laminate is on` : ""}`, `${CUP.dia} mm`, `${Math.round((CUP.depth - lamF / MM) * 100) / 100} mm`, "CNC");
           hingeAt.push(fb.z0 + cz);
           if (overlay) {
             for (const dz of [-CUP.plateSpacing / 2, CUP.plateSpacing / 2]) sideHole(which, CUP.plateSetback * MM, fb.z0 + cz + dz * MM, "hinge plate hole", undefined, PLATE_HOLE);
@@ -2454,31 +2607,28 @@ function build(s, metric) {
           const side = leaf.hinge === "left" ? "right" : "left";
           note(who, `TIP-ON 956.1201 on the ${side} side at the press point, clear of shelves. Set screws 20 and 37 mm from the finished front edge.`, "606N", "Use adapter", "By hand");
           note(who, "Transfer the screw-on catch position from the opener. Set 2 mm behind the door and test release before fixing.", "956.1004", "Use catch", "By hand");
-        } else if (s.doorPull !== "none") {
-          const ox = (/** @type {number} */ d) => (leaf.hinge === "left" ? fw - d : d);
-          const end = pullFrom === "top" ? fh - s.doorPullEnd : s.doorPullEnd;
-          const toward = pullFrom === "top" ? -1 : 1;
-          /** @type {[number, number][]} */
-          const at =
-            s.doorPull === "vertical"
-              ? [
-                  [ox(s.doorPullEdge), end],
-                  [ox(s.doorPullEdge), end + toward * s.doorPullSpacing],
-                ]
-              : [
-                  [ox(s.doorPullEdge), end],
-                  [ox(s.doorPullEdge + s.doorPullSpacing), end],
-                ];
-          for (const [x, z] of at) {
+        } else if (pullAt.length) {
+          for (const [x, z] of pullAt) {
             if (cups.some(([cx2, cz2]) => Math.hypot(x - cx2, z - cz2) < r + pullR + WEB)) throw new Error(`${who}: the pull lands on a hinge cup. Move the pull, or change the hinge inset.`);
             holes.push(placeHole(name, size, [], pullHoleAt(x, z, td), "pull hole", "Move the pull (its distance from the edge and the end), or change its spacing."));
             const hit = pullBehind("door", leaf.x0, fb.z0, fw, fh, x, z);
-            if (hit) throw new Error(`${who}: a pull hole is ${both(s.doorPull === "vertical" || x === ox(s.doorPullEdge) ? s.doorPullEdge : s.doorPullEdge + s.doorPullSpacing)} from the opening edge and ${both(pullFrom === "top" ? fh - z : z)} from the ${pullFrom}, and ${hit}.`);
+            if (hit) throw new Error(`${who}: a pull hole is ${both(s.doorPull === "vertical" || x === pullAt[0][0] ? s.doorPullEdge : s.doorPullEdge + s.doorPullSpacing)} from the opening edge and ${both(pullFrom === "top" ? fh - z : z)} from the ${pullFrom}, and ${hit}.`);
           }
-          note(who, `Pull, 2 holes ${both(s.doorPullSpacing)} apart, ${s.doorPull}, the nearer ${both(s.doorPullEnd)} from the ${pullFrom} and ${both(s.doorPullEdge)} from the opening edge`, fmtMm(s.pullHole), "through", "CNC");
+          note(who, `${s.doorLook === "knob" ? "Knob, 1 hole," : `Pull, 2 holes ${both(s.doorPullSpacing)} apart, ${s.doorPull}, the nearer`} ${both(s.doorPullEnd)} from the ${pullFrom} and ${both(s.doorPullEdge)} from the opening edge`, fmtMm(s.pullHole), "through", "CNC");
         }
       }
-      add(name, doorsName, size, [], holes, { at: [leaf.x0, fb.y, fb.z0], name: who }, [...hingeBom(count), ...pullBom(!push && s.doorPull !== "none", s.doorPullSpacing, td)], edgesIn(bandFronts, FRONT_EDGES));
+      if (s.zenyoung) {
+        const locate = overlay ? "Seat the locator against the finished cabinet edge." : "Use the inset instructions supplied with the latch.";
+        note(who, `Zenyoung push latch, no pull. ${locate} Check shelf clearance and mark the body pilots through the tabs.`, "B0GVHQD2P4", "Check fit", "By hand");
+        note(who, "Transfer the catch with its tape. Check full closure and press to release before drilling the catch pilots. Adjust with the wheel.", "Use catch", "Check fit", "By hand");
+      }
+      const kind = s.doorPull === "goldenwarm" ? heightKind(s) : null;
+      const edge = doorBands.length > 1 ? pullFrom : kind === "tall" ? (leaf.hinge === "left" ? "right" : "left") : kind === "wall" ? "bottom" : "top";
+      const doorHardware = !push && s.doorPull === "goldenwarm"
+        ? fitPull(s, size, edge, leaf.hinge === "left" ? "left" : "right", [leaf.x0, fb.y, fb.z0], holes, grips, rows, who)
+        : pullBom(!push && s.doorPull !== "none", s.doorPullSpacing, td, 1, s.doorLook);
+      if (s.zenyoung) doorHardware.push({ item: "Zenyoung non-magnetic push-to-open latch with catch and screws", sku: "B0GVHQD2P4", qty: 1, unit: "each" });
+      add(name, doorsName, size, [], holes, { at: [leaf.x0, fb.y, fb.z0], name: who }, [...hingeBom(count), ...doorHardware], edgesIn(bandFronts, FRONT_EDGES));
     }
 
     // A blind corner base: the fixed panel in door plywood beside the door (the door's z-range,
@@ -2486,8 +2636,8 @@ function build(s, metric) {
     // the carcass front, between the bottom and the top (or the front stretcher). Butted.
     if (blind) {
       const [px0, px1] = blind.panel;
-      const panelSize = /** @type {V3} */ ([px1 - px0, td, fh]);
-      add("Blind panel", doorsName, panelSize, [], [], { at: [px0, fb.y, fb.z0], name: "Blind panel" }, [], edgesIn(bandFronts, FRONT_EDGES));
+      const panelSize = /** @type {V3} */ ([px1 - px0, s.dealerFronts ? t : td, fh]);
+      add("Blind panel", s.dealerFronts ? carcassName : doorsName, panelSize, [], [], { at: [px0, s.dealerFronts ? fb.y+td-t : fb.y, fb.z0], name: "Blind panel" }, [], edgesIn(bandFronts, FRONT_EDGES));
       const stileH = s.height - t - (kick + t);
       // Shop sizes: its height rounded down; it stands on the bottom, screwed through the top into its end.
       // Exact with Shop sizes too: the front stretcher is screwed into its top end, a joint kept tight.
@@ -2535,7 +2685,7 @@ function build(s, metric) {
     // A bought pull-out: it screws to the floor and carries the front on its own brackets. The
     // box only has to be big enough inside; the front is a door-sized panel with its pull.
     const band = drawerBands[0];
-    const tf = s.frontThickness;
+    const tf = frontThick(s);
     const depthIn = innerD - (overlay ? 0 : tf) - (!s.back && nailers.length ? t : 0);
     const highIn = band.z1 - band.z0;
     const need = (/** @type {number} */ inches) => inches * IN;
@@ -2559,20 +2709,24 @@ function build(s, metric) {
       if (!(D > 0 && D < fh / 2)) throw new Error("The pull-out's finger notch must be more than 0 and under half the front's height deep.");
       fPrisms.push({ min: [fw / 2 - W / 2, 0, fh - D], max: [fw / 2 + W / 2, tf, fh], why: "finger notch in the top edge", fix: "choose Drawer pull > Centred, Near the top or None" });
       note("Drawer front", `Finger notch ${both(W)} wide, ${both(D)} deep, centred in the top edge`, "-", "through", "CNC (profile)");
-    } else if (s.hardware && s.drawerPull !== "none") {
+    } else if (s.hardware && s.drawerPull !== "none" && s.drawerPull !== "goldenwarm") {
       const z = s.drawerPull === "center" ? fh / 2 : fh - s.drawerPullFromTop;
       const c = pullCentres(fw, s.pullSpacing);
       if (!c) throw new Error(`The pull-out's front is too narrow for pull holes ${both(s.pullSpacing)} apart.`);
       for (const cx of c.xs) fHoles.push(placeHole("Drawer front", fSize, [], pullHoleAt(cx, z, tf), "pull hole", "Move the pull down from the top, or change its spacing."));
-      note("Drawer front", `${c.n === 2 ? "Two pulls, 2 holes" : "Pull, 2 holes"} ${both(s.pullSpacing)} apart${c.n === 2 ? " each" : ""}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
+      note("Drawer front", `${drawerPullWords(c.n)}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
     }
     /** @type {BomItem[]} */
     const kitBom = [{ item: kit.item, sku: kit.sku, qty: 1, unit: "each" }];
-    add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: "Drawer 1 front" }, [...kitBom, ...pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw))], edgesIn(bandFronts, FRONT_EDGES));
+    const pulls = s.drawerPull === "goldenwarm"
+      ? fitPull(s, fSize, "top", undefined, [fb.x0, fb.y, fb.z0], fHoles, grips, rows, "Drawer front")
+      : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw), s.drawerLook);
+    drawDrawerPulls([fb.x0, fb.y, fb.z0], fw, fh);
+    add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: "Drawer 1 front" }, [...kitBom, ...pulls], edgesIn(bandFronts, FRONT_EDGES));
   } else if (drawerBands.length) {
     const R = runnerLine(s);
     const ds = s.drawerThickness;
-    const tf = s.frontThickness;
+    const tf = frontThick(s);
     if (!(ds >= R.minSide * MM - 1e-9 && ds <= R.maxSide * MM + 1e-9)) throw new Error(`${R.name} takes drawer sides ${R.sides} thick.`);
     const inside = innerW - BLUM.insideDeduct * MM;
     if (!(inside >= BLUM.minInside * MM)) throw new Error(`The drawers are too narrow: Blum locking devices need an inside drawer width of at least ${BLUM.minInside} mm (6-11/16 in).`);
@@ -2608,6 +2762,10 @@ function build(s, metric) {
           ];
     const drawerBom = runnerBom(rl);
     note("Drawer box", `Bottom slides in from the back in grooves ${both(bT + s.fit)} wide, ${both(recess)} up; the back sits on it, so the runner passes under the back (no notch)`, "-", both(gd), "CNC (pocket)");
+    // Drawer box corners > Step in the sides (drawerStep). Not on a trash pull-out: its bin frame's
+    // dado runs the sub-front's whole length, and would show past the frame in a longer sub-front.
+    const stepD = s.layout === "trash" ? 0 : drawerStep(s, gd);
+    if (stepD) note("Drawer box", stepWords(ds, stepD, "the sub-front and the back"), "-", both(stepD), "CNC (pocket)");
     if (s.wideGroove) note("Drawer box", "Its bottom keeps the fit's groove: the wide one is not offered beside the runner screws and the locking device, whose clearances the sources do not give", "-", "-", "CNC (pocket)");
 
     drawerBands.forEach((band, i) => {
@@ -2651,10 +2809,10 @@ function build(s, metric) {
         // Cut the sub-front behind it lower, so fingers reach behind the front.
         const subTop = fb.z0 + fh - D - FINGER_ROOM - z0;
         if (!(subTop > gz[1] + 10 * MM)) throw new Error(`Drawer ${n} is too short for a ${both(D)} finger notch: the sub-front behind it would reach its bottom groove.`);
-        const sx = fb.x0 + fw / 2 - (x0 + ds);
+        const sx = fb.x0 + fw / 2 - (x0 + ds - stepD);
         subNotch.push({ min: [sx - W / 2, 0, subTop], max: [sx + W / 2, ds, boxH], why: "finger notch behind the front", fix: "choose Drawer pull > Centred, Near the top or None" });
         if (i === 0) note("Drawer front", `Finger notch ${both(W)} wide, ${both(D)} deep, centred in the top edge; the sub-front behind is cut ${both(FINGER_ROOM)} lower`, "-", "through", "CNC (profile)");
-      } else if (s.hardware && s.drawerPull !== "none") {
+      } else if (s.hardware && s.drawerPull !== "none" && s.drawerPull !== "goldenwarm") {
         const z = s.drawerPull === "center" ? fh / 2 : fh - s.drawerPullFromTop;
         const c = pullCentres(fw, s.pullSpacing);
         if (!c) throw new Error(`Drawer ${n}'s front is too narrow for pull holes ${both(s.pullSpacing)} apart.`);
@@ -2671,9 +2829,13 @@ function build(s, metric) {
             note("Drawer front", `Drawer ${n}: a pull hole's screw head would land on the drawer box's ${side[2]} side behind the front: keep the pull holes at least ${both(need)} from the front's ${side[2]} edge, or change the pull's spacing`, "-", "-", "Check");
           }
         }
-        note("Drawer front", `${c.n === 2 ? "Two pulls, 2 holes" : "Pull, 2 holes"} ${both(s.pullSpacing)} apart${c.n === 2 ? " each" : ""}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
+        note("Drawer front", `${drawerPullWords(c.n)}, ${s.drawerPull === "center" ? (c.n === 2 ? "centred over each half" : "centred") : `${both(s.drawerPullFromTop)} down from the top`}`, fmtMm(s.pullHole), "through", "CNC");
       }
-      add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: `Drawer ${n} front` }, [...drawerBom, ...binBom, ...pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw))], edgesIn(bandFronts, FRONT_EDGES));
+      const pulls = s.drawerPull === "goldenwarm"
+        ? fitPull(s, fSize, "top", undefined, [fb.x0, fb.y, fb.z0], fHoles, grips, rows, `Drawer ${n} front`)
+        : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw), s.drawerLook);
+      drawDrawerPulls([fb.x0, fb.y, fb.z0], fw, fh);
+      add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: `Drawer ${n} front` }, [...drawerBom, ...binBom, ...pulls], edgesIn(bandFronts, FRONT_EDGES));
 
       // Box: sides run the full length; the sub-front and back sit between them. The bottom
       // slides in under the back, in grooves in the sides and the sub-front.
@@ -2685,8 +2847,8 @@ function build(s, metric) {
       const sideH = trash ? Math.min(boxH, s.trayHeight) : boxH;
       if (trash && !(sideH >= 60 * MM)) throw new Error("The trash tray's sides must be at least 60 mm (2 3/8 in) tall for the runners' hooks.");
       const dSize = /** @type {V3} */ ([ds, nl, sideH]);
-      add("Drawer side", MATERIALS.box.name, dSize, [groove(ds)], [], { at: [x0, y0, z0], name: `Drawer ${n} left` });
-      add("Drawer side", MATERIALS.box.name, dSize, [groove(0)], [], { at: [x0 + outside - ds, y0, z0], name: `Drawer ${n} right` });
+      add("Drawer side", MATERIALS.box.name, dSize, [groove(ds), ...stepCuts(ds - stepD, stepD, ds, nl, sideH, gz[1])], [], { at: [x0, y0, z0], name: `Drawer ${n} left` });
+      add("Drawer side", MATERIALS.box.name, dSize, [groove(0), ...stepCuts(0, stepD, ds, nl, sideH, gz[1])], [], { at: [x0 + outside - ds, y0, z0], name: `Drawer ${n} right` });
 
       /** @type {Prism[]} */
       const subFrame = [];
@@ -2765,7 +2927,7 @@ function build(s, metric) {
         const which = spec && lay.cut ? ` for ${spec.label} bins, long side ${lay.turn ? "front to back" : "across"} (the drawing's minimum opening ${lay.cut.join(" x ")} in, plus 1/32 in each side)` : "";
         note("Bin frame", `${centres.length} bin cutout${centres.length === 1 ? "" : "s"} ${both(W)} x ${both(L)}${which}; the frame's top ${both(frameTop)} above the tray floor${spec ? ` (the rim sits ${spec.drop} in above it, the bin 1/4 in off the floor)` : ""}: in a dado in the sub-front, its tongue through a slot in the back (so the back is cut from one face)`, "-", "through", "CNC (inside profile)");
       }
-      add("Drawer sub-front", MATERIALS.box.name, [inside, ds, boxH], [{ min: [0, ds - gd, gz[0]], max: [inside, ds, gz[1]] }, ...subFrame, ...subNotch], [], { at: [x0 + ds, y0, z0], name: `Drawer ${n} sub-front` });
+      add("Drawer sub-front", MATERIALS.box.name, [inside + 2 * stepD, ds, boxH], [{ min: [0, ds - gd, gz[0]], max: [inside + 2 * stepD, ds, gz[1]] }, ...subFrame, ...subNotch], [], { at: [x0 + ds - stepD, y0, z0], name: `Drawer ${n} sub-front` });
       // Shop sizes: the back's top comes down to the step; it stands on the bottom, so its hook holes do not move.
       const backH = shopDown(boxH - gz[1], step);
       /** @type {Hole[]} */
@@ -2778,10 +2940,10 @@ function build(s, metric) {
         const hz = BLUM.hookUp * MM - gz[1];
         if (!(hz - hr >= 1 * MM)) throw new Error(`Drawer ${n}: Blum's rear hook hole is ${BLUM.hookUp} mm up, and the back sits on a ${both(bT)} bottom, so the hole would break out of the back's bottom edge. Use a bottom 6 mm (1/4 in) or thinner, or turn hardware holes off.`);
         if (!(BLUM.hookDepth * MM <= ds - 1 * MM + 1e-9)) throw new Error(`Drawer ${n}: Blum's rear hook hole is ${BLUM.hookDepth} mm deep, too deep for a ${both(ds)} back.`);
-        for (const hx of [BLUM.hookIn * MM, inside - BLUM.hookIn * MM]) hooks.push({ axis: 1, at: ds, inward: -1, center: [hx, hz], radius: hr, depth: BLUM.hookDepth * MM });
-        if (i === 0) note("Drawer back", `Runner rear hook holes, rear face, ${BLUM.hookIn} mm in from each end (the sides' inside faces), ${BLUM.hookUp} mm above the bottom of the box: thin wood, ${both(hz - hr)} under each and ${both(ds - BLUM.hookDepth * MM)} at its floor`, `${BLUM.hookDia} mm`, `${BLUM.hookDepth} mm`, "CNC");
+        for (const hx of [BLUM.hookIn * MM, inside - BLUM.hookIn * MM]) hooks.push({ axis: 1, at: ds, inward: -1, center: [stepD + hx, hz], radius: hr, depth: BLUM.hookDepth * MM });
+        if (i === 0) note("Drawer back", `Runner rear hook holes, rear face, ${BLUM.hookIn} mm in from ${stepD ? "the sides' inside faces" : "each end (the sides' inside faces)"}, ${BLUM.hookUp} mm above the bottom of the box: thin wood, ${both(hz - hr)} under each and ${both(ds - BLUM.hookDepth * MM)} at its floor`, `${BLUM.hookDia} mm`, `${BLUM.hookDepth} mm`, "CNC");
       }
-      add("Drawer back", MATERIALS.box.name, [inside, ds, backH], backFrame, hooks, { at: [x0 + ds, y0 + nl - ds, z0 + gz[1]], name: `Drawer ${n} back` });
+      add("Drawer back", MATERIALS.box.name, [inside + 2 * stepD, ds, backH], backFrame, hooks, { at: [x0 + ds - stepD, y0 + nl - ds, z0 + gz[1]], name: `Drawer ${n} back` });
 
       const bw = inside + 2 * (gd - PANEL_GAP);
       const bl = nl - ds + gd - PANEL_GAP;
@@ -2806,16 +2968,17 @@ function build(s, metric) {
     const hz = BLUM.hookUp * MM - gz[1];
     if (s.hardware && !(hz - hr >= 1 * MM)) throw new Error("The trays' bottoms are too thick for Blum's rear hook holes: use a bottom 6 mm (1/4 in) or thinner, or turn hardware holes off.");
     if (s.hardware && !(BLUM.hookDepth * MM <= ds - 1 * MM + 1e-9)) throw new Error(`Blum's rear hook hole is ${BLUM.hookDepth} mm deep, too deep for a ${both(ds)} tray back.`);
+    const stepD = drawerStep(s, gd);
     for (const { n, x, y, z, inside, opening, strip, runner: rl } of trays) {
       runner ??= rl;
       const nl = boxLength(s, metric, R, rl);
       const size = /** @type {V3} */ ([ds, nl, high]);
       const groove = (/** @type {number} */ a) => /** @type {Prism} */ ({ min: [a, 0, gz[0]], max: [a + gd, nl, gz[1]] });
-      add("Tray side", MATERIALS.box.name, size, [groove(ds - gd)], [], { at: [x, y, z], name: `Tray ${n} left` });
-      add("Tray side", MATERIALS.box.name, size, [groove(0)], [], { at: [x + ds + inside, y, z], name: `Tray ${n} right` });
-      add("Tray front", MATERIALS.box.name, [inside, ds, high], [{ min: [0, ds - gd, gz[0]], max: [inside, ds, gz[1]] }], [], { at: [x + ds, y, z], name: `Tray ${n} front` }, runnerBom(rl));
-      const hooks = !s.hardware ? [] : [BLUM.hookIn * MM, inside - BLUM.hookIn * MM].map((hx) => /** @type {Hole} */ ({ axis: 1, at: ds, inward: -1, center: [hx, hz], radius: hr, depth: BLUM.hookDepth * MM }));
-      add("Tray back", MATERIALS.box.name, [inside, ds, shopDown(high - gz[1], step)], [], hooks, { at: [x + ds, y + nl - ds, z + gz[1]], name: `Tray ${n} back` });
+      add("Tray side", MATERIALS.box.name, size, [groove(ds - gd), ...stepCuts(ds - stepD, stepD, ds, nl, high, gz[1])], [], { at: [x, y, z], name: `Tray ${n} left` });
+      add("Tray side", MATERIALS.box.name, size, [groove(0), ...stepCuts(0, stepD, ds, nl, high, gz[1])], [], { at: [x + ds + inside, y, z], name: `Tray ${n} right` });
+      add("Tray front", MATERIALS.box.name, [inside + 2 * stepD, ds, high], [{ min: [0, ds - gd, gz[0]], max: [inside + 2 * stepD, ds, gz[1]] }], [], { at: [x + ds - stepD, y, z], name: `Tray ${n} front` }, runnerBom(rl));
+      const hooks = !s.hardware ? [] : [BLUM.hookIn * MM, inside - BLUM.hookIn * MM].map((hx) => /** @type {Hole} */ ({ axis: 1, at: ds, inward: -1, center: [stepD + hx, hz], radius: hr, depth: BLUM.hookDepth * MM }));
+      add("Tray back", MATERIALS.box.name, [inside + 2 * stepD, ds, shopDown(high - gz[1], step)], [], hooks, { at: [x + ds - stepD, y + nl - ds, z + gz[1]], name: `Tray ${n} back` });
       const [tw, tl] = [inside + 2 * (gd - PANEL_GAP), nl - ds + gd - PANEL_GAP];
       add("Tray bottom", MATERIALS.back.name, [shopDown(tw, step), shopDown(tl, step), bT], [], [], { at: [x + ds - gd + PANEL_GAP + spare(tw), y + ds - gd + PANEL_GAP, z + recess + s.fit / 2], name: `Tray ${n} bottom` });
       if (strip) {
@@ -2834,6 +2997,7 @@ function build(s, metric) {
     const first = trays[0].runner;
     note("Tray", `${R.name} ${first.part}, ${first.nl} mm runners; no face. ${R.lock}`, "-", "-", "Hand");
     note("Tray", `Bottom slides in from the back in grooves ${both(bT + s.fit)} wide, ${both(recess)} up; the back sits on it`, "-", both(gd), "CNC (pocket)");
+    if (stepD) note("Tray", stepWords(ds, stepD, "the front and the back"), "-", both(stepD), "CNC (pocket)");
     if (s.hardware) note(strips.length ? "Runner strip" : "Left and right sides", `Runner screws at ${first.screws.map((q) => q - shift).join(", ")} mm from the tray's front, ${R.screwHeight} mm up`, `${SYS.dia} mm`, `${SYS.depth} mm`, "CNC");
     if (strips.length) note("Runner strip", `Glue and screw one to each side under every tray, flush with the side's front edge: bottoms ${strips.map((q) => both(q.z0 - floor)).join(", ")} up from the cabinet's floor. Screws shorter than the two thicknesses. They keep the trays clear of the open hinges (Blum: 21.5 mm)`, "-", "-", "Hand");
   }
@@ -3023,12 +3187,21 @@ function build(s, metric) {
     }
     if (apron) note("Stretchers", `The front one is under the sink, its top ${both(apron.under + t)} from the floor; the rear one is at the top, behind the sink`, "-", "-", "Hand");
     else note("Stretchers", `Two ${both(sw)} wide in place of a top, front and rear${s.dados ? (throughDados ? ": in the rabbet along each side's top (a dado open at the top and the front); the front one is a plain rectangle, the rear one held by the back's groove" : ": in the rabbet along each side's top (a dado open at the top), stopped at the front like the others; the front one notched to the stop, the rear one held by the back's groove") : fastener === "dowels" ? ", dowelled between the sides" : fastener === "confirmat" ? ", screwed between the sides with Confirmat screws" : ", butted between the sides"}`, "-", "-", "CNC (profile)");
+    for (const r of bowlRows(s, sw, jointedWidth(s, metric), both)) note(...r);
     if (sw > s.stretcher + 1e-9) note("Stretchers", `Widened from ${both(s.stretcher)} to ${both(sw)}, the least that takes Häfele's ${DOWEL.upTo[0][1]} ${fastener === "dowels" ? "dowels" : "Confirmat screws"} (${DOWEL.setback} mm from each edge, one between on the ${DOWEL.pitch} mm grid). The Stretcher width setting is kept as you set it.`, "-", "-", "Check");
   } else addRail(s.height - t, "Top", inBox(stackOn ? boxSpans.length : 0, "Top"), "top");
   addRail(kick, "Bottom", inBox(stackOn ? 1 : 0, "Bottom"), "bottom");
   // Stacked: the lower box's top and the upper box's bottom, each as the cabinet's own (front to back, with the back's groove).
   if (stackOn) dividers.forEach((z, i) => (addRail(z, "Top", inBox(i + 1, "Top"), "top"), addRail(z + t, "Bottom", inBox(i + 2, "Bottom"), "bottom")));
   else dividers.forEach((z, i) => addRail(z, "Shelf", `Divider ${i + 1}`, "shelf"));
+  // A built-in microwave's opening: a rail to the next front over and under it, and a strip each side of a wider cabinet (microwave.js).
+  const oven = zones.find((z) => z.inside === "microwave");
+  if (oven) {
+    for (const r of microRails) add("Microwave rail", carcassName, [shopDown(innerW, step), t, r.z1 - r.z0], [], [], { at: [t + spare(innerW), 0, r.z0], name: r.name });
+    const side = microStrip(s);
+    if (side) for (const [word, x] of /** @type {[string, number][]} */ ([["left", t], ["right", s.width - t - side]])) add("Microwave side strip", carcassName, [side, t, shopDown(oven.z1 - oven.z0, step)], [], [], { at: [x, 0, oven.z0], name: `Microwave side strip, ${word}` });
+    for (const r of microRows(s, oven.z0, both)) note(...r);
+  }
   if (fixedShelves) shelfZs.forEach((z, i) => addRail(z, "Shelf", `Shelf ${i + 1}`, "shelf"));
   else if (slotted) {
     // Loose shelves in slots: a tongue in each side, square ends, banded on the front only.
@@ -3039,6 +3212,15 @@ function build(s, metric) {
     shelfZs.forEach((z, i) => {
       add("Shelf", carcassName, [shopDown(innerW - 2 * PANEL_GAP, step), shelfDepth - shelfFront, t], [], [], { at: [t + PANEL_GAP + spare(innerW - 2 * PANEL_GAP), shelfFront, rests[i] ?? z], name: `Shelf ${i + 1}` }, [{ item: HARDWARE.shelfPin, qty: 4, unit: "each" }], edgesIn(bandShelves, ["front"]));
     });
+  }
+  if (s.panSide) {
+    const {width,n,x,y,slot,pots,tall} = panRoom(s);
+    const depth = s.panDepth ?? 0, h = s.panHeight ?? 0;
+    add("Pan rack bottom",carcassName,[width,depth,t],[],[],{at:[x,y,floor],name:"Pan rack bottom"});
+    for (let i=0; i<=n; i++) add("Pan divider",carcassName,[t,depth,h],[],[],
+      {at:[x+i*(t+slot),y,floor+t],name:"Pan divider "+(i+1)});
+    note("Pan rack", `Stand the two ends flush on the rack bottom with ${both(slot)} clear between each panel. Fasten square by hand. Check the insert clears the door, hinges and shelf before installation.`, "-", "-", "Hand");
+    note("Pan rack", `Check sheet pans against ${both(tall)} clear above the rack bottom and cookware including handles against ${both(pots)} beside it after the hinge allowance.`, "-", "-", "Check");
   }
   if (shelfFront) note(shelfZs.length === 1 ? "Shelf" : "Shelves", `Set back ${both(shelfFront)} from the cabinet's front: ${blind ? `behind the blind stile (${both(t)})` : `behind the inset door (${both(td)})`} and ${blind ? "clear of it" : "its bumpers"}`, "-", "-", "CNC (profile)");
   // A wide shelf: advice only (the woodwork standards' L/144 and the trade magazine's span table, docs/research/design-tips-sources.md); no part changes.
@@ -3097,7 +3279,9 @@ function build(s, metric) {
     }
   }
   // Shop sizes: a kick butted between the sides, shortened to the step, half off each end.
-  if (s.base === "toekick") add("Toe kick", carcassName, [shopDown(innerW, step), t, kick], [], [], { at: [t + spare(innerW), s.toeSetback, 0], name: "Toe kick" });
+  // With no skin over it the kick is what shows: laminated like the rest of the front, its wood left as it is.
+  const kickLam = s.kickSkin === "none" && faceLam(s) > 0 ? [pieceItem(sheetOf(s), "toe kick face", innerW, kick)] : [];
+  if (s.base === "toekick") add("Toe kick", carcassName, [shopDown(innerW, step), t, kick], [], [], { at: [t + spare(innerW), s.toeSetback, 0], name: "Toe kick" }, kickLam);
 
   // Stacked boxes: what is where, and what holds them. No fastener is drilled or bought: no maker's instructions for stacking
   // frameless boxes were read (docs/research/stacked-tall-cabinet-sources.md), so no screw is named.
@@ -3114,7 +3298,8 @@ function build(s, metric) {
   if (banded.length) {
     const clash = bandClash(parts);
     if (clash) throw new Error(clash);
-    note("Edge banding", `Each banded edge's blank is cut short by its band${s.bandPremill > 0 ? ` less the ${both(s.bandPremill)} the edgebander pre-mills off` : ""}, so blank plus band is the size designed. Holes, dados and notches stay where they are in the finished part, each the band's thickness nearer the raw edge (Blum gives the boring distance from the door's edge and the 37 mm lines from the side's front edge; with a band on, that edge is the band's face). Band after the router; type the thickness your band measures. The model shows the blanks, so a banded edge stands a band short of its neighbours and a size measured in the model is the cut size`, "-", "-", "Hand");
+    if (lamStrips(s)) note("Edge strips", `Each laminated edge's blank is cut short by its strip, so wood plus strip is the size designed, and every hole, dado and notch is where it should be in the finished part. Glue each strip on and flush it before the face that covers it. The model shows the blanks, so a size measured in the model is the cut size`, "-", "-", "Hand");
+    else note("Edge banding", `Each banded edge's blank is cut short by its band${s.bandPremill > 0 ? ` less the ${both(s.bandPremill)} the edgebander pre-mills off` : ""}, so blank plus band is the size designed. Holes, dados and notches stay where they are in the finished part, each the band's thickness nearer the raw edge (Blum gives the boring distance from the door's edge and the 37 mm lines from the side's front edge; with a band on, that edge is the band's face). Band after the router; type the thickness your band measures. The model shows the blanks, so a banded edge stands a band short of its neighbours and a size measured in the model is the cut size`, "-", "-", "Hand");
     for (const p of banded) {
       const fin = /** @type {V3} */ (p.finished);
       const thin = fin.indexOf(Math.min(...fin));
@@ -3126,8 +3311,16 @@ function build(s, metric) {
       // A notch at an end of a banded edge (a side's toe kick, a rail's tongues): an edgebander
       // runs the band across it, and it is trimmed off by hand at the notch's inside corner.
       const notched = on.some((e) => e.span[0] > 1e-9 || e.span[1] < e.run - 1e-9);
-      note(p.name, `Edge band ${where} (${which}): finished ${pairText(fin[a], fin[b], metric)}, cut ${pairText(p.blank[a], p.blank[b], metric)}; ${Math.round(metres * 1000) / 1000} m of band each, with waste${notched ? `. ${END_NOTCH}` : ""}`, "-", "-", "Edge band");
+      note(p.name, `${lamStrips(s) ? "Edge strips on" : "Edge band"} ${where} (${which}): finished ${pairText(fin[a], fin[b], metric)}, cut ${pairText(p.blank[a], p.blank[b], metric)}${lamStrips(s) ? "" : `; ${Math.round(metres * 1000) / 1000} m of band each, with waste`}${notched ? `. ${END_NOTCH}` : ""}`, "-", "-", "Edge band");
     }
+  }
+
+  // Laminated fronts: the wood's thickness and the finished one, and what is done once the faces are on.
+  if (lamF && parts.some((p) => MOVING.has(p.name))) {
+    const { name, thickness } = sheetOf(s);
+    const cores = [...new Set([...(doorBands.length ? [doorCore(s)] : []), ...(drawerBands.length ? [s.frontThickness] : [])])];
+    note("Laminate", `${name}, ${Math.round((thickness / MM) * 100) / 100} mm, on both faces of every door and drawer face: ${cores.map((c) => `${exactThickness(c, metric)} of wood finishes ${exactThickness(c + 2 * lamF, metric)}`).join(", ")}. Edge strips first, then the faces over them, each cut larger and flush trimmed`, "-", "-", "Hand");
+    if (s.hardware) note("Laminate", "Once the faces are on, open every hinge cup and pull hole through the laminate from the hole in the wood: a flush trim bit follows the cup, a drill the pull holes", "-", "-", "Hand");
   }
 
   // A groove narrower than the bit cannot be cut with it.
@@ -3156,7 +3349,8 @@ function build(s, metric) {
     note(g.names.join(", "), `${what}: ${g.fix}`, "-", "-", "Check");
   }
 
-  return { parts, rows, runner, holes: drilled, room };
+  if (grips.some((g) => !("look" in g))) note("Goldenwarm", "Dry-fit the rear flange and check the reveal and closing clearance.", "-", "-", "Check");
+  return { parts, rows, runner, holes: drilled, room, ...(grips.length ? { grips } : {}) };
 }
 
 /**
@@ -3221,7 +3415,7 @@ export function importOp(parts, at, assemblyName, instanceName, materials = []) 
   parts.forEach((p, i) => {
     for (const c of p.copies) {
       /** @type {Record<string, unknown>} */
-      const child = { kind: "instance", definition: i, xform: xform(c.at) };
+      const child = { kind: "instance", definition: i, xform: c.turn ? { linear: c.turn, translation: c.at } : xform(c.at) };
       if (c.name) child.name = c.name;
       children.push(child);
     }

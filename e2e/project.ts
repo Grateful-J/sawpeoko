@@ -7,13 +7,14 @@ import { CABINET } from "./kitchen";
 
 export interface ProjectAnswers {
   carcass: string;
+  dealer?: string;
   name?: string;
   more?: { name: string; thickness: string }[];
   base?: "toekick" | "frame";
-  facing?: { thickness: string; name?: string };
+  facing?: { thickness: string; name?: string; sheets?: { under: "same" | "none" | { name: string; thickness: string }; plain?: boolean } };
   /** Set the heights, at their starting values. */
   heights?: boolean;
-  /** Set the pulls, at their starting values, with the base doors' hole spacing typed (a length, in the document's units). */
+  /** Set the pulls, at their starting values, with the lower doors' hole spacing typed (a length, in the document's units). */
   pulls?: { baseSpacing: string };
 }
 
@@ -40,9 +41,15 @@ export async function clearModel(page: Page) {
   await expect(page.locator("main.vp")).toHaveAttribute("data-objects", "0");
 }
 
-/** Fill Project setup's Stock and Cabinets steps, go on to the end and Apply; back on the Kitchen tab. */
+/** Fill Project setup's pulls (Hardware), Stock and Cabinets steps, go on to the end and Apply; back on the Kitchen tab. */
 export async function applyProject(page: Page, a: ProjectAnswers) {
   const dlg = await openProjectSetup(page);
+  if (a.pulls) {
+    await dlg.locator('[data-field="pulls-on"]').check();
+    const spacing = dlg.locator('[data-field="pull-lowerDoor-spacing"]');
+    await spacing.fill(a.pulls.baseSpacing);
+    await spacing.press("Enter");
+  }
   await dlg.getByRole("tab", { name: /Stock/ }).click();
   const typeIn = async (field: string, v: string) => {
     const i = dlg.locator(`[data-field="${field}"]`);
@@ -50,6 +57,10 @@ export async function applyProject(page: Page, a: ProjectAnswers) {
     await i.press("Enter");
   };
   await typeIn("t-carcass", a.carcass);
+  if(a.dealer) {
+    await dlg.locator('[data-field="dealer-fronts"]').check();
+    await typeIn("dealer-thickness",a.dealer);
+  }
   if (a.name) await dlg.locator('[data-field="carcass-name"]').fill(a.name);
   for (const [k, m] of (a.more ?? []).entries()) {
     await dlg.locator('[data-action="carcass-add"]').click();
@@ -59,14 +70,21 @@ export async function applyProject(page: Page, a: ProjectAnswers) {
   await dlg.getByRole("tab", { name: /Cabinets/ }).click();
   if (a.base) await dlg.locator(`[data-field="base-${a.base}"]`).check();
   if (a.heights) await dlg.locator('[data-field="heights-on"]').check();
-  if (a.pulls) {
-    await dlg.locator('[data-field="pulls-on"]').check();
-    await typeIn("pull-base-spacing", a.pulls.baseSpacing);
-  }
   if (a.facing) {
     await dlg.locator('[data-field="facing-on"]').check();
+    if (!a.facing.sheets) await dlg.locator('[data-field="facing-from"]').selectOption("roll");
     await typeIn("facing-thickness", a.facing.thickness);
     if (a.facing.name) await dlg.locator('[data-field="facing-name"]').fill(a.facing.name);
+    if (a.facing.sheets) {
+      const { under, plain } = a.facing.sheets;
+      await dlg.locator('[data-field="facing-from"]').selectOption("sheets");
+      await dlg.locator('[data-field="lam-under"]').selectOption(typeof under === "string" ? under : "other");
+      if (typeof under !== "string") {
+        await dlg.locator('[data-field="lam-under-name"]').fill(under.name);
+        await typeIn("lam-under-thickness", under.thickness);
+      }
+      if (plain) await dlg.locator('[data-field="lam-no-grain"]').check();
+    }
   }
   // Next through the steps to the last one, then Apply.
   for (let k = 0; k < 8; k++) {

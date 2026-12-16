@@ -1,0 +1,8 @@
+.lam-dialog{width:min(860px,calc(100vw - 32px))}
+.lam-dialog .lam-sheet{margin:0 0 12px}
+.lam-dialog .lam-sheet figcaption{color:var(--muted);font-size:11px;margin-bottom:2px}
+.lam-dialog .nest-diagram{max-height:none}
+.lam-dialog .nest-diagram .part{cursor:default}
+.lam-dialog .nest-diagram text{dominant-baseline:central}
+.lam-dialog th{text-align:left}
+.lam-dialog .n{text-align:right}

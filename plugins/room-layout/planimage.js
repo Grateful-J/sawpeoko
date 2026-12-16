@@ -24,6 +24,7 @@ export async function drawPlan(plan) {
       ctx.scale(k, k);
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, plan.width, plan.height);
+      if (plan.marks) ctx.globalAlpha=0.55;
       for (const f of plan.fills) {
         ctx.beginPath();
         f.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
@@ -52,6 +53,7 @@ export async function drawPlan(plan) {
         ctx.font = `${t.bold ? "bold " : ""}${t.size}px sans-serif`;
         ctx.fillText(t.text, t.x, t.y);
       }
+      if (plan.marks) { ctx.globalAlpha=1; inspection(ctx,plan); }
       const blob = await canvas.convertToBlob({ type: "image/png" });
       const bytes = new Uint8Array(await blob.arrayBuffer());
       let bin = "";
@@ -64,4 +66,75 @@ export async function drawPlan(plan) {
     }
   }
   return null;
+}
+
+/** @param {OffscreenCanvasRenderingContext2D} ctx @param {import("./plan.js").Plan} plan */
+function inspection(ctx,{width,height,marks}) {
+  if (!marks) return;
+  const ink="#a52c16", blue="#07578d";
+  /** @param {import("./room.js").V2[]} poly @param {boolean} other */
+  function outline(poly,other) {
+    if (!poly.length) return;
+    ctx.beginPath();
+    poly.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    if (poly.length>2) {
+      ctx.closePath();
+      ctx.fillStyle=other ? "#216eb94a" : "#ef653789";
+      ctx.fill();
+    }
+    ctx.setLineDash([]);
+    ctx.lineWidth=poly.length>2 ? 4 : 6;
+    ctx.strokeStyle="#ffffff";
+    ctx.stroke();
+    ctx.lineWidth-=2;
+    ctx.strokeStyle=other ? blue : ink;
+    if (other) ctx.setLineDash([5,2]);
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.lineJoin="round";
+  for (const poly of marks.shapes) outline(poly,false);
+  for (const poly of marks.against) outline(poly,true);
+  ctx.restore();
+  if (!marks.elevation) return;
+  const {cab,hole}=marks.elevation;
+  const x0=Math.min(cab[0],hole[0]), x1=Math.max(cab[1],hole[1]);
+  const z0=Math.min(cab[2],hole[2]), z1=Math.max(cab[3],hole[3]);
+  const k=Math.min((width-32)/(x1-x0),84/(z1-z0));
+  const left=(width-k*(x1-x0))/2;
+  const bottom=height-11;
+  const X=(/** @type {number} */ x)=>left+k*(x-x0);
+  const Z=(/** @type {number} */ z)=>bottom-k*(z-z0);
+  ctx.fillStyle="#f2f5f7";
+  ctx.fillRect(0,height-136,width,136);
+  ctx.font="bold 10px sans-serif";
+  ctx.fillStyle="#253540";
+  ctx.fillText("FRONT VIEW",width/2,height-120);
+  ctx.font="10px sans-serif";
+  ctx.fillStyle=ink;
+  ctx.fillText("Solid · cabinet",width/4,height-105);
+  ctx.fillStyle=blue;
+  ctx.fillText("Dashed · opening",width*3/4,height-105);
+  /** @param {number[]} bounds @returns {import("./room.js").V2[]} */
+  const rect=([a,b,c,d])=>[[X(a),Z(c)],[X(a),Z(d)],[X(b),Z(d)],[X(b),Z(c)]];
+  outline(rect(cab),false);
+  outline(rect(hole),true);
+  const a=X(Math.max(cab[0],hole[0])), b=X(Math.min(cab[1],hole[1]));
+  const top=Z(Math.min(cab[3],hole[3])), low=Z(Math.max(cab[2],hole[2]));
+  if (b>a && low>top) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(a,top,b-a,low-top);
+    ctx.clip();
+    ctx.setLineDash([]);
+    ctx.strokeStyle=ink;
+    ctx.lineWidth=1.5;
+    for (let x=a-(low-top);x<b;x+=5) {
+      ctx.beginPath();
+      ctx.moveTo(x,low);
+      ctx.lineTo(x+low-top,top);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }

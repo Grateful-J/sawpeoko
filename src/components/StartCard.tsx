@@ -57,7 +57,9 @@ export function specLines(setup: ProjectSetup | null, metric: boolean): string[]
     if (is(t.back)) sheets.push(`backs ${caliper(t.back, metric)}`);
     if (sheets.length) out.push(`Sheets: ${sheets.join(", ")}.`);
     out.push(setup.base === "frame" ? "Base: ladder base, no toe kicks." : "Base: a toe kick in each cabinet.");
-    if (setup.facing && is(setup.facing.thickness)) out.push(`Edges: ${setup.facing.name?.trim() || "laminate"} facing, ${(setup.facing.thickness * 1000).toFixed(2)} mm.`);
+    if (setup.edgeBand === false) out.push("Bare edges.");
+    if (setup.edgeBand && is(setup.edgeBand.thickness)) out.push(`${setup.edgeBand.name}, ${(setup.edgeBand.thickness * 1000).toFixed(2)} mm on edges.`);
+    if (setup.facing && is(setup.facing.thickness)) out.push(`Edges: ${setup.facing.name?.trim() || "laminate"} facing, ${(setup.facing.thickness * 1000).toFixed(2)} mm${setup.facing.sheets ? ", from sheets" : ""}.`);
   }
   if (setup?.heights) {
     const h = setup.heights;

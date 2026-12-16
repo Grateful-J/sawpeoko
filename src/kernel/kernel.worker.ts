@@ -226,6 +226,41 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       case "cutList":
         res = { id: req.id, ok: true, cutList: JSON.parse(document(mod).cut_list(JSON.stringify(req.options))) };
         break;
+      case "blankPreview": {
+        const copy = mod.document_new();
+        try {
+          copy.open_shz(document(mod).save_shz("frac-in", new Uint8Array(), ""));
+          copy.apply_op(JSON.stringify(req.op));
+          res = { id:req.id, ok:true, nesting:JSON.parse(copy.nest("{}")) };
+        } finally { copy.free(); }
+        break;
+      }
+      case "sheetOrder": {
+        // Never assign purchasing stock in the working model or its undo log.
+        const bytes = document(mod).save_shz("frac-in", new Uint8Array(), "");
+        const { orderSheets } = await import("../nesting/sheetOrder");
+        const copy = mod.document_new();
+        try {
+          copy.open_shz(bytes);
+          res = { id: req.id, ok: true, nesting: orderSheets(copy, req.rotateFronts) };
+        } finally {
+          copy.free();
+        }
+        break;
+      }
+      case "nestLeft": {
+        // What is still to cut, on a copy: nothing in the working model is hidden or logged for it.
+        const bytes = document(mod).save_shz("frac-in", new Uint8Array(), "");
+        const { nestLeft } = await import("../progress/nestLeft");
+        const copy = mod.document_new();
+        try {
+          copy.open_shz(bytes);
+          res = { id: req.id, ok: true, nesting: nestLeft(copy, req.options, req.items) };
+        } finally {
+          copy.free();
+        }
+        break;
+      }
       case "nest":
         res = { id: req.id, ok: true, nesting: JSON.parse(document(mod).nest(JSON.stringify(req.options))) };
         break;

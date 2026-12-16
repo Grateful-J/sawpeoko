@@ -3,6 +3,9 @@ export interface C2dProblem {
   layer: string | null;
   text: string;
   fix: string;
+  /** Which rule said it, where a caller that planned the cut knows the answer ("deep-pass": a pass
+   * deeper than the bit is wide). */
+  rule?: "deep-pass";
 }
 
 /** One line of "what this file cuts": a layer and the enabled toolpath that cuts it. */

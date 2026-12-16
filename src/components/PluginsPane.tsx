@@ -36,7 +36,8 @@ export interface PluginsPaneProps {
   /** Bumped to show plugin management from the menu or after an install. */
   focusManage?: number;
   /** A new request for each click, including a second visit to the same tool. */
-  request?: { destination: "room" | "cabinet" };
+  request?: { destination: "room" | "cabinet"; appliance?: number };
+  pick?: PluginsPaneProps["request"];
   /** The tab is shown: the list is brought up once it can be scrolled to. */
   shown?: boolean;
 }
@@ -221,6 +222,7 @@ export function PluginsPane(props: PluginsPaneProps) {
     if (appliance?.type !== "section" || appliance.disabled) return;
     if (props.toolId !== "select") props.onTool?.("select");
     setAppliances(true);
+    if (roomBody.current) roomBody.current.scrollTop = 0;
     if (!appliance.value) void manager.panelEvent(tasks.room.key, "change", "appliances", true);
     go(tasks.room.key);
   };
@@ -228,6 +230,18 @@ export function PluginsPane(props: PluginsPaneProps) {
   const run = room?.fields[0];
   const offer = run?.type === "note" && (run.id === "fillRun" || run.id === "fillNext") ? run.text : null;
   const roomBody = useRef<HTMLDivElement>(null);
+  const inspectingRoom = run?.id === "inspectBack";
+  const reviewTarget = useRef<string | null>(null);
+  useEffect(() => {
+    const body = roomBody.current;
+    if (inspectingRoom && body) body.scrollTop = 0;
+    if (!inspectingRoom && reviewTarget.current) {
+      const field = body?.querySelector<HTMLElement>(`[data-field="${reviewTarget.current}"]`);
+      reviewTarget.current = null;
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: "center" });
+    }
+  }, [inspectingRoom]);
   // Reveal each new measurement once. Redraws and visits to Cabinet keep their scroll position.
   const lastOffer = useRef<string | null>(null);
   useEffect(() => {
@@ -261,13 +275,18 @@ export function PluginsPane(props: PluginsPaneProps) {
       go(MANAGE);
     } else if (request && request !== visited.current) {
       visited.current = request;
-      setAppliances(false);
+      const part = request.appliance;
+      setAppliances(part != null && !!room);
+      if (part != null && room) {
+        if (roomBody.current) roomBody.current.scrollTop = 0;
+        void manager.panelEvent(room.key, "action", `inspectAppliance_${part}`);
+      }
       go(ready && target ? target : MANAGE);
     } else if (initial && entries.length && panels.length) {
       // A browser can stay snapped to the plugin list when the tools load before it.
       go((panels.find((p) => "panel" in p) ?? panels[0]).key, false);
     }
-  }, [focusManage, shown, waiting, request, target, ready, go, panels, entries.length]);
+  }, [focusManage, shown, waiting, request, target, ready, go, panels, entries.length, manager, room]);
   return (
     <div className="plugins">
       {panels.length ? (
@@ -313,6 +332,29 @@ export function PluginsPane(props: PluginsPaneProps) {
             onChange: (id, v) => void manager.panelEvent(p.key, "change", id, v),
             onAction: (id) => manager.panelEvent(p.key, "action", id),
           } : null;
+          if (editor && p.key === room?.key && inspectingRoom) {
+            editor.onAction = (id) => {
+              reviewTarget.current = id === "inspectRun" ? "editRun" : id === "inspectOpening" ? "editOpening" : null;
+              return manager.panelEvent(p.key, "action", id);
+            };
+          }
+          // Keep both actions in the same editor. The room owns the appliance
+          // and upper run. Only the bundled generator can build the cabinet.
+          if (editor && p.key === room?.key && cabinet && !inspectingRoom) {
+            const edit = editor.fields.find(f => f.id === "appEdit");
+            const depth = editor.fields.findIndex(f => f.id === "appOverDepth");
+            if (depth >= 0 && edit?.type === "select" && editor.fields.some(f => f.id === "appStyle")) {
+              const fields = [...editor.fields];
+              fields.splice(depth + 1, 0, { type: "button", id: "buildAbove", label: "Cabinet over the fridge", primary: true });
+              editor.fields = fields;
+            }
+            editor.onAction = async id => {
+              if (id === "buildAbove" && edit?.type === "select" && /^\d+$/.test(edit.value))
+                return manager.panelEvent(cabinet.key, "action", `overFridge_${edit.value}`);
+              await manager.panelEvent(p.key, "action", id);
+              if (id.startsWith("appUpper_")) jump(cabinet.key);
+            };
+          }
           const split = p.key === room?.key && offer && !picker ? editor?.fields.findIndex(f => f.id === "status") ?? 0 : 0;
           const pluginName = "panel" in p ? p.panel.pluginName : p.setup.name;
           return (

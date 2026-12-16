@@ -76,6 +76,7 @@ describe("Shopping list section", () => {
     expect(within(rowOf(key)).getByTestId("shop-short").textContent).toContain("1 short");
     fireEvent.change(screen.getByLabelText(`On hand: ${HINGE.item}`), { target: { value: "4" } });
     expect(within(rowOf(key)).getByTestId("shop-enough")).toBeTruthy();
+    expect(within(rowOf(key)).getByTestId("shop-qty").textContent).toBe("Needs 4 · buy 0 · enough on hand");
     expect(spy.mock.lastCall![0].onHand).toEqual({ [key]: 4 });
     expect(within(rowOf(itemKey(PINS))).queryByTestId("shop-short")).toBeNull();
   });
@@ -116,7 +117,7 @@ describe("Shopping list section", () => {
   });
 
   it("money follows the currency; labour saved is hours times the rate", () => {
-    render(<Harness start={{ ...defaultShopPrefs("EUR"), prices: { [itemKey(HINGE)]: 4 } }} locale="de-DE" />);
+    render(<Harness start={{ ...defaultShopPrefs("EUR"), onHand: {}, prices: { [itemKey(HINGE)]: 4 } }} locale="de-DE" />);
     expect(within(rowOf(itemKey(HINGE))).getByTestId("shop-cost").textContent).toMatch(/^16,00\s€$/);
     fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "gbp" } });
     expect(within(rowOf(itemKey(HINGE))).getByTestId("shop-cost").textContent).toMatch(/^16,00\s£$/);

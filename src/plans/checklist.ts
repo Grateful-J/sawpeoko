@@ -15,6 +15,7 @@ import { FAINT, GRAY, INK, line, MARGIN, rect, text, wrap, type Page } from "./s
 import { rowLines, SIZE, tableWidth, type Col } from "./tables";
 import { lengths, type Lengths } from "./units";
 import { installPlan, type InstallPlan } from "./walls";
+import { voidFacts } from "./voids";
 
 /** One piece to tick: its assembly letter ("-" for none), its nest label and part, its sheet, its size. */
 export interface ChecklistRow {
@@ -67,7 +68,16 @@ export function checklistSections(input: ReviewInput, f: Facts = factsOf(input),
   unchecked.sort(([, a], [, b]) => a[0].owner!.name.localeCompare(b[0].owner!.name, undefined, { numeric: true }) || a[0].owner!.id - b[0].owner!.id);
   for (const [id, qs] of unchecked) sections.push({ heading: `${qs[0].owner!.name} — put in first`, note: null, rows: frameRows(id) });
 
-  // 2. The cabinets in install order: wall by wall, each left to right.
+  // 2. The void fillers: most go in before the cabinets beside them, so they come first.
+  const voids = voidFacts(input);
+  for (const v of voids) {
+    factIds.add(v.id);
+    const m = matchPieces(v.parts, byOwner.get(v.id) ?? []);
+    const rows = v.parts.flatMap((part, i) => part.copies.map((c, j): ChecklistRow => ({ letter: part.letter, tag: labelsOf(m.copies[i][j]), part: c.name ?? part.name, sheet: m.copies[i][j][0]?.sheet ?? "-", size: cutSize(part.blank, L) })));
+    sections.push({ heading: `${v.name}${v.goes ? ` — ${v.goes[0].toLowerCase()}${v.goes.slice(1).replace(/\.$/, "")}` : ""}`, note: null, rows: sortRows([...rows, ...m.leftover.map((q) => placedRow(q, "-"))]) });
+  }
+
+  // 3. The cabinets in install order: wall by wall, each left to right.
   const cabRows = (fact: Fact, placed: NestPiece[]): { note: string | null; rows: ChecklistRow[] } => {
     // The sheet's own parts (their letters and copies), each copy with the pieces the nest gives it.
     const parts = assembly(fact).parts;
@@ -99,10 +109,10 @@ export function checklistSections(input: ReviewInput, f: Facts = factsOf(input),
     }
   }
 
-  // 3. The cabinets on no run.
+  // 4. The cabinets on no run.
   for (const fact of [...plan.loose].sort(byLabel)) cabinet(`${fact.title} — on no run: put it on a run to place it`, fact);
 
-  // 4. Parts that belong to none of the above.
+  // 5. Parts that belong to none of the above.
   const rest = [...orphans, ...[...byOwner].filter(([id, qs]) => !factIds.has(id) && !qs[0].owner!.name.startsWith("Base frame")).flatMap(([, qs]) => qs)];
   if (rest.length) sections.push({ heading: "Other parts — not in a cabinet or a base frame", note: null, rows: sortRows(rest.map((q) => placedRow(q, "-"))) });
   return sections.filter((s) => s.rows.length || s.note);

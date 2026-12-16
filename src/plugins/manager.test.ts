@@ -202,6 +202,41 @@ describe("contributions", () => {
     expect(call).toMatchObject({ fn: "panel.change", args: ["p", "w", { w: 0.75 }] });
   });
 
+  it("waits for the bundled cabinet editor and propagates its save refusal", async () => {
+    const { m, channels, req } = setup();
+    const { id } = await m.add(files({ permissions: ["ui"], contributes: { panels: [{ id: "cabinet", title: "Cabinet" }] } }), "bundled");
+    await m.enable(id);
+    const c = channels[0];
+    await req(c, "ui.registerPanel", { id: "cabinet", body: [] });
+    const calls = () => c.posted.filter(p => p.t === "call");
+    const before = m.doc.json();
+    const saved = vi.fn();
+    const save = m.finishCabinetEdits(id, false).then(saved);
+    await flush();
+    expect(saved).not.toHaveBeenCalled();
+    const call = calls().pop()!;
+    expect(call).toMatchObject({ fn: "panel.action", args: ["cabinet", "prepareSave", { queued: false }] });
+    c.fromPlugin({ t: "done", id: call.id, ok: true, value: null });
+    await save;
+    expect(saved).toHaveBeenCalledOnce();
+    expect(m.doc.json()).toBe(before);
+
+    const inside = m.finishCabinetEdits(id, true);
+    const check = calls().pop()!;
+    expect(check.args[2]).toEqual({ queued: true });
+    c.fromPlugin({ t: "done", id: check.id, ok: false, error: "Finish the cabinet edit" });
+    await expect(inside).rejects.toThrow("Finish the cabinet edit");
+  });
+
+  it("skips a replacement cabinet panel and never changes unrelated saved data", async () => {
+    const { m, c, id, req } = await running({ permissions: ["ui"], contributes: { panels: [{ id: "cabinet", title: "Cabinet" }] } });
+    await req(c, "ui.registerPanel", { id: "cabinet", body: [] });
+    const before = m.doc.json();
+    await m.finishCabinetEdits(id, false);
+    expect(c.posted.filter(p => p.t === "call")).toHaveLength(0);
+    expect(m.doc.json()).toBe(before);
+  });
+
   it("a plugin's contributions go when it stops", async () => {
     const { m, c, req, id } = await running(ui);
     await req(c, "ui.registerTool", { id: "t" });

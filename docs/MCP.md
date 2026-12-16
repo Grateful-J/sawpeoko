@@ -40,7 +40,7 @@ Other clients take the same command and argument in their server list.
 
 ## Tools
 
-Lengths in tool answers are millimetres, to 0.1 mm, where the field says `_mm` (3/4 in reads 19.0), except in `check_clearance` and `measure`, which give them to the nanometre (0.000001 mm), since a gap is read at the merge distance. The `cut_list` and `nest` answers and `apply_ops`' ops are the kernel's own, in metres, exact.
+Lengths in tool answers are millimetres, to 0.1 mm, where the field says `_mm` (3/4 in, 19.05 mm, reads 19.1), except in `check_clearance` and `measure`, which give them to the nanometre (0.000001 mm), since a gap is read at the merge distance. The `cut_list` and `nest` answers and `apply_ops`' ops are the kernel's own, in metres, exact.
 
 | Tool | Takes | Does |
 |---|---|---|

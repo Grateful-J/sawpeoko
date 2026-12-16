@@ -20,6 +20,8 @@ export interface C2dShape {
   position: [number, number];
   /** How many tabs the shape has (0 when none or not said). */
   tabs: number;
+  /** The middle of each tab, as the file has it; null for one that cannot be read. Absent: no tabs. */
+  tabsAt?: ([number, number] | null)[];
 }
 export interface C2dToolpath {
   /** The row's id: the list order. */
@@ -43,6 +45,7 @@ export interface C2dToolpath {
   /** The toolpath leaves out the shapes' tabs. */
   ignoreTabs: boolean;
   tabHeight: number | null;
+  tabWidth?: number | null;
   /** A cutout's break-through in mm (negative: it stops short of the bottom); null otherwise. */
   breakThrough: number | null;
   /** Depth of each pass in mm: the stepdown, or a cutout's depth per pass. */
@@ -53,6 +56,8 @@ export interface C2dToolpath {
   plunge: number | null;
   rpm: number | null;
   toolNumber: string;
+  /** The bit's name as the tool record says it ("Carbide 3D #214 8 mm compression"); "" when it does not. */
+  toolName: string;
   /** The bit's maker as the tool record says it ("Carbide 3D"); "" when it does not. */
   toolVendor: string;
   /** The bit's type, angle and corner radius as the tool record says (all 0: a flat end mill); null: not there. */
@@ -89,7 +94,8 @@ function readShape(j: Record<string, unknown>): C2dShape | string | null {
   const cp1 = pts(j.cp1 ?? []) ?? [];
   const cp2 = pts(j.cp2 ?? []) ?? [];
   const uuid = typeof layer.uuid === "string" ? layer.uuid : "";
-  return { id: typeof j.id === "string" ? j.id : "", layer: uuid || `name:${layer.name}`, layerName: layer.name, points, cp1, cp2, pointType: type, position: [pos[0][0], pos[0][1]], tabs: Array.isArray(j.tabs) ? j.tabs.length : 0 };
+  const tabsAt = Array.isArray(j.tabs) ? j.tabs.map((t: unknown) => (isObj(t) ? pts([t.pos]) : null)?.[0]).map((p): [number, number] | null => (p ? [p[0], p[1]] : null)) : [];
+  return { id: typeof j.id === "string" ? j.id : "", layer: uuid || `name:${layer.name}`, layerName: layer.name, points, cp1, cp2, pointType: type, position: [pos[0][0], pos[0][1]], tabs: tabsAt.length, ...(tabsAt.length ? { tabsAt } : {}) };
 }
 
 function json(r: SqlRow, cols: string[]): unknown {

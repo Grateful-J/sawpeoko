@@ -134,3 +134,7 @@ The 12-inch level projection, 30 mm and 1½-inch slab options and paired one-inc
 ### Appliance opening
 
 Guideline 13 recommends 21 inches of standing room to a right-angle return. The peninsula calculation projects the worktop onto the dishwasher wall where the slab passes the front of the dishwasher. A one-inch lip can consume the whole inch reserved next to the cabinet. The appliance installation manual controls the clear opening and door clearance. In a 114-inch row, 1 + 24 + 1 + 40 leaves 48 inches for a blind base before any further required clearances.
+
+### Adjustable hood in the room planner
+
+The starting width matches the selected range. Depth 20 in, total height 24 in and gap 30 in above the range top are editable planning values. The gap also respects the space above the range entered by the user. The drawing gives the lip up to 50 mm of height, the canopy and lip together up to 230 mm, and the flue 40 percent of the width and half the depth. These proportions only illustrate the envelope. They specify no mounting, duct, combustible clearance, insert opening or cut. Use the selected models’ installation sheets.

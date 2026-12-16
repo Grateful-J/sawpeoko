@@ -1,6 +1,6 @@
 // A cabinet's parts as pieces, in groups, for the fit report and the assembly guide. A piece is one
-// copy of one part, with its edge bands added as boxes on its edges, so it is the size it is when
-// built (the planner draws a banded part as its cut blank). Lengths are metres, in the model's axes
+// copy of one part, with its edge bands and its laminated faces added as boxes, so it is the size it is
+// when built (the planner draws a banded or laminated part as its cut blank). Lengths are metres, in the model's axes
 // (x across, y back, z up). Nothing here draws or moves a part.
 import type { EdgeName, Part } from "../../plugins/cabinet-generator/cabinet.js";
 import { partMesh } from "../../plugins/cabinet-generator/mesh.js";
@@ -22,7 +22,7 @@ export interface Piece {
   /** A, B, C ... by the part's place in the plan: `letterOf` of src/plans/assembly.ts. */
   letter: string;
   group: string;
-  /** solids[0] is the cut blank. Each further one is an edge band, a box. They move together. */
+  /** solids[0] is the cut blank. Each further one is an edge band or a face's laminate, a box. They move together. */
   solids: Placed[];
 }
 export interface Group {
@@ -56,9 +56,31 @@ function bandSolids(part: Part, at: V3, name: string): Placed[] {
     lo[len] = min[len] + b.span[0];
     size[len] = b.span[1] - b.span[0];
     lo[rest] = min[rest];
-    size[rest] = fin[rest];
+    // A band is on the wood's edge: under the laminate of a face, when there is one (laminate.js).
+    lo[rest] = min[rest] + off[rest];
+    size[rest] = part.blank[rest];
     return { name: `${name} band ${b.edge}`, mesh: partMesh("band", size) as unknown as Mesh, at: lo };
   });
+}
+
+/** The laminate on a part's faces as boxes, over its wood and its bands: what its finished size has past the wood that no band makes. */
+function faceSolids(part: Part, at: V3, name: string): Placed[] {
+  if (!part.finished) return [];
+  const fin = part.finished as V3;
+  const off = part.offset ?? [0, 0, 0];
+  const out: Placed[] = [];
+  for (const n of [0, 1, 2] as const) {
+    const band = (high: boolean) => (part.bands ?? []).reduce((sum, b) => sum + (EDGE[b.edge][0] === n && EDGE[b.edge][1] === high ? b.thickness : 0), 0);
+    for (const [thick, from] of [
+      [off[n] - band(false), at[n] - off[n]],
+      [fin[n] - part.blank[n] - off[n] - band(true), at[n] + part.blank[n]],
+    ]) {
+      if (!(thick > 1e-9)) continue;
+      const size = fin.map((v, k) => (k === n ? thick : v)) as V3;
+      out.push({ name: `${name} laminate ${out.length + 1}`, mesh: partMesh("laminate", size) as unknown as Mesh, at: at.map((v, k) => (k === n ? from : v - off[k])) as V3 });
+    }
+  }
+  return out;
 }
 
 /** The group a copy belongs to, by its name; the first rule that matches wins. */
@@ -88,7 +110,7 @@ export function piecesOf(parts: Part[]): Piece[] {
         finished: [...(part.finished ?? part.blank)] as V3,
         letter: letterOf(i),
         group: groupOf(name).id,
-        solids: [{ name, mesh: part.mesh as unknown as Mesh, at }, ...bandSolids(part, at, name)],
+        solids: [{ name, mesh: part.mesh as unknown as Mesh, at }, ...bandSolids(part, at, name), ...faceSolids(part, at, name)],
       });
     }
   });

@@ -3,7 +3,7 @@
 // it would cross: a door or walkway (and, for uppers, a window), a run already on the same face, and another face's
 // run whose floor strip (or wall strip, for uppers) it would overlap at a corner. What is left in pieces of at least
 // 9 in each becomes a run. Pure.
-import { face, halfOf, MIN_RUN, nextRunId, project, runRect, spansLeft, TOL } from "./room.js";
+import { upperSpans, face, halfOf, MIN_RUN, nextRunId, project, runRect, spansLeft, TOL } from "./room.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").Run} Run */
@@ -36,7 +36,7 @@ export function freeAlong(room, key, kind, sz) {
   const g = face(room, key);
   const top = sz.bottom + sz.height;
   /** @type {[number, number][]} */
-  const cut = [];
+  const cut = kind === "base" ? [] : upperSpans(room, key, sz.bottom, top);
   for (const o of room.openings) if (o.wall === key && (kind === "wall" ? o.sill < top - TOL && o.head > sz.bottom + TOL : o.kind !== "window")) cut.push([o.from, o.to]);
   for (const x of room.runs) {
     if (!shares(kind, x.kind)) continue;

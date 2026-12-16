@@ -7,8 +7,10 @@
 // project's upper bottom (uppers) or the floor (base). Unit-tested in src/plugins/cabinet-overrowplan.test.ts.
 import { applyPreset } from "./cabinet.js";
 import { framesOverRow, spansOverRow } from "./overrow.js";
-import { heightKind, projectHeight, shopPatch, withoutKick } from "./project.js";
+import { specialUpper } from "./specialuppers.js";
+import { dealerStock, heightKind, projectHeight, shopPatch, withEdgeBand, withFacing, withSheets, withoutKick } from "./project.js";
 import { pullPatch } from "./pulls.js";
+import { sharedPatch } from "./shared.js";
 import { apply, freeName, TOUCH } from "./row.js";
 import { planCabinet } from "./trim.js";
 
@@ -17,7 +19,7 @@ import { planCabinet } from "./trim.js";
 /** A cabinet of the model, with its settings. @typedef {import("./row.js").Cab & { sizes: Sizes }} Standing */
 /** What the button makes: for each span, the new cabinet's settings, plan and frame (in the model's axes).
  * @typedef {{ sizes: Sizes, planned: ReturnType<typeof planCabinet>, frame: Frame, over: string[] }} Made */
-/** @typedef {{ mode: "uppers" | "base", error: string } | { mode: "uppers" | "base", error?: undefined, line: string, depth: number, made: Made[], label: string, done: string }} Offer */
+/** @typedef {{ mode: "uppers" | "base", error: string, there?: true } | { mode: "uppers" | "base", error?: undefined, line: string, depth: number, made: Made[], label: string, done: string }} Offer */
 
 /** The name a new cabinet of each starting point starts with (the panel's own: PRESETS). */
 export const FIRST = { wall: "Wall 1", base: "Base 1", tall: "Pantry 1" };
@@ -30,9 +32,25 @@ export function startedOver(draft, preset, project, metric, name, width, depth) 
   let s = project?.base === "frame" ? withoutKick(started) : started;
   const h = projectHeight(project, heightKind(started));
   if (h !== null) s = { ...s, height: h };
-  s = { ...s, ...pullPatch(s, project?.pulls ?? null) };
-  s = { ...s, ...shopPatch(project) };
+  s = { ...s, ...sharedPatch(s, project?.shared), ownShared: false };
+  s = { ...s, ...pullPatch(s, project?.pulls ?? null), ownPulls: false };
+  s = withSheets({ ...s, ...shopPatch(project) }, project);
   return { ...s, name, width, depth: depth ?? started.depth };
+}
+
+/** The panel draft can still be on the app defaults after opening a saved project.
+ * Keep a matching sheet, otherwise take the selected cabinet's project sheet or the main one.
+ * @param {Sizes} start @param {Sizes} base @param {import("./project.js").Project | null} project @param {boolean} metric */
+function spiceAbove(start, base, project, metric) {
+  const stocks = project?.stocks ?? [];
+  const match = (/** @type {Sizes} */ s) => stocks.find(x => x.name === s.stock && Math.abs(x.thickness-s.thickness) < 1e-9);
+  const sheet = match(start) ?? match(base) ?? stocks[0];
+  const s = {
+    ...specialUpper(start, "spice", metric), name: start.name, width: start.width,
+    ...(sheet ? { stock: sheet.name, thickness: sheet.thickness, frontThickness: sheet.thickness, doorStock: "", doorThickness: 0 } : {}),
+    ...(project?.back ? { backThickness: project.back } : {}),
+  };
+  return dealerStock(project?.facing ? withFacing(s, project.facing) : withEdgeBand(s, project),project);
 }
 
 /** Whether a frame stands upright and square to the model's axes (turned in quarters at most): what a row on a wall is. @param {Frame} w */
@@ -68,13 +86,14 @@ export function standingIn(made, others) {
 /**
  * The offer for a selected row. Null when it is not a row of one kind (all base, or all wall; talls are left out) so there is
  * nothing to offer; else the line the note says and what is made, or the one line saying what to change.
- * @param {{ row: Standing[], others: Standing[], project: import("./project.js").Project | null, draft: Sizes, metric: boolean, taken: Set<string>, say: (m: number) => string, depths?: { uppers?: number | null, base?: number | null } }} p
+ * @param {{ spice?: boolean, row: Standing[], others: Standing[], project: import("./project.js").Project | null, draft: Sizes, metric: boolean, taken: Set<string>, say: (m: number) => string, depths?: { uppers?: number | null, base?: number | null } }} p
  * @returns {Offer | null}
  */
 export function overRowOffer(p) {
   const row = p.row.map((c) => ({ ...c, kind: heightKind(c.sizes) }));
   const bases = row.filter((c) => c.kind === "base").length;
   const walls = row.filter((c) => c.kind === "wall").length;
+  if (p.spice && (row.length !== 1 || bases !== 1)) return { mode: "uppers", error: "Select one base cabinet for the spice rack." };
   if (!bases && !walls) return null;
   const mode = bases ? "uppers" : "base";
   if (bases && walls) return { mode, error: "This row has base and wall cabinets together: select a row of one kind." };
@@ -93,22 +112,28 @@ export function overRowOffer(p) {
   /** @type {Made[]} */
   const made = [];
   for (const [i, s] of spans.entries()) {
-    const name = freeName(FIRST[preset], names);
+    const name = freeName(p.spice ? "Spice rack 1" : FIRST[preset], names);
     names.add(name);
-    const sizes = startedOver(p.draft, preset, p.project, p.metric, name, s.x1 - s.x0, first.depth);
+    const start = startedOver(p.draft, preset, p.project, p.metric, name, s.x1 - s.x0, first.depth);
+    const sizes = p.spice ? spiceAbove(start, row[0].sizes, p.project, p.metric) : start;
     const planned = planCabinet(sizes, p.metric);
     if (planned.error) return { mode, error: `${name} (${p.say(sizes.width)} over ${s.over.join(", ")}): ${planned.error}` };
     made.push({ sizes, planned, frame: frames[i], over: s.over });
   }
-  // Nothing is made where a cabinet already stands.
+  // Nothing is made where a cabinet already stands. A row that has its uppers (or its bases) already is as it should be: nobody
+  // asked for more, so it is said as a fact and not as something to move or delete.
   const stuck = standingIn(made, p.others);
-  if (stuck) return { mode, error: stuck };
+  if (stuck) {
+    const kin = p.others.filter((o) => heightKind(o.sizes) === preset);
+    return made.every((m) => standingIn([m], kin)) ? { mode, there: true, error: `Cabinets already stand ${mode === "uppers" ? "over" : "under"} this row.` } : { mode, error: stuck };
+  }
   const total = made.reduce((t, m) => t + m.sizes.width, 0);
   const h = made[0].sizes.height;
   const line =
     mode === "uppers"
       ? `Uppers over this row: ${p.say(total)}, ${p.say(first.depth)} deep, ${p.say(h)} high, from ${p.say(bottom)}.`
       : `Base cabinets under this row: ${p.say(total)}, ${p.say(first.depth)} deep, ${p.say(h)} high. A ladder base is made from the Rows panel as for any row.`;
+  if (p.spice) return { mode, line, depth: first.depth, made, label: "Spice rack above", done: `Made ${made[0].sizes.name} above ${row[0].name}. Check the insert and clearances.` };
   const n = made.length;
   return { mode, line: [line, ...gone].join(" "), depth: first.depth, made, label: mode === "uppers" ? "Uppers over it" : "Base under it", done: `Made ${n} ${mode === "uppers" ? (n === 1 ? "upper" : "uppers") : n === 1 ? "base cabinet" : "base cabinets"} ${mode === "uppers" ? "over" : "under"} the row.` };
 }
