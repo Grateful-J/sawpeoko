@@ -46,7 +46,7 @@ export function UnplacedParts({ n, units, missing, onMeasured, onMeasuredOther, 
             </button>
           ) : null}{" "}
           {onMeasuredOther ? (
-            <button type="button" className="btn" data-action="sheet-measured" onClick={onMeasuredOther} title="Type what you measured in Project setup. The cabinets are then drawn for another sheet: rebuild them before cutting.">
+            <button type="button" className="btn" data-action="sheet-measured" onClick={onMeasuredOther} title="Type what you measured in Project setup. The Kitchen tab then has one button that redraws the cabinets for it.">
               Something else…
             </button>
           ) : null}

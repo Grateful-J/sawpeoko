@@ -473,7 +473,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             {ROLES.slice(1).map(r => measure(r.label, s.thickness[r.id]))}
           </div>
           {noteList}
-          <p className="note">Existing cabinets keep their dimensions.</p>
+          <p className="note">Cabinets already made keep their sizes. Those drawn for another sheet are listed in Kitchen, with one button to redraw them.</p>
           <div className="setup-section"><h5>Cut order · {ORDERS[s.cutOrder ?? ""]}</h5>{edit("hardware", "Edit order")}</div>
           {s.cnc && <>
             <div className="setup-section"><h5>{s.head === "spindle" ? "VFD spindle" : "Compact Router"}</h5>{edit("head", "Edit CNC preferences")}</div>
