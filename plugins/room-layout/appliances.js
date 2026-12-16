@@ -6,6 +6,7 @@ import { applianceBox, appliancesNamed, downTo, footprint, freeAt, IDENTITY, mem
 import { aKind, FINISHED, FINISHES, FINISH_LABEL, FRIDGE_LABEL, FRIDGE_STYLES, KIND_KEYS, KINDS, OPENS } from "./appliancekinds.js";
 import { hoodSpace } from "./hoodstorage.js";
 import { hoodProblem } from "./hood.js";
+import { fmtIn, sizeIn } from "./lengths.js";
 import { lookDiff, lookError, lookFor } from "./fridge.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -85,7 +86,7 @@ export function addAppliance(room, cabs, kind, runId, opt = {}) {
     const free = freeAt(len, list.map((m) => /** @type {[number, number]} */ ([m.t0, m.t1])), obstacles(room, r, cabs, list.map((m) => m.cab)), need);
     if (free == null) {
       const gap = widestGap(room, cabs, r.id) ?? 0;
-      return { error: `Run ${r.id} has a ${fmtIn(gap)} gap; ${aKind(kind)} with its sides needs ${fmtIn(need)}: move a cabinet, or add it on another run.` };
+      return { error: `Run ${r.id}'s widest gap is ${fmtIn(gap)}; ${aKind(kind)} with its sides needs ${fmtIn(need)}: move a cabinet, or add it on another run.` };
     }
     at = free + s.clear.left;
   }
@@ -132,9 +133,6 @@ export function placeAppliance(room, cabs, what, run, t) {
   const empty = old.run !== run.id && !moved.appliances.some((a) => a.run === old.run) && !(membership(moved, cabs).byRun.get(old.run) ?? []).length;
   return { room: empty ? { ...moved, runs: moved.runs.filter((r) => r.id !== old.run && r.over !== old.id) } : moved, appliance };
 }
-
-/** @param {number} m */
-const fmtIn = (m) => `${Math.round((m / IN) * 8) / 8} in`;
 
 export const PICK_RUN = "Pick the run first (On run).";
 
@@ -358,10 +356,6 @@ const cabinetFields = /** @type {const} */ ([
   ["appHoodBox", "Box depth", "depth"],
   ["appHoodStock", "Stock and fronts", "stock"],
 ]);
-/** Show planning sizes to a thousandth of an inch.
- * @param {number} m */
-const sizeIn = (m) => Math.round(m/IN*1000)/1000+" in";
-
 // Measurements belong to the current appliance editor only. Never serialize them
 // or start a hood edit just because someone wants to check a container.
 /** @typedef {{id:number,width:number,depth:number,height:number}} ShelfItem */
@@ -389,7 +383,7 @@ function checkItem(space,c,p) {
   const h = space.high-p.height;
   const prefix = rotate ? "Turn sideways. " : "";
   /** @param {number} v */
-  const amount = v => v < halfStep ? "under 0.001 in" : sizeIn(v);
+  const amount = v => v < halfStep ? "under "+sizeIn(IN/1000) : sizeIn(v);
   const short = [w,d,h].flatMap((v,i)=>v < -1e-12 ?
     [["Width","Depth","Height"][i]+" short by "+amount(-v)] : []);
   if (Math.min(w,d,h)<halfStep) {
@@ -491,9 +485,10 @@ export function applianceSection(room, open, cabs = [], heights = null) {
   if (!onKind.length) out.push({ type: "note", id: "appNoRun", text: `No ${RUN_WORD[KINDS[st.kind].run]} run yet: Place makes one where you put it.`, tone: "info" });
   else if (!picked) out.push({ type: "note", id: "appPick", text: PICK_RUN, tone: "info" });
   out.push({ type: "note", id: "appStart", text: KINDS[st.kind].model ? "New · Samsung "+KINDS[st.kind].model+" · white glass" : st.kind==="range" ? "White gas range · starting sizes, model unknown." : "Starting sizes, not a maker's: type the owner's.", tone: "info" });
-  // The one being changed is not in its own way: the gap is the room it would have if it were not there.
-  const others = { ...room, appliances: list.filter((x) => x.id !== st.edit) };
-  const gap = st.run ? gapNote(others, cabs, st.kind, st.run) : null;
+  // The room one more would have, with the one being changed where it is. When that is the same kind on the same run, nothing is
+  // said: it has just been placed, and neither "too narrow" nor "fits" is about it. Add says why not when one more does not fit.
+  const own = list.some((x) => x.id === st.edit && x.kind === st.kind && x.run === st.run);
+  const gap = st.run && !own ? gapNote(room, cabs, st.kind, st.run) : null;
   // With a button for each space (its width on it), the note says only what the kind needs.
   const sz = startSize(st.kind);
   if (gaps.length > 1) out.push({ type: "note", id: "appGap", text: `${aKind(st.kind, true)} needs ${fmtIn(sz.clear.left + sz.width + sz.clear.right)} with its sides.`, tone: "info" });

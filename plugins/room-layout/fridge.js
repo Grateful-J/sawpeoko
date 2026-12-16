@@ -6,6 +6,7 @@
 // STARTING VALUE: the owner's models are not known, and no brand's look is copied.
 import { applianceRect, TOL } from "./room.js";
 import { FRIDGE_KEYS, FRIDGE_START } from "./appliancekinds.js";
+import { fmtIn } from "./lengths.js";
 import { placer, pull } from "./appmodels.js";
 import { eased } from "./drawn.js";
 
@@ -86,24 +87,23 @@ function layoutOf(a, look) {
 /** Why a refrigerator's details cannot be, in one line (what to change), or null when they can.
  * @param {Appliance} a @param {FridgeLook} look */
 export function lookError(a, look) {
-  const fmt = (/** @type {number} */ m) => `${Math.round((m / IN) * 8) / 8} in`;
   const style = a.style ?? "french";
-  if (!(look.door > 0 && look.door <= a.depth / 4)) return `Door thickness: type between 0 and ${fmt(a.depth / 4)}.`;
+  if (!(look.door > 0 && look.door <= a.depth / 4)) return `Door thickness: type between 0 and ${fmtIn(a.depth / 4)}.`;
   if (style !== "single" && style !== "side" && !(look.freezer > 0 && look.freezer < 1)) return "The freezer's share of the height must be between 0% and 100%: type a percent in that range.";
   if (style === "side" && !(look.sideFreezer > 0 && look.sideFreezer < 1)) return "The freezer door's share of the width must be between 0% and 100%: type a percent in that range.";
-  if (!(look.grille >= 0 && look.grille < a.height / 2)) return `The toe grille is half the height or more (${fmt(a.height / 2)}): type a shorter grille.`;
-  if (!(look.out > 0 && look.out < a.depth / 2)) return `A handle stands out between 0 and half the depth (${fmt(a.depth / 2)}): type a smaller amount.`;
+  if (!(look.grille >= 0 && look.grille < a.height / 2)) return `The toe grille is half the height or more (${fmtIn(a.height / 2)}): type a shorter grille.`;
+  if (!(look.out > 0 && look.out < a.depth / 2)) return `A handle stands out between 0 and half the depth (${fmtIn(a.depth / 2)}): type a smaller amount.`;
   if (!(look.gap >= 0)) return "The gap between doors cannot be less than 0: type 0 or more.";
   const lay = layoutOf(a, look);
   const gap = look.gap;
   const narrow = Math.min(...lay.fronts.map((f) => f.t1 - f.t0));
   const short = Math.min(...lay.fronts.map((f) => f.z1 - f.z0));
-  if (gap * 2 >= narrow || gap * 2 >= short) return `The gap is half a front or more (the narrowest is ${fmt(Math.min(narrow, short))}): type a narrower gap.`;
+  if (gap * 2 >= narrow || gap * 2 >= short) return `The gap is half a front or more (the narrowest is ${fmtIn(Math.min(narrow, short))}): type a narrower gap.`;
   for (const f of lay.fronts) {
     if (a.recessed) continue;
     if (f.drawer) {
-      if (look.handle >= f.t1 - f.t0 - gap) return `The handle is longer than the drawer it is on (${fmt(f.t1 - f.t0 - gap)}): type a shorter handle.`;
-    } else if (look.handle >= f.z1 - f.z0 - gap) return `The handle is longer than the door it is on (${fmt(f.z1 - f.z0 - gap)}): type a shorter handle.`;
+      if (look.handle >= f.t1 - f.t0 - gap) return `The handle is longer than the drawer it is on (${fmtIn(f.t1 - f.t0 - gap)}): type a shorter handle.`;
+    } else if (look.handle >= f.z1 - f.z0 - gap) return `The handle is longer than the door it is on (${fmtIn(f.z1 - f.z0 - gap)}): type a shorter handle.`;
   }
   return null;
 }

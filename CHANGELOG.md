@@ -12,6 +12,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **A long run is suggested cabinets of a sensible width.** Room only ever offered 1, 2 or 3 equal cabinets, so an 11 ft run suggested three at 43 13/16 in, which the cabinet's own check then called too wide for a shelf. It now offers the three counts nearest 30 in each (four at 32 7/8 in there), and none under 9 in. Runs up to 75 in are offered what they were.
 - **"Run A is filled" is said only when it is.** It stayed up after an undo took the cabinets away, and beside "84 in left over". Room also says "1 matching upper", not "1 matching uppers".
 - **The first cabinet of a project is made to the project.** Pressing Generate with no **Start from** made a 34 1/2 in box with a toe kick in a ladder project, and listed it at once under **Differs from Project setup**. A new cabinet now takes the project's base, height and size step as soon as they are set or changed, as the ones after it already did. A height you typed is kept. Cabinets already made are not touched.
+- **Appliance messages use the document's units.** "Run A's widest gap is 23 15/16 in; a range with its sides needs 30 in" was always in decimal inches rounded to 1/8, in a metric document too.
+- **The Appliances group no longer says a run "fits a range" in the place of the range already on it.** The gap it names is what is left beside the appliance being changed.
 
 ### Added (Holding tabs, 2026-12-15)
 
