@@ -910,6 +910,9 @@ export class PluginManager {
         } catch (e) {
           throw new PluginRefusal(e instanceof Error ? e.message : String(e), "invalid");
         }
+        // Check here, with no worker round trip between the check and selection.
+        if (p.ifEmpty !== undefined && typeof p.ifEmpty !== "boolean") throw new PluginRefusal("ifEmpty must be a boolean", "invalid");
+        if (p.ifEmpty && b.selection().length) return null;
         const seen = new Set<string>();
         b.select(
           es.flatMap((e) => {
