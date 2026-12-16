@@ -108,7 +108,7 @@ test("a refrigerator's style sets its doors, and the panel says the gap fits", a
   await page.locator(`[data-panel="${panel}"] [data-field="appKind"]`).selectOption("refrigerator");
   await page.locator(`[data-panel="${panel}"] [data-field="appRun"]`).selectOption("A");
   // The gap on the run: 40 in, and a 36 in fridge with 3/8 in either side (36.75 in) fits.
-  await expect(page.locator(`[data-panel="${panel}"]`)).toContainText("Gap 40 in: fits a refrigerator (36.75 in with its sides).");
+  await expect(page.locator(`[data-panel="${panel}"]`)).toContainText("Gap 40 in: fits a refrigerator (36 3/4 in with its sides).");
   await action(page, panel, "appAdd").click();
 
   // Its style starts as French door; a single door is one door across its width (36 in less the 1/8 in gaps).
