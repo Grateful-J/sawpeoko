@@ -18,6 +18,8 @@ import { lengths } from "./units";
 import { installPlan } from "./walls";
 import { voidFacts, voidPages } from "./voids";
 
+export { recordedSheets } from "./recordedSheets";
+
 export const INSTALL_NAME = "Install plan.pdf";
 export const ASSEMBLY_NAME = "Assembly sheets.pdf";
 export const CHECKLIST_NAME = "Parts checklist.pdf";
@@ -29,7 +31,7 @@ export interface PlanPages {
 }
 
 /** The pages of both documents, before they are written (the numbers can be read from these). */
-export function planPages(input: ReviewInput): PlanPages {
+export function planPages(input: ReviewInput, sheets?: ReadonlyMap<string, string>): PlanPages {
   const f = factsOf(input);
   const L = lengths(input);
   const plan = installPlan(input, f);
@@ -52,7 +54,7 @@ export function planPages(input: ReviewInput): PlanPages {
     p.shapes.push(text(MARGIN, TOP + 14, "There are no cabinets of the Cabinet generator in this document, so there is no sheet to make.", { size: 10 }));
     assemblies.push(p);
   }
-  const checklist = checklistPages(input, f, plan, frames);
+  const checklist = checklistPages(input, f, plan, frames, sheets);
   footers(install, L);
   footers(assemblies, L);
   footers(checklist, L);
@@ -60,8 +62,8 @@ export function planPages(input: ReviewInput): PlanPages {
 }
 
 /** The three PDFs, named and kinded for `saveJob` (src/io/jobFolder.ts): they go in "Plans". */
-export function planFiles(input: ReviewInput): { kind: "plan"; name: string; bytes: Uint8Array }[] {
-  const p = planPages(input);
+export function planFiles(input: ReviewInput, sheets?: ReadonlyMap<string, string>): { kind: "plan"; name: string; bytes: Uint8Array }[] {
+  const p = planPages(input, sheets);
   return [
     { kind: "plan", name: INSTALL_NAME, bytes: pagesToPdf(`${input.title} install plan`, p.install) },
     { kind: "plan", name: ASSEMBLY_NAME, bytes: pagesToPdf(`${input.title} assembly sheets`, p.assembly) },

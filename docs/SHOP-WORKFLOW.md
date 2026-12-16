@@ -1,5 +1,7 @@
 # From an empty kitchen to parts on the bench
 
+**Design upstairs and cut in the shop?** Follow the [two-computer checklist](SHOP-HANDOFF.md#both-computers-may-edit-or-go-offline).
+
 Each step: where to click, what you get, and the section of the long guide that covers it. The long guide is [CNC-CABINETS.md](CNC-CABINETS.md).
 
 On an empty model, choose **Draw the room** or **Make cabinets** in the Outliner. Each opens its section in **Kitchen**. On first use, click **Enable Room layout…** or **Enable Cabinet…**, review the permissions and choose **Enable**. Press Tab after a jump to reach the first control in that section.
@@ -74,6 +76,8 @@ Enable **Room layout** and **Cabinet generator** in Kitchen → Plugins. If you 
 10. **At the machine.** Open each `.c2d` in `CNC/` in Carbide Create, watch the simulation, save it there, and cut. Open `Run sheet.txt` for the order, the bits, the dial and feeds, where to stop, and each part's label.
     You get: one sheet per `.c2d`, cut in the order the run sheet gives.
     Guide: [Set up the CAM job](CNC-CABINETS.md#set-up-the-cam-job), [Test cuts](CNC-CABINETS.md#test-cuts-prove-the-setup-before-the-real-sheet), and for the `.c2d` files, [Skip the setup](CAM-CARBIDE-CREATE.md#skip-the-setup-carbide-create-files).
+
+11. **At the bench.** Group labelled parts by cabinet using the parts checklist. Check hardware and hand work on the first assembly page. Follow the numbered drawings. For a glued box, dry-fit it first, check square, then reassemble with glue and check again. Repeat for each box in a stack. Use the install plan for placement.
 
 **Where am I?** The row under the panel's tabs has these steps in short (Setup, Room, Cabinets, Sheets, Cut, Plans): a tick for what is done, the next one lit, and a click goes there.
 

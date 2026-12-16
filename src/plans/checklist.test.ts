@@ -158,6 +158,16 @@ describe("the nest's rows", () => {
   const f = factsOf(input);
   const sections = checklistSections(input, f);
 
+  it("prints the tracked sheet for a replacement and flags labels with no verified sheet", () => {
+    const first = sections[0].rows[0];
+    const tracked = new Map([[first.tag, "S98"]]);
+    const printed = texts(checklistPages(input, f, undefined, undefined, tracked));
+    expect(printed).toContain("S98");
+    expect(printed).toContain("Check");
+    expect(printed).not.toContain(first.sheet);
+    expect(printed.join(" ")).toContain("Progress");
+  });
+
   it("the drawer base's four 'Drawer side' parts each keep their own rows and letters", () => {
     const rows = sections.find((s) => s.heading.startsWith("A3 · "))!.rows;
     const one = (part: string) => rows.find((r) => r.part === part)!;

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { readPdf } from "../src/cutlist/pdf";
 import { unsavedDialog } from "./helpers";
 import { savedFiles } from "./saved-files";
 
@@ -98,7 +99,14 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   expect(again[0].name.startsWith(`${String(n.pieces.length + 1).padStart(2, "0")} `)).toBe(true);
   await expect(page.getByTestId("cuts-recut")).toHaveCount(0, { timeout: 20_000 });
   await expect(sum).toContainText(`${n.pieces.length} to go`);
-  await expect(section).toContainText("Every part is cut or on a sheet you have a file for.");
+  await expect(section).toContainText("All placed parts are cut or on a tracked sheet.");
+
+  // Build plans re-nest the whole model. Paper must still point to the replacement file.
+  const plans = await savedFiles(page, 3, () => section.getByRole("button", { name: "Build plans", exact: true }).click());
+  const cells = readPdf(plans.find((f) => f.name === "Parts checklist.pdf")!.bytes).text.flat();
+  const at = cells.findIndex((c, i) => c === tag && /^S\d+$/.test(cells[i + 2] ?? ""));
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(cells[at + 2]).toBe(`S${n.pieces.length + 1}`);
 
   // Saved and opened again: the same record. Undo in the model does not un-cut a sheet.
   const [dl] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("ControlOrMeta+s")]);
@@ -116,4 +124,73 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   await page.getByRole("tab", { name: "Cut list" }).click();
   await expect(sum).toContainText(`${on - 1} of ${parts} parts cut`, { timeout: 30_000 });
   await expect(sum).toContainText(`${n.pieces.length} to go`);
+});
+
+test("the project carries a failed part to a clean computer without local recovery", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await shop(page);
+  const n = await nest(page);
+  await save(page, n.pieces.filter((p) => !p.saw && p.kind === "sheet").length + 1);
+  await page.locator('[data-jump-to="progress"]').click();
+  const panel = page.getByTestId("progress");
+  const saveProject = panel.getByRole("button", { name: "Save project" });
+  await expect(saveProject).toBeInViewport();
+  await panel.getByText("Why this sheet?").click();
+  await expect(panel.getByText(/For the CAM order/)).toBeVisible();
+  await panel.getByText(/Remaining sheets \(/).click();
+  await expect(panel.locator("[data-sheet] .cuts-file")).toHaveCount(n.pieces.length);
+  await page.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
+  await page.getByTestId("cuts-just").locator(".part").first().click();
+  const counts = await page.getByTestId("cuts-sum").innerText();
+  const [file] = await Promise.all([page.waitForEvent("download"), saveProject.click()]);
+  await expect(saveProject).toHaveCount(0);
+  await expect(panel).toContainText("Progress in project");
+  await panel.getByText("Undo last mark").click();
+  await expect(saveProject).toBeVisible();
+
+  const other = await browser.newPage();
+  try {
+    await other.goto(page.url());
+    await expect(other.locator("main.vp")).toHaveAttribute("data-kernel", "ready", { timeout: 15_000 });
+    await other.getByTestId("file-input").setInputFiles({ name: "Shop.shz", mimeType: "application/vnd.sawhorse.shz", buffer: readFileSync(await file.path()) });
+    await expect(other.locator("#hint")).toContainText("Opened Shop.shz");
+    await other.getByRole("tab", { name: "Cut list" }).click();
+    await other.locator('[data-jump-to="progress"]').click();
+    await expect(other.getByTestId("cuts-sum")).toHaveText(counts);
+    await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
+    await expect(other.getByTestId("progress")).toContainText("Progress in project");
+
+    // Both computers advance one revision from the shared file. Here we undid a failure,
+    // while the second computer cut another sheet. The comparison must leave each copy alone.
+    await other.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
+    const [second] = await Promise.all([
+      other.waitForEvent("download"),
+      other.getByRole("button", { name: "Save project" }).click(),
+    ]);
+    const offline = { name: "Shop copy.shz", mimeType: "application/vnd.sawhorse.shz", buffer: readFileSync(await second.path()) };
+    const before = await page.getByTestId("cuts-sum").innerText();
+    await panel.getByText("Switch computers").click();
+    const compare = async (buffer: Buffer) => {
+      const [picker] = await Promise.all([page.waitForEvent("filechooser"), panel.getByRole("button", { name: "Compare progress" }).click()]);
+      await picker.setFiles({ ...offline, buffer });
+    };
+    await compare(offline.buffer);
+    await expect(panel).toContainText("other cut, failed #", { timeout: 20_000 });
+    await expect(panel).toContainText("here uncut · other cut");
+    await expect(page.getByTestId("cuts-sum")).toHaveText(before);
+    await expect(saveProject).toBeVisible();
+    await compare(Buffer.from("bad file"));
+    await expect(panel.getByRole("alert")).toContainText("Could not compare", { timeout: 20_000 });
+    await expect(page.getByTestId("cuts-sum")).toHaveText(before);
+
+    // Opening the other branch must surface a conflict with the same-revision local record.
+    await Promise.all([page.waitForEvent("download"), saveProject.click()]);
+    await expect(saveProject).toHaveCount(0);
+    await page.getByTestId("file-input").setInputFiles(offline);
+    await expect(panel.getByText("Conflicting marks on this device")).toBeVisible({ timeout: 20_000 });
+    await panel.getByText("Conflicting marks on this device").click();
+    await expect(panel).toContainText("here cut · other uncut");
+  } finally {
+    await other.close();
+  }
 });

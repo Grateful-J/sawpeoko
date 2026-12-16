@@ -127,7 +127,7 @@ const NOTE = "S = sheet, B = board, as numbered in the nesting";
 const NEST_FIRST = "Nest the parts first to get their labels and sheets.";
 
 /** The checklist's pages: one table per section, a section never parted from its first row. */
-export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), checks?: FrameCheck[]): Page[] {
+export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), plan: InstallPlan = installPlan(input, f), checks?: FrameCheck[], sheets?: ReadonlyMap<string, string>): Page[] {
   const L = lengths(input);
   const sections = checklistSections(input, f, plan, L, checks);
   // The label names the part on every paper. The letter (on the assembly sheet's front view) stands in only with no nesting.
@@ -141,23 +141,29 @@ export function checklistPages(input: ReviewInput, f: Facts = factsOf(input), pl
     ...(lettered ? [{ head: "Letter", w: 60 }] : []),
   ];
   const at = (i: number) => MARGIN + cols.slice(0, i).reduce((n, c) => n + c.w, 0);
-  const cellsOf = (r: ChecklistRow) => ["", r.tag, r.part, r.sheet, r.size, ...(lettered ? [r.letter] : [])];
+  const sheetOf = (r: ChecklistRow) => {
+    if (!sheets) return r.sheet;
+    const ids = r.tag.split(", ").map((tag) => sheets.get(tag));
+    return ids.every(Boolean) ? [...new Set(ids)].join(", ") : "Check";
+  };
+  const cellsOf = (r: ChecklistRow) => ["", r.tag, r.part, sheetOf(r), r.size, ...(lettered ? [r.letter] : [])];
   const rowH = (r: ChecklistRow) => rowLines(cols, cellsOf(r)) * LEAD + ROW;
   const pieces = sections.reduce((n, s) => n + s.rows.length, 0);
 
   const pages: Page[] = [];
-  let page = framed(input.title, "Parts checklist", CHECKLIST_SUB, input.now);
+  const sub = sheets ? "Sheets from Progress. For rows marked Check, verify the label and sheet in Progress before using the part." : CHECKLIST_SUB;
+  let page = framed(input.title, "Parts checklist", sub, input.now);
   pages.push(page);
   let y = TOP;
   const newPage = () => {
-    page = framed(input.title, "Parts checklist", CHECKLIST_SUB, input.now);
+    page = framed(input.title, "Parts checklist", sub, input.now);
     pages.push(page);
     y = TOP;
   };
   // Page 1's first lines: the count, and the key to the sheet labels.
   page.shapes.push(text(MARGIN, y + 9, `${pieces} ${pieces === 1 ? "piece" : "pieces"}: tick each as it comes off the machine or the saw.`, { size: 9, bold: true }));
   y += 16;
-  page.shapes.push(text(MARGIN, y + 8, input.nesting ? NOTE : NEST_FIRST, { size: 8, rgb: GRAY }));
+  page.shapes.push(text(MARGIN, y + 8, sheets ? "S = sheet, B = board. Match the number to the recorded file." : input.nesting ? NOTE : NEST_FIRST, { size: 8, rgb: GRAY }));
   y += 18;
   if (!sections.length) {
     page.shapes.push(text(MARGIN, y + 9, "There are no cabinets and no nested parts in this document, so there is nothing to tick.", { size: 9 }));

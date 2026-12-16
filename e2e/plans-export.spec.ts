@@ -85,6 +85,7 @@ test("build plans: one .zip with the install plan and the assembly sheets, both 
   for (const [i, p] of ap.entries()) if (!firsts.includes(i)) expect(p).toContain("put it together");
   // 12 in wide, 34 1/2 in tall: the diagonal across the back, sqrt(12^2 + 34.5^2) = 36.527 in, on the page and at its step.
   expect(ap[0]).toContain("read 36.53 in.");
+  expect(ap[1]).toMatch(/1  Left side Dry-fit the box first.*Front and rear stretchers.*Check it is square.*Reassemble with glue/);
   const build = ap.slice(1, firsts[1]).join(" ");
   for (const t of ["1  Left side", "Front and rear stretchers", "Right side", "Check it is square", "36.53 in", "Door on"]) expect(build, t).toContain(t);
   // The status line names the zip.

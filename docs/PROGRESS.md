@@ -5,7 +5,7 @@
 ## At the machine
 
 1. In **Nesting**, save the Carbide Create files (or CNC files). That layout is the plan Progress follows.
-2. **Next** shows the sheet to cut and its file. Cut it, then press **It is cut**.
+2. **Next** suggests a sheet by cabinet. For CAM order, follow `Run sheet.txt`. Under **Remaining sheets**, match the full filename, then press **It is cut** on the sheet you actually cut. The number within a material can repeat. The Cut tick needs all sheets marked and all parts accounted for.
 3. Click any part that failed. Press **The whole sheet failed** if it did.
 4. **Cabinets** lists how far each one is. Tick **first** on the one you want done soonest and its sheets move up.
 
@@ -23,6 +23,8 @@ It goes on the list of parts on no sheet. Two ways to cut it again:
 | **Only these, keep my other files** | A layout of the failed and changed parts alone. The files you have stay good. |
 
 New sheets always get numbers no earlier file had, so an old file is never taken for a new one. Once anything is cut, the whole job cannot be saved again: it would cut those sheets twice.
+
+**Print the parts checklist again** after saving replacement files. With a cut record, **Build plans** checks each label against Progress. A verified replacement gets its new sheet number. **Check** means there is no confirmed match. Compare the physical part, its label and the recorded sheet before using it.
 
 ### Use the waste
 
@@ -43,9 +45,13 @@ Change the cabinet as usual. Every part is compared with the model: cabinet, nam
 
 Trimming is offered only when every hole, dado and notch lands where the new part needs it. A base cabinet made 1/8 in narrower: its sides still count, its shelf, back, rear stretcher and toe kick can be trimmed, and its door, bottom and front stretcher are cut again (a notch at both ends, or hinge cups on one edge and the pull on the other).
 
+## Two people or two offline copies
+
+Start from the same saved plan. In **Switch computers**, press **Compare progress** and pick the other saved project. Check sheet numbers, failures and any changed layouts against the labelled pieces. This compares cut records only. Keep both files and reconcile design edits separately. A revision number counts local changes, so two different histories can share a number.
+
 ## Where it is kept
 
-In the project file, so it goes with Save As. Undo in the model does not change it; **Undo last mark** does. This browser also keeps the newest one, and offers it if you open a file that was saved before your last marks.
+**Save project** in Progress saves the model and cut record together. When switching computers, take the latest `.shz` and the separate cut files. See [the handoff checklist](SHOP-HANDOFF.md). The project also carries the record through Save As. Undo in the model does not change it; **Undo last mark** does. This browser also keeps the newest one, and offers it if you open a file that was saved before your last marks.
 
 A record that cannot be read is never guessed at: nothing is marked cut, the app says so, and it stays in the file.
 

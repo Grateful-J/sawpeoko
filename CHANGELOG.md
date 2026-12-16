@@ -4,6 +4,27 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Offline copies, 2026-12-16)
+
+- **Compare progress** reads another saved project's marks without replacing your open model. Progress warns when two copies have different marks at the same revision.
+
+### Fixed (Parts checklist, 2026-12-16)
+
+- **The checklist follows replacement sheets.** With Progress tracking a job, each verified label gets its recorded sheet. Unmatched pieces say **Check**.
+
+### Fixed (Assembly sheets, 2026-12-16)
+
+- **Dry-fit the box first** appears with the first side of each glued box, before any joints go together. Check both diagonals again after gluing.
+
+### Fixed (At the machine, 2026-12-16)
+
+- **Progress** shows the saved filename for each remaining sheet and explains why its suggestion can differ from the run sheet. The first jump makes space for Progress as it loads.
+- **Cut** waits for all parts before showing a check mark. A failed or unplaced part can still need work after the last sheet.
+
+### Added (Shop handoff, 2026-12-16)
+
+- **Save project** in Progress keeps the model and cut marks together. **Switch computers** explains what to take to the shop.
+
 ### Added (A scrap file for laminated doors, 2026-12-16)
 
 - **A small door to cut from the dealer's laminated sheet before any real one**: 0.763 to 0.794 in thick, one hinge side and one pull, and it hangs on the side the first scrap file cuts. The [hardware tests](docs/HARDWARE-TESTS.md) say what to look for. No cabinet and no other file changes.

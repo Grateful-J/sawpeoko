@@ -13,7 +13,7 @@ const log: CutLog = {
   sheets: ["A1", "A2"].map((cab, i) => ({ no: i + 1, kind: "sheet" as const, stock: "4 x 4", material: "Birch", size: [1800, 121920, 121920] as [number, number, number], file: `0${i + 1}.c2d`, min: 20, parts: [{ id: `${i + 1}:${i + 1}`, tag: String(i + 1), name: "Shelf", cab, material: "Birch", at: [0, 0, 70000, 55000] as [number, number, number, number], shape: shelf(55000) }] })),
 };
 function show(l: CutLog | null, wants: Want[], more: Partial<ProgressProps> = {}) {
-  const p: ProgressProps = { log: l, status: l && statusOf(l, wants), unplaced: 0, busy: false, problem: null, units: "sixteenth", startBlocked: null, onStart: vi.fn(), onCut: vi.fn(), onBad: vi.fn(), onAccept: vi.fn(), onFirst: vi.fn(), onUndo: null, onLayout: vi.fn(), offers: [], onBringBack: vi.fn(), ...more };
+  const p: ProgressProps = { log: l, dirty: false, onSave: vi.fn(), status: l && statusOf(l, wants), unplaced: 0, busy: false, problem: null, units: "sixteenth", startBlocked: null, onStart: vi.fn(), onCut: vi.fn(), onBad: vi.fn(), onAccept: vi.fn(), onFirst: vi.fn(), onUndo: null, onLayout: vi.fn(), offers: [], onBringBack: vi.fn(), ...more };
   render(<ProgressSection {...p} />);
   return p;
 }
@@ -21,6 +21,13 @@ function show(l: CutLog | null, wants: Want[], more: Partial<ProgressProps> = {}
 afterEach(cleanup);
 
 describe("Progress", () => {
+  it("offers a project save even while progress cannot be checked", () => {
+    const p = show(log, [], { dirty: true, status: null, problem: "Layout unavailable" });
+    expect(screen.getByRole("alert").textContent).toContain("Layout unavailable");
+    expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save project" }));
+    expect(p.onSave).toHaveBeenCalledOnce();
+  });
   it("shows the next sheet with its file, and marks it cut", () => {
     const p = show(log, [want("A1", 1), want("A2", 2)]);
     expect(screen.getByTestId("cuts-sum").textContent).toContain("0 of 2 parts cut");
@@ -29,6 +36,25 @@ describe("Progress", () => {
     expect(next.textContent).toContain("finishes A1");
     fireEvent.click(within(next).getByRole("button", { name: "It is cut" }));
     expect(p.onCut).toHaveBeenCalledWith(1, true);
+  });
+  it("lets the operator match the run sheet by filename and mark a different sheet", () => {
+    const p = show(log, [want("A1", 1), want("A2", 2)]);
+    const panel = screen.getByTestId("progress");
+    expect(panel.textContent).toContain("Run sheet.txt");
+    const other = panel.querySelector<HTMLElement>('[data-sheet="2"]')!;
+    expect(other.textContent).toContain("02.c2d");
+    fireEvent.click(within(other).getByText("It is cut"));
+    expect(p.onCut).toHaveBeenCalledWith(2, true);
+  });
+  it("does not promise a run sheet for a tracked layout without files", () => {
+    show({ ...log, sheets: log.sheets.map((s) => ({ ...s, file: undefined })) }, [want("A1", 1), want("A2", 2)]);
+    expect(screen.getByTestId("progress").textContent).not.toContain("Run sheet.txt");
+  });
+  it("does not announce completion while parts fit no stock", () => {
+    const both = markCut(markCut(log, 1, true, NOW), 2, true, NOW);
+    show(both, [want("A1", 1), want("A2", 2)], { unplaced: 1 });
+    expect(screen.queryByText("Every part is cut.")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("1 part");
   });
   it("says which saved sheet not to cut once the model has changed", () => {
     show(log, [want("A1", 1, 54000), want("A2", 2)]);

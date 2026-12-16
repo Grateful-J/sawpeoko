@@ -1,5 +1,7 @@
 .cuts{font-size:12px}
 .cuts h4{display:flex;justify-content:space-between;align-items:baseline}
+.cuts-save{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
+.cuts-save details{width:100%}
 .cuts progress{width:100%;height:8px;accent-color:var(--accent)}
 .cuts p{margin:6px 0}
 .cuts ul,.cuts ol{margin:6px 0;padding-left:18px}

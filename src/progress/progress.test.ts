@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { accept, logIn, markBad, markCut, numberedFrom, readLog, recordPlan, setFirst, withLog, type CutLog, type LogPart } from "./record";
 import { changeOf, sameShape, trimTo, type Shape } from "./shape";
 import { finishes, statusOf, type Want } from "./status";
+import { competingMarks, differences } from "./compare";
+import { recordedSheets } from "../plans/recordedSheets";
 import { numberBase } from "./useCuts";
 import type { Nesting } from "../kernel/types";
 
@@ -74,6 +76,54 @@ function plan(): CutLog {
   return { v: 1, id: "k", rev: 1, at: NOW.toISOString(), top: 3, first: [], sheets: [sheet(1, [m[0], m[1]], 20), sheet(2, [m[3], m[4]], 20), sheet(3, [m[2], m[5]], 10)] };
 }
 const nos = (s: { sheet: { no: number } }[]) => s.map((x) => x.sheet.no);
+
+describe("offline copies", () => {
+  it("compares the sheets, even when counts, revision and timestamp are equal", () => {
+    const one = markCut(plan(), 1, true, NOW);
+    const two = markCut(plan(), 2, true, NOW);
+    expect(competingMarks(one, two)).toBe(true);
+    expect(competingMarks(one, structuredClone(one))).toBe(false);
+    // Matching shop work recorded a second apart is not a competing branch.
+    const later = markCut(plan(), 1, true, new Date(NOW.getTime() + 1000));
+    expect(differences(one, later)).toEqual([]);
+    expect(competingMarks(one, later)).toBe(false);
+    expect(differences(one, two)).toEqual(["Sheet 1 · here cut · other uncut", "Sheet 2 · here uncut · other cut"]);
+    expect(differences(one, structuredClone(one))).toEqual([]);
+    expect(differences(one, { ...two, id: "another" })[0]).toContain("Different cut records");
+  });
+  it("detects missing failures and changed layouts across revisions", () => {
+    const one = markCut(plan(), 1, true, NOW);
+    const failed = markBad(one, new Set(["1:2"]), true, NOW);
+    expect(differences(one, failed)[0]).toContain("failed #2");
+    expect(competingMarks(markCut(one, 2, true, NOW), one)).toBe(false);
+    expect(competingMarks(markCut(markCut(one, 2, true, NOW), 3, true, NOW), failed)).toBe(true);
+    const other = structuredClone(one);
+    other.sheets[0].parts[0].shape = shelf;
+    expect(differences(one, other)[0]).toContain("Layout");
+  });
+});
+
+describe("recorded sheets on paper", () => {
+  it("uses the replacement sheet while it is pending and after it is cut", () => {
+    const log = markBad(markCut(plan(), 1, true, NOW), new Set(["1:1"]), true, NOW);
+    const m = model();
+    expect(recordedSheets(log, m, []).get("1")).toBeUndefined();
+    log.sheets.push({ ...log.sheets[0], no: 4, cut: undefined, parts: [part(4, m[0])] });
+    const refs = recordedSheets(log, m, []);
+    expect([refs.get("1"), refs.get("2")]).toEqual(["S4", "S1"]);
+    expect(recordedSheets(markCut(log, 4, true, NOW), m, []).get("1")).toBe("S4");
+    expect(recordedSheets(log, m, [{ name: "4 x 4", thickness: 0.015 }]).get("1")).toBeUndefined();
+  });
+  it("leaves changed shapes, reused tags and stale sheet mates for review", () => {
+    const log = plan();
+    const m = model();
+    m[0].shape = shelf;
+    const refs = recordedSheets(log, m, []);
+    expect(refs.has("1") || refs.has("2")).toBe(false);
+    log.sheets[0].parts[0].tag = "4";
+    expect(recordedSheets(log, model(), []).has("4")).toBe(false);
+  });
+});
 
 describe("what is cut and what is left", () => {
   it("counts parts, sheets, minutes and cabinets", () => {

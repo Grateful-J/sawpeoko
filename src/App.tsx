@@ -31,7 +31,7 @@ import { cncDxfOptions } from "./nesting/tool-layers";
 import type { SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
 import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
-import { useCuts, type SavedSheets } from "./progress/useCuts";
+import { partsOf, useCuts, type SavedSheets } from "./progress/useCuts";
 import { jobSaySaved, saveJob, ZIP_TYPE, type JobFile } from "./io/jobFolder";
 import { reviewFiles } from "./review/exportReview";
 import pkg from "../package.json";
@@ -2297,11 +2297,23 @@ export function App() {
    * cabinet) as PDFs, in the job's folder under Plans/ (src/plans). */
   const exportPlans = useCallback(async () => {
     try {
+      const state = live.current.scene?.state;
+      const log = cutLog.current;
+      const kernel = kernelRef.current;
+      if (!state || !kernel) return;
       const input = await gatherReview();
       if (!input) return;
       // The plans load when first exported (AGENTS.md, Performance): not in the start download.
-      const { planFiles } = await import("./plans/planFiles");
-      const job = await saveJob(input.title, input.now, planFiles(input));
+      const { planFiles, recordedSheets } = await import("./plans/planFiles");
+      let sheets: Map<string, string> | undefined;
+      if (log && input.nesting) {
+        const { wants } = await partsOf(kernel, state, input.nesting);
+        sheets = recordedSheets(log, wants, input.nesting.library.stocks);
+      }
+      if (log !== cutLog.current || !sameStamp(stampOf(state, false), stampOf(live.current.scene?.state, false))) {
+        throw new Error("The project changed. Export the plans again.");
+      }
+      const job = await saveJob(input.title, input.now, planFiles(input, sheets));
       setMessage({ text: job.ok ? `${jobSaySaved(job)} The install plan, the assembly sheets and the parts checklist are in Plans.` : jobSaySaved(job), error: !job.ok && !job.cancelled });
     } catch (e) {
       setMessage({ text: `Could not save the build plans: ${e instanceof Error ? e.message : String(e)}`, error: true });
@@ -3234,9 +3246,9 @@ export function App() {
   const planSteps = useMemo(() => {
     const doc = pluginsRef.current?.manager.doc;
     const now = nesting && !nestProblem && nestScene === scene ? { sheets: nesting.totals.sheets, boards: nesting.totals.boards, unplaced: nesting.unplaced.length } : null;
-    return kitchenPlan({ setup: !!savedSetup, rooms: doc?.get(ROOM_PLUGIN, "rooms"), cabinets: doc?.get(CABINET_PLUGIN, "cabinets"), nodes: scene?.state.graph.nodes ?? [], sheets: now, log: cuts.log });
+    return kitchenPlan({ setup: !!savedSetup, rooms: doc?.get(ROOM_PLUGIN, "rooms"), cabinets: doc?.get(CABINET_PLUGIN, "cabinets"), nodes: scene?.state.graph.nodes ?? [], sheets: now, log: cuts.log, partsComplete: !!cuts.status?.total && !cuts.status.left.length && !cuts.unplaced });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedSetup, scene, projectOpen, plugins.version, nesting, nestProblem, nestScene, cuts.log]);
+  }, [savedSetup, scene, projectOpen, plugins.version, nesting, nestProblem, nestScene, cuts.log, cuts.status, cuts.unplaced]);
 
   /** Keep the finishes on this device, and give the plugins their part of them. */
   const changeFinishes = useCallback(
@@ -4802,7 +4814,7 @@ export function App() {
               ownerOf={nestScene === scene ? ownerOfItem : undefined}
               instanceOf={nestScene === scene ? instanceOfItem : undefined}
               nesting={shownNest}
-              layout={cuts.log ? { value: cuts.layout, set: cuts.setLayout, cut: anyCut(cuts.log), nothing: cuts.nothing } : undefined}
+              layout={cuts.log ? { value: cuts.layout, set: cuts.setLayout, cut: anyCut(cuts.log), nothing: cuts.nothing, unplaced: cuts.unplaced } : undefined}
               problem={nestProblem ?? (cuts.layout === "job" ? null : (cuts.problem ?? cuts.leftProblem)) ?? (kernelState === "missing" || kernelState === "error" ? "Nesting is worked out by the kernel, which is not loaded." : null)}
               busy={nestBusy || (cuts.layout !== "job" && cuts.leftBusy)}
               rounding={nestUnits}
@@ -4844,6 +4856,9 @@ export function App() {
             <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { openProgress(false); setMessage({ text, error: true }); }}>
               <ProgressSection
                 log={cuts.log}
+                dirty={dirty}
+                competing={cuts.competing}
+                onSave={() => void save(false)}
                 status={cuts.status}
                 unplaced={cuts.unplaced}
                 busy={cuts.busy}

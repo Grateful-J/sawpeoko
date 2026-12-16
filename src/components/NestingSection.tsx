@@ -39,7 +39,7 @@ export interface NestingSectionProps {
   instanceOf?: (item: Placement["item"]) => string | null;
   /** What is laid out, once a plan is tracked in Progress: the whole job, what is left of it, or
    * only what no saved sheet has. `cut`: something is cut, so the whole job cannot be saved. */
-  layout?: { value: Layout; set: (l: Layout) => void; cut: boolean; nothing: boolean };
+  layout?: { value: Layout; set: (l: Layout) => void; cut: boolean; nothing: boolean; unplaced: number };
   /** Why there is no nesting (the kernel refused, or is not loaded). */
   problem?: string | null;
   /** Working it out again (the diagrams are of the last result). */
@@ -764,7 +764,7 @@ export function NestingSection(p: NestingSectionProps) {
       ) : null}
       {p.layout?.cut && p.layout.value === "job" ? <p className="note" data-testid="lay-out-cut">Some of these sheets are cut. To save new files, lay out what is left.</p> : null}
       {p.layout && p.layout.value !== "job" && !p.layout.nothing && settings && !settings.share && !settings.mix ? <p className="note">Doors, fronts and boxes on the same stock share sheets in this layout.</p> : null}
-      {p.layout?.nothing ? <p className="note" role="status">{p.layout.value === "left" ? "Every part is cut." : "Every part is cut or on a sheet you have a file for."}</p> : null}
+      {p.layout?.nothing ? <p className="note" role="status">{p.layout.unplaced ? "Some parts fit no stock. Check the whole job." : p.layout.value === "left" ? "All placed parts are cut." : "All placed parts are cut or on a tracked sheet."}</p> : null}
       {settings ? (
         <details className="nest-options" open={!browse.long}>
           <summary>Layout settings</summary>
