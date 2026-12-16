@@ -2,6 +2,12 @@
 
 **Cut list > Progress** keeps the job's place: what is cut, what to cut next, what failed, and what a change to the model does to parts already cut. The code is in `src/progress/`.
 
+## Check pieces as they come off
+
+After export, open **Unload parts** and match the filename and batch. Tap **Good** or **Failed** by label. Tap again to clear. When all pieces are checked, **Confirm sheet** records the sheet and its failures together. Save the project. Skip the separate **It is cut** step for that sheet.
+
+Partial marks stay in this browser. [Optional shop sync](SHOP-SYNC.md) shares marks with a second computer. Review any disagreements against the pieces before confirming.
+
 ## At the machine
 
 1. In **Nesting**, save the Carbide Create files (or CNC files). Tick [Include batch index](SHOP-HANDOFF.md#match-an-export-to-the-pieces-on-the-bench) to identify the folder for each sheet. Save the project after exporting to carry this record to another computer.

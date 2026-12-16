@@ -14,6 +14,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Build plans** flags incomplete drafts in the save message and PDFs. The checklist prints the matching export code for each indexed sheet, including replacements.
 
+### Added (Unloading, 2026-12-16)
+
+- **Unload parts** records good and failed pieces offline. Confirm the complete sheet to update Progress. Optional Cloudflare sync shares marks between two computers and flags disagreements.
+
 ### Added (Shop exports, 2026-12-16)
 
 - **Include batch index** adds a folder code and a parts checklist by cabinet to Carbide Create and CNC exports. Progress keeps each sheet's code through recuts and project saves.

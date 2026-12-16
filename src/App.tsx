@@ -4886,6 +4886,10 @@ export function App() {
                   if (nesting) void prepareCuts(nesting).then((track) => track(), (e) => setMessage({ text: `Nothing is tracked yet: ${e instanceof Error ? e.message : String(e)}`, error: true }));
                 }}
                 onCut={(no, cut) => cuts.change((l) => markCut(l, no, cut, new Date()))}
+                onConfirm={(was, next) => {
+                  if (cutLog.current === was) cuts.change(() => next);
+                  else setMessage({ text: "The cut record changed. Review this sheet again.", error: true });
+                }}
                 onBad={(ids, bad) => cuts.change((l) => markBad(l, new Set(ids), bad, new Date()))}
                 onAccept={(answers, how) => cuts.change((l) => answers.reduce((x, a) => accept(x, a.q.part.id, a.want, how, new Date()), l))}
                 onFirst={(cab, on) => cuts.change((l) => setFirst(l, cab, on, new Date()))}

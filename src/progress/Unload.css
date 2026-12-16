@@ -1,0 +1,9 @@
+.unload label{display:block;margin:6px 0}
+.unload input,.unload select{display:block;width:100%;max-width:100%;box-sizing:border-box}
+.unload ul{list-style:none;max-height:42vh;overflow:auto;padding:0}
+.unload li{display:flex;align-items:center;gap:4px}
+.unload li span{flex:1;overflow-wrap:anywhere}
+.unload li .btn{min-height:32px}
+.unload li [aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px;font-weight:bold}
+.unload li [aria-pressed=true]:last-child{outline-color:var(--bad);color:var(--bad)}
+.unload [role=alert]{color:var(--bad)}

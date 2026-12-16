@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS marks (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  job TEXT NOT NULL,
+  id TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  UNIQUE(job,id)
+);
+CREATE INDEX IF NOT EXISTS changes ON marks(job,seq);
