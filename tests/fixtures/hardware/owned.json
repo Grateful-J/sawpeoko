@@ -24,7 +24,7 @@
   "pull": {
     "part": "Goldenwarm edge pull, 5 in",
     "hole": { "across": 4, "deep": 4, "fromEdge": 8, "apart": 128 },
-    "from": "The owner's Project setup, 2026-12-15; 128 is the maker's. Whether 8, 4 and 4 were measured is not known."
+    "from": "The owner's Project setup, 2026-12-15; 128 is the maker's. The 8 is in no maker's drawing or listing read (docs/research/pulls-sources.md); whether 8, 4 and 4 were measured is not known."
   },
   "pin": {
     "part": "Any 5 mm shelf pin",
