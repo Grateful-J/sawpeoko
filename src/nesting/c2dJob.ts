@@ -27,6 +27,7 @@ import { CannotWriteError, writeC2d, type WriteJob, type WriteLayer, type WriteS
 import { describeLayer } from "../c2d/layers";
 import { depthFactor } from "../cam/feeds";
 import { layerJob } from "../cam/layers";
+import { tipOnRecord } from "../cam/project";
 import type { Shop } from "../cam/store";
 import { pastUpcut, type Tool } from "../cam/tools";
 import type { Nesting, Placement } from "../kernel/types";
@@ -67,7 +68,7 @@ export interface C2dStep {
   rpm: number;
   passDepth: number;
   /** A compression bit's pass, made deep enough to get past its up-cut tip: that depth in mm. Null:
-   * the pass is not set by the bit's tip. */
+   * the pass is not set by the bit's tip, or the tip's length is one somebody typed (`tipOnRecord`). */
   pastTip: number | null;
   /** The router's dial for that speed (null: an RPM typed in CNC setup). */
   dial: number | null;
@@ -230,7 +231,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
       if (!was || !now) return [`${l.name}: ${tool.name}'s first pass must be deeper than its up-cut part, ${mm(past)} mm, more than 3 times its diameter.`];
       feedMm = (feedMm * now) / was;
       passMm = past;
-      pastTip = past;
+      if (tipOnRecord(tool)) pastTip = past;
     }
   }
   const feed = Number(feedMm.toFixed(1));
@@ -416,7 +417,8 @@ export function sheetC2d(input: SheetC2dInput): SheetC2dResult {
   const check = checkC2d(file, options);
   if (!check.ready) return { ok: false, why: check.problems.map(problemLine) };
   // The file does not say how long a compression bit's up-cut tip is, so the check cannot tell a
-  // pass that has to be deep from a mistake. This plan knows: the run sheet says to leave it.
+  // pass that has to be deep from a mistake. This plan knows, when that length is on record: the run
+  // sheet says to leave it. A length somebody typed may be the mistake, so its warning stays.
   const other = new Set(steps.filter((s) => s.enabled && s.pastTip === null).map((s) => describeLayer(s.layer).short));
   const warnings = check.warnings.filter((w) => w.rule !== "deep-pass" || w.layer === null || other.has(w.layer));
   return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check: { ...check, warnings }, ...(tabs ? { tabs } : {}), time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };

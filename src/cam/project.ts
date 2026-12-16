@@ -268,6 +268,15 @@ export const PROJECT_BITS: { id: string; name: string; type: BitType; diameter: 
   { id: "c3d-214-compression-8", name: "Carbide 3D #214 8 mm compression (C3D214E)", type: "compression", diameter: 8 * MM, head: "spindle", note: "For the VFD spindle: outlines and hinge cups in 1/2 and 3/4 in sheets. Not for dados or 1/4 in sheets: its up-cut part is longer than they are deep. Measured: up-cut 3/8 in, flutes 26 mm.", measured: { flutes: 2, shank: 8 * MM, cuttingLength: 26 * MM, upcut: (3 / 8) * IN, upcutTol: 1 * MM } },
 ];
 
+/** Whether a compression bit's up-cut length is one on record: a maker's drawing, or this list's. Any other was typed, and a
+ * slip there makes every pass too deep, so nobody is told to leave a pass that came from it. */
+export function tipOnRecord(t: Pick<Tool, "id" | "upcut" | "upcutTol" | "from">): boolean {
+  if (t.upcut === null) return false;
+  if (t.from?.upcut) return true;
+  const own = PROJECT_BITS.find((b) => b.id === t.id)?.measured;
+  return typeof own?.upcut === "number" && Math.abs(own.upcut - t.upcut) < 1e-9 && Math.abs((own.upcutTol ?? 0) - (t.upcutTol ?? 0)) < 1e-9;
+}
+
 const bitTool = (b: (typeof PROJECT_BITS)[number]): Tool => ({
   confirmedOwned: false,
   id: b.id,

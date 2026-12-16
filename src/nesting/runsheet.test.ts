@@ -143,6 +143,19 @@ describe("a pass deeper than the bit is wide", () => {
     expect(text).not.toMatch(/Set depth per pass|snap the bit/);
     expect(run.c2d.check.ready).toBe(true);
   });
+  it("a tip length somebody typed is not vouched for: no line says to leave the pass, and the warning stays", () => {
+    // 12 mm typed for the #214's 3/8 in, or its own 3/8 in with a wider tolerance: the pass is as deep as that says.
+    for (const typed of [{ upcut: 12 * MM }, { upcutTol: 3 * MM }]) {
+      const shop = { ...spindle, tools: spindle.tools.map((t) => (t.id === "c3d-214-compression-8" ? { ...t, ...typed } : t)) };
+      const { all, run } = made(false, undefined, shop);
+      const pass = run.c2d.steps.find((s) => /#214/.test(s.bit))!.passDepth;
+      expect(pass).toBeGreaterThan(10.58);
+      const text = runSheetText(run, all, "half_mm").join(" ").replace(/\s+/g, " ");
+      expect(text).not.toContain("Leave the");
+      expect(text).toContain("deeper can snap the bit");
+      expect(run.c2d.check.warnings.filter((w) => w.rule === "deep-pass")).toHaveLength(1);
+    }
+  });
   it("a bit whose pass is no deeper than it is wide has no such line", () => {
     const { all, run } = made(false);
     expect(runSheetText(run, all, "half_mm").join("\n")).not.toContain("Leave the");
