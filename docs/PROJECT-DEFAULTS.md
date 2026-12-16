@@ -98,6 +98,9 @@ Apply is refused when: a value is not more than 0; `ceilingGap` is not less than
 `upperBottom` is not above `counter`; `upperHeight` is not more than 0; `baseBox` is under 12 in
 (305 mm); `counterThickness` is over 4 in. `readSetup` makes anything else `null`.
 
+An upper hung more than 1/2 in (a starting value) above `upperBottom` is over something: a refrigerator, a hood, a window.
+Its height is its own, so **Differs from Project setup** does not list it (`hungHigher` in differ.js).
+
 ## Where it is stored
 
 `cabinetProject(setup)` (src/cam/project.ts) is plain JSON, in metres:
