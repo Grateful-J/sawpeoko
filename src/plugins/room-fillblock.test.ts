@@ -366,6 +366,16 @@ describe("after a base run is filled: uppers over it?", () => {
       { type: "button", id: "fillRun_nouppers", label: "No uppers" },
     ]);
   });
+  it("says filled only when it is: not with space left for a cabinet, and nothing once the cabinets are gone", async () => {
+    const { fill, r, cabs } = await filled("base");
+    const said = (c: typeof cabs) => fill.fields(r, c, "r").map((f) => ("text" in f ? f.text : "")).filter(Boolean);
+    // B2 is deleted: 28 1/2 in of the 57 is free.
+    expect(said(cabs.slice(0, 1))).toEqual(["Uppers over run B?"]);
+    // Both are, by an undo: the block asks what to fill the run with again, and says nothing of uppers.
+    expect(said([]).join(" ")).not.toMatch(/filled|Uppers over/);
+    // Redone: as it was.
+    expect(said(cabs)).toEqual(["Run B is filled. Uppers over it?"]);
+  });
   it("Add uppers over run B asks the room for them, once, and the question is gone", async () => {
     const { fill, r, cabs, added, redraw } = await filled("base");
     redraw.mockClear();
@@ -446,6 +456,35 @@ describe("the shop's standard widths in the block", () => {
     const { fill, r, asks } = await ready();
     await fill.press("fillRun_p5", r, [], "");
     expect(asks.map((a) => a.request)).toEqual(["run-offers"]);
+  });
+});
+
+describe("the fill a long run is suggested", () => {
+  it("11 ft: four at 33 in, not three at 44, and the uppers made over it are said by their count", async () => {
+    const r = room(run("A", 6, 138));
+    const notes: string[] = [];
+    const ask = async (_plugin: string, request: string, data: unknown) => (request === "run-offers" ? offers((data as { length: number }).length / IN, (data as { counts: number[] }).counts) : { ids: [1] });
+    const fill = createFill({ ask, fmt: say, notify: (t) => void notes.push(t), redraw: vi.fn(), wall: () => ({ bottom: 54 * IN, height: 30 * IN, depth: 12 * IN }) });
+    fill.drawn("A");
+    fill.sync(r, [], "");
+    await settle();
+    const made = fill.fields(r, [], "").filter((f) => /^fillRun_\d$/.test(f.id ?? "") && f.id !== "fillRun_0");
+    expect(made.map((f) => [f.id, "primary" in f && f.primary])).toEqual([["fillRun_3", false], ["fillRun_4", true], ["fillRun_5", false]]);
+    await fill.press("fillRun_mode_wall", r, [], "");
+    await fill.press("fillRun_4", r, [], "");
+    expect(notes).toEqual(["Built 4 uppers."]);
+  });
+  it("one is one upper, not 1 uppers", async () => {
+    const r = room(run("A", 10, 40));
+    const notes: string[] = [];
+    const ask = async (_plugin: string, request: string, data: unknown) => (request === "run-offers" ? offers((data as { length: number }).length / IN, (data as { counts: number[] }).counts) : { ids: [1] });
+    const fill = createFill({ ask, fmt: say, notify: (t) => void notes.push(t), redraw: vi.fn(), wall: () => ({ bottom: 54 * IN, height: 30 * IN, depth: 12 * IN }) });
+    fill.drawn("A");
+    fill.sync(r, [], "");
+    await settle();
+    await fill.press("fillRun_mode_both", r, [], "");
+    await fill.press("fillRun_1", r, [], "");
+    expect(notes).toEqual(["Built 1 lower and 1 matching upper."]);
   });
 });
 

@@ -9,6 +9,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **The run sheet no longer tells you to lower the #214's depth per pass.** It said 10.58 mm a pass "can snap the bit" and to set 4 mm or less, against the file it came with and [docs/SPINDLE.md](docs/SPINDLE.md). At 4 mm the 8 mm compression bit cuts the top face with its up-cut tip and chips it. The run sheet now says to leave the pass, and why; the Carbide Create check says the same of any compression bit. Other bits are still told to take less. The cut files are unchanged.
 - **Plain plywood alone finishes Project setup.** With only **Unlaminated carcass** typed under Stock, Apply stayed off and asked for the carcass thickness, though the step says to leave unused sheets empty. The plain sheet is now the carcass sheet, and a laminated one can still be typed after it.
 - **The MCP server no longer says a 3/4 in board changed size when it only moved.** 19.05 mm is halfway between two tenths, and rounding noise read it as 19.0 or 19.1. It always reads 19.1 now. Models and cut lists are unchanged.
+- **A long run is suggested cabinets of a sensible width.** Room only ever offered 1, 2 or 3 equal cabinets, so an 11 ft run suggested three at 43 13/16 in, which the cabinet's own check then called too wide for a shelf. It now offers the three counts nearest 30 in each (four at 32 7/8 in there), and none under 9 in. Runs up to 75 in are offered what they were.
+- **"Run A is filled" is said only when it is.** It stayed up after an undo took the cabinets away, and beside "84 in left over". Room also says "1 matching upper", not "1 matching uppers".
 
 ### Added (Holding tabs, 2026-12-15)
 
