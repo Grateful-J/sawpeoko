@@ -11,3 +11,4 @@ export function differences(s: Sizes, project: Project | null, say: (m: number) 
 export function grouped(list: { id: number; name: string; lines: Difference[] }[], keep?: (l: Difference) => boolean): { line: Difference; cabs: { id: number; name: string }[] }[];
 export function who(names: string[]): string;
 export function sayBoth(a: number, b: number, metric: boolean): [string, string];
+export function hungHigher(s: Sizes, z: number, project: Project | null): boolean;

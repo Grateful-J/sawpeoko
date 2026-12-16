@@ -44,7 +44,7 @@ import { waysOut } from "./waysout.js";
 import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
-import { differences, grouped, who } from "./differ.js";
+import { differences, grouped, hungHigher, who } from "./differ.js";
 import { remeasured } from "./remeasured.js";
 import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
@@ -3844,7 +3844,7 @@ async function projectDiffs(snap, uppers = new Set()) {
   if (!snap.project) return [];
   const { list } = await placed(snap);
   return list.flatMap((c) => {
-    const lines = differences(c.sizes, snap.project, (m) => exactThickness(m, c.metric), said, c.metric).filter((l) => l.fix !== "height" || !uppers.has(c.id));
+    const lines = differences(c.sizes, snap.project, (m) => exactThickness(m, c.metric), said, c.metric).filter((l) => l.fix !== "height" || !(uppers.has(c.id) || hungHigher(c.sizes, c.world.translation[2], snap.project)));
     return lines.length ? [{ id: c.id, name: c.name, lines }] : [];
   });
 }

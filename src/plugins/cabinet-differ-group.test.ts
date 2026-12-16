@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults } from "../../plugins/cabinet-generator/cabinet.js";
-import { differences, grouped, who } from "../../plugins/cabinet-generator/differ.js";
+import { differences, grouped, who, hungHigher } from "../../plugins/cabinet-generator/differ.js";
 import { readProject } from "../../plugins/cabinet-generator/project.js";
 
 const IN = 0.0254;
@@ -32,5 +32,15 @@ describe("what differs from the project, once for all the cabinets it is true of
     const d = differences({ ...s, height: want + 0.0064 * IN }, project, String, len).find((x) => x.fix === "height")!;
     expect(d.text).toBe("31.319 in tall, the project's base boxes are 31.312 in");
     expect(d.label).toBe("Make it 31.312 in tall");
+  });
+
+  it("an upper hung higher than the project's has its own height; a hair off, it is still compared", () => {
+    const project = readProject({ v: 1, stocks: [], base: "frame", facing: null, heights: { ceiling: 96 * IN, ceilingGap: 3 * IN, counter: 36 * IN, counterThickness: 0.03, ladder: 3.5 * IN, upperBottom: 54 * IN, ladderStock: "lumber" } }, false)!;
+    const wall = applyPreset(defaults(false), "wall", false), base = applyPreset(defaults(false), "base", false);
+    expect(hungHigher(wall, 73 * IN, project)).toBe(true);
+    for (const z of [0, 53, 54, 54.4]) expect(hungHigher(wall, z * IN, project)).toBe(false);
+    expect(hungHigher(base, 73 * IN, project)).toBe(false);
+    expect(hungHigher(wall, 73 * IN, null)).toBe(false);
+    expect(hungHigher(wall, 73 * IN, { ...project, heights: null })).toBe(false);
   });
 });

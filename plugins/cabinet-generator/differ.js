@@ -55,6 +55,16 @@ export const who = (names) => (names.length <= 3 ? names.join(", ") : `${names[0
 const same = (a, b) => Math.abs(a - b) < 1e-4;
 
 /**
+ * Whether an upper hangs higher than the project's uppers do: over a refrigerator, a range hood or a window. Its height is its
+ * own, so the project's is not offered for it: 39 in from there is through the ceiling, or down into what it clears. More than
+ * 1/2 in (a starting value) above the project's upper bottom; less is an upper hung a hair off, and still listed.
+ * @param {Sizes} s @param {number} z the cabinet's bottom, the world's z in metres @param {Project | null} project
+ */
+export function hungHigher(s, z, project) {
+  return heightKind(s) === "wall" && !!project?.heights && z > project.heights.upperBottom + 0.0127;
+}
+
+/**
  * The lines for one cabinet, in the order: toe kick, sheets, edges. Nothing when there is no project.
  * @param {Sizes} s @param {Project | null} project @param {(m: number) => string} say a thickness as text
  * @param {(m: number) => string} [len] a height as text (the panel's length writer); `say` when none
