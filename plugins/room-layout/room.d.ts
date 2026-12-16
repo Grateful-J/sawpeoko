@@ -194,6 +194,7 @@ export function overlaps(p: V2[], q: V2[], tol?: number): boolean;
 export function kindOf(c: Cab): RunKind;
 export function kindFromParts(names: string[], height: number): RunKind | null;
 export function kindByPlace(c: Cab, kind: RunKind | null): RunKind | null;
+export function fixedIn(room: Room, c: { min: V3; max: V3; world: Frame }, wall: WallKey): string;
 export function alongRun(room: Room, r: Run, c: Cab): { t0: number; t1: number; back: number; front: number; z0: number; z1: number };
 export function runOf(room: Room, c: Cab, fronts?: Map<string, number>): { run: Run; t0: number; t1: number } | null;
 export function membership<C extends Cab>(room: Room, cabs: C[]): { byRun: Map<string, { cab: C; t0: number; t1: number; label: string }[]>; loose: C[] };
@@ -216,7 +217,7 @@ export function cutTop(s0: number, s1: number, stop: [number, number][], over: [
 export function overLinked(room: Room, a: Run, b: Run): boolean;
 export function heldIds(room: Room, cabs: Cab[], byRun: Map<string, { cab: Cab }[]>): Set<number>;
 export function packHeld(length: number, items: { w: number; t0: number; held: boolean }[], blocked: [number, number][]): { t: number[]; fits: boolean; short: number; moves: boolean; anyHeld: boolean; left: number };
-export function packPlan(room: Room, r: Run, cabs: Cab[], byRun: Map<string, { cab: Cab; t0: number; t1: number; label: string }[]>, held?: Set<number>): { list: { cab: Cab; t0: number; t1: number; label: string }[]; block: [number, number][]; held: Set<number>; t: number[]; fits: boolean; short: number; moves: boolean; anyHeld: boolean; left: number };
+export function packPlan(room: Room, r: Run, cabs: Cab[], byRun: Map<string, { cab: Cab; t0: number; t1: number; label: string }[]>, held?: Set<number>): { list: { cab: Cab; t0: number; t1: number; label: string }[]; block: [number, number][]; held: Set<number>; t: number[]; fits: boolean; short: number; moves: boolean; anyHeld: boolean; left: number; into?: string };
 export function packAround(length: number, widths: number[], blocked: [number, number][]): { t: number[]; end: number; left: number; fits: boolean };
 export function onStep(p: V2, from: V2 | null, step: number): V2;
 export type Caught = { kind: "wall" | "cabinet" | "inLine" | "runEnd" | "grid" | "free"; name?: string };

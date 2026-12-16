@@ -4,6 +4,19 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Flaw hunt, 2026-12-12)
+
+- **Place**, **Add to run**, a run's fill and **Close gaps** no longer put a cabinet in a half wall, a doorway, over a window or through a wall. They say which, and nothing moves.
+- The room check says a cabinet at a corner that stands in front of the door or window on the next wall. Up to 1 1/2 in of it is a warning with how much.
+- **Generate** and **Add another like this** no longer make a cabinet inside one that stands there already: they name it, and nothing is made.
+- Changing a base frame's settings makes it again under its own cabinets only. It took in the rest of the row, so a cabinet beside it on another frame got a second ladder in the same place, and both were in the cut list.
+- A ladder under a row with a filler narrower than its stock (1 in on 2x4s) no longer has two sleepers in one place: each stands under its own cabinet's side.
+- Undo after a change to a base frame gives the frame back as a base frame, however full the document's store is. On a large kitchen it was forgotten, and the next change built a second ladder through it. Cabinets are kept the same way.
+- **The room is kept however large it grows.** The document kept the last 20 rooms whatever their size; in a finished kitchen they passed the 64 KB a plugin may keep, the write was refused, and the room could no longer be changed. Earlier rooms are kept as far as there is space, and the room as it is always.
+- Names with ñ, ç, à, å, É and the other letters of Western Europe are printed as typed on cut lists, part labels and plans. They came out as "?".
+- Lengths typed in words are read: "6 ft 2 in", "2 feet". A length a hair under zero shows as 0 in feet and inches, not -0.
+- A damaged half wall in a saved room is left out, and the rest of the room still opens.
+
 ### Fixed (A first kitchen, start to finish, 2026-12-15)
 
 - **The run sheet no longer tells you to lower the #214's depth per pass.** It said 10.58 mm a pass "can snap the bit" and to set 4 mm or less, against the file it came with and [docs/SPINDLE.md](docs/SPINDLE.md). At 4 mm the 8 mm compression bit cuts the top face with its up-cut tip and chips it. An up-cut length you typed yourself is still warned about, since a slip there makes every pass too deep. The run sheet now says to leave the pass, and why; the Carbide Create check says the same of any compression bit. Other bits are still told to take less. The cut files are unchanged.

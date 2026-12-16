@@ -62,18 +62,29 @@ export function validFrame(f) {
 }
 
 /**
- * Drop the oldest entries not in `live` until the record's JSON is at most `budget`
- * characters. Entries in `live` are never dropped. Keys keep their order (oldest first, as
- * they were added). Returns the record.
- * @template T @param {Record<string, T>} all @param {Set<string>} live @param {number} budget
+ * Drop entries not in `live` until the record's JSON is at most `budget` characters: the ones
+ * longest out of the model first, whenever they were made. What Undo brings back is what was
+ * taken out last, and a cabinet or a frame made first is often the one changed now. So every
+ * call puts the live entries after the dead: one that dies later stands behind those that died
+ * before it. `gone`: the keys this change replaced, the newest dead of all (a record last kept by
+ * a version that did not sort them so says nothing of when they died). Entries in `live` are
+ * never dropped. Returns the record.
+ * @template T @param {Record<string, T>} all @param {Set<string>} live @param {number} budget @param {string[]} [gone]
  */
-export function prune(all, live, budget) {
+export function prune(all, live, budget, gone = []) {
+  const dead = Object.keys(all).filter((k) => !live.has(k));
+  const last = gone.filter((k) => dead.includes(k));
+  const inOrder = [...dead.filter((k) => !last.includes(k)), ...last, ...Object.keys(all).filter((k) => live.has(k))];
+  for (const k of inOrder) {
+    const v = all[k];
+    delete all[k];
+    all[k] = v;
+  }
   let size = JSON.stringify(all).length;
-  // Oldest first, an earlier state of a cabinet edited in place ("n12/40") like any other:
-  // Undo needs the newest first, whichever kind it is.
-  for (const k of Object.keys(all)) {
-    if (size <= budget) break;
-    if (live.has(k)) continue;
+  // An earlier state of a cabinet edited in place ("n12/40") is one of the dead like any other:
+  // Undo needs the newest, whichever kind it is.
+  for (const k of inOrder) {
+    if (size <= budget || live.has(k)) break;
     size -= JSON.stringify({ [k]: all[k] }).length - 1;
     delete all[k];
   }

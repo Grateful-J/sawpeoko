@@ -14,6 +14,8 @@ export const SEAT_TURN: number;
 export function unturnedWithin(r: Frame, tol: number): boolean;
 /** Whether a cabinet stands on a base frame (within SEAT and SEAT_TURN). */
 export function standsOn(base: PlacedFrame, c: PlacedCab): boolean;
+/** The cabinets of a row a base frame runs under: up to the first that stands on another frame. */
+export function ownRow(floor: PlacedCab[], base: PlacedFrame, others: PlacedFrame[]): PlacedCab[];
 /** Whether a cabinet lands flush with the frame's end, on its level (within SEAT). */
 export function landsFlush(base: PlacedFrame, c: PlacedCab): boolean;
 /** A transform given in `axes` (a parent's world frame) as a motion in the model's axes. */

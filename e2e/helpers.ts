@@ -87,6 +87,19 @@ export async function point(page: Page, p: V3) {
   await page.mouse.move(x, y, { steps: 4 });
 }
 
+/** Wait for the view to stand still (a zoom or a refit moves it over some frames): a point read while it moves is clicked somewhere else. */
+export async function viewStill(page: Page) {
+  let was = "";
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify([await at(page, [0, 0, 0]), await at(page, [100, 100, 0])].flat().map((v) => v.toFixed(1)));
+      const same = now === was;
+      was = now;
+      return same;
+    }, { intervals: [150] })
+    .toBe(true);
+}
+
 /** Whether a point (inches) is inside the canvas. */
 export async function onScreen(page: Page, p: V3) {
   const box = (await page.locator("#cv").boundingBox())!;

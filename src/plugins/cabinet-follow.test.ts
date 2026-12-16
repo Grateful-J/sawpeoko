@@ -2,7 +2,7 @@
 // (plugins/cabinet-generator/follow.js). The numbers here are worked out by hand, not with the
 // plugin's own compose: a rotation of t degrees about z is [[c, -s, 0], [s, c, 0], [0, 0, 1]].
 import { describe, expect, it } from "vitest";
-import { afterWorld, followXform, framesAfterDelete, offFloor, planFollow, SEAT, SEAT_TURN, standsOn } from "../../plugins/cabinet-generator/follow.js";
+import { afterWorld, followXform, framesAfterDelete, offFloor, ownRow, planFollow, SEAT, SEAT_TURN, standsOn } from "../../plugins/cabinet-generator/follow.js";
 import { baseDefaults, planBase } from "../../plugins/cabinet-generator/row.js";
 
 type V = [number, number, number];
@@ -30,6 +30,32 @@ function frame(id: number, length: number, at: V = [0, 0, 0], name = `Base frame
   return { id, node, sizes: { height: H }, world: move(at), parent: ID, frame: ID, kept: { length, depth: D } } as unknown as Parameters<typeof planFollow>[0]["bases"][number];
 }
 const near = (a: readonly number[], b: readonly number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+
+// Found on 2026-12-12 in a saved kitchen: a new sleeper spacing for Base frame 3 (two drawer bases) built it again under the pantry beside
+// them too, which stands on Base frame 2: two ladders in one place, and both in the cut list.
+describe("the cabinets a frame runs under", () => {
+  const row = [cab(1, 0), cab(2, W), cab(3, 2 * W), cab(4, 3 * W)];
+  const left = frame(10, W);
+  const right = frame(11, 2 * W, [W, 0, 0]);
+  const ids = (cabs: { id: number }[]) => cabs.map((c) => c.id);
+
+  it("stop at a cabinet that stands on another frame, either side", () => {
+    expect(ids(ownRow(row.slice(0, 3), left, [left, right]))).toEqual([1]);
+    expect(ids(ownRow(row.slice(0, 3), right, [left, right]))).toEqual([2, 3]);
+    const middle = frame(12, W, [W, 0, 0]);
+    expect(ids(ownRow(row.slice(0, 3), middle, [left, middle, frame(13, W, [2 * W, 0, 0])]))).toEqual([2]);
+  });
+
+  it("take in a neighbour that stands on none, and the whole row when the other frames are going", () => {
+    expect(ids(ownRow(row, right, [left, right]))).toEqual([2, 3, 4]);
+    expect(ids(ownRow(row, right, [right]))).toEqual([1, 2, 3, 4]);
+    expect(ids(ownRow(row, left, [left]))).toEqual([1, 2, 3, 4]);
+  });
+
+  it("are none when no cabinet stands on it", () => {
+    expect(ownRow(row, frame(14, W, [9 * W, 0, 0]), [left])).toEqual([]);
+  });
+});
 
 describe("deleting cabinets on generated frames", () => {
   const row = [cab(1, 0), cab(2, W), cab(3, 2 * W)];

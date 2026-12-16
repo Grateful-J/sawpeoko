@@ -2,7 +2,7 @@
 // Where a cabinet goes in the Place tool, for a point on the floor: over a run (snapped along it) or against a wall (it starts
 // a run there, or joins the one it touches). Pure: what main.js read (the room, the base frames, how near and how fine the
 // snap is) comes in as `ctx`. The Place tool and the right-click "Put the cabinet against this face" both use it.
-import { at, bareName, face, floorFor, frameOnRun, frontLine, halfOf, kindOf, lineOf, membership, project, runEnds, runTakes, sideCatches, segs, snapAlong, standingOn, startOn, TOL, whyNot, wrongKind } from "./room.js";
+import { at, bareName, face, fixedIn, floorFor, frameOnRun, frontLine, halfOf, kindOf, lineOf, membership, project, runEnds, runTakes, sideCatches, segs, snapAlong, standingOn, startOn, TOL, whyNot, wrongKind } from "./room.js";
 
 const IN = 0.0254;
 
@@ -30,7 +30,8 @@ export function spotOnRun(ctx, r, t, c, others, caught) {
   const z0 = r.kind === "wall" ? r.bottom : floorFor(c, frames, frameOnRun(room, r, c, t, 0, back));
   const frame = frameOnRun(room, r, c, t, z0, back);
   // Fail closed: say why it would not fit before it is dropped.
-  const why = whyNot(room, r, { ...c, world: frame }, others);
+  const there = { ...c, world: frame };
+  const why = whyNot(room, r, there, others) || fixedIn(room, there, r.wall);
   return { run: r, t, frame, ok: !why, why, made: false, ...(back < -TOL ? { through: -back } : {}), ...(caught ? { caught } : {}) };
 }
 
@@ -47,7 +48,8 @@ export function startSpot(ctx, p, c, cabs, only) {
   // The same floor as a run's own cabinet: the floor or its base frame, or the wall run's bottom.
   const z0 = hit.run.kind === "wall" ? hit.run.bottom : floorFor(c, frames, frameOnRun(room, hit.run, c, hit.t, 0, 0));
   const frame = frameOnRun(room, hit.run, c, hit.t, z0, 0);
-  const why = hit.why || whyNot(room, hit.run, { ...c, world: frame }, others);
+  const there = { ...c, world: frame };
+  const why = hit.why || whyNot(room, hit.run, there, others) || fixedIn(room, there, hit.wall);
   const run = hit.run;
   // A new run starts at the floor. Include the ladder under the box in its finished height.
   if (!hit.joins && run.kind !== "wall") run.height += z0;

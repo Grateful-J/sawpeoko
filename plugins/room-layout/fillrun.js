@@ -4,7 +4,7 @@
 // is called, whether the room lets it stand there, and the words the block and the status say. main.js asks, shows the block and
 // presses the buttons. Nothing here is saved in the room: a fill is the cabinet plugin's undo steps. Unit-tested in
 // src/plugins/room-fillrun.test.ts.
-import { alongRun, applianceRunSpans, floorFor, footprint, frameOnRun, frameUnder, halfPieces, membership, MIN_RUN, overlaps, packPlan, runEnds, spansLeft, TOL, wallName, wallsAt, whyNot } from "./room.js";
+import { alongRun, applianceRunSpans, fixedIn, floorFor, footprint, frameOnRun, frameUnder, halfPieces, membership, MIN_RUN, overlaps, packPlan, runEnds, spansLeft, TOL, wallName, wallsAt, whyNot } from "./room.js";
 
 export { wallsAt };
 
@@ -301,6 +301,9 @@ export function fillPlan(room, r, offer, cabs, span, floor = { frames: [], ladde
       if (o.wall !== r.wall || o.to <= s0 + TOL || o.from >= s1 - TOL) continue;
       if (o.kind !== "window" ? a.z0 < o.head - TOL : a.z1 > o.sill + TOL && a.z0 < o.head - TOL) return { error: `${c.name} would ${o.kind === "window" ? "cover" : "stand in"} the ${o.kind} on wall ${wallName(r.wall)}: pick another fill, or shorten run ${r.id}.` };
     }
+    // Round the corner (a door on the next wall), and through a wall.
+    const fixed = fixedIn(room, c, r.wall);
+    if (fixed) return { error: `${c.name} would be ${fixed}: pick another fill, or shorten run ${r.id}.` };
   }
   return { data: { kind: r.kind, count, width, ...(offer.widths ? { widths: ws } : {}), frames, labels, title: `Fill run ${r.id} with ${count} ${count === 1 ? "cabinet" : "cabinets"}` }, cabs: made };
 }

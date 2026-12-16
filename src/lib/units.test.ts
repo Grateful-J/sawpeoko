@@ -8,6 +8,19 @@ const ok = (text: string, system: UnitSystem = "frac-in") => {
   return r.metres;
 };
 
+describe("feet and inches in words", () => {
+  it("6 ft 2 in is read as 6' 2\"", () => {
+    const inches = (t: string) => {
+      const r = parseLength(t, "frac-in");
+      return r.ok ? Math.round((r.metres / 0.0254) * 1e6) / 1e6 : r.error;
+    };
+    for (const t of ["6ft 2in", "6 ft 2 in", "6ft2in", "6 feet 2 inches", "6 ft 2", "6 foot 2", "6' 2\""]) expect(inches(t), t).toBe(74);
+    expect(inches("5 ft 6 1/2 in")).toBe(66.5);
+    expect([inches("6ft"), inches("2 feet"), inches("1 1/2 ft"), inches("5.5ft"), inches("-3 ft")]).toEqual([72, 24, 18, 66, -36]);
+    for (const t of ["ft", "6 fta", "6 ft 2 mm", "soft 6"]) expect(typeof inches(t), t).toBe("string");
+  });
+});
+
 describe("parseNumber", () => {
   it.each([
     ["3/4", 0.75],
@@ -144,6 +157,14 @@ describe("formatting", () => {
     expect(formatFractionalInches(-0.5)).toEqual(["-1/2", false]);
     expect(formatFractionalInches(15.999)).toEqual(["16", true]);
     expect(formatFractionalInches(1 / 3)).toEqual(["5/16", true]);
+  });
+
+  it("a hair under zero reads 0 in every system, never -0, and a real negative keeps its sign", () => {
+    // 1e-9 m is what adding and taking away lengths leaves.
+    for (const s of ["frac-in", "in", "ft-in", "mm", "cm", "m"] as const) for (const m of [-1e-9, -1e-12]) expect(formatLength(m, s).replace("~ ", ""), `${m} in ${s}`).toBe(s === "ft-in" ? '0"' : "0");
+    expect(formatLength(-0.5 * IN, "ft-in")).toBe('-1/2"');
+    expect(formatLength(-66 * IN, "ft-in")).toBe(`-5' 6"`);
+    expect(formatLength(-120 * IN, "ft-in")).toBe(`-10' 0"`);
   });
 
   it("each unit system", () => {

@@ -33,7 +33,7 @@ import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./spec
 import { blindOn } from "./blind.js";
 import { fillerStart } from "./trimsizes.js";
 import { compareCabinets, measurements, sinkSpace } from "./review.js";
-import { followXform, framesAfterDelete, offFloor, planFollow, standsOn } from "./follow.js";
+import { followXform, framesAfterDelete, offFloor, ownRow, planFollow, standsOn } from "./follow.js";
 import { fingerprint, ladderNote, ladderState } from "./ladderfit.js";
 import { blindFixes, checksAround, cornerPlace, stripDefault } from "./blindrow.js";
 import { deadCorner, deadSide } from "./deadcorner.js";
@@ -52,7 +52,7 @@ import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, l
 import { frontLam, lamOn, lamStrips, readPiece, sheetOf, underLam, withoutLaminate } from "./laminate.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
-import { overRowOffer } from "./overrowplan.js";
+import { overRowOffer, standingIn } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
 import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
@@ -248,18 +248,18 @@ function childrenOf(nodes) {
 const entry = (s, m, frame, kids) => ({ ...pack(s, m), frame, ...stampOf(kids) });
 /** Keep cabinets' entries, in one write. Rejects when the document's store is full even after
  * the entries for cabinets no longer in the model went: the caller says so, as a warning.
- * @param {[number, Kept][]} list */
-async function remember(list) {
+ * @param {[number, Kept][]} list @param {number[]} [gone] the cabinets these replaced: the next Undo brings them back */
+async function remember(list, gone = []) {
   const all = await cabinets();
   for (const [id, e] of list) keep(all, id, e);
   // The void fillers' entries share the store: what they take comes off the cabinets' undone states. With no filler nothing changes.
   const voids = await storage.document.get(VOIDS);
-  await storage.document.set(CABINETS, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.cabinets - (voids ? JSON.stringify(voids).length : 0)));
+  await storage.document.set(CABINETS, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.cabinets - (voids ? JSON.stringify(voids).length : 0), gone.map((id) => `n${id}`)));
 }
-/** Keep them, and say so if they cannot be kept (the cabinet is made either way). @param {string} name @param {[number, Kept][]} list */
-async function rememberOrWarn(name, list) {
+/** Keep them, and say so if they cannot be kept (the cabinet is made either way). @param {string} name @param {[number, Kept][]} list @param {number[]} [gone] the cabinets these replaced */
+async function rememberOrWarn(name, list, gone = []) {
   try {
-    await remember(list);
+    await remember(list, gone);
     return true;
   } catch (e) {
     await ui.notify(`${name} is made, but its settings could not be kept in the document (${e instanceof Error ? e.message : String(e)}): it will not be edited as a cabinet. Delete cabinets you no longer need, or save and reopen.`, { kind: "warning" });
@@ -2558,6 +2558,9 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
           if (!reserved) frame = compose(frame, translation([place === "right" ? gap.width : -gap.width, 0, 0]));
         }
       }
+      // Nothing is made in a cabinet that stands there already (one that ends its row short of touching, or stands round a corner).
+      const stuck = standingIn([{ sizes: made, frame: compose(await contextFrame(), frame) }], list.filter((c) => c.id !== rebuild?.own.id));
+      if (stuck) return void (await ui.notify(`${stuck} Or pick another place in Where it goes.`, { kind: "warning" }));
       if (place === "cornerRight" || place === "deadRight") turned = "right";
       else if (place === "cornerLeft" || place === "deadLeft") turned = "left";
     } else {
@@ -2646,7 +2649,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     if (rebuild.f0.kept) for (const c of rebuild.adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
     retarget(rebuild.own.id, aid);
   }
-  await rememberOrWarn(name, keepList);
+  await rememberOrWarn(name, keepList, [own?.id, rebuild?.own.id].flatMap((x) => x ?? []));
   if (afterFrames) await afterFrames(result);
   if (own) {
     retarget(own.id, id);
@@ -3068,12 +3071,12 @@ async function bases() {
   const all = await storage.document.get(BASES);
   return /** @type {Record<string, KeptBase>} */ (all && typeof all === "object" && !Array.isArray(all) ? all : {});
 }
-/** @param {number} id @param {KeptBase} kept */
-async function rememberBase(id, kept) {
+/** @param {number} id @param {KeptBase} kept @param {number[]} [gone] the frames it replaced: the next Undo brings them back */
+async function rememberBase(id, kept, gone = []) {
   const all = await bases();
   delete all[`n${id}`];
   all[`n${id}`] = kept;
-  await storage.document.set(BASES, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.bases));
+  await storage.document.set(BASES, prune(all, liveKeysOf(all, await model.nodes()), BUDGET.bases, gone.map((x) => `n${x}`)));
 }
 /** What is kept for an instance, if it is a base frame of ours (made with the parts it holds).
  * @param {Snapshot} snap @param {import("sawhorse").Node} node @returns {KeptBase | null} */
@@ -3146,7 +3149,7 @@ async function rowFocus(/** @type {Snapshot} */ snap) {
   }
   const base = frames.find((b) => ids.has(b.id));
   if (base) {
-    return { kind: "base", base, row: ladderRowOf(base, list) };
+    return { kind: "base", base, row: ladderRowOf(base, list, frames) };
   }
   const selected = list.filter((c) => ids.has(c.id));
   if (!selected.length) return { kind: "none" };
@@ -3157,11 +3160,12 @@ async function rowFocus(/** @type {Snapshot} */ snap) {
 }
 
 /** The row a ladder base runs under, as the frame has it: the floor part of the row of a cabinet standing on it that is not
- * an upper. Empty when none stands on it (a frame made around uppers before they were left out is not refit).
- * @param {PlacedBase} base @param {Placed[]} list @returns {Placed[]} */
-function ladderRowOf(base, list) {
+ * an upper, as far as the cabinets that stand on another of the `frames` (follow.js ownRow). Empty when none stands on it (a frame
+ * made around uppers before they were left out is not refit).
+ * @param {PlacedBase} base @param {Placed[]} list @param {PlacedBase[]} frames @returns {Placed[]} */
+function ladderRowOf(base, list, frames) {
   const on = list.find((c) => heightKind(c.sizes) !== "wall" && standsOn(base, c));
-  return on ? floorRow(rowOf(list, on.id), on.id) : [];
+  return on ? ownRow(floorRow(rowOf(list, on.id), on.id), base, frames) : [];
 }
 
 /** The cabinets a ladder base is planned for in this view (empty: none, or an upper). @param {RowView} v @returns {Placed[]} */
@@ -4144,9 +4148,12 @@ async function buildBaseNow(job) {
     row = v.floor;
     if (!row.length) return void (await ui.notify(NO_BASE, { kind: "warning" }));
   } else {
-    old = (await placedBases(byId, snap)).find((x) => x.id === job.id) ?? null;
+    const all = await placedBases(byId, snap);
+    old = all.find((x) => x.id === job.id) ?? null;
     if (!old) return;
-    row = ladderRowOf(old, list);
+    // A frame going in the same step (Make it one ladder) leaves its cabinets to this one.
+    const going = job.kind === "refit" ? (job.drop ?? []) : [];
+    row = ladderRowOf(old, list, all.filter((x) => !going.includes(x.id)));
   }
   if (!row.length) return;
   /** @param {string} text */
@@ -4272,9 +4279,9 @@ async function buildBaseNow(job) {
     const { p: _p, n: _n, k: _k, ...rest } = was;
     if (kids.has(x)) keepList.push([x, { ...rest, ...stampOf(kids.get(x) ?? []) }]);
   }
-  if (keepList.length) await rememberOrWarn(rebuilt.map((r) => r.c.name).join(", ") || "The cabinet", keepList);
+  if (keepList.length) await rememberOrWarn(rebuilt.map((r) => r.c.name).join(", ") || "The cabinet", keepList, rebuilt.map((r) => r.c.id));
   try {
-    await rememberBase(id, { sizes: b, frame, length: p.length, depth: p.depth, fit: fingerprint(row), ...stampOf(kids.get(id) ?? []) });
+    await rememberBase(id, { sizes: b, frame, length: p.length, depth: p.depth, fit: fingerprint(row), ...stampOf(kids.get(id) ?? []) }, [...(old ? [old.id] : []), ...dropped.map((d) => d.id)]);
   } catch (e) {
     await ui.notify(`${name} is made, but its settings could not be kept in the document (${e instanceof Error ? e.message : String(e)}): it will not be edited as a base frame.`, { kind: "warning" });
   }
@@ -4499,7 +4506,7 @@ async function rebuildLadders(batch, bases_, rebuild, add, deleted = new Set()) 
     for (const m of made) {
       const id = /** @type {number} */ (result.value(m.ref.node));
       try {
-        await rememberBase(id, { sizes: m.b, frame: m.frame, length: m.p.length, depth: m.p.depth, fit: fingerprint(m.row), ...stampOf(kids.get(id) ?? []) });
+        await rememberBase(id, { sizes: m.b, frame: m.frame, length: m.p.length, depth: m.p.depth, fit: fingerprint(m.row), ...stampOf(kids.get(id) ?? []) }, [...replaced]);
       } catch (e) {
         await ui.notify(`${m.name} is made, but its settings could not be kept in the document (${e instanceof Error ? e.message : String(e)}): it will not be edited as a base frame.`, { kind: "warning" });
       }

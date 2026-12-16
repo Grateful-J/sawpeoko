@@ -35,6 +35,21 @@ export function standsOn(base, c) {
   return Math.abs(z - base.sizes.height) < SEAT && Math.abs(y + c.depth - base.kept.depth) < SEAT && x < base.kept.length - SEAT && x + c.width > SEAT;
 }
 
+/** The cabinets of a row a base frame runs under: the ones standing on it and their neighbours, as far as the first that stands on
+ * another frame (`others`) and not on this one: that one has its ladder, and a second in the same place would be cut for nothing.
+ * Empty when none stands on it. @template {PlacedCab} C @param {C[]} floor the floor part of a row, left to right (row.js floorRow)
+ * @param {PlacedBase} base @param {PlacedBase[]} others @returns {C[]} */
+export function ownRow(floor, base, others) {
+  const at = floor.findIndex((c) => standsOn(base, c));
+  if (at < 0) return [];
+  const taken = (/** @type {C} */ c) => !standsOn(base, c) && others.some((b) => b.id !== base.id && standsOn(b, c));
+  let from = at;
+  while (from > 0 && !taken(floor[from - 1])) from -= 1;
+  let to = at;
+  while (to < floor.length - 1 && !taken(floor[to + 1])) to += 1;
+  return floor.slice(from, to + 1);
+}
+
 /** The cabinet lands flush with the frame's end (its right end at the frame's left end, or its left end at the frame's right end), on the frame's top and back line.
  * @param {PlacedBase} base @param {PlacedCab} c */
 export function landsFlush(base, c) {

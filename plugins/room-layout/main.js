@@ -54,6 +54,7 @@ import { readLaminated, withLaminateOn } from "./laminated.js";
 import { planLights, STRIPS, TIED_WHY } from "./lights.js";
 import { afterRun, NO_WALL, NO_WALL_TO_PLACE, noRoomLine, onlyLeftLine, overlapLine, placeLabel, placeMore, placeNo, roomStatus, spanStatus, topSetLine, uppersMadeLine } from "./words.js";
 import { createFill } from "./fillblock.js";
+import { keepRoom } from "./roomstore.js";
 import { speakLengths } from "./lengths.js";
 import { emptyLine, emptySpans, filledRuns, runNeeds, spanFree, withUnit } from "./fillrun.js";
 import { against } from "./against.js";
@@ -82,7 +83,6 @@ const APPLIANCES_TAG = "Room appliances";
 const PICK_WALL = "Pick the wall first (Change wall).";
 /** The rooms kept in the document, by group id ("g12"): the newest last. */
 const ROOMS = "rooms";
-const KEEP = 20;
 const MATERIALS = {
   wall: { name: "Room wall", color: /** @type {[number, number, number, number]} */ ([226, 222, 214, 255]) },
   base: { name: "Run, base", color: /** @type {[number, number, number, number]} */ ([214, 176, 120, 255]) },
@@ -308,16 +308,12 @@ async function stageRoom(b, next, mode, cabsNow, more) {
   }
   return async (/** @type {import("sawhorse").BatchResult} */ result) => {
     const id = made ? /** @type {number} */ (result.value(made.get("groups.0"))) : null;
+    const was = groupId != null ? `g${groupId}` : null;
     room = next;
     groupId = id;
     wallsMode = mode;
     if (id != null) {
-      const all = await kept();
-      delete all[`g${id}`];
-      all[`g${id}`] = next;
-      const keys = Object.keys(all);
-      for (const k of keys.slice(0, Math.max(0, keys.length - KEEP))) delete all[k];
-      await storage.document.set(ROOMS, all).catch((e) => ui.notify(`The room is drawn, but its sizes could not be kept in the document (${e instanceof Error ? e.message : String(e)}).`, { kind: "warning" }));
+      await storage.document.set(ROOMS, keepRoom(await kept(), `g${id}`, next, was)).catch((e) => ui.notify(`The room is drawn, but its sizes could not be kept in the document (${e instanceof Error ? e.message : String(e)}).`, { kind: "warning" }));
     }
   };
 }
@@ -473,6 +469,7 @@ async function packRun(id) {
   // Around what stands in the run's way, and never moving a cabinet that is in another run's way (a corner cabinet).
   const p = plan;
   if (!p.fits) return void (await ui.notify(`Run ${id}: its cabinets do not fit around the others, ${fmtU(p.short)} short: make one narrower.`, { kind: "error" }));
+  if (p.into) return void (await ui.notify(`Run ${id}: closing its gaps would put ${p.into}. Place the cabinets one by one.`, { kind: "warning" }));
   if (!p.moves) return void (await ui.notify(`Run ${id}: nothing to pack.`));
   /** @type {Map<number, import("./room.js").Frame>} */
   const moves = new Map();
