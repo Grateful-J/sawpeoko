@@ -38,7 +38,7 @@ import { fingerprint, ladderNote, ladderState } from "./ladderfit.js";
 import { blindFixes, checksAround, cornerPlace, stripDefault } from "./blindrow.js";
 import { deadCorner, deadSide } from "./deadcorner.js";
 import { fillOffers } from "./filloffers.js";
-import { writers } from "./unitsay.js";
+import { writers, ownUnits } from "./unitsay.js";
 import { withNext } from "./nextstep.js";
 import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
@@ -1860,7 +1860,7 @@ async function explain() {
       editing !== null && why
         ? { text: why, tone: "warning" }
         : wrong
-          ? { text: editing === null ? wrong : `${wrong} The cabinet keeps its last good build.`, tone: "warning" }
+          ? { text: editing === null ? ownUnits(wrong, metric()) : `${ownUnits(wrong, metric())} The cabinet keeps its last good build.`, tone: "warning" }
           : editing === null
             ? { text: withNext(`Adds ${freeName(sizes.name, taken)}: ${what}${anchor && place !== "apart" ? `, ${place === "right" ? "right of" : place === "left" ? "left of" : deadSide(place) ? "at a dead corner, " + deadSide(place) + " of" : "around the corner from"} ${anchor.name}'s row` : ""}.`, stepState()), tone: "info" }
             : { text: withNext(`${sizes.name} is selected: this panel edits it. New cabinet starts the next one.`, stepState()), tone: "info" },
@@ -2151,7 +2151,7 @@ async function applyEdgeHardware() {
     const s = onProject(c.sizes, snap.project);
     if (!s.hardware && ((!s.zenyoung && s.doorPull === "goldenwarm") || s.drawerPull === "goldenwarm")) return warn(`Turn on hardware drilling for ${c.name} first.`);
     const planned = planCabinet(s,c.metric);
-    if (planned.error) return warn(c.name + ": " + planned.error);
+    if (planned.error) return warn(c.name + ": " + ownUnits(planned.error, metric()));
     const items = addParts(batch,assemblyParts(planned,s),c.world,need(sheetsOf(s)));
     const ref = batch.makeComponent(items,`${s.name} ${f(s.width)} x ${f(s.height)} x ${f(s.depth)}`);
     batch.rename({node:ref.node},c.name);
@@ -2452,7 +2452,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   const planned = planCabinet(s, m);
   if (planned.error) {
     // A live change that cannot be made: the panel's note says why.
-    if (mode === "new" || force) await ui.notify(planned.error, { kind: "warning" });
+    if (mode === "new" || force) await ui.notify(ownUnits(planned.error, metric()), { kind: "warning" });
     return;
   }
   const path = openPath(snap);

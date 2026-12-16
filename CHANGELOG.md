@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (A way out of every refusal, 2026-12-16)
+
+- **A refusal is in the units you work in**, not "914.4 mm (36.000 in)".
+
 ### Fixed (A pantry's fit report, 2026-12-16)
 
 - **The fit report no longer says a pantry's trays cannot come out.** It took the pantry's doors for part of its box. The parts and the cut files were right and are the same.
