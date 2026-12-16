@@ -8,6 +8,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Project setup shows the open file's sheets, heights, laminate and pulls.** It showed what was last typed on this computer, over any file, and **Apply** then wrote that into the file: a template's heights and laminate were gone without a word. The machine, the bits and the cut order are still this computer's, and the line at the top says which is which.
 - **The first cabinet in a file is cut from that file's sheet.** It was made from the last project's sheet (23/32 in over a file that says 0.780 in) and every one after it from the right one. Cabinets already made, and their files, are as they were.
+- **A wrong thickness is said as you type it.** A slipped decimal point (7.8 for 0.78) has one button with the right number. The drawer and back sheets the wrong way round have **Swap them**. A drawer sheet Blum's runners do not take, and a sheet too thin for the outline bit, are named here: they came up after every drawer cabinet was refused, or when the Carbide Create files were.
 
 ### Added (Hardware tests, 2026-12-15)
 

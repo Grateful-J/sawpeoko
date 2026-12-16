@@ -73,3 +73,27 @@ test("a file's own sheets and heights: shown in Project setup, kept by Apply, an
   await expect(dlg).toHaveCount(0);
   expect(await inFile(page)).toEqual(mine);
 });
+
+test("a thickness with its decimal point slipped is asked about as it is typed, and one press puts it right", async ({ page }) => {
+  await start(page);
+  await generateAny(page);
+  const dlg = await openProjectSetup(page);
+  await dlg.getByRole("tab", { name: /Stock/ }).click();
+  const field = dlg.locator('[data-field="t-carcass"]');
+  await field.fill("7.8");
+  await field.press("Enter");
+  const note = dlg.locator('[data-note="t-carcass"]');
+  await expect(note).toContainText("7.800 in? Check the decimal point.");
+  await note.getByRole("button", { name: "Use 0.780 in" }).click();
+  await expect(field).toHaveValue("0.78 in");
+  await expect(note).toHaveCount(0);
+  // The drawer and back sheets the wrong way round.
+  for (const [id, v] of [["t-box", "0.23"], ["t-back", "0.47"]]) {
+    await dlg.locator(`[data-field="${id}"]`).fill(v);
+    await dlg.locator(`[data-field="${id}"]`).press("Enter");
+  }
+  await dlg.getByRole("button", { name: "Swap them" }).click();
+  await expect(dlg.locator('[data-field="t-box"]')).toHaveValue("0.47 in");
+  await expect(dlg.locator('[data-field="t-back"]')).toHaveValue("0.23 in");
+  await expect(dlg.locator(".stock-notes")).toHaveCount(0);
+});

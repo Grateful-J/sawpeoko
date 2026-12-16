@@ -17,6 +17,8 @@ Open **Project setup** from the empty model or the Shop menu. You can jump strai
 
 **A file that has its own project** (`withFileProject`): the dialog opens on the file's sheets, base, heights, edges, pulls and shared fronts, and on the sheet size in its stock. The machine, head, bits, grain and cut order are this computer's. The line at the top says so. Apply on an untouched dialog writes back what the file had.
 
+**Thicknesses are looked at as they are typed** (`src/cam/stockNotes.ts`). One more than 3/32 in from every size sold (1/4, 3/8, 1/2, 5/8, 3/4, 1 in) is asked about. The 3/32 in is a starting value: room for thin plywood and for a laminate on both faces. When moving the decimal point, or reading it in the other units, gives a sheet of that kind, one button puts that in. Two digits the wrong way round get no button: measure again. A line never stops Apply.
+
 The cut order is an optional `cutOrder` in the setup on the device. CNC preferences use the same local settings as **CNC setup** and **Check Carbide Create file**. They apply across models on this device. An open file is checked again on Apply. The model keeps the sheet library and cabinet settings described below.
 
 **Parts held by** starts at **Tabs**. It puts tabs in the Carbide Create files ([Holding tabs](HOLDING-TABS.md)) and makes missing tabs a problem in the checker. A DXF has none: add them in Carbide Create. **Onion skin** flags outlines that cut through, and the automatic .c2d writer blocks enabled through profiles: use the DXF and set up the skin in Carbide Create, or finish on the saw. See [demo files for tabs and spindle](CAM-CARBIDE-CREATE.md#demo-files-for-tabs-and-spindle).
