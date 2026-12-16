@@ -25,6 +25,14 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Turning the walls round keeps the doors, windows and walkways.** They are holes in the wall and stay where they are. Only runs and corner uppers go, and the question is asked only when there are some.
 - **New walls have the room inside their corners**, whichever way round they are drawn. Turn them yourself and they stay as you put them.
 
+### Fixed (Range landing areas, 2026-12-16)
+
+- **Room Tips** explains a gap beside a range. It gives the nearest base span and the distance from the opening on each side, so you can check the actual countertop.
+
+### Fixed (Dishwasher access, 2026-12-16)
+
+- Room **Tips** now catches a tight dishwasher turn beside a peninsula and names the cabinet to try with the door down. **Why?** gives the distances from the closed fronts. Dishwasher advice appears before filler suggestions.
+
 ### Added (Hardware tests, 2026-12-15)
 
 - The planner can mark where a hinge cup's two screws go, at Blum's places (45 mm apart, 9.5 mm past the cup's centre). Off, and with no control in the panel, until scrap has been cut: every cabinet's files are what they were.
