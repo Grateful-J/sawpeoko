@@ -120,7 +120,7 @@ Each of these moved or changed something without a word on the screen. They brea
 | A typed door or window top is clamped to the wall height without a word | `addSpan`, `paintRoom` | Done. Say "Top set to the wall's 96 in" |
 | A click more than 12 in from a wall does nothing and says nothing | `reach()` | Done. Status: "Nothing near: click within 12 in of a wall" (and F1's snap distance) |
 | The next new cabinet starts from the last one: its end pieces, appliance opening, blind corner, sink, hinge and pulls carry over | `draft = { ...typed, name }` after Generate | Done. F7: a new cabinet starts from the project |
-| **Start from** right after **Generate** rebuilds the cabinet just made as the new preset, renamed, because the new cabinet is selected | the select after Generate | Done. F7: a **New cabinet** button; the panel says whose settings it shows |
+| **Start from** right after **Generate** rebuilds the cabinet just made as the new preset, renamed, because the new cabinet is selected | the select after Generate | Done. F7: a **New cabinet** button; the panel says whose settings it shows; picked by mistake, **Keep … too** has both |
 | **Start from** throws away a width typed before it | `applyPreset` sets the preset's width | Done. Keep a typed width |
 | Typing a thickness clears the sheet's name, so the cabinet is no longer "the project's sheet" | the Sheet select's "Typed below" | Done. Keep the sheet; say when the thickness differs |
 | The Place choice, filler and base are kept per app, not per document, and change after a corner cabinet | app storage `place`, `filler`, `base` | Done. Keep them with the document; show the choice on the Generate button ("Generate right of Pantry 1") |
