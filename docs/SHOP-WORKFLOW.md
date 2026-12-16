@@ -55,7 +55,7 @@ Enable **Room layout** and **Cabinet generator** in Kitchen → Plugins. If you 
    You get: the row named with its length and depth. Each fix is one undo step.
    Guide: [Put a row on a base frame](CNC-CABINETS.md#put-a-row-on-a-base-frame).
 
-6. **Nest.** In the **Nesting** section, your sheets are the ones Project setup made (**Stock…** shows and edits them). Turn on **Share sheets** to let parts of the same plywood share a sheet (it is off to start). For parts longer than the bed, turn on **Track saw what won't fit**.
+6. **Nest.** In the **Nesting** section, your sheets are the ones Project setup made (**Stock…** shows and edits them). Turn on **Share sheets** to let parts of the same plywood share a sheet (it is off to start). Press **Try for fewer sheets**: it often saves one or two. For parts longer than the bed, turn on **Track saw what won't fit**.
    You get: the parts placed on sheets, with the count of sheets and loads.
    Guide: [Nest the parts and save the CNC files](CNC-CABINETS.md#nest-the-parts-and-save-the-cnc-files). Share sheets has no section yet.
 

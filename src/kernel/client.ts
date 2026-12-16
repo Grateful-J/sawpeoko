@@ -533,16 +533,23 @@ export class KernelClient {
     return n;
   }
 
+  /** The open project's choice ("Try for fewer sheets"). Kept here so that every nesting asked for,
+   * on screen, for the files, the plans and the cut record, is the same layout. */
+  fewestSheets = false;
+  private nestOptions(o: NestOptions): NestOptions {
+    return this.fewestSheets ? { ...o, fewest: true } : o;
+  }
+
   /** Only these parts laid out (what is still to cut), on a copy of the document. */
   async nestLeft(options: NestOptions, items: Item[]): Promise<Nesting> {
-    const n = (await this.call({ kind: "nestLeft", options, items })).nesting;
+    const n = (await this.call({ kind: "nestLeft", options: this.nestOptions(options), items })).nesting;
     if (!n) throw new Error("No layout of what is left was returned.");
     return n;
   }
 
   /** The nesting (read-only): the cut list's parts laid out on the document's stock. */
   async nest(options: NestOptions): Promise<Nesting> {
-    const n = (await this.call({ kind: "nest", options })).nesting;
+    const n = (await this.call({ kind: "nest", options: this.nestOptions(options) })).nesting;
     if (!n) throw new Error("kernel returned no nesting");
     return n;
   }

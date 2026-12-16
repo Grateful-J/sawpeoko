@@ -1073,3 +1073,20 @@ describe("#158, #169: a Cancel stops only its own import or open", () => {
     expect(a.end()).toBe("KernelRestarted");
   });
 });
+
+describe("fewer sheets", () => {
+  it("is asked for with every nesting while the project says so, and only then", () => {
+    const k = client();
+    const asked = () => (k.w().last() as unknown as { options: unknown }).options;
+    void k.c.nest({ visible_only: true }).catch(() => undefined);
+    expect(asked()).toEqual({ visible_only: true });
+    k.c.fewestSheets = true;
+    void k.c.nest({ visible_only: true }).catch(() => undefined);
+    expect(asked()).toEqual({ visible_only: true, fewest: true });
+    void k.c.nestLeft({}, []).catch(() => undefined);
+    expect(asked()).toEqual({ fewest: true });
+    k.c.fewestSheets = false;
+    void k.c.nest({}).catch(() => undefined);
+    expect(asked()).toEqual({});
+  });
+});

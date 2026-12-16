@@ -683,6 +683,20 @@ A base cabinet cut to the shape of a space no square box fills: behind an angled
 3. Hover a part in a diagram to light it up in the model; click it to select it. Under a diagram you can set a part's grain (**Along its length**, **Across its width**, **Free to turn**).
 4. Count the sheets before you buy. Each of the cabinet's materials nests on sheets of its own: carcass, doors, drawer faces, drawer boxes and backs never share a sheet, even at the same thickness. With the starting sizes, one Base · door and shelf takes four 4 x 4 sheets (the door alone on one, two of carcass parts, one for the back), and one Drawer base takes six. A second cabinet's parts share those sheets where they fit, material by material.
 
+### Try for fewer sheets
+
+Press **Try for fewer sheets** under the tiles. The app moves parts from sheet to sheet to empty one, and says what it found:
+
+| It says | What that means |
+|---|---|
+| **49 sheets, not 51.** | Two sheets fewer to buy, load and clamp. It is in use now, for every file, plan and label. **Go back** returns to the usual layout. |
+| **12 is the fewest these parts can take.** | No layout of these parts, by any method, fits on fewer. |
+| **No layout with fewer sheets was found.** | There may be one; the search did not find it. |
+
+The parts, their sizes, holes and dados, the gap between them and the margin are the same, and so is the machine time. Press it before you cut the first sheet: the sheets change places. The choice is kept in the project, and the layout is looked for again after every change.
+
+It works on the CNC's sheets with the **Tightest (CNC)** layout. Boards, track saw sheets and any sheet with grain-matched fronts stay as they are. It finds the most when parts may turn (no grain) and share sheets.
+
 ### Start assembling before the last sheet
 
 In **Cut list → Nesting → Cut order**, choose **Lowers first**, **Uppers first**, a run or one cabinet. **Group carcasses** gives every cabinet equal priority. **Stock order** restores the original sequence. The choice lasts while Nesting is open. It leaves the model and the layout of every sheet alone.
