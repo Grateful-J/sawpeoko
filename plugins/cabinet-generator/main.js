@@ -2880,8 +2880,9 @@ function overRowFields(o, sel, n) {
   if (o.error === undefined) {
     const up = o.mode === "uppers";
     out.push(len(`overDepth_${o.mode}`, up ? "Uppers depth" : "Base depth", o.depth), help(`A starting value: the ${up ? "wall" : "base"} cabinet's own depth. Kept for next time.`), { type: "button", id: `overGo_${o.mode}`, label: o.label });
-    if (sel && sel.error === undefined && sel.mode === o.mode) out.push({ type: "button", id: "overGo_selected", label: `${up ? "Uppers over these" : "Base under these"} ${n}` });
   }
+  // Offered on its own too: a row with uppers over part of it is refused as a whole, and the cabinets without any are the ones selected.
+  if (sel && sel.error === undefined && sel.mode === o.mode) out.push({ type: "button", id: "overGo_selected", label: `${sel.mode === "uppers" ? "Uppers over these" : "Base under these"} ${n}` });
   return out;
 }
 
@@ -3830,9 +3831,9 @@ async function rowsSync(/** @type {Snapshot} */ snap) {
   rowFixes = rowView.kind === "none" || !rowView.row.length ? [] : blindFixes(rowView.row, (await placed(snap)).list);
   fill = rowView.kind === "row" ? await fillFor(snap, rowView.row) : null;
   overRow = rowView.kind === "row" ? await overRowFor(snap, rowView.row) : null;
-  // Two or more of the row's cabinets selected: the same offer for those only ("Uppers over these").
+  // Two or more of the row's cabinets selected, but not all of them: the same offer for those only ("Uppers over these").
   const picked = rowView.kind === "row" ? selectedOf(rowView.row, new Set(rowView.selected.map((c) => c.id))) : [];
-  overSel = picked.length >= 2 ? await overRowFor(snap, picked) : null;
+  overSel = rowView.kind === "row" && picked.length >= 2 && picked.length < rowView.row.length ? await overRowFor(snap, picked) : null;
   overSelCount = picked.length;
   const isBase = rowView.kind === "base" ? rowView.base.id : null;
   // Another frame (a frame rebuilt for a change made here keeps what is typed meanwhile).

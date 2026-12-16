@@ -11,7 +11,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Uppers over these, 2026-12-11)
 
-- **Uppers over some of a row.** Select two or more cabinets of a row and the rows panel offers **Uppers over these 2** beside "Uppers over it": one upper per selected base cabinet, over that cabinet only, at the project's upper bottom and height, as "Uppers over it" makes them. A row of uppers gets **Base under these 2** the same way. Each made cabinet is editable like any other; one undo step.
+- **Uppers over some of a row.** Select two or more cabinets of a row and the rows panel offers **Uppers over these 2** beside "Uppers over it": one upper per selected base cabinet, over that cabinet only, at the project's upper bottom and height, as "Uppers over it" makes them. A row of uppers gets **Base under these 2** the same way. It is there too when the rest of the row has its uppers already. Each made cabinet is editable like any other; one undo step.
 
 ### Added (Hang an upper on the floor, 2026-12-11)
 
