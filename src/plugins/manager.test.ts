@@ -159,6 +159,19 @@ describe("model requests", () => {
     expect(b.ok && b.value).toEqual({ min: [0, 0, 0], max: [0.1, 0.1, 0.1] });
   });
 
+  it("protects a later click when a plugin restores selection after a rebuild", async () => {
+    const { c, req, bridge } = await running({ permissions: ["model.read"] });
+    const items = [{ kind: "solid", id: 7 }];
+    expect(await req(c, "model.select", { items, ifEmpty: "yes" })).toMatchObject({ ok: false, code: "invalid" });
+    expect(await req(c, "model.select", { items, ifEmpty: true })).toMatchObject({ ok: true });
+    expect(bridge.select).not.toHaveBeenCalled();
+    await req(c, "model.select", { items });
+    expect(bridge.select).toHaveBeenCalledTimes(1);
+    bridge.selection = () => [];
+    await req(c, "model.select", { items, ifEmpty: true });
+    expect(bridge.select).toHaveBeenCalledTimes(2);
+  });
+
   it("checks a batch before the kernel sees it", async () => {
     const { c, req, bridge } = await running({ permissions: ["model.write"] });
     expect(await req(c, "model.batch", { name: "x", ops: [{ op: "undo" }] })).toMatchObject({ ok: false, code: "invalid" });

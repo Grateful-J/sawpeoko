@@ -387,7 +387,7 @@ declare module "sawhorse" {
     /** model.read */
     selection(): Promise<SelectionItem[]>;
     /** model.read. Replace the selection (what is not in the open context selects what holds it). */
-    select(items: SelectTarget[]): Promise<void>;
+    select(items: SelectTarget[], options?: { /** Skip the change if something is selected when the request arrives. */ ifEmpty?: boolean }): Promise<void>;
     /** model.read. The box round these items (solids, groups, instances), or round everything; null when empty. */
     bounds(items?: SelectTarget[]): Promise<Bounds | null>;
     /** model.read. The materials the model defines (more fields when the app has them). */

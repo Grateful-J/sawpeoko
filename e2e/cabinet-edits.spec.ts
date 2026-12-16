@@ -517,3 +517,40 @@ test("#7 base frame: a setting changed as the rebuilt frame lands in the model i
   }
   expect(wrong).toEqual([]);
 });
+
+test("a reselect message already on its way cannot override a later cabinet click", async ({ page }) => {
+  // Hold just the automatic selection sent from the plugin worker after a rebuild.
+  // The method name in the SHW1 header follows the 14-byte fixed prefix.
+  await page.addInitScript(() => {
+    const w = window as Window & { hold?: boolean; release?: () => void };
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener("message", (e) => {
+          if (!w.hold || !(e.data instanceof ArrayBuffer)) return;
+          const bytes = new Uint8Array(e.data);
+          if (new TextDecoder().decode(bytes.subarray(14, 14 + bytes[13])) !== "model.select") return;
+          e.stopImmediatePropagation();
+          w.hold = false;
+          w.release = () => this.dispatchEvent(new MessageEvent("message", { data: e.data }));
+        });
+      }
+    };
+  });
+  await start(page);
+  await make(page, 1);
+  await empty(page);
+  await make(page, 2);
+  await empty(page);
+  await clickAt(page, [12, 11.6, 34.5]);
+  await expect(status(page)).toContainText("Cabinet 1 is selected");
+  await page.evaluate(() => { (window as Window & { hold?: boolean }).hold = true; });
+  await field(page, panel, "height", "36");
+  await page.waitForFunction(() => !!(window as Window & { release?: () => void }).release, null, { timeout: 5000 });
+  await clickAt(page, [36, 11.6, 30]);
+  await expect(hint(page)).toContainText("Selected component 'Cabinet 2'");
+  await page.evaluate(() => (window as unknown as { release: () => void }).release());
+  await expect(status(page)).toContainText("Cabinet 2 is selected");
+  await expect(fld(page, panel, "height")).toHaveValue("34 1/2");
+  expect((await extent(page))[2]).toBe(36);
+});

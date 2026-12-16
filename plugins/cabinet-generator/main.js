@@ -2718,7 +2718,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   // undone by the selection landing after it. A rebuilt cabinet is selected again only if it
   // was selected as it was rebuilt, and nothing else is selected since; at once, so a click
   // elsewhere just after is not overridden (no sync runs meanwhile: it waits for this).
-  if (cabinet && (!own || (reselect && (await model.selection()).every((it) => it.kind === "instance" && it.id === own.id)))) await model.select([{ kind: "instance", id }]);
+  if (cabinet && (!own || (reselect && (await model.selection()).every((it) => it.kind === "instance" && it.id === own.id)))) await model.select([{ kind: "instance", id }], { ifEmpty: !!own });
   // Open, the entry stays with the instance it is kept under (a copy opened changes the cabinet's component).
   const holder = cabinet || !f0 ? id : f0.owner;
   const kids = childrenOf(await model.nodes());
@@ -4402,7 +4402,7 @@ async function buildBaseNow(job) {
   const id = /** @type {number} */ (result.value(ref.node));
   // A new frame is selected (it says so); a rebuilt one again only if it was selected as it was
   // rebuilt, and nothing else is selected since (at once, as a cabinet).
-  if (!old || (reselect && (await model.selection()).every((it) => it.kind === "instance" && it.id === old?.id))) await model.select([{ kind: "instance", id }]);
+  if (!old || (reselect && (await model.selection()).every((it) => it.kind === "instance" && it.id === old?.id))) await model.select([{ kind: "instance", id }], { ifEmpty: !!old });
   const kids = childrenOf(await model.nodes());
   const last = await storage.document.get(LAST);
   /** @type {[number, Kept][]} */
