@@ -63,6 +63,8 @@ function cutLines(steps: C2dStep[], finish: boolean, keeps?: number): string[] {
     while (start > 0 && on[start - 1].toolNumber === s.toolNumber) start--;
     const oneFeed = on.slice(start, end + 1).every((x) => feedLine(x) === feedLine(on[start]));
     if (first) out.push(`  ${i === 0 ? (keeps ? `STILL IN after sheet #${keeps}:` : "LOAD") : "CHANGE TO"} ${bitLine(s)}`, ...(oneFeed ? [`        ${feedLine(s)}`] : []));
+    const tip = first ? on.slice(start, end + 1).find((x) => x.pastTip !== null) : undefined;
+    if (tip) out.push(...wrap(`Leave the ${Number(tip.passDepth.toFixed(2))} mm a pass: it has to reach past this bit's up-cut tip, or the top face chips.`, "        ", "        "));
     const text = `  [ ] ${s.name}`;
     const count = `${countOf(s)}, ${s.minutes < 1 ? "<1" : Math.round(s.minutes)} min`;
     out.push(text.length + count.length + 2 <= WIDTH ? `${text}${" ".repeat(WIDTH - text.length - count.length)}${count}` : `${text} (${count})`);

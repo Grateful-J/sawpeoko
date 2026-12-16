@@ -24,6 +24,7 @@
 import { checkC2d, problemLine, type C2dResult } from "../c2d/check";
 import type { CheckOptions } from "../c2d/options";
 import { CannotWriteError, writeC2d, type WriteJob, type WriteLayer, type WriteShape, type WriteTool, type WriteToolpath } from "../c2d/write";
+import { describeLayer } from "../c2d/layers";
 import { depthFactor } from "../cam/feeds";
 import { layerJob } from "../cam/layers";
 import type { Shop } from "../cam/store";
@@ -65,6 +66,9 @@ export interface C2dStep {
   plunge: number;
   rpm: number;
   passDepth: number;
+  /** A compression bit's pass, made deep enough to get past its up-cut tip: that depth in mm. Null:
+   * the pass is not set by the bit's tip. */
+  pastTip: number | null;
   /** The router's dial for that speed (null: an RPM typed in CNC setup). */
   dial: number | null;
   /** About how long it cuts (cutTime.ts): Sawhorse's estimate, not Carbide Create's. */
@@ -217,6 +221,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   // at that depth's feed.
   let passMm = Math.min(pass! * 1000, d);
   let feedMm = feeds!.feedMmMin!;
+  let pastTip: number | null = null;
   if (tool.type === "compression" && tool.upcut !== null && !drills) {
     const past = Number((pastUpcut(tool)! * 1000).toFixed(2));
     if (past > passMm) {
@@ -225,6 +230,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
       if (!was || !now) return [`${l.name}: ${tool.name}'s first pass must be deeper than its up-cut part, ${mm(past)} mm, more than 3 times its diameter.`];
       feedMm = (feedMm * now) / was;
       passMm = past;
+      pastTip = past;
     }
   }
   const feed = Number(feedMm.toFixed(1));
@@ -237,7 +243,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   const bit: WriteTool = { number: toolNumber(input.shop, tool), name: tool.name, diameter: d, flutes: tool.flutes!, cuttingLength: Number(((tool.cuttingLength ?? tool.diameter * FLUTE_DIAMETERS) * 1000).toFixed(3)) };
   const named = job.depth === null ? null : Number((job.depth * 1000).toFixed(3));
   const shared = { layer: name, tool: bit, feed, plunge, rpm: Math.round(rpm!), passDepth: wholePasses(passMm, named ?? through, d) };
-  const step = { layer: name, shapes: count, bit: tool.name, toolNumber: bit.number, enabled: true, off: null, feed: shared.feed, plunge: shared.plunge, rpm: shared.rpm, passDepth: shared.passDepth, dial: feeds!.dial?.dial ?? null, push: feeds!.push?.used ?? 1 };
+  const step = { layer: name, shapes: count, bit: tool.name, toolNumber: bit.number, enabled: true, off: null, feed: shared.feed, plunge: shared.plunge, rpm: shared.rpm, passDepth: shared.passDepth, pastTip, dial: feeds!.dial?.dial ?? null, push: feeds!.push?.used ?? 1 };
   if (hole !== null) {
     const depth = named ?? through;
     const deep = named === null ? `through, ${mm(through)} mm` : `${mm(named)} mm deep`;
@@ -409,5 +415,9 @@ export function sheetC2d(input: SheetC2dInput): SheetC2dResult {
   }
   const check = checkC2d(file, options);
   if (!check.ready) return { ok: false, why: check.problems.map(problemLine) };
-  return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check, ...(tabs ? { tabs } : {}), time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };
+  // The file does not say how long a compression bit's up-cut tip is, so the check cannot tell a
+  // pass that has to be deep from a mistake. This plan knows: the run sheet says to leave it.
+  const other = new Set(steps.filter((s) => s.enabled && s.pastTip === null).map((s) => describeLayer(s.layer).short));
+  const warnings = check.warnings.filter((w) => w.rule !== "deep-pass" || w.layer === null || other.has(w.layer));
+  return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check: { ...check, warnings }, ...(tabs ? { tabs } : {}), time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };
 }

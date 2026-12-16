@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (A first kitchen, start to finish, 2026-12-15)
+
+- **The run sheet no longer tells you to lower the #214's depth per pass.** It said 10.58 mm a pass "can snap the bit" and to set 4 mm or less, against the file it came with and [docs/SPINDLE.md](docs/SPINDLE.md). At 4 mm the 8 mm compression bit cuts the top face with its up-cut tip and chips it. The run sheet now says to leave the pass, and why; the Carbide Create check says the same of any compression bit. Other bits are still told to take less. The cut files are unchanged.
+
 ### Added (Holding tabs, 2026-12-15)
 
 - **The Carbide Create files come with holding tabs.** With **Project setup → Router → Parts held by** at **Tabs**, each part gets four or more, off the edges that show where it can be done, in places a trim router can take them off. Before, such a sheet was refused. Files saved with any other answer are what they were. Not cut yet: check one in Carbide Create, then cut scrap.
