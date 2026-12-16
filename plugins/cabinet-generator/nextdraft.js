@@ -62,12 +62,39 @@ const IN = 0.0254;
 const MM = 0.001;
 const same = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) < 1e-6;
 
-/** What `fitDraft` last fitted a new cabinet to: the project's base, heights and sizes step. Kept beside the settings. @param {Project | null} project */
-export const fitOf = (project) => (project ? { base: project.base, heights: project.heights ?? null, grid: project.grid ?? 0, shopStep: project.shopStep ?? 0 } : null);
+/** What `fitDraft` last fitted a new cabinet to: the project's base, heights, sizes step, sheets and roll of edging. Kept beside the settings. @param {Project | null} project */
+export const fitOf = (project) => (project ? { base: project.base, heights: project.heights ?? null, grid: project.grid ?? 0, shopStep: project.shopStep ?? 0, stocks: project.stocks, box: project.box, back: project.back, roll: rollOf(project) } : null);
+
+/** The project's laminate when it comes as a roll for the edges (one cut from sheets is the draft's already: main.js `projectDraft`). @param {Project} project */
+const rollOf = (project) => (project.facing && !project.facing.sheets ? project.facing : null);
+
+/**
+ * A new cabinet not made yet, on the project's sheets: the main one, or the one of the name it has (picked in Materials),
+ * as the project measures it, with the project's drawer box and back. Until this a file opened on another computer, or after another
+ * project, made its first cabinet from that project's sheet, and every one after it from its own (`nextDraft`).
+ * @param {Sizes} s @param {Project} project @returns {Sizes}
+ */
+function onSheets(s, project) {
+  const main = project.stocks[0];
+  const named = (/** @type {string | undefined} */ name) => (name ? project.stocks.find((x) => x.name === name) : undefined);
+  let out = s;
+  if (main) {
+    const own = named(s.stock) ?? main;
+    if (own.name !== (s.stock ?? "") || !same(own.thickness, s.thickness)) out = { ...out, stock: own.name, thickness: own.thickness, frontThickness: own.thickness };
+    // Doors on a sheet of their own: the project's of that name, or with the carcass when it has none.
+    const face = named(out.doorStock);
+    if (out.doorStock && (!face || !same(face.thickness, out.doorThickness)))
+      out = face ? { ...out, doorThickness: face.thickness, frontThickness: face.thickness } : { ...out, doorStock: "", doorThickness: 0, frontThickness: out.thickness };
+  }
+  if (project.box !== null) out = { ...out, drawerThickness: project.box };
+  if (project.back !== null) out = { ...out, backThickness: project.back };
+  const roll = rollOf(project);
+  return dealerStock(roll ? withFacing(out, roll) : out, project);
+}
 
 /**
  * The settings of a new cabinet not made yet, fitted to a project that has just been set or changed: no toe kick over a ladder
- * base (and the kick back when the project goes back to toe kicks), the project's height for its kind, and its sizes step. Until
+ * base (and the kick back when the project goes back to toe kicks), the project's height for its kind, its sheets and its sizes step. Until
  * this the first cabinet of a project had the panel's own start, 34 1/2 in and a toe kick, and was listed as different from the
  * project it was made in; the ones after it were right (`nextDraft`). A height the person typed is kept: one that is no starting
  * point's, and not what the project before gave.
@@ -82,8 +109,7 @@ export function fitDraft(s, project, was, metric) {
   const last = before?.heights && typeof before.heights === "object" && (before.base === "frame" || before.base === "toekick")
     ? projectHeight(/** @type {any} */ ({ heights: before.heights, base: before.base, grid: typeof before.grid === "number" ? before.grid : 0 }), kind) : null;
   const typed = !starts.some((h) => same(h, s.height) || (kind !== "wall" && same(h, full))) && !(last !== null && same(last, s.height));
-  /** @type {Sizes} */
-  let out = s;
+  let out = onSheets(s, project);
   if (project.base === "frame") out = withoutKick(out);
   else if (before?.base === "frame" && out.base === "none" && kind !== "wall") out = { ...out, base: "toekick", height: out.height + out.toeKick };
   const h = projectHeight(project, kind);

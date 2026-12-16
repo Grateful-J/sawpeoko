@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Fixed (A file's own sheets and heights, 2026-12-15)
 
 - **Project setup shows the open file's sheets, heights, laminate and pulls.** It showed what was last typed on this computer, over any file, and **Apply** then wrote that into the file: a template's heights and laminate were gone without a word. The machine, the bits and the cut order are still this computer's, and the line at the top says which is which.
+- **The first cabinet in a file is cut from that file's sheet.** It was made from the last project's sheet (23/32 in over a file that says 0.780 in) and every one after it from the right one. Cabinets already made, and their files, are as they were.
 
 ### Added (Hardware tests, 2026-12-15)
 

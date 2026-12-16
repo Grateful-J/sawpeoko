@@ -59,6 +59,7 @@ The cut order is an optional `cutOrder` in the setup on the device. CNC preferen
 - **Every cabinet** (`shared`), under Cabinets: fronts (full overlay or inset), the gap between them, hinges (soft close or self-closing) and shelves (on pins or fixed). Each starts at **Each cabinet says**. New cabinets take what is set. **Use the project's settings on … cabinets** changes the ones made before, in one undo step. One of these changed by hand on a cabinet is that cabinet's own, and is left alone.
   - Blind corners, farmhouse sinks and cabinets in sections take full overlay fronts only, so they keep them. Push-to-open hinges, shelf slots and a spice rack's shelves stay as the cabinet has them.
   - Inset drawer fronts sit inside the box, so a runner of the same length needs a deeper cabinet. The panel says so when one does not fit.
+- **The first cabinet** of a project, or of a file just opened, starts on these sheets as the ones after it do (`fitDraft` in the plugin's nextdraft.js): the main sheet, or the one of the name picked in Materials, as the project measures it.
 - **Drawer box and back** thicknesses (`null`: the project has none).
 - **Sizes to 1/32 in** (`shopSizes`, on to start; a setup saved before reads as on). New cabinets
   take the cabinet's Shop sizes (`shopStep`: 1/32 in, 1 mm in a metric document): every part a
