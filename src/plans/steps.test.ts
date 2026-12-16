@@ -112,6 +112,16 @@ describe("the same holds whatever the cabinet is set to", () => {
 });
 
 describe("what the steps say", () => {
+  it("puts the dry fit before any joints and keeps screw-only boxes separate", () => {
+    const glued = stepsOf("base").steps;
+    expect(glued[0].text[0]).toContain("Dry-fit");
+    expect(glued.find((s) => s.square)!.text.join(" ")).toContain("with glue");
+    const screws = stepsOf("base", { dados: false, fastener: "confirmat" }).steps;
+    expect(screws[0].text.join(" ")).toContain("holes up");
+    expect(screws.find((s) => s.square)!.text.join(" ")).toContain("drive the screws");
+    expect(screws.filter((s) => s.stage === "The box").flatMap((s) => s.text).join(" ")).not.toMatch(/glue/);
+  });
+
   it("a tall cabinet in stacked boxes: each box built and checked by itself, then one on the other", () => {
     const { steps } = stepsOf("pantry", { stack: "boxes" });
     const stages = [...new Set(steps.map((s) => s.stage))];
@@ -119,6 +129,7 @@ describe("what the steps say", () => {
     for (const stage of stages.slice(0, 2)) {
       const own = steps.filter((s) => s.stage === stage);
       expect(titles(own).slice(0, 2)).toEqual(["Left side", "Top"]);
+      expect(own[0].text[0]).toContain("Dry-fit");
       expect(own[0].there).toEqual([]);
       // Its diagonal is its own, from its own sides.
       const { width, height, reads } = own.find((s) => s.square)!.square!;

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Assembly sheets, 2026-12-16)
+
+- **Dry-fit the box first** appears with the first side of each glued box, before any joints go together. Check both diagonals again after gluing.
+
 ### Fixed (At the machine, 2026-12-16)
 
 - **Progress** shows the saved filename for each remaining sheet and explains why its suggestion can differ from the run sheet. The first jump makes space for Progress as it loads.

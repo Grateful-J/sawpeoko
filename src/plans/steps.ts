@@ -167,6 +167,7 @@ export function buildSteps(a: Assembly, L: Lengths): Steps {
   };
 
   // 1. The box, or each box and then the stack.
+  const screwsOnly = s.fastener === "confirmat" && !s.dados;
   const dado = s.dados || s.fastener !== "none" ? (s.dados ? ", dados up" : ", holes up") : ", inside up";
   for (const b of stack) {
     const BOX = b.n ? `Box ${b.n} of ${stack.length}` : "The box";
@@ -175,7 +176,10 @@ export function buildSteps(a: Assembly, L: Lengths): Steps {
     grouped(b.order!, boxName).forEach((g, i) => {
       const names = g.pieces.map(boxName);
       const put = (text: string[], lying: boolean) => add(BOX, titleOf(names), text, g.pieces, g.way, lying, on);
-      if (i === 0) return put([`Lay it on the bench${dado}.`], true);
+      if (i === 0) {
+        const lay = `Lay it on the bench${dado}.`;
+        return put(screwsOnly ? [lay] : ["Dry-fit the box first. Leave the glue aside.", lay], true);
+      }
       if (!names.some((n) => RIGHT.test(n))) return put(boxText(g.pieces, s, closed), !closed);
       put(["Lower it over all the ends at once.", "Then stand the box up."], true);
       closed = true;
@@ -183,7 +187,7 @@ export function buildSteps(a: Assembly, L: Lengths): Steps {
       const side = pieceBounds(b.pieces.find((p) => LEFT.test(boxName(p)))!);
       const height = b.n ? side.hi[2] - side.lo[2] : a.height;
       const square = { width: a.width, height, reads: squareText({ diagonal: Math.hypot(a.width, height) }, L) };
-      steps.push({ stage: BOX, title: "Check it is square", text: ["Corner to corner across the back: both the same, within 1/32 in (1 mm).", s.fastener === "confirmat" && !s.dados ? "Then drive the screws." : "Dry first. Then take it apart and do it again with glue."], added: [], there: [...on], way: null, lying: false, square });
+      steps.push({ stage: BOX, title: "Check it is square", text: ["Corner to corner across the back: both the same, within 1/32 in (1 mm).", screwsOnly ? "Then drive the screws." : "Take it apart. Reassemble with glue and check again."], added: [], there: [...on], way: null, lying: false, square });
       const now = [...shut.keys()].filter((p) => pieceBounds(p).lo[2] > side.lo[2] && pieceBounds(p).hi[2] < side.hi[2]);
       if (now.length) add(BOX, now.length > 1 ? "Shelves in" : "Shelf in", [PINS(now.length), `Now: ${now.length > 1 ? "they do" : "it does"} not fit past the ${shut.get(now[0])} later.`], now, FRONT, false, on);
     });

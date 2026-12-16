@@ -77,6 +77,8 @@ Enable **Room layout** and **Cabinet generator** in Kitchen → Plugins. If you 
     You get: one sheet per `.c2d`, cut in the order the run sheet gives.
     Guide: [Set up the CAM job](CNC-CABINETS.md#set-up-the-cam-job), [Test cuts](CNC-CABINETS.md#test-cuts-prove-the-setup-before-the-real-sheet), and for the `.c2d` files, [Skip the setup](CAM-CARBIDE-CREATE.md#skip-the-setup-carbide-create-files).
 
+11. **At the bench.** Group labelled parts by cabinet using the parts checklist. Check hardware and hand work on the first assembly page. Follow the numbered drawings. For a glued box, dry-fit it first, check square, then reassemble with glue and check again. Repeat for each box in a stack. Use the install plan for placement.
+
 **Where am I?** The row under the panel's tabs has these steps in short (Setup, Room, Cabinets, Sheets, Cut, Plans): a tick for what is done, the next one lit, and a click goes there.
 
 ## When something is wrong
