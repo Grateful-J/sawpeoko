@@ -280,6 +280,37 @@ describe.each(KITS)("countertop beside a sink, a range, a refrigerator (%s)", (_
     expect(range(k.inch(12, 305), k.inch(14.9, 380))).toHaveLength(1);
     expect(range(0, k.len(40))).toHaveLength(1);
   });
+  it.each([false, true])("explains the distance to a detached range landing on another run (high end %s)", (high) => {
+    const { rm, a } = wall();
+    const w = k.len(30), span = k.len(13.75), gap = k.len(0.75), clear = k.len(0.25);
+    const here = k.len(50);
+    const start = high ? here + w + clear + gap : here - clear - gap - span;
+    a.from = (here - clear) * k.u;
+    a.to = (here + w + clear) * k.u;
+    const b = k.run("B", 0, start, start + span);
+    rm.runs.push(b);
+    rm.appliances = [k.app(rm, a, "range", here, w, clear)];
+    const cabs = k.row(rm, b, start, [span]);
+    const before = JSON.stringify({ rm, cabs });
+    const list = named(tips(rm, cabs, k.fmt), "Range");
+    expect(list).toHaveLength(1);
+    expect(list[0].text).toContain(k.fmt(span * k.u));
+    expect(list[0].text).toContain(k.fmt(gap * k.u));
+    expect(list[0].text).toContain(high ? "from the opening on the left" : "from the opening on the right");
+    expect(list[0].text).not.toContain("0 in of countertop");
+    expect(list[0].more).toContain("custom");
+    expect(list[0].more).toContain(WHY.cooktop);
+    expect(JSON.stringify({ rm, cabs })).toBe(before);
+  });
+  it("describes both breaks without crediting either span as a landing", () => {
+    const { rm, a } = wall();
+    rm.top.on = true;
+    rm.appliances = [k.app(rm, a, "range", k.len(40), k.len(30))];
+    const cabs = [k.cab(rm, a, "Base", k.len(24), k.len(14)), k.cab(rm, a, "Base", k.len(16), k.len(71))];
+    const [tip] = named(tips(rm, cabs, k.fmt), "Range");
+    for (const v of [24, 2, 16, 1]) expect(tip.text).toContain(k.fmt(k.len(v) * k.u));
+    expect(tip.more).toContain("Countertops");
+  });
 });
 
 describe.each(KITS)("refrigerator (%s)", (_n, metric) => {

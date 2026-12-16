@@ -3,7 +3,7 @@
 // cabinets of the runs on a wall (and a dishwasher a top runs over), joined where they touch; it stops at an appliance opening,
 // at the end of the wall, or at the inside corner where a run on the next wall meets it (that run's counter front).
 
-import { apply, project, TOL } from "./room.js";
+import { apply, project, runEnds, TOL } from "./room.js";
 import { stopAt } from "./tipscorner.js";
 import { WHY } from "./tipswhy.js";
 
@@ -69,6 +69,28 @@ export function sinkTips(x) {
   return out;
 }
 
+/** The landing test uses contiguous base spans. A separate span on this wall may have
+ * a slab extending across the break. Describe the layout without claiming the top is absent.
+ * @param {Ctx} x @param {Entry} e @param {[number, number]} opening @param {ReturnType<typeof sides>} s */
+function detached(x, e, opening, s) {
+  const spans = x.ivs.get(e.run.wall) ?? [];
+  const [lo, hi] = opening;
+  // Merged spans are ordered along the wall, including when the run reads right to left.
+  const before = !s.left && spans.filter(([, b]) => b < lo - TOL).pop();
+  const after = !s.right && spans.find(([a]) => a > hi + TOL);
+  if (!before && !after) return "";
+  /** @param {number} continuous @param {number[] | false | undefined} span @param {number} gap */
+  const describe = (continuous, span, gap) => {
+    if (continuous) return `${x.fmt(continuous)} adjoining the opening`;
+    if (!span) return "no adjoining base";
+    return `${x.fmt(span[1] - span[0])} of base starting ${x.fmt(gap)} from the opening`;
+  };
+  const a = describe(s.left, before, before ? lo - before[1] : 0);
+  const b = describe(s.right, after, after ? after[0] - hi : 0);
+  const [left, right] = runEnds(x.room, e.run).forward ? [a, b] : [b, a];
+  return `${left} on the left and ${right} on the right`;
+}
+
 /** Tip 7: a range (cooking surface) with 12 in (305 mm) of countertop one side and 15 in (381 mm) the other. @param {Ctx} x @returns {Tip[]} */
 export function cooktopTips(x) {
   /** @type {Tip[]} */
@@ -77,8 +99,17 @@ export function cooktopTips(x) {
     for (const p of e.apps) {
       if (p.a.kind !== "range") continue;
       const s = sides(x, e, p.space[0], p.space[1]);
-      if (!((atLeast(s.left, 12 * IN) && atLeast(s.right, 15 * IN)) || (atLeast(s.left, 15 * IN) && atLeast(s.right, 12 * IN))))
+      if ((atLeast(s.left, 12 * IN) && atLeast(s.right, 15 * IN)) || (atLeast(s.left, 15 * IN) && atLeast(s.right, 12 * IN))) continue;
+      const spans = detached(x, e, p.space, s);
+      if (spans) {
+        const verify = x.room.top.on ? "Check the slab edges in Countertops." : "Check the edges of any custom top separately.";
+        out.push({
+          text: `${p.a.name} has ${spans}. Check both landing areas.`,
+          more: `Only continuous base spans count toward this tip. Distances start outside the reserved appliance clearances. ${verify}\n${WHY.cooktop}`,
+        });
+      } else {
         out.push({ text: `${p.a.name}: ${x.fmt(s.left)} of countertop on one side, ${x.fmt(s.right)} on the other. The kitchen planning guideline wants a landing area (a place to set a pan down) of 12 in (305 mm) on one side and 15 in (381 mm) on the other.`, more: WHY.cooktop });
+      }
     }
   return out;
 }

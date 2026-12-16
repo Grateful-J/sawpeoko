@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Range landing areas, 2026-12-16)
+
+- **Room Tips** explains a gap beside a range. It gives the nearest base span and the distance from the opening on each side, so you can check the actual countertop.
+
 ### Fixed (Dishwasher access, 2026-12-16)
 
 - Room **Tips** now catches a tight dishwasher turn beside a peninsula and names the cabinet to try with the door down. **Why?** gives the distances from the closed fronts. Dishwasher advice appears before filler suggestions.
