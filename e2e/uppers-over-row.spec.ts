@@ -62,9 +62,9 @@ test("Uppers over it makes an upper per base cabinet, joints in line, in one und
   await expect(room(page)).toContainText("6 cabinets on 2 runs");
   await expect.poll(async () => (await topNames(page)).filter((n) => /^B\d · Wall \d$/.test(n)).length).toBe(3);
 
-  // The mirror: select an upper, and Base under it is refused where the bases already stand, in one line.
+  // The mirror: select an upper, and Base under it is not offered where the bases already stand: one line, nothing to move or delete.
   await selectCabinet(page, "Wall 2");
-  await expect(note(page, rows, "overRow")).toContainText(/already stands where Base \d would go/);
+  await expect(note(page, rows, "overRow")).toHaveText("Cabinets already stand under this row.");
   await expect(action(page, rows, "overGo_base")).toHaveCount(0);
 
   // One undo takes the run away; the next takes the three uppers (one step).

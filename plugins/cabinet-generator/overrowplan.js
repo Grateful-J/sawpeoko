@@ -19,7 +19,7 @@ import { planCabinet } from "./trim.js";
 /** A cabinet of the model, with its settings. @typedef {import("./row.js").Cab & { sizes: Sizes }} Standing */
 /** What the button makes: for each span, the new cabinet's settings, plan and frame (in the model's axes).
  * @typedef {{ sizes: Sizes, planned: ReturnType<typeof planCabinet>, frame: Frame, over: string[] }} Made */
-/** @typedef {{ mode: "uppers" | "base", error: string } | { mode: "uppers" | "base", error?: undefined, line: string, depth: number, made: Made[], label: string, done: string }} Offer */
+/** @typedef {{ mode: "uppers" | "base", error: string, there?: true } | { mode: "uppers" | "base", error?: undefined, line: string, depth: number, made: Made[], label: string, done: string }} Offer */
 
 /** The name a new cabinet of each starting point starts with (the panel's own: PRESETS). */
 export const FIRST = { wall: "Wall 1", base: "Base 1", tall: "Pantry 1" };
@@ -112,9 +112,13 @@ export function overRowOffer(p) {
     if (planned.error) return { mode, error: `${name} (${p.say(sizes.width)} over ${s.over.join(", ")}): ${planned.error}` };
     made.push({ sizes, planned, frame: frames[i], over: s.over });
   }
-  // Nothing is made where a cabinet already stands.
+  // Nothing is made where a cabinet already stands. A row that has its uppers (or its bases) already is as it should be: nobody
+  // asked for more, so it is said as a fact and not as something to move or delete.
   const stuck = standingIn(made, p.others);
-  if (stuck) return { mode, error: stuck };
+  if (stuck) {
+    const kin = p.others.filter((o) => heightKind(o.sizes) === preset);
+    return made.every((m) => standingIn([m], kin)) ? { mode, there: true, error: `Cabinets already stand ${mode === "uppers" ? "over" : "under"} this row.` } : { mode, error: stuck };
+  }
   const total = made.reduce((t, m) => t + m.sizes.width, 0);
   const h = made[0].sizes.height;
   const line =
