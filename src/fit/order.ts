@@ -123,14 +123,14 @@ const OUT: Way[] = [
 /**
  * One part at a time: with the base kept, take one piece off at a time, then read the list in reverse.
  * At each turn the first way out by which any piece can leave is tried, and the piece latest in
- * `pieces` that can leave by it is taken. A piece that never can leave is `locked`.
+ * `pieces` that can leave by it is taken. A piece that never can leave is `locked`. `ways` is the order the ways are tried in.
  */
-export function buildOrder(pieces: Piece[], base: Piece): { steps: Step[]; locked: string[] } {
+export function buildOrder(pieces: Piece[], base: Piece, ways: Way[] = OUT): { steps: Step[]; locked: string[] } {
   let left = pieces.filter((p) => p !== base);
   const taken: Step[] = [];
   while (left.length) {
     let hit: { piece: Piece; from: Way } | null = null;
-    for (const way of OUT) {
+    for (const way of ways) {
       for (const p of [...left].reverse()) {
         if ([base, ...left].every((q) => q === p || blocks(p, q, way) <= TOL)) {
           hit = { piece: p, from: way };
@@ -146,3 +146,6 @@ export function buildOrder(pieces: Piece[], base: Piece): { steps: Step[]; locke
   }
   return { steps: taken.reverse(), locked: [] };
 }
+
+/** The ways a piece can leave by in one straight move past the others, in the order given. */
+export const waysOut = (piece: Piece, others: Piece[], ways: Way[] = OUT): Way[] => ways.filter((w) => others.every((q) => q === piece || blocks(piece, q, w) <= TOL));
