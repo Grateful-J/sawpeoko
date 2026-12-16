@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (A pantry's fit report, 2026-12-16)
+
+- **The fit report no longer says a pantry's trays cannot come out.** It took the pantry's doors for part of its box. The parts and the cut files were right and are the same.
+
 ### Added (Keep both, 2026-12-16)
 
 - **Picked the next cabinet's kind with the last one still selected?** The panel says "Pantry 1 is now Wall 1." with **Keep Pantry 1 too**: the pantry comes back as it was, where it was, and the wall cabinet is the next one to add, with what you changed on it since.

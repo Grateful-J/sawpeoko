@@ -5,6 +5,7 @@ import { applyPreset, defaults, PRESETS, type Part } from "../../plugins/cabinet
 import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
 import { letterOf } from "../plans/assembly";
 import { groupsOf, pieceBounds, pieceRuns, piecesOf } from "./pieces";
+import { fitReport } from "./report";
 
 const plan = (id: string, metric: boolean, band: boolean) => {
   const planned = planCabinet({ ...applyPreset(defaults(metric), id, metric), band }, metric);
@@ -51,6 +52,18 @@ describe("groups of mixed", () => {
     expect(names("drawer-1")).toEqual(["Drawer 1 back", "Drawer 1 bottom", "Drawer 1 front", "Drawer 1 left", "Drawer 1 right", "Drawer 1 sub-front"].sort());
     expect(names("doors")).toEqual(["Left door", "Right door"]);
     expect(groups.map((g) => g.title)).toEqual(["Box", "Drawer 1", "Doors"]);
+  });
+});
+
+describe("a pantry's doors", () => {
+  it("are doors, not the box: the trays behind them come out with the doors open", () => {
+    // Its doors are named "Left door 1" to "Right door 2", and counted with the box they stood in every tray's way.
+    const s = { ...applyPreset(defaults(false), "pantry", false), width: 0.9 };
+    const planned = planCabinet(s, false);
+    const doors = piecesOf(planned.parts).filter((p) => /door/i.test(p.name));
+    expect(doors.map((p) => p.name).sort()).toEqual(["Left door 1", "Left door 2", "Right door 1", "Right door 2"]);
+    expect(new Set(doors.map((p) => p.group))).toEqual(new Set(["doors"]));
+    expect(fitReport("Pantry", planned, s).rows.filter((r) => r.level === "error")).toEqual([]);
   });
 });
 
