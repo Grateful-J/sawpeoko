@@ -15,6 +15,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Appliance messages use the document's units.** "Run A's widest gap is 23 15/16 in; a range with its sides needs 30 in" was always in decimal inches rounded to 1/8, in a metric document too.
 - **The Appliances group no longer says a run "fits a range" in the place of the range already on it.** The gap it names is what is left beside the appliance being changed.
 - **The Nesting note says what the sheets did with the grain.** It read "Grain kept" with **No grain** picked and parts turned. Footers read "Sizes in inches", not "Sizes in in".
+- **A blind corner cabinet with its blind end the wrong way round is caught.** The check looked 6 in out from the fronts, so a cabinet 6 3/4 in in front of its door passed as "Nothing to warn of". With nothing at its blind end and a cabinet within its door's width at the other, it is now told of, with the button that turns it round.
 
 ### Added (Holding tabs, 2026-12-15)
 
