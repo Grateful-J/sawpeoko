@@ -5,7 +5,7 @@
 // byte for byte as it did (the rule is on the path of a cabinet that follows a Generate only).
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, plan, PRESETS, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { CARRIED, RESET, nextDraft } from "../../plugins/cabinet-generator/nextdraft.js";
+import { CARRIED, RESET, fitDraft, fitOf, nextDraft } from "../../plugins/cabinet-generator/nextdraft.js";
 import { trimDefaults } from "../../plugins/cabinet-generator/trimsizes.js";
 import type { Project } from "../../plugins/cabinet-generator/project.js";
 
@@ -90,6 +90,54 @@ describe("the next new cabinet's settings", () => {
         expect(plan(after, metric).error, p.id).toEqual(plan(before, metric).error);
       }
     }
+  });
+});
+
+describe("the first cabinet of a project", () => {
+  const ladder = project({ base: "frame", heights, grid: IN / 16, shopStep: IN / 32 });
+  const inches = (m: number) => Math.round((m / IN) * 1e6) / 1e6;
+  it("has the project's base, height and step, as the ones after it do", () => {
+    const first = fitDraft(defaults(false), ladder, undefined, false);
+    // 36 in counter, less 1 1/2 in of top and 3 1/2 in of ladder: 31 in, worked out by hand.
+    expect([first.base, inches(first.height), first.shopStep]).toEqual(["none", 31, IN / 32]);
+    const next = nextDraft(first, ladder, false);
+    expect([next.base, next.height, next.shopStep]).toEqual([first.base, first.height, first.shopStep]);
+    expect(plan(first, false).error).toBeNull();
+    // Upper and pantry settings take their own kind's height.
+    expect(inches(fitDraft(applyPreset(defaults(false), "wall", false), ladder, undefined, false).height)).toBe(39);
+    // 96 - 3 - 3 1/2 of ladder: 89 1/2 in.
+    expect(inches(fitDraft(applyPreset(defaults(false), "tall", false), ladder, undefined, false).height)).toBe(89.5);
+    const mm = fitDraft(defaults(true), { ...ladder, grid: 0.001, shopStep: 0.001 }, undefined, true);
+    expect([mm.base, Math.round(mm.height * 1e6)]).toEqual(["none", 787000]);
+  });
+  it("with no project, or one that says nothing of base, heights or step, is as it was, to the byte", () => {
+    for (const metric of [false, true])
+      for (const p of PRESETS) {
+        const s = applyPreset(defaults(metric), p.id, metric);
+        expect(fitDraft(s, null, undefined, metric)).toBe(s);
+        expect(JSON.stringify(fitDraft(s, project(), undefined, metric)), p.id).toBe(JSON.stringify(s));
+      }
+  });
+  it("keeps a height that was typed, less the kick a ladder takes off the box", () => {
+    expect(inches(fitDraft({ ...defaults(false), height: 40 * IN }, ladder, undefined, false).height)).toBe(36);
+    expect(inches(fitDraft({ ...defaults(false), base: "none", height: 28 * IN }, ladder, undefined, false).height)).toBe(28);
+  });
+  it("a changed project: the height it gave before is taken to the new one, and the kick comes back with toe kicks", () => {
+    const was = fitOf(ladder);
+    const first = fitDraft(defaults(false), ladder, undefined, false);
+    const taller = { ...ladder, heights: { ...heights, counter: 37 * IN } };
+    expect(inches(fitDraft(first, taller, was, false).height)).toBe(32);
+    const kicks = fitDraft(first, project({ heights, grid: IN / 16 }), was, false);
+    expect([kicks.base, inches(kicks.height)]).toEqual(["toekick", 34.5]);
+    expect(kicks).not.toHaveProperty("shopStep");
+    // An upper has no kick to get back.
+    const upper = fitDraft(applyPreset(defaults(false), "wall", false), ladder, undefined, false);
+    expect(fitDraft(upper, project(), was, false).base).toBe("none");
+  });
+  it("what was kept is checked: junk is as if nothing was", () => {
+    const right = fitDraft(defaults(false), ladder, undefined, false);
+    for (const junk of [null, 5, "frame", [], {}, { base: "frame", heights: "x" }, { base: 3, heights: {} }, { base: "frame", heights: { counter: "a" }, grid: "x", shopStep: "y" }])
+      expect(fitDraft(defaults(false), ladder, junk, false), JSON.stringify(junk)).toEqual(right);
   });
 });
 

@@ -40,7 +40,7 @@ import { deadCorner, deadSide } from "./deadcorner.js";
 import { fillOffers } from "./filloffers.js";
 import { writers } from "./unitsay.js";
 import { withNext } from "./nextstep.js";
-import { nextDraft } from "./nextdraft.js";
+import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
 import { differences } from "./differ.js";
@@ -90,7 +90,20 @@ function projectDraft(/** @type {Sizes} */ s) {
 }
 /** The project's pulls, when it says which they are (a style, or the edge pull): a cabinet then takes them or has its own. */
 const projectPulls = () => (project?.pulls?.style || project?.pulls?.goldenwarm ? project.pulls : null);
-let draft = projectDraft(migrated.draft);
+/** The draft fitted to the project's base, heights and step, once for each time they change: what the panel started as, or was
+ * typed for another project, is not the project's. What it was last fitted to is kept, so a toe kick put back by hand stays. */
+const FITTED = "fitted";
+let fitted = await storage.app.get(FITTED);
+function toProject(/** @type {Sizes} */ s) {
+  const now = fitOf(project);
+  if (!now || JSON.stringify(now) === JSON.stringify(fitted ?? null)) return s;
+  const out = fitDraft(s, project, fitted, metric());
+  fitted = now;
+  void storage.app.set(FITTED, now);
+  void storage.app.set("sizes", out);
+  return out;
+}
+let draft = toProject(projectDraft(migrated.draft));
 /** A cabinet on the project's fronts, hinges, shelves and pulls, but for what is its own. @param {Sizes} s @param {import("./project.js").Project | null} p @returns {Sizes} */
 function onProject(s, p) {
   const rule = p?.pulls?.style || p?.pulls?.goldenwarm ? p.pulls : null;
@@ -1999,7 +2012,7 @@ async function syncOnce() {
   if (JSON.stringify(snap.project) !== JSON.stringify(project)) {
     proposal = null;
     project = snap.project;
-    draft = projectDraft(draft);
+    draft = toProject(projectDraft(draft));
     if (editing === null) sizes = draft;
     shown = "";
     if (rowsReady) rowsShown = "";

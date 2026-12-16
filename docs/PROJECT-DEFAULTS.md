@@ -148,7 +148,9 @@ the store is written in the same step, before any save can read it.
   carcass sheet's name, when it has one. The cabinet panel starts each later new cabinet from the
   project again, not from the last cabinet (`nextdraft.js`): its sheet and name, thicknesses, ladder
   base, height for its kind, pulls and facing come from the project; only the last cabinet's size,
-  layout, shelves, drawers, doors and hinge side carry over. With a facing it also
+  layout, shelves, drawers, doors and hinge side carry over. The first one, and one being set up when
+  the project changes, is fitted to the project's base, height and size step once (`fitDraft`); a
+  typed height is kept. With a facing it also
   sets edge banding to a measured band: `band: true`, `bandCount: 1`, `band1Size: "custom"`,
   `band1Thick: <facing thickness>`, `band1Name: <facing name>`, and `bandFronts`, `bandCarcass`,
   `bandShelves` all `"1"` (the edges the plugin bands by default). Without a facing it sets no
