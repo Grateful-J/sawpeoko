@@ -1,0 +1,10 @@
+name = "sawpeoko-shop"
+main = "worker.ts"
+compatibility_date = "2026-01-01"
+workers_dev = true
+[vars]
+SHOP_ORIGINS = ""
+[[d1_databases]]
+binding = "DB"
+database_name = "shop-marks"
+database_id = ""

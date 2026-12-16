@@ -260,3 +260,68 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
     }
   }
 });
+
+test("two unload lists resolve offline marks before a local confirmation queues a recut", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await shop(page);
+  const n = await nest(page);
+  await save(page, n.pieces.filter((p) => !p.saw && p.kind === "sheet").length + 1);
+  await page.locator('[data-jump-to="progress"]').click();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save project" }).click()]);
+  const other = await browser.newPage();
+  try {
+    await other.goto(page.url());
+    await expect(other.locator("main.vp")).toHaveAttribute("data-kernel", "ready", { timeout: 15_000 });
+    await other.getByTestId("file-input").setInputFiles({ name: "Shop.shz", mimeType: "application/vnd.sawhorse.shz", buffer: readFileSync(await file.path()) });
+    await expect(other.locator("#hint")).toContainText("Opened Shop.shz");
+    await other.getByRole("tab", { name: "Cut list" }).click();
+    await other.locator('[data-jump-to="progress"]').click();
+    const history = new Map<string, unknown>();
+    const origin = "https://shop.example";
+    const key = crypto.randomUUID();
+    for (const p of [page, other]) {
+      await p.route(origin + "/marks", async route => {
+        const { job, cursor, marks } = route.request().postDataJSON();
+        for (const mark of marks) history.set(mark.id, mark);
+        await route.fulfill({ json: { job, cursor: history.size, marks: [...history.values()].slice(cursor) } });
+      });
+      await p.getByRole("button", { name: "Unload parts" }).click();
+      await expect(p.getByTestId("unload")).toContainText("Shop sync · Off");
+    }
+    const here = page.getByTestId("unload");
+    const there = other.getByTestId("unload");
+    await here.getByText("Failed", { exact: true }).first().click();
+    await there.getByText("Good", { exact: true }).first().click();
+    expect(history.size).toBe(0);
+    await page.getByText("Close unloading").click();
+    await page.getByText("Unload parts").click();
+    await expect(here.getByText("Failed", { exact: true }).first()).toHaveAttribute("aria-pressed", "true");
+    for (const panel of [here, there]) {
+      await panel.getByText(/Shop sync/).click();
+      await panel.getByLabel("Worker URL").fill(origin);
+      await panel.getByLabel("Shop key").fill(key);
+      await panel.getByRole("button", { name: "Connect" }).click();
+      await expect(panel).toContainText("Last sync");
+    }
+    await expect(there).toContainText("Marks disagree", { timeout: 12000 });
+    await expect(there.getByRole("button", { name: /Confirm reviewed/ })).toBeDisabled();
+    await there.getByText("Failed", { exact: true }).first().click();
+    for (const b of (await there.getByText("Good", { exact: true }).all()).slice(1)) await b.click();
+    await expect(other.getByTestId("cuts-recut")).toHaveCount(0);
+    await there.getByRole("button", { name: "Confirm sheet" }).click();
+    await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
+    await expect(here).toContainText("Confirmed elsewhere", { timeout: 18000 });
+    await expect(page.getByTestId("cuts-recut")).toHaveCount(0);
+    await here.getByRole("button", { name: "Confirm sheet" }).click();
+    await expect(page.getByTestId("cuts-recut")).toContainText("1 failed");
+    await page.getByText("Undo last mark").click();
+    await expect(page.getByTestId("cuts-recut")).toHaveCount(0);
+    await here.getByText("Withdraw shared confirmation").click();
+    await expect(here.getByText("Withdraw shared confirmation")).toHaveCount(0);
+    await expect(there).toContainText("Shared confirmation withdrawn", { timeout: 18000 });
+    await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
+    await here.getByText("Disconnect").click();
+    await expect(here).toContainText("Shop sync · Off");
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(key);
+  } finally { await other.close(); }
+});

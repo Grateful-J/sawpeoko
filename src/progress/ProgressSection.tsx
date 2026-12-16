@@ -1,7 +1,7 @@
 // Progress (the Cut list pane): what is cut, what to cut next, what no longer agrees with the
 // model. Every mark is one click and can be taken back. The sheets are drawn as they lie on the
 // machine; on a sheet that is cut, a click on a part says it failed.
-import { useMemo, useState } from "react";
+import { lazy, useMemo, useState } from "react";
 import { fineU, type Units } from "../nesting/format";
 import { minutesText } from "../nesting/cutTime";
 import { cabinetLabel } from "../lib/assembly";
@@ -12,7 +12,10 @@ import type { Kept } from "./mirror";
 import type { Layout } from "./useCuts";
 import { batchCode } from "../io/batch";
 import { CompareProgress } from "./CompareProgress";
+import { Deferred } from "../components/Deferred";
 import "./ProgressSection.css";
+
+const Unload = lazy(() => import("./Unload"));
 
 export interface ProgressProps {
   log: CutLog | null;
@@ -30,6 +33,7 @@ export interface ProgressProps {
   /** Track the layout on screen without saving files. */
   onStart: () => void;
   onCut: (no: number, cut: boolean) => void;
+  onConfirm?: (was: CutLog, next: CutLog) => void;
   onBad: (ids: string[], bad: boolean) => void;
   /** Each question's part is the one for that want from now on. */
   onAccept: (answers: { q: Question; want: Want }[], how: Accept) => void;
@@ -132,6 +136,8 @@ export function ProgressSection(p: ProgressProps) {
   const { log, status: s, units } = p;
   // The sheet just marked stays up, to say what failed on it.
   const [at, setAt] = useState<number | null>(null);
+  const [unload, setUnload] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const last = useMemo(() => (s ? finishes(s) : new Map<number, string[]>()), [s]);
   if (!log) {
     return (
@@ -190,6 +196,11 @@ export function ProgressSection(p: ProgressProps) {
         {s.timed ? <> · {minutesText(s.minutes)} left{s.timed < s.ready.filter((r) => !r.sheet.saw && r.sheet.kind === "sheet").length ? " on the timed sheets" : ""}</> : null}
       </p>
       {handoff}
+      {p.onConfirm && <button type="button" className="btn" aria-expanded={unload} onClick={() => { setAt(null); setLoadError(""); setUnload(!unload); }}>{unload ? "Close unloading" : "Unload parts"}</button>}
+      {loadError && <p role="alert">{loadError}</p>}
+      {unload && p.onConfirm && <Deferred what="Unloading" fallback={<p>Loading part marks…</p>} fail={text => { setLoadError(text); setUnload(false); }}>
+        <Unload key={log.id} log={log} status={s} commit={p.onConfirm} />
+      </Deferred>}
       {p.unplaced ? <p className="note err" role="alert">{plural(p.unplaced, "part")} {p.unplaced === 1 ? "fits" : "fit"} no sheet. See Nesting. Counts exclude {p.unplaced === 1 ? "it" : "them"}.</p> : null}
 
       {s.stale.length ? (
@@ -222,7 +233,7 @@ export function ProgressSection(p: ProgressProps) {
         </div>
       ) : null}
 
-      {shown ? (
+      {unload ? null : shown ? (
         <div className="cuts-now" data-testid="cuts-just">
           <b>{sheetName(shown)} is cut.</b><Batch sheet={shown} /> Click any part that failed.
           <Sheet sheet={shown} onPart={(q) => p.onBad([q.id], !q.bad)} />
@@ -262,7 +273,7 @@ export function ProgressSection(p: ProgressProps) {
           ))}
         </ul>
       </details>
-      {s.ready.length > 1 ? (
+      {!unload && s.ready.length > 1 ? (
         <details>
           <summary>Remaining sheets ({s.ready.length})</summary>
           <ul className="cuts-list">
@@ -276,7 +287,7 @@ export function ProgressSection(p: ProgressProps) {
           </ul>
         </details>
       ) : null}
-      {s.cut.length ? (
+      {!unload && s.cut.length ? (
         <details>
           <summary>Cut ({s.cut.length})</summary>
           <ul className="cuts-list">{[...s.cut].sort((a, b) => b.cut!.localeCompare(a.cut!)).map((x) => <li key={x.no}><b>{sheetName(x)}</b><Batch sheet={x} /> <small>{day(x.cut!)}{x.parts.some((q) => q.bad) ? ` · ${x.parts.filter((q) => q.bad).length} failed` : ""}</small> <button type="button" className="linkish" onClick={() => setAt(x.no)}>Open</button></li>)}</ul>
