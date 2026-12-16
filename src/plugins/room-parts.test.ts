@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alongRun, apply, bareName, cabinetFrame, check, emptyRoom, face, footprint, frameFromParts, frameOnRun, IDENTITY, labelled, membership, moveTo, runOf, type Cab, type Frame, type Room, type Run, type V3 } from "../../plugins/room-layout/room.js";
+import { alongRun, apply, bareName, cabinetFrame, check, emptyRoom, face, footprint, frameFromParts, frameOnRun, IDENTITY, labelled, membership, moveTo, runOf, sayName, type Cab, type Frame, type Room, type Run, type V3 } from "../../plugins/room-layout/room.js";
 
 // A cabinet's true frame, read from its parts. The Cabinet generator builds a cabinet beside (or
 // round the corner from) a neighbour directly in model coordinates, already turned, and leaves its
@@ -200,4 +200,9 @@ describe("the footprint of a read cabinet", () => {
     expect(key(now)).toEqual(key(same));
     expect(bareName("A1 · Base 1")).toBe("Base 1");
   });
+});
+
+it("a cabinet's name in a sentence about the room: an upper called like a wall keeps its label, or is said to be a cabinet", () => {
+  expect([sayName("A2 · Sink base 3"), sayName("Base 1")]).toEqual(["Sink base 3", "Base 1"]);
+  expect([sayName("C1 · Wall 1"), sayName("Wall 1")]).toEqual(["C1 · Wall 1", "cabinet Wall 1"]);
 });

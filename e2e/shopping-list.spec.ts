@@ -81,6 +81,11 @@ test("the shopping list counts a copied cabinet's hardware and drops a deleted o
   // A price typed: costed, kept on this device, and the model untouched.
   const title = await page.title();
   await hinge.getByLabel(/^Price per each: /).fill("4.25");
+  // The shop's order has them on hand: none to buy, so none in the cost, until the count is emptied.
+  await expect(hinge).toContainText("Needs 4 · buy 0 · enough on hand");
+  await expect(hinge.getByTestId("shop-cost")).toHaveText("$0.00");
+  await hinge.getByLabel(/^On hand: /).fill("");
+  await expect(hinge).toContainText("Needs 4 · buy 4");
   await expect(hinge.getByTestId("shop-cost")).toHaveText("$17.00");
   await expect(page.getByTestId("shop-unpriced")).toContainText("The total leaves out");
   await expect(page.getByTestId("shop-unpriced")).not.toContainText("71B3550");

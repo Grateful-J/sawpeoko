@@ -1513,6 +1513,19 @@ describe("Nesting section: share sheets", () => {
     expect((screen.getByLabelText("Share sheets") as HTMLInputElement).checked).toBe(true);
     expect(screen.getByTestId("nest-share").textContent).toBe("Sheets shared across materials. Grain kept.");
   });
+  it("the shared line says what the sheets did with the grain, not that it was always kept", () => {
+    const n = smallNesting();
+    const shown = (grains: ("length" | "none")[]) => {
+      const pieces = grains.map((grain, i) => ({ ...n.pieces[0], index: i + 1, kind: "sheet" as const, grain }));
+      const { unmount } = render(<NestingSection {...props({ nesting: { ...n, pieces, settings: { ...n.settings, share: true } } })} />);
+      const text = screen.getByTestId("nest-share").textContent;
+      unmount();
+      return text;
+    };
+    expect(shown(["none", "none"])).toBe("Sheets shared across materials. No grain: parts turn to fit.");
+    expect(shown(["length", "none"])).toBe("Sheets shared across materials. Grain kept, except on sheets with no grain.");
+    expect(shown(["length", "length"])).toBe("Sheets shared across materials. Grain kept.");
+  });
   it("Carbide Create files is the one primary file button, and Build plans ends the row", () => {
     const onPlans = vi.fn();
     render(<NestingSection {...props({ onC2d: vi.fn(), onPlans })} />);

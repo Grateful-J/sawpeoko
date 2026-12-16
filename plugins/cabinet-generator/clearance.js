@@ -31,6 +31,8 @@ export const CLEARANCE = 2.5 * IN;
 export const PULL_OUT = 0.875 * IN;
 /** A pull lies within this of the door's free edge: the edge pull's 25 mm and 150 mm (pulls-sources.md), or the outer half of a wider door. */
 const PULL_SPAN = 0.175;
+/** A wall of the room as the checks name it: "room wall 2", as an upper cabinet may be called "Wall 2". @param {string | null} name the solid's */
+export const roomWall = (name) => (name === null ? "a wall" : name.replace(/^Wall (?=\d)/, "room wall "));
 
 /** How far the pulls of a cabinet's doors and drawers stand out of them: 0 where it has none (a push latch, a notch, no such fronts).
  * @param {Sizes} s @returns {{ door: number, drawer: number }} */

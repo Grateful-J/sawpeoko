@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, frontZones, normalize, plan, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { CLEARANCE, doorHit, drawerHit, frontLines, obstaclesOf, pullHit, PULL_OUT, pullRoom, pullsOf, sideGap, type Leaf, type Obstacle, type Self } from "../../plugins/cabinet-generator/clearance.js";
+import { CLEARANCE, doorHit, drawerHit, frontLines, obstaclesOf, pullHit, PULL_OUT, pullRoom, pullsOf, sideGap, type Leaf, type Obstacle, type Self, roomWall } from "../../plugins/cabinet-generator/clearance.js";
 import type { Cab } from "../../plugins/cabinet-generator/row.js";
 
 const IN = 0.0254;
@@ -277,4 +277,10 @@ describe("frontZones agrees with the cuts", () => {
     expect(z.leaves[0].x0).toBeCloseTo(IN / 32, 9);
     expect(z.leaves[0].x1).toBeCloseTo(18 * IN - IN / 32, 9);
   });
+});
+
+it("a wall of the room is not mistaken for an upper cabinet called Wall 2", () => {
+  expect(roomWall("Wall 2")).toBe("room wall 2");
+  expect(roomWall("Half wall H1")).toBe("Half wall H1");
+  expect(roomWall(null)).toBe("a wall");
 });

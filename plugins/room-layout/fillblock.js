@@ -5,7 +5,7 @@
 // panel calls `drawn` when the Run tool has drawn a run, `gap` when the person asks to fill free space on a run that has cabinets
 // (the check's "left over" line has the button), `sync` as it redraws, `fields` for the body and `press` for a button; the
 // words and the place of each cabinet are fillrun.js. Unit-tested in src/plugins/room-fillblock.test.ts.
-import { CABINETS, doneLine, fillButtons, fillNote, fillPlan, fillStart, ladderOf, LEAVE_ID, MAKE, offersAsk, OFFERS, packDoneLine, packId, packLabel, readOffers, roundOffers, scribeRoom, scribeSpan, scribeWords, spanFree, widthStep } from "./fillrun.js";
+import { CABINETS, doneLine, fillButtons, fillNote, fillPlan, fillStart, ladderOf, LEAVE_ID, MAKE, offersAsk, OFFERS, packDoneLine, packId, packLabel, readOffers, roundOffers, runState, scribeRoom, scribeSpan, scribeWords, spanFree, widthStep } from "./fillrun.js";
 import { above, matches, stillThere, suggested, wallPlan } from "./runbuilder.js";
 import { applianceRunSpans, membership } from "./room.js";
 
@@ -18,6 +18,9 @@ import { applianceRunSpans, membership } from "./room.js";
 /** The buttons of the question after a base run is filled (handled by `press`, as the fill's are). */
 export const UPPERS_ID = "fillRun_uppers";
 export const NO_UPPERS_ID = "fillRun_nouppers";
+
+/** "1 upper", "3 uppers". @param {number} n @param {string} what */
+const some = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 /** How long a "did not answer" is kept before the next redraw asks again (the Cabinet generator may have been enabled or started since). Timing only: nothing is cut from it. */
 export const ASK_AGAIN_MS = 2000;
@@ -148,11 +151,13 @@ export function createFill(host) {
     /** The fields for the top of the panel: a note and a button for each offer and for leaving it empty; none when there is nothing to say. @param {Room} room @param {Cab[]} cabs @param {string} picked */
     fields(room, cabs, picked) {
       const t = target(room, cabs, picked);
-      // Nothing to fill: a base run just filled asks whether uppers go over it, while they can.
-      if (!t && next && room.runs.some((r) => r.id === next) && host.uppers?.can(room, next)) {
+      // Nothing to fill: a base run just filled asks whether uppers go over it, while they can. Not when its cabinets are gone
+      // (an undo, a delete), and "filled" only when the check says nothing is left over.
+      const state = !t && next ? runState(room, next, cabs) : "empty";
+      if (state !== "empty" && next && host.uppers?.can(room, next)) {
         const match = copy(room, cabs);
         return [
-          { type: /** @type {const} */ ("note"), id: "fillNext", text: `Run ${next} is filled. Uppers over it?`, tone: /** @type {const} */ ("info") },
+          { type: /** @type {const} */ ("note"), id: "fillNext", text: state === "filled" ? `Run ${next} is filled. Uppers over it?` : `Uppers over run ${next}?`, tone: /** @type {const} */ ("info") },
           ...(match ? [{ type: /** @type {const} */ ("button"), id: "fillRun_match", primary: true, label: `Mirror ${match.offer.count} above · ${host.fmt(match.offer.depth)} deep` }] : []),
           { type: /** @type {const} */ ("button"), id: UPPERS_ID, label: match ? "Choose different widths" : `Add uppers over run ${next}` },
           { type: /** @type {const} */ ("button"), id: NO_UPPERS_ID, label: "No uppers" },
@@ -205,7 +210,7 @@ export function createFill(host) {
           await host.ask(CABINETS, MAKE, p.data);
           next = mirror = null;
           await host.after?.(p.run.id, p.next);
-          host.notify(`Added ${match.offer.count} matching uppers.`);
+          host.notify(`Added ${some(match.offer.count, "matching upper")}.`);
         } catch (e) {
           host.notify(e instanceof Error ? e.message : "Check the space above the row.", "warning");
         }
@@ -255,7 +260,7 @@ export function createFill(host) {
           gap = next = mirror = null;
           if (mode === "wall" && t.where) left.add(r.id);
           await host.after?.(r.id, up.next);
-          host.notify(mode === "both" ? `Built ${offer.count} lowers and ${offer.count} matching uppers.` : `Built ${offer.count} uppers.`);
+          host.notify(mode === "both" ? `Built ${some(offer.count, "lower")} and ${some(offer.count, "matching upper")}.` : `Built ${some(offer.count, "upper")}.`);
           mode = "base";
           return host.redraw();
         }

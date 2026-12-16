@@ -54,6 +54,7 @@ import { readLaminated, withLaminateOn } from "./laminated.js";
 import { planLights, STRIPS, TIED_WHY } from "./lights.js";
 import { afterRun, NO_WALL, NO_WALL_TO_PLACE, noRoomLine, onlyLeftLine, overlapLine, placeLabel, placeMore, placeNo, roomStatus, spanStatus, topSetLine, uppersMadeLine } from "./words.js";
 import { createFill } from "./fillblock.js";
+import { speakLengths } from "./lengths.js";
 import { emptyLine, emptySpans, filledRuns, runNeeds, spanFree, withUnit } from "./fillrun.js";
 import { against } from "./against.js";
 import { tallButton, toTallRun } from "./tallrun.js";
@@ -105,6 +106,7 @@ const metric = () => ["mm", "cm", "m"].includes(units.system());
 const fmt = (m) => units.format(m).replace(/^~\s*/, "");
 /** A length as a person reads it, with the document's unit ("37 in", "940 mm"; feet and inches already say theirs). @param {number} m */
 const fmtU = (m) => withUnit(fmt(m), units.system(), units.short());
+speakLengths(fmtU, metric);
 /** Whether anything is drawn to put runs on: walls, or half and invisible walls (a sketch may start with those). @param {Room} [r] */
 const hasPlan = (r = room) => wallCount(r.walls) > 0 || r.halves.length > 0;
 

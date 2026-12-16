@@ -14,7 +14,7 @@ import { planCabinet } from "./trim.js";
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./row.js").Frame} Frame */
 /** @typedef {"base" | "wall" | "tall"} Kind */
-/** The most equal widths a run is offered to be filled with. */
+/** The most counts of equal widths one question asks about. */
 export const MOST = 3;
 /** The most cabinets one request makes: a pack of standard widths on a long wall. A limit on one step, not a size. */
 export const MOST_MADE = 8;
@@ -73,7 +73,7 @@ export function readOffers(data) {
   if (!kindOk(kind)) return refuse("The kind of run is base, wall or tall.");
   if (!finite(length) || !(length > 0)) return refuse("The run's length must be more than 0.");
   if (!Array.isArray(counts) || !counts.length || counts.length > MOST) return refuse(`Ask for 1 to ${MOST} counts.`);
-  if (!counts.every((n) => Number.isInteger(n) && n >= 1 && n <= MOST) || new Set(counts).size !== counts.length) return refuse(`Each count is a whole number from 1 to ${MOST}, none twice.`);
+  if (!counts.every((n) => Number.isInteger(n) && n >= 1 && n <= MOST_MADE) || new Set(counts).size !== counts.length) return refuse(`Each count is a whole number from 1 to ${MOST_MADE}, none twice.`);
   return { kind, length, counts: [...counts].sort((a, b) => a - b) };
 }
 

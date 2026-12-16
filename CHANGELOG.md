@@ -4,6 +4,24 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (A first kitchen, start to finish, 2026-12-15)
+
+- **The run sheet no longer tells you to lower the #214's depth per pass.** It said 10.58 mm a pass "can snap the bit" and to set 4 mm or less, against the file it came with and [docs/SPINDLE.md](docs/SPINDLE.md). At 4 mm the 8 mm compression bit cuts the top face with its up-cut tip and chips it. An up-cut length you typed yourself is still warned about, since a slip there makes every pass too deep. The run sheet now says to leave the pass, and why; the Carbide Create check says the same of any compression bit. Other bits are still told to take less. The cut files are unchanged.
+- **Plain plywood alone finishes Project setup.** With only **Unlaminated carcass** typed under Stock, Apply stayed off and asked for the carcass thickness, though the step says to leave unused sheets empty. The plain sheet is now the carcass sheet, and a laminated one can still be typed after it.
+- **The MCP server no longer says a 3/4 in board changed size when it only moved.** 19.05 mm is halfway between two tenths, and rounding noise read it as 19.0 or 19.1. It always reads 19.1 now. Models and cut lists are unchanged.
+- **A long run is suggested cabinets of a sensible width.** Room only ever offered 1, 2 or 3 equal cabinets, so an 11 ft run suggested three at 43 13/16 in, which the cabinet's own check then called too wide for a shelf. It now offers the three counts nearest 30 in each (four at 32 7/8 in there), and none under 9 in. Runs up to 75 in are offered what they were.
+- **"Run A is filled" is said only when it is.** It stayed up after an undo took the cabinets away, and beside "84 in left over". Room also says "1 matching upper", not "1 matching uppers".
+- **The first cabinet of a project is made to the project.** Pressing Generate with no **Start from** made a 34 1/2 in box with a toe kick in a ladder project, and listed it at once under **Differs from Project setup**. A new cabinet now takes the project's base, height and size step as soon as they are set or changed, as the ones after it already did. A height you typed is kept. Cabinets already made are not touched.
+- **Appliance messages use the document's units.** "Run A's widest gap is 23 15/16 in; a range with its sides needs 30 in" was always in decimal inches rounded to 1/8, in a metric document too.
+- **The Appliances group no longer says a run "fits a range" in the place of the range already on it.** The gap it names is what is left beside the appliance being changed.
+- **The Nesting note says what the sheets did with the grain.** It read "Grain kept" with **No grain** picked and parts turned. Footers read "Sizes in inches", not "Sizes in in".
+- **A blind corner cabinet with its blind end the wrong way round is caught.** The check looked 6 in out from the fronts, so a cabinet 6 3/4 in in front of its door passed as "Nothing to warn of". With nothing at its blind end and a cabinet within its door's width at the other, it is now told of, with the button that turns it round.
+- **A row that has its uppers or bases says so**, "Cabinets already stand under this row", in place of a warning to move or delete them.
+- **Room walls and upper cabinets are told apart.** Both were "Wall 2": a door now "hits room wall 2", and an appliance goes "right of C1 · Wall 1".
+- **The Labels button says which labels it makes.** The Cut list's are one per row with a quantity (91 for 114 parts in a first kitchen); the ones with each part's number and cabinet are the last pages of Nesting's **PDF**. The button, its message and the run sheet now say so, and the message no longer counts rows left out of the totals.
+- **The shopping list does not tell you to buy what you have.** It said "Needs 19 · buy 19 · enough on hand". **Buy** now takes off the **have** count, in the list, its cost, the CSV and the Nesting PDF, so a total no longer includes hardware already bought. Empty a **have** to price all of it.
+- **Room says "Layout fits"**, not "No problems", as the Rows panel may be listing a door or drawer that cannot open.
+
 ### Added (Holding tabs, 2026-12-15)
 
 - **The Carbide Create files come with holding tabs.** With **Project setup → Router → Parts held by** at **Tabs**, each part gets four or more, off the edges that show where it can be done, in places a trim router can take them off. Before, such a sheet was refused. Files saved with any other answer are what they were. Not cut yet: check one in Carbide Create, then cut scrap.

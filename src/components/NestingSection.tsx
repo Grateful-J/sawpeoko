@@ -25,7 +25,7 @@ import { handWorkLegend, KERF_MAX, nestProblems, type HandWork } from "../nestin
 import { spacingLine, trimMin } from "../nesting/spacingFix";
 import type { NestSettingsPatch } from "../nesting/settingsQueue";
 import { FINISH_SAW_HELP, SCORE_INCH, SCORE_METRIC, SCORE_MIN, scoreDepthOf } from "../nesting/sawFinish";
-import { exactU, ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueText, JOINT_LOSS_DEFAULT, type Units, nestNote, nestSummary, pieceCount, pieceNumber, pieceYield, placedSize, reasonText, stripText } from "../nesting/format";
+import { exactU, ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueText, JOINT_LOSS_DEFAULT, type Units, nestNote, nestSummary, pieceCount, pieceNumber, pieceYield, placedSize, reasonText, shareNote, stripText } from "../nesting/format";
 
 export interface NestingSectionProps {
   nesting: Nesting | null;
@@ -859,7 +859,7 @@ export function NestingSection(p: NestingSectionProps) {
           ) : null}
           {settings?.share && !settings.mix ? (
             <p className="note" data-testid="nest-share">
-              Sheets shared across materials. Grain kept.
+              {shareNote(n)}
             </p>
           ) : null}
           {settings?.mix ? (
@@ -1113,7 +1113,7 @@ export function NestingSection(p: NestingSectionProps) {
               Carbide Create files
             </button>
           ) : null}
-          <button type="button" className="btn" disabled={off || !n} onClick={() => p.onPdf?.()} title={why("Save a PDF booklet: what to buy, then a page per sheet or board with its diagram and cut sequence")}>
+          <button type="button" className="btn" disabled={off || !n} onClick={() => p.onPdf?.()} title={why("Save a PDF booklet: what to buy, a page per sheet or board with its diagram and cut sequence, then a label per part off the router")}>
             PDF
           </button>
           {p.onPlans ? (

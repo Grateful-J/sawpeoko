@@ -1,7 +1,7 @@
 // @ts-check
 // The Room panel's block for an appliance beside the selected cabinet: its fields, what it keeps between redraws, and what a press
 // does. Pure: main.js reads the selection, makes the change as one undo step and says the line. The geometry is beside.js.
-import { bareName } from "./room.js";
+import { sayName } from "./room.js";
 import { KINDS } from "./appliancekinds.js";
 import { applianceState } from "./appliances.js";
 
@@ -51,7 +51,7 @@ export function besideSection(b) {
   const kind = shownKind(b);
   const o = b.offers[kind];
   const word = KINDS[kind].label.toLowerCase();
-  const name = bareName(b.name);
+  const name = sayName(b.name);
   /** @type {any[]} */
   const out = [{ type: "select", id: "besideKind", label: "Appliance", value: kind, options: b.kinds.map((k) => ({ value: k, label: KINDS[k].label })) }];
   const sides = /** @type {const} */ (["left", "right"]);
@@ -90,7 +90,7 @@ export function besidePress(room, cabs, b, side, make, fit = false) {
   }
   besideState.why = "";
   const label = KINDS[kind].label;
-  const name = bareName(b.name);
+  const name = sayName(b.name);
   const title = `Add ${f ? `${f.label} ` : ""}${label.toLowerCase()} ${side} of ${name}`;
   const said = f ? `${label} added ${side} of ${name}, ${f.label} wide: set its real width in Appliances.` : `${label} added ${side} of ${name}, on run ${x.run.id}.`;
   return { room: x.room, title, said, edit: x.appliance.id };

@@ -510,6 +510,41 @@ describe("a cabinet across the room is not round the corner of another", () => {
     const past = beyond(CORNER_REACH + 1 * MM);
     expect(blindChecks([past.a], past.all, false)).toEqual([]);
   });
+  describe("a blind corner cabinet with its blind end the wrong way round", () => {
+    const blind = { ...applyPreset(defaults(false), "blind", false), width: 48 * IN, blindWidth: 24 * IN };
+    /** A 48 in cabinet blind at `end`, and Base 2 turned at its right end, `gap` in front of its carcass front. */
+    const corner = (end: "left" | "right", gap: number) => {
+      const a = cab(1, "Blind base 2", { ...blind, blind: end });
+      const next = applyPreset(defaults(false), "base", false);
+      const o = cab(2, "Base 2", next, placeNext(a, { ...next, ends: trimEnds(next) }, "cornerRight", gap));
+      return { a, o, all: [a, o] };
+    };
+    it("a cabinet 6 3/4 in in front of its door is told of, with the fix that turns it round", () => {
+      const { a, all } = corner("left", 6.75 * IN);
+      expect(blindChecks([a], all, false)).toEqual([expect.stringMatching(/^Base 2 stands round the corner in front of Blind base 2's fronts, and Blind base 2 is not blind at its right end\. Make Blind base 2 blind right/)]);
+      const [fix] = blindFixes([a], all);
+      // Base 2 is 23 1/4 in deep, and the widest corner filler is 6 in: 29 1/4 in.
+      expect(fix).toMatchObject({ id: 1, side: "right" });
+      expect(fix.width).toBeCloseTo(29.25 * IN, 9);
+      // Made so, nothing is said, and it can be built.
+      const turned = { ...a.sizes, blind: fix.side, blindWidth: fix.width };
+      expect(planCabinet(turned, false).error).toBeNull();
+      const b = cab(1, "Blind base 2", turned);
+      expect(blindChecks([b], [b, all[1]], false)).toEqual([]);
+    });
+    it("the right way round it is as before, and so is one across the room or past its door", () => {
+      const right = corner("right", 6.75 * IN);
+      expect(blindChecks([right.a], right.all, false)).toEqual([]);
+      const far = corner("left", 24.5 * IN);
+      expect(blindChecks([far.a], far.all, false)).toEqual([]);
+    });
+    it("with a cabinet round the corner at its blind end it is the right way round: the one at its other end is not", () => {
+      const { a, o } = corner("left", 6.75 * IN);
+      const next = applyPreset(defaults(false), "base", false);
+      const left = cab(3, "Base 3", next, placeNext(a, { ...next, ends: trimEnds(next) }, "cornerLeft", 2 * IN));
+      expect(blindFixes([a], [a, o, left]).filter((f) => f.side === "right")).toEqual([]);
+    });
+  });
   it("the owner's kitchen (2026-12-11): the trash cabinet across the walkway and Base 65 are not round A1 · Pantry 47's corner", () => {
     type Fixture = { cabinets: { id: number; name: string; stand: { origin: [number, number, number]; turnDegrees: number }; settings: Sizes }[] };
     const all = (fixture as unknown as Fixture).cabinets.map((c) => {

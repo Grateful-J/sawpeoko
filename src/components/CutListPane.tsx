@@ -706,7 +706,7 @@ export function CutListPane(p: CutListPaneProps) {
           <button type="button" className="btn" disabled={!list || empty} onClick={p.onPrint} title="Print the cut list report">
             Print
           </button>
-          <button type="button" className="btn" disabled={!list || empty} onClick={p.onLabels} title="Save a sheet of part labels (Avery 5160 size) as a PDF">
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onLabels} title="One label per row of this list, with its quantity (Avery 5160 size). For one per piece, with its number and cabinet: the PDF in Nesting">
             Labels
           </button>
         </div>
@@ -888,7 +888,7 @@ export function CutListPane(p: CutListPaneProps) {
             </button>
           ) : null}
         </div>
-        <FoldedNote testid="cutlist-note" text={scopeNote(r, anyBanded(list), "Cabinets panel")} after={`Sizes in ${sizeUnit(r)}.`} />
+        <FoldedNote testid="cutlist-note" text={scopeNote(r, anyBanded(list), "Cabinets panel")} after={`Sizes in ${sizeUnit(r) === "in" ? "inches" : "mm"}.`} />
       </div>
       {p.nesting ? (
         <div data-jump="nesting" ref={place("nesting")}>

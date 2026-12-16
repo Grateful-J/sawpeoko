@@ -40,7 +40,7 @@ import { deadCorner, deadSide } from "./deadcorner.js";
 import { fillOffers } from "./filloffers.js";
 import { writers } from "./unitsay.js";
 import { withNext } from "./nextstep.js";
-import { nextDraft } from "./nextdraft.js";
+import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
 import { differences } from "./differ.js";
@@ -55,7 +55,7 @@ import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
-import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, wholeAppliances } from "./clearance.js";
+import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -90,7 +90,20 @@ function projectDraft(/** @type {Sizes} */ s) {
 }
 /** The project's pulls, when it says which they are (a style, or the edge pull): a cabinet then takes them or has its own. */
 const projectPulls = () => (project?.pulls?.style || project?.pulls?.goldenwarm ? project.pulls : null);
-let draft = projectDraft(migrated.draft);
+/** The draft fitted to the project's base, heights and step, once for each time they change: what the panel started as, or was
+ * typed for another project, is not the project's. What it was last fitted to is kept, so a toe kick put back by hand stays. */
+const FITTED = "fitted";
+let fitted = await storage.app.get(FITTED);
+function toProject(/** @type {Sizes} */ s) {
+  const now = fitOf(project);
+  if (!now || JSON.stringify(now) === JSON.stringify(fitted ?? null)) return s;
+  const out = fitDraft(s, project, fitted, metric());
+  fitted = now;
+  void storage.app.set(FITTED, now);
+  void storage.app.set("sizes", out);
+  return out;
+}
+let draft = toProject(projectDraft(migrated.draft));
 /** A cabinet on the project's fronts, hinges, shelves and pulls, but for what is its own. @param {Sizes} s @param {import("./project.js").Project | null} p @returns {Sizes} */
 function onProject(s, p) {
   const rule = p?.pulls?.style || p?.pulls?.goldenwarm ? p.pulls : null;
@@ -1999,7 +2012,7 @@ async function syncOnce() {
   if (JSON.stringify(snap.project) !== JSON.stringify(project)) {
     proposal = null;
     project = snap.project;
-    draft = projectDraft(draft);
+    draft = toProject(projectDraft(draft));
     if (editing === null) sizes = draft;
     shown = "";
     if (rowsReady) rowsShown = "";
@@ -3340,7 +3353,7 @@ async function clashesOf(snap) {
       const home = worldOf(snap.byId, room.id);
       moved = !unturned(home) || home.translation.some((v) => Math.abs(v) > 1e-9);
       if (!moved)
-        for (const x of await model.solids()) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.name ?? (x.tag === "Room walls" ? "a wall" : "an appliance"), min: x.min, max: x.max });
+        for (const x of await model.solids()) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.tag === "Room walls" ? roomWall(x.name) : (x.name ?? "an appliance"), min: x.min, max: x.max });
     }
     const say = said;
     const ranges = bareRanges(solids);
@@ -3572,7 +3585,7 @@ async function explainRows() {
       if (bs.setback - skin.thickness < d - 1e-6 && bs.setback - skin.thickness > 0) warn.push(`With the skin on, the toe space is ${said(bs.setback - skin.thickness)} deep: KCMA A161.1 (the Kitchen Cabinet Manufacturers Association's cabinet standard) asks for at least ${m ? `${KCMA.depth.mm} mm` : `${KCMA.depth.in} in`}.`);
     }
     fields.rowChecks = warn.length ? { text: warn.join(" "), tone: "warning" } : { text: "" };
-    if (v.kind === "row" && overRow) fields.overRow = overRow.error === undefined ? { text: overRow.line, tone: "info" } : { text: overRow.error, tone: "warning" };
+    if (v.kind === "row" && overRow) fields.overRow = overRow.error === undefined ? { text: overRow.line, tone: "info" } : { text: overRow.error, tone: overRow.there ? "info" : "warning" };
     for (const f of rowFixes) fields[`blind_${f.id}_${f.side}`] = { label: blindFixLabel(f.name, f.side) };
     if (v.kind === "row" && fill)
       for (const e of fill.ends) {

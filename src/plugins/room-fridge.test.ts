@@ -157,15 +157,14 @@ describe("a refrigerator between two pantries", () => {
     applianceState.run = "";
   });
 
-  it("the note does not count the fridge being changed as in its own way", () => {
+  it("the note says nothing of the gap of the fridge being changed: neither that it fits nor that it is too narrow", () => {
     const { room, cabs } = pantries(62);
     const x = addAppliance(room, cabs, "refrigerator", "A");
     const placed = "room" in x ? x.room : room;
     applianceState.kind = "refrigerator";
     applianceState.run = "A";
     applianceState.edit = placed.appliances![0].id;
-    const note = applianceSection(placed, true, cabs).find((c: { id: string }) => c.id === "appGap");
-    expect(note.text).toBe("Gap 37 in: fits a refrigerator (36.75 in with its sides).");
+    expect(applianceSection(placed, true, cabs).some((c: { id: string }) => c.id === "appGap")).toBe(false);
     applianceState.run = "";
     applianceState.edit = 0;
   });
@@ -173,7 +172,7 @@ describe("a refrigerator between two pantries", () => {
   it("refuses a gap that is too narrow in one line, with what to change", () => {
     const { room, cabs } = pantries(60); // a 35 in gap
     const x = addAppliance(room, cabs, "refrigerator", "A");
-    expect("error" in x && x.error).toBe("Run A has a 35 in gap; a refrigerator with its sides needs 36.75 in: move a cabinet, or add it on another run.");
+    expect("error" in x && x.error).toBe("Run A's widest gap is 35 in; a refrigerator with its sides needs 36.75 in: move a cabinet, or add it on another run.");
     applianceState.kind = "refrigerator";
     applianceState.run = "A";
     const note = applianceSection(room, true, cabs).find((c: { id: string }) => c.id === "appGap");

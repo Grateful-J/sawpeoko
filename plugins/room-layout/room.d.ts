@@ -198,6 +198,7 @@ export function alongRun(room: Room, r: Run, c: Cab): { t0: number; t1: number; 
 export function runOf(room: Room, c: Cab, fronts?: Map<string, number>): { run: Run; t0: number; t1: number } | null;
 export function membership<C extends Cab>(room: Room, cabs: C[]): { byRun: Map<string, { cab: C; t0: number; t1: number; label: string }[]>; loose: C[] };
 export function bareName(name: string): string;
+export function sayName(name: string): string;
 export function labelled(label: string, name: string): string;
 export function pack(length: number, widths: number[]): { t: number[]; left: number };
 export function obstacleCabs(room: Room, r: Run, cabs: Cab[], mine: Cab[]): { cab: Cab; span: [number, number] }[];

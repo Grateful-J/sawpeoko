@@ -56,6 +56,8 @@ export interface C2dToolpath {
   plunge: number | null;
   rpm: number | null;
   toolNumber: string;
+  /** The bit's name as the tool record says it ("Carbide 3D #214 8 mm compression"); "" when it does not. */
+  toolName: string;
   /** The bit's maker as the tool record says it ("Carbide 3D"); "" when it does not. */
   toolVendor: string;
   /** The bit's type, angle and corner radius as the tool record says (all 0: a flat end mill); null: not there. */

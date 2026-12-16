@@ -23,7 +23,8 @@ function cabinet(): CutList {
   return list;
 }
 
-const prefs = (p: Partial<ShopPrefs> = {}): ShopPrefs => ({ ...defaultShopPrefs("USD"), ...p });
+/** Nothing on hand unless a test says so: the prices are of everything the list needs. */
+const prefs = (p: Partial<ShopPrefs> = {}): ShopPrefs => ({ ...defaultShopPrefs("USD"), onHand: {}, ...p });
 
 describe("the shopping list", () => {
   it("hardware is what each part carries times its quantity, added up by part number or by name", () => {
@@ -397,6 +398,24 @@ describe("what is on hand", () => {
     expect(shortOf(runners(18), defaultShopPrefs())).toBe(0);
     expect(shortOf(runners(20), defaultShopPrefs())).toBe(2);
     expect(shortOf(runners(20), { onHand: {} })).toBeNull();
+  });
+  it("is taken off what to buy, and so off the cost, in the list and in the file", () => {
+    const shop = shoppingList(cabinet(), null);
+    const key = itemKey(HINGE);
+    const need = shop.rows.find((r) => r.key === key)!.need;
+    const at = (onHand: Record<string, number>, over = 0) => {
+      const p = prefs({ prices: { [key]: 4 }, onHand, overage: { ...defaultShopPrefs().overage, hardware: over } });
+      const list = priceList(shop, p);
+      const r = list.rows.find((x) => x.key === key)!;
+      return { buy: r.buy.count, over: r.buyOver.count, cost: r.cost, total: list.total, csv: shoppingCsv(list, p) };
+    };
+    expect(at({})).toMatchObject({ buy: need, over: need, cost: need * 4, total: need * 4 });
+    expect(at({ [key]: 1 })).toMatchObject({ buy: need - 1, over: need - 1, cost: (need - 1) * 4, total: (need - 1) * 4 });
+    expect(at({ [key]: need + 50 })).toMatchObject({ buy: 0, over: 0, cost: 0, total: 0 });
+    // Spares are counted on the need, then what is on hand comes off: none to buy for the need, the spares still to buy.
+    expect(at({ [key]: need }, 100)).toMatchObject({ buy: 0, over: need });
+    expect(at({ [key]: 1 }).csv).toContain("1 on hand, taken off");
+    expect(at({}).csv).not.toContain("on hand, taken off");
   });
   it("is kept, and an older store starts at what was ordered", () => {
     expect(readShopPrefs({}, null).onHand).toEqual(ORDERED);

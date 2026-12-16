@@ -143,6 +143,11 @@ describe("what is refused, in one line, before anything is made", () => {
     const row = row3();
     const there = stand(9, "Wall 9", "wall", 0, 24, {}, { linear: IDENTITY.linear, translation: [0, 11.25 * IN, 54 * IN] });
     expect(offer(row, { others: [...row, there] })?.error).toBe("Wall 9 already stands where Wall 1 would go: move it, or delete it first.");
+    // Every place taken by a cabinet of that kind: the row has its uppers, and is not told to move or delete them.
+    const uppers = [0, 24, 48, 72].map((x, i) => stand(20 + i, `Wall ${i + 1}`, "wall", x, 24, {}, { linear: IDENTITY.linear, translation: [x * IN, 11.25 * IN, 54 * IN] }));
+    expect(offer(row, { others: [...row, ...uppers] })).toEqual({ mode: "uppers", there: true, error: "Cabinets already stand over this row." });
+    const under = offer(uppers.slice(0, 3), { others: [...uppers, ...row] });
+    expect(under).toEqual({ mode: "base", there: true, error: "Cabinets already stand under this row." });
     // Not touching: one at the far end of the row's wall, or above the new one.
     const far = stand(9, "Wall 9", "wall", 100, 24, {}, { linear: IDENTITY.linear, translation: [100 * IN, 11.25 * IN, 54 * IN] });
     expect(offer(row, { others: [...row, far] })?.error).toBeUndefined();

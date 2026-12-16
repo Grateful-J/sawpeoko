@@ -200,6 +200,13 @@ describe("S4 passes", () => {
     expect(run(set(2, { passDepth: 6.3505 }))).toEqual(quiet);
     expect(run(set(2, { passDepth: null }))).toEqual(quiet);
   });
+  it("a compression bit is not told to take less: a shallower pass would chip the top face", () => {
+    const name = "Carbide 3D #214 8 mm compression (C3D214E)";
+    expect(run(set(3, { toolDiameter: 8, passDepth: 10.58, toolName: name })).warnings).toEqual(["PROFILE_THRU: takes 10.58 mm per pass with an 8 mm compression bit, deeper than the bit is wide. Right only when it is just past the bit's up-cut tip: deeper can snap the bit, shallower chips the top face."]);
+    expect(run(set(3, { toolDiameter: 8, passDepth: 8, toolName: name })).warnings).toEqual([]);
+    // The same pass in any other bit is still one to lower.
+    expect(run(set(3, { toolDiameter: 8, passDepth: 10.58, toolName: "8 mm up-cut" })).warnings).toEqual(["PROFILE_THRU: takes 10.58 mm per pass with an 8 mm bit, which can snap the bit or stall the router. Set depth per pass to 4 mm or less."]);
+  });
   it("a pocket's stepover must be less than the bit", () => {
     expect(run(set(2, { stepover: 6.35 })).problems).toEqual(["POCKET_6.35MM: stepover 6.35 mm is not less than the 6.35 mm bit, so strips are left on the pocket's floor. Set stepover to 3.175 mm or less."]);
     expect(run(set(2, { stepover: 8 })).problems).toEqual([expect.stringContaining("stepover 8 mm is not less than the 6.35 mm bit")]);

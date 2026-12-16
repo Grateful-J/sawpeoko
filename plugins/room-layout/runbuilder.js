@@ -1,5 +1,5 @@
 // @ts-check
-import { fillPlan, fillStart } from "./fillrun.js";
+import { fillPlan, fillStart, NEAR } from "./fillrun.js";
 import { membership, runEnds, TOL, uppersOver } from "./room.js";
 
 /** @typedef {import("./fillrun.js").Offer} Offer */
@@ -13,7 +13,7 @@ import { membership, runEnds, TOL, uppersOver } from "./room.js";
  * already validated choices. The drawing and the planner supply every dimension.
  * @param {Offer[]} offers */
 export function suggested(offers) {
-  const score = (/** @type {Offer} */ o) => Math.abs(o.width - 30 * 0.0254);
+  const score = (/** @type {Offer} */ o) => Math.abs(o.width - NEAR);
   return offers.slice().sort((a, b) => score(a) - score(b))[0];
 }
 

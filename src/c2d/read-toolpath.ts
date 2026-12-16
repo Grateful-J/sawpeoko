@@ -61,6 +61,7 @@ export function readToolpath(id: number, j: Record<string, unknown>, thickness: 
     plunge: num(speeds.plungerate),
     rpm: num(speeds.rpm),
     toolNumber: toolNumber(tool),
+    toolName: typeof tool.name === "string" ? tool.name : "",
     toolVendor: typeof tool.vendor === "string" ? tool.vendor : "",
     toolType: num(tool.type),
     toolAngle: num(tool.angle),

@@ -10,7 +10,7 @@ export interface Made {
   frame: Frame;
   over: string[];
 }
-export type Offer = { mode: "uppers" | "base"; error: string } | { mode: "uppers" | "base"; error?: undefined; line: string; depth: number; made: Made[]; label: string; done: string };
+export type Offer = { mode: "uppers" | "base"; error: string; there?: true } | { mode: "uppers" | "base"; error?: undefined; line: string; depth: number; made: Made[]; label: string; done: string };
 
 export function startedOver(draft: Sizes, preset: "wall" | "base" | "tall", project: Project | null, metric: boolean, name: string, width: number, depth: number | null): Sizes;
 
