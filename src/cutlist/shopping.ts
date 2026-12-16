@@ -235,9 +235,14 @@ export const ORDERED: Readonly<Record<string, number>> = {
   "sku|4VLWCSC-1550DM-1|each": 1,
 };
 
+/** How many of a row are on hand; null when none of it is. */
+export function haveOf(row: Pick<ShopRow, "key">, prefs: Pick<ShopPrefs, "onHand">): number | null {
+  return Object.hasOwn(prefs.onHand, row.key) ? prefs.onHand[row.key] : null;
+}
+
 /** How many more of a row the model needs than are on hand; null when none of it is on hand. */
 export function shortOf(row: ShopRow, prefs: Pick<ShopPrefs, "onHand">): number | null {
-  const have = Object.hasOwn(prefs.onHand, row.key) ? prefs.onHand[row.key] : null;
+  const have = haveOf(row, prefs);
   return have === null ? null : Math.max(0, row.need - have);
 }
 
@@ -261,7 +266,7 @@ export interface PricedRow extends ShopRow {
   overage: number;
   /** Pack size (pieces or pairs) or roll length (metres); null: sold singly, or banding by the metre. */
   pack: number | null;
-  /** Bought for `need` exactly, and with the overage added. */
+  /** Bought for `need` exactly, and with the overage added, less what is on hand. */
   buy: Bought;
   buyOver: Bought;
   /** The price as the shop entered it; null: not set. */
@@ -351,8 +356,9 @@ export function priceList(shop: ShoppingList, prefs: ShopPrefs): PricedList {
   const rows: PricedRow[] = shop.rows.map((row) => {
     const overage = overageOf(prefs, row.category);
     const pack = packOf(row, prefs);
-    const buy = bought(row, row.need, pack);
-    const buyOver = bought(row, row.need * (1 + overage / 100), pack);
+    const have = haveOf(row, prefs) ?? 0;
+    const buy = bought(row, Math.max(0, row.need - have), pack);
+    const buyOver = bought(row, Math.max(0, row.need * (1 + overage / 100) - have), pack);
     const p = prefs.prices[row.key];
     const price = typeof p === "number" && Number.isFinite(p) && p >= 0 ? p : null;
     return { ...row, overage, pack, buy, buyOver, price, per: perText(row, pack), cost: price === null ? null : costOf(row, buy, price), costOver: price === null ? null : costOf(row, buyOver, price) };
@@ -438,7 +444,7 @@ export function moneyText(n: number, currency: string | null, locale?: string): 
 export const SHOPPING_CSV_TYPE = { description: "Shopping list (CSV)", mime: "text/csv", extensions: [".csv"] };
 
 /** Said wherever the list is written: how quantities are rounded, and what overage is. */
-export const ROUNDING_NOTE = "Quantities to buy are rounded up: whole sheets and boards, whole pairs, whole packs (and rolls, when a size is set). Overage is added before rounding.";
+export const ROUNDING_NOTE = "Quantities to buy are rounded up: whole sheets and boards, whole pairs, whole packs (and rolls, when a size is set). Overage is added before rounding. Hardware on hand is taken off, so it is in no cost: empty its count to price it.";
 export const BANDING_PLACEHOLDER = "No part carries edge banding. A part that does (an item in metres: the Cabinet generator adds one to each part it bands, with its waste) is listed here.";
 
 function money2(n: number): string {
@@ -466,7 +472,7 @@ export function shoppingCsv(p: PricedList, prefs: ShopPrefs): string {
       r.cost === null ? "" : money2(r.cost),
       r.costOver === null ? "" : money2(r.costOver),
       (r.parts ?? []).map((x) => `${x.name} (${trim(x.qty)})`).join("; "),
-      [r.saw ? "track saw" : "", knownUnit(r.unit) ? "" : UNKNOWN_UNIT_NOTE, r.cost === null ? "left out of the total" : ""].filter(Boolean).join("; "),
+      [r.saw ? "track saw" : "", haveOf(r, prefs) ? `${amountText(haveOf(r, prefs)!, r.unit)} on hand, taken off` : "", knownUnit(r.unit) ? "" : UNKNOWN_UNIT_NOTE, r.cost === null ? "left out of the total" : ""].filter(Boolean).join("; "),
     ]);
   }
   if (!p.rows.some((r) => r.category === "banding")) lines.push([label("banding"), "", "", "", "", "", "", "", "", "", "", "", "", BANDING_PLACEHOLDER]);

@@ -19,6 +19,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **A row that has its uppers or bases says so**, "Cabinets already stand under this row", in place of a warning to move or delete them.
 - **Room walls and upper cabinets are told apart.** Both were "Wall 2": a door now "hits room wall 2", and an appliance goes "right of C1 · Wall 1".
 - **The Labels button says which labels it makes.** The Cut list's are one per row with a quantity (91 for 114 parts in a first kitchen); the ones with each part's number and cabinet are the last pages of Nesting's **PDF**. The button, its message and the run sheet now say so, and the message no longer counts rows left out of the totals.
+- **The shopping list does not tell you to buy what you have.** It said "Needs 19 · buy 19 · enough on hand". **Buy** now takes off the **have** count, in the list, its cost, the CSV and the Nesting PDF, so a total no longer includes hardware already bought. Empty a **have** to price all of it.
 - **Room says "Layout fits"**, not "No problems", as the Rows panel may be listing a door or drawer that cannot open.
 
 ### Added (Holding tabs, 2026-12-15)

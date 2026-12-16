@@ -116,7 +116,7 @@ run("the shopping list through the kernel", () => {
     const runners = sh.rows.find((r) => r.sku === p.runner!.part)!;
     // Three drawers a cabinet, two cabinets: six pairs.
     expect([runners.need, runners.unit]).toEqual([6, "pair"]);
-    const priced = priceList(sh, { ...defaultShopPrefs("USD"), prices: { [itemKey({ item: runners.name, sku: runners.sku, unit: "pair" })]: 30 } });
+    const priced = priceList(sh, { ...defaultShopPrefs("USD"), onHand: {}, prices: { [itemKey({ item: runners.name, sku: runners.sku, unit: "pair" })]: 30 } });
     expect(priced.total).toBe(180);
     expect(priced.unpriced.length).toBe(priced.rows.length - 1);
     expect(priced.unpriced.every((r) => r.cost === null)).toBe(true);
