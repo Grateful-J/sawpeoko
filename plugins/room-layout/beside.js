@@ -6,7 +6,7 @@
 // The room cannot see an appliance opening a cabinet carries (the cabinet generator keeps it in its own storage and draws
 // nothing for it), so a gap beside the cabinet is only a gap: the appliance goes against the cabinet, and a neighbour that
 // stands too near is refused with the gap said.
-import { bareName, defaults, KIND_WORD, membership, nextRunId, overLinked, TOL, wallLabel, wallName } from "./room.js";
+import { sayName, defaults, KIND_WORD, membership, nextRunId, overLinked, TOL, wallLabel, wallName } from "./room.js";
 import { aKind, KIND_KEYS, KINDS } from "./appliancekinds.js";
 import { addAppliance, startSize } from "./appliances.js";
 import { axis, blocker, inOpening, shares } from "./besidegeo.js";
@@ -49,7 +49,7 @@ export function beside(room, cabs, cabId, side, kind, fmt, sizes = defaults(fals
   const k = KINDS[kind];
   const cab = cabs.find((c) => c.id === cabId);
   if (!k || !cab) return { error: "Select a cabinet first." };
-  const name = bareName(cab.name);
+  const name = sayName(cab.name);
   const on = runOfCab(room, cabs, cabId);
   if (!on) return { error: `Place ${name} first.` };
   const r = on.run;

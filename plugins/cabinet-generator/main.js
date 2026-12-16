@@ -55,7 +55,7 @@ import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
-import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, wholeAppliances } from "./clearance.js";
+import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -3353,7 +3353,7 @@ async function clashesOf(snap) {
       const home = worldOf(snap.byId, room.id);
       moved = !unturned(home) || home.translation.some((v) => Math.abs(v) > 1e-9);
       if (!moved)
-        for (const x of await model.solids()) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.name ?? (x.tag === "Room walls" ? "a wall" : "an appliance"), min: x.min, max: x.max });
+        for (const x of await model.solids()) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.tag === "Room walls" ? roomWall(x.name) : (x.name ?? "an appliance"), min: x.min, max: x.max });
     }
     const say = said;
     const ranges = bareRanges(solids);
@@ -3585,7 +3585,7 @@ async function explainRows() {
       if (bs.setback - skin.thickness < d - 1e-6 && bs.setback - skin.thickness > 0) warn.push(`With the skin on, the toe space is ${said(bs.setback - skin.thickness)} deep: KCMA A161.1 (the Kitchen Cabinet Manufacturers Association's cabinet standard) asks for at least ${m ? `${KCMA.depth.mm} mm` : `${KCMA.depth.in} in`}.`);
     }
     fields.rowChecks = warn.length ? { text: warn.join(" "), tone: "warning" } : { text: "" };
-    if (v.kind === "row" && overRow) fields.overRow = overRow.error === undefined ? { text: overRow.line, tone: "info" } : { text: overRow.error, tone: "warning" };
+    if (v.kind === "row" && overRow) fields.overRow = overRow.error === undefined ? { text: overRow.line, tone: "info" } : { text: overRow.error, tone: overRow.there ? "info" : "warning" };
     for (const f of rowFixes) fields[`blind_${f.id}_${f.side}`] = { label: blindFixLabel(f.name, f.side) };
     if (v.kind === "row" && fill)
       for (const e of fill.ends) {

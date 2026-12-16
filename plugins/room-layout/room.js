@@ -1074,6 +1074,12 @@ export function membership(room, cabs) {
 export const LABEL = /^[A-Z]{1,2}\d{1,3} · /;
 /** @param {string} name */
 export const bareName = (name) => name.replace(LABEL, "");
+/** A cabinet's name in a sentence about the room. An upper's own name ("Wall 2") is also what the room calls a wall, so it keeps its
+ * label ("C1 · Wall 2"), or with none is said to be a cabinet. @param {string} name */
+export const sayName = (name) => {
+  const bare = bareName(name);
+  return !/^wall \d+$/i.test(bare) ? bare : bare === name ? `cabinet ${name}` : name;
+};
 /** @param {string} label @param {string} name */
 export const labelled = (label, name) => `${label} · ${bareName(name)}`;
 

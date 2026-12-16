@@ -17,6 +17,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **The Nesting note says what the sheets did with the grain.** It read "Grain kept" with **No grain** picked and parts turned. Footers read "Sizes in inches", not "Sizes in in".
 - **A blind corner cabinet with its blind end the wrong way round is caught.** The check looked 6 in out from the fronts, so a cabinet 6 3/4 in in front of its door passed as "Nothing to warn of". With nothing at its blind end and a cabinet within its door's width at the other, it is now told of, with the button that turns it round.
 - **A row that has its uppers or bases says so**, "Cabinets already stand under this row", in place of a warning to move or delete them.
+- **Room walls and upper cabinets are told apart.** Both were "Wall 2": a door now "hits room wall 2", and an appliance goes "right of C1 · Wall 1".
 
 ### Added (Holding tabs, 2026-12-15)
 

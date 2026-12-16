@@ -70,3 +70,4 @@ export function pullRoom(name: string, depth: number, fronts: Front[], obstacles
 export function notChecked(left: { failed?: boolean; moved?: boolean; cabinets?: string[]; pulls?: Line[]; ranges?: string[] }): Line[];
 /** The room's solids with each drawn appliance as one box of its own size. */
 export function wholeAppliances<T extends { name: string; min: number[]; max: number[] }>(solids: T[]): T[];
+export function roomWall(name: string | null): string;
