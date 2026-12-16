@@ -80,3 +80,11 @@ The report shows these, and does not judge them:
 ## How it is checked itself
 
 The measuring is held against the older sampled measure on the same parts, and the two must agree. Every starting cabinet, in inch and in metric, banded or not, must agree with its own settings. Deliberate errors must each be caught: a part moved by a fraction of a millimetre, and a wrong Fit. The checks are in `src/fit/*.test.ts`.
+
+## Cabinets nobody listed
+
+`src/fit/random.test.ts` takes the starting points, changes their settings at random, and measures what is built: each joint and gap, every part able to go in, every drawer able to come out, and the box the size that was typed. Every run of the tests does 160 of them, always the same ones. For more:
+
+```bash
+FIT_FROM=1000 FIT_COUNT=9000 npx vitest run src/fit/random.test.ts
+```
