@@ -18,6 +18,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Include batch index** adds a folder code and a parts checklist by cabinet to Carbide Create and CNC exports. Progress keeps each sheet's code through recuts and project saves.
 
+### Fixed (Cabinet selection, 2026-12-16)
+
+- A cabinet finishing a rebuild leaves the panel on the other cabinet you just clicked.
+
 ### Added (Offline copies, 2026-12-16)
 
 - **Compare progress** reads another saved project's marks without replacing your open model. Progress warns when two copies have different marks at the same revision.

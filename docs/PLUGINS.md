@@ -195,6 +195,8 @@ const defs = await model.definitions(); // components: { id, name, instances, so
 const tree = await model.tree(); // { kind: "model", children: [{ kind: "instance", id, label, open?, children }, ...] }
 const sel = await model.selection(); // [{ kind: "solid", id } | { kind: "instance", id } | { kind: "face", solid, face } | ...]
 await model.select([{ kind: "instance", id: nodes[0].id }]);
+// To restore a selection after replacing an object, respect any intervening selection.
+await model.select([{ kind: "instance", id: nodes[0].id }], { ifEmpty: true });
 const box = await model.bounds(); // { min, max } round everything, or round given items; null when empty
 const mats = await model.materials(); // [{ name, color: [r, g, b, a], texture, ... }]
 const cut = await model.cutList({ rounding: "sixteenth", visibleOnly: false }); // { rows: [{ name, qty, thickness, width, length, material, grain, sheet, boardFeet, area, shaped, handed, hidden, bom }], totals, hash }

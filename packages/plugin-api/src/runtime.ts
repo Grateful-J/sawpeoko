@@ -414,7 +414,7 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
     definitions: () => request("model.definitions"),
     tree: () => request("model.tree"),
     selection: () => request("model.selection"),
-    select: (items: unknown[]) => request("model.select", { items }),
+    select: (items: unknown[], options?: { ifEmpty?: boolean }) => request("model.select", options?.ifEmpty ? { items, ifEmpty: true } : { items }),
     bounds: (items?: unknown[]) => request("model.bounds", { items: items ?? null }),
     materials: () => request("model.materials"),
     cutList: (options?: { rounding?: string; visibleOnly?: boolean }) => request("model.cutList", options ?? {}),
