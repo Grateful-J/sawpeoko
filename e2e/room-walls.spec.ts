@@ -163,3 +163,37 @@ test("Pick: an invisible wall's length changes the same way, and its half wall i
   await page.keyboard.press("Escape");
   await expect(fld(page, roomPanel, "editHalf")).toHaveValue("");
 });
+
+test("walls drawn clockwise have the room inside; turned inside out it is an error, and one button puts it back with its window", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page, true);
+  await roomAction(page, "paint_wall").click();
+  await floorShown(page);
+  // Up, across and down: the kitchen is on the right of each wall as it is drawn.
+  await clickPt(page, [0, 0, 0]);
+  for (const [p, shows] of [[[0, 60, 0], /^60\b/], [[72, 60, 0], /^72\b/], [[72, 0, 0], /^60\b/]] as [V3, RegExp][]) {
+    await aim(page, p, shows);
+    await clickPt(page, p);
+  }
+  await page.keyboard.press("Escape");
+  await expect(walls(page)).toHaveCount(3);
+  await roomAction(page, "paint_window").click();
+  await clickPt(page, [20, 60, 0]);
+  await aim(page, [50, 60, 0], /^(29|30|31)\b/);
+  await clickPt(page, [50, 60, 0]);
+  await page.keyboard.press("Escape");
+  const panel = page.locator(`[data-panel="${roomPanel}"]`);
+  const openings = panel.locator('[data-section="openings"]');
+  await expect(openings).toContainText(/Window (29|30|31) in/);
+  const window = (await openings.innerText()).trim();
+  const outside = panel.getByText("The room is set to the outside of these walls");
+  await expect(outside).toHaveCount(0);
+
+  // A window is a hole in the wall: turning the walls round asks nothing and keeps it.
+  await roomAction(page, "flip").click();
+  await expect(outside).toBeVisible();
+  expect((await openings.innerText()).trim()).toBe(window);
+  await panel.getByRole("button", { name: "Put the room inside" }).click();
+  await expect(outside).toHaveCount(0);
+  expect((await openings.innerText()).trim()).toBe(window);
+});
