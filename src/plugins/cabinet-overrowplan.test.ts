@@ -174,6 +174,11 @@ describe("what is refused, in one line, before anything is made", () => {
     const row = row3();
     const there = stand(9, "Wall 9", "wall", 0, 24, {}, { linear: IDENTITY.linear, translation: [0, 11.25 * IN, 54 * IN] });
     expect(offer(row, { others: [...row, there] })?.error).toBe("Wall 9 already stands where Wall 1 would go: move it, or delete it first.");
+    // Every place taken by a cabinet of that kind: the row has its uppers, and is not told to move or delete them.
+    const uppers = [0, 24, 48, 72].map((x, i) => stand(20 + i, `Wall ${i + 1}`, "wall", x, 24, {}, { linear: IDENTITY.linear, translation: [x * IN, 11.25 * IN, 54 * IN] }));
+    expect(offer(row, { others: [...row, ...uppers] })).toEqual({ mode: "uppers", there: true, error: "Cabinets already stand over this row." });
+    const under = offer(uppers.slice(0, 3), { others: [...uppers, ...row] });
+    expect(under).toEqual({ mode: "base", there: true, error: "Cabinets already stand under this row." });
     // Not touching: one at the far end of the row's wall, or above the new one.
     const far = stand(9, "Wall 9", "wall", 100, 24, {}, { linear: IDENTITY.linear, translation: [100 * IN, 11.25 * IN, 54 * IN] });
     expect(offer(row, { others: [...row, far] })?.error).toBeUndefined();
@@ -192,4 +197,23 @@ describe("nothing changes for a cabinet that does not use it", () => {
     const o = startedOver(draft, "wall", project(), false, "Wall 1", 24 * IN, null);
     expect(Object.keys(o).sort()).toEqual(Object.keys({ ...applyPreset(draft, "wall", false), ...pullPatch(applyPreset(draft, "wall", false), null) }).sort());
   });
+});
+
+it("aligns a pull-out spice rack with just the selected base on a reversed wall", () => {
+  const trash = stand(1,"Trash 1","trash",0,13.75,{depth: 24*IN}, {linear: [[-1,0,0],[0,-1,0],[0,0,1]], translation:[72.25*IN,23.5*IN,3.5*IN]});
+  const p = project("frame", {heights:{...HEIGHTS,upperBottom:55*IN}, stocks:[{name:"Stock",thickness:.752*IN}],
+    back:.252*IN, facing:{name:"Laminate", thickness:.0009}});
+  const opts = {project:p,spice:true,taken:new Set(["Spice rack 1"])};
+  const before = JSON.stringify(offer([trash]));
+  const o = good(offer([trash], opts));
+  expect(o.made).toHaveLength(1);
+  const m = o.made[0];
+  expect(m.sizes).toMatchObject({stock:"Stock", thickness:.752*IN, frontThickness:.752*IN, backThickness:.252*IN, band:true, band1Thick:.0009});
+  expect(m.frame.translation.map(inch)).toEqual([72.25,11.5,55]);
+  expect(inch(m.frame.translation[0]-m.sizes.width)).toBe(58.5);
+  expect(inch(m.frame.translation[2]+m.sizes.height)).toBe(93);
+  expect(m.sizes).toMatchObject({name:"Spice rack 2",spice:"pullout",sec2Front:"door",nailers:"both"});
+  expect(offer([trash],{...opts,others:[{...trash,world:m.frame}]})).toHaveProperty("error",expect.stringMatching(/already stands/));
+  expect(offer(row3(),opts)).toHaveProperty("error");
+  expect(JSON.stringify(offer([trash]))).toBe(before);
 });

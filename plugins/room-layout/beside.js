@@ -6,7 +6,7 @@
 // The room cannot see an appliance opening a cabinet carries (the cabinet generator keeps it in its own storage and draws
 // nothing for it), so a gap beside the cabinet is only a gap: the appliance goes against the cabinet, and a neighbour that
 // stands too near is refused with the gap said.
-import { bareName, defaults, KIND_WORD, membership, nextRunId, overLinked, TOL, wallLabel, wallName } from "./room.js";
+import { sayName, defaults, KIND_WORD, membership, nextRunId, overLinked, TOL, wallLabel, wallName } from "./room.js";
 import { aKind, KIND_KEYS, KINDS } from "./appliancekinds.js";
 import { addAppliance, startSize } from "./appliances.js";
 import { axis, blocker, inOpening, shares } from "./besidegeo.js";
@@ -49,7 +49,7 @@ export function beside(room, cabs, cabId, side, kind, fmt, sizes = defaults(fals
   const k = KINDS[kind];
   const cab = cabs.find((c) => c.id === cabId);
   if (!k || !cab) return { error: "Select a cabinet first." };
-  const name = bareName(cab.name);
+  const name = sayName(cab.name);
   const on = runOfCab(room, cabs, cabId);
   if (!on) return { error: `Place ${name} first.` };
   const r = on.run;
@@ -88,7 +88,7 @@ export function beside(room, cabs, cabId, side, kind, fmt, sizes = defaults(fals
   const had = room.appliances ?? [];
   const placed = room.appliances ? { appliances: had.map((a) => (target && a.run === run.id && lift > TOL ? { ...a, at: a.at + lift } : a)) } : {};
   const next = { ...room, ...placed, runs: target ? room.runs.map((o) => (o.id === run.id ? run : o)) : [...room.runs, run] };
-  const hit = blocker(next, cabs, cabId, ax, x0, x1, s.depth, z0, z0 + s.height, right ? c1 : c0, right);
+  const hit = blocker(next, cabs, cabId, ax, x0, x1, s.depth+(s.clear.rear ?? 0), z0, z0 + s.height, right ? c1 : c0, right);
   if (hit) {
     const where = hit.gap > TOL ? `${hit.name} stands ${fmt(hit.gap)} ${side} of ${name}` : `${hit.name} stands against ${name}`;
     return { error: `${where}; ${what}.`, more: `Move ${hit.name} away${hit.cab ? " (Place)" : ""}, or make the ${k.label.toLowerCase()} narrower (Appliances).`, gap: hit.gap };

@@ -1,7 +1,9 @@
 // @ts-check
 import { hasDoors, hasFaces } from "./sections.js";
-import { heightKind, projectHeight } from "./project.js";
+import { LAM_KEYS } from "./laminate.js";
+import { heightKind, projectHeight, sheetsMatch } from "./project.js";
 import { pullsDiffer } from "./pulls.js";
+import { sharedDiffers } from "./shared.js";
 // What a cabinet's settings do that the project does not (docs/PROJECT-DEFAULTS.md): a thickness
 // that is not one of its sheets, a toe kick under a ladder base, edges that are not its laminate
 // facing. Pure: settings and project in, one line each out, with the fix when it is unambiguous.
@@ -12,7 +14,7 @@ import { pullsDiffer } from "./pulls.js";
 /** One difference: its text (no cabinet name) and the fix that settles it: "kick" (remove its toe
  * kick), "facing" (use the laminate facing), "height" (make it the project's height, the button's words in `label`; `kind` the height's kind and
  * `want` the project's height in metres, for one button over several), or null (none: the owner chooses).
- * @typedef {{ text: string, fix: "kick" | "facing" | "height" | "pulls" | "shop" | null, label?: string, kind?: "base" | "wall" | "tall", want?: number }} Difference */
+ * @typedef {{ text: string, fix: "kick" | "facing" | "stock" | "height" | "pulls" | "shared" | "shop" | null, label?: string, kind?: "base" | "wall" | "tall", want?: number }} Difference */
 
 /** Two lengths, each written with the digits that tell them apart when they print the same: inches to the thousandth (31.819 in),
  * millimetres one decimal more than a whole millimetre (800.4 mm); more digits only when a thousandth does not tell them apart.
@@ -43,7 +45,12 @@ export function differences(s, project, say, len = say, metric = false) {
   const out = [];
   if (!project) return out;
   if (project.base === "frame" && s.base === "toekick") out.push({ text: "has a toe kick", fix: "kick" });
-  if (project.stocks.length) {
+  if (project.dealerFronts && project.stocks[1]) {
+    const [box,face] = project.stocks;
+    if (!s.dealerFronts || s.stock!==box.name || s.doorStock!==face.name || s.thickness!==box.thickness ||
+        s.doorThickness!==face.thickness || s.frontThickness!==face.thickness || s.lamFronts)
+      out.push({text:"Use plain boxes and dealer-faced fronts",fix:"stock"});
+  } else if (project.stocks.length) {
     const isSheet = (/** @type {number} */ t) => project.stocks.some((x) => same(x.thickness, t));
     const choose = "choose its sheet in 4 · Materials";
     if (!isSheet(s.thickness)) out.push({ text: `${say(s.thickness)} is not a project sheet: ${choose}`, fix: null });
@@ -68,10 +75,14 @@ export function differences(s, project, say, len = say, metric = false) {
   const f = project.facing;
   if (f) {
     const faced = s.band && s.band1Size === "custom" && same(s.band1Thick, f.thickness) && s.band1Name === f.name && s.bandFronts === "1" && s.bandCarcass === "1" && s.bandShelves === "1";
-    if (!faced) out.push({ text: "edges are not the laminate facing", fix: "facing" });
+    if (f.sheets) {
+      if (!faced || !sheetsMatch(s, f)) out.push({ text: "laminate is not the project's", fix: "facing", label: "Use the project's laminate" });
+    } else if (!faced || LAM_KEYS.some((k) => k in s)) out.push({ text: "edges are not the laminate facing", fix: "facing" });
   }
   const pulled = pullsDiffer(s, project.pulls ?? null);
   if (pulled) out.push({ text: pulled, fix: "pulls", label: "Use the project's pulls" });
+  const own = sharedDiffers(s, project.shared);
+  if (own) out.push({ text: `${own} not the project's`, fix: "shared", label: `Use the project's ${own}` });
   // Shop sizes: the project's cabinets have their parts on a whole step; one made before is offered it.
   if (project.shopStep && !(typeof s.shopStep === "number" && s.shopStep > 0)) {
     const mm = Math.abs(project.shopStep - 0.001) < 1e-12;

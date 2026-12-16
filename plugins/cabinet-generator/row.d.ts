@@ -99,7 +99,8 @@ export function planBase(
   b: BaseSizes,
   carcassMaterial?: string,
   skinStock?: { thickness: number; material: string },
-  facing?: { thickness: number; name: string; say?: (m: number) => string; thick?: (m: number) => string } | null,
+  /** With `sheets` (the project's facing from sheets) each piece to cut is listed, not metres. */
+  facing?: { thickness: number; name: string; sheets?: unknown; say?: (m: number) => string; thick?: (m: number) => string } | null,
 ): { error: string | null; parts: Part[]; length: number; depth: number; depths: number; at: V3; ladders: number; sleepers: number; notes: string[][]; layout: Layout };
 export function sawStripDefaults(metric: boolean): { maxLength: number; joints: "butt" };
 export function cncLength(metric: boolean): number;

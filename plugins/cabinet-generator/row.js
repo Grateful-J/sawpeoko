@@ -7,6 +7,7 @@
 // frame maps those into the model. A row is cabinets standing side by side: turned the same
 // way, each against the last one's right side, backs in line (on the wall), on one floor.
 import { MATERIALS } from "./cabinet.js";
+import { pieceItem } from "./laminate.js";
 import { partMesh } from "./mesh.js";
 import { heightKind } from "./project.js";
 
@@ -433,15 +434,33 @@ export function sections(x0, x1, joints, max) {
   return out;
 }
 
+/** The least wood kept between two sleepers' dados: 3 mm, as between any two cuts (cabinet.js WEB, a starting value). */
+const SLEEPER_WEB = 3 * MM;
+
 /**
  * The sleepers of one ladder (their left edges): one at each end, one centred under each
  * joint between cabinets inside it, and more between so none are further apart than the
- * spacing, centre to centre.
+ * spacing, centre to centre. Two joints nearer than a sleeper is thick (a filler narrower than the stock
+ * between two cabinets) would put two sleepers in one place: they stand outside the pair instead, each wholly under
+ * its own cabinet's side, or are one sleeper under both when the joints are nearly one.
  * @param {number} a @param {number} b @param {number[]} joints @param {number} T @param {number} spacing
  */
 export function sleepers(a, b, joints, T, spacing) {
-  const xs = [a, b - T];
-  for (const j of joints) if (j - T / 2 >= a + T + TOUCH && j + T / 2 <= b - T - TOUCH) xs.push(j - T / 2);
+  const clear = (/** @type {number} */ x) => x >= a + T + TOUCH && x + T <= b - T - TOUCH;
+  /** Joints one sleeper, or one pair, stands under: the first and the last of them, with the left edges of the sleepers. */
+  const under = (/** @type {number} */ first, /** @type {number} */ last) => ({ first, last, at: last - first < SLEEPER_WEB ? [(first + last) / 2 - T / 2] : [first - T, last] });
+  /** @type {ReturnType<typeof under>[]} */
+  const groups = [];
+  for (const j of joints.filter((x) => clear(x - T / 2)).sort((p, q) => p - q)) {
+    let g = under(j, j);
+    // The last sleeper before it reaches into this one: the two joints share, and may then reach the ones before.
+    for (let last = groups[groups.length - 1]; last && last.at[last.at.length - 1] + T - g.at[0] > TOUCH; last = groups[groups.length - 1]) {
+      g = under(last.first, g.last);
+      groups.pop();
+    }
+    groups.push(g);
+  }
+  const xs = [a, b - T, ...groups.flatMap((g) => g.at).filter(clear)];
   xs.sort((p, q) => p - q);
   const out = [xs[0]];
   for (let i = 1; i < xs.length; i++) {
@@ -463,9 +482,10 @@ export function sleepers(a, b, joints, T, spacing) {
  * none is given).
  * With `b.skin` "facing" no skin part is made: the front rails take the project's laminate (`facing`: its
  * thickness and name, and `say` to write a length, `thick` a thickness; millimetres when not given), a note
- * says so and each front rail's shopping list has the laminate by the metre.
+ * says so and each front rail's shopping list has the laminate by the metre, or, when it comes in sheets
+ * (`facing.sheets`), the piece to cut, and one for each end that shows.
  * @param {Cab[]} row @param {BaseSizes} b @param {string} [carcassMaterial] @param {{ thickness: number, material: string }} [skinStock]
- * @param {{ thickness: number, name: string, say?: (m: number) => string, thick?: (m: number) => string } | null} [facing]
+ * @param {{ thickness: number, name: string, sheets?: unknown, say?: (m: number) => string, thick?: (m: number) => string } | null} [facing]
  */
 export function planBase(row, b, carcassMaterial = MATERIALS.carcass.name, skinStock, facing = null) {
   const { length, depth, depths, items } = rowLayout(row);
@@ -519,13 +539,16 @@ export function planBase(row, b, carcassMaterial = MATERIALS.carcass.name, skinS
     const tag = letter(i);
     for (const [which, y, inner] of /** @type {const} */ ([["Front", yf, T - dd], ["Back", yb - T, 0]])) {
       const name = `Base ${which.toLowerCase()} rail`;
-      const key = `${name}|${len.toFixed(6)}|${cuts.map((q) => q.map((v) => v.toFixed(6)).join(",")).join(";")}`;
+      // The ends of the row that show are faced with the front, when the laminate is cut from sheets.
+      const shows = faced && facing?.sheets && which === "Front" ? Number(i === 0 && (b.ends === "left" || b.ends === "both")) + Number(i === ladders.length - 1 && (b.ends === "right" || b.ends === "both")) : 0;
+      const key = `${name}|${len.toFixed(6)}|${cuts.map((q) => q.map((v) => v.toFixed(6)).join(",")).join(";")}${shows ? `|${shows}` : ""}`;
       let part = rails.get(key);
       if (!part) {
         const prisms = cuts.map(([p, q]) => ({ min: /** @type {V3} */ ([p, inner, 0]), max: /** @type {V3} */ ([q, inner + dd, H]) }));
         part = { name, material, blank: [len, T, H], copies: [], mesh: partMesh(name, [len, T, H], prisms), grain: "none" };
-        // A faced front rail's shopping list: its laminate by the metre (counted once per copy).
-        if (faced && facing && which === "Front") part.bom = [{ item: `Edge banding, ${Math.round((facing.thickness / MM) * 100) / 100} mm, ${facing.name}`, qty: Math.ceil(len * 1000 - 1e-6) / 1000, unit: "m" }];
+        // A faced front rail's shopping list: its laminate by the metre (counted once per copy), or the pieces to cut from a sheet.
+        if (faced && facing?.sheets && which === "Front") part.bom = [pieceItem(facing, "toe kick face", len, H), ...(shows ? [pieceItem(facing, "toe kick end", yb - yf, H, shows)] : [])];
+        else if (faced && facing && which === "Front") part.bom = [{ item: `Edge banding, ${Math.round((facing.thickness / MM) * 100) / 100} mm, ${facing.name}`, qty: Math.ceil(len * 1000 - 1e-6) / 1000, unit: "m" }];
         rails.set(key, part);
       }
       part.copies.push({ at: [a, y, 0], name: `${which} rail ${tag}` });
@@ -555,7 +578,7 @@ export function planBase(row, b, carcassMaterial = MATERIALS.carcass.name, skinS
   if (runs.length > 1) notes.push(["Openings", "The frame stops at each appliance opening: each side of one is its own ladder, its end flush with the opening"]);
   if (faced && facing) {
     const total = ladders.reduce((n, [a, c]) => n + (c - a), 0);
-    notes.push(["Facing", `Face each front rail with ${/laminate/i.test(facing.name) ? facing.name : `${facing.name} laminate`}, ${facing.thick ? facing.thick(facing.thickness) : `${Math.round((facing.thickness / MM) * 100) / 100} mm`}: ${(facing.say ?? ((m) => `${Math.round(m / MM)} mm`))(total)} x ${(facing.say ?? ((m) => `${Math.round(m / MM)} mm`))(H)}. Glue it to the rail's front face; no plywood part is cut`]);
+    notes.push(["Facing", `Face each front rail with ${/laminate/i.test(facing.name) ? facing.name : `${facing.name} laminate`}, ${facing.thick ? facing.thick(facing.thickness) : `${Math.round((facing.thickness / MM) * 100) / 100} mm`}: ${(facing.say ?? ((m) => `${Math.round(m / MM)} mm`))(total)} x ${(facing.say ?? ((m) => `${Math.round(m / MM)} mm`))(H)}. Glue it to the rail's front face; no plywood part is cut${facing.sheets && b.ends !== "none" ? ". Each end that shows takes a piece too" : ""}`]);
   }
   if (skin) notes.push(["Skin", "A strip of the skin stock in front of each front rail, as long and as tall: glue and pin or screw it to the rail from behind. Scribe it to the floor as needed"]);
   return { error: null, parts, length, depth, depths, at: /** @type {V3} */ ([0, row[0].depth - depth, 0]), ladders: ladders.length, sleepers: sleeperCopies.length, notes, layout };

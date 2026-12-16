@@ -1,6 +1,11 @@
+import type { LamSizes } from "./laminate.js";
+import type { PanSizes } from "./panbase.js";
+import type { SpiceSizes } from "./specialuppers.js";
 import type { Mesh, V3 } from "./mesh.js";
 import type { SectionSizes } from "./sections.js";
 import type { ApronSizes } from "./sinkbase.js";
+import type { BowlSizes } from "./undermount.js";
+import type { MicroSizes } from "./microwave.js";
 import type { TrimSizes } from "./trimsizes.js";
 
 export type Layout = "shelves" | "doors" | "drawers" | "mixed" | "trash" | "sections";
@@ -8,7 +13,7 @@ export type DoorCount = "auto" | "one" | "two";
 export type HingeSide = "left" | "right";
 export type Nailers = "none" | "top" | "both";
 export type TrashBins = "one" | "side" | "deep";
-export type TrashUnit = "built" | "rv-4vlwcsc";
+export type TrashUnit = "built" | "rv-4vlwcsc" | "rv-4wcsc";
 /** A Rev-A-Shelf bin (sized from its drawing), or one measured by hand. */
 export type Bin = "rv35" | "rv50" | "rv27" | "custom";
 export type Front = "overlay" | "inset";
@@ -20,8 +25,8 @@ export type DadoEnd = "stopped" | "through";
 export type Fastener = "none" | "dowels" | "confirmat";
 /** Shelf-pin rows: a band around each shelf, or the full height on Blum Process 32's grid. */
 export type LineBoring = "shelves" | "full";
-export type DrawerPull = "center" | "top" | "notch" | "none";
-export type DoorPull = "vertical" | "horizontal" | "none";
+export type DrawerPull = "center" | "top" | "notch" | "goldenwarm" | "none";
+export type DoorPull = "vertical" | "horizontal" | "goldenwarm" | "none";
 export type DoorPullFrom = "top" | "bottom";
 export type Top = "full" | "stretchers";
 export type ShelfType = "fixed" | "adjustable" | "slots";
@@ -33,8 +38,8 @@ export type SideGrain = "vertical" | "any";
 export type HiddenGrain = "any" | "length";
 /** The cut list's grain: along a part's length or width, or none (free to turn on the sheet). */
 export type Grain = "length" | "width" | "none";
-/** Blum CLIP top hinges with BLUMOTION (soft close) or self-closing: what the shopping list names. */
-export type HingeClose = "soft" | "self";
+/** Blum CLIP top hinges with BLUMOTION, a closing spring or a free-swing TIP-ON set. */
+export type HingeClose = "soft" | "self" | "push";
 /** What is bought for each copy of a part beyond its wood (the kernel's part attribute `bom`). */
 /** A band's thickness: one REHAU sells (0.018 in, 1, 2, 3 mm), or measured and typed. */
 export type BandSize = "0.018in" | "1" | "2" | "3" | "custom";
@@ -71,7 +76,7 @@ export interface BomItem {
   /** Bought once for the shop, however many parts carry it (a drilling template). */
   once?: boolean;
 }
-export interface Sizes extends TrimSizes, ApronSizes, SectionSizes {
+export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronSizes, BowlSizes, SectionSizes, MicroSizes {
   /** The cabinet's name: its instance in the model, and its files. */
   name: string;
   width: number;
@@ -116,6 +121,8 @@ export interface Sizes extends TrimSizes, ApronSizes, SectionSizes {
   wideGroove?: boolean;
   /** Shop sizes: the step a part a person measures is rounded down to (1/32 in, 1 mm); absent when off. */
   shopStep?: number;
+  /** Drawer box corners: "step" cuts a step in each end of the drawer and tray sides for the front and back walls; absent for butt joints. */
+  drawerCorner?: "step";
   front: Front;
   gap: number;
   dados: boolean;
@@ -138,8 +145,9 @@ export interface Sizes extends TrimSizes, ApronSizes, SectionSizes {
   hingeInset: number;
   /** Blum boring distance (metres, 3 to 7 mm): the cup's edge from the door's edge. */
   cupDistance: number;
-  /** Which CLIP top hinge the shopping list names (the holes are the same). */
+  /** TIP-ON replaces door pulls with a magnetic latch. */
   hingeClose: HingeClose;
+  zenyoung?: boolean;
   drawerPull: DrawerPull;
   drawerPullFromTop: number;
   pullSpacing: number;
@@ -150,8 +158,17 @@ export interface Sizes extends TrimSizes, ApronSizes, SectionSizes {
   doorPullEnd: number;
   doorPullEdge: number;
   doorPullSpacing: number;
+  edgeSetback?: number; edgeDepth?: number; edgeDiameter?: number;
   pullHole: number;
   drawerTwoAt: number;
+  /** How the door's and the drawers' pulls are drawn ("": drilled for, not drawn), and in what finish (handles.js). */
+  doorLook: import("./pullstyle.js").Look | "";
+  drawerLook: import("./pullstyle.js").Look | "";
+  pullFinish: import("./pullstyle.js").PullFinish;
+  /** Its pulls are its own: never listed as not the project's. */
+  ownPulls: boolean;
+  /** Its fronts, hinges or shelves were set for it alone: never listed as not the project's. */
+  ownShared: boolean;
   doors: DoorCount;
   /** The hinge side of a single door; a pair hinges on both. */
   hingeSide: HingeSide;
@@ -197,14 +214,22 @@ export interface Sizes extends TrimSizes, ApronSizes, SectionSizes {
   doorThickness: number;
   /** That sheet's name ("" none, then `stock`): the door and drawer front materials are named with it. */
   doorStock: string;
+  dealerFronts?: true;
 }
-/** The doors' (and the blind panel's) own thickness: `doorThickness` when more than 0, else `thickness`. */
-export function doorThick(s: { thickness: number; doorThickness?: number }): number;
+/** The operating gap behind the overlay door. */
+export function doorStandOff(s: Sizes): number;
+/** The sheet the doors (and the blind panel) are cut from: `doorThickness` when more than 0, else `thickness`. */
+export function doorCore(s: { thickness: number; doorThickness?: number }): number;
+/** A finished door's thickness: its sheet and the laminate on both faces. */
+export function doorThick(s: { thickness: number; doorThickness?: number } & LamSizes): number;
+/** A finished drawer face's thickness: its sheet and the laminate on both faces. */
+export function frontThick(s: { frontThickness: number } & LamSizes): number;
 export interface Part {
   name: string;
   material: string;
   blank: V3;
-  copies: { at: V3; name?: string }[];
+  /** `turn`: the copy turned about the upright axis in the cabinet's own axes (a void filler's upright on an angled wall). */
+  copies: { at: V3; name?: string; turn?: number[][] }[];
   mesh: Mesh;
   grain: Grain;
   /** Bought whole and only shown (a sink): left out of the cut list. */
@@ -245,7 +270,7 @@ export interface Runner {
   extra?: string;
 }
 export const RUNNERS: Record<Slides, Runner>;
-export const TRASH_KITS: Record<Exclude<TrashUnit, "built">, { label: string; sku: string; item: string; open: { width: number; depth: number; height: number }; widest: number; unit: [number, number, number] }>;
+export const TRASH_KITS: Record<Exclude<TrashUnit, "built">, { label: string; sku: string; item: string; open: { width: number; depth: number; height: number }; widest: number | null; unit: [number, number, number] }>;
 export const BINS: Record<Exclude<Bin, "custom">, { label: string; rim: [number, number]; height: number; drop: number; cut: [number, number] }>;
 export const RUNNERS_EU: Record<Slides, Runner>;
 export function runnerLine(s: { slides: Slides; catalog: Catalog }): Runner;
@@ -281,6 +306,8 @@ export interface Preset {
   blind?: "left" | "right";
   /** The farmhouse sink it starts with. */
   apron?: "k6489";
+  /** A preset in sections: what it sets, in inches and in millimetres. */
+  sections?: [Partial<SectionSizes>, Partial<SectionSizes>];
 }
 export const PRESETS: Preset[];
 export function applyPreset(s: Sizes, id: string, metric: boolean): Sizes;
@@ -295,6 +322,8 @@ export function shopStepOf(s: { shopStep?: number }): number;
 export function boxLength(s: Sizes, metric: boolean, R: Runner, rl: RunnerLength): number;
 export function shopBox<B extends { x0: number; x1: number; z0?: number; z1?: number }>(b: B, step: number, up?: boolean, cut?: number): B;
 export function backClearance(s: Sizes): number;
+/** Drawer box corners > Step in the sides: the step's depth (`gd`, the bottom groove's), or 0 for butt joints. */
+export function drawerStep(s: Pick<Sizes, "drawerCorner">, gd: number): number;
 export function isMetric(system: string): boolean;
 export function defaults(metric: boolean): Sizes;
 export function normalize(saved: (Partial<Sizes> & Record<string, unknown>) | null | undefined, metric: boolean): Sizes;
@@ -353,12 +382,12 @@ export interface BinRoom {
   across: number;
   deep: number;
 }
-export function plan(s: Sizes, metric: boolean): { error: string | null; parts: Part[]; rows: string[][]; runner: RunnerLength | null; holes: number; room: BinRoom | null };
+export function plan(s: Sizes, metric: boolean): { error: string | null; parts: Part[]; grips?: import("./handles.js").Grip[]; rows: string[][]; runner: RunnerLength | null; holes: number; room: BinRoom | null };
 export function binRoom(s: Sizes, metric: boolean): BinRoom | null;
 export interface FrontLeaf { hinge: HingeSide; x0: number; x1: number; z0: number; z1: number; y: number; pair: boolean; blind: boolean; no: number }
 export interface FrontDrawer { x0: number; x1: number; z0: number; z1: number; y: number }
 export function frontZones(s: Sizes, metric: boolean): { leaves: FrontLeaf[]; drawers: FrontDrawer[]; doorBands: number } | null;
-export function grainFor(s: Sizes, name: string, blank: V3): Grain;
+export function grainFor(s: Sizes, name: string, blank: V3, face?: boolean): Grain;
 export function flatImportOp(parts: Part[], at: V3 | { linear: number[][]; translation: V3 } | undefined, materials?: { name: string; color: [number, number, number, number] }[]): { op: string; [field: string]: unknown };
 export function importOp(
   parts: Part[],

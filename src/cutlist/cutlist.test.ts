@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { csvBytes, csvCellText, cutListCsv, parseCsv, textCell } from "./csv";
-import { labelSlot, labelsPdf, LABEL_SHEET, reportPdf } from "./documents";
-import { anyBanded, bandingByItem, bandingText, labelBandingText, decimalSteps, defaultRounding, formatSteps, GRAIN_WORDS, nominalText, rowNotes, scopeNote, summary } from "./format";
+import { labelRows, labelSlot, labelsPdf, LABEL_SHEET, reportPdf } from "./documents";
+import { anyBanded, bandingByItem, bandingText, labelBandingText, laminateText, decimalSteps, defaultRounding, formatSteps, GRAIN_WORDS, nominalText, rowNotes, scopeNote, summary } from "./format";
 import { parseNumber } from "../lib/units";
 import { fit, PdfDoc, readPdf, textWidth, winAnsi } from "./pdf";
 import { bookshelf, row } from "./fixture";
@@ -56,6 +56,20 @@ describe("cut list formatting", () => {
     expect([of({ node: 41 }), of({ object: 7 }), of({ node: 7 }), of({ object: 41 })]).toEqual(["1 mm x 15/16 in, White PVC; 3 mm x 15/16 in", "1 mm x 15/16 in, White PVC; 3 mm x 15/16 in", null, null]);
     expect(bandingByItem(null)({ node: 41 })).toBeNull();
     expect(scopeNote("sixteenth")).toMatch(/^Finished sizes, rounded to the nearest 1\/16 in\. Grain runs along L unless noted\. Board feet .* Edge banding is not included; the sheet count here is a rough area estimate \(Nesting lays the parts out on real sheets and boards, kerf included\)\.$/);
+  });
+
+  it("a part laminated by hand says which pieces it takes, beside its banding, and the note says it is drawn at its cut size", () => {
+    const list = bookshelf();
+    const lam = (what: string, qty: number) => ({ item: `Laminate, Test blue, 0.9 mm: ${what} 765.2 x 606.4 mm`, qty, unit: "each" as const });
+    const door = { ...list.rows[0], bom: [{ item: "Blum hinge", qty: 2, unit: "each" as const }, lam("door face", 2), lam("edge strip", 4)] };
+    expect(laminateText(door)).toBe("Test blue: 2 door face, 4 edge strip");
+    expect(rowNotes(door)).toEqual(["laminate Test blue: 2 door face, 4 edge strip a piece"]);
+    expect(labelBandingText(door)).toBe("Test blue: 2 door face, 4 edge strip");
+    const side = { ...list.rows[0], bom: [{ item: "Edge banding, 1 mm x 15/16 in", qty: 0.8, unit: "m" as const }, lam("side", 1)] };
+    expect(bandingText(side)).toBe("edge banding 1 mm x 15/16 in, 0.8 m; laminate Test blue: 1 side a piece");
+    list.rows[0] = door;
+    expect(anyBanded(list)).toBe("laminate");
+    expect(scopeNote("half_mm", anyBanded(list))).toContain('A part noted "edge banding" or "laminate" is drawn at its cut size, before either is on (');
   });
 });
 
@@ -176,5 +190,12 @@ describe("PDF writer", () => {
       "Toe kick", "×1", "3/4 × 3 1/2 × 34 1/2 in", "Oak", "Grain along L",
       "Back panel", "×1", "1/4 × 34 1/2 × 71 1/4 in", "1/4 birch ply (sheet)", "Grain along L",
     ]);
+  });
+
+  it("counts the labels it prints: a row left out of the totals gets none", () => {
+    const list = bookshelf();
+    list.rows[1] = { ...list.rows[1], included: false };
+    expect(labelRows(list).map((r) => r.name)).toEqual(["Side", "Top", "Toe kick", "Back panel"]);
+    expect(readPdf(labelsPdf(list, "Bookshelf")).text[0].filter((t) => t.startsWith("×"))).toHaveLength(4);
   });
 });

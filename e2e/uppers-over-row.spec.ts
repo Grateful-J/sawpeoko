@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { solids } from "./helpers";
 import { applyProject } from "./project";
-import { action, boxed, drawRoom, drawRunA, empty, fld, generate, hint, note, panel, pick, placeAt, roomPanel, rows, selectCabinet, start, topNames, type } from "./kitchen";
+import { action, boxed, drawRoom, drawRunA, empty, fld, generate, note, panel, pick, placeAt, roomPanel, rows, selectCabinet, start, topNames, type } from "./kitchen";
 
 // "Uppers over it": select one cabinet of a row of three base cabinets and one wall cabinet per base cabinet is made over the
 // row, the same widths and places, at the project's upper bottom (54 in) and height (to 93 in), in one undo step. They stand on
-// no run: the Room panel says so and "Make run B for them" makes the one run, so the status reads 6 cabinets on 2 runs.
+// their own run after Room fits the row, so the status reads 6 cabinets on 2 runs.
 //
 // Room 96 x 30 in. Run A: 72 in along wall 1 (y = 0), its left end (facing the wall) at x = 72, so the row grows toward x = 0:
 // Base 1 (24 in) from x = 48 to 72, Base 2 (18 in) 30 to 48, Base 3 (30 in) 0 to 30, their backs on y = 0.
@@ -27,11 +27,13 @@ test("Uppers over it makes an upper per base cabinet, joints in line, in one und
   await empty(page);
   await pick(page, "place", "right");
   await type(page, "width", "18");
-  await generate(page, "Base 2");
+  // Room can replace the generator's hint as soon as the top is fitted. Wait for the row itself.
+  await action(page, panel, "generate").click();
+  await expect.poll(() => topNames(page)).toEqual(["A1 · Base 1", "A2 · Base 2"]);
   await empty(page);
   await type(page, "width", "30");
-  await generate(page, "Base 3");
-  await expect.poll(async () => (await topNames(page)).length).toBe(3);
+  await action(page, panel, "generate").click();
+  await expect.poll(() => topNames(page)).toEqual(["A1 · Base 1", "A2 · Base 2", "A3 · Base 3"]);
 
   // Select the middle one: the Rows panel offers uppers for the whole row.
   await selectCabinet(page, "Base 2");
@@ -40,7 +42,7 @@ test("Uppers over it makes an upper per base cabinet, joints in line, in one und
   await expect(fld(page, rows, "overDepth_uppers")).toHaveValue(/^12\b/);
   const before = (await solids(page)).length;
   await action(page, rows, "overGo_uppers").click();
-  await expect(hint(page)).toContainText("Made 3 uppers over the row.");
+  await expect.poll(async () => (await topNames(page)).length).toBe(6);
   // They hang on wall 1 with no run: the room makes run B for them and labels them, with no button pressed.
   await expect.poll(async () => (await topNames(page)).filter((n) => /^B\d · Wall \d$/.test(n)).length).toBe(3);
 
@@ -60,15 +62,15 @@ test("Uppers over it makes an upper per base cabinet, joints in line, in one und
   await expect(room(page)).toContainText("6 cabinets on 2 runs");
   await expect.poll(async () => (await topNames(page)).filter((n) => /^B\d · Wall \d$/.test(n)).length).toBe(3);
 
-  // The mirror: select an upper, and Base under it is refused where the bases already stand, in one line.
+  // The mirror: select an upper, and Base under it is not offered where the bases already stand: one line, nothing to move or delete.
   await selectCabinet(page, "Wall 2");
-  await expect(note(page, rows, "overRow")).toContainText(/already stands where Base \d would go/);
+  await expect(note(page, rows, "overRow")).toHaveText("Cabinets already stand under this row.");
   await expect(action(page, rows, "overGo_base")).toHaveCount(0);
 
   // One undo takes the run away; the next takes the three uppers (one step).
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+z");
-  await expect(room(page)).toContainText("3 uppers on wall 1 have no run.");
+  await expect(room(page)).toContainText("3 cabinets stand on no run");
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await topNames(page)).filter((n) => /Wall \d$/.test(n)).length).toBe(0);
   await expect.poll(async () => (await topNames(page)).length).toBe(3);

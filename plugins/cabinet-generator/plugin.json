@@ -2,12 +2,13 @@
   "$schema": "../../packages/plugin-api/manifest.schema.json",
   "id": "com.sawhorse3d.cabinet-generator",
   "name": "Cabinet generator",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "api": 1,
   "description": "A frameless cabinet for a CNC router: shelves, doors, Blum TANDEM or MOVENTO drawers, or both, with dado, dowel or Confirmat joints and hardware holes, cut to the measured stock thickness, and edge banding that cuts each banded edge short by its band. Each part is a named component on a plywood material, so the cut list nests it. Each new cabinet goes against the last, so rows (and corners) build themselves; a row can stand on a base frame of plywood strips or lumber, with its own cut list.",
   "author": "Sawhorse",
   "license": "MIT",
   "permissions": ["model.read", "model.write", "ui", "storage", "plugins"],
+  "asks": [{ "plugin": "com.sawhorse3d.room-layout", "request": "openings" }],
   "contributes": {
     "panels": [{ "id": "cabinet", "title": "Cabinet" }, { "id": "rows", "title": "Rows and base frames" }],
     "tools": [
@@ -23,7 +24,11 @@
     "shortcuts": [{ "command": "generate", "key": "Alt+Shift+C" }],
     "requests": [
       { "id": "run-offers", "title": "Say what fills a run" },
-      { "id": "make-on-run", "title": "Make cabinets on a run" }
+      { "id": "make-on-run", "title": "Make cabinets on a run" },
+      { "id": "void-offers", "title": "Say what fills an odd space" },
+      { "id": "make-void", "title": "Make a cabinet the shape of a space" },
+      { "id": "voids", "title": "Read the void fillers in the model" },
+      { "id": "laminated", "title": "Say where cabinets are laminated" }
     ]
   },
   "entry": "main.js"

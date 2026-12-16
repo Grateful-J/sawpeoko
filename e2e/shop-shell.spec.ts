@@ -80,7 +80,7 @@ test("Shop menu: its six entries, Stock opening the sheets; Build plans gives th
   await expect(page.getByRole("dialog", { name: "Stock" })).toHaveCount(0);
 
   const folder = `Untitled ${today()}`;
-  const plans = [`${folder}/Plans/Install plan.pdf`, `${folder}/Plans/Assembly sheets.pdf`];
+  const plans = [`${folder}/Plans/Install plan.pdf`, `${folder}/Plans/Assembly sheets.pdf`, `${folder}/Plans/Parts checklist.pdf`];
   const a = await download(page, () => shopEntry(page, "Build plans (PDF)…"));
   expect(a.zip).toBe(`${folder}.zip`);
   expect(Object.keys(a.files)).toEqual(plans);

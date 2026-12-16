@@ -127,6 +127,9 @@ textarea{width:100%;min-height:54px;resize:vertical;border:1px solid var(--line)
 .units-hint button:hover{background:var(--accent);color:var(--accent-ink)}
 /* The hint sits clear of the demo banner's band (centred, bottom 52px, which the chip's column crosses at every width). */
 .vcb .hint.err b{color:var(--warn-ink)}
+.vp .hud button{display:inline-flex;align-items:center;gap:4px;font:600 12px var(--mono);padding:2px 9px;border-radius:4px;background:var(--panel);border:1px solid var(--accent);color:var(--fg);cursor:pointer;pointer-events:auto}
+.vp .hud button:hover{background:var(--rail)}
+.vp .hud button.on{background:var(--accent);color:var(--accent-ink)}
 .vp .hud span.err{color:var(--warn-ink)}
 .vp .tip[hidden]{display:none}
 .vp canvas{touch-action:none}
@@ -267,13 +270,13 @@ button.chip:hover{border-color:var(--accent)}
 .scenes input.rename{font:12px var(--mono);width:110px;padding:2px 5px;border:1px solid var(--accent);border-radius:4px;background:var(--bg);color:var(--fg)}
 .name-dialog{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:45;width:min(340px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow-pop);padding:10px 12px;font-size:13px}
 .name-dialog header{margin-bottom:8px}
-.pf-section{display:flex;flex-direction:column;align-items:stretch;gap:1px;width:100%;margin:4px 0 0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.pf-section{display:block;width:100%;margin:2px 0 0;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
 .pf-section:hover{border-color:var(--accent)}
 .pf-section.open{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);border-bottom-left-radius:0;border-bottom-right-radius:0}
-.pf-section-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.pf-section-label{font-weight:600;font-size:12px}
-.pf-chevron{color:var(--muted);font-size:11px}
-.pf-section-summary{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-section-head{display:flex;align-items:baseline;gap:8px;min-width:0}
+.pf-section-label{flex:none;font-weight:600;font-size:12px}
+.pf-chevron{flex:none;margin-left:auto;color:var(--muted);font-size:11px}
+.pf-section-summary{flex:1 1 auto;min-width:0;text-align:right;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pf-section.open .pf-section-summary{display:none}
 .nest-pick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:4px 0 6px;padding:5px 8px;border:1px solid var(--accent);border-radius:6px;font-size:12px}
 .nest-pick label{display:flex;align-items:center;gap:6px;color:var(--muted)}
@@ -342,7 +345,8 @@ dialog.name-dialog::backdrop{background:#0003}
 .cutlist table tbody tr.out td .name,.cutlist table tbody tr.out td.n .v{text-decoration:line-through}
 .cutlist table tbody tr[data-not-solid] td.part small{color:var(--warn-ink)}
 .cutlist table tbody tr.has-why td{border-bottom:0;padding-bottom:1px}
-.cutlist table tbody tr.group td{padding-top:9px;border-bottom:1px solid var(--fg);font-size:11.5px;white-space:normal}
+.cutlist table.fit[data-folded] thead{visibility:collapse}
+.cutlist table.fit.stack[data-folded] thead{display:none}
 .cutlist table tbody tr.group small{color:var(--muted);font-size:10.5px}
 .cutlist table.fit tbody tr.why td{padding-top:0;white-space:normal;text-overflow:clip}
 .cutlist table tbody tr.why small.why{display:block;font-family:var(--body);font-size:10.5px;line-height:1.3;color:var(--fg);opacity:.85;overflow-wrap:normal;padding-left:16px}
@@ -450,6 +454,8 @@ dialog.name-dialog::backdrop{background:#0003}
 .nest-piece details{margin-top:4px;font-size:11.5px}
 .nest-piece summary{cursor:pointer;color:var(--muted);display:flex;align-items:center;gap:8px}
 .nest-piece summary .linkish{margin-left:auto}
+.nest-piece details>summary:before{content:"▸"}
+.nest-piece details[open]>summary:before{content:"▾"}
 .nest-cuts{margin:4px 0;padding-left:22px}
 .nest-cuts li{margin:1px 0}
 .nest-parts{list-style:none;margin:4px 0;padding:0;font-family:var(--mono);font-size:11px}
@@ -502,11 +508,35 @@ dialog.name-dialog::backdrop{background:#0003}
 .stock-dialog select{font:12px var(--body);padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg);max-width:100%}
 
 /* CNC setup: the machine, the bits, feeds and speeds (src/components/CncSetupDialog.tsx). */
-.cam-dialog{width:min(760px,calc(100vw - 32px))}
+.cam-dialog{width:min(760px,calc(100vw - 32px));display:flex;flex-direction:column}
+.cam-dialog header,.cam-next{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.cam-dialog header b{font:600 17px var(--display)}
+.cam-dialog .cam-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:6px 12px;background:transparent}
+.cam-tabs button{border:1px solid var(--line);border-radius:5px;padding:6px 2px;text-transform:none;font:600 12px var(--body);background:var(--bg)}
+.cam-tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.cam-tabs button span{margin-right:4px}
+.cam-next{background:color-mix(in srgb,var(--warn) 9%,var(--bg));border-left:3px solid var(--warn);padding:7px 10px;font-size:12px;overflow-wrap:anywhere}
+.cam-next button{flex:none;padding:4px 8px}
+.cam-dialog>.cam-panel{min-height:0;overflow:auto;padding:0 3px 6px;overflow-wrap:anywhere}
+.cam-dialog>.btnrow{border-top:1px solid var(--line);padding-top:9px;margin-top:4px;align-items:center}
+.cam-forward{margin-left:auto}
+.cam-dialog:has(.cam-editor) .cam-forward{display:none}
+.cam-panel>.cam-form,.cam-editor .cam-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(212px,100%),1fr));gap:9px 12px}
+.cam-panel .cam-form label{min-width:0;margin:0}
+.cam-panel .cam-form select,.cam-panel .cam-form input:not([type=checkbox]){min-width:0;max-width:100%;width:100%;padding:6px}
+.cam-panel .cam-more>summary{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:7px 9px;font-size:12px;color:var(--fg)}
+@media(max-width:560px){.cam-dialog .cam-tabs{grid-template-columns:1fr 1fr}.cam-dialog .cam-form{grid-template-columns:1fr}}
 .cam-dialog .cam-tabs{margin:0 -12px 8px}
 .cam-panel > label{max-width:360px}
 .cam-form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
 .cam-form label + label{margin-top:0}
+.pull-table{display:grid;grid-template-columns:max-content minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:center;font-size:12px;margin:6px 0}
+.pull-table[data-saved]{grid-template-columns:max-content minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+.pull-table>b{font-weight:500;font-size:11px;color:var(--muted)}
+.pull-table label{margin:0;max-width:none}
+.pull-table label>span{display:none}
+.pull-table select,.pull-table input{width:100%;min-width:0;max-width:100%;padding:6px}
+.pull-table>.btn{grid-column:3/-1;justify-self:start}
 .cam-form input{width:110px}
 .cam-form input[type="checkbox"],.cam-form input[type="radio"]{width:auto}
 .cam-form input[aria-label="Bit name"],.cam-form input[aria-label="Machine name"]{width:220px}
@@ -563,9 +593,7 @@ dialog.name-dialog::backdrop{background:#0003}
 .cam-dialog select.cam-need{border-color:var(--warn);outline:1px solid var(--warn)}
 .cam-measure{color:var(--warn-ink)!important}
 .cam-editor{border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0}
-.cam-jobs select{max-width:240px}
 .cam-tools td:nth-child(2){text-align:center;width:56px}
-.cam-saved{margin-left:auto;align-self:center}
 @media (max-width:560px){.cam-summary{grid-template-columns:repeat(2,1fr)}}
 
 /* Lane 14: the browser demo's notice (only in the build served at /app/). Floats over the
@@ -626,6 +654,34 @@ dialog.name-dialog::backdrop{background:#0003}
 .slider input{width:100%}
 .vp .vlabel.uvlabel{font:11px var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:1px 4px;transform:translate(8px,-50%)}
 /* ---- Lane 11: plugins (the Plugins pane, plugin panels, the plugin dialogs, the rail's plugin group) ---- */
+/* A tab's jump bar (Kitchen, Cut list): stays at the top while the tab scrolls under it. */
+/* Its strips over the pane's side padding are shadows: a margin past the edges would widen what holds it. */
+.jumps{position:sticky;top:-12px;z-index:2;display:flex;gap:4px;margin:0 0 8px;padding:8px 0;background:var(--panel);box-shadow:-12px 0 0 var(--panel),12px 0 0 var(--panel),0 1px 0 var(--line),-12px 1px 0 var(--line),12px 1px 0 var(--line)}
+.jump{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--muted);font:600 12px var(--body)}
+.jump:disabled{opacity:.55;cursor:default}
+.jump:hover:not(:disabled){color:var(--fg);background:var(--hover)}
+.jump[aria-current="true"]{color:var(--fg);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+/* One full-width page per tool. Each body has its own scroll position.
+   Native scroll snapping also follows keyboard focus across pages. */
+#pane-plugins{overflow:hidden}
+.plugins{height:100%;display:flex;flex-direction:column}
+.plugins>.jumps{position:static;flex-wrap:wrap;flex:none}
+.kitchen-pages{display:flex;flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+.kitchen-pages>[data-jump]{scroll-snap-align:start;flex:0 0 100%;min-width:0;scroll-margin:0;margin:0;overflow:auto;position:relative}
+.kitchen-body{position:absolute;inset:34px 0 0;overflow:auto}
+.kitchen-tools{flex:0 0 100%;display:flex;gap:4px;margin-top:2px}
+.kitchen-tools button{display:flex;justify-content:center;align-items:center;gap:4px;flex:auto;padding:5px 3px;border-radius:4px;font-size:12px;font-weight:600}
+.kitchen-tools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.kitchen-tools button:hover{background:var(--hover)}
+.kitchen-tools button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+@media(max-width:860px){#pane-plugins{flex:0 0 470px}}
+.plugin-manage>h4:first-child{margin-top:0}
+.kitchen-setup{display:flex;align-items:center;gap:10px;padding:10px;font-size:12px;color:var(--muted)}
+.kitchen-setup .btn{flex:none;margin-left:auto}
+.plugins>.jumps:first-child{margin-top:-12px}
+.pane [data-jump]{scroll-margin-top:44px}
+/* The last section opened can come to the top even while it loads (Nesting is short until its diagrams are drawn). */
+.cutlist>[data-jump="nesting"]:last-child,.cutlist>[data-jump="shopping"]{min-height:calc(100vh - 140px)}
 .plugins h4{font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
 .plugin-section{border:1px solid var(--line);border-radius:4px;background:var(--bg);margin-bottom:8px}
 .plugin-section>summary{cursor:pointer;padding:7px 9px;font-size:13px;list-style-position:inside}
@@ -645,6 +701,7 @@ dialog.name-dialog::backdrop{background:#0003}
 .pf-note.warning::before,.pf-note.error::before,.note.err::before{content:"";position:absolute;left:-7px;top:1px;bottom:1px;width:2px;border-radius:1px;background:var(--warn)}
 .pf-note.error::before,.note.err::before{background:var(--bad)}
 .pf-note.error{color:var(--bad-ink)}
+.pf-notebox .pf-note{white-space:pre-line}
 .pf-notebox{display:flex;flex-direction:column;gap:2px}
 .pf-why>summary{cursor:pointer;font-size:12px;line-height:1.4;color:var(--muted);text-decoration:underline dotted;width:max-content}
 .pf-why[open]>summary{margin-bottom:2px}
@@ -665,6 +722,7 @@ dialog.name-dialog::backdrop{background:#0003}
 .plugin-state.s-starting{color:var(--accent);border-color:var(--accent)}
 .plugin-state.s-unresponsive,.plugin-state.s-crashed,.plugin-state.s-failed,.plugin-state.s-invalid,.plugin-state.s-stopped{color:var(--warn-ink);border-color:var(--warn)}
 .plugin-meta{color:var(--muted);font-size:11px;margin-top:2px}
+.plugin-about>summary{cursor:pointer;margin-top:3px;font-size:11px;color:var(--muted);width:max-content}
 .plugin-desc{margin:5px 0 0;line-height:1.4;color:var(--fg)}
 .plugin-chips{list-style:none;display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;padding:0}
 .plugin-chips li{font:11px var(--mono);padding:1px 5px;border-radius:4px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
@@ -744,3 +802,40 @@ dialog.name-dialog::backdrop{background:#0003}
 .finish-row small{display:block;color:var(--muted);font-size:11px}
 .finish-row>b{font-family:var(--mono);font-size:11.5px;white-space:nowrap}
 .finish-row input[type=color]{width:44px;height:30px;padding:1px}
+
+/* Cut list and diagram browsing */
+.cut-estimate{grid-template-columns:1fr 1.3fr 1.6fr;gap:5px}
+.cut-estimate div{padding:6px}
+.cut-estimate small{display:block;color:var(--muted);font-size:10.5px}
+.cut-parts>.btnrow{margin:6px 0 10px}
+.cut-parts>.btnrow button,.cut-find .btn{padding:4px 7px;flex:auto;font-size:12px}
+.cut-find{display:flex;gap:5px;align-items:stretch;margin:6px 0}
+.cut-find input,.cut-find select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:5px;flex:1 1 0;min-width:0;padding:5px 7px;font:12px var(--body)}
+.cut-find input+.btn,.cut-find select~.btn{flex:none}
+.cutlist table.fit tbody tr.group td{padding:0;border:0}
+.cut-heading{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.cut-heading .cut-group{min-width:0;flex:1;border-bottom:0}
+.locate-cuts{flex:none;padding:4px 6px;font:600 11px var(--body);color:var(--accent);border-radius:4px}
+.locate-cuts:hover,.locate-cuts:focus-visible{background:var(--hover);text-decoration:underline}
+td.part .locate-cuts{float:right;padding:1px 4px;margin-left:4px}
+.cut-group{display:flex;align-items:center;gap:5px;width:100%;padding:8px 5px;text-align:left;font:12px var(--body);color:var(--fg);border-bottom:1px solid var(--line)}
+.cut-group b{overflow-wrap:anywhere}
+.cut-group:before{content:"";width:6px;height:6px;flex:none;transform:rotate(-45deg);border:solid var(--muted);border-width:0 1.5px 1.5px 0;margin:0 6px 0 2px}
+.cut-group[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
+.cut-group[aria-expanded=true]:before{transform:rotate(45deg)}
+.cut-group:disabled{opacity:1;cursor:default}
+.cut-group small{margin-left:auto;white-space:nowrap}
+.cut-focus{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px}
+.cut-focus strong{flex:auto;overflow-wrap:anywhere}
+.cut-focus .btn{padding:3px 6px}
+.cut-focus .note{flex-basis:100%}
+.diagrams{scroll-margin-top:48px;margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+.routes{flex-wrap:wrap}
+.diagrams small{color:var(--muted);font-size:11px}
+.diagrams .cut-find:has(select) .btn{flex:none;min-width:28px}
+.nest-options>summary,.nesting div>details>summary{font:600 12px var(--body);padding:5px 0;cursor:pointer;color:var(--accent)}
+.nest-options .nest-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px 10px}
+.nest-controls label:not(.check){justify-content:space-between}
+.nest-controls label:first-child{grid-column:1/-1}
+.nesting .tag{width:auto;height:auto}
+.nest-parts li{padding:4px 0;border-top:1px solid var(--line)}

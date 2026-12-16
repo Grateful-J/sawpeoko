@@ -45,3 +45,13 @@ export function assemblyIndex(graph: { nodes: readonly Node[]; objects: readonly
     return { id: top.id, name: top.name ?? top.label };
   };
 }
+
+// Keep the run position, drop the generator's second counter for display only.
+export function cabinetLabel(name: string): string {
+  return name.replace(/^([A-Z]\d+ · (?:Base|Wall|Pantry|Drawer base|Blind base|Sink base|Trash)) \d+$/, "$1");
+}
+
+/** Match a complete run position (C1 must not find C10), or part of a word. */
+export function cutMatch(text: string, term: string): boolean {
+  return /^[a-z]\d+$/.test(term) ? text.split(/\s+/).includes(term) : text.includes(term);
+}

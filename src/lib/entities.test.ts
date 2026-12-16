@@ -3,7 +3,7 @@ import type { DocState, Entity, MeshData, SectionView, V3 } from "../kernel/type
 import { rng } from "../io/corpus/models";
 import { near } from "./curves";
 import { applySelection, boxSelect, entityKey, eraseOp, eraseOps, heldByModel, highlightFor, modeFor, objectEdges, partsOf, selectionLookup, toSketch, fromSketch } from "./entities";
-import { meshIndex, ownerEdgeCount, ownerSegments } from "./meshIndex";
+import { linedSegments, meshIndex, ownerEdgeCount, ownerSegments } from "./meshIndex";
 
 // Two parts: face 2 of solid 1 (a unit square at z = 1, two triangles) and region 4 of the
 // ground sketch (a unit square at x = 3); one object edge and one sketch edge.
@@ -76,6 +76,20 @@ describe("highlights", () => {
     // Hovering what is already selected adds nothing; hovering the region adds it.
     expect(highlightFor([face], face, m).hoverParts).toEqual([]);
     expect(highlightFor([face], region, m).hoverParts).toEqual([1]);
+  });
+
+  it("a picked solid's soft and hidden edges are not lit: they are no lines", () => {
+    const line = [0, 0, 1, 1, 0, 1];
+    for (const [flag, n] of [[0, 1], [2, 1], [1, 0], [3, 0], [4, 0]]) {
+      const m = { ...mesh(), edgeFlags: new Uint8Array([flag, 0]) };
+      expect(ownerEdgeCount(m, [0])).toBe(n);
+      expect(Array.from(ownerSegments(m, [0]))).toEqual(n ? line : []);
+      const all = linedSegments(m);
+      expect(all.edges.length / 6).toBe(n + 1);
+      expect(Array.from(all.owner)).toEqual(n ? [0, 0, 1, 1] : [1, 1]);
+      // What is measured and snapped to is every edge, as before.
+      expect(Array.from(meshIndex(m).ownerEdges)).toEqual([0, 1]);
+    }
   });
 
   it("a mesh's lookups: each solid's parts and edge segments, built once per mesh", () => {

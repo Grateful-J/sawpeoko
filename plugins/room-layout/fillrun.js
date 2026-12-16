@@ -4,7 +4,7 @@
 // is called, whether the room lets it stand there, and the words the block and the status say. main.js asks, shows the block and
 // presses the buttons. Nothing here is saved in the room: a fill is the cabinet plugin's undo steps. Unit-tested in
 // src/plugins/room-fillrun.test.ts.
-import { alongRun, applianceRunSpans, floorFor, footprint, frameOnRun, frameUnder, halfPieces, membership, MIN_RUN, overlaps, packPlan, runEnds, spansLeft, TOL, wallName, wallsAt, whyNot } from "./room.js";
+import { alongRun, applianceRunSpans, fixedIn, floorFor, footprint, frameOnRun, frameUnder, halfPieces, membership, MIN_RUN, overlaps, packPlan, runEnds, spansLeft, TOL, wallName, wallsAt, whyNot } from "./room.js";
 
 export { wallsAt };
 
@@ -20,12 +20,24 @@ export { wallsAt };
 export const CABINETS = "com.sawhorse3d.cabinet-generator";
 export const OFFERS = "run-offers";
 export const MAKE = "make-on-run";
-/** How many cabinets a run is offered to be filled with. */
+/** How many cabinets a short run is offered to be filled with. */
 export const COUNTS = [1, 2, 3];
 /** The button that puts the block away; the others are `fillRun_<count>`, and `fillRun_p<n>` for the nth pack of standard widths. */
 export const LEAVE_ID = "fillRun_0";
 /** The most cabinets a pack makes (the Cabinet generator's own limit, runmake.js MOST_MADE). */
 export const PACK_MOST = 8;
+/** The width an even fill is suggested nearest to: the shop's 30 in base. A starting value, for choosing between fills only. */
+export const NEAR = 30 * 0.0254;
+/**
+ * How many equal cabinets a space is offered: 1, 2 and 3, or on a longer one the three counts whose widths come nearest `NEAR`
+ * (an 11 ft run in three is 44 in each, past the 36 in shelf span the cabinet itself warns at). Never one that makes a cabinet narrower than the smallest
+ * run (MIN_RUN), but for one cabinet, nor more than a fill may make. @param {number} length in metres @returns {number[]}
+ */
+export function countsFor(length) {
+  const n = Math.round(length / NEAR);
+  const counts = n <= 2 ? COUNTS : [n - 1, n, n + 1].map((c) => c - Math.max(0, n + 1 - PACK_MOST));
+  return counts.filter((c) => c === 1 || length / c >= MIN_RUN - TOL);
+}
 /** A pack's button. @param {number} k its place in the list */
 export const packId = (k) => `fillRun_p${k}`;
 
@@ -78,7 +90,7 @@ export function fillStart(s, total) {
 export const scribeWords = (s, room) => (s.left && s.right ? ` (${room} kept at each wall)` : s.left || s.right ? ` (${room} kept at the wall)` : "");
 
 /** The question for the Cabinet generator. @param {Run} r @param {number} [length] the space to fill (the whole run when not given) */
-export const offersAsk = (r, length = r.to - r.from) => ({ kind: r.kind, length, counts: COUNTS });
+export const offersAsk = (r, length = r.to - r.from) => ({ kind: r.kind, length, counts: countsFor(length) });
 
 /** Whether the space from `a` to `b` on run `r` is still free: on the run, with none of the run's cabinets or appliances in it.
  * @param {Room} room @param {Run} r @param {Cab[]} cabs every cabinet in the model @param {number} a @param {number} b */
@@ -100,11 +112,11 @@ export function fillNote(id, length, offers, why, where, kept = "") {
   if (where) {
     if (offers === null) return { text: `Run ${id}: ${length} free ${where}. Make a cabinet in the Cabinet panel, then Place it.` };
     if (!offers.length) return { text: `Run ${id}: no cabinet fits the ${length} ${where}.`, ...(why ? { more: why } : {}) };
-    return { text: `Run ${id}: ${length} free ${where}${kept}. Fill with:` };
+    return { text: `Run ${id} · ${length} free ${where}${kept}` };
   }
   if (offers === null) return { text: `Run ${id} is empty · ${length}. Make a cabinet in the Cabinet panel, then Place it.` };
   if (!offers.length) return { text: `Run ${id} is ${length}: no cabinet fits it.`, ...(why ? { more: why } : {}) };
-  return { text: `Run ${id} is empty · ${length}${kept}. Fill with:` };
+  return { text: `Run ${id} · ${length}${kept}` };
 }
 
 /** The longest line of the planner's the block shows. */
@@ -124,8 +136,9 @@ export function readOffers(answer, length) {
   const num = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v) && v > 0;
   /** @type {Offer[]} */
   const offers = [];
+  const counts = countsFor(length);
   for (const o of a.offers) {
-    if (!o || typeof o !== "object" || !COUNTS.includes(o.count) || offers.some((x) => x.count === o.count)) continue;
+    if (!o || typeof o !== "object" || !counts.includes(o.count) || offers.some((x) => x.count === o.count)) continue;
     if (num(o.width) && num(o.depth) && num(o.height) && Math.abs(o.width * o.count - length) < 1e-6) offers.push({ count: o.count, width: o.width, depth: o.depth, height: o.height });
   }
   offers.sort((x, y) => x.count - y.count);
@@ -191,6 +204,17 @@ export function emptySpans(room, cabs) {
   return out;
 }
 
+/** What stands on run `id` now: no cabinet, some with space one more could stand in, or all of it taken.
+ * @param {Room} room @param {string} id @param {Cab[]} cabs every cabinet in the model @returns {"empty" | "space" | "filled"} */
+export function runState(room, id, cabs) {
+  const { byRun } = membership(room, cabs);
+  const r = room.runs.find((x) => x.id === id);
+  const on = byRun.get(id) ?? [];
+  if (!r || !on.length) return "empty";
+  const taken = [...on.map((m) => /** @type {[number, number]} */ ([m.t0, m.t1])), ...packPlan(room, r, cabs, byRun).block];
+  return spansLeft(r.to - r.from, taken).some(([a, b]) => b - a >= MIN_RUN - TOL) ? "space" : "filled";
+}
+
 /** The line for one of `emptySpans`. @param {{ run: string, a: number, b: number, where: string }} s @param {(m: number) => string} fmt */
 export const emptyLine = (s, fmt) => (s.where ? `Run ${s.run}: ${fmt(s.b - s.a)} free ${s.where}.` : `Run ${s.run} is empty: ${fmt(s.b - s.a)}.`);
 
@@ -202,6 +226,19 @@ export const emptyLine = (s, fmt) => (s.where ? `Run ${s.run}: ${fmt(s.b - s.a)}
 export function runNeeds(room, r, cabs) {
   const deepest = Math.max(0, ...(membership(room, cabs).byRun.get(r.id) ?? []).map((m) => m.cab.max[1] - m.cab.min[1]));
   return deepest > r.depth + TOL ? deepest : null;
+}
+
+/**
+ * The runs of `next` (the layout a fill was planned on) as deep as the cabinets just made need: run `id` and the runs the fill
+ * added (those `room`, the layout as it is read now, does not have). Every other run keeps the depth it was given.
+ * @param {Room} next @param {Room} room @param {string} id @param {Cab[]} cabs every cabinet in the model @returns {Run[]}
+ */
+export function filledRuns(next, room, id, cabs) {
+  const had = new Set(room.runs.map((r) => r.id));
+  return next.runs.map((r) => {
+    const depth = r.id !== id && had.has(r.id) ? null : runNeeds(next, r, cabs);
+    return depth == null ? r : { ...r, depth };
+  });
 }
 
 /** Why the room refuses a cabinet where it would stand, as one line. @param {string} label @param {string} why as `whyNot` says it */
@@ -264,6 +301,9 @@ export function fillPlan(room, r, offer, cabs, span, floor = { frames: [], ladde
       if (o.wall !== r.wall || o.to <= s0 + TOL || o.from >= s1 - TOL) continue;
       if (o.kind !== "window" ? a.z0 < o.head - TOL : a.z1 > o.sill + TOL && a.z0 < o.head - TOL) return { error: `${c.name} would ${o.kind === "window" ? "cover" : "stand in"} the ${o.kind} on wall ${wallName(r.wall)}: pick another fill, or shorten run ${r.id}.` };
     }
+    // Round the corner (a door on the next wall), and through a wall.
+    const fixed = fixedIn(room, c, r.wall);
+    if (fixed) return { error: `${c.name} would be ${fixed}: pick another fill, or shorten run ${r.id}.` };
   }
   return { data: { kind: r.kind, count, width, ...(offer.widths ? { widths: ws } : {}), frames, labels, title: `Fill run ${r.id} with ${count} ${count === 1 ? "cabinet" : "cabinets"}` }, cabs: made };
 }

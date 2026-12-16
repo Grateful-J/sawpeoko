@@ -424,7 +424,7 @@ function shoppingPages(doc: PdfDoc, title: string, shop: BookletShopping) {
   ];
   for (const c of SHOP_CATEGORIES) {
     const rows = priced.rows.filter((r) => r.category === c.id);
-    if (c.id === "tools" && !rows.length) continue;
+    if ((c.id === "tools" || c.id === "laminate") && !rows.length) continue;
     need(40);
     const over = rows[0]?.overage ?? prefs.overage[c.id];
     p.text(left, y, `${c.label}${rows.length ? ` · overage ${over}%` : ""}`, 12, { bold: true });
@@ -440,7 +440,7 @@ function shoppingPages(doc: PdfDoc, title: string, shop: BookletShopping) {
     y -= 12;
     for (const r of rows) {
       // The name wraps (a part number is never cut off); the numbers sit on its first line.
-      const lines = wrap(`${r.sku ? `${r.sku} · ` : ""}${r.name}${r.material ? ` · ${r.material}` : ""}${r.saw ? " · track saw" : ""}`, 9, 200);
+      const lines = wrap(`${r.sku ? `${r.sku} · ` : ""}${r.name}${r.material ? ` · ${r.material}` : ""}${r.unit === "board" ? " · miter saw" : r.saw ? " · track saw" : ""}`, 9, 200);
       need(12 * lines.length + 2);
       lines.slice(1).forEach((l, k) => p.text(left, y - 11 * (k + 1), l, 9));
       p.text(left, y, lines[0] ?? "", 9);
@@ -461,6 +461,7 @@ function shoppingPages(doc: PdfDoc, title: string, shop: BookletShopping) {
   p.text(left, y, "Total without overage", 10);
   p.text(right, y, money(priced.total), 10, { align: "right" });
   y -= 18;
+  for (const x of priced.problems ?? []) para(`Not counted: ${x}`, 9.5);
   if (priced.unpriced.length) para(`The totals leave out ${priced.unpriced.length} row${priced.unpriced.length === 1 ? "" : "s"} with no price: ${priced.unpriced.map((r) => r.name).join(", ")}.`, 9.5);
   else para("Every row is priced.", 9.5);
   y -= 6;

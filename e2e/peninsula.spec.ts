@@ -3,7 +3,7 @@ import { at, point, type as typeKeys } from "./helpers";
 import { boxed, clickPt, drawRoom, drawRun, empty, fld, generate, openRoomSection, panel, pick, placeAt, roomAction, roomPanel, solidsNow, start, topNames, type } from "./kitchen";
 
 // The owner's peninsula: a line out from a wall with no thickness, a 24 in run on one face (from 27 in out) and a 12 in
-// run on the other (from the wall); two 24 in drawer bases and two 24 wide, 11 1/4 deep bases back to back, and a 27 in
+// run on the other (extended to the wall); two 24 in drawer bases and two 24 wide, 11 1/4 deep bases back to back, and a 27 in
 // wide, 34 1/2 in deep base at the wall end whose doors are in line with the 12 in cabinets' doors and whose box passes
 // the line into the void behind the kitchen-side corner. Room 100 x 90 in; the line at x = 50 from wall 1 (y = 0), 80 in
 // long, so face b is x > 50 (the 24 in run A, its left end 27 in out) and face a x < 50 (the 12 in run B, its left end the far end).
@@ -74,10 +74,11 @@ test("an invisible wall, back to back runs, and a deep cabinet that passes the l
   // An edit typed while the room is rebuilding can be dropped: set both again until the strips on the floor are where they should be.
   await expect(async () => {
     await setRun(page, "A", "27", "48", "24");
-    await setRun(page, "B", "0", "75", "12");
+    // Draw only the shelf row. Placing the deep box must extend it to the wall.
+    await setRun(page, "B", "27", "48", "12");
     await expect.poll(async () => {
       const strips = (await solidsNow(page)).filter((x) => x.max[2] > 0 && x.max[2] < 0.1 && x.max[0] - x.min[0] > 5);
-      return [boxed(strips, [50, 27, null, 74, 75, null]).length, boxed(strips, [38, 0, null, 50, 75, null]).length];
+      return [boxed(strips, [50, 27, null, 74, 75, null]).length, boxed(strips, [38, 27, null, 50, 75, null]).length];
     }, { timeout: 4000 }).toEqual([1, 1]);
   }).toPass({ timeout: 90_000 });
   // The walls are 96 in high and hide the floor from the camera, and the cursor snaps to them: hide them, as a person would to work inside.
@@ -121,7 +122,7 @@ test("an invisible wall, back to back runs, and a deep cabinet that passes the l
   await expect.poll(async () => (await topNames(page)).join("; ")).toBe("A1 · Drawer base 4; A2 · Drawer base 5; B1 · Base 1; B2 · Base 2; B3 · Base 3");
 
   // The check shows no problem: no error, nothing deeper than its run, nothing in a wall.
-  await expect(room(page)).toContainText(/No problems\. 5 cabinets on 2 runs/);
+  await expect(room(page)).toContainText(/Layout fits\. 5 cabinets on 2 runs/);
   await expect(room(page)).not.toContainText(/deeper than|in wall|stands in|in each other|overlap: move one|not square/);
 
   const ss = await parts(page);
@@ -146,4 +147,32 @@ test("an invisible wall, back to back runs, and a deep cabinet that passes the l
   expect(boxed(tops, [50 - 13, 0, 34.5, 50 + 25, 75, 36]).length, JSON.stringify(tops.map((t) => [...t.min, ...t.max]))).toBe(1);
   expect(Math.min(...ss.map((s) => s.min[0]))).toBeGreaterThanOrEqual(50 - 13 - 0.01);
   expect(Math.max(...ss.map((s) => s.max[0]))).toBeLessThanOrEqual(50 + 25 + 0.01);
+
+  // The shelf edge gets the bar. The drawer overhang stays at one inch.
+  await openRoomSection(page, "tops");
+  const side = fld(page, roomPanel, "barSide_1");
+  await side.selectOption({ label: "Run B side" });
+  const preset = fld(page, roomPanel, "barPreset_1");
+  await expect(room(page)).toContainText("Cambria example limit");
+  await expect(room(page)).toContainText("if joined as one base");
+  await preset.selectOption("15");
+  await expect.poll(async () => boxed(await solidsNow(page), [23, 0, 34.5, 75, 75, 34.5 + 30 / 25.4]).length).toBe(1);
+  await preset.selectOption("raised");
+  await expect.poll(async () => boxed(await solidsNow(page), [26, 0, 42 - 30 / 25.4, 50, 75, 42]).length).toBe(1);
+  await expect(room(page)).toContainText("separate riser");
+  await side.selectOption("");
+  await expect(preset).toHaveCount(0);
+
+  // Select the whole island, including the three cabinets hidden on the far side.
+  await openRoomSection(page, "runs");
+  await fld(page, roomPanel, "editRun").selectOption("A");
+  const both = roomAction(page, "selectHalf");
+  await expect(both).toHaveText("Select all 5 on H1 (both sides)");
+  await both.click();
+  await expect(page.locator("#hint")).toContainText("5 cabinets selected");
+  await page.keyboard.press("Delete");
+  await expect.poll(() => topNames(page)).toEqual([]);
+  await expect.poll(() => parts(page)).toEqual([]);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => topNames(page)).toHaveLength(5);
 });

@@ -3,7 +3,7 @@
 // is the bottom, wall 2 the right, wall 3 the top, wall 4 the left) and checked again by reading each cabinet back with
 // alongRun, the way the room finds a cabinet on a run.
 import { describe, expect, it } from "vitest";
-import { COUNTS, doneLine, emptyLine, emptySpans, fillButtons, fillNote, fillPlan, ladderOf, LEAVE_ID, offersAsk, packDoneLine, packId, packLabel, readOffers, runNeeds, spanFree, withUnit, type Offer } from "../../plugins/room-layout/fillrun.js";
+import { countsFor, COUNTS, doneLine, emptyLine, emptySpans, fillButtons, fillNote, fillPlan, ladderOf, LEAVE_ID, offersAsk, packDoneLine, packId, packLabel, filledRuns, readOffers, runNeeds, spanFree, withUnit, type Offer } from "../../plugins/room-layout/fillrun.js";
 import { alongRun, apply, emptyRoom, frameOnRun, membership, runEnds, type Cab, type FrameBox, type Room, type Run } from "../../plugins/room-layout/room.js";
 
 const IN = 0.0254;
@@ -50,7 +50,8 @@ describe("where each cabinet of a fill stands on a run", () => {
     const seen = new Set<boolean>();
     for (const cw of [false, true]) {
       for (const wall of [0, 1, 2, 3]) {
-        const len = [144, 96, 144, 96][wall];
+        // Drawn clockwise the room starts up its short side.
+        const len = (cw ? [96, 144, 96, 144] : [144, 96, 144, 96])[wall];
         for (const kind of ["base", "wall", "tall"] as const) {
           const r = room({}, undefined, cw);
           seen.add(runEnds(r, run(wall, 0, 60)).forward);
@@ -144,7 +145,7 @@ describe("what the room refuses", () => {
 describe("the words", () => {
   const fmt = (m: number) => say(m);
   it("offers: the run is empty and these fill it", () => {
-    expect(fillNote("B", "57 in", [offer(1, 57)])).toEqual({ text: "Run B is empty · 57 in. Fill with:" });
+    expect(fillNote("B", "57 in", [offer(1, 57)])).toEqual({ text: "Run B · 57 in" });
   });
   it("the cabinet plugin did not answer: make one in its panel, then Place it", () => {
     expect(fillNote("B", "57 in", null)).toEqual({ text: "Run B is empty · 57 in. Make a cabinet in the Cabinet panel, then Place it." });
@@ -172,6 +173,32 @@ describe("the words", () => {
   it("what the room asks for", () => {
     expect(offersAsk(run(0, 10, 67))).toEqual({ kind: "base", length: 57 * IN, counts: [1, 2, 3] });
     expect(offersAsk(run(0, 10, 67, "wall")).kind).toBe("wall");
+  });
+});
+
+describe("how many cabinets a space is offered", () => {
+  it("up to 75 in: 1, 2 and 3, as before, but none under the smallest run, 9 in", () => {
+    for (const inches of [27, 33, 57, 66, 74]) expect(countsFor(inches * IN), `${inches} in`).toEqual(COUNTS);
+    expect(countsFor(18 * IN)).toEqual([1, 2]);
+    expect(countsFor(17.9 * IN)).toEqual([1]);
+    expect(countsFor(9 * IN)).toEqual([1]);
+    // Too short for any cabinet: one is still asked for, and the builder says why not.
+    expect(countsFor(5 * IN)).toEqual([1]);
+  });
+  it("a longer one: the three counts nearest 30 in each, worked out by hand", () => {
+    // 11 ft: 44, 33 and 26.4 in. 96 in: 48, 32, 24. 10 ft: 40, 30, 24.
+    expect(countsFor(132 * IN)).toEqual([3, 4, 5]);
+    expect(countsFor(96 * IN)).toEqual([2, 3, 4]);
+    expect(countsFor(120 * IN)).toEqual([3, 4, 5]);
+  });
+  it("never more than one fill makes, however long the wall", () => {
+    expect(countsFor(240 * IN)).toEqual([6, 7, 8]);
+    expect(countsFor(400 * IN)).toEqual([6, 7, 8]);
+  });
+  it("the answer is read for the counts that were asked", () => {
+    const length = 132 * IN;
+    const all = [2, 3, 4, 5].map((count) => ({ count, width: length / count, depth: 0.6, height: 0.8 }));
+    expect(readOffers({ offers: all }, length).offers?.map((o) => o.count)).toEqual([3, 4, 5]);
   });
 });
 
@@ -325,7 +352,7 @@ describe("free space on a run that has cabinets", () => {
     expect(fillPlan({ ...rm, appliances: [range] }, x, offer(2, 57), [])).toEqual({ error: "Run B has an appliance in that space: fill the space beside it." });
   });
   it("the words: the space and where it is", () => {
-    expect(fillNote("B", "33 in", [offer(1, 33)], "", "at its right end")).toEqual({ text: "Run B: 33 in free at its right end. Fill with:" });
+    expect(fillNote("B", "33 in", [offer(1, 33)], "", "at its right end")).toEqual({ text: "Run B · 33 in free at its right end" });
     expect(fillNote("B", "33 in", null, "", "at its right end")).toEqual({ text: "Run B: 33 in free at its right end. Make a cabinet in the Cabinet panel, then Place it." });
     expect(fillNote("B", "10 in", [], "Too narrow for a door.", "between B1 and B2")).toEqual({ text: "Run B: no cabinet fits the 10 in between B1 and B2.", more: "Too narrow for a door." });
   });
@@ -418,6 +445,23 @@ describe("how deep a run must be for the cabinets made on it", () => {
     expect(runNeeds(r, uppers, [...onBase, a, b])).toBeCloseTo(12.75 * IN, 9);
     expect(runNeeds(r, uppers, [...onBase, a, deeper])).toBeCloseTo(13.5 * IN, 9);
     expect(runNeeds(r, base, [...onBase, a, b])).toBeCloseTo(30 * IN, 9);
+  });
+});
+
+describe("the runs after both rows are built", () => {
+  it("only the run filled and the run added are made as deep as their cabinets: another run keeps the depth it was given", () => {
+    const lower = { ...run(2, 10, 67), id: "A" };
+    const upper = { ...run(2, 10, 67, "wall", { depth: 12 * IN }), id: "C" };
+    // Run B was drawn 24 in deep, and the cabinet on it is 26 3/4 in.
+    const other = run(0, 10, 67);
+    const now = room({ runs: [lower, other] });
+    const next = { ...now, runs: [...now.runs, upper] };
+    const ids = (cabs: Cab[], from: number) => cabs.map((c, i) => ({ ...c, id: from + i }));
+    const cabs = [...ids(planned(room(), lower, offer(2, 57, 24.75)).cabs, 1), ...ids(planned(room(), upper, offer(2, 57, 12.75, 30)).cabs, 3), ...ids(planned(room(), other, offer(2, 57, 26.75)).cabs, 5)];
+    // The room read again since (every refresh does): the same runs, other objects.
+    const read = structuredClone(now);
+    expect(filledRuns(next, read, "A", cabs).map((r) => [r.id, inch(r.depth)])).toEqual([["A", 24.75], ["B", 24], ["C", 12.75]]);
+    expect(next.runs.map((r) => inch(r.depth))).toEqual([24, 24, 12]);
   });
 });
 

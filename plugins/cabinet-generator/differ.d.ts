@@ -2,7 +2,7 @@ import type { Sizes } from "./cabinet.js";
 import type { Project } from "./project.js";
 export interface Difference {
   text: string;
-  fix: "kick" | "facing" | "height" | "pulls" | "shop" | null;
+  fix: "kick" | "facing" | "stock" | "height" | "pulls" | "shared" | "shop" | null;
   label?: string;
   kind?: "base" | "wall" | "tall";
   want?: number;

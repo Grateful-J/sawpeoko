@@ -1,0 +1,16 @@
+.wall-editor { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; font-size:13px }
+.wall-editor .cam-form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.wall-editor p { margin:5px 0; line-height:1.45 }
+.wall-tools { display:flex; gap:5px; flex-wrap:wrap }
+.wall-tools .btn { white-space:normal; max-width:100% }
+.wall-tools [aria-pressed=true] { border-color:#ed762e; box-shadow:inset 0 -2px #ed762e }
+.wall-view { display:grid; grid-template-columns:1fr 1.2fr; gap:16px; align-items:center }
+.wall-view select { max-width:100% }
+.wall-drawing { width:100%; height:178px; background:var(--bg); border-radius:6px; padding:8px }
+.wall-readout { padding:10px; border-left:3px solid #26948c; background:var(--bg) }
+@media(max-width:560px) {
+  .wall-view, .wall-editor .cam-form { grid-template-columns:minmax(0,1fr) }
+  .wall-drawing { height:120px }
+}
+.wall-actions { display:flex; justify-content:space-between; gap:8px; align-items:center }
+.wall-editor [aria-invalid=true] { border-color:var(--warn) }

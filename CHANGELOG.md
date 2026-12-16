@@ -22,6 +22,399 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Base under it stands on the ladder.** On a ladder-base project, "Base under it" made new bases on the floor, 3 1/2 in below their ladder; they now stand on the ladder's top, as the project's bases do. Uppers over it are unchanged.
 - **An upper made beside a base hangs at the project's upper bottom, and a base made beside an upper stands on the floor.** An upper added right or left of a base row was made at the base's floor, so it joined the row of bases and no longer offered "Uppers over it". Now it hangs at the upper bottom, and a base beside an upper stands on the floor (the ladder's top on a ladder project). With no project heights it is refused: "An upper beside a base needs the project's upper height: set the heights in Project setup." Cabinets beside one of their own kind are as they were.
 
+### Fixed (Flaw hunt, 2026-12-12)
+
+- **Place**, **Add to run**, a run's fill and **Close gaps** no longer put a cabinet in a half wall, a doorway, over a window or through a wall. They say which, and nothing moves.
+- The room check says a cabinet at a corner that stands in front of the door or window on the next wall. Up to 1 1/2 in of it is a warning with how much.
+- **Generate** and **Add another like this** no longer make a cabinet inside one that stands there already: they name it, and nothing is made.
+- Changing a base frame's settings makes it again under its own cabinets only. It took in the rest of the row, so a cabinet beside it on another frame got a second ladder in the same place, and both were in the cut list.
+- A ladder under a row with a filler narrower than its stock (1 in on 2x4s) no longer has two sleepers in one place: each stands under its own cabinet's side.
+- Undo after a change to a base frame gives the frame back as a base frame, however full the document's store is. On a large kitchen it was forgotten, and the next change built a second ladder through it. Cabinets are kept the same way.
+- **The room is kept however large it grows.** The document kept the last 20 rooms whatever their size; in a finished kitchen they passed the 64 KB a plugin may keep, the write was refused, and the room could no longer be changed. Earlier rooms are kept as far as there is space, and the room as it is always.
+- Names with ñ, ç, à, å, É and the other letters of Western Europe are printed as typed on cut lists, part labels and plans. They came out as "?".
+- Lengths typed in words are read: "6 ft 2 in", "2 feet". A length a hair under zero shows as 0 in feet and inches, not -0.
+- A damaged half wall in a saved room is left out, and the rest of the room still opens.
+
+### Fixed (A first kitchen, start to finish, 2026-12-15)
+
+- **The run sheet no longer tells you to lower the #214's depth per pass.** It said 10.58 mm a pass "can snap the bit" and to set 4 mm or less, against the file it came with and [docs/SPINDLE.md](docs/SPINDLE.md). At 4 mm the 8 mm compression bit cuts the top face with its up-cut tip and chips it. An up-cut length you typed yourself is still warned about, since a slip there makes every pass too deep. The run sheet now says to leave the pass, and why; the Carbide Create check says the same of any compression bit. Other bits are still told to take less. The cut files are unchanged.
+- **Plain plywood alone finishes Project setup.** With only **Unlaminated carcass** typed under Stock, Apply stayed off and asked for the carcass thickness, though the step says to leave unused sheets empty. The plain sheet is now the carcass sheet, and a laminated one can still be typed after it.
+- **The MCP server no longer says a 3/4 in board changed size when it only moved.** 19.05 mm is halfway between two tenths, and rounding noise read it as 19.0 or 19.1. It always reads 19.1 now. Models and cut lists are unchanged.
+- **A long run is suggested cabinets of a sensible width.** Room only ever offered 1, 2 or 3 equal cabinets, so an 11 ft run suggested three at 43 13/16 in, which the cabinet's own check then called too wide for a shelf. It now offers the three counts nearest 30 in each (four at 32 7/8 in there), and none under 9 in. Runs up to 75 in are offered what they were.
+- **"Run A is filled" is said only when it is.** It stayed up after an undo took the cabinets away, and beside "84 in left over". Room also says "1 matching upper", not "1 matching uppers".
+- **The first cabinet of a project is made to the project.** Pressing Generate with no **Start from** made a 34 1/2 in box with a toe kick in a ladder project, and listed it at once under **Differs from Project setup**. A new cabinet now takes the project's base, height and size step as soon as they are set or changed, as the ones after it already did. A height you typed is kept. Cabinets already made are not touched.
+- **Appliance messages use the document's units.** "Run A's widest gap is 23 15/16 in; a range with its sides needs 30 in" was always in decimal inches rounded to 1/8, in a metric document too.
+- **The Appliances group no longer says a run "fits a range" in the place of the range already on it.** The gap it names is what is left beside the appliance being changed.
+- **The Nesting note says what the sheets did with the grain.** It read "Grain kept" with **No grain** picked and parts turned. Footers read "Sizes in inches", not "Sizes in in".
+- **A blind corner cabinet with its blind end the wrong way round is caught.** The check looked 6 in out from the fronts, so a cabinet 6 3/4 in in front of its door passed as "Nothing to warn of". With nothing at its blind end and a cabinet within its door's width at the other, it is now told of, with the button that turns it round.
+- **A row that has its uppers or bases says so**, "Cabinets already stand under this row", in place of a warning to move or delete them.
+- **Room walls and upper cabinets are told apart.** Both were "Wall 2": a door now "hits room wall 2", and an appliance goes "right of C1 · Wall 1".
+- **The Labels button says which labels it makes.** The Cut list's are one per row with a quantity (91 for 114 parts in a first kitchen); the ones with each part's number and cabinet are the last pages of Nesting's **PDF**. The button, its message and the run sheet now say so, and the message no longer counts rows left out of the totals.
+- **The shopping list does not tell you to buy what you have.** It said "Needs 19 · buy 19 · enough on hand". **Buy** now takes off the **have** count, in the list, its cost, the CSV and the Nesting PDF, so a total no longer includes hardware already bought. Empty a **have** to price all of it.
+- **Room says "Layout fits"**, not "No problems", as the Rows panel may be listing a door or drawer that cannot open.
+
+### Added (Holding tabs, 2026-12-15)
+
+- **The Carbide Create files come with holding tabs.** With **Project setup → Router → Parts held by** at **Tabs**, each part gets four or more, off the edges that show where it can be done, in places a trim router can take them off. Before, such a sheet was refused. Files saved with any other answer are what they were. Not cut yet: check one in Carbide Create, then cut scrap.
+- **Parts held by starts at Tabs**, so files saved from now on have tabs unless you pick another way. A "Not said" kept from before becomes Tabs, since it was saved for anyone who had only changed another setting; tape or a skin stays as picked. A part too small for tabs (a 2 in square) or round stops the save by name: pick **Tape, screws or vacuum**. **Check Carbide Create file** now stops a file whose parts have no tabs, where it only warned before.
+- **The run sheet lists the tabs**: how many, how to take them off, which parts need care, and a **T** on the map for each.
+- **The Carbide Create check catches tabs that would be cut away.** Carbide Create measures a Contour's tabs from the bottom of the cut, so a cut 0.5 mm past the sheet takes 0.5 mm off each one. When nothing would be left, the check says so and what to type.
+- The Carbide Create writer can put tabs on an outline, and refuses a file whose tabs would be cut away, missing or off the part.
+- Sawpeoko knows which edges of each nested part show once the cabinet is built: front edges, drawer tops, doors all round.
+- Sawpeoko can work out where a sheet's tabs go: on straight edges clear of the corners, where a trim router sits flat, off the edges that show where it can, and enough of them that no part can turn. A part that cannot be held is refused by its tag. [Holding tabs](docs/HOLDING-TABS.md) has the rules and how to trim them off.
+- A sheet's cutting time counts its tabs: about a second each. On screen they are counted as four a part, so the Nesting section is as quick as before, and the time changes when **Parts held by** does.
+
+### Changed (Project setup, 2026-12-15)
+
+- **Stock** groups the two carcass thicknesses, drawer boxes, and backs with drawer bottoms alongside CNC material choices. **Router** keeps hold-down and leaves VFD speed to the program. **Bits** shows automatic outline planning and optional overrides. **Cabinets** explains overlay and inset and offers bare edges, measured banding or laminate. **Check** separates measurements, warnings and edit links.
+
+### Added (CNC blank sizes, 2026-12-15)
+
+- **Project setup → Stock** can prefer shorter X or Y blanks, and keep larger exceptions within measured limits. Parts turn on them as **Grain** there says. Preview quantities by size and review hold-down space before trimming. Nesting favors an open front-right corner. Verify fixtures and machine travel separately.
+- **What is left** gives a sheet a new file number when its blank is another size, so it never shares one with a file made for the old size.
+
+### Added (Grain free by default, 2026-12-15)
+
+- **Project setup → Stock → Grain** is one answer for every sheet. **No grain** lets parts turn to fit, and doors, fronts and boxes on the same stock share its sheets: the fewest sheets. It is the start for a new setup. **Keep the grain on every sheet** puts it back, and **Set on each sheet** is the boxes as before. A setup you have saved keeps its boxes until you pick.
+
+### Fixed (Stock and part checks, 2026-12-15)
+
+- **Project setup → Check** counts every sheet part, shows unplaced copies separately and compares each group with its assigned stock. A closer thickness on another sheet no longer hides a mismatch. Plywood measurements leave MDF separate. Check and the CNC warning agree at exactly 0.1 mm.
+
+### Added (What is cut and what is left, 2026-12-15)
+
+- **Cut list > Progress** follows the job at the machine. Saving the Carbide Create or CNC files sets the plan; it shows the next sheet, how long is left and how far each cabinet is. Mark a sheet cut, click a part that failed, tick the cabinet to finish first.
+- **Nesting > Lay out** can lay out what is left, or only the parts with no saved sheet. New sheets get new numbers, and once something is cut the whole job is not saved again.
+- **What is left shares sheets**: doors, fronts and boxes on the same stock go on one sheet in that layout, whatever Share sheets says.
+- **Change a cabinet after cutting** and Progress says which saved files not to cut, and for each part already cut whether it still fits, can be trimmed (with a drawing), fits another cabinet, or is cut again.
+- The record is in the project file. Undo in the model does not un-cut a sheet.
+- **The emptiest sheet of each stock is cut last**, so a part that fails goes in its empty area instead of on a new sheet.
+- The app can tell whether a part already cut is still the part the model asks for: same cabinet, material, size, holes and dados, to 0.1 mm. If not, it works out whether the part can be sawn down, fits another cabinet, or has to be cut again.
+- What is left can be laid out by itself, on a copy of the model. Every part keeps the tag on its label.
+
+### Added (Pulls in the door checks, 2026-12-15)
+
+- **Cabinet pulls count when doors and drawers are checked**, 7/8 in out of their fronts. A drawer meets a wall that much sooner. An open door's pull can hit what is beside its hinges, and the line says so. The pulls of a cabinet round the corner or across an aisle count too.
+- **A new range is 27 1/2 in deep**, 30 in to its handle, as measured in the shop. For a range you already placed, press **Use measured depth**.
+
+### Added (Lock and Unlock where you look, 2026-12-15)
+
+- **Select something and a Lock button shows over the top left of the view.** On something locked it says **Unlock** and its name, such as Unlock Room. **Ctrl+L** does the same.
+- **Edit** and the right-click menu now say **Unlock** on something locked. They only ever offered Lock, so the padlock in the Outliner was the one way back.
+
+### Added (Fewer bit changes, 2026-12-15)
+
+- **Project setup → Bits → Minutes for a bit change.** Type how long a change takes you, and each sheet gets the outline bit that finishes the whole job soonest, counting the changes. It follows the cut order you pick, starts a sheet with the bit the last one left in where that helps, and the run sheet says so. Only bits already safe for that sheet are picked. It starts at 4 minutes with the spindle; blank, every file is what it was.
+
+### Added (Range handle in the door checks, 2026-12-15)
+
+- **A range's front handle counts when doors and drawers are checked.** Type **Depth to handle** for the range in Room layout. A new range starts at 30 in from the wall.
+- **Cannot open** now says what it did not check: a range with no handle depth, walls and appliances after the Room was moved, or a cabinet that cannot be built. For a bought pull-out it gives the clear room in front, to compare with the maker's sheet. It used to show nothing, which looked like a pass.
+
+### Fixed (Base frame edits, 2026-12-15)
+
+- A base frame setting changed just as the frame was being rebuilt is now built. The panel showed the new number while the frame kept the old one.
+
+### Added (VFD spindle, 2026-12-15)
+
+- **The spindle's speed is checked.** Project setup takes 8,000 to 24,000 RPM, what the spindle runs, and starts at 18,000. A speed outside that is refused before a file is written.
+- **The 8 mm #214 writes Carbide Create files.** With the spindle picked, it cuts the outlines of 1/2 in and 3/4 in sheets and bores the hinge cups in the same go, so the cups add no bit change. The 1/4 in compression bit cuts the dados, and the outlines of 1/4 in sheets, where the #214's up-cut part would reach the top face. The 1/8 in bit cuts only what the 1/4 in does not fit.
+- The #214's feed is a starting value, marked low confidence: cut scrap first. To take the new bits, open **Project setup** and press **Apply**. Router setups cut as before.
+
+### Fixed (Carbide Create check, 2026-12-15)
+
+- A pocket the bit plainly fits is no longer refused with "can't confirm the bit fits". It hit about 1 pocket in 130, by where the pocket lay on the sheet, and stopped the whole sheet's Carbide Create file.
+
+### Added (Bar cabinet latches, 2026-12-15)
+
+- **6 · Hardware → Zenyoung push latch** leaves door pulls and their holes off the selected cabinet. The shopping list counts the latches and **Cuts and holes** shows how to locate them by hand. Drawer pulls and the chosen hinges stay in place.
+
+### Fixed (Saving right after Generate, 2026-12-15)
+
+- Save pressed the moment a cabinet is made waits for it and saves. It used to say "Finish the cabinet edit, then save again" although nothing was left to finish.
+
+### Added (Cabinet cut order, 2026-12-15)
+
+- **Project setup** previews measured stock before you make a cabinet. Set the starting cut order, Carbide Create hold and cut-through depth, chip warnings, job materials, narrow-part flags, labels and DXF layers once. Check shows the measurements and warns when tabs or a skin require manual setup.
+- **Router → Carbide Create samples** lists how to save a new tab example if needed. The guide records all four demos already received.
+- **Cut list → Nesting → Cut order** brings forward the sheets for lowers, uppers, a run or one cabinet. See when the last carcass parts come off and follow the checklist in the CNC job sheets or Carbide Create run sheet. Mixed sheets, yield and file numbers stay the same.
+
+### Added (Wall measurements, 2026-12-15)
+
+- **Project setup → Hardware → Wall measurements** remembers vents, outlets and rectangles in each model. Change the tape origin per reading. Check the range center, microwave bottom, top exhaust access and remaining storage as the room changes.
+
+### Added (Sheet order, 2026-12-14)
+
+- **Project setup → Stock** separates measured Baltic birch and dealer-faced fronts, even at equal thickness. Apply both stock choices to existing cabinets and pick visible sides in Edge banding.
+- **Shopping list → 4 × 8 sheet order** pairs short CNC blanks after the saw cut, separates long parts, double-faced fronts and plain birch, and shows numbered layouts. Try exposed faces and oversize loose laminate with a separate cutting gap. Save the layout as CSV.
+
+### Added (Laminate bought as sheets, 2026-12-13)
+
+- **A cabinet can be planned for laminate you glue on yourself**: both faces of its doors and drawer faces, its edges as strips of the same sheet, its sides and its underside. The sizes you type stay the finished ones, so every layer comes off the wood: a hinge cup is bored shallower and ends up Blum's 13 mm deep once the laminate is on. A cabinet without it is cut exactly as before.
+- The fit report measures a laminated cabinet with its laminate on, so a door that would reach its neighbour once glued up is an error. Part labels, the cut list and the plans say which pieces a part takes.
+- **Project setup > Laminate facing** can now come as sheets. Type its thickness by itself, its name, the sheet size, what goes on the doors and what goes under the uppers: the same laminate or another, such as a wood tone. New cabinets take it, and one button puts it on every cabinet already drawn.
+- **10 · Edge banding** lists each piece of laminate a cabinet takes. One cabinet can have its own choice there.
+- A ladder base faced with laminate lists the pieces to cut, the ends that show among them.
+- **How many sheets of laminate to buy.** The shopping list counts whole sheets from a real layout, with spares and your price for a sheet. **Laminate cut plan** draws every sheet with its pieces numbered and says which part each one goes on. Save it as a PDF for the bench. A piece larger than your sheet is named, never counted as cut.
+- Room layout measures a laminated cabinet with its laminate on. Spacing, openings and the height of under-cabinet lights are those of the finished cabinets, and the lights section says to fix the channel to the laminate. The review file and the wall plans measure it the same way.
+- A microwave or spice rack drawn in a cabinet laminated from sheets sits where it will once built. The test door says how deep its cup is in the bare wood.
+
+### Added (Cabinets: stepped drawer box corners, 2026-12-13)
+
+- **Drawer box corners > Step in the sides** (5 · Construction). Off unless you pick it. Each side of a drawer box or tray is stepped at both ends and the box's front and back walls sit in the steps, so each wall has a place to go while you glue and brad it. Every cut is in the face the bottom's groove is in: nothing is turned over, and no sheet, layer or bit change is added. The box keeps its outside width, its length and Blum's hook holes. Not on a trash pull-out. The Mini drawer test cut is stepped with its cabinet, and the fit report checks the new joint. A cabinet without it is cut exactly as before.
+
+### Added (Sinks and appliances that look real, 2026-12-13)
+
+- Round handles, knobs and bowls cost nothing while you orbit: the graphics chip picks their outline. Sorting the model's lines after an edit is quicker.
+- Picking a round thing lights its real edges, not every facet.
+- The floor grid fades out far off instead of shimmering.
+- **Real depth.** When the view is still, the insides of sinks, cubbies and gaps go darker, so a bowl looks like a bowl. **View > Corner Shading** turns it off. Orbiting is as quick as it was.
+- Sinks are drawn with round corners, a curved floor, ledges, a rim and a drain, and the countertop opens to match. Cuts and sizes are what they were.
+- Arch, knob and cup pulls read as smooth, not as strips.
+- **Better appliances.** Ranges have round knobs, real burners and three grate sections; doors have eased edges; handles are round bars; the wine fridge shows its racks. A kitchen saved before shows them the next time its room is changed.
+
+### Added (Room layout)
+
+- New microwaves, refrigerators and dishwashers use the shop’s Samsung white glass models. Apply the sizes to an existing appliance with **Use Samsung**. The refrigerator starts at the size measured in the shop, hinges included: 36 × 70 1/4 × 28 3/4 in. A saved one keeps its size until you press **Use measured size**. Set the fridge’s space behind it independently of its depth and choose recessed handles.
+
+- Replace a range hood with an editable Samsung Bespoke microwave. Hide the ductwork behind a separate access panel and check the clear shelf space left above it. The preview stays out of cut files.
+
+- **Inspect before cutting** walks through every Room layout error. See the affected cabinets on the plan, follow them in 3D and check how much of a window or doorway a cabinet covers. Jump to the relevant measurements or use an existing repair.
+
+- Try a two-tier Lazy Susan below an independent corner upper. Check both wall lengths, the post height and the turning circle before committing any floor space. The preview stays out of the cut list.
+
+### Added (Corner upper)
+
+- Compare both bi-fold hinge positions against nearby cabinets and the hood. Try opening stops and pull sizes, add a return divider and review the split shelves and assembly dimensions.
+
+### Added (Hood storage)
+
+- Check an item above the range, see how high you’ll need to reach and try a shelf count that leaves more room.
+
+- Try a compact hood below a cabinet. Compare rear discharge, a boxed turn below a shelf bay or a vertical duct between bays. Check clear dimensions and show the interior before changing the room.
+
+### Added (Pan base)
+
+- Check pan rims, pot handles and lids against the openings, choose extra room and try the other edge of a pan without changing cuts.
+
+- Build a removable rack for pans beside deep cookware with a shelf above. See clear widths and choose a door or open front. Replace an end-of-row blind base while keeping its accessible edge fixed.
+
+### Added (Handles and pulls, 2026-12-13)
+
+- **See the handles.** Doors and drawers show their pulls: bar, arch, knob or cup, in champagne bronze, matte black, brushed nickel, polished chrome or oil-rubbed bronze. Each sits on the holes the cabinet drills. The shopping list names the style, the finish and the hole spacing.
+- **Pick them once.** Project setup > **Hardware** has one row each for upper doors, upper drawers, lower doors and lower drawers, and one finish. **Same on all four** fills the rest. The exact distances are folded under **Where they sit**.
+- **Change your mind, or one cabinet.** One button puts the project's pulls on every cabinet that is off them, in one undo. A cabinet set to **This cabinet's own** is left alone.
+- **Shop > Finishes** is the price list while the project sets the pulls, with a button to change them.
+- Pulls were asked under both Hardware and Cabinets; now only under Hardware. Saved projects and cabinets cut what they did.
+
+### Added (Build review)
+
+- Review site measurements and compare a replacement against a selected cabinet before applying it. See both moving edges and which neighbors follow. Sink-ready cabinets preview preset changes automatically.
+- See the edge held in place when converting an end blind base to pan storage. The preset and Rows shortcut use the same conversion.
+- Check gaps on occupied base runs and see distances to both sides of an unused corner, even after the runs shorten. Verify filler and countertop support on site.
+
+### Added (Settings for every cabinet, 2026-12-13)
+
+- **Say it once.** Project setup > **Cabinets** has fronts (full overlay or inset), the gap between them, hinges and shelves for the whole project. Each starts at **Each cabinet says**.
+- Cabinets made before take them with one button, in one undo. One you change by hand is its own and is left alone. Blind corners, farmhouse sinks and sectioned cabinets keep the full overlay fronts they need.
+
+### Fixed (Saving cabinets)
+
+- Save immediately after editing a cabinet or base frame and reopen it with the changed parts and settings together.
+
+### Fixed (Pulls, 2026-12-13)
+
+- The project's pulls no longer refuse a farmhouse sink base: its short doors keep their pull below the front stretcher.
+
+### Added (Corner uppers, 2026-12-13)
+
+- Check for a hood in the path of the first bi-fold door and see which wall to reconsider.
+- Preview angled jars or one or two upright spice pull-outs. Choose a lower door independently, check the clear opening and keep storage above.
+- Set glass rows and start positions per wall and level. Check an independent Lazy Susan against the case and see how its folding doors work.
+- Choose **Spice rack above** for a selected base cabinet to match its width and position, with a pull-out and closed storage above.
+- Plan one L-shaped upper with different lengths along the two walls. See the gaps to a window or hood and choose shelves, a Lazy Susan, pull-out trays or hanging glass rails at each level. The preview stays out of cutting.
+
+### Added (Built-in microwave, 2026-12-13)
+
+- **Build a tall cabinet around a microwave.** Pick the starting cabinet **Tall · built-in microwave**, or set a section's **Inside** to **Built-in microwave**. Choose Frigidaire Gallery GMBS3068B (27 or 30 in trim), Whirlpool WMBT7030, Summit SMBI24, or type another's sizes.
+- The opening is the maker's cutout. Side strips and rails close the space around the frame, and the doors over and under stay clear of it. When the cabinet is too narrow, too shallow or too low, one button makes it fit.
+- A placed cabinet is checked where it stands: the row warns when a ladder base leaves the microwave's opening under its maker's least height.
+- The microwave is drawn in stainless or black and never cut. The shop sheet names the model to buy, what its shelf carries and where the outlet goes.
+
+### Added (Void fillers, 2026-12-12)
+
+- **Make a cabinet that fills an odd corner.** Pick **Void** and click the empty space between two cabinets or runs: behind an angled wall, round a corner, in a bay. It lights up as the shape a cabinet is cut to. Pick where its front goes, then **Make it**. The countertop runs over it, from one neighbour's to the next.
+- It goes together. The bottom, top and shelves are cut to the space's shape and set every angle, every upright has square ends and plain dados, and the doors hang on ordinary hinges. Each filler has an assembly sheet: the cabinet from above with a letter on every piece, and the build order, one straight move a step. The parts checklist has a section for each.
+- **It follows the room.** Move a wall, a cabinet or a run beside it and the check says it no longer fits, with one button that makes it again. Select it to change its shelves, hinge side, filler strips or front.
+- Room layout now asks the Cabinet generator for three more things, so the Plugins pane asks you to enable it again, once.
+
+### Changed (Cut list and CNC setup, 2026-12-13)
+
+- Choose **Cuts** beside a cabinet or part to see its pieces highlighted on their cutting diagrams. **Back to parts** returns to the same row with your search intact.
+
+- Browse a large kitchen by cabinet position, search for parts and view one diagram or all of them. CNC setup takes you straight to missing outline bit settings. Searches leave totals, cut sizes and exported files unchanged.
+
+### Added (Project edge pulls, 2026-12-12)
+
+- Set Goldenwarm champagne bronze edge pulls in Project setup. Measure the rear pilots once, then apply the hardware to one existing cabinet or the whole kitchen in one undo step. Pulls appear in 3D and on the hardware list. The back face gets the CNC drills.
+
+### Added (Editing existing kitchens, 2026-12-12)
+
+- Click an appliance in a saved room to edit or move it. Add a hood from the range, make or edit a cabinet above the refrigerator, and open the sink choices from a selected sink base.
+- The appliance list shows the run beside each name so you can tell similar appliances apart.
+
+### Added (Sinks and appliances drawn, 2026-12-12)
+
+- **Wine rack**, a new kind of appliance: a bought rack in a run, drawn with its cells, its size typed.
+- **A range, a dishwasher, a wine fridge and a microwave look like themselves**, not gray boxes: knobs, oven door, burners and grates; a pocket handle and a kick plate; shelves behind a framed door. **Color** makes a range, a dishwasher or a microwave white glass (the start), stainless steel or black. A room drawn before shows them the next time it is redrawn.
+- **The countertop opens over an undermount sink**, in its place and its size, and is fitted again when the sink moves or is changed. A window centers on the sink, and the design tips measure from it. The area for an estimate stays whole, and the stone is cut from the sink's own template.
+- **An undermount sink in a sink base.** In **2 · Layout**, pick **Undermount sink**: Kraus Kore KWU110-36 or KWU110-32, Ruvati RVG2080, or another whose sizes you type, in the colors it is sold in. The stretchers are built narrower so the sink goes between them, and the shop sheet says so. A base too narrow for the sink has one button that makes it wide enough. A cabinet with no undermount sink is cut as before.
+
+### Added (Kitchen options, 2026-12-12)
+
+- Plan an open or doored diagonal upper at either end of a wall. Both adjoining walls reserve its space.
+- Start with a narrow spice pull-out, open spice shelves or door baskets, each with a cupboard above. Choose a left or right blind corner wall cabinet from the same picker.
+- Add a range hood in Appliances. Set width, depth, total height and gap above the range. The hood follows the range and automatic upper runs leave room for it.
+
+### Added (Measured windows, 2026-12-12)
+
+- Pick an existing wall and place a window by its distance from either inside corner, width, height and sill. Read the center distance and center a sink or base cabinet under it in one undoable move.
+
+### Added (Peninsula bars and dishwasher trim, 2026-12-12)
+
+- The bar comparison checks both rows where level boxes meet back to back. Confirm the combined base with the fabricator.
+- Set a bar on one side of a peninsula, compare a raised slab with a level top, and see how much projects beyond the shelf panels. Adjust the front and ends of one wall countertop.
+- Preview a dishwasher opening with trim on either side. If space is tight, select the cabinet to narrow. Apply the spacing to move the row and its base in one undo.
+
+### Fixed (Kitchen review, 2026-12-12)
+
+- The **Parts checklist** and the **Assembly sheets** name the right piece for every part. In drawer bases a part could carry another drawer's label, left for right, or none. Print them again if you printed them before this.
+- A base with a stretcher top is a base whatever nailers it has, and a tall cabinet with nailers top and bottom is tall: Room layout now reads a cabinet's kind as Cabinet generator does, so Place offers the right run.
+- Building **Uppers** or **Both** on one run no longer changes the depth of other runs.
+- Selecting a cabinet takes the Kitchen panels less work: each cabinet's settings are read once for a click, and a drawer base is planned again only when its settings change.
+
+### Fixed (Cabinet deletion, 2026-12-12)
+
+- Delete a cabinet and its generated base shortens, splits or disappears with it. The countertop, guides and labels follow in the same undo step. Select a whole run or both sides of a peninsula under **Change run**. Measurements stay available for refilling.
+
+### Added (Stacked boxes, 2026-12-12)
+
+- A cabinet in sections can be built as stacked boxes: in **2 · Layout**, set **Boxes** to **One per section, stacked**. Each section gets its own sides, top, bottom, back and nailer, so a tall cabinet's parts are short enough for the sheet or the bed. A door shared with the section below covers the seam.
+- The cut list names each box's parts ("Box 2 left side") and gives hinge plate heights on that piece. A box too short for its nailers is refused with what to change. No fastener between boxes is named or drilled for.
+- A cabinet that is one box is cut exactly as before.
+
+### Fixed (Peninsula corners, 2026-12-12)
+
+- Extend a shallow shelf row with a deep cabinet. **Place** lines up the fronts and shows how far the back crosses the invisible wall.
+- Snap a dishwasher to that back along the adjoining wall. Rectangular tops meet at the peninsula overhang.
+- **Fit runs and tops to cabinets** now follows resized cabinets on invisible walls while keeping the two faces separate.
+
+### Added (Build a measured run, 2026-12-12)
+
+- Click **Run**, measure a stretch and choose **Lowers**, **Uppers** or **Both**. Kitchen brings the suggested count, widths and cabinet depths into view.
+- Mirror the exact widths of a newly filled lower row above it, or choose a different split. Measuring inside an existing run reuses the available space.
+
+### Added (Handleless cabinet doors, 2026-12-12)
+
+- **Hardware → Hinges → Push to open** pairs a free-swing Blum hinge with a TIP-ON magnetic opener. It removes door pull holes, accounts for the release gap and lists the latch mounting steps and hardware.
+- Unsupported doors stop before generation. Switching back restores the previous pull choice.
+
+### Changed (Cabinet placement and fit, 2026-12-12)
+
+- **Uppers over it** keeps each upper aligned with its base. The browser check now verifies the finished rows even when the status message changes immediately.
+- Close gaps keeps the drawn run length, leaving space for the next cabinet at the free end.
+- Place tries the adjoining wall at a blocked corner. The preview marks the cabinet front and names the wall.
+- Cabinet edits update the ladder, occupied run ends and countertop. Use **Fit runs and tops to cabinets** to repair a saved layout.
+- Cabinet generator reads appliance openings from Room layout. Rows can correct a mismatched opening and shift matching uppers with the row. A linked upper follows its appliance and keeps its own height checks.
+- Door and drawer checks now measure obstacles from the cabinet bottom. An upper above a refrigerator no longer reports a door collision with the case below it.
+
+### Changed (Kitchen workspace, 2026-12-12)
+
+- **Room**, **Cabinet**, **Rows** and **Plugins** each have their own view. **Place** works from the cabinet editor. **Appliances** opens the appliance controls directly. Press **Edit** to return to the cabinet you were working on.
+- **Overview** shows the cabinet's size, layout and materials. Pick a setting from the grid to edit it. The build and copy buttons stay at the bottom as the settings scroll. The controls for a cabinet over the fridge are under **Above a refrigerator**.
+- The placement tests now check the finished cabinet labels and countertop span after the room updates.
+
+### Changed (Kitchen shortcuts, 2026-12-12)
+
+- **Draw the room** and **Make cabinets** open the matching Kitchen section, even if you folded it. On first use, enable the tool there after reviewing its permissions. Room and Cabinet stay in the same order whichever you enable first.
+- The Kitchen and Cut list shortcuts fill the available width. **Plugins** stays highlighted when you jump to a short plugin list, and **Manage Plugins…** waits for the list on first use.
+
+### Changed (Side panel: fewer steps, 2026-12-11)
+
+- **The Kitchen tab has a jump bar.** Chips at its top (Room, Cabinet, Rows, Plugins) bring that panel up, opened, in one click, and the chip of the panel you are reading is lit. The tab was one long scroll of about 4,000 px: the Cabinet panel sat under the Room panel, and the plugin list under both. The bar stays at the top while the panels scroll. Nothing else in the panels moved.
+  How: `src/components/PluginsPane.tsx` (`useJumps`, `jumpLabel`), styles in `src/styles/app.css` (`.jumps`). Tests: `src/components/PluginsPane.test.tsx`.
+- **The plugin list is short.** Each plugin is its name, its state and its buttons; what it does and the permissions it has are folded under **About** (the Enable dialog still shows both before it starts). **Developer: console** is now **Console**. A row was about 230 px of text each.
+  How: `src/components/PluginsPane.tsx` (`Row`). Tests: `src/components/PluginsPane.test.tsx`.
+- **The tabs are in the order of the work, and the app opens on the one you used last.** Kitchen, Cut list, Outliner, Materials, Tags, Styles (Render last, when a render service is set). The tab picked last is kept on this device; with none kept, the app opens on the Outliner as before.
+  How: `src/components/SidePanel.tsx` (`TABS`, `storedPane`, `SIDE_PANE_KEY`). Tests: `src/components/SidePanel.test.ts`, `src/App.test.tsx`.
+- **Plugins › Manage Plugins… and an install show the plugin list.** They opened the Kitchen tab with the list out of sight under the panels; now the list is brought up.
+  How: `src/components/PluginsPane.tsx` (`focusManage`, `shown`). Tests: `src/components/PluginsPane.test.tsx`.
+- **A folded section is one line.** "1 · Size", its summary cut to fit (whole when you point at it), and the arrow, on one row: the Cabinet panel's eleven sections take about half the height they did, so the whole panel fits on a laptop screen. An open section is as it was.
+  How: `src/components/PluginPanel.tsx` (the `section` field), `src/styles/app.css` (`.pf-section`). Tests: `src/components/PluginPanel.test.tsx`.
+- **A panel is headed by its own name.** "Room layout Room layout" is "Room layout"; "Cabinet generator Cabinet" is "Cabinet", with the plugin's name after it in small type.
+  How: `src/components/PluginsPane.tsx`. Tests: `src/components/PluginsPane.test.tsx`, `e2e/plugins-ui.spec.ts`.
+- **The Cut list tab has a jump bar too: Parts, Nesting, Shopping.** Nesting and the Shopping list were opened by buttons under the whole parts list and drawn under it, out of sight. Now one click on **Nesting** at the top opens it and brings it up; **Nesting ›** and **Shopping list ›** bring up what they open as well, and **Parts** goes back. The chips wait for parts, as the buttons do.
+  How: `src/components/CutListPane.tsx`, the bar shared with the Kitchen tab in `src/components/JumpBar.tsx`. Tests: `src/components/CutListPane.test.tsx`; `e2e/cutlist.spec.ts` still finds nothing wider than the 300 px pane.
+- **Rows: Put the row on a ladder base comes first.** The button, Show it in the model and what it makes ("1 ladder, 3 sleepers, 4 in tall…") are under the Ladder base heading; the fifteen sizes to change follow. The button was under all of them. The base frame it makes is the same.
+  How: `plugins/cabinet-generator/main.js` (`rowsBody`).
+
+### Changed (Room kinds and runs: one button for loose cabinets, 2026-12-11)
+
+- **Cabinets on no run get one button, first in the list.** A file as opened said "2 cabinets on wall 1 have no run. [Make run E for them]" and "1 cabinet on wall 3 has no run. [Make run E for them]", two buttons naming one run, and "Not on a run: ... Place puts one on a run." with no button. Now the first line is "4 cabinets stand on no run: no countertop, not in the install plan.", with **Put them on runs**: the runs that can take them are made or lengthened in one step, and their countertops are fitted in the same step. The cabinets it does not cover keep their own line, which says why.
+
+### Fixed (Room kinds and runs, 2026-12-11)
+
+- **The review file's fit check knows the ladder.** The review said every cabinet on a base frame was "3 1/2 in above the floor": its check was given no base frames and no project heights, where the panel gives both. Now a cabinet on a base frame stands on the floor it should, and the heights are read as the panel reads them.
+
+- **A 12 in deep base is a base.** The room read a cabinet's kind from its depth alone, so the owner's 12 in bar bases ("Base 61", "Base 65") were uppers, and Place refused them on the invisible wall's far side. A cabinet the Cabinet generator made now takes its kind from its own parts (its nailers and height), as the generator does, and the review file says the same.
+### Changed (Assembly sheet: Labels column, 2026-12-11)
+
+- **The parts table says which pieces are which.** A **Labels** column at the right of each assembly sheet's parts table lists the nest label of each copy of a part ("12, 13"). Without a nesting it reads "-". The other cells are as they were: the cut size and material still fit on one line.
+  How: `src/plans/assemblyPages.ts` (`partRows`, `partCols`), with the labels from `src/plans/checklist.ts` (`nestTags`). Tests: `src/plans/assemblyLabels.test.ts`.
+
+### Added (Parts checklist, 2026-12-11)
+
+- **`Plans/Parts checklist.pdf`**, a third plan beside the install plan and the assembly sheets. One row per piece, with a tick box to mark it off as it comes off the machine or the saw. Base frames first, then each cabinet in install order (wall by wall, left to right, with its distance from the wall's left end), then the cabinets on no run, then any part that belongs to neither. Each row gives the nest label, the part, its sheet (S or B, as numbered in the nesting), its size and its assembly letter. Without a nesting the labels and sheets read "-" and page 1 says to nest first. A long section continues on the next page with its header repeated.
+  How: `src/plans/checklist.ts` (`checklistPages`), from the same input as the other two plans; `planFiles` returns it as `CHECKLIST_NAME`. The review input takes the model's objects so a placed solid finds its cabinet (`src/review/packet.ts`, not in the packet file). Tests: `src/plans/checklist.test.ts`; file list in `src/plans/planFiles.test.ts` and `e2e/plans-export.spec.ts`.
+### Changed (Lumber is crosscut by hand, never sent to the CNC, 2026-12-11)
+
+- **Boards leave the CNC files.** A board (lumber) went to the CNC as a job sheet and DXF, with "Rip to 3 1/2 in" on each part. Now the router's share is sheets only; a board is crosscut on the miter saw and ripped by hand, and its title says "· miter saw". `boardShare` lists the boards. Sheets, the track saw's share and every other file are as they were.
+
+### Added (Owner's ladder test, 2026-12-11)
+
+- **The kernel checks the ladder: six 2x4s.** A test nests the base's 19 parts (two 80 in rails, two 24 in, two 18 in, thirteen 17 1/4 in sleepers) through the real kernel: six 2x4 x 96 boards, crosscuts only, and no board in the CNC share.
+
+### Changed (A board says Miter saw, 2026-12-11)
+
+- **A board says Miter saw.** A board's tag in the Nesting section read "CNC" (or nothing): a board is never routed. It now reads "Miter saw" with the track saw off or on.
+
+### Added (Use 2x4s in the Nesting section, 2026-12-11)
+
+- **Use 2x4s where the ripped lumber shows.** A ripped Base lumber board is listed in the Nesting section with **Use 2x4s**, the same fix as the export dialog's: one undo step, "Base lumber now comes from 2x4 x 96."
+
+### Added (Use 2x4s, 2026-12-11)
+
+- **A ladder ripped from a wide board is named, with one button.** Base lumber cut from a board wider than its parts (a 6 in board for 3 1/2 in parts) is listed, "Base lumber is ripped from 1 3/4 x 6 x 96: buy 2x4s instead." **Use 2x4s** adds the 2x4 x 96 stick when the library lacks it and sets Base lumber to it, as one undo step: "Base lumber now comes from 2x4 x 96."
+
+### Added (Ladder 2x4 stick, 2026-12-11)
+
+- **Project setup adds a 2x4 x 96 stick for a lumber ladder.** With **Ladder: lumber**, the library gets a board "2x4 x 96" (38 x 89 x 2400 mm in a metric document) if it has none, and Base lumber is cut from it. A stick already there keeps its sizes. The sizes are starting values: the usual dry dressed 2x4, no standard read; measure yours and edit the stock.
+- Nothing changes for a plywood ladder or with heights off: the same ops as before.
+- Sources: `docs/research/kitchen-heights-sources.md`.
+### Added (Slim trash pull-out, 2026-12-11)
+
+- **Rev-A-Shelf 4WCSC-1550DM-1 as a bought pull-out.** Pull-out now offers the full-line unit (Blum slides, one 50 qt bin) beside the Value Line 4VLWCSC. The box is refused under 12 x 22 1/8 x 23 5/8 in inside, with the width that works: on 0.752 in sheet, 13 1/2 in is 11.996 in inside and is refused; 13 9/16 in builds. Each choice shows the opening it needs. A cabinet saved with the 4VLWCSC is unchanged. Sources: `docs/research/hardware-sources.md`.
+
+### Changed (Slim trash pull-out, 2026-12-11)
+
+- **The two trash starting points say which is which.** "Trash pull-out · one 50 qt bin" is now **built here, Blum runners** (18 in), and "Rev-A-Shelf 50 qt kit" is now **slim, Rev-A-Shelf 4WCSC**: 13 3/4 x 24 in (350 x 610 mm), the 4WCSC's 12 in opening plus the sides, rounded up to a clean size, and deep enough for an inset front. A cabinet already made from the old kit preset (the 4VLWCSC, 15 in) opens and cuts exactly as before, and a test opens the cabinets saved by 0.1.0-alpha.6 against their files as they were.
+
+### Fixed (Blind corner reach, 2026-12-11)
+
+- **A cabinet across the room is not round the corner.** A cabinet turned a quarter in front of another's fronts counted as round the corner however far off it stood: the owner's kitchen warned that the trash cabinet across the walkway, 33 1/2 in clear of A1 · Pantry 47's fronts, needed a 57.5 in blind width, and that Base 65 needed 119.75 in. Now a cabinet counts only within 6 in of the fronts (`CORNER_REACH`, a starting value: JLC's widest filler). Sources: `docs/research/blind-corner-sources.md`.
+- **The blind width a corner needs is read from where the neighbour stands.** The need assumed its back was on the corner wall: one pulled off the wall, or standing past the end, was measured as if it were flush. A neighbour flush with the corner gets the same numbers as before (23.969 in need, 26 1/4 in give for a 23 1/4 in base with a 3 in filler).
+- **The end is the one the neighbour's back points to.** A neighbour pulled off the wall in a 24 in base was called the left end, because its box centre was left of the middle. Now the end follows the direction of its back: pulled 5 in off the right wall it is the right end, as a flush one is.
+
 ### Changed (Room layout: a fill leaves room to scribe at a wall, 2026-12-07)
 
 - **A fill against a wall keeps 1/2 in there.** **Fill with** split a run's whole length, wall to wall: a 96 1/2 in run made three cabinets 32.1667 in wide with nothing to scribe, and a wall 3/8 in out of plumb (NAHB, as quoted by WoodWorks) stops the last one going in. Now each end that meets a wall or a half wall keeps 1/2 in (12 mm metric, the Cabinet generator's scribe allowance: a starting value), and the note says so: "Run A is empty · 96 1/2 in (1/2 in kept at each wall)".

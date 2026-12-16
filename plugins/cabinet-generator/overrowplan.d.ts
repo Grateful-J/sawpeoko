@@ -10,11 +10,11 @@ export interface Made {
   frame: Frame;
   over: string[];
 }
-export type Offer = { mode: "uppers" | "base"; error: string } | { mode: "uppers" | "base"; error?: undefined; line: string; depth: number; made: Made[]; label: string; done: string };
+export type Offer = { mode: "uppers" | "base"; error: string; there?: true } | { mode: "uppers" | "base"; error?: undefined; line: string; depth: number; made: Made[]; label: string; done: string };
 
 export function startedOver(draft: Sizes, preset: "wall" | "base" | "tall", project: Project | null, metric: boolean, name: string, width: number, depth: number | null): Sizes;
 
-export function overRowOffer(p: { row: Standing[]; others: Standing[]; project: Project | null; draft: Sizes; metric: boolean; taken: Set<string>; say: (m: number) => string; depths?: { uppers?: number | null; base?: number | null } }): Offer | null;
+export function overRowOffer(p: { spice?: boolean; row: Standing[]; others: Standing[]; project: Project | null; draft: Sizes; metric: boolean; taken: Set<string>; say: (m: number) => string; depths?: { uppers?: number | null; base?: number | null } }): Offer | null;
 export function selectedOf<T extends { id: number }>(row: T[], ids: Set<number>): T[];
 
 export function standingIn(made: { sizes: Sizes; frame: Frame }[], others: Cab[]): string;

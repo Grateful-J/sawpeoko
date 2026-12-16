@@ -232,6 +232,44 @@ describe("each entry is tied to the parts it was made with", () => {
     expect(Object.keys(all)).toEqual(["n3", "n2/9", "n2"]);
   });
 
+  // Found on 2026-12-12 in a saved kitchen of 9 base frames with their store near its budget: a new sleeper spacing for any of the 5
+  // made first, then Undo, and the frame was no longer one of ours. Its entry was the oldest made, so it was the first dropped.
+  it("what was just replaced is kept over what left the model before it, whenever each was made", () => {
+    const x = (c: string) => c.repeat(100);
+    // n1 was made first and has been in the model since; n2 and n3 were replaced long ago.
+    const all: Record<string, string> = { n1: x("a"), n2: x("b"), n3: x("c"), n4: x("d") };
+    prune(all, new Set(["n4"]), 230, ["n1"]);
+    expect(Object.keys(all)).toEqual(["n1", "n4"]);
+  });
+
+  it("with nothing said of what was replaced, an entry live at the last write still outlasts those already gone", () => {
+    const x = (c: string) => c.repeat(100);
+    const all: Record<string, string> = { n1: x("a"), n2: x("b"), n3: x("c"), n4: x("d") };
+    // A write while n1 and n4 are in the model, then n1 is deleted and n5 is made.
+    prune(all, new Set(["n1", "n4"]), 1000);
+    expect(Object.keys(all)).toEqual(["n2", "n3", "n1", "n4"]);
+    all.n5 = x("e");
+    prune(all, new Set(["n4", "n5"]), 340);
+    expect(Object.keys(all)).toEqual(["n1", "n4", "n5"]);
+  });
+
+  it("every frame of a kitchen can be changed and undone in turn, its store at its budget", () => {
+    const entry = (k: number) => ({ sizes: { height: k }, frame: { ...frame }, length: 24, depth: 23.25, fit: "0,48,1200,1162", p: k * 10, n: 5 });
+    const all: Record<string, unknown> = {};
+    const budget = 18 * (JSON.stringify(entry(1)).length + 6);
+    for (let k = 1; k <= 18; k++) all[`n${k}`] = entry(k);
+    // Frames 1 to 9 stand in the model, made first; 10 to 18 were replaced since.
+    const standing = Array.from({ length: 9 }, (_, i) => i + 1);
+    for (const changed of standing) {
+      const next = 100 + changed;
+      all[`n${next}`] = entry(next);
+      prune(all, new Set([...standing.filter((k) => k !== changed), next].map((k) => `n${k}`)), budget, [`n${changed}`]);
+      // Undo: the frame is in the model again, and its entry is there for it.
+      for (const k of standing) expect(all[`n${k}`], `frame ${k} after ${changed} was changed and undone`).toBeDefined();
+      expect(JSON.stringify(all).length).toBeLessThanOrEqual(budget);
+    }
+  });
+
   it("a kitchen of 60 cabinets, each edited 10 times in place and replaced, fits, and every entry the model needs stays", () => {
     const all: Record<string, Kept> = {};
     let id = 1;

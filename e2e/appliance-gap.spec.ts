@@ -6,10 +6,10 @@ import { action, drawRoom, drawRunA, fld, openRoomSection, roomPanel, start } fr
 // wall 1 (y = 0) from x = 0, so its left end, facing the wall, is x = 90: a thing `t` in from the left end stands at x = 90 - t.
 
 const room = (page: Page) => page.locator(`[data-panel="${roomPanel}"]`);
-/** The ranges' boxes (30 in wide, 36 in high), as [x0, x1] in inches, left to right in the model. */
+/** The ranges' cooktops (30 in wide, their top 36 in up), as [x0, x1] in inches, left to right in the model. */
 const ranges = async (page: Page) =>
   (await solids(page))
-    .filter((s) => Math.abs(s.max[0] - s.min[0] - 30) < 0.01 && Math.abs(s.max[2] - 36) < 0.01 && s.min[2] < 0.01)
+    .filter((s) => Math.abs(s.max[0] - s.min[0] - 30) < 0.01 && Math.abs(s.max[2] - 36) < 0.01 && Math.abs(s.min[2] - 35.5) < 0.01)
     .map((s) => [Math.round(s.min[0] * 100) / 100, Math.round(s.max[0] * 100) / 100])
     .sort((p, q) => p[0] - q[0]);
 
@@ -48,4 +48,28 @@ test("with two spaces that hold a range, Add is a button for each, and the range
   await page.keyboard.press("Control+z");
   await expect.poll(() => ranges(page)).toEqual([[30, 60]]);
   await expect(action(page, roomPanel, "appAdd_1")).toBeVisible();
+});
+
+test("dishwasher trim keeps installation clearance separate and can be undone", async ({ page }) => {
+  await start(page, true);
+  await drawRoom(page, 96, 30);
+  await drawRunA(page, "90");
+  await page.keyboard.press("Escape");
+  await openRoomSection(page, "appliances");
+  await fld(page, roomPanel, "appKind").selectOption("dishwasher");
+  await action(page, roomPanel, "appAdd").click();
+  await expect(room(page)).toContainText("DW80BB707012AA");
+  const depth = fld(page,roomPanel,"appDepth");
+  await depth.fill("24");
+  await depth.press("Enter");
+  await action(page,roomPanel,"appSamsung").click();
+  await expect(depth).toHaveValue(/^25\b/);
+  await action(page, roomPanel, "trimPair").click();
+  await expect(room(page)).toContainText("24 in opening · 26 in with trim");
+  const count = async () => (await solids(page)).filter(s => Math.abs(s.max[0]-s.min[0]-1)<0.01 && Math.abs(s.max[2]-33.875)<0.01).length;
+  expect(await count()).toBe(0);
+  await action(page, roomPanel, "trimApply").click();
+  await expect.poll(count).toBe(2);
+  await page.keyboard.press("Control+z");
+  await expect.poll(count).toBe(0);
 });

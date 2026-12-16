@@ -12,6 +12,8 @@
 //   the shop (`once`: a drilling template) is a tool: the most any part asks for, never a sum.
 //   A unit this version does not know (from a newer file) is listed as such, never rounded.
 //   A part placed stretched or mirrored keeps the original's hardware, and is named for checking.
+// - Laminate glued on by hand is cut from its own sheets: the pieces the parts ask for, laid out (`laminate.ts`). It is in no
+//   hardware row. A model with none has no such rows.
 // - Prices are the shop's, not the model's (kept on this device: `shop-store.ts`). A row with no
 //   price is "price not set" and is left out of the total, which says so; never $0.
 // - Bought quantities are rounded up to what can be bought: whole sheets and boards, whole
@@ -23,13 +25,16 @@
 // - Each row's cost is rounded to the cent, and the totals add those rounded costs, so the CSV's
 //   columns add up.
 import type { BomUnitRead, CutList, Nesting } from "../kernel/types";
+import { readPiece } from "../../plugins/cabinet-generator/laminate.js";
 import { field, withBom } from "./csv";
+import { laminateLayouts, sheetWords, tooBigText, type LaminateLayout, type LaminateStock } from "./laminate";
 
-export type ShopCategory = "sheet" | "lumber" | "banding" | "hardware" | "tools";
+export type ShopCategory = "sheet" | "lumber" | "laminate" | "banding" | "hardware" | "tools";
 
 export const SHOP_CATEGORIES: { id: ShopCategory; label: string }[] = [
   { id: "sheet", label: "Sheet goods" },
   { id: "lumber", label: "Solid lumber" },
+  { id: "laminate", label: "Laminate" },
   { id: "banding", label: "Edge banding" },
   { id: "hardware", label: "Hardware" },
   { id: "tools", label: "Tools (once for the shop)" },
@@ -38,10 +43,13 @@ export const SHOP_CATEGORIES: { id: ShopCategory; label: string }[] = [
 /** Overage to start with (percent): assumptions the view states as such, never facts. Banding's is
  * Microvellum's default 5% (its edgeband report adds 1 in per banded side, which the parts carry,
  * then 5%: docs/research/edge-banding-sources.md), a software default, not a standard. */
-export const DEFAULT_OVERAGE: Record<ShopCategory, number> = { sheet: 0, lumber: 20, banding: 5, hardware: 0, tools: 0 };
+export const DEFAULT_OVERAGE: Record<ShopCategory, number> = { sheet: 0, lumber: 20, laminate: 10, banding: 5, hardware: 0, tools: 0 };
 
 /** Where banding's starting overage comes from. */
 export const BANDING_OVERAGE_NOTE = "Microvellum's default, not a standard: its edgeband report adds 1 in per banded side (the Cabinet generator's parts carry that), then 5%";
+
+/** What the laminate's starting overage is. */
+export const LAMINATE_OVERAGE_NOTE = "Spare sheets. 10% is a starting value of ours, rounded up to a whole sheet, not a maker's figure. The count itself is a real layout.";
 
 /** Why sheet goods start at no overage. */
 export const SHEET_OVERAGE_NOTE = "The nesting's sheet count is exact; add overage for spares or mistakes.";
@@ -85,6 +93,11 @@ export interface CheckPart {
 export interface ShoppingOptions {
   /** Count the hardware on parts left out of the cut list's totals (default true). */
   countLeftOut?: boolean;
+  /** The laminate's sheets (Project setup's). Needed once a part carries laminate: without them the list says so and counts none. */
+  laminate?: LaminateStock | null;
+  /** How a length is written, for a piece of laminate that fits no sheet. */
+  say?: (m: number) => string;
+  metric?: boolean;
 }
 
 export interface ShoppingList {
@@ -99,6 +112,10 @@ export interface ShoppingList {
   leftOutCounted: string[];
   /** Parts carrying hardware with copies placed stretched or mirrored. */
   check: CheckPart[];
+  /** Each laminate's pieces on its sheets: what the cut plan draws. Absent when no part carries laminate. */
+  laminate?: LaminateLayout[];
+  /** What of the laminate could not be counted, a line each. */
+  laminateProblems?: string[];
 }
 
 /** A hardware item's key: by part number when it has one, else by its words; and its unit. */
@@ -122,16 +139,28 @@ export function shoppingList(list: CutList | null, nesting: Nesting | null, opts
       else rows.push({ key, category: "lumber", name: g.stock, material: g.material, need: g.count, unit: "board", boardFeet: g.board_feet / g.count });
     });
   }
+  const laminated = !!list?.rows.some((r) => r.qty > 0 && r.bom?.some((b) => readPiece(b.item)));
+  const laminate = laminated && opts.laminate ? laminateFor(list!, opts.laminate, countLeftOut) : [];
+  const say = opts.say ?? ((m: number) => `${Math.round(m * 1000)} mm`);
+  const laminateProblems = laminated && !opts.laminate ? ["The laminate is not counted: its sheets are not known. Set them in Project setup."] : laminate.flatMap((l) => [l.error, tooBigText(l, say)]).filter((x): x is string => x !== null);
+  for (const l of laminate) {
+    if (!l.sheets.length) continue;
+    const on = new Map<string, number>();
+    for (const p of l.sheets.flat()) on.set(l.needs[p.need].what, (on.get(l.needs[p.need].what) ?? 0) + 1);
+    const thick = `${Math.round(l.thickness * 1e5) / 100} mm`;
+    rows.push({ key: `laminate|${l.name}|${thick}|${sheetWords(l.stock, true)}`, category: "laminate", name: `${l.name}, ${thick}, ${sheetWords(l.stock, !!opts.metric)} sheet`, need: l.sheets.length, unit: "sheet", parts: [...on].map(([name, qty]) => ({ name, qty })) });
+  }
   const items = new Map<string, ShopRow>();
   for (const row of list?.rows ?? []) {
     if (row.qty <= 0 || !row.bom?.length) continue;
+    const hardware = laminated ? row.bom.filter((b) => !readPiece(b.item)) : row.bom;
     if (row.included === false) {
       if (!countLeftOut) continue;
       if (!leftOutCounted.includes(row.name)) leftOutCounted.push(row.name);
     }
     if ((row.stretched ?? 0) > 0 && !check.some((c) => c.name === row.name && c.why === "scaled")) check.push({ name: row.name, why: "scaled" });
     if (row.handed > 0 && !check.some((c) => c.name === row.name && c.why === "mirrored")) check.push({ name: row.name, why: "mirrored" });
-    for (const b of row.bom ?? []) {
+    for (const b of hardware) {
       const key = itemKey(b);
       // A tool is bought once, whatever number of parts ask for it.
       const qty = b.once ? b.qty : b.qty * row.qty;
@@ -157,7 +186,16 @@ export function shoppingList(list: CutList | null, nesting: Nesting | null, opts
     excluded: list?.rows.filter((r) => r.included === false).length ?? 0,
     leftOutCounted,
     check,
+    ...(laminated ? { laminate, laminateProblems } : {}),
   };
+}
+
+/** The last layouts, kept: the list on screen, its prices and its files ask for the same ones. */
+let lastLaminate: { list: CutList; key: string; layouts: LaminateLayout[] } | null = null;
+function laminateFor(list: CutList, stock: LaminateStock, countLeftOut: boolean): LaminateLayout[] {
+  const key = JSON.stringify([stock, countLeftOut]);
+  if (lastLaminate?.list !== list || lastLaminate.key !== key) lastLaminate = { list, key, layouts: laminateLayouts(list, stock, countLeftOut) };
+  return lastLaminate.layouts;
 }
 
 /** What the shopping list says about a part to check. */
@@ -197,9 +235,14 @@ export const ORDERED: Readonly<Record<string, number>> = {
   "sku|4VLWCSC-1550DM-1|each": 1,
 };
 
+/** How many of a row are on hand; null when none of it is. */
+export function haveOf(row: Pick<ShopRow, "key">, prefs: Pick<ShopPrefs, "onHand">): number | null {
+  return Object.hasOwn(prefs.onHand, row.key) ? prefs.onHand[row.key] : null;
+}
+
 /** How many more of a row the model needs than are on hand; null when none of it is on hand. */
 export function shortOf(row: ShopRow, prefs: Pick<ShopPrefs, "onHand">): number | null {
-  const have = Object.hasOwn(prefs.onHand, row.key) ? prefs.onHand[row.key] : null;
+  const have = haveOf(row, prefs);
   return have === null ? null : Math.max(0, row.need - have);
 }
 
@@ -223,7 +266,7 @@ export interface PricedRow extends ShopRow {
   overage: number;
   /** Pack size (pieces or pairs) or roll length (metres); null: sold singly, or banding by the metre. */
   pack: number | null;
-  /** Bought for `need` exactly, and with the overage added. */
+  /** Bought for `need` exactly, and with the overage added, less what is on hand. */
   buy: Bought;
   buyOver: Bought;
   /** The price as the shop entered it; null: not set. */
@@ -242,6 +285,8 @@ export interface PricedList {
   unpriced: PricedRow[];
   /** Hours x rate, when both are set. */
   labour: number | null;
+  /** What could not be counted, so is in no row and no total (absent: nothing). */
+  problems?: string[];
 }
 
 function packOf(row: ShopRow, prefs: ShopPrefs): number | null {
@@ -311,8 +356,9 @@ export function priceList(shop: ShoppingList, prefs: ShopPrefs): PricedList {
   const rows: PricedRow[] = shop.rows.map((row) => {
     const overage = overageOf(prefs, row.category);
     const pack = packOf(row, prefs);
-    const buy = bought(row, row.need, pack);
-    const buyOver = bought(row, row.need * (1 + overage / 100), pack);
+    const have = haveOf(row, prefs) ?? 0;
+    const buy = bought(row, Math.max(0, row.need - have), pack);
+    const buyOver = bought(row, Math.max(0, row.need * (1 + overage / 100) - have), pack);
     const p = prefs.prices[row.key];
     const price = typeof p === "number" && Number.isFinite(p) && p >= 0 ? p : null;
     return { ...row, overage, pack, buy, buyOver, price, per: perText(row, pack), cost: price === null ? null : costOf(row, buy, price), costOver: price === null ? null : costOf(row, buyOver, price) };
@@ -327,6 +373,7 @@ export function priceList(shop: ShoppingList, prefs: ShopPrefs): PricedList {
     totalOver: priced.reduce((s, r) => s + Math.round(r.costOver! * 100), 0) / 100,
     unpriced: rows.filter((r) => r.cost === null),
     labour,
+    ...(shop.laminateProblems?.length ? { problems: shop.laminateProblems } : {}),
   };
 }
 
@@ -397,7 +444,7 @@ export function moneyText(n: number, currency: string | null, locale?: string): 
 export const SHOPPING_CSV_TYPE = { description: "Shopping list (CSV)", mime: "text/csv", extensions: [".csv"] };
 
 /** Said wherever the list is written: how quantities are rounded, and what overage is. */
-export const ROUNDING_NOTE = "Quantities to buy are rounded up: whole sheets and boards, whole pairs, whole packs (and rolls, when a size is set). Overage is added before rounding.";
+export const ROUNDING_NOTE = "Quantities to buy are rounded up: whole sheets and boards, whole pairs, whole packs (and rolls, when a size is set). Overage is added before rounding. Hardware on hand is taken off, so it is in no cost: empty its count to price it.";
 export const BANDING_PLACEHOLDER = "No part carries edge banding. A part that does (an item in metres: the Cabinet generator adds one to each part it bands, with its waste) is listed here.";
 
 function money2(n: number): string {
@@ -425,10 +472,11 @@ export function shoppingCsv(p: PricedList, prefs: ShopPrefs): string {
       r.cost === null ? "" : money2(r.cost),
       r.costOver === null ? "" : money2(r.costOver),
       (r.parts ?? []).map((x) => `${x.name} (${trim(x.qty)})`).join("; "),
-      [r.saw ? "track saw" : "", knownUnit(r.unit) ? "" : UNKNOWN_UNIT_NOTE, r.cost === null ? "left out of the total" : ""].filter(Boolean).join("; "),
+      [r.saw ? "track saw" : "", haveOf(r, prefs) ? `${amountText(haveOf(r, prefs)!, r.unit)} on hand, taken off` : "", knownUnit(r.unit) ? "" : UNKNOWN_UNIT_NOTE, r.cost === null ? "left out of the total" : ""].filter(Boolean).join("; "),
     ]);
   }
   if (!p.rows.some((r) => r.category === "banding")) lines.push([label("banding"), "", "", "", "", "", "", "", "", "", "", "", "", BANDING_PLACEHOLDER]);
+  for (const x of p.problems ?? []) lines.push(["Not counted", "", "", "", "", "", "", "", "", "", "", "", "", x]);
   const left = p.unpriced.length ? `Leaves out ${p.unpriced.length} row${p.unpriced.length === 1 ? "" : "s"} with no price: ${p.unpriced.map((r) => r.name).join("; ")}` : "Every row is priced";
   lines.push(["Total", "", "", "", "", "", "", "", "", "", money2(p.total), money2(p.totalOver), "", left]);
   lines.push(["", "", "", "", "", "", "", "", "", "", "", "", "", ROUNDING_NOTE]);

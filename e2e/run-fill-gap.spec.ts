@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { solids } from "./helpers";
-import { action, drawRoom, drawRunA, fld, generate, hint, near, note, panel, roomPanel, selectCabinet, start, topNames } from "./kitchen";
+import { action, drawRoom, drawRunA, fld, generate, hint, near, note, openRoomSection, panel, roomPanel, selectCabinet, start, topNames } from "./kitchen";
 import { applyProject, clearModel } from "./project";
 
 // Free space on a run that has cabinets is filled where the room says it is left over (docs/ONE-FLOW.md, F3): the line has a
@@ -45,8 +45,8 @@ test("space left on a run is filled from its own line: the cabinets stand in it,
 
   // The button asks the question an empty run asks, for that space.
   await gap(page).click();
-  await expect(line(page)).toHaveText("Run A: 28 3/4 in free at its right end (1/2 in kept at the wall). Fill with:");
-  await expect(fill(page, 1)).toHaveText("1 × 28 1/4 in");
+  await expect(line(page)).toHaveText("Run A · 28 3/4 in free at its right end (1/2 in kept at the wall)");
+  await expect(fill(page, 1)).toHaveText("Build 1 × 28 1/4 in");
   await expect(fill(page, 2)).toHaveText("2 × 14 1/8 in");
   await fill(page, 2).click();
   await expect.poll(() => names(page)).toEqual(["A1 · Base 1", "A2 · Base 2", "A3 · Base 3"]);
@@ -57,7 +57,7 @@ test("space left on a run is filled from its own line: the cabinets stand in it,
     near(c.x[1], hi, 0.01);
   }
   // Nothing left to say: the space is taken, the countertop was fitted in the same press, and the question is gone.
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 3 cabinets on 1 run.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 3 cabinets on 1 run.");
   await expect(room(page)).not.toContainText("left over");
   await expect(room(page)).not.toContainText("countertops do not match");
   await expect(line(page)).toHaveCount(0);
@@ -67,16 +67,16 @@ test("space left on a run is filled from its own line: the cabinets stand in it,
   // That end meets no wall: filled to the end, as before.
   await expect(room(page)).toContainText("Run A: 28 1/4 in left over at its left end.");
   await gap(page).click();
-  await expect(line(page)).toHaveText("Run A: 28 1/4 in free at its left end. Fill with:");
+  await expect(line(page)).toHaveText("Run A · 28 1/4 in free at its left end");
   await fill(page, 2).click();
   await expect.poll(() => names(page)).toEqual(["A1 · Base 1", "A2 · Base 4", "A3 · Base 2", "A4 · Base 3"]);
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 4 cabinets on 1 run.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 4 cabinets on 1 run.");
   await expect(room(page)).not.toContainText("labels are out of date");
 
   // Leave it empty puts the question away; the line and its button stay.
   await remove(page, "A4 · Base 3");
   await gap(page).click();
-  await expect(line(page)).toHaveText("Run A: 14 5/8 in free at its right end (1/2 in kept at the wall). Fill with:");
+  await expect(line(page)).toHaveText("Run A · 14 5/8 in free at its right end (1/2 in kept at the wall)");
   await fill(page, 0).click();
   await expect(line(page)).toHaveCount(0);
   await expect(gap(page)).toHaveText("Fill the 14 5/8 in");
@@ -97,14 +97,53 @@ test("on a ladder project the new cabinets stand on the ladder that is there: no
   const floor = (await standing(page, 28.5, 57, true)).z[0];
   expect(floor).toBeGreaterThan(3);
 
-  // The ladder still runs the whole 57 in after A2 is deleted: the new cabinets stand on it, not in it.
+  // The 56 1/2 in ladder shortens to 28 1/4 in, then grows again when the gap is filled.
+  const rails = async () => (await solids(page)).filter((s) => Math.abs(s.min[2]) < 0.01 && Math.abs(s.max[2] - floor) < 0.01);
+  const left = async () => Math.min(...(await rails()).map((s) => s.min[0]));
   await remove(page, "A2 · Base 2");
+  near(await left(), 28.75, 0.01);
   await gap(page).click();
   await fill(page, 2).click();
   await expect.poll(() => names(page)).toEqual(["A1 · Base 1", "A2 · Base 2", "A3 · Base 3", "Base frame 1"]);
   await expect(hint(page)).toContainText("Run A: 2 cabinets, 14 1/8 in each, on Base frame 1.");
+  near(await left(), 0.5, 0.01);
   for (const [lo, hi] of [[14.625, 28.75], [0.5, 14.625]]) near((await standing(page, lo, hi, true)).z[0], floor, 0.01);
-  await expect(note(page, roomPanel, "status")).toHaveText("No problems. 3 cabinets on 1 run.");
+  await expect(note(page, roomPanel, "status")).toHaveText("Layout fits. 3 cabinets on 1 run.");
+});
+
+test("deleting the middle splits the ladder, then selecting the row clears both frames in one step", async ({ page }) => {
+  test.setTimeout(240_000);
+  await start(page, true);
+  await fld(page, panel, "preset").selectOption("base");
+  await generate(page, "Base 1");
+  await applyProject(page, { carcass: "0.752", base: "frame", heights: true });
+  await clearModel(page);
+  await drawRoom(page, 96, 30);
+  await drawRunA(page, "72");
+  await fill(page, 3).click();
+  await expect.poll(() => names(page)).toHaveLength(4);
+  const original = await names(page);
+  await remove(page, "A2 · Base 2");
+  const frames = async () => (await names(page)).filter((n) => n.startsWith("Base frame"));
+  await expect.poll(frames).toHaveLength(2);
+  const crossesMiddle = async () => (await solids(page)).some((s) => s.min[2] < 0.01 && s.max[2] > 1 && s.max[2] < 5 && s.min[0] < 36 && s.max[0] > 36);
+  expect(await crossesMiddle()).toBe(false);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => names(page)).toEqual(original);
+  expect(await crossesMiddle()).toBe(true);
+  await page.keyboard.press("Control+Shift+z");
+  await expect.poll(frames).toHaveLength(2);
+  await openRoomSection(page, "runs");
+  await fld(page, roomPanel, "editRun").selectOption("A");
+  await action(page, roomPanel, "selectRun").click();
+  await expect(hint(page)).toContainText("2 cabinets selected");
+  await page.keyboard.press("Delete");
+  await expect.poll(() => names(page)).toEqual([]);
+  // Change run remains focused, so the fill choices replace the empty-run notice.
+  await expect(line(page)).toContainText("Run A · 72 in");
+  await expect(fill(page, 3)).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect.poll(frames).toHaveLength(2);
 });
 
 test("an empty run says so with the same button, once the question at the top is put away", async ({ page }) => {
@@ -113,7 +152,7 @@ test("an empty run says so with the same button, once the question at the top is
   await drawRoom(page, 96, 30);
   await drawRunA(page, "57");
   // Just drawn: the question is at the top, and the room does not say it a second time.
-  await expect(line(page)).toHaveText("Run A is empty · 57 in (1/2 in kept at the wall). Fill with:");
+  await expect(line(page)).toHaveText("Run A · 57 in (1/2 in kept at the wall)");
   await expect(gap(page)).toHaveCount(0);
   await fill(page, 0).click();
   await expect(line(page)).toHaveCount(0);
@@ -121,7 +160,7 @@ test("an empty run says so with the same button, once the question at the top is
   await expect(gap(page)).toHaveText("Fill the 57 in");
   // The button asks again, and the fill is the one an empty run always had.
   await gap(page).click();
-  await expect(line(page)).toHaveText("Run A is empty · 57 in (1/2 in kept at the wall). Fill with:");
+  await expect(line(page)).toHaveText("Run A · 57 in (1/2 in kept at the wall)");
   await fill(page, 2).click();
   await expect.poll(() => names(page)).toEqual(["A1 · Base 1", "A2 · Base 2"]);
   await expect(room(page)).not.toContainText("is empty");

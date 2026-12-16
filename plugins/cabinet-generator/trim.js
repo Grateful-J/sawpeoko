@@ -10,8 +10,10 @@
 //
 // Axes are the cabinet's (cabinet.js): x across from its left side, y back from the carcass
 // front, z up from its bottom (the floor, for a cabinet with a toe kick).
-import { hasDoors, hasFaces } from "./sections.js";
-import { bandFor, bandList, bandPart, doorThick, exactThickness, MATERIALS, plan, stockMaterial } from "./cabinet.js";
+import { microLow } from "./microwave.js";
+import { between, hasDoors, hasFaces, sectionsOf } from "./sections.js";
+import { faceLam, frontLam, lamOn, lamStrips, pieceItem, sheetOf, sideLam, stripItems, underLam } from "./laminate.js";
+import { bandFor, bandList, bandPart, doorCore, doorStandOff, doorThick, exactThickness, frontThick, MATERIALS, plan, stockMaterial } from "./cabinet.js";
 import { partMesh } from "./mesh.js";
 import { apply, invert, TOUCH } from "./row.js";
 import { LAMINATE_MAX, LAMINATE_MIN } from "./trimsizes.js";
@@ -183,20 +185,19 @@ export function trimUsed(s) {
  * (the door's own sheet when the cabinet has one; none for open shelves, or inset fronts). @param {Sizes} s */
 export function frontProud(s) {
   if (s.front !== "overlay") return 0;
-  const door = hasDoors(s) ? doorThick(s) : 0;
-  const drawer = hasFaces(s) ? s.frontThickness : 0;
+  const door = hasDoors(s) ? doorThick(s) + doorStandOff(s) : 0;
+  const drawer = hasFaces(s) ? frontThick(s) : 0;
   return Math.max(door, drawer);
 }
 
 /**
  * The laminate on each side of a cabinet, glued on by hand: its thickness, or 0 where the side
  * has none. The cabinet's typed width is its finished width, laminate included: the carcass is
- * that less both, and stands `left` in from the finished left face.
+ * that less both, and stands `left` in from the finished left face. A cabinet whose laminate is cut
+ * from sheets (laminate.js) has that laminate on its sides too.
  * @param {Sizes} s @returns {{ left: number, right: number }}
  */
-export function laminateOf(s) {
-  return { left: s.endLeft === "laminate" ? s.endLaminate : 0, right: s.endRight === "laminate" ? s.endLaminate : 0 };
-}
+export const laminateOf = (s) => sideLam(s);
 
 /** Why a laminate cannot be used, or null: its thickness outside a measured band's limits.
  * @param {Sizes} s @param {boolean} metric @returns {string | null} */
@@ -223,7 +224,7 @@ export function trimEnds(s) {
     const word = side === "left" ? "Left" : "Right";
     /** @type {Piece[]} */
     const out = [];
-    if (kind === "panel") out.push({ kind: "panel", width: s.thickness, label: `${word} end panel` });
+    if (kind === "panel") out.push({ kind: "panel", width: s.thickness + 2 * frontLam(s), label: `${word} end panel` });
     else if (kind === "filler" || kind === "scribe") out.push({ kind: "filler", width: side === "left" ? s.fillerLeft : s.fillerRight, label: `${word} ${kind === "scribe" ? "scribe filler" : "filler"}` });
     if (open !== "none" && openWidth > 0) out.push({ kind: "opening", width: openWidth, label: APPLIANCES[open].short, open });
     return out;
@@ -249,7 +250,7 @@ export function trimParts(s, metric) {
   const kick = s.base === "toekick" ? s.toeKick : 0;
   const stockName = stockMaterial(s.endStock === "doors" ? "doors" : "carcass", s.stock, s.doorStock).name;
   // Pieces beside the cabinet are cut at the carcass's thickness (the row's widths rest on it): not out of a door sheet of another.
-  if (s.endStock === "doors" && doorThick(s) !== T && [s.endLeft, s.endRight].some((k) => k === "panel" || k === "filler" || k === "scribe")) return fail("End panels and fillers in door plywood need doors as thick as the box: set End stock to Carcass plywood.");
+  if (s.endStock === "doors" && doorCore(s) !== T && [s.endLeft, s.endRight].some((k) => k === "panel" || k === "filler" || k === "scribe")) return fail("End panels and fillers in door plywood need doors as thick as the box: set End stock to Carcass plywood.");
   const stockWord = s.endStock === "doors" ? "door plywood" : "carcass plywood";
   if (!(s.endScribe >= 0)) return fail("The scribe allowance cannot be less than 0.");
   if (!(s.openLeftWidth >= 0) || !(s.openRightWidth >= 0)) return fail("An opening's width cannot be less than 0.");
@@ -257,6 +258,8 @@ export function trimParts(s, metric) {
     if ((kind === "filler" || kind === "scribe") && !(w > 0)) return fail(`The ${side} filler needs a width more than 0.`);
   const lamIssue = laminateIssue(s, metric);
   if (lamIssue) return fail(lamIssue);
+  /** The laminate on both faces of an end panel, and on the face of a filler and a skin (0: none). */
+  const [both, face] = [frontLam(s), faceLam(s)];
   const lam = laminateOf(s);
   /** The carcass's width: the finished width less the laminate on its sides. */
   const carcassWidth = s.width - lam.left - lam.right;
@@ -277,7 +280,7 @@ export function trimParts(s, metric) {
     const name = side === "left" ? "Left end panel" : "Right end panel";
     // [thickness, depth, height], as a side: its front edge is low on y, its bottom low on z.
     const size = /** @type {V3} */ ([T, proud + s.depth + s.endScribe, s.height - z0]);
-    const at = /** @type {V3} */ ([side === "left" ? -T : s.width, 0 - proud, z0]);
+    const at = /** @type {V3} */ ([side === "left" ? -T - both : s.width + both, 0 - proud, z0]);
     const which = band && s.endBand !== "none" ? /** @type {import("./cabinet.js").EdgeName[]} */ (s.endBand === "front" ? ["front"] : s.endBand === "frontBottom" ? ["front", "bottom"] : ["front", "bottom", "top"]) : [];
     /** @type {Part} */
     let part;
@@ -288,14 +291,18 @@ export function trimParts(s, metric) {
       } catch (e) {
         return fail(e instanceof Error ? e.message : String(e));
       }
-      const bom = [...new Set(b.bands.map((e) => e.band))].map((n) => {
+      const bom = lamStrips(s) ? stripItems(s, b.bands.map((e) => e.run), T) : [...new Set(b.bands.map((e) => e.band))].map((n) => {
         const metres = b.bands.filter((e) => e.band === n).reduce((m, e) => m + e.run + s.bandWasteEnd, 0);
         return /** @type {import("./cabinet.js").BomItem} */ ({ item: `Edge banding, ${bandSet[n - 1].label}`, qty: Math.ceil(metres * 1000 - 1e-6) / 1000, unit: "m" });
       });
       part = { name, material: stockName, blank: b.blank, copies: [{ at: /** @type {V3} */ (at.map((v, k) => v + b.offset[k])), name }], mesh: partMesh(name, b.blank), grain: upright(b.blank), bom, finished: size, offset: b.offset, bands: b.bands };
       const metres = bom.reduce((m, x) => m + x.qty, 0);
-      rows.push([name, `Edge band the ${which.join(", ")} ${which.length === 1 ? "edge" : "edges"} (${bandSet[band.n - 1].label}): finished ${len(size[1], metric)} x ${len(size[2], metric)}, cut ${len(b.blank[1], metric)} x ${len(b.blank[2], metric)}; ${Math.round(metres * 1000) / 1000} m of band, with waste`, "-", "-", "Edge band"]);
+      rows.push([name, `${lamStrips(s) ? "Edge strips on" : "Edge band"} the ${which.join(", ")} ${which.length === 1 ? "edge" : "edges"} (${bandSet[band.n - 1].label}): finished ${len(size[1], metric)} x ${len(size[2], metric)}, cut ${len(b.blank[1], metric)} x ${len(b.blank[2], metric)}${lamStrips(s) ? "" : `; ${Math.round(metres * 1000) / 1000} m of band, with waste`}`, "-", "-", "Edge band"]);
     } else part = { name, material: stockName, blank: size, copies: [{ at, name }], mesh: partMesh(name, size), grain: upright(size) };
+    if (both) {
+      part = { ...part, finished: [T + 2 * both, size[1], size[2]], offset: [both, part.offset?.[1] ?? 0, part.offset?.[2] ?? 0], bom: [...(part.bom ?? []), pieceItem(sheetOf(s), "end panel face", size[2], size[1], 2)] };
+      rows.push([name, `Laminate both its faces: it finishes ${exactThickness(T + 2 * both, metric)} thick`, "-", "-", "Hand"]);
+    }
     parts.push(part);
     const front = proud > 0 ? `its front flush with the ${s.layout === "drawers" || s.layout === "trash" ? "drawer fronts" : "doors"}` : "its front flush with the carcass";
     const down = z0 > 0 ? "its bottom flush with the cabinet's bottom" : kick > 0 ? "down to the floor, over the toe kick" : "the cabinet's full height";
@@ -307,7 +314,7 @@ export function trimParts(s, metric) {
   for (const side of /** @type {const} */ (["left", "right"])) {
     if ((side === "left" ? s.endLeft : s.endRight) !== "laminate") continue;
     const word = side === "left" ? "Left" : "Right";
-    const th = len(s.endLaminate, metric);
+    const th = len(side === "left" ? lam.left : lam.right, metric);
     rows.push([`${word} laminate`, `${word} side: laminate its outer face by hand after assembly, ${len(s.depth, metric)} x ${len(s.height, metric)}, ${th} laminate; the cabinet's width, ${len(s.width, metric)}, includes it (the carcass is ${len(carcassWidth, metric)})`, "-", "-", "Hand"]);
   }
 
@@ -322,16 +329,19 @@ export function trimParts(s, metric) {
     // scribe's extra on the side away from the cabinet.
     const size = /** @type {V3} */ ([w + extra, T, s.height - kick]);
     const at = /** @type {V3} */ ([side === "left" ? -w - extra : s.width, 0, kick]);
-    parts.push({ name, material: stockName, blank: size, copies: [{ at, name }], mesh: partMesh(name, size), grain: upright(size) });
+    // Its face is laminated like the edges beside it: the wood stands a layer back, so the face is flush.
+    if (face) at[1] += face;
+    parts.push({ name, material: stockName, blank: size, copies: [{ at, name }], mesh: partMesh(name, size), grain: upright(size), ...(face ? { finished: /** @type {V3} */ ([size[0], T + face, size[2]]), offset: /** @type {V3} */ ([0, face, 0]), bom: [pieceItem(sheetOf(s), "filler face", size[2], size[0])] } : {}) });
+    if (face) rows.push([name, "Laminate its face", "-", "-", "Hand"]);
     rows.push([name, `Filler ${len(w, metric)} wide in ${stockWord}, ${exactThickness(T, metric)}, its face flush with the carcass front${kick > 0 ? ", above the toe kick" : ""}. Screw through the cabinet's side into its edge (IKEA's planning guide), fixed before the cabinet is installed (Decor Cabinets' installation guide); not drilled`, "-", "-", "Hand"]);
     if (kind === "scribe") rows.push([name, extra > 0 ? `Cut ${len(extra, metric)} wider on its wall side (the scribe allowance, your setting): scribe it to the wall by hand, tracing the wall with a block and a pencil (IKEA's planning guide), down to ${len(w, metric)}` : "A scribe filler with no scribe allowance is a plain filler: set the allowance (Ends, fillers and openings) to cut it wider", "-", "-", extra > 0 ? "Hand" : "Check"]);
   }
 
   // --- the toe-kick skin: in front of the kick, under the cabinet and its fillers ------------
   if (s.base === "toekick" && s.kickSkin !== "none") {
-    const ts = s.kickSkin === "back" ? s.backThickness : s.kickSkin === "doors" ? doorThick(s) : s.thickness;
+    const ts = s.kickSkin === "back" ? s.backThickness : s.kickSkin === "doors" ? doorCore(s) : s.thickness;
     const material = s.kickSkin === "back" ? MATERIALS.back.name : stockMaterial(s.kickSkin === "doors" ? "doors" : "carcass", s.stock, s.doorStock).name;
-    if (!(s.toeSetback - ts > 0)) return fail(`The kick setback (${len(s.toeSetback, metric)}) must be more than the skin's ${exactThickness(ts, metric)}, or the skin stands in front of the cabinet: set the kick back further, or skin it in thinner stock.`);
+    if (!(s.toeSetback - ts - face > 0)) return fail(`The kick setback (${len(s.toeSetback, metric)}) must be more than the skin's ${exactThickness(ts + face, metric)}, or the skin stands in front of the cabinet: set the kick back further, or skin it in thinner stock.`);
     // A filler and an end panel flush with the box's bottom stand over the kick: the skin runs
     // under them; an end panel to the floor closes the kick, and the skin stops at it.
     const beyond = (/** @type {"left" | "right"} */ side) => {
@@ -344,7 +354,8 @@ export function trimParts(s, metric) {
     const x0 = lam.left - beyond("left");
     const length = carcassWidth + beyond("left") + beyond("right");
     const size = /** @type {V3} */ ([length, ts, kick]);
-    parts.push({ name: "Toe kick skin", material, blank: size, copies: [{ at: [x0, s.toeSetback - ts, 0], name: "Toe kick skin" }], mesh: partMesh("Toe kick skin", size), grain: length >= kick ? "length" : "width" });
+    parts.push({ name: "Toe kick skin", material, blank: size, copies: [{ at: [x0, s.toeSetback - ts, 0], name: "Toe kick skin" }], mesh: partMesh("Toe kick skin", size), grain: length >= kick ? "length" : "width", ...(face ? { finished: /** @type {V3} */ ([length, ts + face, kick]), offset: /** @type {V3} */ ([0, face, 0]), bom: [pieceItem(sheetOf(s), "toe kick face", length, kick)] } : {}) });
+    if (face) rows.push(["Toe kick skin", "Laminate its face", "-", "-", "Hand"]);
     rows.push(["Toe kick skin", `${len(length, metric)} x ${len(kick, metric)} in ${s.kickSkin === "back" ? "back" : s.kickSkin === "doors" ? "door" : "carcass"} plywood, ${exactThickness(ts, metric)}, in front of the toe kick: glue and pin or screw it on from behind. Scribe it to the floor as needed (Decor Cabinets' installation guide: "Scribe the toe kick as needed")`, "-", "-", "Hand"]);
   }
 
@@ -363,11 +374,15 @@ export function trimParts(s, metric) {
  * plan(), with the cabinet's row features: its end panels, fillers and skin added to its parts,
  * their rows to Cuts and holes. A cabinet that uses none gets plan()'s own result, untouched.
  * A cabinet with a side laminated by hand is planned as its carcass: the plan of the typed
- * (finished) width less the laminate, every part copy then moved in by the left laminate.
+ * (finished) width less the laminate, every part copy then moved in by the left laminate. One with
+ * its underside laminated (laminate.js) is planned that layer shorter and lifted by it, so its typed
+ * height is its finished height. Each laminated face is on the shopping list of the part it covers.
  * @param {Sizes} s @param {boolean} metric @returns {ReturnType<typeof plan>}
  */
 export function planCabinet(s, metric) {
   const lam = laminateOf(s);
+  const under = underLam(s);
+  const lift = under?.thickness ?? 0;
   const narrowed = lam.left > 0 || lam.right > 0;
   if (narrowed) {
     const bad = laminateIssue(s, metric);
@@ -376,12 +391,50 @@ export function planCabinet(s, metric) {
       return p.error ? p : { ...p, error: bad, parts: [], rows: [] };
     }
   }
-  const p = plan(narrowed ? { ...s, width: s.width - lam.left - lam.right } : s, metric);
-  if (p.error || !trimUsed(s)) return p;
+  const p = plan(narrowed || lift ? { ...s, width: s.width - lam.left - lam.right, height: s.height - lift } : s, metric);
+  if (p.error || (!trimUsed(s) && !lift)) return p;
   const t = trimParts(s, metric);
   if (t.error) return { ...p, error: t.error, parts: [], rows: [] };
-  const own = lam.left > 0 ? p.parts.map((x) => ({ ...x, copies: x.copies.map((c) => ({ ...c, at: /** @type {V3} */ ([c.at[0] + lam.left, c.at[1], c.at[2]]) })) })) : p.parts;
-  return { ...p, parts: [...own, ...t.parts], rows: [...p.rows, ...t.rows] };
+  const own = lam.left > 0 || lift > 0 ? p.parts.map((x) => ({ ...x, copies: x.copies.map((c) => ({ ...c, at: /** @type {V3} */ ([c.at[0] + lam.left, c.at[1], c.at[2] + lift]) })) })) : p.parts;
+  if (p.grips) for (const grip of p.grips) {
+    if (lam.left) grip.x += lam.left;
+    if (lift) grip.z += lift;
+  }
+  const rows = [...p.rows, ...t.rows];
+  if (under) rows.push(["Underside laminate", `Laminate the cabinet's bottom by hand after assembly, ${len(s.width - lam.left - lam.right, metric)} x ${len(s.depth, metric)}, ${under.name}, ${len(under.thickness, metric)}${narrowed ? ", before the sides, whose laminate covers its edge" : ""}; the cabinet's height, ${len(s.height, metric)}, includes it. A light under it is fixed to the laminate: drill its screw and wire holes through both`, "-", "-", "Hand"]);
+  return { ...p, parts: [...(lamOn(s) ? covered(own, s, lift) : own), ...t.parts], rows };
+}
+
+/**
+ * How far a cabinet's laminate stands out past the wood drawn in the model: past its left and right sides (or the end panel
+ * there, laminated as the doors are), under it, and in front of its doors and drawer faces. Null when it has none there. Room layout adds it, so it spaces finished cabinets and not bare ones.
+ * @param {Sizes} s @returns {[left: number, right: number, under: number, front: number] | null}
+ */
+export function standOut(s) {
+  const lam = laminateOf(s);
+  const left = s.endLeft === "panel" ? frontLam(s) : lam.left;
+  const right = s.endRight === "panel" ? frontLam(s) : lam.right;
+  const under = underLam(s)?.thickness ?? 0;
+  const front = frontProud(s) > 0 ? frontLam(s) : 0;
+  return left || right || under || front ? [left, right, under, front] : null;
+}
+
+/**
+ * The carcass's parts with the laminate that is glued over the assembled box on their shopping lists: each side's with the side it
+ * covers (a stack has one a box), the underside's with the bottom.
+ * @param {Part[]} parts @param {Sizes} s @param {number} lift how far the box stands above the finished bottom @returns {Part[]}
+ */
+function covered(parts, s, lift) {
+  const { left, right } = laminateOf(s);
+  const lowest = (/** @type {Part} */ p) => p.copies.some((c) => c.at[2] - lift < E);
+  const under = underLam(s);
+  const bottom = under ? parts.find((p) => /^(box 1 )?bottom$/i.test(p.name) && lowest(p)) ?? parts[0] : null;
+  return parts.map((p) => {
+    const on = [];
+    if ((left && /left side$/i.test(p.name)) || (right && /right side$/i.test(p.name))) on.push(pieceItem(sheetOf(s), "side", (p.finished ?? p.blank)[2] + (lowest(p) ? lift : 0), s.depth));
+    if (under && p === bottom) on.push(pieceItem(under, "underside", s.width - left - right, s.depth));
+    return on.length ? { ...p, bom: [...(p.bom ?? []), ...on] } : p;
+  });
 }
 
 /**
@@ -393,7 +446,7 @@ export function finishedLine(s, say) {
   const lam = laminateOf(s);
   const proud = frontProud(s);
   const fronts = s.layout === "doors" ? "doors" : s.layout === "shelves" ? "fronts" : s.layout === "drawers" || s.layout === "trash" ? "drawer fronts" : "fronts";
-  return `Finished: ${say(s.width)} wide${lam.left > 0 || lam.right > 0 ? " (laminate included)" : ""}, ${say(s.height)} tall, ${say(s.depth + proud)} deep${proud > 0 ? ` with the ${fronts}` : ""}`;
+  return `Finished: ${say(s.width)} wide${lam.left > 0 || lam.right > 0 ? " (laminate included)" : ""}, ${say(s.height)} tall${underLam(s) ? " (laminate included)" : ""}, ${say(s.depth + proud)} deep${proud > 0 ? ` with the ${fronts}` : ""}`;
 }
 
 /**
@@ -413,11 +466,12 @@ export function trimChecks(s, metric, say) {
   const usesScribe = s.endLeft === "panel" || s.endRight === "panel" || s.endLeft === "scribe" || s.endRight === "scribe";
   if (usesScribe && s.endScribe > AWS_SCRIBE + E) out.push(`The scribe allowance, ${l(s.endScribe)}, is wider than the 1-1/2 in (38.1 mm) the AWS standard allows a scribe at wall-to-wall installations.`);
   if (s.base === "toekick" && s.kickSkin !== "none") {
-    const ts = s.kickSkin === "back" ? s.backThickness : s.kickSkin === "doors" ? doorThick(s) : s.thickness;
+    const ts = s.kickSkin === "back" ? s.backThickness : s.kickSkin === "doors" ? doorCore(s) : s.thickness;
+    const face = faceLam(s);
     const h = printed(KCMA.height, metric);
     const d = printed(KCMA.depth, metric);
     if (s.toeKick < h - E) out.push(`The toe kick is ${l(s.toeKick)} high: KCMA A161.1 (the Kitchen Cabinet Manufacturers Association's cabinet standard) asks for at least ${printedText(KCMA.height, metric)}.`);
-    if (s.toeSetback - ts < d - E && s.toeSetback - ts > 0) out.push(`With the skin on, the toe space is ${l(s.toeSetback - ts)} deep: KCMA A161.1 (the Kitchen Cabinet Manufacturers Association's cabinet standard) asks for at least ${printedText(KCMA.depth, metric)}. Set the kick back further, or skin it in thinner stock.`);
+    if (s.toeSetback - ts - face < d - E && s.toeSetback - ts - face > 0) out.push(`With the skin on, the toe space is ${l(s.toeSetback - ts - face)} deep: KCMA A161.1 (the Kitchen Cabinet Manufacturers Association's cabinet standard) asks for at least ${printedText(KCMA.depth, metric)}. Set the kick back further, or skin it in thinner stock.`);
   }
   if (s.sinkWidth > 0 || s.sinkApron) {
     const w = s.sinkWidth / IN;
@@ -467,7 +521,8 @@ export function trimChecks(s, metric, say) {
  *   opening above the floor (z = 0 of the model; the countertop's thickness is not modelled);
  * - a range: a cabinet of ours over it deeper than its maker's overhead limit;
  * - a cabinet of the row with an over-the-range microwave under it: its bottom at least 66 in
- *   above the floor.
+ *   above the floor;
+ * - a cabinet of the row with a built-in microwave: its opening at least its maker's height above the floor.
  * @param {Checked[]} row the row, left to right (rowOf) @param {Checked[]} all every cabinet of ours @param {boolean} metric
  * @param {(metres: number) => string} [say] how a length of ours is written (as trimChecks')
  * @returns {string[]}
@@ -516,6 +571,8 @@ export function rowChecks(row, all, metric, say) {
     }
   });
   for (const c of row) {
+    const low = microLow(c.sizes, sectionsOf(c.sizes), between(c.sizes), bottom(c));
+    if (low) out.push(`${c.name}: the microwave's maker asks for at least ${l(low.least)} from the floor to its opening; here it is ${l(low.at)}. Make the section under it taller, or raise the cabinet.`);
     if (!c.sizes.otr) continue;
     const z = bottom(c);
     if (z < OTR.floorToTop * IN - E) out.push(`${c.name} is over an over-the-range microwave with its bottom ${l(z)} above the floor: GE asks for 66 in (1676.4 mm) or more from the floor to the microwave's top. Check your microwave's installation guide.`);

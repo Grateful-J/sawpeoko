@@ -1970,6 +1970,7 @@ fn resolve(f: &Fuzz, d: &Document) -> Op {
                 share: false,
                 finish_saw: false,
                 score_depth: None,
+                blank: None,
             },
         },
         Fuzz::ResetStock => Op::ResetStockLibrary,

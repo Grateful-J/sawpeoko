@@ -4,7 +4,7 @@ import type { Nesting } from "../kernel/types";
 import type { NestProblem } from "./cnc";
 import { pieceNumber, type Units } from "./format";
 import { findPocketCutters } from "./gcode/tool-inventory";
-import { jobSheet } from "./jobsheet";
+import { jobSheet, type SheetBits } from "./jobsheet";
 import type { MeasuredNest } from "./measure";
 
 /** What CNC setup still has to be told about one bit, over every layer of every sheet it cuts. */
@@ -24,16 +24,18 @@ interface BitNeeds {
  * bit, with the deepest cut it must reach, not once for every layer of every sheet it cuts. What
  * is wrong with one layer (no bit, a bit that does not fit) is said for that layer.
  */
-export function cncToolProblems(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, options: { profiles?: boolean } = {}): NestProblem[] {
+export function cncToolProblems(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, options: { profiles?: boolean; bits?: readonly SheetBits[] | null } = {}): NestProblem[] {
   const out: NestProblem[] = [];
   const bits = new Map<string, BitNeeds>();
   for (const [index, piece] of n.pieces.entries()) {
     if (piece.saw) continue;
-    const js = jobSheet({ n, index, measured, shop, units, file: "", ownerOf: () => null });
+    const js = jobSheet({ n, index, measured, shop, units, file: "", ownerOf: () => null, bits: options.bits?.[index] });
     for (const layer of js.layers) {
       if (!layer.cut || (options.profiles === false && layer.kind === "profile")) continue;
       const reasons: string[] = [];
       const tool = layer.tool;
+      if (n.settings.blank && piece.kind==="sheet" && !(tool?.diameter && tool.diameter<=n.settings.blank.bit+1e-9))
+        return [{kind:"sheetcheck",tag:pieceNumber(piece),name:layer.name,text:"Check this cutter and reapply Project setup to reserve room for all bits."}];
       const width = layer.narrowest?.width ?? Math.max(piece.length, piece.width) + 1;
       const depth = layerJob(layer.name)?.depth ?? piece.thickness + 0.0005;
       if (!tool) reasons.push("no bit chosen: choose a bit in CNC setup");

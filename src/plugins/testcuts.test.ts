@@ -677,3 +677,19 @@ describe("review: ladders no longer in the model name nothing (m4)", () => {
     expect(liveLadders(null, older, all)).toBe(older);
   });
 });
+
+describe("a test door for laminate from sheets", () => {
+  const s = normalize({ ...applyPreset(defaults(false), "base", false), doors: "one" }, false);
+  const on = normalize({ ...s, lamName: "Test blue", lamThick: 0.9 * MM, lamEdges: true, lamFronts: true, band: true, bandCount: 1, bandPremill: 0 }, false);
+  const depth = (x: Sizes) => testCut("door", x, false).rows.find((r) => r[0] === "Hinge cup depth")![1];
+
+  it("says the depth a caliper reads in the bare wood, the one the cup is cut to", () => {
+    expect(depth(s)).toBe("13 mm");
+    expect(depth(on)).toBe("12.1 mm in the bare wood: 13 once the laminate is on");
+    // And the cup in the test door's own mesh is that deep: its floor is 12.1 mm from the back face.
+    const { planned } = miniDoor(on, false);
+    const door = planned!.parts.find((p) => p.copies.some((c) => c.name === "Door"))!;
+    const ys = [...new Set(door.mesh.positions.map((p) => Math.round(p[1] * 1e7) / 1e7))].sort((a, b) => a - b);
+    expect(ys.some((y) => Math.abs(door.blank[1] - y - 12.1 * MM) < 1e-7)).toBe(true);
+  });
+});

@@ -62,18 +62,29 @@ export function validFrame(f) {
 }
 
 /**
- * Drop the oldest entries not in `live` until the record's JSON is at most `budget`
- * characters. Entries in `live` are never dropped. Keys keep their order (oldest first, as
- * they were added). Returns the record.
- * @template T @param {Record<string, T>} all @param {Set<string>} live @param {number} budget
+ * Drop entries not in `live` until the record's JSON is at most `budget` characters: the ones
+ * longest out of the model first, whenever they were made. What Undo brings back is what was
+ * taken out last, and a cabinet or a frame made first is often the one changed now. So every
+ * call puts the live entries after the dead: one that dies later stands behind those that died
+ * before it. `gone`: the keys this change replaced, the newest dead of all (a record last kept by
+ * a version that did not sort them so says nothing of when they died). Entries in `live` are
+ * never dropped. Returns the record.
+ * @template T @param {Record<string, T>} all @param {Set<string>} live @param {number} budget @param {string[]} [gone]
  */
-export function prune(all, live, budget) {
+export function prune(all, live, budget, gone = []) {
+  const dead = Object.keys(all).filter((k) => !live.has(k));
+  const last = gone.filter((k) => dead.includes(k));
+  const inOrder = [...dead.filter((k) => !last.includes(k)), ...last, ...Object.keys(all).filter((k) => live.has(k))];
+  for (const k of inOrder) {
+    const v = all[k];
+    delete all[k];
+    all[k] = v;
+  }
   let size = JSON.stringify(all).length;
-  // Oldest first, an earlier state of a cabinet edited in place ("n12/40") like any other:
-  // Undo needs the newest first, whichever kind it is.
-  for (const k of Object.keys(all)) {
-    if (size <= budget) break;
-    if (live.has(k)) continue;
+  // An earlier state of a cabinet edited in place ("n12/40") is one of the dead like any other:
+  // Undo needs the newest, whichever kind it is.
+  for (const k of inOrder) {
+    if (size <= budget || live.has(k)) break;
     size -= JSON.stringify({ [k]: all[k] }).length - 1;
     delete all[k];
   }
@@ -170,8 +181,9 @@ export function liveKeysOf(all, nodes) {
 export const keptMetric = (kept, fallback) => (kept.d && typeof kept.d === "object" ? kept.m === 1 : fallback);
 
 /** Of the plugin's 64 KB: the cabinets (with their earlier states), and the base frames. The
- * rest is left for the other keys (the last cabinet, the legacy one) and the JSON around them. */
-export const BUDGET = { cabinets: 52 * 1024, bases: 10 * 1024 };
+ * rest is left for the other keys (the last cabinet, the legacy one) and the JSON around them.
+ * The void fillers' undone states are kept up to `voids`, out of the cabinets' share (main.js). */
+export const BUDGET = { cabinets: 52 * 1024, bases: 10 * 1024, voids: 6 * 1024 };
 
 /** The version of the panel's remembered draft (the new-cabinet settings). 2: the joint clearance
  * starts at 0.015 in (0.4 mm). A draft kept without a stamp, or with an older one, whose clearance is

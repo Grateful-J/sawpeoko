@@ -28,6 +28,7 @@ export function openingStart(kind: OpenKind, metric: boolean): number;
 export function trimUsed(s: Sizes): boolean;
 export function frontProud(s: Sizes): number;
 export function laminateOf(s: Sizes): { left: number; right: number };
+export function standOut(s: Sizes): [left: number, right: number, under: number, front: number] | null;
 export function finishedLine(s: Sizes, say: (m: number) => string): string;
 export function trimEnds(s: Sizes): { left: Piece[]; right: Piece[] };
 export function trimParts(s: Sizes, metric: boolean): { error: string | null; parts: Part[]; rows: string[][] };

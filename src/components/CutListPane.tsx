@@ -8,8 +8,10 @@
 // section under the list (lane 9: cutting diagrams; `NestingSection.tsx`).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { CutList, CutRow, Grain, Item, Nesting, Rounding } from "../kernel/types";
+import { cabinetLabel, cutMatch } from "../lib/assembly";
 import { glueNote } from "../nesting/format";
 import { FoldedNote } from "./FoldedNote";
+import { JumpBar, useJumps } from "./JumpBar";
 import { anyBanded, BOARD_FEET_NOTE, formatSteps, geometryNote, listStyle, materialText, nominalText, rowNotes, ROUNDINGS, scopeNote, sizeUnit, summary, UNCOUNTED_NOTES, type RoundingChoice } from "../cutlist/format";
 import { nameRuns, sizeChars, sizePieces } from "../cutlist/wrap";
 
@@ -51,7 +53,11 @@ export interface CutListPaneProps {
   nestOpen?: boolean;
   onNest?: () => void;
   /** The Nesting section itself, drawn under the cut list while open. */
-  nesting?: ReactNode;
+  nesting?: ReactNode | ((focus: CutFocus | null) => ReactNode);
+  /** The Progress section is open: what is cut and what is left (src/progress). */
+  progressOpen?: boolean;
+  onProgress?: () => void;
+  progress?: ReactNode;
   /** The Shopping list section is open. */
   shopOpen?: boolean;
   onShop?: () => void;
@@ -71,6 +77,8 @@ export interface CutListPaneProps {
    * component each piece is in ({@link ownerOf}). */
   byAssembly?: boolean;
   onByAssembly?: (on: boolean) => void;
+  /** An individual name in the model, such as Drawer 1 left. */
+  instanceOf?: (item: Item) => string | null;
   /** The assembly a piece is in (its outermost named group or component), or null. */
   ownerOf?: (item: Item) => string | null;
   /** That assembly's identity, when names are not enough: two cabinets both named "Base 1"
@@ -82,20 +90,18 @@ export interface CutListPaneProps {
   pieceSelected?: (item: Item) => boolean;
 }
 
-type Entry = { kind: "head"; owner: string | null; gk: string; pieces: number } | { kind: "row"; row: CutRow; gk: string };
-
-/** The entries up to the `n`th row (headings ride along with their rows). */
-function upTo(entries: Entry[], n: number): Entry[] {
-  let rows = 0;
-  const out: Entry[] = [];
-  for (const e of entries) {
-    if (e.kind === "row" && rows++ >= n) break;
-    out.push(e);
-  }
-  // A heading with no row after it is left out.
-  while (out.length && out[out.length - 1].kind === "head") out.pop();
-  return out;
+/** One trip from Parts to Nesting. Names, row positions and tags cannot
+ * identify a specific copy of a part across different layouts. */
+export interface CutFocus {
+  label: string;
+  includes: (item: Item) => boolean;
+  clear: () => void;
+  back: () => void;
 }
+
+const pieceKey = (item: Item) => "node" in item ? "n" + item.node : "o" + item.object;
+const counted = (x: CutRow) => (x.included === false || x.uncounted ? 0 : x.qty);
+type Entry = { kind: "head"; owner: string | null; gk: string; pieces: number; open: boolean; rows: CutRow[] } | { kind: "row"; row: CutRow; gk: string; owner: string | null };
 
 /**
  * The rows by assembly: each piece goes under the assembly it is in, in the order assemblies
@@ -347,22 +353,81 @@ export function CutListPane(p: CutListPaneProps) {
   // exports, Print and selecting rows in the model always cover every row. (Every row is
   // drawn as part of the page, and a model of 100,000 loose solids is 100,000 rows.)
   const [shown, setShown] = useState(CUT_ROWS_SHOWN);
-  // By assembly: a heading per cabinet or base frame, each part's pieces under the one they are in.
-  const groups = useMemo(() => (p.byAssembly && p.ownerOf && list ? groupRows(list.rows, p.ownerOf, list.visible_only, p.ownerKeyOf) : null), [p.byAssembly, p.ownerOf, p.ownerKeyOf, list]);
-  // The rows as they are drawn, each with its own key: by assembly, a part's row under one
-  // cabinet is not its row under another.
-  const { drawn, drawnKeys } = useMemo(() => {
-    const drawnKeys = new Map<CutRow, string>();
-    if (!groups) return { drawn: list?.rows ?? [], drawnKeys };
-    const drawn: CutRow[] = [];
-    groups.forEach((g, i) => {
+  const [trip, setTrip] = useState<{ list: CutList; focus: CutFocus } | null>(null);
+  useEffect(() => {
+    if (trip && (trip.list !== list || !p.nestOpen)) setTrip(null);
+  }, [list, trip, p.nestOpen]);
+  const [query, setQuery] = useState("");
+  const [fold, setFold] = useState<{ open?: boolean; changed: Set<string> }>({ changed: new Set() });
+  useEffect(() => {
+    if (!list) {
+      setQuery("");
+      setFold({ changed: new Set() });
+      setShown(CUT_ROWS_SHOWN);
+      setAnchor(null);
+    }
+  }, [list]);
+  const large = !!list && list.rows.length >= 40;
+  const groups = useMemo(() => {
+    if (!(p.byAssembly ?? large) || !p.ownerOf || !list) return null;
+    const all = groupRows(list.rows, p.ownerOf, list.visible_only, p.ownerKeyOf);
+    if (!p.byAssembly && all.length < 2) return null;
+    // Run A before B, position 2 before 10. Loose parts stay last.
+    if (large) {
+      const names = new Intl.Collator(undefined, { numeric: true });
+      const rank = (name: string | null) => !name ? 3 : /^[A-Z]\d+ · /.test(name) ? 0 : /^Base frame \d+$/.test(name) ? 2 : 1;
+      all.sort((a, b) => rank(a.owner) - rank(b.owner) || names.compare(a.owner ?? "", b.owner ?? ""));
+    }
+    return all;
+  }, [large, p.byAssembly, p.ownerOf, p.ownerKeyOf, list]);
+  const words = query.toLowerCase().trim();
+  // Resolve instance names once per list, only if a search is started.
+  const searching = !!words;
+  const searchIndex = useMemo(() => {
+    if (!searching) return null;
+    const index = new Map<CutRow, string>();
+    for (const g of groups ?? [{ owner: null, rows: list?.rows ?? [] }]) {
       for (const row of g.rows) {
-        drawn.push(row);
-        drawnKeys.set(row, `${i}:${g.key ?? ""}|${rowKey(row)}`);
+        const names = row.occurrences.map((o) => p.instanceOf?.(o.item));
+        index.set(row, [g.owner, row.name, materialText(row), ...names].join(" ").toLowerCase());
       }
-    });
-    return { drawn, drawnKeys };
-  }, [groups, list]);
+    }
+    return index;
+  }, [searching, list, groups, p.instanceOf]);
+  const expanded = fold.open ?? !(large && groups && groups.length > 1);
+  const toggleGroup = (key: string) => {
+    const changed = new Set(fold.changed);
+    if (!changed.delete(key)) changed.add(key);
+    setFold({ ...fold, changed });
+  };
+  // Build the displayed order before selection. A Shift range and a bulk edit
+  // must never reach into a closed cabinet or a row hidden by search.
+  const { visible, drawn, drawnKeys, rowCount, matches } = useMemo(() => {
+    const visible: Entry[] = [];
+    const drawnKeys = new Map<CutRow, string>();
+    const drawn: CutRow[] = [];
+    const terms = words.split(/\s+/);
+    let rowCount = 0, matches = 0;
+    for (const g of groups ?? [{ key: null, owner: null, rows: list?.rows ?? [] }]) {
+      const gk = groups ? JSON.stringify(g.key) : "";
+      const rows = searchIndex ? g.rows.filter((row) => terms.every((word) => cutMatch(searchIndex.get(row)!, word))) : g.rows;
+      if (!rows.length) continue;
+      matches += rows.length;
+      const open = !groups || !!words || expanded !== fold.changed.has(gk);
+      if (groups && rowCount < shown) visible.push({ kind: "head", owner: g.owner, gk, rows, pieces: rows.reduce((n, x) => n + counted(x), 0), open });
+      if (!open) {
+        rowCount++; // Bound even a list of thousands of closed headings.
+        continue;
+      }
+      for (const row of rows) {
+        if (rowCount++ < shown) visible.push({ kind: "row", row, gk, owner: g.owner });
+        drawn.push(row);
+        if (groups) drawnKeys.set(row, gk + "|" + rowKey(row));
+      }
+    }
+    return { visible, drawn, drawnKeys, rowCount, matches };
+  }, [groups, list, words, expanded, fold, shown, searchIndex]);
+  const glueRows = useMemo(() => p.nested?.glue_ups?.length && list ? new Map(list.rows.map((row, i) => [rowKey(row), i])) : null, [list, p.nested]);
   const drawnKey = (row: CutRow) => drawnKeys.get(row) ?? rowKey(row);
   // The rows lit: by assembly, those whose own drawn pieces are all selected.
   const pieceSelected = p.pieceSelected;
@@ -378,7 +443,6 @@ export function CutListPane(p: CutListPaneProps) {
     }
     return out;
   }, [groups, drawn, drawnKeys, pieceSelected, p.selected]);
-  const rowCount = groups ? groups.reduce((n, g) => n + g.rows.length, 0) : (list?.rows.length ?? 0);
   const widths = useMemo(() => (list ? columnWidths(list, style) : []), [list, style]);
   // Lane 20b: how the table is laid out, from the panel's width as laid out (and again
   // whenever the panel is widened or narrowed, or the fonts arrive). One line per part when
@@ -428,7 +492,7 @@ export function CutListPane(p: CutListPaneProps) {
       set({ stack: true, mat: null });
     }
   }, []);
-  useLayoutEffect(measure, [measure, fit, list, widths, shown, empty, p.panelWidth]);
+  useLayoutEffect(measure, [measure, fit, list, widths, visible, empty, p.panelWidth]);
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof ResizeObserver === "undefined") return;
@@ -453,8 +517,30 @@ export function CutListPane(p: CutListPaneProps) {
   }, [measure, list === null, empty]);
   const tableStyle = { "--cut-q": widths[0], "--cut-t": widths[1], "--cut-w": widths[2], "--cut-l": widths[3] } as CSSProperties;
 
+  // Only resolve copies on request. The grouping has already separated the
+  // cabinets. Exclude the same occurrences that the nester leaves out.
+  const locate = (source: HTMLButtonElement, label: string, rows: CutRow[]) => {
+    if (!list) return;
+    const keys = new Set<string>();
+    for (const row of rows) {
+      if (!counted(row)) continue;
+      for (const o of row.occurrences) {
+        if (!list.visible_only || o.visible) keys.add(pieceKey(o.item));
+      }
+    }
+    const clear = () => setTrip(null);
+    const back = () => {
+      clear();
+      if (!source.isConnected) return go("parts");
+      source.focus({ preventScroll: true });
+      source.scrollIntoView?.({ block: "center" });
+    };
+    setTrip({ list, focus: { label, includes: (item) => keys.has(pieceKey(item)), clear, back } });
+    if (!p.nesting) toggleNest();
+  };
+
   /** One part's row (and its reason line), keyed within its group. */
-  const renderRow = (row: CutRow, gk: string) => {
+  const renderRow = (row: CutRow, gk: string, owner: string | null) => {
     const k = rowKey(row);
     // Lane 20: the reason a part counts nowhere is written in full on a line of
     // its own under the row, the table's whole width (not only in a tooltip);
@@ -462,9 +548,16 @@ export function CutListPane(p: CutListPaneProps) {
     const why = row.uncounted ? UNCOUNTED_NOTES[row.uncounted] : null;
     const notes = rowNotes(row).map((x) => (x === why ? "not counted" : x));
     if (row.sheet) notes.unshift("sheet");
+    const instances = groups && p.instanceOf ? row.occurrences.map((o) => p.instanceOf!(o.item)) : [];
+    const instance = instances.length === 1 ? instances[0] : null;
+    const label = (owner ? cabinetLabel(owner) + " · " : "") + (instance || row.name);
+    if (instances.length > 1) {
+      const names = [...new Set(instances.filter((name) => name && name !== row.name))];
+      if (names.length) notes.unshift(names.slice(0, 3).join(", ") + (names.length > 3 ? " + " + (names.length - 3) : ""));
+    }
     // #56: what a glued row is glued from, in the list's own row numbers (a row split by
     // assembly counts its own pieces only).
-    const glued = list ? glueNote(row, list.rows.findIndex((x) => rowKey(x) === k), p.nested) : null;
+    const glued = glueRows ? glueNote(row, glueRows.get(k) ?? -1, p.nested) : null;
     if (glued) notes.push(glued);
     const sel = lit.has(drawnKey(row));
     const mark = (axis: 1 | 2) => (row.grain === (axis === 2 ? "length" : "width") ? <i className="grain" title={`Grain runs along ${axis === 2 ? "the length" : "the width"}`} aria-label="grain" /> : null);
@@ -490,14 +583,20 @@ export function CutListPane(p: CutListPaneProps) {
                 type="checkbox"
                 className="inc"
                 checked={row.included !== false}
-                aria-label={`Include ${row.name}`}
+                aria-label={`Include ${instance || row.name}`}
                 title={row.included === false ? "Left out of the totals and the nesting. Tick to count it again." : "Counted. Untick to leave it out of the totals and the nesting (it stays listed)."}
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => p.onInclude?.([row], e.currentTarget.checked)}
               />
             ) : null}
+            {p.onNest && counted(row) > 0 && row.occurrences.length ? (
+              <button type="button" className="locate-cuts" aria-label={"Find cuts for " + label} title="Find this part in Nesting"
+                onClick={(e) => { e.stopPropagation(); locate(e.currentTarget, label, [row]); }}>
+                Cuts
+              </button>
+            ) : null}
             <span className="name">
-              <Wrapped text={row.name} />
+              <Wrapped text={instance || row.name} />
             </span>
             {notes.length ? <Notes notes={notes} /> : null}
           </td>
@@ -542,198 +641,270 @@ export function CutListPane(p: CutListPaneProps) {
     );
   };
 
-  // A heading counts the pieces that count: not those of a part left out of the totals.
-  const counted = (x: CutRow) => (x.included === false || x.uncounted ? 0 : x.qty);
-  const entries: Entry[] = groups ? groups.flatMap((g, i) => [{ kind: "head" as const, owner: g.owner, gk: `${i}:${g.key ?? ""}|`, pieces: g.rows.reduce((n, x) => n + counted(x), 0) }, ...g.rows.map((row) => ({ kind: "row" as const, row, gk: `${i}:${g.key ?? ""}|` }))]) : (list?.rows ?? []).map((row) => ({ kind: "row" as const, row, gk: "" }));
-  const visible = upTo(entries, shown);
+  // The tab's jump bar: Parts, Nesting, Shopping list. A section that is closed is opened, then
+  // brought up once it is drawn; Nesting › and Shopping list › bring up what they open too.
+  const { bar, place, go, here } = useJumps(["parts", ...(p.nesting ? ["nesting"] : []), ...(p.progress ? ["progress"] : []), ...(p.shopping ? ["shopping"] : [])]);
+  const pendingJump = useRef<"nesting" | "progress" | "shopping" | null>(null);
+  useEffect(() => {
+    const k = pendingJump.current;
+    if (k && p[k]) {
+      pendingJump.current = null;
+      go(k);
+    }
+  }, [p.nesting, p.progress, p.shopping, go]);
+  const nestDisabled = !p.onNest || (!p.nestOpen && (!list || empty));
+  const shopDisabled = !p.shopOpen && (!list || empty);
+  const toggleNest = () => {
+    pendingJump.current = p.nestOpen ? null : "nesting";
+    p.onNest?.();
+  };
+  const toggleShop = () => {
+    pendingJump.current = p.shopOpen ? null : "shopping";
+    p.onShop?.();
+  };
+  const jump = (k: string) => {
+    if (k === "nesting" && !p.nesting) toggleNest();
+    else if (k === "progress" && !p.progress) {
+      pendingJump.current = "progress";
+      p.onProgress?.();
+    } else if (k === "shopping" && !p.shopping) toggleShop();
+    else go(k);
+  };
 
   return (
     <div className="cutlist" data-testid="cutlist" ref={rootRef}>
-      <div className="cut-controls">
-        <label title="How finished sizes are rounded">
-          <span>Round to</span>
-          <select aria-label="Round sizes to" value={p.rounding} onChange={(e) => p.onRounding(e.currentTarget.value as RoundingChoice)}>
-            {ROUNDINGS.map((x) => (
-              <option key={x.id} value={x.id} title={x.title}>
-                {x.id === "follow" && p.follows ? `${x.label} (${ROUNDINGS.find((y) => y.id === p.follows)?.label})` : x.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {p.onPin ? (
-          <button
-            type="button"
-            className={`pin${p.pinned ? " on" : ""}`}
-            aria-pressed={!!p.pinned}
-            disabled={p.rounding === "follow" && !p.pinned}
-            onClick={() => p.onPin?.(!p.pinned)}
-            title={p.pinned ? "Kept for next time. Click to keep it for this session only." : "Keep this rounding next time (otherwise it lasts for this session)"}
-          >
-            Pin
-          </button>
-        ) : null}
-        <label className="check" title="Leave out hidden items, hidden tags and hidden groups">
-          <input type="checkbox" checked={p.visibleOnly} onChange={(e) => p.onVisibleOnly(e.currentTarget.checked)} />
-          <span>Visible only</span>
-        </label>
-        {p.onByAssembly ? (
-          <label className="check" title="A heading for each cabinet and ladder base, with its parts under it">
-            <input type="checkbox" checked={!!p.byAssembly} onChange={(e) => p.onByAssembly?.(e.currentTarget.checked)} data-field="byAssembly" />
-            <span>By assembly</span>
-          </label>
-        ) : null}
-        {p.onWide ? (
-          <button
-            type="button"
-            className={`pin wide${p.wide ? " on" : ""}`}
-            aria-pressed={!!p.wide}
-            onClick={() => p.onWide?.(!p.wide)}
-            title={p.wide ? "Back to the narrow panel (or drag the panel's left edge)" : "Widen the panel for long part names and notes (or drag the panel's left edge)"}
-          >
-            Wide
-          </button>
-        ) : null}
-      </div>
-      {p.problem ? <p className="note err">{p.problem}</p> : null}
-      {list && geometryNote(list) ? (
-        <p className="note geom" data-testid="cutlist-geometry">
-          <span>{geometryNote(list)}.</span>
-          {list.totals.loose_here > 0 && p.onGroupLoose ? (
-            <button type="button" className="link" onClick={p.onGroupLoose} title="Put each connected piece of the loose faces here into a group of its own, so each becomes a part (one undo step; nothing moves)">
-              Make parts from loose faces
-            </button>
-          ) : null}
-          {list.totals.loose_here === 0 && list.totals.loose_places?.length && p.onOpenPlace ? (
-            <button
-              type="button"
-              className="link"
-              onClick={() => p.onOpenPlace?.(list.totals.loose_places[0].node)}
-              title={`The faces outside parts are in ${list.totals.loose_places.map((x) => `${x.node === null ? "the top level" : x.name} (${x.faces})`).join(", ")}. Open it, then Make parts from loose faces there.`}
-            >
-              {list.totals.loose_places[0].node === null ? "Go to the top level" : `Open ${list.totals.loose_places[0].name}`}
-            </button>
-          ) : null}
-        </p>
-      ) : null}
-      {!list ? (
-        p.problem ? null : <p className="note">Working out the cut list…</p>
-      ) : empty ? (
-        <p className="placeholder" data-testid="cutlist-empty">
-          {list.visible_only && list.totals.hidden
-            ? "Everything is hidden. Untick Visible only to list the hidden parts too."
-            : list.totals.loose_faces
-              ? `No parts yet: the model's ${list.totals.loose_faces} face${list.totals.loose_faces === 1 ? " is" : "s are"} loose, outside any group or component, and only a solid, a group or a component is a part. Make parts from loose faces puts each connected piece into a group of its own; to list each board on its own, select a board's faces and Make Group.`
-              : "No parts yet. Every solid is a part; make the parts you repeat components (select, then Make Component) and each becomes one row with its quantity."}
-        </p>
-      ) : (
-        <>
-          <div className="tablewrap">
-            <table aria-label="Cut list" role="table" className={fit.stack ? "fit stack" : "fit"} data-layout={fit.stack ? "two-line" : "one-line"} ref={tableRef} style={tableStyle}>
-              <colgroup>
-                <col className="c-part" />
-                {widths.map((w, k) => (
-                  <col key={k} style={{ width: w }} />
-                ))}
-                <col className="c-mat" style={fit.mat === null ? undefined : { width: `${fit.mat}px` }} />
-              </colgroup>
-              {/* Explicit roles: the two-line layout lays rows out as flex boxes, and the table
-                  stays a table to a screen reader whatever its CSS display. */}
-              <thead role="rowgroup">
-                <tr role="row">
-                  <th role="columnheader" className="part">
-                    Part
-                  </th>
-                  <th role="columnheader" className="n">
-                    Qty
-                  </th>
-                  <th role="columnheader" className="n">
-                    T
-                  </th>
-                  <th role="columnheader" className="n">
-                    W
-                  </th>
-                  <th role="columnheader" className="n">
-                    L
-                  </th>
-                  <th role="columnheader" className="mat">
-                    Material
-                  </th>
-                </tr>
-              </thead>
-              <tbody role="rowgroup">
-                {visible.map((e) =>
-                  e.kind === "head" ? (
-                    <tr key={`group:${e.gk}`} role="row" className="group" data-group={e.owner ?? ""}>
-                      <td role="cell" colSpan={6}>
-                        <b>{e.owner ?? "Not in an assembly"}</b> <small>· {e.pieces} {e.pieces === 1 ? "piece" : "pieces"}</small>
-                      </td>
-                    </tr>
-                  ) : (
-                    renderRow(e.row, e.gk)
-                  ),
-                )}
-              </tbody>
-            </table>
-            {rowCount > shown ? (
-              <p className="note more" data-testid="cutlist-more">
-                {`${rowCount - shown} more rows not drawn here (the totals, CSV, PDF and Print include them). `}
-                <button type="button" className="link" onClick={() => setShown((n) => n + CUT_ROWS_SHOWN)}>
-                  {`Show ${Math.min(CUT_ROWS_SHOWN, rowCount - shown)} more`}
-                </button>
-              </p>
-            ) : null}
-          </div>
-          <div className="sum">
+      <JumpBar
+        bar={bar}
+        go={jump}
+        here={here}
+        jumps={[{ key: "parts", title: "Parts" }, { key: "nesting", title: "Nesting", disabled: nestDisabled }, ...(p.onProgress ? [{ key: "progress", title: "Progress", disabled: !p.progressOpen && (!list || empty) }] : []), ...(p.onShop ? [{ key: "shopping", title: "Shopping list", disabled: shopDisabled }] : [])]}
+      />
+      <div className="cut-parts" data-jump="parts" ref={place("parts")}>
+        {list && !empty ? (
+          <div className="sum cut-estimate">
+            <div><b>{list.totals.pieces}</b><span>{list.totals.pieces === 1 ? "piece" : "pieces"}</span></div>
             <div data-testid="tile-board-feet" title={BOARD_FEET_NOTE}>
               <b>{s!.boardFeet}</b>
               <span>{s!.boardFeetLabel}</span>
             </div>
-            <div data-testid="tile-sheets">
-              <b>{s!.sheets}</b>
-              <span>{s!.sheetsLabel}</span>
+            <div>
+              <section data-testid="tile-sheets">
+                <b>{s!.sheets}</b>
+                <span>{s!.sheetsLabel}</span>
+              </section>
+              <small>Area estimate</small>
             </div>
           </div>
-        </>
-      )}
-      <div className="btnrow">
-        <button type="button" className="btn" disabled={!list || empty} onClick={p.onCsv} title="Save the cut list as a spreadsheet (CSV)">
-          CSV
-        </button>
-        <button type="button" className="btn" disabled={!list || empty} onClick={p.onPdf} title="Save the cut list report as a PDF">
-          PDF
-        </button>
-        <button type="button" className="btn" disabled={!list || empty} onClick={p.onPrint} title="Print the cut list report">
-          Print
-        </button>
-        <button type="button" className="btn" disabled={!list || empty} onClick={p.onLabels} title="Save a sheet of part labels (Avery 5160 size) as a PDF">
-          Labels
-        </button>
-        <button
-          type="button"
-          className="btn"
-          aria-pressed={!!p.nestOpen}
-          disabled={!p.onNest || (!p.nestOpen && (!list || empty))}
-          onClick={p.onNest}
-          title="Lay the parts out on sheets and boards: cutting diagrams, the cut order, SVG, DXF and a PDF booklet"
-        >
-          {p.nestOpen ? "Nesting ‹" : "Nesting ›"}
-        </button>
-        {p.onShop ? (
+        ) : null}
+        <div className="btnrow">
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onCsv} title="Save the cut list as a spreadsheet (CSV)">
+            CSV
+          </button>
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onPdf} title="Save the cut list report as a PDF">
+            PDF
+          </button>
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onPrint} title="Print the cut list report">
+            Print
+          </button>
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onLabels} title="One label per row of this list, with its quantity (Avery 5160 size). For one per piece, with its number and cabinet: the PDF in Nesting">
+            Labels
+          </button>
+        </div>
+        <div className="cut-controls">
+          <label title="How finished sizes are rounded">
+            <span>Round to</span>
+            <select aria-label="Round sizes to" value={p.rounding} onChange={(e) => p.onRounding(e.currentTarget.value as RoundingChoice)}>
+              {ROUNDINGS.map((x) => (
+                <option key={x.id} value={x.id} title={x.title}>
+                  {x.id === "follow" && p.follows ? `${x.label} (${ROUNDINGS.find((y) => y.id === p.follows)?.label})` : x.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {p.onPin ? (
+            <button
+              type="button"
+              className={`pin${p.pinned ? " on" : ""}`}
+              aria-pressed={!!p.pinned}
+              disabled={p.rounding === "follow" && !p.pinned}
+              onClick={() => p.onPin?.(!p.pinned)}
+              title={p.pinned ? "Kept for next time. Click to keep it for this session only." : "Keep this rounding next time (otherwise it lasts for this session)"}
+            >
+              Pin
+            </button>
+          ) : null}
+          <label className="check" title="Leave out hidden items, hidden tags and hidden groups">
+            <input type="checkbox" checked={p.visibleOnly} onChange={(e) => p.onVisibleOnly(e.currentTarget.checked)} />
+            <span>Visible only</span>
+          </label>
+          {p.onByAssembly ? (
+            <label className="check" title="A heading for each cabinet and ladder base, with its parts under it">
+              <input type="checkbox" checked={p.byAssembly ?? !!groups} onChange={(e) => p.onByAssembly?.(e.currentTarget.checked)} data-field="byAssembly" />
+              <span>By assembly</span>
+            </label>
+          ) : null}
+          {p.onWide ? (
+            <button
+              type="button"
+              className={`pin wide${p.wide ? " on" : ""}`}
+              aria-pressed={!!p.wide}
+              onClick={() => p.onWide?.(!p.wide)}
+              title={p.wide ? "Back to the narrow panel (or drag the panel's left edge)" : "Widen the panel for long part names and notes (or drag the panel's left edge)"}
+            >
+              Wide
+            </button>
+          ) : null}
+        </div>
+        {p.problem ? <p className="note err">{p.problem}</p> : null}
+        {list && geometryNote(list) ? (
+          <p className="note geom" data-testid="cutlist-geometry">
+            <span>{geometryNote(list)}.</span>
+            {list.totals.loose_here > 0 && p.onGroupLoose ? (
+              <button type="button" className="link" onClick={p.onGroupLoose} title="Put each connected piece of the loose faces here into a group of its own, so each becomes a part (one undo step; nothing moves)">
+                Make parts from loose faces
+              </button>
+            ) : null}
+            {list.totals.loose_here === 0 && list.totals.loose_places?.length && p.onOpenPlace ? (
+              <button
+                type="button"
+                className="link"
+                onClick={() => p.onOpenPlace?.(list.totals.loose_places[0].node)}
+                title={`The faces outside parts are in ${list.totals.loose_places.map((x) => `${x.node === null ? "the top level" : x.name} (${x.faces})`).join(", ")}. Open it, then Make parts from loose faces there.`}
+              >
+                {list.totals.loose_places[0].node === null ? "Go to the top level" : `Open ${list.totals.loose_places[0].name}`}
+              </button>
+            ) : null}
+          </p>
+        ) : null}
+        {!list ? (
+          p.problem ? null : <p className="note">Working out the cut list…</p>
+        ) : empty ? (
+          <p className="placeholder" data-testid="cutlist-empty">
+            {list.visible_only && list.totals.hidden
+              ? "Everything is hidden. Untick Visible only to list the hidden parts too."
+              : list.totals.loose_faces
+                ? `No parts yet: the model's ${list.totals.loose_faces} face${list.totals.loose_faces === 1 ? " is" : "s are"} loose, outside any group or component, and only a solid, a group or a component is a part. Make parts from loose faces puts each connected piece into a group of its own; to list each board on its own, select a board's faces and Make Group.`
+                : "No parts yet. Every solid is a part; make the parts you repeat components (select, then Make Component) and each becomes one row with its quantity."}
+          </p>
+        ) : (
+          <>
+            <div className="cut-find">
+              <input type="search" aria-label="Find parts" placeholder={groups ? "Cabinet, part or material" : "Part or material"} value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
+              {words ? <button type="button" className="btn" onClick={() => setQuery("")}>Clear</button> : groups ? (
+                <button type="button" className="btn" onClick={() => setFold({ open: !expanded, changed: new Set() })}>{expanded ? "Collapse all" : "Expand all"}</button>
+              ) : null}
+            </div>
+            {words ? <p role="status" className="note">{matches ? matches + (matches === 1 ? " matching row." : " matching rows.") : "No matches."} Totals and exports cover the full list.</p> : null}
+            <div className="tablewrap">
+              <table aria-label="Cut list" role="table" className={fit.stack ? "fit stack" : "fit"} data-folded={!drawn.length || undefined} data-layout={fit.stack ? "two-line" : "one-line"} ref={tableRef} style={tableStyle}>
+                <colgroup>
+                  <col className="c-part" />
+                  {widths.map((w, k) => (
+                    <col key={k} style={{ width: w }} />
+                  ))}
+                  <col className="c-mat" style={fit.mat === null ? undefined : { width: `${fit.mat}px` }} />
+                </colgroup>
+                {/* Explicit roles: the two-line layout lays rows out as flex boxes, and the table
+                    stays a table to a screen reader whatever its CSS display. */}
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" className="part">
+                      Part
+                    </th>
+                    <th role="columnheader" className="n">
+                      Qty
+                    </th>
+                    <th role="columnheader" className="n">
+                      T
+                    </th>
+                    <th role="columnheader" className="n">
+                      W
+                    </th>
+                    <th role="columnheader" className="n">
+                      L
+                    </th>
+                    <th role="columnheader" className="mat">
+                      Material
+                    </th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {visible.map((e) =>
+                    e.kind === "head" ? (
+                      <tr key={`group:${e.gk}`} role="row" className="group" data-group={e.owner ?? ""}>
+                        <td role="cell" colSpan={6}>
+                          <div className="cut-heading">
+                            <button type="button" className="cut-group" aria-expanded={e.open} disabled={!!words} title={e.owner ?? undefined} onClick={() => toggleGroup(e.gk)}>
+                              <b>{e.owner ? cabinetLabel(e.owner) : "Not in an assembly"}</b> <small>· {e.pieces} {e.pieces === 1 ? "piece" : "pieces"}</small>
+                            </button>
+                            {p.onNest && e.pieces > 0 ? (
+                              <button type="button" className="locate-cuts" aria-label={"Find cuts for " + (e.owner ?? "ungrouped parts")}
+                                title={words ? "Find these matching parts in Nesting" : "Find this assembly in Nesting"}
+                                onClick={(event) => locate(event.currentTarget, (e.owner ? cabinetLabel(e.owner) : "Ungrouped parts") + (words ? " · matching rows" : ""), e.rows)}>
+                                Cuts
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      renderRow(e.row, e.gk, e.owner)
+                    ),
+                  )}
+                </tbody>
+              </table>
+              {rowCount > shown ? (
+                <p className="note more" data-testid="cutlist-more">
+                  {`${rowCount - shown} more rows not drawn here (the totals, CSV, PDF and Print include them). `}
+                  <button type="button" className="link" onClick={() => setShown((n) => n + CUT_ROWS_SHOWN)}>
+                    {`Show ${Math.min(CUT_ROWS_SHOWN, rowCount - shown)} more`}
+                  </button>
+                </p>
+              ) : null}
+            </div>
+          </>
+        )}
+        <div className="btnrow">
           <button
             type="button"
             className="btn"
-            aria-pressed={!!p.shopOpen}
-            disabled={!p.shopOpen && (!list || empty)}
-            onClick={p.onShop}
-            title="What to buy: the sheets and boards the nesting uses, and the hardware the parts carry, with your prices and overage"
+            aria-pressed={!!p.nestOpen}
+            disabled={nestDisabled}
+            onClick={toggleNest}
+            title="Lay the parts out on sheets and boards: cutting diagrams, the cut order, SVG, DXF and a PDF booklet"
           >
-            {p.shopOpen ? "Shopping list ‹" : "Shopping list ›"}
+            {p.nestOpen ? "Nesting ‹" : "Nesting ›"}
           </button>
-        ) : null}
+          {p.onShop ? (
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={!!p.shopOpen}
+              disabled={shopDisabled}
+              onClick={toggleShop}
+              title="What to buy: the sheets and boards the nesting uses, and the hardware the parts carry, with your prices and overage"
+            >
+              {p.shopOpen ? "Shopping list ‹" : "Shopping list ›"}
+            </button>
+          ) : null}
+        </div>
+        <FoldedNote testid="cutlist-note" text={scopeNote(r, anyBanded(list), "Cabinets panel")} after={`Sizes in ${sizeUnit(r) === "in" ? "inches" : "mm"}.`} />
       </div>
-      <FoldedNote testid="cutlist-note" text={scopeNote(r, anyBanded(list), "Cabinets panel")} after={`Sizes in ${sizeUnit(r)}.`} />
-      {p.nesting}
-      {p.shopping}
+      {p.nesting ? (
+        <div data-jump="nesting" ref={place("nesting")}>
+          {typeof p.nesting === "function" ? p.nesting(trip && trip.list === list ? trip.focus : null) : p.nesting}
+        </div>
+      ) : null}
+      {p.progress ? (
+        <div data-jump="progress" ref={place("progress")}>
+          {p.progress}
+        </div>
+      ) : null}
+      {p.shopping ? (
+        <div data-jump="shopping" ref={place("shopping")}>
+          {p.shopping}
+        </div>
+      ) : null}
       {menu ? (
         <div className="ctxmenu" ref={menuRef} role="menu" aria-label={`Cut list: ${partsLabel(menu.rows)}`} style={{ left: menu.x, top: menu.y }}>
           <div className="ctxtitle" title={menu.rows.map((r) => r.name).join(", ")}>

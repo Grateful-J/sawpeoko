@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { defaults, normalize, plan, applyPreset } from "../../plugins/cabinet-generator/cabinet.js";
 import { inFinish } from "../../plugins/cabinet-generator/project.js";
+import { startPulls } from "../cam/project";
 import type { MaterialInfo } from "../kernel/types";
-import { cabinetFinish, DEFAULT_FINISHES, finishOps, loadFinishes, pullCost, pullDraft, PULLS, readFinishes, saveFinishes, TOP_TEXTURE } from "./finishes";
+import { cabinetFinish, DEFAULT_FINISHES, finishOps, loadFinishes, pullCost, projectPullKind, pullDraft, PULLS, readFinishes, saveFinishes, TOP_TEXTURE } from "./finishes";
 
 afterEach(() => localStorage.clear());
 const mat = (name: string, over: Partial<MaterialInfo> = {}): MaterialInfo => ({ name, color: [1, 2, 3, 255], texture: null, ...over });
@@ -41,5 +42,12 @@ describe("finishes", () => {
   it("costs whole packs", () => {
     expect(pullCost(PULLS.find((p) => p.id === "zh0041")!, 34)).toEqual({ packs: 4, cost: 151.96 });
     expect(pullCost(PULLS.find((p) => p.id === "monument")!, 34)).toEqual({ packs: 34, cost: 128.86 });
+  });
+
+  it("the project's pulls, when it sets them, are edge pulls on every front or pulls on the face", () => {
+    const p = startPulls(false);
+    const { style, ...before } = p;
+    const goldenwarm = { edgeSetback: 0.009, edgeDiameter: 0.0025, edgeDepth: 0.011 };
+    expect([null, p, before, { ...before, goldenwarm }, { ...p, goldenwarm, style: { ...style!, lowerDoor: "edge" as const } }].map(projectPullKind)).toEqual([null, "face", "face", "edge", "face"]);
   });
 });

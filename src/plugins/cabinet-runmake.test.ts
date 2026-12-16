@@ -28,6 +28,18 @@ const thrown = (f: () => unknown) => {
   return null;
 };
 
+it("checks both rows before building and keeps only the bases on the ladder", () => {
+  const uppers = ask("wall", 2, 28.5 * IN, { frames: [frame(0, 54), frame(28.5, 54)], labels: ["C1", "C2"] });
+  const options = at({ project: project("frame") });
+  const pair = planMake({ ...ask(), uppers }, options);
+  expect(pair.lowerCount).toBe(2);
+  expect(pair.ladder).toBe(true);
+  expect(pair.made.map(m => inch(m.sizes.depth))).toEqual([23.25, 23.25, 12, 12]);
+  expect(pair.made.slice(0, 2)).toEqual(planMake(ask(), options).made);
+  expect(() => planMake({ ...ask(), uppers: ask("wall") }, options)).toThrow(/already stands/);
+  expect(() => planMake({ ...ask(), uppers: { ...uppers, width: 28 * IN } }, options)).toThrow(/Match each/);
+});
+
 describe("run-offers", () => {
   it("a 57 in base run: one 57 in, two 28 1/2 in and three 19 in cabinets, each the preset's depth and the project's box", () => {
     const o = runOffers({ kind: "base", length: 57 * IN, counts: [1, 2, 3] }, at());
@@ -75,13 +87,14 @@ describe("run-offers", () => {
   });
 
   it("refuses data that is not a question, with one line, and plans nothing", () => {
-    const bad: unknown[] = [null, 5, "base", [], { kind: "floor", length: 1, counts: [1] }, { kind: "base", length: 0, counts: [1] }, { kind: "base", length: -1, counts: [1] }, { kind: "base", length: Infinity, counts: [1] }, { kind: "base", length: NaN, counts: [1] }, { kind: "base", length: "5", counts: [1] }, { kind: "base", length: 1, counts: [] }, { kind: "base", length: 1, counts: [0] }, { kind: "base", length: 1, counts: [4] }, { kind: "base", length: 1, counts: [1.5] }, { kind: "base", length: 1, counts: [1, 1] }, { kind: "base", length: 1, counts: [1, 2, 3, 3] }, { kind: "base", length: 1, counts: "123" }, { kind: "base", length: 1 }];
+    const bad: unknown[] = [null, 5, "base", [], { kind: "floor", length: 1, counts: [1] }, { kind: "base", length: 0, counts: [1] }, { kind: "base", length: -1, counts: [1] }, { kind: "base", length: Infinity, counts: [1] }, { kind: "base", length: NaN, counts: [1] }, { kind: "base", length: "5", counts: [1] }, { kind: "base", length: 1, counts: [] }, { kind: "base", length: 1, counts: [0] }, { kind: "base", length: 1, counts: [9] }, { kind: "base", length: 1, counts: [1, 2, 3, 4] }, { kind: "base", length: 1, counts: [1.5] }, { kind: "base", length: 1, counts: [1, 1] }, { kind: "base", length: 1, counts: [1, 2, 3, 3] }, { kind: "base", length: 1, counts: "123" }, { kind: "base", length: 1 }];
     for (const b of bad) {
       const line = thrown(() => runOffers(b, at()));
       expect(line, JSON.stringify(b)).toMatch(/^[A-Z].*\.$/);
       expect(line).not.toContain("\n");
     }
     expect(readOffers({ kind: "wall", length: 2, counts: [3, 1] })).toEqual({ kind: "wall", length: 2, counts: [1, 3] });
+    expect(readOffers({ kind: "base", length: 6, counts: [8, 6, 7] }).counts).toEqual([6, 7, 8]);
   });
 });
 

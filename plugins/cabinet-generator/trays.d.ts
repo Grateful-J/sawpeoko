@@ -13,6 +13,7 @@ export interface Tray {
   runner: RunnerLength;
 }
 export const HINGE_IN: number;
+export const BEHIND_DOOR: number;
 export function trayPlan(o: {
   zones: { z0: number; z1: number; inside: string; count: number; door: boolean }[];
   high: number;

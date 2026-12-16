@@ -21,7 +21,7 @@ function* matrix(): Generator<{ label: string; s: Sizes; metric: boolean }> {
       for (const front of ["overlay", "inset"] as const) {
         for (const catalog of ["us", "eu"] as const) {
           // A blind corner base, a farmhouse sink's and a cabinet in sections are overlay only (they refuse inset fronts).
-          if (["blind", "farmhouse", "pantry"].includes(p.id) && front === "inset") continue;
+          if (["blind", "farmhouse", "pantry", "microwave"].includes(p.id) && front === "inset") continue;
           const s: Sizes = { ...applyPreset(defaults(metric), p.id, metric), front, catalog, cupDistance: 6 * MM };
           yield { label: `${p.id} ${metric ? "mm" : "in"} ${front} ${catalog}`, s, metric };
         }

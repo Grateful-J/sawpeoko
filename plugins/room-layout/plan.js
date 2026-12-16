@@ -11,16 +11,18 @@ import { closure } from "./closure.js";
 /** @typedef {{ pts: V2[], kind: "base" | "wall" | "tall" }} Fill */
 /** @typedef {{ x: number, y: number, text: string, size: number, bold?: boolean }} Text */
 
+/** @typedef {{shapes:V2[][],against:V2[][],elevation?:import("./room.js").Spot["elevation"]}} Marks */
 /** The picture: `width` by `height` pixels; its lines, run fills and texts.
- * @typedef {{ width: number, height: number, lines: { a: V2, b: V2, style: LineStyle }[], fills: Fill[], texts: Text[] }} Plan */
+ * @typedef {{ width: number, height: number, lines: { a: V2, b: V2, style: LineStyle }[], fills: Fill[], texts: Text[], marks?:Marks }} Plan */
 
-/** @param {Room} room @param {number} width @param {number} maxHeight @param {(m: number) => string} fmt @returns {Plan | null} */
-export function planPicture(room, width, maxHeight, fmt) {
+/** @param {Room} room @param {number} width @param {number} maxHeight @param {(m: number) => string} fmt @param {Marks} [marks] @returns {Plan | null} */
+export function planPicture(room, width, maxHeight, fmt, marks) {
   const w = room.walls;
   if (!wallCount(w) && !room.halves.length) return null;
   /** @type {Fill[]} */
   const fills = [...room.runs].sort((p, q) => "wall tall base".indexOf(p.kind) - "wall tall base".indexOf(q.kind)).map((r) => ({ pts: runRect(room, r), kind: r.kind }));
   const all = [...chainsOf(w).flatMap((c) => c.pts), ...room.halves.flatMap((h) => [h.a, h.b]), ...fills.flatMap((f) => f.pts)];
+  if (marks) for (const poly of [...marks.shapes,...marks.against]) all.push(...poly);
   const xs = all.map((p) => p[0]);
   const ys = all.map((p) => p[1]);
   const pad = 40;
@@ -43,22 +45,28 @@ export function planPicture(room, width, maxHeight, fmt) {
     const holes = room.openings.filter((o) => o.wall === i && o.kind !== "window").map((o) => /** @type {[number, number]} */ ([o.from, o.to]));
     for (const [a, b] of spansLeft(g.len, holes)) lines.push({ a: X([g.a[0] + g.dir[0] * a, g.a[1] + g.dir[1] * a]), b: X([g.a[0] + g.dir[0] * b, g.a[1] + g.dir[1] * b]), style: "wall" });
     for (const o of room.openings) if (o.wall === i && o.kind === "window") lines.push({ a: X([g.a[0] + g.dir[0] * o.from, g.a[1] + g.dir[1] * o.from]), b: X([g.a[0] + g.dir[0] * o.to, g.a[1] + g.dir[1] * o.to]), style: "window" });
-    label(g.a, g.b, [-g.n[0], -g.n[1]], `${i + 1}: ${fmt(g.len)}`);
+    label(g.a, g.b, [-g.n[0], -g.n[1]], marks ? "W"+(i+1) : `${i + 1}: ${fmt(g.len)}`);
   }
   for (const h of room.halves) {
     lines.push({ a: X(h.a), b: X(h.b), style: h.thickness <= TOL ? "invisible" : "half" });
     const d = [h.b[0] - h.a[0], h.b[1] - h.a[1]];
     const l = Math.hypot(d[0], d[1]) || 1;
     // The label goes to the right of the line, walking from a to b.
-    label(h.a, h.b, [d[1] / l, -d[0] / l], `H${h.id}: ${fmt(l)}`);
+    label(h.a, h.b, [d[1] / l, -d[0] / l], marks ? "H"+h.id : `H${h.id}: ${fmt(l)}`);
   }
   const c = closure(room);
   if (!c.closed && c.gap != null) lines.push({ a: X(w.pts[w.pts.length - 1]), b: X(w.pts[0]), style: "gap" });
-  for (const r of room.runs) {
+  if (!marks) for (const r of room.runs) {
     if (r.kind === "wall") continue;
     const rect = runRect(room, r);
     const mid = X([(rect[0][0] + rect[2][0]) / 2, (rect[0][1] + rect[2][1]) / 2]);
     texts.push({ x: mid[0], y: mid[1] + 3, text: `${r.id} ${fmt(r.to - r.from)}`, size: 9, bold: true });
   }
-  return { width, height, lines, fills: fills.map((f) => ({ ...f, pts: f.pts.map(X) })), texts };
+  /** @type {Plan} */
+  const plan = { width, height, lines, fills: fills.map((f) => ({ ...f, pts: f.pts.map(X) })), texts };
+  if (marks) {
+    plan.marks = {shapes:marks.shapes.map(poly=>poly.map(X)),against:marks.against.map(poly=>poly.map(X)),elevation:marks.elevation};
+    if (marks.elevation) plan.height+=136;
+  }
+  return plan;
 }

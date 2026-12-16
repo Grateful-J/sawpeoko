@@ -148,7 +148,7 @@ test("a door that cannot open against a wall is still reported with the walls Fu
   for (const mode of ["full", "low", "hidden", "low", "full"] as const) {
     await choose(page, mode);
     await selectCabinet(page, "A1 · Base 1");
-    await expect(clashes(page).first()).toContainText("Base 1: Door hits Wall 3 when opened");
+    await expect(clashes(page).first()).toContainText("Base 1: Door hits room wall 3 when opened");
     // The stand-ins are no wall: they never make a second report.
     await expect(clashes(page)).toHaveCount(1);
     await empty(page);

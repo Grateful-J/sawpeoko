@@ -70,22 +70,22 @@ describe.each([false, true])("beside a pantry on a tall run (corners drawn %s)",
     return { room, A, p: w.cab(room, A, 29, "A1 · Pantry 29", 25, x0, 94.5) };
   };
 
-  it("right of a pantry: its box 1/2 in from the cabinet, the run's right end moved to the space it needs", () => {
+  it("right of a pantry: its box 3/8 in from the cabinet, the run's right end moved to the space it needs", () => {
     const { room, p } = wallWithPantry(50);
     const x = done(beside(room, [p], 29, "right", "refrigerator", fmt));
     expect([x.made, x.run.id, x.appliance.run, x.appliance.kind]).toEqual([false, "A", "A", "refrigerator"]);
-    expect(w.box(x.room, x.appliance.id)).toEqual([75.5, 111.5]);
-    expect(w.span(x.run)).toEqual([10, 112]);
-    expect(inch(x.appliance.at)).toBe(65.5);
+    expect(w.box(x.room, x.appliance.id)).toEqual([75.375, 111.375]);
+    expect(w.span(x.run)).toEqual([10, 111.75]);
+    expect(inch(x.appliance.at)).toBe(65.375);
     expect(errors(x.room, [p])).toEqual([]);
   });
 
   it("left of a pantry, in the run's own length: the run is not changed", () => {
     const { room, A, p } = wallWithPantry(50);
     const x = done(beside(room, [p], 29, "left", "refrigerator", fmt));
-    expect(w.box(x.room, x.appliance.id)).toEqual([13.5, 49.5]);
+    expect(w.box(x.room, x.appliance.id)).toEqual([13.625, 49.625]);
     expect(x.run).toEqual(A);
-    expect(inch(x.appliance.at)).toBe(3.5);
+    expect(inch(x.appliance.at)).toBe(3.625);
   });
 
   it("left of a pantry past the run's left end: the end moves, and an appliance already on the run stands where it stood", () => {
@@ -95,12 +95,12 @@ describe.each([false, true])("beside a pantry on a tall run (corners drawn %s)",
     const before = w.box(first.room, first.appliance.id);
     expect(before).toEqual([70.5, 106.5]);
     const x = done(beside(first.room, [p], 29, "left", "refrigerator", fmt));
-    expect(w.span(x.run)).toEqual([8, 110]);
-    expect(w.box(x.room, x.appliance.id)).toEqual([8.5, 44.5]);
-    expect(inch(x.appliance.at)).toBe(0.5);
+    expect(w.span(x.run)).toEqual([8.25, 110]);
+    expect(w.box(x.room, x.appliance.id)).toEqual([8.625, 44.625]);
+    expect(inch(x.appliance.at)).toBe(0.375);
     // The one that was there: the same box, its `at` from the new left end.
     expect(w.box(x.room, first.appliance.id)).toEqual(before);
-    expect(inch(x.room.appliances!.find((a) => a.id === first.appliance.id)!.at)).toBe(62.5);
+    expect(inch(x.room.appliances!.find((a) => a.id === first.appliance.id)!.at)).toBe(62.25);
     expect(errors(x.room, [p])).toEqual([]);
   });
 
@@ -118,7 +118,7 @@ describe.each([false, true])("beside a pantry on a tall run (corners drawn %s)",
     expect([x.made, x.run.id, x.run.kind, x.appliance.run]).toEqual([true, "B", "base", "B"]);
     expect(w.span(x.run)).toEqual([75, 99]);
     expect([inch(x.run.depth), inch(x.run.height), x.run.bottom]).toEqual([24, 34.5, 0]);
-    expect(w.box(x.room, x.appliance.id)).toEqual([75, 99]);
+    expect(w.box(x.room, x.appliance.id)).toEqual([75.0625, 98.9375]);
     const wide = { ...beside(room, [p], 29, "right", "range", fmt, { base: { depth: 25 * IN, height: 36 * IN, bottom: 0 }, wall: { depth: 12 * IN, height: 30 * IN, bottom: 54 * IN }, tall: { depth: 24 * IN, height: 84 * IN, bottom: 0 } }) } as ReturnType<typeof beside> & { run: Run };
     expect([inch(wide.run.depth), inch(wide.run.height)]).toEqual([25, 36]);
   });
@@ -147,19 +147,19 @@ describe.each([false, true])("beside a pantry on a tall run (corners drawn %s)",
     const a = short.room();
     a.runs = [short.run("A", 10, 90, "tall", 24, 94.5)];
     const pa = short.cab(a, a.runs[0], 29, "A1 · Pantry 29", 25, 50, 94.5);
-    expect(beside(a, [pa], 29, "right", "refrigerator", fmt)).toMatchObject({ error: "Wall 1 ends 20 in right of Pantry 29; a refrigerator with its sides needs 37 in." });
+    expect(beside(a, [pa], 29, "right", "refrigerator", fmt)).toMatchObject({ error: "Wall 1 ends 20 in right of Pantry 29; a refrigerator with its sides needs 36.75 in." });
     const pb = short.cab(a, a.runs[0], 28, "A1 · Pantry 28", 25, 20, 94.5);
-    expect(beside(a, [pb], 28, "left", "refrigerator", fmt)).toMatchObject({ error: "Wall 1 ends 20 in left of Pantry 28; a refrigerator with its sides needs 37 in." });
+    expect(beside(a, [pb], 28, "left", "refrigerator", fmt)).toMatchObject({ error: "Wall 1 ends 20 in left of Pantry 28; a refrigerator with its sides needs 36.75 in." });
 
     const { room, A, p } = wallWithPantry(50, 10, 115);
     const p30 = w.cab(room, A, 30, "A2 · Pantry 30", 25, 87, 94.5);
-    expect(beside(room, [p, p30], 29, "right", "refrigerator", fmt)).toMatchObject({ error: "Pantry 30 stands 12 in right of Pantry 29; a refrigerator with its sides needs 37 in.", more: "Move Pantry 30 away (Place), or make the refrigerator narrower (Appliances)." });
-    expect(beside(room, [p, p30], 30, "left", "refrigerator", fmt)).toMatchObject({ error: "Pantry 29 stands 12 in left of Pantry 30; a refrigerator with its sides needs 37 in." });
+    expect(beside(room, [p, p30], 29, "right", "refrigerator", fmt)).toMatchObject({ error: "Pantry 30 stands 12 in right of Pantry 29; a refrigerator with its sides needs 36.75 in.", more: "Move Pantry 30 away (Place), or make the refrigerator narrower (Appliances)." });
+    expect(beside(room, [p, p30], 30, "left", "refrigerator", fmt)).toMatchObject({ error: "Pantry 29 stands 12 in left of Pantry 30; a refrigerator with its sides needs 36.75 in." });
     const touching = w.cab(room, A, 31, "A3 · Pantry 31", 25, 75, 94.5);
-    expect(beside(room, [p, touching], 29, "right", "refrigerator", fmt)).toMatchObject({ error: "Pantry 31 stands against Pantry 29; a refrigerator with its sides needs 37 in." });
+    expect(beside(room, [p, touching], 29, "right", "refrigerator", fmt)).toMatchObject({ error: "Pantry 31 stands against Pantry 29; a refrigerator with its sides needs 36.75 in." });
 
     const first = done(beside(room, [p], 29, "right", "refrigerator", fmt));
-    expect(beside(first.room, [p], 29, "right", "refrigerator", fmt)).toMatchObject({ error: "Refrigerator stands against Pantry 29; a refrigerator with its sides needs 37 in." });
+    expect(beside(first.room, [p], 29, "right", "refrigerator", fmt)).toMatchObject({ error: "Refrigerator stands against Pantry 29; a refrigerator with its sides needs 36.75 in." });
 
     for (const [kind, word] of [["door", "stand in the door"], ["walkway", "stand in the walkway"], ["window", "cover the window"]] as const) {
       const r = { ...room, openings: [] };
@@ -190,7 +190,7 @@ describe.each([false, true])("beside a pantry on a tall run (corners drawn %s)",
     const b1 = w.cab(room, B, 1, "A1 · Base 1", 24, 0);
     const x = done(beside(room, [b1], 1, "right", "refrigerator", fmt));
     expect([x.made, x.run.id, x.run.kind, inch(x.run.height), inch(x.run.depth)]).toEqual([true, "A", "tall", 84, 24]);
-    expect(w.span(x.run)).toEqual([24, 61]);
+    expect(w.span(x.run)).toEqual([24, 60.75]);
     expect(errors(x.room, [b1])).toEqual([]);
     const long = { ...room, runs: [w.run("B", 0, 60, "base")] };
     expect(beside(long, [b1], 1, "right", "refrigerator", fmt)).toMatchObject({ error: "Run B is base and stands where a refrigerator would go: shorten it (Change run)." });
@@ -223,8 +223,8 @@ describe("beside an upper cabinet", () => {
     const room = w.room();
     room.runs = [w.run("B", 0, 24, "base")];
     const b = w.cab(room, room.runs[0], 1, "A1 · Base 1", 24, 0);
-    expect(besideKinds(room, [b], 1)).toEqual(["range", "refrigerator", "dishwasher", "wine", "other"]);
-    expect(besideKinds({ ...room, runs: [] }, [b], 1)).toHaveLength(6);
+    expect(besideKinds(room, [b], 1)).toEqual(["range", "refrigerator", "dishwasher", "wine", "winerack", "other"]);
+    expect(besideKinds({ ...room, runs: [] }, [b], 1)).toHaveLength(7);
   });
 });
 
@@ -274,20 +274,20 @@ describe.each([false, true])("a gap that holds the appliance but not its sides (
   // The neighbour is to the right as you face the wall (higher x), in both rooms.
   const side = "right";
 
-  it("offers the owner's case at the gap less the sides, and the press places it 1/2 in from each neighbour", () => {
+  it("offers the owner's case at the gap less the sides, and the press places it 3/8 in from each neighbour", () => {
     const { room, cabs } = gapped(36);
     const kinds = besideKinds(room, cabs, 29);
     const o = besideOffers(room, cabs, 29, kinds, fmt).refrigerator!;
     const refused = o[side];
     if (refused.ok) throw new Error("it should be refused");
-    expect(refused.error).toBe("Pantry 30 stands 36 in " + side + " of Pantry 29; a refrigerator with its sides needs 37 in.");
-    expect(refused.fit!.label).toBe("35 in");
-    expect(refused.fit!.width).toBeCloseTo(35 * IN, 9);
+    expect(refused.error).toBe("Pantry 30 stands 36 in " + side + " of Pantry 29; a refrigerator with its sides needs 36.75 in.");
+    expect(refused.fit!.label).toBe("35.25 in");
+    expect(refused.fit!.width).toBeCloseTo(35.25 * IN, 9);
     const x = done(beside(room, cabs, 29, side, "refrigerator", fmt, undefined, refused.fit!.width));
-    expect(inch(x.appliance.width)).toBe(35);
-    expect(inch(x.appliance.clear.left)).toBe(0.5);
-    expect(inch(x.appliance.clear.right)).toBe(0.5);
-    expect(w.box(x.room, x.appliance.id)).toEqual([45.5, 80.5]);
+    expect(inch(x.appliance.width)).toBe(35.25);
+    expect(inch(x.appliance.clear.left)).toBe(0.375);
+    expect(inch(x.appliance.clear.right)).toBe(0.375);
+    expect(w.box(x.room, x.appliance.id)).toEqual([45.375, 80.625]);
     expect(x.made).toBe(false);
     expect(errors(x.room, cabs)).toEqual([]);
   });
@@ -318,13 +318,13 @@ describe.each([false, true])("a gap that holds the appliance but not its sides (
     room.runs = [A];
     const p29 = w.cab(room, A, 29, "A1 · Pantry 29", 25, 20, 94.5);
     // The existing refrigerator's space (its sides too) starts 36 in from the pantry's side, at 81.
-    const first = addAppliance(room, [p29], "refrigerator", "A", { at: 71.5 * IN });
+    const first = addAppliance(room, [p29], "refrigerator", "A", { at: 71.375 * IN });
     if ("error" in first) throw new Error(first.error);
     const o = besideOffers(first.room, [p29], 29, ["refrigerator"], fmt).refrigerator![side];
     if (o.ok || !o.fit) throw new Error("it should be offered");
-    expect(o.error).toBe(`Refrigerator stands 36 in ${side} of Pantry 29; a refrigerator with its sides needs 37 in.`);
+    expect(o.error).toBe(`Refrigerator stands 36 in ${side} of Pantry 29; a refrigerator with its sides needs 36.75 in.`);
     const x = done(beside(first.room, [p29], 29, side, "refrigerator", fmt, undefined, o.fit.width));
-    expect(w.box(x.room, x.appliance.id)).toEqual([45.5, 80.5]);
+    expect(w.box(x.room, x.appliance.id)).toEqual([45.375, 80.625]);
     expect(x.room.appliances).toHaveLength(2);
     expect(errors(x.room, [p29])).toEqual([]);
   });

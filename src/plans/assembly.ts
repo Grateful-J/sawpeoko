@@ -87,6 +87,12 @@ export function assembly(fact: Fact): Assembly {
   return { fact, error: null, width: s.width, height: s.height, depth: s.depth, parts, doors, hardware: sum.hardware, hand, diagonal: Math.hypot(s.width, s.height), diagonalSentence: sentenceAbout(hand) };
 }
 
+/** The letter each part of a cabinet's sheet has, by part name. A name two parts share keeps the later part's letter
+ * (a drawer base has four "Drawer side" parts): read the parts themselves when names can repeat (the checklist does). */
+export function partLetters(fact: Fact): Map<string, string> {
+  return new Map(assembly(fact).parts.map((p) => [p.name, p.letter]));
+}
+
 /** Label order (run letter, then place along it), then name; cabinets on no run last. */
 export function byLabel(a: Fact, b: Fact): number {
   const key = (f: Fact) => {

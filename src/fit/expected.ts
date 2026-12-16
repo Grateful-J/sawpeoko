@@ -7,7 +7,7 @@ import type { Facing } from "./facing";
 import type { Joint } from "./joints";
 import { pieceBounds, type Piece } from "./pieces";
 
-export type JointKind = "rail-dado" | "back-groove" | "bottom-groove" | "nailer-dado" | "other" | "unrecognised";
+export type JointKind = "rail-dado" | "back-groove" | "bottom-groove" | "nailer-dado" | "wall-step" | "other" | "unrecognised";
 export type GapKind = "reveal" | "shelf-side" | "runner-space" | "gap";
 export interface Num {
   value: number;
@@ -58,8 +58,15 @@ function spare(m: number, step: number): number {
 }
 /** The box's inside width: the typed width less the laminate glued on each side (trim.js laminateOf) and the two sides. */
 function innerWidth(s: Sizes): number {
-  const lam = (s.endLeft === "laminate" ? s.endLaminate : 0) + (s.endRight === "laminate" ? s.endLaminate : 0);
+  // A cabinet whose laminate comes from sheets has that one on its sides.
+  const one = s.lamName ? (s.lamThick ?? 0) : s.endLaminate;
+  const lam = (s.endLeft === "laminate" ? one : 0) + (s.endRight === "laminate" ? one : 0);
   return s.width - lam - 2 * s.thickness;
+}
+/** The box's height: the typed height less the laminate glued under it (trim.js planCabinet), which needs no toe kick there. */
+function boxTop(s: Sizes): number {
+  const under = !s.lamName || s.base !== "none" ? 0 : s.lamUnder === "same" ? (s.lamThick ?? 0) : s.lamUnder === "other" ? (s.lamUnderThick ?? 0) : 0;
+  return s.height - under;
 }
 /** A gap the planner leaves, with what Shop sizes adds to it: the length the gap is at the ends of, before the step. */
 function withShop(base: number, words: string, s: Sizes, raw: number): Num {
@@ -69,6 +76,22 @@ function withShop(base: number, words: string, s: Sizes, raw: number): Num {
 
 const none = (kind: JointKind): JointExpected => ({ kind, cheekAxis: null, cheeks: [null, null], floorGap: null, depth: null, ends: [] });
 const isSide = (n: string) => n === "Left side" || n === "Right side";
+/** A stacked cabinet's parts carry their box (cabinet.js inBox): "Box 2 left side" is box 2's Left side. */
+const BOX = /^Box (\d+) (.)(.*)$/;
+/** A part's name without its box: what it is in any cabinet. */
+const bare = (n: string) => n.replace(BOX, (_m, _k: string, c: string, rest: string) => c.toUpperCase() + rest);
+/** The box a part is in, 1 the lowest; 0 when the cabinet is one box. */
+const boxOf = (n: string) => Number(BOX.exec(n)?.[1] ?? 0);
+/**
+ * A stacked box's height, from the settings alone (sections.js): a section's height inside with its own top and bottom, and the
+ * top box takes what the others leave of the cabinet's height over the toe kick.
+ */
+function boxHeight(s: Sizes, k: number): number {
+  const kick = s.base === "toekick" ? s.toeKick : 0;
+  const high = [s.sec1High, s.sec2High, s.sec3High, s.sec4High];
+  if (k < s.sections) return high[k - 1] + 2 * s.thickness;
+  return boxTop(s) - kick - high.slice(0, s.sections - 1).reduce((z, h) => z + h + 2 * s.thickness, 0);
+}
 
 /** The back's groove clearance in all: cabinet.js backClearance (its name here has no `backGrooveFit`). */
 function backClearance(s: Sizes): number {
@@ -101,6 +124,8 @@ function nailerFront(s: Sizes): Num | null {
 /** What a joint's measured numbers should be, by the tables of the plan's step 5. `pieces` are the cabinet's. */
 export function expectedFor(j: Joint, pieces: Piece[], s: Sizes): JointExpected {
   const [socket, tongue] = [j.socket, j.tongue];
+  // What each is, whatever box of a stack it is in: the pieces themselves are found by their own names.
+  const [sk, tg] = [bare(socket), bare(tongue)];
   const piece = (n: string) => pieces.find((p) => p.name === n);
   const fit: Num = { value: s.fit / 2, source: FIT_HALF };
   if (/^(Drawer|Tray) \d+ bottom$/.test(tongue)) {
@@ -115,7 +140,23 @@ export function expectedFor(j: Joint, pieces: Piece[], s: Sizes): JointExpected 
     const floorGap = across && l && r ? withShop(PANEL_GAP, PANEL_GAP_WORDS, s, inside + 2 * (gd - PANEL_GAP)) : { value: PANEL_GAP, source: PANEL_GAP_WORDS };
     return { kind: "bottom-groove", cheekAxis: 2, cheeks: [fit, fit], floorGap, depth: { value: gd, source: "the planner's own starting value: half the drawer side's thickness or 1/4 in, whichever is less; no maker's or standard's figure was found" }, ends: [] };
   }
-  if (tongue === "Back" && s.back && s.backMount === "groove") {
+  // Drawer box corners > Step in the sides (cabinet.js drawerStep, stepCuts): each side's inside face is stepped at both ends, as
+  // wide as the wall is thick, and the box's front and back walls are two steps longer than the box is wide inside. Not on a
+  // trash pull-out (cabinet.js: its bin frame's dado would show past the frame).
+  const wall = /^(?:Drawer \d+ (sub-front|back)|Tray \d+ (front|back))$/.exec(tongue);
+  if (wall && s.drawerCorner === "step" && s.layout !== "trash" && /^(Drawer|Tray) \d+ (left|right)$/.test(socket)) {
+    const rear = (wall[1] ?? wall[2]) === "back";
+    // cabinet.js: the step is as deep as the bottom's groove (gd), half the side or 1/4 in, the less.
+    const depth: Num = { value: Math.min(s.drawerThickness / 2, 0.25 * IN), source: "the planner's step: half the drawer side's thickness or 1/4 in, whichever is less (Popular Woodworking's drawer box article cuts it 1/4 in deep in 1/2 in sides)" };
+    const floorGap: Num = { value: 0, source: "the box's front and back walls are cut the inside width and two steps long, so each end bears on the bottom of its step: the glue face" };
+    const shoulder: Num = { value: 0, source: "the step is cut as wide as the wall is thick, so the wall's inside face bears on the step's shoulder" };
+    // The back stands over the bottom, which slides in under it: below the back the step runs into the bottom's groove, whose
+    // lower side is the bottom's thickness (the back's stock) and the Fit below (cabinet.js gz).
+    const under: Num = { value: s.backThickness + s.fit, source: "the bottom's groove, which the step runs into under the back: its lower side is the bottom's thickness and the cabinet's Fit below the back" };
+    const ends = j.ends.map((e) => (rear && e.axis === 2 && e.low === socket ? under : null));
+    return { kind: "wall-step", cheekAxis: 1, cheeks: rear ? [shoulder, null] : [null, shoulder], floorGap, depth, ends };
+  }
+  if (tg === "Back" && s.back && s.backMount === "groove") {
     const c = backClearance(s) / 2;
     const wide = c > s.fit / 2 + NEAR;
     const cheek: Num = { value: c, source: wide ? "the wide back groove: the bit's width plus 1/64 in (the planner's own starting value) less the back's stock, half on each side" : FIT_HALF };
@@ -129,14 +170,16 @@ export function expectedFor(j: Joint, pieces: Piece[], s: Sizes): JointExpected 
     // Across (in a side) the back is the inside width and two grooves less the gaps; up (in the top, the bottom or a stretcher) the
     // box's height between the top's and the bottom's grooves (cabinet.js zb0, zb1) less the gaps. Shop sizes rounds each down.
     const kick = s.base === "toekick" ? s.toeKick : 0;
-    const raw = isSide(socket) ? innerWidth(s) + 2 * (s.backGrooveDepth - PANEL_GAP) : s.height - kick - 2 * s.thickness + 2 * s.backGrooveDepth - 2 * PANEL_GAP;
+    // A stacked box's back is its own box's height between its own top's and bottom's grooves.
+    const outer = boxOf(tongue) ? boxHeight(s, boxOf(tongue)) : boxTop(s) - kick;
+    const raw = isSide(sk) ? innerWidth(s) + 2 * (s.backGrooveDepth - PANEL_GAP) : outer - 2 * s.thickness + 2 * s.backGrooveDepth - 2 * PANEL_GAP;
     return { kind: "back-groove", cheekAxis: 1, cheeks: [front, behind], floorGap: withShop(PANEL_GAP, PANEL_GAP_WORDS, s, raw), depth: { value: s.backGrooveDepth, source: "the cabinet's Back groove depth" }, ends: [] };
   }
-  if (!s.dados || !isSide(socket)) return none(j.entry === null ? "unrecognised" : "other");
+  if (!s.dados || !isSide(sk)) return none(j.entry === null ? "unrecognised" : "other");
   // Every rail, nailer, divider and slotted shelf is the inside width and two tongues long: Shop sizes rounds it down, half off each tongue.
   const floorGap: Num = withShop(RELIEF, RELIEF_WORDS, s, innerWidth(s) + 2 * (s.dadoDepth - RELIEF));
   const depth: Num = { value: s.dadoDepth, source: "the cabinet's Dado depth" };
-  if (/^(Top|Bottom) nailer$/.test(tongue)) {
+  if (/^(Top|Bottom) nailer$/.test(tg)) {
     // cabinet.js: the nailer's dado is cut a half fit taller each way (z), so each end is a half fit.
     // But the Bottom nailer stands on the Bottom (cabinet.js: its z0 is `kick + t`, the Bottom's top face),
     // so below it its dado runs into the Bottom's dado: the wood there is the Bottom's dado's lower side,
@@ -146,7 +189,7 @@ export function expectedFor(j: Joint, pieces: Piece[], s: Sizes): JointExpected 
     const end = (e: Facing): Num | null => {
       if (e.axis !== 2) return null;
       const below = e.low === socket;
-      if (tongue === "Bottom nailer") return below ? merged : fit;
+      if (tg === "Bottom nailer") return below ? merged : fit;
       return below ? fit : null;
     };
     const ends = j.ends.map(end);
@@ -154,7 +197,7 @@ export function expectedFor(j: Joint, pieces: Piece[], s: Sizes): JointExpected 
   }
   const slotted = s.shelfType === "fixed" || s.shelfType === "slots";
   // A divider's dado is cut by the same line as a rail's (cabinet.js, `dividers.forEach(... rails.push`).
-  if (!/^(Bottom|Top|Front stretcher|Rear stretcher|Divider \d+)$/.test(tongue) && !(slotted && /^Shelf \d+$/.test(tongue))) return none(j.entry === null ? "unrecognised" : "other");
+  if (!/^(Bottom|Top|Front stretcher|Rear stretcher|Divider \d+)$/.test(tg) && !(slotted && /^Shelf \d+$/.test(tongue))) return none(j.entry === null ? "unrecognised" : "other");
   // With a stopped dado, a rail that reaches the carcass front is notched: the bit plus 1/32 in past the
   // dado's stop (cabinet.js notchLen, and check 5 of cabinet-assembly-verify.test.ts).
   const t = piece(tongue);
@@ -172,13 +215,18 @@ const isFront = (n: string) => /^(Left |Right )?door$/i.test(n) || /^Door \d+$/.
 
 /** What the gap between two pieces that are not a joint should be, on each axis (x, y, z). */
 export function expectedGapFor(a: Piece, b: Piece, s: Sizes): GapExpected {
-  const [p, q] = [a.name, b.name];
+  const [p, q] = [bare(a.name), bare(b.name)];
   const x = (n: Num | null): GapExpected["gap"] => [n, null, null];
   if (s.front === "overlay" && isFront(p) && isFront(q)) {
     // With Shop sizes each front loses up to half a step at each edge, so two neighbours' gap is the Gap to the Gap and a step.
     const step = stepOf(s);
     const reveal: Num = step > 0 ? { value: s.gap, upTo: s.gap + step, source: "the cabinet's Gap, and with Shop sizes up to a step more (each front rounded down to the step)" } : { value: s.gap, source: "the cabinet's Gap" };
     return { kind: "reveal", gap: [reveal, null, reveal] };
+  }
+  // In a stack a shelf or a drawer stands beside the side of its own box alone: the other boxes' sides are over it or under it.
+  if (boxOf(a.name) || boxOf(b.name)) {
+    const [A, B] = [pieceBounds(a), pieceBounds(b)];
+    if (!(Math.min(A.hi[2], B.hi[2]) - Math.max(A.lo[2], B.lo[2]) > NEAR)) return { kind: "gap", gap: [null, null, null] };
   }
   const pair = (re: RegExp, side: string) => (re.test(p) && q === side) || (re.test(q) && p === side);
   if (s.shelfType === "adjustable" && (pair(/^Shelf \d+$/, "Left side") || pair(/^Shelf \d+$/, "Right side"))) {

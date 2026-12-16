@@ -21,8 +21,9 @@ import { openSqlite } from "./sqlite";
 
 type P2 = [number, number];
 
-/** A closed outline of straight lines, or a circle. Millimetres, the sheet's lower-left corner at 0,0. */
-export type WriteShape = { layer: string; kind: "poly"; points: P2[] } | { layer: string; kind: "circle"; center: P2; radius: number };
+/** A closed outline of straight lines, or a circle. Millimetres, the sheet's lower-left corner at 0,0.
+ * `tabs`: the middle of each tab, on the outline; a contour with `tabs` on its layer leaves them. */
+export type WriteShape = { layer: string; kind: "poly"; points: P2[]; tabs?: P2[] } | { layer: string; kind: "circle"; center: P2; radius: number };
 
 export interface WriteLayer {
   name: string;
@@ -63,6 +64,10 @@ export interface WriteToolpath {
   plunge: number;
   rpm: number;
   passDepth: number;
+  /** An outside contour only: leave the shapes' tabs, this wide and this high (mm). The height is
+   * measured from the bottom of the CUT, as Carbide Create does for a Contour, so a cut that goes
+   * 0.5 mm past the sheet needs 3.5 to leave 3 mm of wood. Absent: the toolpath ignores tabs. */
+  tabs?: { width: number; height: number };
 }
 
 export interface WriteJob {
@@ -108,13 +113,14 @@ function layerJson(l: WriteLayer, uuid: string): Json {
   return { blue: l.rgb[2], green: l.rgb[1], locked: false, name: l.name, red: l.rgb[0], uuid, visible: true };
 }
 
-/** A closed outline: a move, a line to each next corner and back to the first, then the close. */
-function polyJson(points: P2[], layer: Json): Json {
+/** A closed outline: a move, a line to each next corner and back to the first, then the close. Its
+ * tabs are places on the outline; `index` and `u` are 0 in every tab Carbide Create saved for the shop. */
+function polyJson(points: P2[], layer: Json, tabs: P2[] = []): Json {
   const first = points[0];
   const ring = [...points, first];
   const n = ring.length;
   return {
-    behavior: 0, geometryType: "path", group_id: [], id: newId(), layer, position: [0, 0], tabs: [],
+    behavior: 0, geometryType: "path", group_id: [], id: newId(), layer, position: [0, 0], tabs: tabs.map((pos) => ({ index: 0, pos, u: 0 })),
     points: [...ring, first],
     point_type: [0, ...Array<number>(n - 1).fill(1), 4],
     cp1: [first, ...ring.slice(0, -1), first],
@@ -163,7 +169,7 @@ function toolpathJson(t: WriteToolpath, group: string, layer: string, thickness:
     return { ...shared, angle: 0, drill_type: 0, enable_ramping: false, end_depth: depthText(t.depth), peck_distance: d, ramp_angle: 20, stepdown: t.passDepth, stepover: d / 2, tolerance: 0.01, type: "drilling_toolpath" };
   }
   if (t.kind === "contour") {
-    return { ...shared, automatic_parameters: true, climb: false, enable_ramping: false, end_depth: depthText(t.depth), ignore_tabs: true, ofset_dir: OFFSET[t.side ?? "outside"], ramp_angle: 20, stepdown: t.passDepth, stepover: 3, tab_height: 1, tab_width: 12, tolerance: 0.01, type: "contour" };
+    return { ...shared, automatic_parameters: true, climb: false, enable_ramping: false, end_depth: depthText(t.depth), ignore_tabs: !t.tabs, ofset_dir: OFFSET[t.side ?? "outside"], ramp_angle: 20, stepdown: t.passDepth, stepover: 3, tab_height: t.tabs?.height ?? 1, tab_width: t.tabs?.width ?? 12, tolerance: 0.01, type: "contour" };
   }
   const through = t.breakThrough ?? 0;
   if (Math.abs(thickness + through - t.depth) > 0.0005) refuse(`the cutout "${t.name}" is ${t.depth} mm deep, which is not the sheet plus its break-through`);
@@ -187,6 +193,43 @@ function previewSvg(job: WriteJob): Uint8Array {
   return new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<svg  version="1.1" xmlns="http://www.w3.org/2000/svg" width="${f(job.width * s)}px" height="${f(job.height * s)}px">\n${body}</svg>\n`);
 }
 
+/** A tab this near the outline is on it (mm). */
+const ON_LINE = 0.01;
+/** The narrowest tab, and the least wood, Carbide Create takes (mm): its staff's "2mm or so", and the
+ * 0.010 in a user met (docs/research/holding-tabs-sources.md). */
+const MIN_TAB = { width: 2, wood: 0.254 };
+
+function toLine([x, y]: P2, points: P2[]): number {
+  return Math.min(...points.map((a, i) => {
+    const b = points[(i + 1) % points.length];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len = dx * dx + dy * dy;
+    const k = len > 0 ? Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / len)) : 0;
+    return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy);
+  }));
+}
+
+/** What is wrong with the job's tabs (null: nothing): a tab the cut would take away, one that is not
+ * on its part's outline, or a part left with none, is never written. */
+function tabProblem(job: WriteJob): string | null {
+  const keeps = new Set<string>();
+  for (const t of job.toolpaths) {
+    if (!t.tabs) continue;
+    if (t.kind !== "contour" || t.side === "inside") return `the toolpath "${t.name}" has tabs and is not an outside contour`;
+    const { width, height } = t.tabs;
+    if (!Number.isFinite(width) || width < MIN_TAB.width || !Number.isFinite(height) || height >= t.depth) return `the toolpath "${t.name}" has tabs of no usable size`;
+    if (height - Math.max(0, t.depth - job.thickness) < MIN_TAB.wood) return `the toolpath "${t.name}" cuts its tabs away: their height is measured from the bottom of the cut`;
+    keeps.add(t.layer);
+  }
+  for (const s of job.shapes) {
+    const tabs = s.kind === "poly" ? (s.tabs ?? []) : [];
+    if (keeps.has(s.layer) && !tabs.length) return `a part on ${s.layer} has no tabs`;
+    if (tabs.length && !keeps.has(s.layer)) return `a part on ${s.layer} has tabs that no toolpath keeps`;
+    if (s.kind === "poly" && !tabs.every((p) => p.length === 2 && p.every(Number.isFinite) && toLine(p, s.points) <= ON_LINE)) return `a tab on ${s.layer} is not on its part's outline`;
+  }
+  return null;
+}
+
 /** What is wrong with a job as asked, before anything is written (null: nothing). */
 function jobProblem(job: WriteJob): string | null {
   if (![job.width, job.height, job.thickness].every(positive)) return "the sheet's size and thickness must be more than 0";
@@ -208,7 +251,7 @@ function jobProblem(job: WriteJob): string | null {
     if (!Number.isInteger(t.tool.number) || t.tool.number < 1 || !Number.isInteger(t.tool.flutes) || t.tool.flutes < 1) return `the toolpath "${t.name}" has a bit with no number or no flutes`;
     if (t.breakThrough !== undefined && !Number.isFinite(t.breakThrough)) return `the toolpath "${t.name}" has a break-through that is not a number`;
   }
-  return null;
+  return tabProblem(job);
 }
 
 interface Item { uuid: string; name: string; type: string; json: Json }
@@ -224,7 +267,7 @@ function itemsOf(job: WriteJob): Item[] {
     items.push({ uuid: j.uuid as string, name: l.name, type: "layer", json: j });
   }
   for (const s of job.shapes) {
-    const j = s.kind === "poly" ? polyJson(s.points, layers.get(s.layer)!) : circleJson(s.center, s.radius, layers.get(s.layer)!);
+    const j = s.kind === "poly" ? polyJson(s.points, layers.get(s.layer)!, s.tabs) : circleJson(s.center, s.radius, layers.get(s.layer)!);
     items.push({ uuid: j.id as string, name: "path", type: "element", json: j });
   }
   job.groups.forEach((name, g) => {
@@ -286,6 +329,14 @@ export function writeC2d(job: WriteJob): Uint8Array {
   const m = decodeC2d(out);
   const same = m.unreadable.length === 0 && m.layers.length === job.layers.length + 1 && m.shapes.length === job.shapes.length && m.toolpaths.length === job.toolpaths.length;
   const depths = same && m.toolpaths.every((t, i) => t.name === job.toolpaths[i].name && t.enabled === job.toolpaths[i].enabled && t.depth !== null && Math.abs(t.depth - job.toolpaths[i].depth) <= 0.0006);
-  if (!same || !depths || m.width === null || Math.abs(m.width - job.width) > 0.001 || m.thickness === null || Math.abs(m.thickness - job.thickness) > 0.001) refuse("the file written does not read back as the job asked for");
+  const held = same && m.toolpaths.every((t, i) => {
+    const asked = job.toolpaths[i].tabs;
+    return asked ? !t.ignoreTabs && t.tabHeight === asked.height && t.tabWidth === asked.width : t.ignoreTabs || !["contour", "cutout"].includes(t.type);
+  }) && m.shapes.every((s, i) => {
+    const shape = job.shapes[i];
+    const tabs = shape.kind === "poly" ? (shape.tabs ?? []) : [];
+    return s.tabs === tabs.length && tabs.every((p, k) => s.tabsAt?.[k]?.[0] === p[0] && s.tabsAt[k][1] === p[1]);
+  });
+  if (!same || !depths || !held || m.width === null || Math.abs(m.width - job.width) > 0.001 || m.thickness === null || Math.abs(m.thickness - job.thickness) > 0.001) refuse("the file written does not read back as the job asked for");
   return out;
 }

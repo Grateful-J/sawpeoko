@@ -121,7 +121,7 @@ Declared in `permissions`, listed in the dialog the person sees before enabling,
 | Permission | Lets the plugin | API |
 |---|---|---|
 | `model.read` | read solids, groups and components, faces, the tree, the selection, materials, the cut list, and change the selection (`model.select`: what the person's next Delete or Move acts on); hear `selectionChanged`, `documentChanged`, `documentOpened`; see the model under the pointer in its tools' events (`snap`, `picked`) and at a right-click that chose one of its lines in the view's menu (`at`) | `model.*` reads, `model.select`, those events, tool events in full, `at` |
-| `model.write` | change the model, one named undo step per batch, validated by the kernel | `batch.commit()`, `model.followTransforms` |
+| `model.write` | change the model, one named undo step per batch, validated by the kernel | `batch.commit()`, `model.followTransforms`, `model.followDeletes` (also needs read) |
 | `ui` | panels, commands, tools, menus (the Plugins menu, and with `model.read` lines in the 3D view's right-click menu), shortcuts, messages, prompts and confirms; hear `toolChanged`. A tool follows the pointer, but without `model.read` its events carry nothing of the model ([Tools](#tools)) | `ui.*` |
 | `storage` | a small store of its own: per app (256 KB) and inside the document (64 KB, saved in the `.shz`) | `storage.app`, `storage.document` |
 | `file` | save and open files, only through the app's save and open dialogs, where the person picks the file | `file.save`, `file.open` |
@@ -250,6 +250,10 @@ b.defineMaterial("Walnut", [92, 64, 51, 255]);
 b.setMaterial(7, "Walnut");
 b.setTag([{ object: 7 }], "Shelves");
 ```
+
+### Following an editor deletion
+
+`model.followDeletes((nodes, batch) => …)` requires both `model.read` and `model.write`. The editor sends the selected node IDs before a deletion. Use the same batch and optional completion callback as for transforms. Only add changes for related parts. The editor already deletes the nodes it sends. A thrown error cancels the whole edit. Undo, redo and plugin batches skip this hook so replacing a cabinet during an edit leaves its supports intact.
 
 ### Following a transform
 

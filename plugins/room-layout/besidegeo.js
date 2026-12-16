@@ -21,7 +21,7 @@ export function axis(room, wall) {
     g,
     len: g.len,
     x: (/** @type {V2} */ p) => (p[0] - o[0]) * g.u[0] + (p[1] - o[1]) * g.u[1],
-    span: (/** @type {Run} */ r) => /** @type {[number, number]} */ (forward ? [r.from, r.to] : [g.len - r.to, g.len - r.from]),
+    span: (/** @type {Pick<Run, "from" | "to">} */ r) => /** @type {[number, number]} */ (forward ? [r.from, r.to] : [g.len - r.to, g.len - r.from]),
     ends: (/** @type {number} */ x0, /** @type {number} */ x1) => {
       const [from, to] = s(x0, x1);
       return { from, to };

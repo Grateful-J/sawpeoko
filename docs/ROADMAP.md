@@ -12,16 +12,17 @@ Part one is the plan ahead, ranked by what it saves at the machine. Part two (fr
 - **Math is checked twice.** The builder's tests, then an independent check of the same numbers.
 - **Short screens.** A label of a few words, the answer first, reasons folded away.
 
-## Now: the VFD spindle (arrives the week of 2026-12-07)
+## Now: the VFD spindle (in the shop since 2026-12-15)
 
-The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes from the file, not a dial. Carbide Create needs the right machine and spindle choice, and every tool needs an RPM inside the spindle's range. Done in this order:
+The Carbide 3D 65 mm VFD spindle replaces the Compact Router. RPM then comes from the file, not a dial. The spindle is chosen in Carbide Motion only, and every tool needs an RPM inside the spindle's range. Done in this order:
 
 | Step | What you get | Waiting on |
 |---|---|---|
 | First-day checklist | A one-page sheet for mounting, wiring, Carbide Motion's setup wizard ("VFD Spindle"), warm-up, collets, and an RPM check at four speeds. `docs/SPINDLE.md` | Nothing: from Carbide's guide |
-| Spindle as the head | Project setup's head set to **VFD spindle**: every toolpath gets an RPM inside 8,000 to 24,000 (Carbide's guide), and a file asking for less or more is refused with the fix. Router files stay exactly as they are. | The owner's yes to switch |
-| The 8 mm bits | Carbide 3D #213 (rougher) and #214 (compression) are already project bits, but **today no file can be written for either**: no feed is carried for an 8 mm bit, so the layer is refused. Carbide Create's own preset feeds (its built-in library) become their starting values. | Calipers: the #214's up-cut length (its first pass must go below it), flute count and flute length. Neither is published on Carbide's page. |
-| Carbide Create files for the spindle | The tool records in each .c2d carry the spindle RPM. Checked the usual way: a probe file the owner opens, edits and saves in Carbide Create 876. | How Carbide Create stores the spindle choice: not public, so it has to be read from a saved file |
+| Spindle as the head | Project setup's head set to **VFD spindle**: every toolpath gets an RPM inside 8,000 to 24,000 (Carbide's guide), and a file asking for less or more is refused with the fix. Router files stay exactly as they are. | **Built 2026-12-15** |
+| The 8 mm bits | The #214 (compression) cuts the outlines of 1/2 and 3/4 in sheets and the hinge cups; the 1/4 in compression bit cuts the dados and 1/4 in sheets. The #213 (rougher) is on no job: an up-cut bit lifts a prefinished face. | **Built 2026-12-15, not cut yet.** Scrap, then one real sheet |
+| Carbide Create files for the spindle | The tool records in each .c2d carry the spindle RPM. Checked the usual way: a probe file the owner opens, edits and saves in Carbide Create 876. | The owner opening one. The file does not store the spindle |
+| Fewer bit changes | **Minutes for a bit change** in Project setup: each sheet's outline bit and first bit are picked so cutting and changing together take least. The owner's kitchen at 4 minutes: 876 min and 72 changes, against 798 and 110 with the 8 mm wherever it is safe. | **Built 2026-12-15, not cut yet.** The owner timing a change |
 | Tool library for the spindle | A Carbide Create tool library CSV for the spindle bits, beside the Compact Router one. | The bits measured |
 | RPM as measured | The speed the VFD shows against the speed asked for. Forum users report 5 to 10% under at high speed (opinion). If it differs, Project setup keeps the shop's own correction. | The owner's readings at 8k, 16k, 18k and 24k |
 | Feed ladder on scrap | A test file that cuts the same slot at rising feeds per bit and sheet, so the shop's own numbers replace the presets. | The spindle running |
@@ -33,7 +34,7 @@ Ranked by value to a 4 x 4 cabinet shop.
 | # | Feature | Why it matters | What it needs |
 |---|---|---|---|
 | 0 | **The kitchen in one flow** | Click a wall for a run with its cabinets, ladders and top; click a cabinet's side to add a cabinet, a fridge or a filler; snap on/off with a distance; one list of checks. Today one job is spread over three panels, 35 buttons and 9 tools. The plan: [ONE-FLOW.md](ONE-FLOW.md). | Mate keeping Z and frames following loosely (2026-12-05), then F1 to F5 in order |
-| 1 | **Holding plan per sheet** | Holding sheets down is the most-asked question from Shapeoko cabinet makers (opinion). Each sheet would get its tabs or skin, screw zones clear of every part and toolpath, and the order to cut them. | The skin is built. Tabs need Carbide Create's tab fields read from a saved file. |
+| 1 | **Holding plan per sheet** | Holding sheets down is the most-asked question from Shapeoko cabinet makers (opinion). Each sheet would get its tabs or skin, screw zones clear of every part and toolpath, and the order to cut them. | The skin is built. [Tabs](HOLDING-TABS.md) are built and not cut yet: a file with them has to be checked in Create, then on scrap. Screw zones are not built. |
 | 2 | **Fewer tool changes** | Every change is a BitSetter trip. Group each sheet's toolpaths by bit and report the changes per sheet and per job. | Nothing new |
 | 3 | **Machine time per sheet and per job** | Plan the day, and know when the track saw work fits in. Computed from the shop's own feeds, labelled an estimate. | Carbide's rapid speed for the 5 Pro is not published in a readable spec (a forum post quotes 5,000 mm/min), so it starts as a typed value. |
 | 4 | **4 x 8 sheets on the 4 x 4 bed, tiled** | Today a 4 x 8 sheet is split on the track saw and each half nested. Tiling cuts one sheet in two registered setups. Carbide Create has it only in Pro. | The registration method (pins or a fence) chosen by the owner |
@@ -41,8 +42,8 @@ Ranked by value to a 4 x 4 cabinet shop.
 | 6 | **Part labels** | A label per part with cabinet, part and edge marks, on the job sheet and as printable stickers, so assembly and banding go quickly. | A label printer size from the owner |
 | 7 | **Sheet out of square** | A sheet can sit up to 1/2 in out of square on the bed. The planner keeps that margin, and the job sheet says where to measure. | Built in part (edge margin); the measuring steps are next |
 | 8 | **Dogbones and T-bones** | Inside corners for joinery that the bit cannot make square, drawn for you where a part needs them. | Only for joints that need it: frameless boxes rarely do |
-| 9 | **Remnants** | Offcuts large enough to keep go into the stock list and are used first in the next job. | A minimum keepable size from the owner |
-| 10 | **Edge-banding and laminate report** | Every banded edge by part, its length, and the laminate area, for the order and the bench. | Built in part in the shopping list |
+| 9 | **Remnants** | The emptiest sheet of each stock is cut last, so a failed part goes in its empty area ([PROGRESS.md](PROGRESS.md)). Laying parts on loose offcuts is not built: in the owner's kitchen it would add little. | Built in part |
+| 10 | **Edge-banding and laminate report** | Every banded edge by part, its length, and the laminate area, for the order and the bench. | Built: banding in the shopping list, laminate in **Laminate cut plan** |
 
 ## Later: a SketchUp you don't miss
 
@@ -63,12 +64,12 @@ What woodworkers say keeps them in SketchUp. Some of it is already here from Saw
 Carried over from the work so far. Nothing here is built until its numbers are quoted from the maker. Details are under "2c. The corner suite and the feature pieces" below.
 
 - Blind corner door hinged from the blind panel (Blum 79T9590B installation sheet)
-- Lazy susan corner, diagonal corner, corner drawers
+- Lazy Susan and diagonal corner machining, corner drawers
 - Wine cubbies, liquor cabinet, stemware rack, floating shelves, coffee station, air fryer shelf, peninsula seating, hood shroud, glass fronts and LED channels
 
 ## Open questions for the owner
 
-1. **Spindle:** is it the ER-16 kit (collets 1/8, 1/4 and 3/8 in, no 8 mm)? Which 8 mm ER-16 collet did you get?
+1. **Bit changes:** how long does one take with the spindle? Time one and type it in Project setup > Bits. The app starts at 4 minutes, a guess.
 2. **Tiling:** registration pins in the spoilboard, or a fence and a stop?
 3. **Labels:** what label printer or sticker size?
 4. **Remnants:** the smallest offcut worth keeping?
@@ -104,8 +105,9 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 | A wide shelf | A Check row past 36 in. Trade opinion only; the standard's table could not be read. | Built |
 | Shelf slots | **Shelf type > Slots**: dados open at the front, stopped at the back, a row up each side; loose shelves slide into any one. The spacing is a starting value. | Built |
 | Doors from another sheet than the box | **4 · Materials > Doors** and **Fronts sheet**: laminated doors on a plain birch box. The door's thickness, its hinge cup, how far it stands out; the box is untouched. | Built |
-| No grain on a sheet | Project setup's **No grain** box beside a carcass sheet: a laminate's parts may turn 90 degrees on it, so fewer sheets. Plain birch keeps its grain. | Built |
-| Laminate on an outside face | **Laminated by hand** on a side: the typed width is the finished width, so the box is narrower by the laminate. Not in the shopping list yet. | Built |
+| Grain free by default | Project setup's **Grain**: no grain on any sheet, so parts turn to fit and materials on one stock share its sheets. Or keep the grain on every sheet, or set it on each. | Built |
+| Laminate on an outside face | **Laminated by hand** on a side: the typed width is the finished width, so the box is narrower by the laminate. | Built |
+| Laminate from sheets | Project setup's **Comes as > Sheets I cut and glue**: both faces of the fronts, edges as strips, the sides you pick and the uppers' bottoms. The sheets to buy, a cut plan, and the room and its lights measured with it on ([LAMINATE.md](LAMINATE.md)). | Built |
 | Stock per part | One face of a cabinet (a side, a shelf) from a sheet of another thickness. Changes every joint that part touches. | Last |
 
 ## 2a. Heights, set once
@@ -119,13 +121,19 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 
 ## 2c. The corner suite and the feature pieces
 
-Nothing here is built until its numbers are quoted from a maker's own sheet. What was read and what the owner needs to look up is in `docs/research/corner-suite-sources.md`, `blum-blind-corner-hinge.md`, `lazy-susan-sources.md`, `floating-shelf-sources.md`, `bottle-and-stemware-sources.md` and `feature-pieces-sources.md`.
+**In the app.** Start from a blind upper, left or right, or a spice rack with storage above. The default narrow pull-out and the door baskets model purchased organizers. The open rack cuts the shelves. Room layout includes an adjustable hood over a range and open or closed corner uppers. The L-shaped option fits unequal walls, shows gaps to windows and hoods, and mixes shelves, Lazy Susans, pull-out trays and glass rails by level.
+
+**Base storage.** A pan base holds a removable rack and cookware under a shelf. Convert an end blind base without moving its accessible edge, then provide separate support over any unused corner. A [two-tier Lazy Susan](research/turntable-base.md) can be planned independently of the upper in Room layout.
+
+**Waiting on specifications.** The hood and both corner shapes in Room layout are for planning. Cutting a shroud, machining the diagonal cabinet and drilling for a purchased organizer still need maker details. What was read and what the owner needs to look up is in `docs/research/corner-suite-sources.md`, `blum-blind-corner-hinge.md`, `lazy-susan-sources.md`, `floating-shelf-sources.md`, `bottle-and-stemware-sources.md` and `feature-pieces-sources.md`.
+
+**Built from the room, no maker's sheet needed.** A void filler is a base cabinet cut to an odd space (an angled corner, a bay, a dead end). Its shape is the walls' and its hinges are the ordinary ones on square posts. Next: uppers and floor-to-ceiling ones, and drawers or a pull-out tray behind its doors.
 
 | Piece | Waiting on |
 |---|---|
 | Blind corner door hinged from the blind panel | Blum's blind corner hinge: the panel's least width, the overlay, the plate (catalogue pages 96 and 144) |
-| Corner base with a lazy susan | Rev-A-Shelf's own minimum cabinet for each shelf size; Blum's bi-fold hinge sheet |
-| Diagonal corner, corner drawers, blind corner pull-outs | Each maker's planning sheet |
+| Corner base with a Lazy Susan, machining | Rev-A-Shelf's own minimum cabinet for each shelf size; Blum's bi-fold hinge sheet |
+| Diagonal corner cuts, corner drawers, blind corner pull-outs | Each maker's planning sheet |
 | Wine cubbies, a tall liquor cabinet, a stemware rack | Bottle and glass sizes from makers; a rack maker's cell and rail spacing |
 | Floating shelves | A bracket maker's rod, hole, least shelf thickness and load |
 | A coffee station; a hidden air fryer shelf | The appliances' model numbers. An air fryer must be pulled clear of the cabinet to run: makers ask for 5 to 6 in on all sides and above (`appliance-clearance-sources.md`). Blum prints 100 lb for TANDEM; the 563H's own shelf rating was not found (`appliance-pullout-runner-sources.md`). Lift-up doors are the best sourced; their boring diagrams were not readable (`station-door-hardware-sources.md`). |
@@ -133,7 +141,7 @@ Nothing here is built until its numbers are quoted from a maker's own sheet. Wha
 | A range hood shroud | The hood. Makers differ: 20 to 36 in over the cooktop. The liner's cut-out and clearance to wood were not found (same file). |
 | Glass fronts, light channels, finger pulls, fluting, drawer pegs | The glass rabbet, the groove for an LED profile, the bit's stock thickness, the peg spacing (`inserts-glass-led-fluting-sources.md`). |
 | A bench base | Seat 18 in high and 18 in deep, from one trade article; the table height was not found (`peninsula-seating-hood-bench-sources.md`). |
-| Drawer inserts, tray dividers, curved end shelves, a finished back for the peninsula, an appliance garage, a spice pull-out | Not started. |
+| Drawer inserts, curved end shelves, a finished back for the peninsula, an appliance garage | Not started. |
 
 ## 2b. The hardware on hand
 
@@ -144,16 +152,19 @@ Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pair
 | The planner's hardware is the order's | In an inch document every door takes 71B3550 hinges on 173L8100 plates, bored for them, and every drawer on a 23 1/4 in deep base takes the 21 in 563H5330B with T51.1901 devices. Checked by running the planner on the starting cabinets. | Already so |
 | The ordered runner, not the longest that fits | Project setup's **Apply** starts new inch cabinets on the 21 in runner; a drawer cabinet too shallow for it is refused. A cabinet already made keeps its own. | Built |
 | What the kitchen needs against what was ordered | The shopping list has the order on hand and says what is short. | Built |
-| The bought waste pull-out | **Trash pull-out · Rev-A-Shelf 50 qt kit**: a plain box with one front on the unit's own brackets. Refused under 11 3/4 in inside, a retailer's frameless figure (`docs/research/hardware-sources.md`); another lists 11 1/2. Measure the unit before cutting. | Built |
+| The bought waste pull-out | **Trash pull-out · slim, Rev-A-Shelf 4WCSC**: a plain 13 3/4 x 24 in box with one front on the unit's own brackets, refused under 12 x 22 1/8 x 23 5/8 in inside. The ordered 4VLWCSC stays under Pull-out (11 3/4 in inside). Retailers' figures (`docs/research/hardware-sources.md`): measure the unit before cutting. | Built |
 
 ## 2d. Sinks and mixed cabinets
 
 | Step | What you get | Status |
 |---|---|---|
 | Farmhouse sink base | **Farmhouse sink base · apron shows**: three Kohler Whitehaven sinks, or another's five sizes typed; rails on posts carry it, doors clear the apron, and the sink is drawn in place. Sources in `docs/research/sink-base-sources.md`. No maker's frameless instructions were found. | Built |
+| Undermount sink | **Undermount sink** in a sink base: two Kraus Kore sinks, a Ruvati, or another's sizes typed. The stretchers clear it, the countertop opens over the bowl. Sources in `docs/research/undermount-sink-specs-sources.md`. The clips' room is not printed by either maker. | Built |
 | Sections | One cabinet split bottom to top: pull-out trays with no faces, shelves or drawers, each with its own door, a shared one or none. | Built |
+| Stacked boxes | A cabinet in sections built as one box a section, stacked: shorter sides and backs for a cabinet taller than the sheet or the bed. A shared door covers a seam. No fastener between boxes is named: no maker's instructions were found. | Built |
 | Pull-out pantry | A tall cabinet to start from: trays below, shelves over them. Sources in `docs/research/pullout-pantry-sources.md`; Blum has no rule for a TANDEM box with no front, so cut one tray first. | Built |
 | The countertop's cut-out at a farmhouse sink | The top is drawn open over the bowl; its area for an estimate stays whole. For the eye: the stone is cut to the sink itself. | Built |
+| Sinks and appliances that look like themselves | Bowls with round corners, a drain and a rim; round handles and knobs, eased doors, real grates; the insides of things shaded when the view is still. The round shapes are drawn by eye (starting values in `undermount.js` and `drawn.js`); nothing is cut from them. | Built |
 | Fridge side panels and fillers (for other shops) | The side panels and the fillers beside a refrigerator in a run, so a fridge can be finished at its sides. The owner is not sure he will build fridge fillers; it is for other shops. | Not started |
 
 ## 3. Layout helpers
@@ -180,6 +191,12 @@ Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pair
 | Short names, one folder | `Kitchen 2026-12-03/CNC/05 Cabinet plywood - 4 x 4 sheet, 3-4 - 1 of 2.c2d`, the run sheet at the top. One pick of where to put it in Chrome and Edge; one .zip elsewhere. The desktop app needs one more permission for a real folder. | Built |
 | Install plan per wall | **File > Export > Build plans (PDF)…**: a page per wall, an elevation as you face it, each cabinet by its label, running dimensions from the wall's left end, heights from the floor, and a table. | Built |
 | Assembly sheet per cabinet | A page per cabinet: a lettered front view, the parts with cut sizes, the hardware, the planner's own hand steps, the diagonal to check across the back. No assembly order: no source was read for one. | Built |
+
+## 4a. Progress
+
+| Step | What you get | Status |
+|---|---|---|
+| What is cut and what is left | **Cut list > Progress**: mark sheets cut and parts failed, cut the cabinet you want first, lay out only what is left, and see what a changed measurement does to parts already cut ([PROGRESS.md](PROGRESS.md)). | Built |
 
 ## 5. Review by a chat agent
 
@@ -217,7 +234,8 @@ From a read of every panel against the owner's rule (the control and the answer 
 | Lengths as the document writes them | The corner warnings and the space left on a run. The row checks from the planner (a countertop height) and a few notes still write decimal inches. | Partly built |
 | One next step | The Cabinet panel's status names the next step; a start card on an empty model lists the five. | Built |
 | One word for one thing | "Run" (the room's strip) and "row" (cabinets that touch); "Place" is a select in one panel and a tool in the other. | Next |
-| The room panel and CNC setup, folded the same way | Their notes still show in full. | Next |
+| Cut list and CNC setup | Browse cabinets by position, find parts across sheets, and follow Machine, Bits, Feeds and Files and labels with the next missing outline setting in view. | Built |
+| Room panel | Fold the longer notes under Why? | Next |
 
 ## 7. Tidy-up
 
@@ -225,8 +243,8 @@ Last, because it touches the files everything above edits: split the largest fil
 
 ## Open questions from the stock work
 
-1. **Facing.** Does the 0.9 mm laminate go on plywood edges only (what edge banding models), or over whole faces of the assembled cabinet as well?
-2. **A side you laminate yourself.** Before cutting (the sheet is laminated, then routed) or after assembly?
+1. **Facing.** Answered 2026-12-13: edges, both faces of the doors and drawer faces, the uppers' bottoms and the sides that show. Not the tops.
+2. **A side you laminate yourself.** Answered 2026-12-13: after assembly, once the box is square.
 3. **Mixing in one box.** Will one cabinet ever have laminated sides with plain birch shelves and rails? That is the "stock per part" step, and it decides how soon it is needed.
-4. **Thicknesses.** The caliper thickness of the laminated sheet and of the laminate, when measured.
+4. **Thicknesses.** The caliper thickness of the laminated sheet and of the laminate, when measured. One reseller lists this color at 1.2 mm, not 0.9 ([research/laminate-sheet-sources.md](research/laminate-sheet-sources.md)).
 5. **Blind corner door.** Hinged on the cabinet's side with ordinary hinges (built), or from the blind panel on Blum's blind corner hinge as the makers do (needs Blum's installation sheet for 79T9590B)?

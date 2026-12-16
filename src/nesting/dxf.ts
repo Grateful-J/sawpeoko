@@ -52,7 +52,7 @@ export function pieceLayer(p: StockPiece): string {
  * section, the PDF and the CNC file names write it, in plain ASCII: "8. Sheet 1 of 2 - 4 x 4
  * sheet, 3/4 - Door plywood". One sheet has one number wherever it is named. */
 export function pieceLabel(p: StockPiece): string {
-  return `${p.index}. ${pieceNumber(p)} - ${p.stock}${p.material ? ` - ${p.material}` : ""}${p.saw ? " - track saw" : ""}`;
+  return `${p.index}. ${pieceNumber(p)} - ${p.stock}${p.material ? ` - ${p.material}` : ""}${p.kind === "board" ? " - miter saw" : p.saw ? " - track saw" : ""}`;
 }
 
 /** Each piece's lower-left corner in the file (mm): stacked upward, the first on top. */

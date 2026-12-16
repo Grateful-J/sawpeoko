@@ -1,6 +1,6 @@
 // The cabinets the assembly checks are run over: the defaults, every preset in both units, and the
 // options that move a joint (stock thickness, fixed shelves, stretchers, nailers, a rabbeted or missing
-// back, no toe kick, through dados, dowels, doors of another sheet, a blind corner). One list, so the
+// back, no toe kick, through dados, dowels, doors of another sheet, stepped drawer corners, a blind corner). One list, so the
 // older verifier (cabinet-assembly-verify.test.ts) and the fit report (src/fit/matrix.test.ts) measure
 // the same cabinets. Used by tests only.
 import { applyPreset, defaults, PRESETS } from "../../plugins/cabinet-generator/cabinet.js";
@@ -45,6 +45,9 @@ export const cases: Case[] = [
     { id: `doors ${what} than the box, drawer over door`, metric: false, s: { ...applyPreset(defaults(false), "mixed", false), doors: "one" as const, thickness: box * IN, frontThickness: door * IN, doorThickness: door * IN, backThickness: 0.25 * IN } },
     { id: `doors ${what} than the box, blind corner`, metric: false, s: { ...applyPreset(defaults(false), "blind", false), shelves: 2, thickness: box * IN, frontThickness: box * IN, doorThickness: door * IN, backThickness: 0.25 * IN } },
   ]),
+  // Drawer box corners > Step in the sides (cabinet-drawerstep.test.ts has the numbers): drawers, a drawer over doors and the
+  // pantry's trays, both units.
+  ...(["drawers", "mixed", "pantry"] as const).flatMap((id) => [false, true].map((metric): Case => ({ id: `stepped drawer corners, ${id} (${metric ? "metric" : "inch"})`, metric, s: { ...applyPreset(defaults(metric), id, metric), drawerCorner: "step" } }))),
   // A blind corner base, both ends, both units, a full top and stretchers, loose and fixed shelves
   // (banded ones are in cabinet-blind.test.ts: this verifier measures unbanded parts).
   ...(["left", "right"] as const).flatMap((blind) =>

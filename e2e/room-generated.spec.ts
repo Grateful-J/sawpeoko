@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boxed, drawRoom, drawRun, drawRunA, empty, fld, generate, openRoomSection, panel, pick, placeAt, roomAction, roomPanel, selectCabinet, solidsNow, start, topNames, type } from "./kitchen";
+import { action, boxed, drawRoom, drawRun, drawRunA, empty, fld, generate, openRoomSection, panel, pick, placeAt, roomPanel, selectCabinet, solidsNow, start, topNames, type } from "./kitchen";
 
 // A cabinet the Cabinet generator makes "Right of" (or round a corner from) one already on a wall is built
 // in the model's axes, already turned to match it, under an identity transform. The Room layout must read its
@@ -11,12 +11,7 @@ import { boxed, drawRoom, drawRun, drawRunA, empty, fld, generate, openRoomSecti
 
 const T = 23 / 32;
 const room = (page: Page) => page.locator(`[data-panel="${roomPanel}"]`);
-/** The room's "Label cabinets": what a person does when the check says labels are out of date. */
-async function label(page: Page) {
-  await openRoomSection(page, "cabinets");
-  await roomAction(page, "relabel").click();
-}
-/** Every solid's bounds to a ten-thousandth, sorted: ids change when a cabinet is rebuilt. */
+/** Every solid's bounds to a thousandth, sorted: ids change when a cabinet is rebuilt. */
 async function shape(page: Page) {
   return (await solidsNow(page)).map((s) => [...s.min, ...s.max].map((v) => Math.round(v * 1e3 + 1e-4) / 1e3).join(",")).sort(); // 1e-4: a sixteenth (12.0625) is a tie, and float noise tips it
 }
@@ -38,13 +33,12 @@ test("a cabinet made Right of one on a wall is read by its parts: on its run, la
   // Base 2 Right of Base 1: built turned like it, in the model's axes, under an identity transform (x from 12 to 24).
   await empty(page);
   await pick(page, "place", "right");
-  await generate(page, "Base 2");
+  await action(page, panel, "generate").click();
+  await expect.poll(() => topNames(page)).toContain("A2 · Base 2");
   expect(boxed(await solidsNow(page), [24 - T, 0, 0, 24, 23.25, 34.5]).length).toBe(1);
   // The room reads it as it stands: on run A, after A1, and nothing is "not square"; the leftover counts both (36 - 24).
   await expect(room(page)).toContainText(/Run A: 12( in)? left over/);
-  await expect(room(page)).toContainText("Cabinet labels are out of date: A2.");
   await expect(room(page)).not.toContainText(/not square|faces the wall/);
-  await label(page);
   await expect.poll(async () => await topNames(page)).toEqual(["A1 · Base 1", "A2 · Base 2"]);
   await expect(room(page)).not.toContainText("labels are out of date");
 
@@ -53,7 +47,9 @@ test("a cabinet made Right of one on a wall is read by its parts: on its run, la
   const before = await shape(page);
   await placeAt(page, 18, 12);
   await expect.poll(async () => await topNames(page)).toEqual(["A1 · Base 1", "A2 · Base 2"]);
-  // Polled: the names match before Place's step as well as after it, so one read at once can be of the model before it has settled.
+  // Generating beside a cabinet already fitted the countertop. Re-placing in
+  // the same spot leaves the top and all other solids unchanged.
+  expect(before).toContain("12,0,34.5,36,25,36");
   await expect.poll(() => shape(page)).toEqual(before);
   // Its parts stretch from the wall (y = 0) out to its doors, 23/32 in past the carcass front (y = 23 1/4): not the other way round.
   const mine = (await solidsNow(page)).filter((x) => x.min[0] >= 11.99 && x.max[0] <= 24.01 && x.max[2] > 1);
@@ -65,18 +61,16 @@ test("a cabinet made Right of one on a wall is read by its parts: on its run, la
 
   // Base 3 Right of Base 2 fills the row to the corner; then a second run on wall 4 (x = 0), 46 in from the corner.
   await empty(page);
-  await generate(page, "Base 3");
+  await action(page, panel, "generate").click();
   await expect(room(page)).not.toContainText(/not square|faces the wall/);
-  await label(page);
   await expect.poll(async () => await topNames(page)).toEqual(["A1 · Base 1", "A2 · Base 2", "A3 · Base 3"]);
   await drawRun(page, [0.3, 0.9, 0], [0.3, 20, 0], /^(19|20)\b/, "46", "B");
 
   // Base 4 round the corner from the row: turned a quarter more, in the model's axes, with its back on wall 4 (x = 0).
   await empty(page);
   await pick(page, "place", "cornerRight");
-  await generate(page, "Base 4");
+  await action(page, panel, "generate").click();
   await expect(room(page)).not.toContainText(/not square|faces the wall/);
-  await label(page);
   await expect.poll(async () => (await topNames(page)).join("; ")).toMatch(/B1 · Base 4/);
   expect((await topNames(page)).filter((n) => /^A\d · /.test(n)).length).toBe(3);
   await expect(room(page)).not.toContainText(/not square|faces the wall/);

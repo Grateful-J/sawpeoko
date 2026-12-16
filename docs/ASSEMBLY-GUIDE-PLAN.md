@@ -224,6 +224,7 @@ export function facingsOf(a: Piece, b: Piece, near?: number): Facing[];
 | `back-groove` | tongue Back | half of the groove's clearance: `fit`, or with `wideGroove` what `backClearance` in `cabinet.js` gives | 1/32 in | `backGrooveDepth` | The cabinet's settings; 1/32 in is the planner's `PANEL_GAP` |
 | `bottom-groove` | tongue `Drawer N bottom` or `Tray N bottom` | `fit / 2` | 1/32 in | the lesser of half the drawer side and 1/4 in | The planner's `gd`, a starting value (`cabinet.js`, same note) |
 | `nailer-dado` | socket Left side or Right side; tongue Top nailer or Bottom nailer | in front of its face: see below; behind it: open | 0.5 mm | `dadoDepth` | As `rail-dado` |
+| `wall-step` | socket `Drawer N left` or `right`, `Tray N left` or `right`; tongue `Drawer N sub-front` or `back`, `Tray N front` or `back`; only with `drawerCorner` "step" and not a trash pull-out | 0 at the shoulder (behind a front wall, in front of a back); the other side is open | 0 | the lesser of half the drawer side and 1/4 in | The planner's `drawerStep` (added 2026-12-13); under a back one end, down to the bottom's groove: `backThickness + fit` |
 | `other` | every other joint | none | none | none | Measured only |
 
   With `dadoEnd` stopped, a `rail-dado` whose rail reaches the carcass front has one end: the stop to the rail's notch, `bit + 1/32 in`.

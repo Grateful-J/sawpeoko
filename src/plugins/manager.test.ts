@@ -202,6 +202,41 @@ describe("contributions", () => {
     expect(call).toMatchObject({ fn: "panel.change", args: ["p", "w", { w: 0.75 }] });
   });
 
+  it("waits for the bundled cabinet editor and propagates its save refusal", async () => {
+    const { m, channels, req } = setup();
+    const { id } = await m.add(files({ permissions: ["ui"], contributes: { panels: [{ id: "cabinet", title: "Cabinet" }] } }), "bundled");
+    await m.enable(id);
+    const c = channels[0];
+    await req(c, "ui.registerPanel", { id: "cabinet", body: [] });
+    const calls = () => c.posted.filter(p => p.t === "call");
+    const before = m.doc.json();
+    const saved = vi.fn();
+    const save = m.finishCabinetEdits(id, false).then(saved);
+    await flush();
+    expect(saved).not.toHaveBeenCalled();
+    const call = calls().pop()!;
+    expect(call).toMatchObject({ fn: "panel.action", args: ["cabinet", "prepareSave", { queued: false }] });
+    c.fromPlugin({ t: "done", id: call.id, ok: true, value: null });
+    await save;
+    expect(saved).toHaveBeenCalledOnce();
+    expect(m.doc.json()).toBe(before);
+
+    const inside = m.finishCabinetEdits(id, true);
+    const check = calls().pop()!;
+    expect(check.args[2]).toEqual({ queued: true });
+    c.fromPlugin({ t: "done", id: check.id, ok: false, error: "Finish the cabinet edit" });
+    await expect(inside).rejects.toThrow("Finish the cabinet edit");
+  });
+
+  it("skips a replacement cabinet panel and never changes unrelated saved data", async () => {
+    const { m, c, id, req } = await running({ permissions: ["ui"], contributes: { panels: [{ id: "cabinet", title: "Cabinet" }] } });
+    await req(c, "ui.registerPanel", { id: "cabinet", body: [] });
+    const before = m.doc.json();
+    await m.finishCabinetEdits(id, false);
+    expect(c.posted.filter(p => p.t === "call")).toHaveLength(0);
+    expect(m.doc.json()).toBe(before);
+  });
+
   it("a plugin's contributions go when it stops", async () => {
     const { m, c, req, id } = await running(ui);
     await req(c, "ui.registerTool", { id: "t" });
@@ -971,6 +1006,31 @@ describe("transforms a plugin follows (model.followTransforms)", () => {
     expect(m.hasFollowers()).toBe(false);
     expect(await m.planTransform({ nodes: [4], transform: X })).toBeNull();
     expect(c.posted.some((p) => p.t === "call")).toBe(false);
+  });
+
+  it("only editor deletions notify delete followers, including all nodes in a mixed selection", async () => {
+    const { m, c, req } = await running(writer);
+    expect(m.hasDeleteFollowers()).toBe(false);
+    expect(await req(c, "model.followDeletes")).toMatchObject({ ok: true });
+    expect(m.hasDeleteFollowers()).toBe(true);
+    expect(await m.planBatch([{ op: "delete_node", node: 4 }], "other-plugin")).toBeNull();
+    expect(c.posted.some((p) => p.t === "call")).toBe(false);
+    const promise = m.planDelete([4, 6]);
+    await flush();
+    const ask = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    expect(ask).toMatchObject({ fn: "delete.plan", args: [[4, 6]] });
+    const drop = { op: "delete_node", node: 9 };
+    const make = { op: "import", items: [] };
+    const name = (index: number) => ({ op: "rename", item: { node: { $ref: index, path: "groups.0" } } });
+    c.fromPlugin({ t: "done", id: ask.id, ok: true, value: { id: 1, ops: [drop, make, name(1)] } });
+    const plan = await promise;
+    expect(plan?.ops).toEqual([make, name(0), drop]);
+    const done = plan!.after(["made", "named", "gone", "user"]);
+    await flush();
+    const hear = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    expect(hear).toMatchObject({ fn: "transform.after", args: [1, ["gone", "made", "named"]] });
+    c.fromPlugin({ t: "done", id: hear.id, ok: true, value: null });
+    await done;
   });
 
   it("a follower's ops come after the transform, with their placeholders moved along, and hear the outcomes", async () => {

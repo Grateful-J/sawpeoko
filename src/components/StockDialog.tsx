@@ -170,6 +170,7 @@ export function StockDialog(p: StockDialogProps) {
         <span>Sheet</span>
         <select
           aria-label="Nest sheet goods on"
+          disabled={!!lib.settings.blank}
           value={sheetPick}
           onChange={(e) => {
             const i = e.currentTarget.value;
@@ -184,7 +185,7 @@ export function StockDialog(p: StockDialogProps) {
           ))}
         </select>
       </label>
-      {p.onSheetSet ? (
+      {lib.settings.blank ? <p className="note">Change CNC blank limits under Project setup → Stock.</p> : p.onSheetSet ? (
         <div className="btnrow">
           <button
             type="button"

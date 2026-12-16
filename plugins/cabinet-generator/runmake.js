@@ -14,7 +14,7 @@ import { planCabinet } from "./trim.js";
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./row.js").Frame} Frame */
 /** @typedef {"base" | "wall" | "tall"} Kind */
-/** The most equal widths a run is offered to be filled with. */
+/** The most counts of equal widths one question asks about. */
 export const MOST = 3;
 /** The most cabinets one request makes: a pack of standard widths on a long wall. A limit on one step, not a size. */
 export const MOST_MADE = 8;
@@ -73,7 +73,7 @@ export function readOffers(data) {
   if (!kindOk(kind)) return refuse("The kind of run is base, wall or tall.");
   if (!finite(length) || !(length > 0)) return refuse("The run's length must be more than 0.");
   if (!Array.isArray(counts) || !counts.length || counts.length > MOST) return refuse(`Ask for 1 to ${MOST} counts.`);
-  if (!counts.every((n) => Number.isInteger(n) && n >= 1 && n <= MOST) || new Set(counts).size !== counts.length) return refuse(`Each count is a whole number from 1 to ${MOST}, none twice.`);
+  if (!counts.every((n) => Number.isInteger(n) && n >= 1 && n <= MOST_MADE) || new Set(counts).size !== counts.length) return refuse(`Each count is a whole number from 1 to ${MOST_MADE}, none twice.`);
   return { kind, length, counts: [...counts].sort((a, b) => a - b) };
 }
 
@@ -145,9 +145,23 @@ export function readMake(data) {
  * each is named `<label> · <free bare name>`; none may stand in a cabinet already in the model, nor in each other. `ladder`: the
  * project stands cabinets on a ladder base and the kind is one that does (never an upper). Throws the one line when nothing may be made.
  * @param {unknown} data @param {{ draft: Sizes, project: import("./project.js").Project | null, metric: boolean, others: import("./row.js").Cab[], taken: Set<string> }} at
- * @returns {{ title: string, kind: Kind, ladder: boolean, made: { sizes: Sizes, planned: ReturnType<typeof planCabinet>, frame: Frame, name: string }[] }}
+ * @returns {{ title: string, kind: Kind, ladder: boolean, lowerCount?: number, made: { sizes: Sizes, planned: ReturnType<typeof planCabinet>, frame: Frame, name: string }[] }}
  */
 export function planMake(data, at) {
+  const row = planRow(data, at);
+  if (!plain(data) || data.uppers === undefined) return row;
+  // Plan both rows before a single part enters the batch. Only the floor row
+  // is selected for the existing ladder operation.
+  const bases = row.made.map((m, i) => ({ id: -i - 1, name: m.name, width: m.sizes.width, depth: m.sizes.depth, height: m.sizes.height, world: m.frame }));
+  const upper = planRow(data.uppers, { ...at, others: [...at.others, ...bases] });
+  if (row.kind !== "base" || upper.kind !== "wall" || upper.made.length !== bases.length ||
+    upper.made.some((m, i) => Math.abs(m.sizes.width - bases[i].width) > 1e-6))
+    return refuse("Match each upper to the width of its lower cabinet.");
+  return { ...row, title: "Build matching lowers and uppers", made: [...row.made, ...upper.made], lowerCount: bases.length };
+}
+
+/** @param {unknown} data @param {{ draft: Sizes, project: import("./project.js").Project | null, metric: boolean, others: import("./row.js").Cab[], taken: Set<string> }} at */
+function planRow(data, at) {
   const { kind, count, widths, frames, labels, title } = readMake(data);
   const names = new Set(at.taken);
   /** @type {{ sizes: Sizes, planned: ReturnType<typeof planCabinet>, frame: Frame, name: string }[]} */

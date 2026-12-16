@@ -1,0 +1,24 @@
+# Surface-mounted TIP-ON for a single overlay door
+
+Checked against Blum publications on 2026-12-12. These dimensions apply only to the parts named below. An installation picture for a different push latch does not establish compatible hinges, capacity or CNC coordinates.
+
+## Hinge and catch
+
+- [Blum CLIP top 110° technical sheet, pp. 1 and 3](https://d2.blum.com/services/BEC003/clp0002-td-038_td_dok_bau_%24sen_%24aof_%24v2.pdf) identifies the overlay screw-on **70T3550.TL** as “Steel boss unsprung”. Its screw-on drawing gives “3–7”, “min 13” and “35” in mm for edge distance, drilling depth and cup diameter. Use the existing 110° overlay drilling, 0 mm plate and 37 mm setback with holes 32 mm apart. The generator retains its existing 3 mm minimum wood behind the cup, a shop starting value. It stops above the 26 mm thickness column of the reveal chart.
+- [Blum TIP-ON for doors, ordering, accessories and assembly](https://d2.blum.com/services/BEC003/tip0001-ep-234_ep_dok_bau_%24sen-sg_%24aof_%24v6.pdf) pairs the short magnetic **956.1004** with unsprung hinges on overlay doors “up to approx. 1300 mm”. The planner stops at 1300 mm. The adapter drawing gives “53” mm overall and “min 1.5” mm front gap. Put the actuator opposite the hinges where the user presses. Transfer the screw-on catch position from the installed actuator. Use the actual hardware to check screw purchase and clearances, including shelves and pins.
+- [Blum US TIP-ON adapter specifications, p. 2](https://d2.blum.com/services/BEC003/tipon_ma_dok_bus_%24sen-us_%24aof_%24v2.pdf#page=2) gives “20 mm setback, 17 mm apart”, “Door gap factory setting 2 mm” and “606N or 606P” for the short **956.1201** adapter. The second screw is 20 + 17 = 37 mm from the finished edge. The 2 mm is in the depth direction, independent of the reveal between doors. The shop uses two 606N screws and a conservative 16 mm side minimum as a starting value for the 5/8 inch screw. Use the adapter as a template by hand. No plunger bore or assumed pilot holes are sent to the CNC.
+- [Blum US Concealed hinges, pp. 58–59](https://d2.blum.com/services/BEC003/concealedhinges_ep_dok_bus_%24sen-us_%24aof_%24v18.pdf#page=58) lists the screw-on catch and its screw in the magnetic set. The drilled-in version has different gap requirements. Do not substitute it for the adapter.
+
+## Limits and checks
+
+[Blum’s hinge planning guide](https://ea.blum.com/en/number-of-hinges/) gives “4–6 kg” for two hinges and “6–12 kg” for three. It calls for another hinge over 600 mm through 650 mm. This profile stops at the end of those published ranges. The cabinet generator keeps its existing height check and weight estimate using 600 kg/m³ and 0.3 kg allowance as starting values. Check actual finished weight, including hardware, before fitting. The [US hinge chart](https://d2.blum.com/services/BEC003/concealedhinges_ep_dok_bus_%24sen-us_%24aof_%24v18.pdf) requires hinge spread greater than the door width. The planner checks the actual outer cup centres after avoiding fixed shelves and joints.
+
+The short surface adapter needs an accessible side opposite each hinge. This profile covers one door across. It refuses paired doors, blind panels and inset fronts. Drawer hardware stays independent. A dry fit is required to verify the press location and release with the chosen countertop, edge finish and actual screws.
+
+## Zenyoung B0GVHQD2P4
+
+Checked 2026-12-15 against the owner’s product image and the [Zenyoung ten-pack listing](https://www.amazon.com/dp/B0GVHQD2P4?th=1). The [illustrated card](https://m.media-amazon.com/images/I/71gklGr9ROL._AC_SL1500_.jpg) says “Damped Hinge: The height of the door should not exceed 2 meters”. Compare each finished leaf with that limit. The card also names free-swinging and self-opening hinges. It gives no specific approval for a particular Blum model. Leave the hinge choice and its existing drilling alone and check release on one door before fitting the rest.
+
+The [installation sequence](https://m.media-amazon.com/images/S/aplus-media-library-service-media/aa1247c7-2536-4d5b-805f-c5ec6d9b2d11.__CR0,0,1464,600_PT0_SX1464_V1___.jpg) shows a locator registering on the finished edge for an overlay door, followed by transfer of the catch using its tape. The thickness-plus-6 mm instruction is for an inset door only. The seller’s 0–6 mm adjustment describes the gear. Neither measurement locates a screw centre on an overlay cabinet.
+
+The image labels the screws “13.0 mm/0.51 in”. This overall length cannot establish pilot diameter or drilling depth. No tab-hole centres, catch-hole centres or required press travel were dimensioned. Use the actual locator and parts to mark pilots. Check screw penetration against the actual stock and hardware and test on scrap. No latch holes or guessed door offset go to the CNC. One latch per operating leaf is a shop starting count. The latch kit includes its mounting screws.

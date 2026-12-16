@@ -175,3 +175,59 @@ describe("writeC2d", () => {
     bad((j) => j.toolpaths.reverse(), /order of their groups/);
   });
 });
+
+describe("tabs", () => {
+  // Two parts 8 mm apart, held by tabs: the outline is a Contour 0.5 mm past the sheet.
+  const HELD: [number, number][][] = [[[12.7, 100], [12.7, 800], [600, 450]], [[620, 450], [900, 900]]];
+  const held = (o: { width?: number; height?: number } = {}, tabs = HELD, more: Partial<WriteToolpath> = {}): WriteJob => {
+    const j = job();
+    const parts = j.shapes.filter((s) => s.layer === PROFILE).map((s, i) => ({ ...s, tabs: tabs[i] }) as WriteJob["shapes"][number]);
+    return {
+      ...j, layers: j.layers.filter((l) => l.name === "STOCK" || l.name === PROFILE), shapes: [j.shapes[0], ...parts], groups: ["1 - 1/4 in down-cut"],
+      toolpaths: [path_({ name: "1. Outlines", group: 0, layer: PROFILE, kind: "contour", side: "outside", depth: T + 0.5, tool: big, tabs: { width: 12, height: 3.5, ...o }, ...more })],
+    };
+  };
+  const why = (j: WriteJob) => {
+    try {
+      writeC2d(j);
+      return "written";
+    } catch (e) {
+      expect(e).toBeInstanceOf(CannotWriteError);
+      return (e as Error).message;
+    }
+  };
+
+  it("writes them on the shapes as Carbide Create does, and the toolpath keeps them", () => {
+    const file = writeC2d(held());
+    const json = readSource(file).items.map((i) => i.json).filter((x): x is Record<string, unknown> => !!x);
+    const shapes = json.filter((x) => x.geometryType === "path");
+    expect(shapes.map((x) => x.tabs)).toEqual([[], HELD[0].map((pos) => ({ index: 0, pos, u: 0 })), HELD[1].map((pos) => ({ index: 0, pos, u: 0 }))]);
+    expect(json.find((x) => x.type === "contour")).toMatchObject({ ignore_tabs: false, tab_height: 3.5, tab_width: 12, end_depth: "19.550", ofset_dir: 1 });
+    const m = decodeC2d(file);
+    expect(m.shapes.map((s) => [s.tabs, s.tabsAt])).toEqual([[0, undefined], [3, HELD[0]], [2, HELD[1]]]);
+    expect(m.toolpaths[0]).toMatchObject({ ignoreTabs: false, tabHeight: 3.5, tabWidth: 12 });
+    expect(checkC2d(file, { hold: "tabs", through: 0.5, chips: false }).problems).toEqual([]);
+  });
+
+  it("a toolpath without them still ignores tabs, with the numbers it had", () => {
+    const json = readSource(writeC2d(job())).items.map((i) => i.json).filter((x): x is Record<string, unknown> => !!x);
+    expect(json.filter((x) => x.type === "contour").map((x) => [x.ignore_tabs, x.tab_height, x.tab_width])).toEqual([[true, 1, 12], [true, 1, 12]]);
+    expect(json.filter((x) => x.type === "cutout").map((x) => [x.ignore_tabs, x.tab_height, x.tab_width])).toEqual([[true, 6.35, 127]]);
+    expect(json.filter((x) => x.geometryType === "path").every((x) => Array.isArray(x.tabs) && x.tabs.length === 0)).toBe(true);
+  });
+
+  it("refuses tabs that would not hold: cut away, off the outline, missing, or on the wrong toolpath", () => {
+    expect(why(held({ height: 0.5 }))).toMatch(/cuts its tabs away/);
+    expect(why(held({ height: 0.7 }))).toMatch(/cuts its tabs away/);
+    expect(why(held({ height: 0.8 }))).toBe("written");
+    expect(why(held({ height: NaN }))).toMatch(/no usable size/);
+    expect(why(held({ height: 19.55 }))).toMatch(/no usable size/);
+    expect(why(held({ width: 1.9 }))).toMatch(/no usable size/);
+    expect(why(held({}, [HELD[0], []]))).toMatch(/a part on PROFILE_THRU.* has no tabs/);
+    expect(why(held({}, [HELD[0], [[700, 450]]]))).toMatch(/not on its part's outline/);
+    expect(why(held({}, [HELD[0], [[620, 12]]]))).toMatch(/not on its part's outline/);
+    expect(why(held({}, [HELD[0], [[620, NaN]]]))).toMatch(/not on its part's outline/);
+    expect(why(held({}, HELD, { side: "inside" }))).toMatch(/not an outside contour/);
+    expect(why(held({}, HELD, { tabs: undefined }))).toMatch(/has tabs that no toolpath keeps/);
+  });
+});

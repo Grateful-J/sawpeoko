@@ -181,6 +181,26 @@ describe("CNC export notes", () => {
 
 
 describe("nest problems", () => {
+  it("a Base lumber board narrower than its parts is ripped: one lumber problem; parts that fill it are not", () => {
+    const n = smallNesting();
+    n.unplaced = [];
+    n.glue_ups = [];
+    const board = n.pieces.find((p) => p.kind === "board")!;
+    board.material = "Base lumber";
+    for (const q of board.placements) q.size = [1.5 * IN, 3.5 * IN, 24 * IN];
+    board.width = 6 * IN;
+    const ripped = nestProblems(n, "sixteenth", () => "").filter((p) => p.kind === "lumber");
+    expect(ripped).toHaveLength(1);
+    expect(ripped[0].text).toBe(`Base lumber is ripped from ${board.stock}: buy 2x4s instead.`);
+    // A 2x4 stick the parts fill: nothing to say.
+    board.width = 3.5 * IN;
+    expect(nestProblems(n, "sixteenth", () => "").some((p) => p.kind === "lumber")).toBe(false);
+    // Other material on a board: not this problem.
+    board.width = 6 * IN;
+    board.material = "Oak";
+    expect(nestProblems(n, "sixteenth", () => "").some((p) => p.kind === "lumber")).toBe(false);
+  });
+
   it("lists parts on no stock, glued up, and off the sheet their material names", () => {
     const n = smallNesting();
     n.unplaced = [{ ...n.unplaced[0], tag: "9", name: "Pantry side", reason: "too_large" } as (typeof n.unplaced)[number]].filter((u) => u.tag);

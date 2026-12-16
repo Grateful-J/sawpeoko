@@ -18,9 +18,9 @@ export type ViewMenuTarget = "selection" | "section" | "drawn" | "curve" | "empt
 
 /** The menu bar commands each kind of right-click offers, in order ("-": a separator). A
  * command the menu bar does not show at the moment (the section plane's three, only while
- * one plane is selected) is left out. */
+ * one plane is selected; Lock or Unlock, whichever it is) is left out. */
 const OFFER: Record<ViewMenuTarget, string[]> = {
-  selection: ["Edit Group / Component", "-", "Delete", "Hide", "Lock", "-", "Make Group", "Make Component…", "Make Unique", "Explode", "Explode Curve", "Clear Paint"],
+  selection: ["Edit Group / Component", "-", "Delete", "Hide", "Lock", "Unlock", "-", "Make Group", "Make Component…", "Make Unique", "Explode", "Explode Curve", "Clear Paint"],
   section: ["Activate Cut", "Deactivate Cut", "Reverse Section Plane", "Create Group from Slice", "-", "Delete"],
   // #139: the rest of the selection's list acts on solids, groups and components only.
   drawn: ["Delete"],

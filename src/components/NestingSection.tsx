@@ -5,23 +5,38 @@
 // labelled with its tag (hover: its name and size, and the part lights up in the model;
 // click: select it), the cuts in order underneath; the SVG, DXF and PDF exports; and a check of
 // a Carbide Create file before it is cut (C2dCheck).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CutFocus } from "./CutListPane";
+import { buildChoices, buildOrder, orderText } from "../nesting/buildOrder";
+import { cabinetLabel, cutMatch, type Assembly } from "../lib/assembly";
+import { onOptions } from "../c2d/options-store";
 import { onShop } from "../cam/shop";
 import { C2dCheck } from "./C2dCheck";
+import { Deferred } from "./Deferred";
+const BlankBatch=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankBatch})));
 import type { SheetTime } from "../nesting/c2dJob";
 import { minutesText } from "../nesting/cutTime";
 import { bitName, LAYER_ZERO, narrowestText, orderSummary, stepBefore, stepText, type JobSheet } from "../nesting/jobsheet";
 import type { Grain, NestAlgorithm, Nesting, NestSettings, Placement, StockPiece } from "../kernel/types";
 import { parseLength, type UnitSystem } from "../lib/units";
+import type { Layout } from "../progress/useCuts";
 import { diagram } from "../nesting/diagram";
 import { handWorkLegend, KERF_MAX, nestProblems, type HandWork } from "../nesting/cnc";
 import { spacingLine, trimMin } from "../nesting/spacingFix";
 import type { NestSettingsPatch } from "../nesting/settingsQueue";
 import { FINISH_SAW_HELP, SCORE_INCH, SCORE_METRIC, SCORE_MIN, scoreDepthOf } from "../nesting/sawFinish";
-import { ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueText, JOINT_LOSS_DEFAULT, type Units, nestNote, nestSummary, pieceCount, pieceNumber, pieceYield, placedSize, reasonText, stripText } from "../nesting/format";
+import { exactU, ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueText, JOINT_LOSS_DEFAULT, type Units, nestNote, nestSummary, pieceCount, pieceNumber, pieceYield, placedSize, reasonText, shareNote, stripText } from "../nesting/format";
 
 export interface NestingSectionProps {
   nesting: Nesting | null;
+  focus?: CutFocus | null;
+  defaultOrder?: import("../cam/project").CutOrder;
+  assemblyOf?: (item: Placement["item"]) => Assembly | null;
+  ownerOf?: (item: Placement["item"]) => string | null;
+  instanceOf?: (item: Placement["item"]) => string | null;
+  /** What is laid out, once a plan is tracked in Progress: the whole job, what is left of it, or
+   * only what no saved sheet has. `cut`: something is cut, so the whole job cannot be saved. */
+  layout?: { value: Layout; set: (l: Layout) => void; cut: boolean; nothing: boolean };
   /** Why there is no nesting (the kernel refused, or is not loaded). */
   problem?: string | null;
   /** Working it out again (the diagrams are of the last result). */
@@ -37,8 +52,10 @@ export interface NestingSectionProps {
    * settings as they are now). The saw's fields are patched one by one too: `{ overflow: { kerf } }`. */
   onSettings: (s: NestSettings, patch?: NestSettingsPatch) => void;
   onStock: () => void;
+  /** Base lumber comes from a 2x4 stick (one undo step): the "Use 2x4s" button of a ripped ladder. */
+  onLumber?: () => void;
   /** Open CNC setup: the machine, the bits, feeds and speeds (shop data, kept on this device). */
-  onCncSetup?: () => void;
+  onCncSetup?: (tab?: "tools") => void;
   /** Open Project setup: machines, router or spindle, measured sheets and bits, asked once. */
   onProjectSetup?: () => void;
   /** Build plans (PDF): the same save as File > Export > Build plans (PDF)…. */
@@ -56,9 +73,12 @@ export interface NestingSectionProps {
   onSvg?: (piece: StockPiece | null) => void;
   onDxf?: (flavour: "lwpolyline" | "r12") => void;
   /** One DXF per sheet for a CNC router: the sheet's corner at the origin, a layer per cut. */
-  onCnc?: () => void;
+  onCnc?: (order?: string) => void;
   /** One Carbide Create project per router sheet with its toolpaths already set up, and the run sheet. */
-  onC2d?: () => void;
+  onC2d?: (order?: string) => void;
+  /** The sheets' numbers in the cut order picked here ("3,1,2"), or "" for file order: the bits are
+   * picked for it when bit changes are counted. */
+  onSequence?: (order: string) => void;
   onPdf?: () => void;
   /** The tag of the part lit up from the model side (its rectangle shows it). */
   lit?: string | null;
@@ -78,11 +98,21 @@ export interface NestingSectionProps {
   sheetTimeOf?: (piece: StockPiece) => Promise<{ ok: true; time: SheetTime } | { ok: false; why: string[] } | null>;
 }
 
-/** A router sheet's cutting time, worked out again when the nesting or CNC setup changes. */
+/** Counts up when CNC setup, or how the parts are held, changes: what was worked out from them is worked out again. */
+function useSetupTick(): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const again = () => setTick((t) => t + 1);
+    const off = [onShop(again), onOptions(again)];
+    return () => off.forEach((f) => f());
+  }, []);
+  return tick;
+}
+
+/** A router sheet's cutting time, worked out again when the nesting or the setup changes. */
 function SheetTimeTag({ piece, load }: { piece: StockPiece; load: NonNullable<NestingSectionProps["sheetTimeOf"]> }) {
   const [r, setR] = useState<Awaited<ReturnType<typeof load>> | undefined>(undefined);
-  const [tick, setTick] = useState(0);
-  useEffect(() => onShop(() => setTick((t) => t + 1)), []);
+  const tick = useSetupTick();
   useEffect(() => {
     let stale = false;
     load(piece).then(
@@ -255,7 +285,7 @@ export function cncSettings(metric: boolean): Pick<NestSettings, "algorithm" | "
   return metric ? { algorithm: "maxrects", kerf: 0.01, trim: trimMin(true) } : { algorithm: "maxrects", kerf: 0.375 * 0.0254, trim: 0.5 * 0.0254 };
 }
 
-function PieceDiagram({ piece, rounding, lit, onHover, onSelect }: { piece: StockPiece; rounding: Units; lit?: string | null; onHover: (p: Placement | null) => void; onSelect: (p: Placement) => void }) {
+function PieceDiagram({ piece, rounding, names, hits, lit, onHover, onSelect }: { piece: StockPiece; rounding: Units; names: Map<Placement, string>; hits: Set<Placement>; lit?: string | null; onHover: (p: Placement | null) => void; onSelect: (p: Placement) => void }) {
   const d = useMemo(() => diagram(piece), [piece]);
   const [over, setOver] = useState<string | null>(null);
   const S = 1000; // millimetres: friendlier numbers in the viewBox
@@ -277,7 +307,7 @@ function PieceDiagram({ piece, rounding, lit, onHover, onSelect }: { piece: Stoc
       {d.usable ? <rect className="trim" x={d.usable.x * S} y={d.usable.y * S} width={d.usable.w * S} height={d.usable.h * S} /> : null}
       {d.parts.map((q) => {
         // #49: the model's part lights every strip of its glue-up ("4a" lights "4a.1", "4a.2").
-        const on = over === q.p.tag || lit === q.p.tag || (!!q.p.strip && lit === q.p.tag.slice(0, q.p.tag.lastIndexOf(".")));
+        const on = hits.has(q.p) || over === q.p.tag || lit === q.p.tag || (!!q.p.strip && lit === q.p.tag.slice(0, q.p.tag.lastIndexOf(".")));
         const fs = Math.max(0, Math.min(font, (q.w * S * 0.9) / (q.p.tag.length * 0.62), q.h * S * 0.8));
         return (
           <g
@@ -290,7 +320,7 @@ function PieceDiagram({ piece, rounding, lit, onHover, onSelect }: { piece: Stoc
             }}
             onClick={() => onSelect(q.p)}
           >
-            <title>{`${q.p.tag} ${q.p.name}${stripText(q.p)}: ${dimsU(...placedSize(q.p), rounding)}${q.p.turned ? " (turned)" : ""}. Click to select it and set its grain.`}</title>
+            <title>{`${q.p.tag} ${names.get(q.p)}${stripText(q.p)}: ${dimsU(...placedSize(q.p), rounding)}${q.p.turned ? " (turned)" : ""}. Click to select it and set its grain.`}</title>
             <rect x={q.x * S} y={q.y * S} width={q.w * S} height={q.h * S} />
             {fs > font * 0.18 ? (
               <text x={(q.x + q.w / 2) * S} y={(q.y + q.h / 2) * S + fs * 0.35} fontSize={fs}>
@@ -313,9 +343,8 @@ function PieceDiagram({ piece, rounding, lit, onHover, onSelect }: { piece: Stoc
  * with each nesting (the view is keyed by it). */
 function JobSheetView({ piece, load }: { piece: StockPiece; load: (piece: StockPiece) => Promise<JobSheet | null> }) {
   const [js, setJs] = useState<JobSheet | null | undefined>(undefined);
-  const [shopTick, setShopTick] = useState(0);
+  const shopTick = useSetupTick();
   const [ticked, setTicked] = useState<Set<string>>(() => new Set());
-  useEffect(() => onShop(() => setShopTick((t) => t + 1)), []);
   useEffect(() => {
     let stale = false;
     load(piece).then(
@@ -484,11 +513,175 @@ const GRAIN_OPTIONS: [Grain, string][] = [
   ["none", "No grain (free to turn)"],
 ];
 
+// A view of the original pieces. Jobs, exports and warnings always use the complete nesting.
+type DiagramView = { route: string; at: number; all?: boolean };
+const initialView: DiagramView = { route: "", at: 0 };
+const routeOf = (piece: StockPiece) => piece.kind === "board" ? "Boards" : piece.saw ? "Track saw" : "Sheets";
+
+function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, focus, busy, blocked, problem, onSequence }: NestingSectionProps) {
+  const navRef = useRef<HTMLDivElement>(null);
+  const waiting = !!(busy || blocked || problem || !nesting);
+  const [search, find] = useState("");
+  // A run or a single cabinet is a temporary override. Follow a changed setup immediately.
+  const [priority, prioritize] = useState<string>(defaultOrder ?? "");
+  const choices = useMemo(() => nesting && assemblyOf ? buildChoices(nesting, assemblyOf) : null, [nesting, assemblyOf]);
+  const order = useMemo(() => nesting && choices && priority ? buildOrder(nesting, choices, priority) : undefined, [nesting, choices, priority]);
+  const steps = order ? order.pieces.map((q) => q.index).join(",") : "";
+  useEffect(() => onSequence?.(steps), [steps, onSequence]);
+  const [normal, setNormal] = useState(initialView);
+  // Keep the user's place in the full layout while following a link from Parts.
+  const [linked, setLinked] = useState<DiagramView & { target: CutFocus }>();
+  const long = (nesting?.pieces.length ?? 0) > 12;
+  const view = !focus ? normal : linked?.target === focus ? linked : { ...initialView, all: false };
+  const { route, at } = view;
+  const together = view.all ?? !long;
+  const change = (patch: Partial<DiagramView>) => {
+    if (focus) setLinked({ ...view, ...patch, target: focus });
+    else setNormal({ ...view, ...patch });
+  };
+  useEffect(() => {
+    if (!focus) setLinked(undefined);
+    if (!nesting) {
+      prioritize(defaultOrder ?? "");
+      find("");
+      setNormal(initialView);
+    }
+  }, [nesting, focus, defaultOrder]);
+  useLayoutEffect(() => {
+    prioritize(defaultOrder ?? "");
+    find("");
+    setNormal(initialView);
+  }, [defaultOrder]);
+  useLayoutEffect(() => {
+    if (!focus || waiting) return;
+    navRef.current?.focus({ preventScroll: true });
+    navRef.current?.scrollIntoView?.({ block: "start" });
+  }, [focus, waiting]);
+  const index = useMemo(() => {
+    const names = new Map<Placement, string>();
+    const text = new Map<Placement, string>();
+    for (const piece of nesting?.pieces ?? []) {
+      for (const q of piece.placements) {
+        const owner = ownerOf?.(q.item);
+        const instance = instanceOf?.(q.item);
+        const name = (owner ? cabinetLabel(owner) + " · " : "") + (instance || q.name);
+        names.set(q, name);
+        text.set(q, [q.tag, q.name, owner, instance, piece.stock, piece.material].join(" ").toLowerCase());
+      }
+    }
+    return { names, text };
+  }, [nesting, ownerOf, instanceOf]);
+  const { matches, counts, unplaced } = useMemo(() => {
+    const counts = new Map<string, number>();
+    const matches = (order?.pieces ?? nesting?.pieces ?? []).filter((piece) => {
+      if (focus && !piece.placements.some((q) => focus.includes(q.item))) return false;
+      const k = routeOf(piece);
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+      return true;
+    });
+    const unplaced = focus ? nesting?.unplaced.filter((u) => focus.includes(u.item)) ?? [] : [];
+    return { matches, counts, unplaced };
+  }, [nesting, focus, order]);
+  const active = counts.has(route) ? route : "";
+  const { pieces, hits } = useMemo(() => {
+    const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = new Set<Placement>();
+    const pieces = matches.filter((piece) => {
+      if (active && active !== routeOf(piece)) return false;
+      if (!focus && !terms.length) return true;
+      const before = hits.size;
+      for (const q of piece.placements) {
+        const found = focus ? focus.includes(q.item) : terms.every((t) => t.startsWith("#") ? q.tag.toLowerCase() === t.slice(1) : cutMatch(index.text.get(q)!, t));
+        if (found) hits.add(q);
+      }
+      return hits.size > before;
+    });
+    return { pieces, hits };
+  }, [matches, index, focus, active, search]);
+  const pos = Math.max(0, Math.min(at, pieces.length - 1));
+  if (focus && waiting) return { nav: null, order, long, hits, names: index.names, shown: [] };
+  const nav = nesting && (nesting.pieces.length || focus) ? (
+    <div className="diagrams" role="group" aria-label="Browse diagrams" ref={navRef} tabIndex={-1}>
+      {choices?.size ? <>
+        <label className="cut-find">
+          Cut order
+          <select aria-label="Cut order" value={order ? priority : ""} disabled={waiting} onChange={e => {
+            prioritize(e.currentTarget.value);
+            find("");
+            setNormal(initialView);
+            setLinked(undefined);
+          }}>
+            <option value="">Stock order</option>
+            {[...choices].filter(([key]) => !key.startsWith("box-")).map(([key, choice]) => <option key={key} value={key}>{choice.label} ({choice.boxes.length})</option>)}
+            <optgroup label="One cabinet first">
+              {[...choices].filter(([key]) => key.startsWith("box-")).map(([key, choice]) => <option key={key} value={key}>{choice.label}</option>)}
+            </optgroup>
+          </select>
+        </label>
+        {order ? <>
+          <p className="note" role="status">
+            <b>First carcass at step {order.first}</b> (was {order.beforeFirst})
+            {order.count > 1 ? <> · All {order.count} at {order.last} (was {order.beforeLast})</> : null}
+            <br />Same sheets and yield. Each step is one sheet or board.
+          </p>
+          <details>
+            <summary>Carcass order · {order.count} selected</summary>
+            <small>Steps cover the full job, even when filtered. Match # to the job or run sheet.</small>
+            {order.pieces.map(piece => {
+              const step = order.steps.get(piece)!;
+              return step.finishes.length ? <p key={piece.index} className="note">Step {step.number} · #{piece.index} · {step.finishes.join(", ")}</p> : null;
+            })}
+          </details>
+          <details><summary>Why?</summary>
+            <p className="note">The selected cabinet needing the fewest more sheets goes first. Mixed sheets stay together. The count includes nested backs and shelves and skips doors, drawers and trays. Names determine runs, lowers and uppers. CNC job sheets and Carbide Create run sheets include the full order. File numbers stay the same.</p>
+          </details>
+        </> : null}
+      </> : null}
+      {focus ? (
+        <div className="cut-focus">
+          <button type="button" className="linkish" onClick={focus.back}>Back to parts</button>
+          <strong>{focus.label}</strong>
+          <button type="button" className="btn" onClick={() => { focus.clear(); find(""); setNormal(initialView); }}>Clear</button>
+          {unplaced.map((u) => <span key={u.tag} className="note err">#{u.tag} {u.name} · {reasonText(u)}</span>)}
+        </div>
+      ) : (
+        <div className="cut-find">
+          <input type="search" aria-label="Find diagrams" placeholder="Cabinet, part, #tag or stock" value={search} onChange={(e) => { find(e.currentTarget.value); change({ at: 0 }); }} />
+          {search || route ? <button type="button" className="btn" onClick={() => { find(""); change({ route: "", at: 0 }); }}>Clear</button> : null}
+        </div>
+      )}
+      {counts.size > 1 ? <div className="cut-find routes">
+        {["", "Sheets", "Track saw", "Boards"].filter((k) => !k || counts.has(k)).map((k) => (
+          <button key={k} type="button" className="btn" aria-pressed={active === k} onClick={() => { change({ route: k, at: 0 }); }}>
+            {k === "Sheets" && nesting.settings.overflow ? "CNC" : k || "All"} {counts.get(k) ?? matches.length}
+          </button>
+        ))}
+      </div> : null}
+      {pieces.length ? (
+        <div className="cut-find">
+          {!together && pieces.length > 1 ? <>
+            <button type="button" className="btn" aria-label="Previous diagram" disabled={!pos} onClick={() => change({ at: pos - 1 })}>‹</button>
+            <select aria-label="Diagram" value={pos} onChange={(e) => change({ at: Number(e.currentTarget.value) })}>
+              {pieces.map((piece, i) => <option key={piece.index} value={i}>{order ? `Step ${order.steps.get(piece)!.number} · #${piece.index} · ` : ""}{pieceNumber(piece)} · {piece.material || piece.stock}{piece.saw ? " · Track saw" : ""}</option>)}
+            </select>
+            <button type="button" className="btn" aria-label="Next diagram" disabled={pos + 1 >= pieces.length} onClick={() => change({ at: pos + 1 })}>›</button>
+          </> : null}
+          {pieces.length > 1 ? <button className="btn" type="button" onClick={() => change({ all: !together })}>{together ? "One at a time" : "Show all"}</button> : null}
+        </div>
+      ) : unplaced.length ? null : <p className="note">No matching diagrams. Clear the filter to see all.</p>}
+      {focus || search || active || !together ? <small role="status">{together || !pieces.length ? pieces.length + " of " + nesting.pieces.length + " diagrams" : "Viewing " + (pos + 1) + " of " + pieces.length} · Files cover the full job.</small> : null}
+    </div>
+  ) : null;
+  return { nav, order, long, hits, names: index.names, shown: together ? pieces : pieces.slice(pos, pos + 1) };
+}
+
 export function NestingSection(p: NestingSectionProps) {
   const n = p.nesting;
+  const browse = useDiagrams(p);
   // The part last clicked in a diagram: its grain can be set under that diagram.
   const [picked, setPicked] = useState<string | null>(null);
   // The router sheet whose job sheet is open (its number in the nesting), if any.
+  const [blankError,setBlankError]=useState("");
   const [jobFor, setJobFor] = useState<number | null>(null);
   const r = p.rounding;
   const s = n ? nestSummary(n, r) : null;
@@ -503,6 +696,7 @@ export function NestingSection(p: NestingSectionProps) {
   const off = !!p.blocked;
   const why = (title: string) => (p.blocked ? p.blocked.replace(/^Nothing was saved: /, "Not now: ") : title);
   // Router parts closer than the bit: one line, one button.
+  const problems = useMemo(() => n ? nestProblems(n, r, reasonText) : [], [n, r]);
   const spaced = n && p.bit !== undefined ? spacingLine(n, p.bit, r) : null;
   // Parts the CNC's sheet cannot take, that the track saw could.
   const tooBig = n && settings?.sheetSize && !saw ? n.unplaced.filter((u) => u.sheet && (u.reason === "too_large" || u.reason === "grain" || u.reason === "no_stock")) : [];
@@ -519,15 +713,30 @@ export function NestingSection(p: NestingSectionProps) {
           </button>
         ) : null}
         {p.onCncSetup ? (
-          <button type="button" className="btn" onClick={p.onCncSetup} data-action="cnc-setup" title="Your CNC machine, router and bits, and feeds and speeds to start from. Kept on this device, not in the model.">
+          <button type="button" className="btn" onClick={() => p.onCncSetup?.()} data-action="cnc-setup" title="Your CNC machine, router and bits, and feeds and speeds to start from. Kept on this device, not in the model.">
             CNC setup…
           </button>
         ) : null}
       </header>
+      {p.layout ? (
+        <label className="cut-find" data-testid="lay-out">
+          Lay out
+          <select aria-label="Lay out" value={p.layout.value} onChange={(e) => p.layout!.set(e.currentTarget.value as Layout)}>
+            <option value="job">The whole job{p.layout.cut ? " (some is cut)" : ""}</option>
+            <option value="left">What is left</option>
+            <option value="recuts">Only parts with no saved sheet</option>
+          </select>
+        </label>
+      ) : null}
+      {p.layout?.cut && p.layout.value === "job" ? <p className="note" data-testid="lay-out-cut">Some of these sheets are cut. To save new files, lay out what is left.</p> : null}
+      {p.layout && p.layout.value !== "job" && !p.layout.nothing && settings && !settings.share && !settings.mix ? <p className="note">Doors, fronts and boxes on the same stock share sheets in this layout.</p> : null}
+      {p.layout?.nothing ? <p className="note" role="status">{p.layout.value === "left" ? "Every part is cut." : "Every part is cut or on a sheet you have a file for."}</p> : null}
       {settings ? (
+        <details className="nest-options" open={!browse.long}>
+          <summary>Layout settings</summary>
         <div className="cut-controls nest-controls">
           <label title={ALGORITHMS.find((a) => a.id === settings.algorithm)?.title}>
-            <span>Saw</span>
+            <span>Layout</span>
             <select aria-label="Nesting algorithm" value={settings.finishSaw ? "guillotine" : settings.algorithm} disabled={!!settings.finishSaw} title={settings.finishSaw ? "Finish on the saw lays sheets out in straight cuts" : undefined} onChange={(e) => set({ algorithm: e.currentTarget.value as NestAlgorithm })}>
               {ALGORITHMS.map((a) => (
                 <option key={a.id} value={a.id} title={a.title}>
@@ -609,6 +818,7 @@ export function NestingSection(p: NestingSectionProps) {
             }}
           />
         </div>
+        </details>
       ) : null}
       {p.problem ? (
         <p className="note err">
@@ -623,8 +833,8 @@ export function NestingSection(p: NestingSectionProps) {
           {spaced ? (
             <p className="note err nest-spacing" data-testid="nest-spacing">
               {spaced.text}{" "}
-              <button type="button" className="btn" data-action={spaced.action === "renest" ? "renest" : "cnc-setup-bit"} onClick={spaced.action === "renest" ? p.onRenest : p.onCncSetup}>
-                {spaced.action === "renest" ? "Re-nest for my bit" : "CNC setup…"}
+              <button type="button" className="btn" data-action={spaced.action === "renest" ? "renest" : "cnc-setup-bit"} onClick={spaced.action === "renest" ? p.onRenest : () => p.onCncSetup?.("tools")}>
+                {spaced.action === "renest" ? "Re-nest for my bit" : "Choose bit…"}
               </button>
             </p>
           ) : null}
@@ -649,7 +859,7 @@ export function NestingSection(p: NestingSectionProps) {
           ) : null}
           {settings?.share && !settings.mix ? (
             <p className="note" data-testid="nest-share">
-              Sheets shared across materials. Grain kept.
+              {shareNote(n)}
             </p>
           ) : null}
           {settings?.mix ? (
@@ -662,13 +872,13 @@ export function NestingSection(p: NestingSectionProps) {
               <b>
                 {n.unplaced.length} part{n.unplaced.length === 1 ? "" : "s"} on no stock
               </b>
-              <ul>
+              <details open={n.unplaced.length <= 3}><summary>View parts</summary><ul>
                 {n.unplaced.map((u) => (
                   <li key={u.tag}>
                     <span className="tag">{u.tag}</span> {u.name}: {reasonText(u)}
                   </li>
                 ))}
-              </ul>
+              </ul></details>
               {tooBig.length && p.onOverflow ? (
                 <button type="button" className="btn" data-action="overflow" onClick={() => p.onOverflow?.(true)} title="Cut the parts the CNC's sheet cannot take on a track saw, from 4 x 8 sheets in straight cuts; the rest stays on the CNC">
                   Cut {tooBig.length === 1 ? "it" : "them"} on the track saw
@@ -683,14 +893,14 @@ export function NestingSection(p: NestingSectionProps) {
                   <b>
                     {p.handWork.length} track saw part{p.handWork.length === 1 ? " has" : "s have"} cuts to do by hand
                   </b>
-                  <ul>
+                  <details open={p.handWork.length <= 3}><summary>View parts</summary><ul>
                     {p.handWork.map((w) => (
                       <li key={w.tag} title={w.lines.join("\n")}>
                         <span className="tag">{w.tag}</span> {w.name}: {handWorkCounts(w)}
                       </li>
                     ))}
                   </ul>
-                  <small data-testid="nest-handwork-legend">Hover a part for its cuts. {handWorkLegend(r)} CNC files saves the list beside the router's files.</small>
+                  <small data-testid="nest-handwork-legend">Hover a part for its cuts. {handWorkLegend(r)} CNC files saves the list beside the router's files.</small></details>
                 </>
               ) : null}
               {p.handWorkNote ? (
@@ -702,19 +912,42 @@ export function NestingSection(p: NestingSectionProps) {
           ) : null}
           {(() => {
             // Parts the nester moved off the sheet their material names (it is another thickness).
-            const off = nestProblems(n, r, reasonText).filter((x) => x.kind === "material");
+            const off = problems.filter((x) => x.kind === "material");
             return off.length ? (
               <div className="nest-unplaced" role="alert" data-testid="nest-off-sheet">
                 <b>
                   {off.length} part{off.length === 1 ? "" : "s"} not on {off.length === 1 ? "its" : "their"} material's sheet
                 </b>
-                <ul>
+                <details open={off.length <= 3}><summary>View parts</summary><ul>
                   {off.map((x) => (
                     <li key={x.tag}>
                       <span className="tag">{x.tag}</span> {x.name}: {x.text}
                     </li>
                   ))}
-                </ul>
+                </ul></details>
+              </div>
+            ) : null;
+          })()}
+          {(() => {
+            // Base lumber ripped from a wider board: the same fix as the export dialog's.
+            const lumber = problems.filter((x) => x.kind === "lumber");
+            return lumber.length ? (
+              <div className="nest-unplaced" role="alert" data-testid="nest-lumber">
+                <b>
+                  {lumber.length} board{lumber.length === 1 ? "" : "s"} of Base lumber ripped
+                </b>
+                <details open={lumber.length <= 3}><summary>View parts</summary><ul>
+                  {lumber.map((x) => (
+                    <li key={x.tag}>
+                      <span className="tag">{x.tag}</span> {x.name}: {x.text}
+                    </li>
+                  ))}
+                </ul></details>
+                {p.onLumber ? (
+                  <button type="button" className="btn" onClick={p.onLumber} title="Cut Base lumber from a 2x4 x 96 stick (added to Stock if missing). Set its sizes in Stock.">
+                    Use 2x4s
+                  </button>
+                ) : null}
               </div>
             ) : null;
           })()}
@@ -723,25 +956,34 @@ export function NestingSection(p: NestingSectionProps) {
               <b>
                 {n.glue_ups.length} part{n.glue_ups.length === 1 ? "" : "s"} glued up for width
               </b>
-              <ul>
+              <details open={n.glue_ups.length <= 3}><summary>View parts</summary><ul>
                 {n.glue_ups.map((g) => (
                   <li key={g.tag}>{glueText(g, r)}</li>
                 ))}
-              </ul>
+              </ul></details>
             </div>
           ) : null}
           {n.pieces.length === 0 && !n.unplaced.length ? <p className="placeholder">No parts to nest yet: the cut list is empty.</p> : null}
-          {n.pieces.map((piece) => (
+          {n.settings.blank && <Deferred what="Blank sizes" fail={setBlankError} fallback={<p>Loading blank sizes…</p>}>
+            <BlankBatch n={n} units={r}/>
+          </Deferred>}
+          {blankError && <p role="alert">{blankError}</p>}
+          {browse.nav}
+          {browse.shown.map((piece) => (
             <figure key={piece.index} className="nest-piece" data-piece={piece.index} data-kind={piece.kind} data-saw={piece.saw ? "true" : undefined}>
               <figcaption>
-                <b>{pieceNumber(piece)}</b> {saw ? <span className={`via${piece.saw ? " saw" : ""}`}>{piece.saw ? "Track saw" : "CNC"}</span> : null} <span className="stock">{piece.stock}</span>
+                {browse.order ? <small>Step {browse.order.steps.get(piece)!.number} · #{piece.index}
+                  {browse.order.steps.get(piece)!.finishes.length ? " · Last carcass parts for " + browse.order.steps.get(piece)!.finishes.join(", ") : ""}
+                </small> : null}
+                <b>{pieceNumber(piece)}</b> {saw || piece.kind === "board" ? <span className={`via${piece.saw ? " saw" : ""}`}>{piece.kind === "board" ? "Miter saw" : piece.saw ? "Track saw" : "CNC"}</span> : null} <span className="stock">{piece.stock}</span>
                 {piece.material ? <span className="mat"> · {piece.material}</span> : null}
                 <small>
+                  {n.settings.blank && piece.kind==="sheet" && !piece.saw && <b>Blank X {exactU(piece.length,r)} × Y {exactU(piece.width,r)} · </b>}
                   {pieceYield(piece, r)}
                   {piece.guillotine ? "" : " · not all straight cuts"}
                 </small>
-                {p.sheetTimeOf && !piece.saw ? <SheetTimeTag key={`${n.hash}:${piece.index}`} piece={piece} load={p.sheetTimeOf} /> : null}
-                {p.jobSheetOf && !piece.saw ? (
+                {p.sheetTimeOf && piece.kind === "sheet" && !piece.saw ? <SheetTimeTag key={`${n.hash}:${piece.index}`} piece={piece} load={p.sheetTimeOf} /> : null}
+                {p.jobSheetOf && piece.kind === "sheet" && !piece.saw ? (
                   <button
                     type="button"
                     className="linkish"
@@ -754,10 +996,12 @@ export function NestingSection(p: NestingSectionProps) {
                   </button>
                 ) : null}
               </figcaption>
-              {p.jobSheetOf && jobFor === piece.index && !piece.saw ? <JobSheetView key={`${n.hash}:${piece.index}`} piece={piece} load={p.jobSheetOf} /> : null}
+              {p.jobSheetOf && jobFor === piece.index && piece.kind === "sheet" && !piece.saw ? <JobSheetView key={`${n.hash}:${piece.index}`} piece={piece} load={p.jobSheetOf} /> : null}
               <PieceDiagram
                 piece={piece}
                 rounding={r}
+                names={browse.names}
+                hits={browse.hits}
                 lit={p.lit}
                 onHover={p.onHover}
                 onSelect={(q) => {
@@ -765,12 +1009,21 @@ export function NestingSection(p: NestingSectionProps) {
                   p.onSelect(q);
                 }}
               />
+              {p.focus ? (
+                <ul className="nest-parts cut-matches" aria-label="Matching parts">
+                  {piece.placements.filter((q) => browse.hits.has(q)).map((q) => (
+                    <li key={q.tag}>
+                      <span className="tag">{q.tag}</span> {p.instanceOf?.(q.item) || q.name}{stripText(q)} · {dimsU(...placedSize(q), r)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {(() => {
                 const q = p.onGrain ? piece.placements.find((x) => x.tag === picked) : undefined;
                 return q ? (
                   <div className="nest-pick" data-testid="nest-pick">
                     <span>
-                      <span className="tag">{q.tag}</span> {q.name}
+                      <span className="tag">{q.tag}</span> {browse.names.get(q)}
                     </span>
                     <label>
                       Grain{" "}
@@ -815,7 +1068,7 @@ export function NestingSection(p: NestingSectionProps) {
                 <ul className="nest-parts">
                   {piece.placements.map((q) => (
                     <li key={q.tag}>
-                      <span className="tag">{q.tag}</span> {q.name}
+                      <span className="tag">{q.tag}</span> {browse.names.get(q)}
                       {stripText(q)} {dimsU(...placedSize(q), r)}
                       {q.turned ? " (turned)" : ""}
                     </li>
@@ -842,7 +1095,7 @@ export function NestingSection(p: NestingSectionProps) {
               type="button"
               className="btn"
               disabled={off || !n || !n.pieces.length}
-              onClick={() => p.onCnc?.()}
+              onClick={() => p.onCnc?.(browse.order ? orderText(browse.order) : undefined)}
               title={why("One DXF per sheet, origin at the sheet's lower-left corner. Layers: PROFILE_THRU (outlines), POCKET_<depth> (dados, grooves), DRILL_<size>_<depth> (holes), CUTOUT_THRU (openings).")}
             >
               CNC files
@@ -853,14 +1106,14 @@ export function NestingSection(p: NestingSectionProps) {
               type="button"
               className="btn primary"
               disabled={off || !n || !n.pieces.length}
-              onClick={() => p.onC2d?.()}
+              onClick={() => p.onC2d?.(browse.order ? orderText(browse.order) : undefined)}
               data-action="c2d-files"
               title={why("One Carbide Create file (.c2d) per router sheet with every toolpath already set up from CNC setup: the bit, depth, feeds and cut order. Open it, watch the simulation, save it there and cut. With a job sheet to follow at the machine.")}
             >
               Carbide Create files
             </button>
           ) : null}
-          <button type="button" className="btn" disabled={off || !n} onClick={() => p.onPdf?.()} title={why("Save a PDF booklet: what to buy, then a page per sheet or board with its diagram and cut sequence")}>
+          <button type="button" className="btn" disabled={off || !n} onClick={() => p.onPdf?.()} title={why("Save a PDF booklet: what to buy, a page per sheet or board with its diagram and cut sequence, then a label per part off the router")}>
             PDF
           </button>
           {p.onPlans ? (

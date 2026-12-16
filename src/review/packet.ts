@@ -6,13 +6,15 @@
 import { isMetric, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { rigid, rowOf, type Frame } from "../../plugins/cabinet-generator/row.js";
 import { checksAround } from "../../plugins/cabinet-generator/blindrow.js";
+import { underLam } from "../../plugins/cabinet-generator/laminate.js";
 import { frontProud, laminateOf, trimChecks, trimEnds } from "../../plugins/cabinet-generator/trim.js";
-import { check, membership, type Room } from "../../plugins/room-layout/room.js";
+import { check, membership, withGrid, type Room } from "../../plugins/room-layout/room.js";
+import { surveyFindings } from "../../plugins/room-layout/survey.js";
 import { applianceFindings } from "../../plugins/room-layout/appliances.js";
 import type { ProjectSetup } from "../cam/project";
 import type { Shop } from "../cam/store";
 import type { CutList, Nesting, StockLibrary } from "../kernel/types";
-import { asChecked, boxUnder, cabinetsOf, roomCabsOf, type Made, type PacketDefinition, type PacketNode } from "./cabinets";
+import { asChecked, baseFramesOf, boxUnder, cabinetsOf, roomCabsOf, type Made, type PacketDefinition, type PacketNode } from "./cabinets";
 import { compactJson } from "./json";
 import { planSummary } from "./plansummary";
 import { findRoom, roomSection } from "./roomsummary";
@@ -33,8 +35,13 @@ export interface ReviewInput {
   definitions: PacketDefinition[];
   /** Plugin document storage, raw: `pluginManager.doc.get(CABINET_PLUGIN, "cabinets")`. */
   cabinetStore: unknown;
+  /** `pluginManager.doc.get(CABINET_PLUGIN, "voids")`: what the void fillers were made from (cabinet-generator voidkeep.js). Not in the packet file. */
+  voidStore?: unknown;
+  /** The model's objects (solids) as `{ id, parent }`: `graph.objects`. Who holds a placed solid (the plans' owner lookup, src/lib/assembly.ts). Not in the packet file. */
+  objects?: { id: number; parent: number | null }[];
   /** `pluginManager.doc.get("com.sawhorse3d.room-layout", "rooms")`. */
   roomStore: unknown;
+  wallSurvey?: unknown;
   /** `pluginManager.doc.get(CABINET_PLUGIN, "project")`: the project every cabinet is meant to follow (docs/PROJECT-DEFAULTS.md). */
   projectStore?: unknown;
   cutList: CutList | null;
@@ -48,7 +55,7 @@ export interface ReviewInput {
 }
 
 const IN = 0.0254;
-const FINISHED_README = "Each cabinet's `finished` is its measure as built and glued: `width` as typed (laminate on its sides is in it), `depth` of the box, `depthWithFronts` that plus how far its fronts stand out, and the `laminate` on each side.";
+const FINISHED_README = "Each cabinet's `finished` is its measure as built and glued: `width` as typed (laminate on its sides is in it), `depth` of the box, `depthWithFronts` that plus how far its fronts stand out, and the `laminate` on each side (and `under` it, which its `height` includes).";
 const dateOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** "Kitchen review 2026-12-03.json": the title, a name a file can have. */
@@ -69,7 +76,7 @@ const upright = (w: Frame) => rigid(w) && [w.linear[2][0], w.linear[2][1], w.lin
 /** The cabinet as it stands finished (the owner measures it so): its typed width (laminate in it), height, the box's depth, that and the fronts' proud, and the laminate glued on each side. */
 function finishedOf(s: Sizes) {
   const { left, right } = laminateOf(s);
-  return { width: s.width, height: s.height, depth: s.depth, depthWithFronts: s.depth + frontProud(s), laminate: { left, right } };
+  return { width: s.width, height: s.height, depth: s.depth, depthWithFronts: s.depth + frontProud(s), laminate: { left, right, ...(underLam(s) ? { under: underLam(s)!.thickness } : {}) } };
 }
 
 function cabinetEntry(m: Made, on: { run: { id: string; kind: string }; t0: number; t1: number; label: string } | undefined, row: string[]) {
@@ -114,7 +121,10 @@ export function reviewPacket(input: ReviewInput) {
         const run = room.runs.find((r) => r.id === id);
         if (run) for (const x of list) on.set(x.cab.id, { run, t0: x.t0, t1: x.t1, label: x.label });
       }
-      roomFindings = [...check(room, rcabs, fmt), ...applianceFindings(room, rcabs, fmt)].map((f) => ({ tone: f.tone, text: f.text }));
+      // The panel's check reads the project's heights (with the grid the document's units give) and the base frames: a cabinet on a
+      // frame is not "above the floor", as the panel says.
+      const project = withGrid(input.projectStore ?? null, metric);
+      roomFindings = [...check(room, rcabs, fmt, project, baseFramesOf(nodes, defs, found.group)), ...applianceFindings(room, rcabs, fmt), ...surveyFindings(room, rcabs, input.wallSurvey, fmt)].map((f) => ({ tone: f.tone, text: f.text }));
     } catch (e) {
       notes.push(`The room's check could not run (${e instanceof Error ? e.message : String(e)}).`);
     }

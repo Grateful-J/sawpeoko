@@ -10,6 +10,7 @@ import type { C2dStep, SheetC2d } from "./c2dJob";
 import { dims, exactU, fineU, placedSize, sizeUnit, type Units } from "./format";
 import { HAND_DRILL, type JobSheet } from "./jobsheet";
 import { SAW_ORDER_NOTE } from "./sawFinish";
+import type { SheetTabs } from "./sheetTabs";
 import { THICKNESS_TOLERANCE } from "./cnc";
 
 
@@ -50,7 +51,7 @@ function countOf(s: C2dStep): string {
 }
 
 /** The toolpaths in order, a line before each run with one bit. */
-function cutLines(steps: C2dStep[], finish: boolean): string[] {
+function cutLines(steps: C2dStep[], finish: boolean, keeps?: number): string[] {
   const out: string[] = [];
   const on = steps.filter((x) => x.enabled);
   on.forEach((s, i) => {
@@ -61,7 +62,9 @@ function cutLines(steps: C2dStep[], finish: boolean): string[] {
     let start = i;
     while (start > 0 && on[start - 1].toolNumber === s.toolNumber) start--;
     const oneFeed = on.slice(start, end + 1).every((x) => feedLine(x) === feedLine(on[start]));
-    if (first) out.push(`  ${i === 0 ? "LOAD" : "CHANGE TO"} ${bitLine(s)}`, ...(oneFeed ? [`        ${feedLine(s)}`] : []));
+    if (first) out.push(`  ${i === 0 ? (keeps ? `STILL IN after sheet #${keeps}:` : "LOAD") : "CHANGE TO"} ${bitLine(s)}`, ...(oneFeed ? [`        ${feedLine(s)}`] : []));
+    const tip = first ? on.slice(start, end + 1).find((x) => x.pastTip !== null) : undefined;
+    if (tip) out.push(...wrap(`Leave the ${Number(tip.passDepth.toFixed(2))} mm a pass: it has to reach past this bit's up-cut tip, or the top face chips.`, "        ", "        "));
     const text = `  [ ] ${s.name}`;
     const count = `${countOf(s)}, ${s.minutes < 1 ? "<1" : Math.round(s.minutes)} min`;
     out.push(text.length + count.length + 2 <= WIDTH ? `${text}${" ".repeat(WIDTH - text.length - count.length)}${count}` : `${text} (${count})`);
@@ -77,8 +80,9 @@ function cutLines(steps: C2dStep[], finish: boolean): string[] {
 type Cell = { tag: string; c0: number; c1: number; r0: number; r1: number };
 
 /** The sheet seen from above as it lies on the machine, 0,0 at the lower left: each part a box
- * with its tag. A character is about twice as tall as wide, so a row stands for two columns' length. */
-export function sheetMap(piece: StockPiece): string[] {
+ * with its tag, each holding tab a T on its edge (`tabs`, in the file's mm). A character is about
+ * twice as tall as wide, so a row stands for two columns' length. */
+export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [number, number] }[] = []): string[] {
   const cols = 48;
   const rows = Math.max(6, Math.round((cols * piece.width) / piece.length / 2));
   const grid = Array.from({ length: rows + 1 }, () => Array<string>(cols + 1).fill(" "));
@@ -101,6 +105,7 @@ export function sheetMap(piece: StockPiece): string[] {
     // A part one row tall has no row of its own: its tag goes on its top edge.
     [...tag].forEach((ch, i) => (grid[b.r1 - b.r0 >= 2 ? r : b.r0][at + i] = ch));
   }
+  for (const { at: [x, y] } of tabs) grid[cy(piece.width - y / 1000)][cx(x / 1000)] = "T";
   return [...grid.map((g) => `  ${g.join("").trimEnd()}`), "  0,0: the lower-left corner, toward you on the left"];
 }
 
@@ -117,6 +122,24 @@ function partLines(q: Placement, js: JobSheet, units: Units): string[] {
   const out = [head.length + size.length + 2 <= WIDTH ? `${head}${" ".repeat(WIDTH - head.length - size.length)}${size}` : `${head}: ${size}`];
   if (p?.banding) out.push(...wrap(`Edge band: ${p.banding}`, "        ", "        "));
   return out;
+}
+
+/** What to do about the tabs: hold the waste they hang on, take them off, and which need care. */
+function tabLines(t: SheetTabs): string[] {
+  const parts = (pick: (x: SheetTabs["tabs"][number]) => boolean) => [...new Set(t.tabs.filter(pick).map((x) => `${x.tag} ${x.name}`))].join(", ");
+  const [seen, shows, tight] = [parts((x) => x.use === "seen"), parts((x) => x.use === "shows"), parts((x) => x.tight)];
+  const note = (s: string) => wrap(s, "    ", "  ! ");
+  return [
+    "",
+    ...wrap(`TABS: ${t.tabs.length}, each ${t.size.width} mm wide and ${t.wood} mm thick at the bottom of the sheet (T on the map)`, "  ", ""),
+    ...wrap("Screw or clamp the wide waste too, not only the thin strip along the sheet's edge.", "      ", "  [ ] "),
+    ...wrap("After the cut: saw or chisel through each tab, then lift the parts out.", "      ", "  [ ] "),
+    ...wrap("Trim each stub flush before the part is measured or put together: turn the part over, tabs up, the router's base flat on it and your weight over the part, the flush-trim bit's bearing on the clean edge under the stub.", "      ", "  [ ] "),
+    ...(seen ? note(`On an edge that shows, so trim and band with care: ${seen}.`) : []),
+    ...(shows ? note(`Doors and fronts show all round, and the tabs are on the front, the face that was down: tape it along the edge before you saw and trim. ${shows}.`) : []),
+    ...(tight ? note(`Near a corner, where the router can tip: clamp a scrap flush beside the edge, or use a router table. ${tight}.`) : []),
+    ...(t.chips ? note("The top face can chip a little at each tab: this sheet is thinner than the bit's up-cut part. Its edges sit in grooves.") : []),
+  ];
 }
 
 /** One router sheet's page. */
@@ -137,10 +160,11 @@ export function runSheetText(r: RunSheet, n: Pick<Nesting, "settings">, units: U
   const t = c2d.time;
   out.push("", ...wrap(`ROUTER TIME: ${minutesText(t.total)} of cutting (Sawhorse's estimate: moves between cuts not counted, so expect more).`, "  ", ""));
   if (t.sawSaves !== null && t.sawSaves >= 1) out.push(...wrap(`The outlines take ${minutesText(t.outlines)}. Finish on the saw (Nesting) and it is ${minutesText(t.sawSaves)} less: score the outlines, pull the sheet, cut them on the track saw while the next sheet runs.`, "  ", "  "));
-  out.push("", "CUTS: already set up in the file, in this order", ...cutLines(c2d.steps, finish));
+  out.push("", "CUTS: already set up in the file, in this order", ...cutLines(c2d.steps, finish, job.keeps));
   for (const w of c2d.check.warnings.filter((x) => x.layer !== "PROFILE_THRU" || !finish)) out.push(...wrap(`Check: ${w.layer ? `${w.layer}: ` : ""}${w.text}. ${w.fix}.`, "    ", "  ! "));
   for (const note of job.notes.filter((x) => x.startsWith(HAND_DRILL))) out.push(...wrap(note, "    ", "  ! "));
-  out.push("", "THE SHEET, from above", ...sheetMap(piece));
+  if (c2d.tabs) out.push(...tabLines(c2d.tabs));
+  out.push("", "THE SHEET, from above", ...sheetMap(piece, c2d.tabs?.tabs));
   out.push("", `PARTS (${piece.placements.length}): label each as it comes off, front row first, left to right`);
   for (const q of inOrder(piece)) out.push(...partLines(q, job, units));
   const hold = job.parts.filter((p) => p.holdDown).map((p) => p.tag);
@@ -162,15 +186,16 @@ function byCabinet(all: Nesting, ownerOf: (q: Placement) => string | null): stri
   return out;
 }
 
-/** Once, before the first sheet: what to cut first when the plywood or the bit is new (the generator's test cuts). */
+/** Once, before the first sheet: what to cut first when the plywood or the bit is new (the generator's test cuts), and where the labels are. */
 export const FIRST_SHEET = [
   "BEFORE THE FIRST SHEET",
   ...wrap("New lot of plywood: cut the joint ladder first and pick the dado that fits (Cabinet panel, 9 · Test cuts).", "      ", "  [ ] "),
   ...wrap("New or resharpened bit: cut the machine check first; its slot is the bit's real width (9 · Test cuts).", "      ", "  [ ] "),
+  ...wrap("Print the part labels, one per part with its number and cabinet: Nesting's PDF, the last pages.", "      ", "  [ ] "),
 ];
 
 /** The whole run sheet: a page per router sheet, then the parts by cabinet. */
-export function runSheetsText(sheets: RunSheet[], all: Nesting, units: Units, title: string, ownerOf: (q: Placement) => string | null): string {
+export function runSheetsText(sheets: RunSheet[], all: Nesting, units: Units, title: string, ownerOf: (q: Placement) => string | null, order?: string): string {
   const saws = all.pieces.filter((p) => p.saw);
   const head = [
     `${title}: run sheet for ${sheets.length} router ${sheets.length === 1 ? "sheet" : "sheets"}`,
@@ -184,5 +209,5 @@ export function runSheetsText(sheets: RunSheet[], all: Nesting, units: Units, ti
   ];
   const pages = sheets.map((r) => runSheetText(r, all, units).join("\n"));
   const end = [rule("="), "ASSEMBLY: every part by cabinet", rule("="), ...byCabinet(all, ownerOf), ""];
-  return [head.join("\n"), ...pages, end.join("\n")].join("\n\f\n");
+  return [head.join("\n"), ...(order ? [order] : []), ...pages, end.join("\n")].join("\n\f\n");
 }

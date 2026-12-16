@@ -29,7 +29,7 @@ import { readPluginZip } from "./zip";
 /** Ops a plugin batch may not hold: history, nesting batches, navigation, whole-document replacement. */
 /** What the followers add to a transform (PluginManager.planTransform). */
 export interface PlannedFollow {
-  /** The ops after the transform, in one batch. */
+  /** The ops following a transform or preceding a deletion in one batch. */
   ops: unknown[];
   /** Called with the batch's outcomes (null when the batch was refused). */
   after(outcomes: unknown[] | null): Promise<void>;
@@ -49,11 +49,15 @@ export function movingIn(ops: unknown[]): { nodes: number[]; transform: unknown 
 
 /** Each placeholder in a follower's op, moved along by `by` (its ops come after the transform in one batch). */
 export function shiftRefs(v: unknown, by: number): unknown {
-  if (Array.isArray(v)) return v.map((x) => shiftRefs(x, by));
+  return remapRefs(v, (i) => i + by);
+}
+
+function remapRefs(v: unknown, index: (i: number) => number): unknown {
+  if (Array.isArray(v)) return v.map((x) => remapRefs(x, index));
   if (!isObj(v)) return v;
-  if (typeof v.$ref === "number" && typeof v.path === "string" && Object.keys(v).length === 2) return { $ref: v.$ref + by, path: v.path };
+  if (typeof v.$ref === "number" && typeof v.path === "string" && Object.keys(v).length === 2) return { $ref: index(v.$ref), path: v.path };
   const out: Record<string, unknown> = {};
-  for (const [k, x] of Object.entries(v)) out[k] = shiftRefs(x, by);
+  for (const [k, x] of Object.entries(v)) out[k] = remapRefs(x, index);
   return out;
 }
 
@@ -314,7 +318,8 @@ export class PluginManager {
   /** Bytes each plugin downloaded in the current minute (net.fetch). */
   private netUsage = new Map<string, { start: number; bytes: number }>();
   private hosts = new Map<string, PluginHost>();
-  /** The plugins that follow transforms (model.followTransforms), by id. */
+  /** Registered followers by plugin ID. */
+  private deleteFollowers = new Set<string>();
   private followers = new Set<string>();
   /** The requests each running plugin has registered an answer for (plugin.answer). */
   private answers = new Answers();
@@ -645,6 +650,7 @@ export class PluginManager {
   }
 
   private stop(id: string, reason: string | null, status: HostStatus = "stopped"): void {
+    this.deleteFollowers.delete(id);
     this.followers.delete(id);
     this.answers.drop(id);
     const host = this.hosts.get(id);
@@ -718,6 +724,15 @@ export class PluginManager {
     }
   }
 
+  /** Ask only our bundled cabinet editor to finish its live edits before serializing.
+   * Unlike an ordinary panel click, a refusal has to reach the file writer. */
+  async finishCabinetEdits(plugin: string, queued: boolean): Promise<void> {
+    if (this.entries.get(plugin)?.source !== "bundled" || !this.panels.has(`${plugin}/cabinet`)) return;
+    const host = this.hosts.get(plugin);
+    if (!host) throw new Error("The cabinet editor stopped. Check the last edit and save again.");
+    await host.call("panel.action", ["cabinet", "prepareSave", { queued }], "Finish cabinet edits");
+  }
+
   /** A panel field changed (by the person) or a button was pressed. */
   async panelEvent(key: string, kind: "change" | "action", fieldId: string, value?: FieldValue): Promise<void> {
     const p = this.panels.get(key);
@@ -760,14 +775,40 @@ export class PluginManager {
    * `except`: a plugin that is not asked (its own batch).
    */
   async planTransform(move: { nodes: number[]; transform: unknown }, base = 1, except?: string): Promise<PlannedFollow | null> {
-    const hosts = [...this.followers].filter((id) => id !== except).map((id) => this.hosts.get(id)).filter((h): h is PluginHost => !!h && h.alive);
+    return this.planFollow(this.followers, "transform.plan", move as Data, base, except);
+  }
+
+  hasDeleteFollowers(): boolean {
+    return this.deleteFollowers.size > 0;
+  }
+
+  /** Only the editor calls this. A plugin replacing a component also deletes the old node. */
+  async planDelete(nodes: number[]): Promise<PlannedFollow | null> {
+    const plan = await this.planFollow(this.deleteFollowers, "delete.plan", nodes, 0);
+    if (!plan) return null;
+    // Create replacements before freeing any IDs. Otherwise the kernel can allocate different
+    // component IDs in its validation pass and the committed batch. Keep callback order intact.
+    const create: number[] = [], remove: number[] = [];
+    plan.ops.forEach((op, i) => (isObj(op) && op.op === "delete_node" ? remove : create).push(i));
+    if (!remove.length || !create.length) return plan;
+    const order = [...create, ...remove];
+    const index: number[] = [];
+    order.forEach((i, j) => { index[i] = j; });
+    return {
+      ops: order.map((i) => remapRefs(plan.ops[i], (j) => index[j])),
+      after: (outcomes) => plan.after(outcomes && index.map((j) => outcomes[j])),
+    };
+  }
+
+  private async planFollow(followers: Set<string>, method: string, payload: Data, base: number, except?: string): Promise<PlannedFollow | null> {
+    const hosts = [...followers].filter((id) => id !== except).map((id) => this.hosts.get(id)).filter((h): h is PluginHost => !!h && h.alive);
     // The plugins read the model as the edits already on their way leave it (as their reads do).
     if (hosts.length) await this.bridge.settled();
     const ops: unknown[] = [];
     const parts: { host: PluginHost; plan: number; from: number; count: number }[] = [];
     for (const host of hosts) {
       const name = this.entries.get(host.id)?.name ?? host.id;
-      const got = (await host.call("transform.plan", [move as unknown as Data], `${name}: follow`)) as { id: number; ops: unknown[] } | null;
+      const got = (await host.call(method, [payload], `${name}: follow`)) as { id: number; ops: unknown[] } | null;
       if (!got || !Array.isArray(got.ops) || !got.ops.length) continue;
       const from = base + ops.length;
       ops.push(...got.ops.map((op) => shiftRefs(op, from)));
@@ -900,6 +941,11 @@ export class PluginManager {
         if (!["sixteenth", "thirty_second", "half_mm"].includes(rounding)) throw new PluginRefusal('rounding must be "sixteenth", "thirty_second" or "half_mm"', "invalid");
         const c: CutList = await k.cutList({ rounding, visible_only: !!p.visibleOnly });
         return cutListOf(c) as unknown as Data;
+      }
+      case "model.followDeletes": {
+        if (!host.has("model.read")) throw new PluginRefusal("Following deletes requires model.read", "permission");
+        this.deleteFollowers.add(host.id);
+        return null;
       }
       case "model.followTransforms": {
         this.followers.add(host.id);

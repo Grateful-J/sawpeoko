@@ -16,3 +16,13 @@ export function sheetNamed(project, s) {
   const stocks = project?.stocks ?? [];
   return (stocks.find((x) => x.name === s.stock && fits(x)) ?? stocks.find(fits))?.name ?? "";
 }
+
+/**
+ * Doors typed to a thickness that is no project sheet's: no sheet is named for them, so they are not the
+ * dealer-faced sheet either (a blind panel is then cut from the doors' stock again).
+ * @template {{ doorStock: string, dealerFronts?: true }} S @param {S} s @returns {S}
+ */
+export function doorsTyped(s) {
+  const { dealerFronts: _, ...rest } = s;
+  return /** @type {S} */ ({ ...rest, doorStock: "" });
+}
