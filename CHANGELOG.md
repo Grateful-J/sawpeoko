@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Changed (When a file is refused, 2026-12-15)
 
 - **A reason is said once, with every sheet it is about** ("Sheets 2 to 4, 9 of 26: …"), not once a sheet. **CNC setup…** is on the dialog, and Esc closes it.
+- **A plugin's question goes when another file is opened.** "Remove 3 cabinets?" asked of one kitchen stayed on screen over the next, and could be answered there. It is cancelled, and nothing is removed.
 
 ### Fixed (A file's own sheets and heights, 2026-12-15)
 

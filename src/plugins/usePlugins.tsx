@@ -3,10 +3,10 @@
 // group, the Plugins menu, the Plugins pane's props, the dialogs (permissions before
 // enabling, a plugin's prompt and confirm), plugin shortcuts, and the events plugins listen
 // to (selection, document, tool, units).
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { Data } from "../../packages/plugin-api/src/rpc.ts";
 import type { MenuItem } from "../components/TopBar";
-import { PluginDialog, type PluginDialogState } from "../components/PluginDialog";
+import { PluginDialog } from "../components/PluginDialog";
 import type { PluginsPaneProps } from "../components/PluginsPane";
 import type { Entity, SceneData } from "../kernel/types";
 import { pickFile } from "../io/files";
@@ -14,9 +14,10 @@ import { setPluginTools, type PluginToolId, type ToolDef, type ToolId } from "..
 import type { UnitSystem } from "../lib/units";
 import { PluginTool } from "../tools/plugin";
 import type { Tool, ToolHost } from "../tools/tool";
-import { PluginManager, permissionLines, type AppBridge, type DialogRequest } from "./manager";
+import { PluginManager, permissionLines, type AppBridge } from "./manager";
 import { selectionOf } from "./model";
 import { pluginPlatform } from "./platform";
+import { useDialogs } from "./useDialogs";
 
 export interface UsePluginsArgs {
   bridge: Omit<AppBridge, "dialog">;
@@ -32,23 +33,7 @@ export interface UsePluginsArgs {
 const ZIP = { description: "Plugin (.zip)", mime: "application/zip", extensions: [".zip"] };
 
 export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, showPane }: UsePluginsArgs) {
-  const [dialog, setDialog] = useState<PluginDialogState | null>(null);
-  const dialogQueue = useRef<PluginDialogState[]>([]);
-  const openDialog = useCallback((d: PluginDialogState) => {
-    setDialog((cur) => {
-      if (cur) {
-        dialogQueue.current.push(d);
-        return cur;
-      }
-      return d;
-    });
-  }, []);
-  const closeDialog = useCallback(() => setDialog(dialogQueue.current.shift() ?? null), []);
-  /** Take a dialog away, shown or queued (its plugin stopped). */
-  const dropDialog = useCallback((d: PluginDialogState) => {
-    dialogQueue.current = dialogQueue.current.filter((x) => x !== d);
-    setDialog((cur) => (cur === d ? (dialogQueue.current.shift() ?? null) : cur));
-  }, []);
+  const { dialog, openDialog, closeDialog, ask, documentChanged } = useDialogs();
 
   const managerRef = useRef<PluginManager | null>(null);
   if (!managerRef.current) {
@@ -56,20 +41,7 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
       {
         ...bridge,
         // Lane 16: a plugin that stops takes its dialog with it (shown or still queued).
-        dialog: (req: DialogRequest, signal?: AbortSignal) =>
-          new Promise((resolve) => {
-            if (signal?.aborted) return resolve(null);
-            const d: PluginDialogState = { kind: "plugin", req, resolve };
-            openDialog(d);
-            signal?.addEventListener(
-              "abort",
-              () => {
-                dropDialog(d);
-                resolve(null);
-              },
-              { once: true },
-            );
-          }),
+        dialog: ask,
       },
       pluginPlatform(),
     );
@@ -162,9 +134,10 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
     (name: string | null, pluginData?: string | null) => {
       if (typeof pluginData === "string") manager.doc.loadJson(pluginData);
       else manager.doc.clear();
+      documentChanged();
       manager.emit("documentOpened", { name });
     },
-    [manager],
+    [manager, documentChanged],
   );
 
   // ---- installing -------------------------------------------------------------------------------
