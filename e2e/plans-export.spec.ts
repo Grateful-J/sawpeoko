@@ -124,4 +124,5 @@ test("an empty room exports only as a clearly marked draft", async ({ page }) =>
     for (const p of pdfPages(bytes)) expect(p).toContain("No parts to build");
   }
   await expect(page.locator("#hint")).toContainText("No parts to build");
+  await expect(page.locator("#hint")).not.toContainText("Can't do that");
 });

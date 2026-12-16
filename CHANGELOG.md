@@ -6,6 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Fixed (Build plans, 2026-12-16)
 
+- A successful draft download keeps its warning without reporting a failed save.
+
 - **Build plans** flags incomplete drafts in the save message and PDFs. The checklist prints the matching export code for each indexed sheet, including replacements.
 
 ### Added (Shop exports, 2026-12-16)

@@ -19,7 +19,7 @@ Each indexed save gets a new full ID, even for another export of the same layout
 
 ## Before printing
 
-Read the result after **Build plans**. A **Draft** message also appears on the checklist and in the install and assembly footers. For unplaced pieces, check the stock and thickness in Nesting. For unmatched rows, compare the cabinet and its labels against the saved layout. Resolve frame warnings and export again. An empty room has no parts to build.
+Read the result after **Build plans**. A saved draft is available to review even while parts need attention. A **Draft** message also appears on the checklist and in the install and assembly footers. For unplaced pieces, check the stock and thickness in Nesting. For unmatched rows, compare the cabinet and its labels against the saved layout. Resolve frame warnings and export again. An empty room has no parts to build.
 
 A checklist covers the listed parts only. Room previews and excluded objects can look like cabinets. Select each intended cabinet in **Kitchen** and confirm that **Cabinet** opens its settings. Check its parts, assembly sheet and assigned stock. Confirm any separate hand work and purchased items. A complete checklist cannot verify a physical measurement, toolpath simulation or hardware fit.
 

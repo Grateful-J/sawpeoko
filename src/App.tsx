@@ -2326,7 +2326,7 @@ export function App() {
       const { files, warning } = buildPlans(input, sheets, log?.sheets);
       const job = await saveJob(input.title, input.now, files);
       const note = warning ?? "The install plan, the assembly sheets and the parts checklist are in Plans.";
-      setMessage({ text: job.ok ? `${note} ${jobSaySaved(job)}` : jobSaySaved(job), error: job.ok ? !!warning : !job.cancelled });
+      setMessage({ text: job.ok ? `${note} ${jobSaySaved(job)}` : jobSaySaved(job), error: !job.ok && !job.cancelled });
     } catch (e) {
       setMessage({ text: `Could not save the build plans: ${e instanceof Error ? e.message : String(e)}`, error: true });
     }
