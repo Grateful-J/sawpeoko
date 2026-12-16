@@ -59,7 +59,7 @@ describe("Project setup", () => {
     fireEvent.change(f, { target: { value } });
     fireEvent.keyDown(f, { key: "Enter" });
   };
-  const open = (initial = { ...defaultSetup(), thickness: { carcass: 0.752 * IN, box: null, back: null } }, onApply = vi.fn()) => {
+  const open = (initial: ReturnType<typeof defaultSetup> = { ...defaultSetup(), thickness: { carcass: 0.752 * IN, box: null, back: null } }, onApply = vi.fn()) => {
     render(<ProjectSetupDialog units="mm" rounding="sixteenth" nesting={smallNesting()} tools={withProjectBits([])} initial={initial} onApply={onApply} onClose={vi.fn()} />);
     return onApply;
   };
@@ -87,6 +87,33 @@ describe("Project setup", () => {
     tab("6 · Check");
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(onApply.mock.calls[0][0].moreCarcass).toEqual([{ name: "Baltic birch", thickness: expect.closeTo(0.018, 9) }]);
+  });
+
+  it("plain sheets alone: the unlaminated carcass is the carcass sheet, and the laminated one can still be typed after it", () => {
+    const onApply = open(defaultSetup());
+    tab("3 · Stock");
+    commit("Unlaminated carcass", "18");
+    expect((screen.getByLabelText("Unlaminated carcass") as HTMLInputElement).value).toBe("18 mm");
+    expect((screen.getByLabelText("Laminated carcass") as HTMLInputElement).value).toBe("");
+    tab("6 · Check");
+    expect(document.querySelector("[data-problem]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply.mock.calls[0][0]).toMatchObject({ carcassName: "Unlaminated carcass", moreCarcass: [], thickness: { carcass: expect.closeTo(0.018, 9) } });
+    tab("3 · Stock");
+    commit("Laminated carcass", "19.8");
+    expect((screen.getByLabelText("Unlaminated carcass") as HTMLInputElement).value).toBe("18 mm");
+    tab("6 · Check");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply.mock.calls[1][0]).toMatchObject({ carcassName: "Laminated carcass", moreCarcass: [{ name: "Unlaminated carcass", thickness: expect.closeTo(0.018, 9) }], thickness: { carcass: expect.closeTo(0.0198, 9) } });
+  });
+
+  it("a sheet the person named is still asked for when the unlaminated one is typed", () => {
+    open({ ...defaultSetup(), carcassName: "Maple" });
+    tab("3 · Stock");
+    commit("Unlaminated carcass", "18");
+    tab("6 · Check");
+    expect(document.querySelector("[data-problem]")?.textContent).toMatch(/Measure the carcass sheet|carcass thickness/i);
+    expect(screen.getByRole("button", { name: "Apply" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("Cabinets: toe kick or ladder base, edges as each cabinet says or a laminate facing with its thickness and name", () => {

@@ -153,10 +153,25 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const customBits = (["profile", "pocket", "narrow", "hole"] as const).some(key => s[key] !== bits[key]);
   const automatic = s.changeMinutes != null;
   const rpmProblem = s.cnc && s.head === "spindle" && !(s.spindleRpm !== null && s.spindleRpm >= VFD_RPM.low.value && s.spindleRpm <= VFD_RPM.high.value);
-  const paired = !s.dealer && !s.moreCarcass.length && s.carcassName.trim().toLowerCase() !== PLAIN.toLowerCase();
+  const oneSheet = !s.dealer && !s.moreCarcass.length;
+  // The plain sheet alone is the carcass sheet. The laminated one stays on offer above it, empty.
+  const plainOnly = oneSheet && s.carcassName.trim().toLowerCase() === PLAIN.toLowerCase();
+  const paired = oneSheet && !plainOnly;
   const emptyStock = paired && !s.carcassName.trim() && Object.values(s.thickness).every(t => t === null);
   const setHead = (head: Head) => setS((x) => switchHead(x, head));
   const setThickness = (role: (typeof ROLES)[number]["id"], v: number | null) => set({ thickness: { ...s.thickness, [role]: v } });
+  /** The plain sheet typed while the laminated one is empty: it is the carcass sheet. A sheet the
+   * person named is still the first one, and is still asked for. */
+  const typePlain = (v: number) => {
+    const name = s.carcassName.trim();
+    if (s.thickness.carcass === null && (!name || name === LAMINATED)) set({ carcassName: PLAIN, thickness: { ...s.thickness, carcass: v } });
+    else set({ carcassName: name || LAMINATED, moreCarcass: [{ name: PLAIN, thickness: v }] });
+  };
+  /** The laminated sheet typed over the plain one: it comes first, the plain one second as typed. */
+  const typeLaminated = (v: number) => set({
+    carcassName: LAMINATED, carcassNoGrain: false, thickness: { ...s.thickness, carcass: v },
+    moreCarcass: s.thickness.carcass === null ? [] : [{ name: PLAIN, thickness: s.thickness.carcass, ...(s.carcassNoGrain ? { noGrain: true } : {}) }],
+  });
   const setMore = (i: number, patch: Partial<ProjectSetup["moreCarcass"][number]>) => set({ moreCarcass: s.moreCarcass.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const nameField = (label: string, value: string, onChange: (v: string) => void, placeholder: string, field: string) => (
     <label>
@@ -317,10 +332,9 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             carcassName: LAMINATED, moreCarcass: [{ name: PLAIN, thickness: 0.75 * IN }],
           })}>Use measured sizes of ¾″, ¾″, ½″ and ¼″</button>}
           <div className="cam-form setup-stock">
-            <LenInput label={s.carcassName.trim() || (s.dealer ? "Plain carcass" : p.initial.thickness.carcass === null ? LAMINATED : "Carcass and doors")} value={s.thickness.carcass} units={p.units} onCommit={v => setThickness("carcass", v)} placeholder="¾ in nominal" field="t-carcass" />
-            {paired && <LenInput label={PLAIN} value={null} units={p.units} onCommit={v => {
-              if (v !== null) set({ carcassName: s.carcassName.trim() || LAMINATED, moreCarcass: [{ name: PLAIN, thickness: v }] });
-            }} placeholder="¾ in nominal" field="t-carcass-2" />}
+            {plainOnly && <LenInput label={LAMINATED} value={null} units={p.units} onCommit={v => { if (v !== null) typeLaminated(v); }} placeholder="¾ in nominal" field="t-carcass-laminated" />}
+            <LenInput label={plainOnly ? PLAIN : s.carcassName.trim() || (s.dealer ? "Plain carcass" : p.initial.thickness.carcass === null ? LAMINATED : "Carcass and doors")} value={s.thickness.carcass} units={p.units} onCommit={v => setThickness("carcass", v)} placeholder="¾ in nominal" field="t-carcass" />
+            {paired && <LenInput label={PLAIN} value={null} units={p.units} onCommit={v => { if (v !== null) typePlain(v); }} placeholder="¾ in nominal" field="t-carcass-2" />}
             {s.moreCarcass.map((m,i) => <LenInput key={i} label={m.name.toLowerCase() === PLAIN.toLowerCase() ? PLAIN : `Carcass ${i + 2}`} value={m.thickness} units={p.units} onCommit={v => setMore(i, { thickness: v })} placeholder="¾ in nominal" field={`t-carcass-${i + 2}`} />)}
             {ROLES.slice(1).map(r => <LenInput key={r.id} label={r.label} value={s.thickness[r.id]} units={p.units} onCommit={v => setThickness(r.id, v)} placeholder={r.id === "box" ? "½ in nominal" : "¼ in nominal"} field={`t-${r.id}`} />)}
           </div>
