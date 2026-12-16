@@ -47,3 +47,17 @@ describe("cutting time", () => {
     expect(minutesText(65)).toBe("about 1 h 05 min");
   });
 });
+
+describe("holding tabs", () => {
+  it("are a lift and a plunge each, in the last pass only", () => {
+    // Two passes of 10.58 reach 18.76: a 3.5 mm tab's top is 15.26 down, so only the second meets it.
+    const square = (tabs?: [number, number][]): WriteShape => ({ layer: "P", kind: "poly", points: [[0, 0], [500, 0], [500, 400], [0, 400]], ...(tabs ? { tabs } : {}) });
+    const path = { kind: "contour" as const, side: "outside" as const, depth: 18.76, feed: 2126, plunge: 425, passDepth: 10.58, tool: { diameter: 8 } };
+    const without = toolpathMinutes(path, [square()]);
+    const four = toolpathMinutes({ ...path, tabs: { width: 12, height: 3.5 } }, [square([[100, 0], [400, 0], [100, 400], [400, 400]])]);
+    expect(four - without).toBeCloseTo((4 * 2 * 3.5) / 425, 9);
+    // About a second each.
+    expect(((four - without) * 60) / 4).toBeLessThan(1);
+    expect(toolpathMinutes({ ...path, tabs: { width: 12, height: 3.5 } }, [square()])).toBeCloseTo(without, 12);
+  });
+});

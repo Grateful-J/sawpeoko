@@ -36,7 +36,7 @@ const circle = (u: number, v: number, d: number): [number, number][] => Array.fr
 const SIDE: BlankFeatures = { profile: null, cutouts: [], pockets: [{ loop: [[0.1, 0.05], [0.1184, 0.05], [0.1184, 0.3], [0.1, 0.3]], depth: 6 * MM }], drills: [{ loop: circle(0.3, 0.1, 5 * MM), depth: 13 * MM, center: [0.3, 0.1], diameter: 5 * MM, through: false }], flip: { pockets: [], drills: [] }, skipped: false };
 const owner = (q: Placement) => (q.tag === "3" ? "Wall 2" : "Base 1");
 
-function made(finish: boolean) {
+function made(finish: boolean, hold?: "tabs") {
   const sheet = piece([part("1", "Left side", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.02, 0.45, 0.1, 0.6), part("3", "Shelf", 0.74, 0.02, 0.4, 0.4)]);
   const saw = piece([part("4", "Tall side", 0, 0, 0.5, 2.2)], { index: 2, saw: true, length: 2.44 });
   const all = nesting([sheet, saw], finish);
@@ -45,7 +45,7 @@ function made(finish: boolean) {
   const sheets = jobSheets(all, measured, shop, "half_mm", "Kitchen", owner, (q) => (q.tag === "3" ? "front: Band 1" : null));
   const n = { ...all, pieces: [sheet] };
   const dxf = nestingDxf(n, "lwpolyline", measured.features, { piece: 0, overcut: true, ...cncDxfOptions(sheets[0]) });
-  const res = sheetC2d({ n, index: 0, sheet: sheets[0], dxf, shop, options: { hold: finish ? "skin" : "other", through: 0.5, chips: true } });
+  const res = sheetC2d({ n, index: 0, sheet: sheets[0], dxf, shop, edges: (q) => (q.name === "Left side" ? { left: "end", right: "end", top: "hidden", bottom: "seen" } : { left: "shows", right: "shows", top: "shows", bottom: "shows" }), options: { hold: hold ?? (finish ? "skin" : "other"), through: 0.5, chips: true } });
   if (!res.ok) throw new Error(res.why.join(" | "));
   const run: RunSheet = { piece: sheet, job: sheets[0], c2d: res.sheet };
   return { all, run };
@@ -98,6 +98,32 @@ describe("a sheet's page, finished on the saw", () => {
 
   it("keeps every line but the file's name to 80 columns", () => {
     expect(lines.filter((l) => l.length > 80 && !l.startsWith("File: "))).toEqual([]);
+  });
+});
+
+describe("a sheet's page with holding tabs", () => {
+  const { all, run } = made(false, "tabs");
+  const lines = runSheetText(run, all, "half_mm");
+  const text = lines.map((l) => l.trim()).join(" ");
+  const tabs = run.c2d.tabs!.tabs;
+
+  it("says how many and how big, what to clamp, and how to take them off flush", () => {
+    expect(text).toContain(`TABS: ${tabs.length}, each 12 mm wide and 3 mm thick at the bottom of the sheet (T on the map)`);
+    expect(text).toContain("[ ] Screw or clamp the wide waste too, not only the thin strip along the sheet's edge.");
+    expect(text).toContain("turn the part over, tabs up, the router's base flat on it");
+    expect(text).toContain("! Doors and fronts show all round, and the tabs are on the front, the face that was down: tape it along the edge before you saw and trim. 2 Rail, 3 Shelf.");
+    expect(lines.filter((l) => l.length > 80 && !l.startsWith("File: "))).toEqual([]);
+  });
+
+  it("marks each on the map where it is on the sheet", () => {
+    const map = sheetMap(run.piece, tabs);
+    const rows = map.length - 2;
+    for (const { at: [x, y] } of tabs) expect(map[Math.round(((1220 - y) / 1220) * rows)][2 + Math.round((x / 1220) * 48)]).toBe("T");
+    expect(sheetMap(run.piece).join("")).not.toContain("T");
+  });
+
+  it("says nothing of tabs when the parts are held another way", () => {
+    expect(runSheetText(made(false).run, made(false).all, "half_mm").join("\n")).not.toMatch(/tab/i);
   });
 });
 

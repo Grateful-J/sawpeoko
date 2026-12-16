@@ -153,6 +153,15 @@ describe("S3 hold-down", () => {
     expect(run(set(3, { type: "contour", offsetDir: 1, tabHeight: 3 }))).toEqual(quiet);
     expect(run(set(3, { type: "contour", offsetDir: 1, ignoreTabs: true })).warnings).toEqual([none]);
   });
+  it("a contour measures its tabs from the bottom of the cut: one that goes as deep as they are high leaves none", () => {
+    const at = (tabHeight: number) => run(set(3, { type: "contour", offsetDir: 1, depth: 19.575, breakThrough: null, tabHeight }));
+    const gone = (h: number) => `PROFILE_THRU: the tabs are ${h} mm high from the bottom of the cut, which goes 0.5 mm past the sheet, so no wood is left in them. Set Tab Height to the wood you want plus 0.5 mm.`;
+    expect(at(0.5)).toEqual({ problems: [], warnings: [gone(0.5)], ready: true });
+    expect(at(0.7).warnings).toEqual([gone(0.7)]);
+    expect(at(1)).toEqual(quiet);
+    // A Cutout's are measured from the bottom of the sheet.
+    expect(run(set(3, { tabHeight: 0.5 }))).toEqual(quiet);
+  });
   it("only the profile through cut is judged: an opening's parts, pockets and holes are not", () => {
     expect(run((m) => opening(m, { type: "contour", offsetDir: 0 })).warnings).toEqual([]);
   });

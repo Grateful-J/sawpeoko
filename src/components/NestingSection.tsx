@@ -9,6 +9,7 @@ import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import type { CutFocus } from "./CutListPane";
 import { buildChoices, buildOrder, orderText } from "../nesting/buildOrder";
 import { cabinetLabel, cutMatch, type Assembly } from "../lib/assembly";
+import { onOptions } from "../c2d/options-store";
 import { onShop } from "../cam/shop";
 import { C2dCheck } from "./C2dCheck";
 import { Deferred } from "./Deferred";
@@ -97,11 +98,21 @@ export interface NestingSectionProps {
   sheetTimeOf?: (piece: StockPiece) => Promise<{ ok: true; time: SheetTime } | { ok: false; why: string[] } | null>;
 }
 
-/** A router sheet's cutting time, worked out again when the nesting or CNC setup changes. */
+/** Counts up when CNC setup, or how the parts are held, changes: what was worked out from them is worked out again. */
+function useSetupTick(): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const again = () => setTick((t) => t + 1);
+    const off = [onShop(again), onOptions(again)];
+    return () => off.forEach((f) => f());
+  }, []);
+  return tick;
+}
+
+/** A router sheet's cutting time, worked out again when the nesting or the setup changes. */
 function SheetTimeTag({ piece, load }: { piece: StockPiece; load: NonNullable<NestingSectionProps["sheetTimeOf"]> }) {
   const [r, setR] = useState<Awaited<ReturnType<typeof load>> | undefined>(undefined);
-  const [tick, setTick] = useState(0);
-  useEffect(() => onShop(() => setTick((t) => t + 1)), []);
+  const tick = useSetupTick();
   useEffect(() => {
     let stale = false;
     load(piece).then(
@@ -332,9 +343,8 @@ function PieceDiagram({ piece, rounding, names, hits, lit, onHover, onSelect }: 
  * with each nesting (the view is keyed by it). */
 function JobSheetView({ piece, load }: { piece: StockPiece; load: (piece: StockPiece) => Promise<JobSheet | null> }) {
   const [js, setJs] = useState<JobSheet | null | undefined>(undefined);
-  const [shopTick, setShopTick] = useState(0);
+  const shopTick = useSetupTick();
   const [ticked, setTicked] = useState<Set<string>>(() => new Set());
-  useEffect(() => onShop(() => setShopTick((t) => t + 1)), []);
   useEffect(() => {
     let stale = false;
     load(piece).then(

@@ -22,6 +22,8 @@ export interface BitPlanInput {
   units: Units;
   /** How far past the sheet a through cut goes, mm (the file check's setting). */
   through: number;
+  /** Parts held by tabs: a bit that cannot leave tabs thick enough in a sheet is not picked for it. */
+  tabs?: boolean;
   /** The sheets' numbers (`StockPiece.index`) in the order they are cut. Absent: file order. */
   order?: readonly number[] | null;
 }
@@ -53,16 +55,20 @@ function sequence(n: Nesting, order?: readonly number[] | null): number[] {
 function waysOf(input: BitPlanInput, index: number): Way[] {
   const { n, measured, shop, units } = input;
   const ways: Way[] = [];
-  for (const tool of outlineBits(shop, n.pieces[index])) {
+  let asSet: Way | null = null;
+  for (const [k, tool] of outlineBits(shop, n.pieces[index]).entries()) {
     const js = jobSheet({ n, index, measured, shop, units, file: "", ownerOf: () => null, bits: { outline: tool.id, loaded: null, after: null } });
     const sheet = labelJobSheet(js, shop);
     const dxf = nestingDxf(n, "lwpolyline", measured?.features, { piece: index, overcut: true, ...cncDxfOptions(sheet) });
-    // How the parts are held does not change the time, only whether a .c2d can be written.
-    const time = sheetTime({ n, index, sheet, dxf, shop, options: { hold: "other", through: input.through, chips: false } });
+    // How the parts are held changes the time by a second a tab at most, the same for every bit.
+    const time = sheetTime({ n, index, sheet, dxf, shop, options: { hold: input.tabs ? "tabs" : "other", through: input.through, chips: false } }, false);
     // The bit as set cannot be timed: the sheet keeps it, so its file is refused with the reason.
-    if (!time.ok && !ways.length) return [wayOf(null, 0, js.layers)];
-    if (time.ok) ways.push(wayOf(ways.length ? tool.id : null, time.time.total, js.layers));
+    // But when it only cannot leave thick enough tabs, the other bit may.
+    if (!time.ok && k === 0) asSet = wayOf(null, 0, js.layers);
+    if (asSet && !input.tabs) return [asSet];
+    if (time.ok) ways.push(wayOf(k ? tool.id : null, time.time.total, js.layers));
   }
+  if (asSet && !ways.length) return [asSet];
   return ways.length ? ways : [{ outline: null, minutes: 0, from: (loaded) => ({ changes: 0, leaves: loaded }) }];
 }
 

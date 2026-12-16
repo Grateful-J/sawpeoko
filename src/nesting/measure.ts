@@ -1,6 +1,6 @@
 // Read each nested part's faces and keep only the cuts that sit inside its blank.
 import type { CutList, CutOptions, FaceInfo, Item, Nesting, Placement, V3 } from "../kernel/types";
-import { machineBlank, type BlankFeatures, type FaceLoop } from "./machine";
+import { blankOf, type BlankAxes, type BlankFeatures, type FaceLoop } from "./machine";
 
 export interface Measurer {
   faces(object: number): Promise<FaceInfo[]>;
@@ -15,6 +15,9 @@ const itemKey = (item: Item) => ("object" in item ? `o${item.object}` : `n${item
 
 export interface MeasuredNest {
   features: Map<string, BlankFeatures>;
+  /** Which way each part's blank lies in the model, by tag, plain rectangles too (not there: it
+   * could not be read). What its edges are for (tabEdges.ts) is told from it. */
+  axes?: Map<string, BlankAxes>;
   /** Part names whose extra cuts were left out. */
   skipped: string[];
   /** Part names with cuts in both faces (a second setup). */
@@ -53,6 +56,7 @@ function ringArea(ring: V3[], n: V3): number {
 export async function measureNest(kernel: Measurer, objects: { id: number; parent: number | null }[], nesting: Nesting): Promise<MeasuredNest> {
   const cache = new Map<number, FaceLoop[]>();
   const features = new Map<string, BlankFeatures>();
+  const axes = new Map<string, BlankAxes>();
   const skipped: string[] = [];
   const flipped: string[] = [];
   const note = (list: string[], name: string) => {
@@ -97,7 +101,8 @@ export async function measureNest(kernel: Measurer, objects: { id: number; paren
           note(skipped, q.name);
           continue;
         }
-        const feat = machineBlank(q.size, loops, q.turned, frames.get(itemKey(q.item)));
+        const { features: feat, axes: lies } = blankOf(q.size, loops, q.turned, frames.get(itemKey(q.item)));
+        if (lies && !feat.skipped) axes.set(q.tag, lies);
         if (feat.skipped) note(skipped, q.name);
         if (feat.flip.pockets.length || feat.flip.drills.length) note(flipped, q.name);
         if (feat.profile || feat.cutouts.length || feat.pockets.length || feat.drills.length || feat.flip.pockets.length || feat.flip.drills.length) features.set(q.tag, feat);
@@ -106,5 +111,5 @@ export async function measureNest(kernel: Measurer, objects: { id: number; paren
       }
     }
   }
-  return { features, skipped, flipped };
+  return { features, axes, skipped, flipped };
 }

@@ -44,8 +44,9 @@ export function cncChanges(before: Draft, d: Draft, stocks: string[]): CncChange
 function HoldingNote({ hold }: { hold: Hold }) {
   if (hold !== "tabs" && hold !== "skin") return null;
   return <p className="note cam-measure">
-    {hold === "tabs" ? "Add tabs in Carbide Create. The checker flags missing tabs." : "Set the skin in Carbide Create. The checker flags outlines cut through."}
-    {" "}Automatic .c2d through-profiles are blocked. Use DXF or finish on the saw.
+    {hold === "tabs"
+      ? "The Carbide Create files come with the tabs in them, off the edges that show where it can be done. DXF files have none: add them in Carbide Create."
+      : "Set the skin in Carbide Create. The checker flags outlines cut through. Automatic .c2d through-profiles are blocked. Use DXF or finish on the saw."}
   </p>;
 }
 

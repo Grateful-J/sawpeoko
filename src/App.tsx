@@ -28,7 +28,7 @@ import { loadShop, onShop, profileBit, saveShop, toolById as shopToolById, type 
 import { cncSaveMessage, exportBlock, guardedSave, handWorkNote, NEST_REPLACED, sameStamp, shopExportBlock, stampOf, type NestStamp } from "./nesting/exportGuard";
 import { cncToolProblems } from "./nesting/tool-preflight";
 import { cncDxfOptions } from "./nesting/tool-layers";
-import { sheetC2d, sheetTime, type SheetTime } from "./nesting/c2dJob";
+import type { SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
 import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
 import { useCuts, type SavedSheets } from "./progress/useCuts";
@@ -3357,11 +3357,11 @@ export function App() {
   const bitPlan = useRef<{ key: string; measured: MeasuredNest; bits: Promise<SheetBits[] | null> } | null>(null);
   const pickBits = useCallback((router: Nesting, measured: MeasuredNest | null, shop: Shop): Promise<SheetBits[] | null> => {
     if (!shop.jobs.changeMinutes || !measured) return Promise.resolve(null);
-    const { through } = loadOptions();
+    const { through, hold } = loadOptions();
     const order = cutSeqNow.current;
-    const key = `${router.hash}:${through}:${order}:${JSON.stringify(shop)}`;
+    const key = `${router.hash}:${through}:${hold === "tabs"}:${order}:${JSON.stringify(shop)}`;
     if (bitPlan.current?.key !== key || bitPlan.current.measured !== measured) {
-      const bits = import("./nesting/bitPlan").then(({ planBits }) => planBits({ n: router, measured, shop, units: nestUnits, through, order: order ? order.split(",").map(Number) : null })?.bits ?? null);
+      const bits = import("./nesting/bitPlan").then(({ planBits }) => planBits({ n: router, measured, shop, units: nestUnits, through, tabs: hold === "tabs", order: order ? order.split(",").map(Number) : null })?.bits ?? null);
       bitPlan.current = { key, measured, bits };
       bits.catch(() => (bitPlan.current = null));
     }
@@ -3622,6 +3622,17 @@ export function App() {
   }, []);
   const instanceOfItem = useCallback((item: Item) => "node" in item ? nodeById(graphOf(live.current.scene?.state), item.node)?.name ?? null : null, []);
   const orderCabinets = useCallback(() => pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "cabinets"), []);
+  /** What each edge of a nested part is for (tabEdges.ts), so holding tabs go where they do not show. */
+  const edgesOf = useCallback(
+    async (measured: MeasuredNest | null) => {
+      const [{ edgeUses }, { cabinetsOf }] = await Promise.all([import("./nesting/tabEdges"), import("./review/cabinets")]);
+      const graph = graphOf(live.current.scene?.state);
+      const { made } = cabinetsOf(graph.nodes, graph.definitions, orderCabinets(), sizeUnit(nestUnits) === "mm");
+      const at = new Map(made.map((m) => [m.id, m.world]));
+      return (q: Placement) => edgeUses(q.name, measured?.axes?.get(q.tag), at.get(assemblyOf(q.item)?.id ?? -1) ?? null);
+    },
+    [assemblyOf, orderCabinets, nestUnits],
+  );
   const ownerOfItem = useCallback((item: Item): string | null => assemblyOf(item)?.name ?? null, [assemblyOf]);
   // Two cabinets with one name are two assemblies: told apart by their node.
   const ownerKeyOfItem = useCallback(
@@ -3711,7 +3722,8 @@ export function App() {
         const failed = lastCheck(n, dxfs.map((text, index) => ({ index, text })), profileBit(prepared.shop));
         if (failed.length) return blockSave(what, failed);
         const options = loadOptions();
-        const made = n.pieces.map((_, i) => sheetC2d({ n, index: i, sheet: sheets[i], dxf: dxfs[i], shop: prepared.shop, options }));
+        const [{ sheetC2d }, edges] = await Promise.all([import("./nesting/c2dJob"), edgesOf(features)]);
+        const made = n.pieces.map((_, i) => sheetC2d({ n, index: i, sheet: sheets[i], dxf: dxfs[i], shop: prepared.shop, options, edges }));
         const refused: NestProblem[] = made.flatMap((r, i) => (r.ok ? [] : r.why.map((text) => ({ kind: "sheetcheck" as const, tag: "", name: pieceNumber(n.pieces[i]), text }))));
         if (refused.length) return blockSave(what, refused);
         const runs: RunSheet[] = made.flatMap((r, i) => (r.ok ? [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet }] : []));
@@ -3731,7 +3743,7 @@ export function App() {
         setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave, prepareCuts],
+    [cutTitle, nestUnits, ownerOfItem, edgesOf, bandingOfPlacement, blockSave, prepareCuts],
   );
   // The router's sheets measured for the Nesting section's job sheets: once per nesting of
   // one model, whichever sheet's job sheet is opened.
@@ -3749,7 +3761,7 @@ export function App() {
       const measured = await jobMeasure.current.measured;
       const shop = loadShop();
       const bits = await pickBits(router, measured, shop);
-      const full = `${key}:${nestUnits}:${cutTitle}:${bits ? `${loadOptions().through}:${cutSeq}` : ""}:${JSON.stringify(shop)}`;
+      const full = `${key}:${nestUnits}:${cutTitle}:${bits ? `${loadOptions().through}:${loadOptions().hold}:${cutSeq}` : ""}:${JSON.stringify(shop)}`;
       if (jobCache.current?.key !== full || jobCache.current.measured !== measured) jobCache.current = { key: full, measured, sheets: jobSheets(n, measured, shop, nestUnits, cutTitle, (q) => ownerOfItem(q.item), bandingOfPlacement, bits) };
       return { n: router, sheets: jobCache.current.sheets, measured, shop };
     },
@@ -3765,6 +3777,7 @@ export function App() {
       const sheet = r.sheets.find((js) => js.index === piece.index);
       if (index < 0 || !sheet) return null;
       const dxf = nestingDxf(r.n, "lwpolyline", r.measured?.features, { piece: index, overcut: true, ...cncDxfOptions(sheet) });
+      const { sheetTime } = await import("./nesting/c2dJob");
       return sheetTime({ n: r.n, index, sheet, dxf, shop: r.shop, options: loadOptions() });
     },
     [routerSheets],

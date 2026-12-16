@@ -53,6 +53,7 @@ export function readToolpath(id: number, j: Record<string, unknown>, thickness: 
     flipped: cutout && j.flip_inside_outside === true,
     ignoreTabs: j.ignore_tabs === true,
     tabHeight: num(j.tab_height),
+    tabWidth: num(j.tab_width),
     breakThrough,
     passDepth: num(cutout ? j.depth_per_pass : j.stepdown),
     stepover: num(j.stepover),

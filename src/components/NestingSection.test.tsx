@@ -7,6 +7,8 @@ import { StockDialog, type StockDialogProps } from "./StockDialog";
 import { CutListPane, type CutListPaneProps } from "./CutListPane";
 import { bookshelf } from "../cutlist/fixture";
 import { defaultShop } from "../cam/store";
+import { DEFAULT_OPTIONS } from "../c2d/options";
+import { saveOptions } from "../c2d/options-store";
 import { jobSheet } from "../nesting/jobsheet";
 import type { Nesting, StockPiece } from "../kernel/types";
 import { parseLength } from "../lib/units";
@@ -41,6 +43,17 @@ function props(over: Partial<NestingSectionProps> = {}): NestingSectionProps {
 }
 
 describe("Nesting section", () => {
+  it("a sheet's time is worked out again when how the parts are held changes", async () => {
+    let total = 10;
+    const sheetTimeOf = vi.fn(async () => ({ ok: true as const, time: { total, outlines: 4, sawSaves: null } }));
+    render(<NestingSection {...props({ sheetTimeOf })} />);
+    expect((await screen.findByTestId("sheet-time")).textContent).toContain("about 10 min");
+    total = 12;
+    act(() => void saveOptions({ ...DEFAULT_OPTIONS, hold: "tabs" }));
+    expect(await screen.findByText("about 12 min")).toBeTruthy();
+    localStorage.clear();
+  });
+
   it("shows the tiles, the parts no stock takes, and a diagram per piece", () => {
     render(<NestingSection {...props()} />);
     expect(screen.getByTestId("tile-nest-sheets").textContent).toContain("1");
