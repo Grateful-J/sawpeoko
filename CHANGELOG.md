@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (A sheet measured again, 2026-12-16)
+
+- **Redraw every cabinet for a sheet that measures something else, with one button.** Type the new number in Project setup. The Kitchen tab then says "7 cabinets: drawer boxes drawn for 0.520 in, the sheet is 0.500 in", with **Redraw all 7 for your sheets**. Carcass, doors, drawer boxes and backs. Each cabinet is one undo step. A sheet that cannot be built from (Blum's runners take 12 to 16 mm) is refused once, and those cabinets stay as they were.
+
 ### Added (Fewer sheets, 2026-12-15)
 
 - **Try for fewer sheets**, one button in Nesting. It moves parts between the CNC's sheets to empty one and says what it found: "49 sheets, not 51", or that these parts cannot take fewer. Same parts, gaps, margins and machine time. Kept with the project; **Go back** is the usual layout. Off until pressed, and nothing changes while it is off.

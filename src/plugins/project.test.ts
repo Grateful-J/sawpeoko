@@ -108,7 +108,7 @@ describe("withoutKick", () => {
 describe("differences", () => {
   const project = readProject(good)!;
   const say = (m: number) => `${(m / IN).toFixed(3)} in`;
-  const matching = (over: Partial<Sizes> = {}): Sizes => ({ ...applyPreset(defaults(false), "wall", false), thickness: 0.709 * IN, frontThickness: 0.709 * IN, ...facingPatch(project.facing!), ...over }) as Sizes;
+  const matching = (over: Partial<Sizes> = {}): Sizes => ({ ...applyPreset(defaults(false), "wall", false), thickness: 0.709 * IN, frontThickness: 0.709 * IN, drawerThickness: 0.5 * IN, backThickness: 0.25 * IN, ...facingPatch(project.facing!), ...over }) as Sizes;
 
   it("lists nothing without a project, and nothing for a cabinet that matches", () => {
     expect(differences(applyPreset(defaults(false), "base", false), null, say)).toEqual([]);
@@ -122,10 +122,10 @@ describe("differences", () => {
   });
 
   it("a thickness that is not a project sheet has no fix and says where to choose", () => {
-    const d = differences(matching({ thickness: 0.75 * IN }), project, say);
+    const d = differences(matching({ thickness: 0.9 * IN }), project, say);
     expect(d).toHaveLength(1);
     expect(d[0].fix).toBeNull();
-    expect(d[0].text).toBe("0.750 in is not a project sheet: choose its sheet in 4 · Materials");
+    expect(d[0].text).toBe("0.900 in is not a project sheet: choose its sheet in 4 · Materials");
     expect(differences(matching({ thickness: 0.78 * IN, frontThickness: 0.78 * IN, stock: "Laminated birch" }), project, say)).toEqual([]);
     expect(differences(matching({ stock: "Other" }), project, say)[0].fix).toBeNull();
     // No sheets in the project: thickness is nobody's business.
