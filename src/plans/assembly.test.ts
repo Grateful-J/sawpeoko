@@ -70,6 +70,15 @@ describe("the square check", () => {
   });
 });
 
+describe("a cabinet in stacked boxes", () => {
+  it("gives no diagonal for the whole on its first page: no one box reads it", () => {
+    const pages = assemblyPages(assembly(alone("pantry", { stack: "boxes" })), "on no run", "Kitchen", NOW, L);
+    const said = pages[0].shapes.flatMap((s) => (s.k === "text" ? [s.s] : []));
+    expect(said).toContain("From the front. Each box has its own check for square, at its step.");
+    expect(said.join(" ")).not.toContain("87.36 in");
+  });
+});
+
 describe("a door's hinge mark", () => {
   it.each(["left", "right"] as const)("a single door hinged %s: its mark is on that edge, as the plan summary says", (side) => {
     const f = alone("base", { hingeSide: side });

@@ -75,7 +75,64 @@ describe.each(ALL)("the steps of the %s cabinet", (preset) => {
 
 });
 
+describe("the same holds whatever the cabinet is set to", () => {
+  const settings: [string, Record<string, unknown>][] = [
+    ["in stacked boxes", { stack: "boxes" }],
+    ["with no back", { back: false }],
+    ["on dowels", { dados: false, fastener: "dowels" }],
+    ["screwed", { dados: false, fastener: "confirmat" }],
+    ["butted", { dados: false, fastener: "none" }],
+    ["with two nailers", { nailers: "both" }],
+    ["with fixed shelves", { shelfType: "fixed" }],
+    ["with a full top", { top: "full" }],
+    ["with no toe kick", { base: "none" }],
+  ];
+  it.each(settings)("%s", (_, over) => {
+    let made = 0;
+    for (const preset of ALL) {
+      let fact: Fact;
+      try {
+        fact = alone(preset, over);
+      } catch {
+        continue; // The planner refuses this pair of settings, so there is nothing to build.
+      }
+      made++;
+      const { steps, error } = buildSteps(assembly(fact), L);
+      expect(error, preset).toBeNull();
+      const seen = new Set(steps.flatMap((s) => names(s.each ? s.each.flat() : s.added)));
+      expect([...seen].sort(), preset).toEqual(names(piecesOf(fact.plan!.parts)).sort());
+      for (const s of steps)
+        for (const p of s.added) {
+          if (s.way) expect(waysOut(p, s.there, [s.way]), `${preset}, ${s.title}: ${p.name}`).toHaveLength(1);
+          if (/^(The box|Box )/.test(s.stage) && s.there.length) expect(s.there.some((t) => touches(p, t)), `${preset}, ${s.title}: ${p.name}`).toBe(true);
+        }
+    }
+    expect(made).toBeGreaterThan(ALL.length / 2);
+  });
+});
+
 describe("what the steps say", () => {
+  it("a tall cabinet in stacked boxes: each box built and checked by itself, then one on the other", () => {
+    const { steps } = stepsOf("pantry", { stack: "boxes" });
+    const stages = [...new Set(steps.map((s) => s.stage))];
+    expect(stages.slice(0, 3)).toEqual(["Box 1 of 2", "Box 2 of 2", "Stack them"]);
+    for (const stage of stages.slice(0, 2)) {
+      const own = steps.filter((s) => s.stage === stage);
+      expect(titles(own).slice(0, 2)).toEqual(["Left side", "Top"]);
+      expect(own[0].there).toEqual([]);
+      // Its diagonal is its own, from its own sides.
+      const { width, height, reads } = own.find((s) => s.square)!.square!;
+      const side = own[0].added[0].finished[2];
+      expect(height).toBeCloseTo(side, 9);
+      expect(reads).toBe(`${(Math.hypot(width, side) / 0.0254).toFixed(2)} in`);
+    }
+    const stack = steps.find((s) => s.stage === "Stack them")!;
+    expect(stack.title).toBe("Box 2 on box 1");
+    expect(stack.way).toEqual({ axis: 2, sign: 1 });
+    expect(stack.added.every((p) => p.name.startsWith("Box 2 "))).toBe(true);
+    expect(stack.there.map((p) => p.name)).toContain("Toe kick");
+  });
+
   it("a base cabinet, whole", () => {
     expect(titles(stepsOf("base").steps)).toEqual(["Left side", "Front and rear stretchers", "Bottom", "Back", "Right side", "Check it is square", "Toe kick", "Screw the hardware on", "Shelf in", "Door on"]);
   });

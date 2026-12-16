@@ -118,9 +118,10 @@ export function assemblyPages(a: Assembly, where: string, title: string, now: Da
   const handH = hand.length ? Math.min(HAND_MAX, handNeed) : 0;
   const upper = BOTTOM - TOP - handH - (handH ? 10 : 0);
   const view = frontView(a, L, { x: MARGIN, y: TOP, w: LEFT_W, h: upper - 18 }, (p, k) => ids[a.parts.indexOf(p)][k]);
+  const stacked = a.parts.some((p) => p.copies.some((c) => /^Box \d+ /.test(c.name)));
   // Right under the view, however much of its box the cabinet fills.
   const under = Math.max(...view.shapes.map((s) => (s.k === "line" ? Math.max(s.y1, s.y2) : s.k === "rect" ? s.y + s.h : s.k === "text" ? s.y : 0)));
-  first.shapes.push(...view.shapes, text(MARGIN + LEFT_W / 2, under + 14, `From the front. Square when both diagonals across the back read ${squareText(a, L)}.`, { size: SIZE, align: "center", rgb: GRAY, tag: "square" }));
+  first.shapes.push(...view.shapes, text(MARGIN + LEFT_W / 2, under + 14, stacked ? "From the front. Each box has its own check for square, at its step." : `From the front. Square when both diagonals across the back read ${squareText(a, L)}.`, { size: SIZE, align: "center", rgb: GRAY, tag: "square" }));
   right(first, RIGHT_X, RIGHT_W, TOP, TOP + upper);
   if (hand.length) {
     const y = BOTTOM - handH;

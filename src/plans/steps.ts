@@ -40,6 +40,8 @@ const LYING: Way[] = [
 const FRONT: Way = { axis: 1, sign: -1 };
 const LEFT = /^left side$/i;
 const RIGHT = /^right side$/i;
+/** A piece's name inside its own box: a tall cabinet in stacked boxes has a "Box 1 left side" and a "Box 2 left side". */
+const boxName = (p: Piece) => cap(p.name.replace(/^Box \d+ /, ""));
 /** "Front stretcher" and "Rear stretcher", "Shelf 1" and "Shelf 2": the word they share, "" for a part with no such twin. */
 const twin = (name: string) =>
   name
@@ -79,18 +81,21 @@ export const touches = (a: Piece, b: Piece): boolean => {
 
 /** The order of some pieces round a first one, each with the way it comes in: from above with the first one down on the bench when it can.
  * A piece with nothing there yet to hold it waits until there is, and one that is fixed to the right side ("Right sink post 1")
- * waits for that side, as long as each still has a straight way in by then. */
+ * waits for that side; so does a blind corner's front, which would shut a shelf out. All as long as each still has a straight way in by then. */
 function ordered(pieces: Piece[], base: Piece, ways?: Way[]): { piece: Piece; way: Way | null }[] | null {
   const o = buildOrder(pieces, base, ways);
   if (o.locked.length) return null;
   const by = new Map(pieces.map((p) => [p.name, p]));
-  const side = pieces.find((p) => RIGHT.test(p.name));
+  const side = pieces.find((p) => RIGHT.test(boxName(p)));
   const place = (wait: boolean) => {
     const there = [base];
     const out: { piece: Piece; way: Way | null }[] = [{ piece: base, way: null }];
     let left = o.steps.map((s) => ({ piece: by.get(s.piece)!, from: s.from }));
     while (left.length) {
-      const ready = (p: Piece) => (side && p !== side && /^right /i.test(p.name) ? there.includes(side) && touches(p, side) : there.some((t) => touches(p, t)));
+      const ready = (p: Piece) => {
+        const own = side && p !== side && /^(right|blind) /i.exec(boxName(p))?.[1].toLowerCase();
+        return own ? there.includes(side) && (own === "blind" || touches(p, side)) : there.some((t) => touches(p, t));
+      };
       const next = wait ? left.find((s) => ready(s.piece)) : left[0];
       if (!next) return null;
       const way = waysOut(next.piece, there, LYING)[0] ?? (wait ? null : next.from);
@@ -109,7 +114,7 @@ const held = (s: Sizes) => (s.dados ? "in its dados" : s.fastener === "dowels" ?
 
 function boxText(p: Piece[], s: Sizes, closed: boolean): string[] {
   const one = p.length === 1;
-  const n = p[0].name;
+  const n = boxName(p[0]);
   if (n === "Back") return [s.backMount === "groove" ? "Slide it into its grooves." : "Lay it on the back edges."];
   if (/^toe kick$/i.test(n)) return ["Under the bottom, between the sides."];
   if (/nailer/i.test(n)) return [closed ? "Behind the back, from the rear." : `Stand ${one ? "it" : "them"} ${one ? held(s) : held(s).replace("its", "their")}.`];
@@ -141,36 +146,53 @@ export function buildSteps(a: Assembly, L: Lengths): Steps {
   const doors = of(door);
   const shelves = of((p) => p.group === "box" && pins(p));
   const box = of((p) => p.group === "box" && !door(p) && !pins(p));
-  const base = box.find((p) => LEFT.test(p.name));
-  if (!base) return { steps: [], error: "This cabinet has no left side to start from." };
-  const order = ordered(box, base);
-  if (!order) return { steps: [], error: "These parts have no straight way in, one after another: read the fit report." };
+  // One box, or a stack of them ("Box 1 ...", "Box 2 ..."), from the floor up. What is named for none (a toe kick) is the box's it stands in.
+  const numbers = [...new Set(box.flatMap((p) => /^Box (\d+) /.exec(p.name)?.[1] ?? []))].sort((p, q) => Number(p) - Number(q));
+  const stack = (numbers.length ? numbers : [""]).map((n) => ({ n, pieces: box.filter((p) => !n || p.name.startsWith(`Box ${n} `)), order: null as ReturnType<typeof ordered> }));
+  for (const p of numbers.length ? box.filter((q) => !/^Box \d+ /.test(q.name)) : []) (stack.find((b) => b.pieces.some((q) => touches(p, q))) ?? stack[0]).pieces.push(p);
+  for (const b of stack) {
+    const base = b.pieces.find((p) => LEFT.test(boxName(p)));
+    if (!base) return { steps: [], error: "This cabinet has no left side to start from." };
+    b.order = ordered(b.pieces, base);
+    if (!b.order) return { steps: [], error: "These parts have no straight way in, one after another: read the fit report." };
+  }
   // A loose shelf goes in after the box is done, but not where a piece of the front is in its way for good (a blind stile): then before it.
-  const shut = new Map(shelves.filter((p) => !waysOut(p, box).length).map((p) => [p, order.find((o) => !waysOut(p, [o.piece], [FRONT]).length)?.piece.name.toLowerCase() ?? "front"]));
+  const shut = new Map(shelves.filter((p) => !waysOut(p, box, [FRONT]).length).map((p) => [p, stack.flatMap((b) => b.order!).find((o) => !waysOut(p, [o.piece], [FRONT]).length)?.piece.name.toLowerCase() ?? "front"]));
   const PINS = (n: number) => (n > 1 ? "Four pins each, then lay them on." : "Four pins, then lay it on.");
   const steps: BuildStep[] = [];
   const there: Piece[] = [];
-  let closed = false;
   const add = (stage: string, title: string, text: string[], added: Piece[], way: Way | null, lying: boolean, on: Piece[] = there) => {
     steps.push({ stage, title, text, added, there: [...on], way, lying });
     on.push(...added);
   };
 
-  // 1. The box.
-  const BOX = "The box";
-  const groups = grouped(order);
+  // 1. The box, or each box and then the stack.
   const dado = s.dados || s.fastener !== "none" ? (s.dados ? ", dados up" : ", holes up") : ", inside up";
-  groups.forEach((g, i) => {
-    const names = g.pieces.map((p) => p.name);
-    if (i === 0) add(BOX, names[0], [`Lay it on the bench${dado}.`], g.pieces, null, true);
-    else if (names.some((n) => RIGHT.test(n))) {
-      add(BOX, titleOf(names), ["Lower it over all the ends at once.", "Then stand the box up."], g.pieces, g.way, true);
+  for (const b of stack) {
+    const BOX = b.n ? `Box ${b.n} of ${stack.length}` : "The box";
+    const on: Piece[] = b.n ? [] : there;
+    let closed = false;
+    grouped(b.order!, boxName).forEach((g, i) => {
+      const names = g.pieces.map(boxName);
+      const put = (text: string[], lying: boolean) => add(BOX, titleOf(names), text, g.pieces, g.way, lying, on);
+      if (i === 0) return put([`Lay it on the bench${dado}.`], true);
+      if (!names.some((n) => RIGHT.test(n))) return put(boxText(g.pieces, s, closed), !closed);
+      put(["Lower it over all the ends at once.", "Then stand the box up."], true);
       closed = true;
-      // While the glue still lets it move: before the pieces that only screw on.
-      steps.push({ stage: BOX, title: "Check it is square", text: ["Corner to corner across the back: both the same, within 1/32 in (1 mm).", s.fastener === "confirmat" && !s.dados ? "Then drive the screws." : "Dry first. Then take it apart and do it again with glue."], added: [], there: [...there], way: null, lying: false, square: { width: a.width, height: a.height, reads: squareText(a, L) } });
-      if (shut.size) add(BOX, shut.size > 1 ? "Shelves in" : "Shelf in", [PINS(shut.size), `Now: ${shut.size > 1 ? "they do" : "it does"} not fit past the ${[...shut.values()][0]} later.`], [...shut.keys()], FRONT, false);
-    } else add(BOX, titleOf(names), boxText(g.pieces, s, closed), g.pieces, g.way, !closed);
-  });
+      // While the glue still lets it move: before the pieces that only screw on. A stacked box is as high as its own sides.
+      const side = pieceBounds(b.pieces.find((p) => LEFT.test(boxName(p)))!);
+      const height = b.n ? side.hi[2] - side.lo[2] : a.height;
+      const square = { width: a.width, height, reads: squareText({ diagonal: Math.hypot(a.width, height) }, L) };
+      steps.push({ stage: BOX, title: "Check it is square", text: ["Corner to corner across the back: both the same, within 1/32 in (1 mm).", s.fastener === "confirmat" && !s.dados ? "Then drive the screws." : "Dry first. Then take it apart and do it again with glue."], added: [], there: [...on], way: null, lying: false, square });
+      const now = [...shut.keys()].filter((p) => pieceBounds(p).lo[2] > side.lo[2] && pieceBounds(p).hi[2] < side.hi[2]);
+      if (now.length) add(BOX, now.length > 1 ? "Shelves in" : "Shelf in", [PINS(now.length), `Now: ${now.length > 1 ? "they do" : "it does"} not fit past the ${shut.get(now[0])} later.`], now, FRONT, false, on);
+    });
+    // The next box goes on the ones already standing.
+    if (b.n && b !== stack[0]) {
+      add("Stack them", `Box ${b.n} on box ${stack[stack.indexOf(b) - 1].n}`, ["Faces flush. Fasten it through the two panels that meet: see By hand on this cabinet's first page."], on, { axis: 2, sign: 1 }, false);
+      steps[steps.length - 1].whole = [{ piece: b.pieces[0], mark: `Box ${b.n}` }];
+    } else if (b.n) there.push(...on);
+  }
 
   // 2. Drawers and trays: those built of the same parts are one set of steps. A strip that packs a tray's runner out is the
   // cabinet side's, and what has no box of its own (a kit's front) is not built here.
