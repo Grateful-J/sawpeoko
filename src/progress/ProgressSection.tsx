@@ -162,6 +162,7 @@ export function ProgressSection(p: ProgressProps) {
     );
   }
   const unplanned = s.left.filter((l) => l.sheet === null).length;
+  const hasRuns = s.ready.some((r) => r.sheet.file?.toLowerCase().endsWith(".c2d"));
   const open: SheetState | null = s.ready[0] ?? null;
   const shown = at !== null ? log.sheets.find((x) => x.no === at && x.cut) : undefined;
   const easy = s.questions.filter((q) => q.fits && q.fits.name === q.part.name);
@@ -186,7 +187,7 @@ export function ProgressSection(p: ProgressProps) {
         {s.timed ? <> · {minutesText(s.minutes)} left{s.timed < s.ready.filter((r) => !r.sheet.saw && r.sheet.kind === "sheet").length ? " on the timed sheets" : ""}</> : null}
       </p>
       {handoff}
-      {p.unplaced ? <p className="note err" role="alert">{plural(p.unplaced, "part")} fit no sheet and are not counted: see Nesting.</p> : null}
+      {p.unplaced ? <p className="note err" role="alert">{plural(p.unplaced, "part")} {p.unplaced === 1 ? "fits" : "fit"} no sheet. See Nesting. Counts exclude {p.unplaced === 1 ? "it" : "them"}.</p> : null}
 
       {s.stale.length ? (
         <div className="cuts-stop" role="alert" data-testid="cuts-stale">
@@ -230,13 +231,20 @@ export function ProgressSection(p: ProgressProps) {
         </div>
       ) : open ? (
         <div className="cuts-now" data-testid="cuts-next">
-          <b>Next: {sheetName(open.sheet).toLowerCase()}</b> <small>{line(open)}</small>
+          <b>Next{hasRuns && s.ready.length > 1 ? " by cabinet" : ""} · {sheetName(open.sheet).toLowerCase()}</b> <small>{line(open)}</small>
           {open.sheet.file ? <div className="cuts-file">{open.sheet.file}</div> : null}
+          {s.ready.length > 1 && (
+            <details>
+              <summary>Why this sheet?</summary>
+              <p>Progress groups sheets by cabinet and saves room for recuts.</p>
+              {hasRuns && <p>For the CAM order, follow Run sheet.txt. Match the filename under Remaining sheets and mark the sheet you cut.</p>}
+            </details>
+          )}
           {open.short ? <p className="note" role="status"><b>Before you cut it:</b> {plural(open.short, "part")} on no sheet yet may fit on this one. Press Lay out everything left.</p> : null}
           <Sheet sheet={open.sheet} mark={(q) => (open.spare.includes(q) ? "spare" : "")} />
           <button type="button" className="btn primary" onClick={() => { p.onCut(open.sheet.no, true); setAt(open.sheet.no); }}>It is cut</button>
         </div>
-      ) : !s.left.length ? <p><b>Every part is cut.</b></p> : null}
+      ) : !s.left.length && s.total > 0 && !p.unplaced ? <p><b>Every part is cut.</b></p> : null}
 
       <details>
         <summary>Cabinets</summary>
@@ -253,8 +261,16 @@ export function ProgressSection(p: ProgressProps) {
       </details>
       {s.ready.length > 1 ? (
         <details>
-          <summary>To cut, in order ({s.ready.length})</summary>
-          <ol className="cuts-list">{s.ready.map((r) => <li key={r.sheet.no} data-sheet={r.sheet.no}><b>{sheetName(r.sheet)}</b> <small>{line(r)}{r.room ? " · kept for last, most room" : ""}</small> <button type="button" className="linkish" onClick={() => { p.onCut(r.sheet.no, true); setAt(r.sheet.no); }}>It is cut</button></li>)}</ol>
+          <summary>Remaining sheets ({s.ready.length})</summary>
+          <ul className="cuts-list">
+            {s.ready.map((r) => (
+              <li key={r.sheet.no} data-sheet={r.sheet.no}>
+                <b>{sheetName(r.sheet)}</b> <small>{line(r)}{r.room ? " · kept for last, most room" : ""}</small>
+                {r.sheet.file && <div className="cuts-file">{r.sheet.file}</div>}
+                <button type="button" className="linkish" onClick={() => { p.onCut(r.sheet.no, true); setAt(r.sheet.no); }}>It is cut</button>
+              </li>
+            ))}
+          </ul>
         </details>
       ) : null}
       {s.cut.length ? (

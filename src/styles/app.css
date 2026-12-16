@@ -685,6 +685,8 @@ dialog.name-dialog::backdrop{background:#0003}
 .kitchen-setup .btn{flex:none;margin-left:auto}
 .plugins>.jumps:first-child{margin-top:-12px}
 .pane [data-jump]{scroll-margin-top:44px}
+/* Reserve room for the first jump while Progress still shows its short loading message. */
+.cutlist>[data-jump="progress"]:last-child{min-height:calc(100vh - 128px)}
 /* The last section opened can come to the top even while it loads (Nesting is short until its diagrams are drawn). */
 .cutlist>[data-jump="nesting"]:last-child,.cutlist>[data-jump="shopping"]{min-height:calc(100vh - 140px)}
 .plugins h4{font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}

@@ -44,7 +44,10 @@ describe("where a kitchen stands", () => {
     const sheet = (cut: boolean) => ({ cut: cut ? "2026-12-15" : undefined }) as never;
     const k = (n: number) => of({ cabinets: { n7: {} }, sheets: { sheets: 3, boards: 0, unplaced: 0 }, log: { sheets: [0, 1, 2].map((i) => sheet(i < n)) } });
     expect(said(k(1))[4]).toBe("Cut 1 of 3");
-    expect(said(k(3))[4]).toBe("✓ Cut 3 of 3");
-    expect(nextStep(kitchenPlan(k(3))!)).toBe("plans");
+    // A failed part can remain after every sheet was marked, until a replacement is cut.
+    expect(said({ ...k(3), partsComplete: false })[4]).toBe("Cut 3 of 3");
+    expect(nextStep(kitchenPlan({ ...k(3), partsComplete: false })!)).toBe("cut");
+    expect(said({ ...k(3), partsComplete: true })[4]).toBe("✓ Cut 3 of 3");
+    expect(nextStep(kitchenPlan({ ...k(3), partsComplete: true })!)).toBe("plans");
   });
 });

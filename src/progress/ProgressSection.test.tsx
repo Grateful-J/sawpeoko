@@ -37,6 +37,25 @@ describe("Progress", () => {
     fireEvent.click(within(next).getByRole("button", { name: "It is cut" }));
     expect(p.onCut).toHaveBeenCalledWith(1, true);
   });
+  it("lets the operator match the run sheet by filename and mark a different sheet", () => {
+    const p = show(log, [want("A1", 1), want("A2", 2)]);
+    const panel = screen.getByTestId("progress");
+    expect(panel.textContent).toContain("Run sheet.txt");
+    const other = panel.querySelector<HTMLElement>('[data-sheet="2"]')!;
+    expect(other.textContent).toContain("02.c2d");
+    fireEvent.click(within(other).getByText("It is cut"));
+    expect(p.onCut).toHaveBeenCalledWith(2, true);
+  });
+  it("does not promise a run sheet for a tracked layout without files", () => {
+    show({ ...log, sheets: log.sheets.map((s) => ({ ...s, file: undefined })) }, [want("A1", 1), want("A2", 2)]);
+    expect(screen.getByTestId("progress").textContent).not.toContain("Run sheet.txt");
+  });
+  it("does not announce completion while parts fit no stock", () => {
+    const both = markCut(markCut(log, 1, true, NOW), 2, true, NOW);
+    show(both, [want("A1", 1), want("A2", 2)], { unplaced: 1 });
+    expect(screen.queryByText("Every part is cut.")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("1 part");
+  });
   it("says which saved sheet not to cut once the model has changed", () => {
     show(log, [want("A1", 1, 54000), want("A2", 2)]);
     expect(screen.getByTestId("cuts-stale").textContent).toContain("Do not cut sheet 1.");

@@ -98,7 +98,7 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   expect(again[0].name.startsWith(`${String(n.pieces.length + 1).padStart(2, "0")} `)).toBe(true);
   await expect(page.getByTestId("cuts-recut")).toHaveCount(0, { timeout: 20_000 });
   await expect(sum).toContainText(`${n.pieces.length} to go`);
-  await expect(section).toContainText("Every part is cut or on a sheet you have a file for.");
+  await expect(section).toContainText("All placed parts are cut or on a tracked sheet.");
 
   // Saved and opened again: the same record. Undo in the model does not un-cut a sheet.
   const [dl] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("ControlOrMeta+s")]);
@@ -126,7 +126,11 @@ test("the project carries a failed part to a clean computer without local recove
   await page.locator('[data-jump-to="progress"]').click();
   const panel = page.getByTestId("progress");
   const saveProject = panel.getByRole("button", { name: "Save project" });
-  await expect(saveProject).toBeVisible();
+  await expect(saveProject).toBeInViewport();
+  await panel.getByText("Why this sheet?").click();
+  await expect(panel.getByText(/For the CAM order/)).toBeVisible();
+  await panel.getByText(/Remaining sheets \(/).click();
+  await expect(panel.locator("[data-sheet] .cuts-file")).toHaveCount(n.pieces.length);
   await page.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
   await page.getByTestId("cuts-just").locator(".part").first().click();
   const counts = await page.getByTestId("cuts-sum").innerText();

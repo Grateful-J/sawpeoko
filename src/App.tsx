@@ -3234,9 +3234,9 @@ export function App() {
   const planSteps = useMemo(() => {
     const doc = pluginsRef.current?.manager.doc;
     const now = nesting && !nestProblem && nestScene === scene ? { sheets: nesting.totals.sheets, boards: nesting.totals.boards, unplaced: nesting.unplaced.length } : null;
-    return kitchenPlan({ setup: !!savedSetup, rooms: doc?.get(ROOM_PLUGIN, "rooms"), cabinets: doc?.get(CABINET_PLUGIN, "cabinets"), nodes: scene?.state.graph.nodes ?? [], sheets: now, log: cuts.log });
+    return kitchenPlan({ setup: !!savedSetup, rooms: doc?.get(ROOM_PLUGIN, "rooms"), cabinets: doc?.get(CABINET_PLUGIN, "cabinets"), nodes: scene?.state.graph.nodes ?? [], sheets: now, log: cuts.log, partsComplete: !!cuts.status?.total && !cuts.status.left.length && !cuts.unplaced });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedSetup, scene, projectOpen, plugins.version, nesting, nestProblem, nestScene, cuts.log]);
+  }, [savedSetup, scene, projectOpen, plugins.version, nesting, nestProblem, nestScene, cuts.log, cuts.status, cuts.unplaced]);
 
   /** Keep the finishes on this device, and give the plugins their part of them. */
   const changeFinishes = useCallback(
@@ -4802,7 +4802,7 @@ export function App() {
               ownerOf={nestScene === scene ? ownerOfItem : undefined}
               instanceOf={nestScene === scene ? instanceOfItem : undefined}
               nesting={shownNest}
-              layout={cuts.log ? { value: cuts.layout, set: cuts.setLayout, cut: anyCut(cuts.log), nothing: cuts.nothing } : undefined}
+              layout={cuts.log ? { value: cuts.layout, set: cuts.setLayout, cut: anyCut(cuts.log), nothing: cuts.nothing, unplaced: cuts.unplaced } : undefined}
               problem={nestProblem ?? (cuts.layout === "job" ? null : (cuts.problem ?? cuts.leftProblem)) ?? (kernelState === "missing" || kernelState === "error" ? "Nesting is worked out by the kernel, which is not loaded." : null)}
               busy={nestBusy || (cuts.layout !== "job" && cuts.leftBusy)}
               rounding={nestUnits}

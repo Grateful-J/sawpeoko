@@ -20,6 +20,8 @@ export interface KitchenState {
   nodes: readonly { id: number }[];
   /** The layout of the model as it is now; null with none, or with an older one. */
   sheets: { sheets: number; boards: number; unplaced: number } | null;
+  /** Only a current comparison with all requested parts can confirm completion. */
+  partsComplete?: boolean;
   log: Pick<CutLog, "sheets"> | null;
 }
 
@@ -57,7 +59,7 @@ export function kitchenPlan(k: KitchenState): PlanStep[] | null {
       done: !!laid && !off,
       title: off ? `${count(off, "part")} on no sheet: the Nesting section says why` : "Lay the parts on sheets and save the files to cut",
     },
-    { id: "cut", label: k.log ? `Cut ${cut} of ${k.log.sheets.length}` : "Cut", done: !!k.log?.sheets.length && cut === k.log.sheets.length, title: "Tick off each sheet as you cut it, and what to cut next" },
+    { id: "cut", label: k.log ? `Cut ${cut} of ${k.log.sheets.length}` : "Cut", done: !!k.partsComplete && !!k.log?.sheets.length && cut === k.log.sheets.length, title: "Tick off each sheet as you cut it, and what to cut next" },
     { id: "plans", label: "Plans", done: false, title: "Save the PDFs: how to build each cabinet, where each one hangs, and a list of every part" },
   ];
 }
