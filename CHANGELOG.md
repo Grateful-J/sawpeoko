@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Dishwasher access, 2026-12-16)
+
+- Room **Tips** now catches a tight dishwasher turn beside a peninsula and names the cabinet to try with the door down. **Why?** gives the distances from the closed fronts. Dishwasher advice appears before filler suggestions.
+
 ### Added (Hardware tests, 2026-12-15)
 
 - The planner can mark where a hinge cup's two screws go, at Blum's places (45 mm apart, 9.5 mm past the cup's centre). Off, and with no control in the panel, until scrap has been cut: every cabinet's files are what they were.

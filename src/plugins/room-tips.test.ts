@@ -366,6 +366,50 @@ describe.each(KITS)("dishwasher (%s)", (_n, metric) => {
     expect(list).toHaveLength(1);
     expect(list[0].text).toContain(`${k.fmt(k.inch(20.9, 532) * k.u)} of standing room to the cabinet at a right angle`);
   });
+  // Wall 1 along +X. The return stands on one face of a peninsula running into the room along +Y.
+  function peninsula(gap: number, right = false, start = 28, back = false, lip = 0) {
+    const rm = k.room(k.len(180), k.len(144));
+    const x = k.len(right ? 156 : 24);
+    const a = k.run("A", 0, 0, k.len(180));
+    rm.halves = [{ id: 1, a: [x * k.u, 0], b: [x * k.u, k.len(90) * k.u], thickness: 0, height: k.len(34) * k.u }];
+    const b = k.run("F", right !== back ? "h1a" : "h1b", k.len(start), k.len(start + 32));
+    rm.runs = [a, b];
+    const at = right ? x - k.depth - gap - k.len(24) : x + k.depth + gap;
+    const dw = k.app(rm, a, "dishwasher", at, k.len(24));
+    dw.clear.rear = k.len(1) * k.u;
+    rm.appliances = [dw];
+    if (lip) rm.top = { ...rm.top, on: true, overhang: k.len(lip) * k.u };
+    const cabs = k.row(rm, b, k.len(start), [k.len(16), k.len(16)]);
+    const before = JSON.stringify({ rm, cabs });
+    const result = tips(rm, cabs, k.fmt);
+    expect(JSON.stringify({ rm, cabs })).toBe(before);
+    const found = named(result, "Dishwasher");
+    if (found.length) expect(result[0]).toBe(found[0]);
+    return found;
+  }
+  it.each([false, true])("finds the nearest peninsula front on either side (right %s)", (right) => {
+    const gap = k.len(6.5);
+    const list = peninsula(gap, right);
+    expect(list).toHaveLength(1);
+    expect(list[0].text).toContain(k.fmt(gap * k.u) + " of standing room");
+    // The 25 in appliance sits 1 in out. The first cabinet starts at 28, the next at 44.
+    expect(list[0].more).toContain(k.fmt(k.len(2) * k.u));
+    expect(list[0].more).toContain(k.fmt(k.len(18) * k.u));
+    expect(list[0].more).toContain("F1");
+    expect(list[0].more).toContain("F2");
+    expect(list[0].more).toContain(WHY.dishwasher);
+  });
+  it("measures a generated lip separately from the cabinet front", () => {
+    const tip = peninsula(k.len(21.5), false, 28, false, 1)[0];
+    expect(tip.text).toContain(k.fmt(k.len(20.5) * k.u) + " of standing room");
+    expect(tip.more).toContain(k.fmt(k.len(21.5) * k.u));
+  });
+  it("ignores a distant return, backs, and exactly enough standing room", () => {
+    expect(peninsula(k.len(6), false, 52)).toEqual([]);
+    expect(peninsula(k.len(6), false, 28, true)).toEqual([]);
+    expect(peninsula(k.inch(21, 533))).toEqual([]);
+    expect(peninsula(0)[0].text).toContain(k.fmt(0) + " of standing room");
+  });
 });
 
 describe("the tips as a whole", () => {

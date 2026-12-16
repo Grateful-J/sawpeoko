@@ -20,12 +20,12 @@ import { cooktopTips, sinkTips } from "./tipsland.js";
 /** The most tips the panel shows at once. */
 export const MOST = 6;
 
-/** Every tip for the room, in this order: wall ends, corners, aisles and walkways, sinks, cooktops, refrigerators, dishwashers.
+/** Every tip for the room, with dishwasher access first so a crowded plan cannot bury it under filler tips.
  * All of them (the panel shows the first MOST). `project` is the app's project settings (unused: the tips quote standards, not
  * the project's own heights). @param {Room} room @param {Cab[]} cabs @param {(m: number) => string} fmt @param {unknown} [project]
  * @returns {{ text: string, more: string }[]} */
 export function tips(room, cabs, fmt, project = null) {
   if (!room.runs.length) return [];
   const x = context(room, cabs, fmt);
-  return [...wallEnds(x), ...cornerTips(x), ...aisles(x), ...sinkTips(x), ...cooktopTips(x), ...fridgeTips(x), ...dishwasherTips(x)];
+  return [...dishwasherTips(x), ...wallEnds(x), ...cornerTips(x), ...aisles(x), ...sinkTips(x), ...cooktopTips(x), ...fridgeTips(x)];
 }

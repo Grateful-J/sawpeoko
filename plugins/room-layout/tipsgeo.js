@@ -15,7 +15,7 @@ import { halfOf, face, frontLine, kindOf, membership, obstacleCabs, overlaps, sS
 /** One floor run with what stands on it. `cabs`: its cabinets with their spans on the wall; `apps`: its appliances (`s` the
  * box, `space` the box with its side clearances); `blocks`: other runs' cabinets in its strip; `front`: how far its counter
  * (or, for a tall run, its cabinets) reaches from the wall, the top's overhang included on a base run when the top is on.
- * @typedef {{ run: Run, g: Seg, cabs: { cab: Cab, label: string, s: Span }[], apps: { a: Appliance, s: Span, space: Span }[], blocks: Span[], front: number }} Entry */
+ * @typedef {{ run: Run, g: Seg, cabs: { cab: Cab, label: string, s: Span }[], apps: { a: Appliance, s: Span, space: Span }[], blocks: Span[], lip: number, front: number }} Entry */
 
 /** The room's base and tall runs, each with what stands on it. @param {Room} room @param {Cab[]} cabs @returns {Entry[]} */
 export function layout(room, cabs) {
@@ -33,6 +33,7 @@ export function layout(room, cabs) {
         cabs: list.map((m) => ({ cab: m.cab, label: m.label, s: sSpan(room, r, m.t0, m.t1) })),
         apps: (room.appliances ?? []).filter((a) => a.run === r.id).map((a) => ({ a, s: sSpan(room, r, a.at, a.at + a.width), space: sSpan(room, r, a.at - a.clear.left, a.at + a.width + a.clear.right) })),
         blocks: obstacleCabs(room, r, cabs, list.map((m) => m.cab)).map((o) => sSpan(room, r, o.span[0], o.span[1])),
+        lip: over,
         front: frontLine(room, r, cabs) + over,
       };
     });
