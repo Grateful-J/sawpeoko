@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Drawers on no sheet, 2026-12-16)
+
+- **Each reason a part is on no stock is said once**, with the thickness in it.
+
 ### Added (The plan in sight, 2026-12-15)
 
 - **Where the kitchen stands, in one row.** At the top of the Kitchen, Cut list and Outliner tabs: Setup, Room, Cabinets, Sheets, Cut, Plans, each with what there is of it ("20 cabinets", "26 sheets", "Cut 3 of 26"), done ones ticked, the next one lit. Click one to go there. Parts on no sheet show there at once ("92 left off"). A model with no room and no cabinets does not have the row.
