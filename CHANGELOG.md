@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Recuts, 2026-12-16)
+
+- Progress keeps printed tags for interchangeable copies and lists the parts waiting for a layout in **Recut queue**.
+
 ### Fixed (Build plans, 2026-12-16)
 
 - A successful draft download keeps its warning without reporting a failed save.

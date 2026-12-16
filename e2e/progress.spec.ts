@@ -86,6 +86,11 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   await just.getByRole("button", { name: "Done" }).click();
   await expect(page.getByTestId("cuts-recut")).toContainText("1 part on no sheet yet (1 failed)");
 
+  const queue = page.getByTestId("cuts-recut").getByText("Recut queue (1)");
+  await queue.click();
+  await expect(page.getByTestId("cuts-recut").getByRole("listitem")).toContainText(`#${tag}`);
+  await expect(page.getByTestId("cuts-recut").getByRole("listitem")).toContainText("Failed");
+
   // The whole job cannot be saved again: it would cut that sheet twice.
   await page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" }).click();
   await expect(page.locator("#hint")).toContainText("already cut");

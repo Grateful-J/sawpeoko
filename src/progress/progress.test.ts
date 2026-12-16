@@ -177,6 +177,31 @@ describe("what is cut and what is left", () => {
     const again: CutLog = { ...bad, top: 4, sheets: [...bad.sheets, { ...bad.sheets[0], no: 4, parts: [{ ...part(4, model()[0]) }] }] };
     expect(statusOf(again, model()).failed).toEqual([]);
   });
+  it("keeps the failed tag when interchangeable pieces are on different sheets", () => {
+    const wants = [1, 2, 3].map((n) => want("A1", "Drawer side", side, n));
+    const l = plan();
+    l.sheets.forEach((s, i) => { s.parts = [part(s.no, wants[i])]; });
+    // Take #3 first, fail #1 and leave #2 on its original sheet.
+    const bad = markBad(markCut(markCut(l, 3, true, NOW), 1, true, NOW), new Set(["1:1"]), true, NOW);
+    expect(statusOf(bad, wants).left.map(({ want, sheet }) => [want.tag, sheet])).toEqual([["1", null], ["2", 2]]);
+    const saved = { ...bad, top: 4, sheets: [...bad.sheets, { ...l.sheets[0], no: 4, parts: [part(4, wants[0])] }] };
+    expect(recordedSheets(saved, wants, [])).toEqual(new Map([["1", "S4"], ["2", "S2"], ["3", "S3"]]));
+    const replaced = markCut(saved, 4, true, NOW);
+    expect(statusOf(replaced, wants).failed).toEqual([]);
+    const twice = markBad(replaced, new Set(["4:1"]), true, NOW);
+    expect(statusOf(twice, wants).failed.map((p) => p.id)).toEqual(["4:1"]);
+    expect(statusOf(twice, wants).left.filter((l) => l.sheet === null).map((l) => l.want.tag)).toEqual(["1"]);
+  });
+  it("never uses the label alone to accept changed machining or an unreadable part", () => {
+    for (const shape of [mirror(side), { ...side, u: 1 as const }]) {
+      const m = model();
+      m[0].shape = shape;
+      const cut = markCut(plan(), 1, true, NOW);
+      expect(statusOf(cut, m).done.map((w) => w.tag)).toEqual(["2"]);
+      expect(recordedSheets(cut, m, []).has("1")).toBe(false);
+      expect(statusOf(plan(), m).stale[0].sheet.no).toBe(1);
+    }
+  });
   it("only marks parts of a cut sheet failed, and clears them when the sheet was not cut after all", () => {
     expect(markBad(plan(), new Set(["1:1"]), true, NOW).sheets[0].parts[0].bad).toBeUndefined();
     const bad = markBad(markCut(plan(), 1, true, NOW), new Set(["1:1"]), true, NOW);
