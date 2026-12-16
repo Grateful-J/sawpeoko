@@ -22,7 +22,7 @@ What hardware was tried against what the files cut, how it went, and what was do
 | What | Right is | Result |
 |---|---|---|
 | #214 8 mm compression bit: outlines and cups | No chips, top or bottom; the door 352.4 x 200.0 mm | Not cut yet |
-| Holding tabs | 12 mm wide, 3 mm thick, nothing moves, trims flush | Not cut yet |
+| Holding tabs | 12 mm wide; 3 mm thick in 3/4 in, 1.35 to 2.6 mm in 1/2 in by its thickness, 1.5 mm in 1/4 in; nothing moves; trims flush | Not cut yet |
 | 1/4 in sheet, 0.217 in and over | No chips on the top edge | Not cut yet |
 | 1/4 in sheet, 0.210 in | The same. **The app refuses this sheet:** the 1/4 in compression bit's up-cut part is 5 mm, with 0.5 allowed, and the sheet is 5.33. The scrap file allows 0.3, only to find out | Not cut yet |
 | A sheet that is not 48 x 48 in | Opens in Carbide Create at its own size | Not opened yet |
@@ -32,6 +32,7 @@ Rooms, walls, uppers over bases and the panels' buttons cut nothing: there is no
 ## Stock that cannot be used as typed
 
 - **1/2 in sheet at 0.45 in:** every drawer is refused. Blum's table for these runners starts at 12 mm (0.472 in); the app goes down to 11.5 mm (0.453 in), its own starting value. Measure the sheet before anything is cut for it.
+- **1/2 in sheet under 0.464 in, with the #214 and tabs:** refused. The bit has to stay 10.58 mm deep, or its up-cut part chips the top face, and what is left under it is too thin for a tab. The way over is the 1/4 in compression bit for that sheet's outlines, or another way to hold it. At 0.470 in the tabs are 1.35 mm thick, against 3 mm in 3/4 in: watch that sheet first.
 - **1/4 in sheet under 0.217 in:** every back and drawer bottom is refused, for the reason above. Do not loosen the rule before the scrap has answered.
 
 ## The scrap files
@@ -40,14 +41,14 @@ Rooms, walls, uppers over bases and the panels' buttons cut nothing: there is no
 |---|---|---|
 | `1 hinges - 3-4 scrap 0.720` | 16 x 16 in | 0.700 to 0.731 in |
 | `1 hinges - 3-4 scrap 0.752` | 16 x 16 in | 0.732 to 0.762 in |
-| `2 drawer - 1-2 scrap 0.470` | 14 x 10 in | 0.453 to 0.480 in |
+| `2 drawer - 1-2 scrap 0.470` | 14 x 10 in | 0.465 to 0.480 in |
 | `2 drawer - 1-2 scrap 0.490` | 14 x 10 in | 0.481 to 0.500 in |
 | `2 drawer - 1-2 scrap 0.520` | 14 x 10 in | 0.501 to 0.530 in |
-| `3 thin - 1-4 scrap 0.210` | 12 x 10 in | 0.200 to 0.215 in |
-| `3 thin - 1-4 scrap 0.230` | 12 x 10 in | 0.216 to 0.240 in |
+| `3 thin - 1-4 scrap 0.210` | 12 x 10 in | 0.200 to 0.218 in |
+| `3 thin - 1-4 scrap 0.230` | 12 x 10 in | 0.219 to 0.240 in |
 | `3 thin - 1-4 scrap 0.252` | 12 x 10 in | 0.241 to 0.262 in |
 
-The ranges are starting values. A file cuts 0.5 mm (0.020 in) past the thickness it is for: on a thicker sheet that is what is left to cut through, and on a thinner one the tabs come out thinner by the difference.
+Every file cuts 0.5 mm (0.020 in) past the thickness it is for. At the top of a range it still cuts through; at the bottom, where the tabs come out thinner by the difference, 1.2 mm of a tab is left. The test holds each file to its range.
 
 The pieces are parts of real small cabinets, through the same planner, nesting and writer as the kitchen. To write the files again, into a folder that exists:
 

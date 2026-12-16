@@ -27,6 +27,9 @@ export interface TestSheet {
   /** The scrap's thickness the file is for, and the least size it can be, inches. */
   thick: number;
   scrap: [number, number];
+  /** What the real scrap may measure, inches: at the top of it the file still cuts through, and at the
+   * bottom, where Z is zeroed on a lower top, what is left of a tab still holds. */
+  fits: [number, number];
   /** A probe: a sheet the app refuses today, because the 1/4 in compression bit's up-cut part (5 mm,
    * and 0.5 allowed for reading it) is as long as the sheet is thick. Here 0.3 is allowed, so the
    * scrap says whether the top face chips. Never a setting of the app. */
@@ -36,14 +39,14 @@ export interface TestSheet {
  * what lies between, so a sheet that measures otherwise still has a file. None at the 0.45 typed for
  * 1/2 in: the planner refuses a drawer of it. */
 export const SHEETS: TestSheet[] = [
-  { id: "hinges", file: "1 hinges - 3-4 scrap 0.720", thick: 0.72, scrap: [16, 16] },
-  { id: "hinges", file: "1 hinges - 3-4 scrap 0.752", thick: 0.752, scrap: [16, 16] },
-  { id: "drawer", file: "2 drawer - 1-2 scrap 0.470", thick: 0.47, scrap: [10, 14] },
-  { id: "drawer", file: "2 drawer - 1-2 scrap 0.490", thick: 0.49, scrap: [10, 14] },
-  { id: "drawer", file: "2 drawer - 1-2 scrap 0.520", thick: 0.52, scrap: [10, 14] },
-  { id: "thin", file: "3 thin - 1-4 scrap 0.210", thick: 0.21, scrap: [10, 12], probe: true },
-  { id: "thin", file: "3 thin - 1-4 scrap 0.230", thick: 0.23, scrap: [10, 12] },
-  { id: "thin", file: "3 thin - 1-4 scrap 0.252", thick: 0.252, scrap: [10, 12] },
+  { id: "hinges", file: "1 hinges - 3-4 scrap 0.720", thick: 0.72, scrap: [16, 16], fits: [0.7, 0.731] },
+  { id: "hinges", file: "1 hinges - 3-4 scrap 0.752", thick: 0.752, scrap: [16, 16], fits: [0.732, 0.762] },
+  { id: "drawer", file: "2 drawer - 1-2 scrap 0.470", thick: 0.47, scrap: [10, 14], fits: [0.465, 0.48] },
+  { id: "drawer", file: "2 drawer - 1-2 scrap 0.490", thick: 0.49, scrap: [10, 14], fits: [0.481, 0.5] },
+  { id: "drawer", file: "2 drawer - 1-2 scrap 0.520", thick: 0.52, scrap: [10, 14], fits: [0.501, 0.53] },
+  { id: "thin", file: "3 thin - 1-4 scrap 0.210", thick: 0.21, scrap: [10, 12], fits: [0.2, 0.218], probe: true },
+  { id: "thin", file: "3 thin - 1-4 scrap 0.230", thick: 0.23, scrap: [10, 12], fits: [0.219, 0.24] },
+  { id: "thin", file: "3 thin - 1-4 scrap 0.252", thick: 0.252, scrap: [10, 12], fits: [0.241, 0.262] },
 ];
 
 /** The cabinets the pieces come from: the owner's fronts, pulls and shop sizes, hinge screws marked. */

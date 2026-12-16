@@ -12,6 +12,7 @@ import { defaults, normalize, plan } from "../../plugins/cabinet-generator/cabin
 import { decodeC2d, type C2dModel, type C2dToolpath } from "../c2d/model";
 import { pkg } from "../nesting/cabinetNest.testkit";
 import { cutOut } from "../nesting/cutout.testkit";
+import { TAB_LEAST } from "../nesting/tabs";
 import { SHEETS, testFile, type TestSheet } from "./hardwarePieces.testkit";
 
 const owned = JSON.parse(readFileSync(path.resolve("tests/fixtures/hardware/owned.json"), "utf8"));
@@ -64,6 +65,11 @@ run("hardware test files", () => {
       const outline = m.toolpaths[m.toolpaths.length - 1];
       expect(outline.depth!).toBeCloseTo(m.thickness! + 0.5, 3);
       expect(outline.toolName).toMatch(sheet.id === "thin" ? /1\/4 in compression/ : /#214/);
+      // Any scrap the file is for: cut through at its thickest, by 0.1 mm at least, and at its
+      // thinnest, where the bit goes deeper by the difference, a tab of 1.2 mm or more (TAB_LEAST).
+      const [from, to] = sheet.fits.map((x) => x * 25.4);
+      expect(outline.depth! - to).toBeGreaterThan(0.1);
+      expect(outline.tabHeight! - (outline.depth! - from)).toBeGreaterThanOrEqual(TAB_LEAST);
       const cut = cutOut(m);
       expect(cut.joined.every(Boolean), "every part held").toBe(true);
       expect(cut.eaten.every((k) => k === 0), "no cut in a neighbour").toBe(true);
@@ -154,6 +160,16 @@ run("hardware test files", () => {
       }
     }, 60_000);
   }
+
+  it("the files' ranges leave no gap but the one under 1/2 in, where the 8 mm bit leaves no room for a tab", async () => {
+    for (const id of ["hinges", "drawer", "thin"] as const) {
+      const all = load(id);
+      all.slice(1).forEach((s, i) => expect(s.fits[0] - all[i].fits[1], s.file).toBeCloseTo(0.001, 6));
+      for (const s of all) expect(s.thick > s.fits[0] && s.thick < s.fits[1], s.file).toBe(true);
+    }
+    const thin = { ...load("drawer")[0], file: "0.460", thick: 0.46 };
+    await expect(testFile(thin)).rejects.toThrow(/leaves room for tabs only 1\.1 mm thick/);
+  }, 60_000);
 
   it("the app itself still refuses the 0.210 sheet: only this probe is let through", async () => {
     const probe = SHEETS.find((s) => s.probe)!;
