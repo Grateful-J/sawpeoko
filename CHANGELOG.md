@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Fewer sheets, 2026-12-15)
+
+- **Try for fewer sheets**, one button in Nesting. It moves parts between the CNC's sheets to empty one and says what it found: "49 sheets, not 51", or that these parts cannot take fewer. Same parts, gaps, margins and machine time. Kept with the project; **Go back** is the usual layout. Off until pressed, and nothing changes while it is off.
+
 ### Added (How to put it together, 2026-12-15)
 
 - **The assembly sheets show how to build each cabinet, a picture a step.** After a cabinet's page of parts come its steps, six to a page: what is there is grey, what goes in is amber with its label, and an arrow shows which way. The box, the check for square, the drawers, the hardware, then drawers, shelves and doors in. The order comes from the parts' own shapes: each piece has a straight way in and something to hold it. Nothing that is cut changes.

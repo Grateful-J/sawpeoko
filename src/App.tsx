@@ -94,6 +94,7 @@ import { explodeOps } from "./lib/curves";
 import { adoptOffered, autosaveEnabled, clearAutosave, clearOffered, describeAutosave, droppedNote, loadOffered, logIsWorth, MAX_AUTOSAVE_BYTES, olderNote, saveAutosave, setAside, takeAutosaves, unmarked, type Offer } from "./lib/autosave";
 import { ALL_EXTENSIONS, extensionOf, IMPORT_TYPES, isTauri, onTauriDrop, pickFile, readBrowserFile, saveFile, saveFileLate, SHZ, stem, takeTauriPaths, zipFiles, type FileHandle, type PickedFile } from "./io/files";
 import { closeHandler, desktopShell } from "./io/closing";
+import { FEWEST_KEY, FEWEST_STORE, fewestIn } from "./nesting/fewer/can";
 import { goesAhead, unsavedQuestion, type AskOptions, type SaveResult, type UnsavedOutcome, type UnsavedPrompt } from "./io/unsaved";
 import { notOpenedNote, openLabel, startupOrder, takeStartupFile, waitingNote } from "./io/startup";
 import { showTitle } from "./io/title";
@@ -603,6 +604,23 @@ export function App() {
     setNestProblem(null);
     nestNow.current = { nesting: null, pending: false, failed: false };
   }, []);
+  /** The open project looks for a layout on fewer sheets ("Try for fewer sheets"). The kernel's client
+   * holds it as well, so every nesting asked for is the same layout. */
+  const [fewest, setFewest] = useState(false);
+  const layOutFewest = useCallback((on: boolean) => {
+    if (kernelRef.current) kernelRef.current.fewestSheets = on;
+    setFewest(on);
+  }, []);
+  const chooseFewest = useCallback((on: boolean) => {
+    const doc = pluginsRef.current?.manager.doc;
+    if (on) doc?.set(FEWEST_STORE, FEWEST_KEY, true);
+    else doc?.delete(FEWEST_STORE, FEWEST_KEY);
+    // As a wall survey: no kernel operation, so the log's length does not say there is something to save.
+    surveyRevision.current++;
+    dirtyRef.current = true;
+    setSavedLogLen(-1);
+    layOutFewest(on);
+  }, [layOutFewest]);
   const [nestHover, setNestHover] = useState<Entity | null>(null);
   // CNC setup: shop data kept on this device (src/cam/store.ts), never the model's.
   const [cncSetupOpen, setCncSetupOpen] = useState(false);
@@ -1013,6 +1031,7 @@ export function App() {
             setDocName(null);
           }
           cuts.opened(null);
+          layOutFewest(false);
           fileHandle.current = undefined;
           cleanLogHash.current = null;
           setSavedLogLen(emptyLogLen.current);
@@ -1231,6 +1250,7 @@ export function App() {
         forgetResults();
         pluginsRef.current?.documentOpened(null);
         cuts.opened(null);
+        layOutFewest(false);
         setDocName(null);
         fileHandle.current = undefined;
         setSavedLogLen(r.scene.state.log_len);
@@ -1283,6 +1303,7 @@ export function App() {
       pluginsRef.current?.documentOpened(f.name, opened.opened.plugin_data ?? null);
       docNameNow.current = f.name;
       cuts.opened(opened.opened.plugin_data ?? null);
+      layOutFewest(fewestIn(opened.opened.plugin_data));
       setDocName(f.name);
       fileHandle.current = f.handle;
       setSavedLogLen(r.scene.state.log_len);
@@ -1348,6 +1369,7 @@ export function App() {
       pluginsRef.current?.documentOpened(null);
       docNameNow.current = null;
       cuts.opened(null);
+      layOutFewest(false);
       setDocName(null);
       fileHandle.current = undefined;
       setSavedLogLen(r.scene.state.log_len);
@@ -1747,7 +1769,7 @@ export function App() {
       stale = true;
       window.clearTimeout(t);
     };
-  }, [nestWanted, nestShown, scene, cutVisibleOnly]);
+  }, [nestWanted, nestShown, scene, cutVisibleOnly, fewest]);
 
   // Read-only hooks for tests: the cut list and the nesting for any options, straight from
   // the kernel.
@@ -4765,6 +4787,7 @@ export function App() {
               onPlans={() => void exportPlans()}
               bit={shopBit}
               onRenest={() => void renest()}
+              fewer={{ on: fewest, set: chooseFewest }}
               onHover={hoverPlacement}
               onSelect={selectPlacement}
               onGrain={grainPlacement}

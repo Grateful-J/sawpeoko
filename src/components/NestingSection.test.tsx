@@ -54,6 +54,32 @@ describe("Nesting section", () => {
     localStorage.clear();
   });
 
+  it("tries for fewer sheets when asked, says what it found, and goes back", () => {
+    const set = vi.fn();
+    const one = smallNesting();
+    const sheet = one.pieces.find((p) => p.kind === "sheet")!;
+    /** The small job with its sheet twice over, in the CNC's layout. */
+    const cnc = (over: Partial<Nesting> = {}): Nesting => ({ ...one, algorithm: "maxrects", pieces: [...one.pieces, { ...sheet, index: 3, seq: 2 }], totals: { ...one.totals, sheets: 2 }, ...over });
+    const { rerender } = render(<NestingSection {...props({ nesting: cnc(), fewer: { on: false, set } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try for fewer sheets" }));
+    expect(set).toHaveBeenLastCalledWith(true);
+    const said = (n: Nesting) => {
+      rerender(<NestingSection {...props({ nesting: n, fewer: { on: true, set } })} />);
+      return screen.getByTestId("nest-fewer").textContent;
+    };
+    expect(said(cnc())).toBe("Looking for fewer sheets… Stop looking");
+    expect(said(cnc({ fewer: { was: 3, least: 1 } }))).toBe("2 sheets, not 3. Go back");
+    expect(said(cnc({ fewer: { was: 2, least: 2 } }))).toBe("2 is the fewest these parts can take. Stop looking");
+    expect(said(cnc({ fewer: { was: 2, least: 1 } }))).toBe("No layout with fewer sheets was found. Stop looking");
+    fireEvent.click(screen.getByRole("button", { name: "Stop looking" }));
+    expect(set).toHaveBeenLastCalledWith(false);
+    // One sheet, or straight cuts for the table saw: nothing to try.
+    for (const n of [{ ...one, algorithm: "maxrects" as const }, cnc({ algorithm: "guillotine" })]) {
+      rerender(<NestingSection {...props({ nesting: n, fewer: { on: false, set } })} />);
+      expect(screen.queryByTestId("nest-fewer")).toBeNull();
+    }
+  });
+
   it("shows the tiles, the parts no stock takes, and a diagram per piece", () => {
     render(<NestingSection {...props()} />);
     expect(screen.getByTestId("tile-nest-sheets").textContent).toContain("1");
