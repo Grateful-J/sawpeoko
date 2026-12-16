@@ -5,6 +5,7 @@
 // bit, a thickness that is not the drawing's, a thickness not yet measured and a file that fails
 // its last check are blocking: no "Save anyway", only their fix, a way to change it, and Cancel.
 import { isBlocking, type NestProblem } from "../nesting/cnc";
+import { sameProblem, sheetsOf } from "../nesting/sameProblem";
 import { MARGIN_NAME, MARGIN_TEXT } from "../nesting/sheetGate";
 
 export interface NestProblemRequest {
@@ -35,11 +36,17 @@ function heading(problems: NestProblem[]): string {
  * left out, a sheet of another size) each name several parts, or a sheet. */
 const PER_PART: NestProblem["kind"][] = ["unplaced", "glued", "material"];
 
+/** How many parts a line names before "and 12 more"; all of them are in its tooltip. */
+const NAMED = 6;
+
 export function NestProblemDialog({ req, onClose }: { req: NestProblemRequest; onClose: () => void }) {
   const fixes = req.fixes ?? [];
   const kinds = new Set(req.problems.map((p) => p.kind));
   const blocking = isBlocking(req.problems);
   const needBit = kinds.has("nobit");
+  const setup = !!req.onCnc && !needBit && (kinds.has("toolfit") || kinds.has("sheetcheck"));
+  const stock = [...kinds].some((k) => !["spacing", "cuts", "toolfit", "nobit", "sheetcheck"].includes(k));
+  const lead = setup && blocking && !fixes.length && !stock;
   return (
     <section
       className="name-dialog nest-problem-dialog"
@@ -54,12 +61,22 @@ export function NestProblemDialog({ req, onClose }: { req: NestProblemRequest; o
         <b>{heading(req.problems)}</b>
       </header>
       <ul className="nest-problems">
-        {req.problems.map((p, i) => (
-          <li key={`${p.tag}-${i}`}>
-            {p.tag ? <span className="tag">{p.tag}</span> : null} <b>{p.name}</b>: {p.text}
-            {p.detail ? <div className="detail">{p.detail}</div> : null}
-          </li>
-        ))}
+        {sameProblem(req.problems).map((g, i) => {
+          const sheets = sheetsOf(g.items);
+          const more = sheets ? 0 : Math.max(0, g.items.length - NAMED);
+          return (
+            <li key={i} title={more ? g.items.map((p) => `${p.tag} ${p.name}`.trim()).join(", ") : undefined}>
+              {sheets ? <b>{sheets}</b> : g.items.slice(0, NAMED).map((p, k) => (
+                <span key={k}>
+                  {k ? ", " : null}
+                  {p.tag ? <span className="tag">{p.tag}</span> : null} <b>{p.name}</b>
+                </span>
+              ))}
+              {more ? ` and ${more} more` : null}: {g.text}
+              {g.detail ? <div className="detail">{g.detail}</div> : null}
+            </li>
+          );
+        })}
       </ul>
       {req.problems.some((p) => p.kind === "toolfit") ? <p className="note">Simulate every toolpath in CAM before cutting. Holes are pocketed with an end mill.</p> : null}
       <div className="btnrow">
@@ -68,7 +85,7 @@ export function NestProblemDialog({ req, onClose }: { req: NestProblemRequest; o
             CNC setup…
           </button>
         ) : null}
-        {req.onCnc && kinds.has("toolfit") && !needBit ? <button type="button" className="btn" onClick={() => { onClose(); req.onCnc?.(); }}>CNC setup…</button> : null}
+        {setup ? <button type="button" className={lead ? "btn primary" : "btn"} autoFocus={lead} onClick={() => { onClose(); req.onCnc?.(); }}>CNC setup…</button> : null}
         {fixes.map((f, i) => (
           <button
             key={f.label}
@@ -84,7 +101,7 @@ export function NestProblemDialog({ req, onClose }: { req: NestProblemRequest; o
             {f.label}
           </button>
         ))}
-        {[...kinds].some((k) => !["spacing", "cuts", "toolfit", "nobit", "sheetcheck"].includes(k)) ? (
+        {stock ? (
           <button
             type="button"
             className={fixes.length ? "btn" : "btn primary"}
@@ -109,7 +126,8 @@ export function NestProblemDialog({ req, onClose }: { req: NestProblemRequest; o
             Save {req.what} anyway
           </button>
         )}
-        <button type="button" className="btn" onClick={onClose}>
+        {/* Some control always has the focus: Esc is heard only from inside. */}
+        <button type="button" className="btn" autoFocus={!(needBit && req.onCnc) && !(fixes.length && !needBit) && !(stock && !fixes.length) && !lead} onClick={onClose}>
           Cancel
         </button>
       </div>

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (When a file is refused, 2026-12-15)
+
+- **A reason is said once, with every sheet it is about** ("Sheets 2 to 4, 9 of 26: …"), not once a sheet. **CNC setup…** is on the dialog, and Esc closes it.
+
 ### Fixed (A file's own sheets and heights, 2026-12-15)
 
 - **Project setup shows the open file's sheets, heights, laminate and pulls.** It showed what was last typed on this computer, over any file, and **Apply** then wrote that into the file: a template's heights and laminate were gone without a word. The machine, the bits and the cut order are still this computer's, and the line at the top says which is which.
