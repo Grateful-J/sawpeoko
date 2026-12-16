@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Keep both, 2026-12-16)
+
+- **Picked the next cabinet's kind with the last one still selected?** The panel says "Pantry 1 is now Wall 1." with **Keep Pantry 1 too**: the pantry comes back as it was, where it was, and the wall cabinet is the next one to add, with what you changed on it since.
+
 ### Added (A sheet measured again, 2026-12-16)
 
 - **Redraw every cabinet for a sheet that measures something else, with one button.** Type the new number in Project setup. The Kitchen tab then says "7 cabinets: drawer boxes drawn for 0.520 in, the sheet is 0.500 in", with **Redraw all 7 for your sheets**. Carcass, doors, drawer boxes and backs. Each cabinet is one undo step. A sheet that cannot be built from (Blum's runners take 12 to 16 mm) is refused once, and those cabinets stay as they were.
