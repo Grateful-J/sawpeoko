@@ -1716,7 +1716,8 @@ const panel = await ui.registerPanel({
       // The button that makes it fit says what it changes, and goes when it does.
       if (microOn(sizes) || microOn(before)) {
         const says = (/** @type {Sizes} */ s) => { const to = microFit(s); return to ? microChanges(s, to).join() : ""; };
-        if (id === "micro" || says(sizes) !== says(before)) shown = "";
+        // A new model's panel may still be on its way with the previous finish.
+        if (id === "micro" || id === "microFinish" || says(sizes) !== says(before)) shown = "";
       }
       // A new opening starts at its preset's width (the maker's), or none to type.
       if (id === "openLeft" && sizes.openLeft !== before.openLeft) sizes = { ...sizes, openLeftWidth: openingStart(sizes.openLeft, planMetric()) };
@@ -1808,7 +1809,8 @@ const panel = await ui.registerPanel({
         return refresh();
       }
       if (id === "microFit" || id === "spiceFit") {
-        sizes = read(values);
+        // Fit can arrive between those redraws. Keep the finish already chosen for this model.
+        sizes = read(id === "microFit" && values.micro === sizes.micro ? { ...values, microFinish: sizes.microFinish } : values);
         sizes = (id === "spiceFit" ? spiceRoom(sizes).fit?.sizes : microFit(sizes)) ?? sizes;
         shown = "";
         if (editing === null) {
