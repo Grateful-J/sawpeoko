@@ -3,7 +3,7 @@ import { readPdf } from "../cutlist/pdf";
 import { base, kitchen, room12x10, run } from "../review/kitchen.testkit";
 import type { ReviewInput } from "../review/packet";
 import { assembly, partLetters } from "./assembly";
-import { checklistPages, checklistSections, ordinal } from "./checklist";
+import { buildChecklist, checklistPages, checklistSections, ordinal } from "./checklist";
 import { factsOf } from "./facts";
 import { pagesToPdf } from "./pdf";
 import type { Page, Shape } from "./shapes";
@@ -204,5 +204,34 @@ describe("an empty document", () => {
     const pages = checklistPages(kitchen(room12x10(), []));
     expect(pages).toHaveLength(1);
     expect(texts(pages)).toContain("There are no cabinets and no nested parts in this document, so there is nothing to tick.");
+  });
+});
+
+describe("before taking a checklist to the shop", () => {
+  it("flags an empty room, a missing nest and any unplaced pieces, including loose parts", () => {
+    expect(buildChecklist(kitchen(room12x10(), [])).warning).toMatch(/No parts/);
+    expect(buildChecklist(lKitchen()).warning).toMatch(/Nest the parts/);
+    const input = nestedKitchen();
+    expect(buildChecklist(input).warning).toBeNull();
+    const q = input.nesting!.pieces[0].placements[0];
+    input.nesting!.unplaced.push({ ...q, stock: null, material: null, sheet: true, reason: "no_stock" });
+    const draft = buildChecklist(input);
+    expect(draft.warning).toContain("1 part has no sheet or board");
+    for (const page of draft.pages) expect(texts([page])).toContain(draft.warning);
+  });
+
+  it("never borrows a batch for an unmatched label or a short code shared by two exports", () => {
+    const input = nestedKitchen();
+    const first = checklistSections(input)[0].rows[0];
+    const refs = new Map([[first.tag, "S8"]]);
+    const batch = "1234abcd-3444-4123-8333-abcdef123456";
+    const one = { kind: "sheet" as const, no: 8, batch };
+    const print = (more: typeof one[]) => buildChecklist(input, undefined, undefined, undefined, refs, [one, ...more]);
+    const draft = print([]);
+    expect(draft.warning).toContain("Progress");
+    expect(texts(draft.pages).filter((s) => s === "1234ABCD")).toHaveLength(1);
+    const conflict = print([{ ...one, no: 9, batch: batch.slice(0, -1) + "8" }]);
+    expect(conflict.warning).toMatch(/full IDs/);
+    expect(texts(conflict.pages)).not.toContain("1234ABCD");
   });
 });

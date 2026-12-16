@@ -2314,7 +2314,7 @@ export function App() {
       const input = await gatherReview();
       if (!input) return;
       // The plans load when first exported (AGENTS.md, Performance): not in the start download.
-      const { planFiles, recordedSheets } = await import("./plans/planFiles");
+      const { buildPlans, recordedSheets } = await import("./plans/planFiles");
       let sheets: Map<string, string> | undefined;
       if (log && input.nesting) {
         const { wants } = await partsOf(kernel, state, input.nesting);
@@ -2323,8 +2323,10 @@ export function App() {
       if (log !== cutLog.current || !sameStamp(stampOf(state, false), stampOf(live.current.scene?.state, false))) {
         throw new Error("The project changed. Export the plans again.");
       }
-      const job = await saveJob(input.title, input.now, planFiles(input, sheets));
-      setMessage({ text: job.ok ? `${jobSaySaved(job)} The install plan, the assembly sheets and the parts checklist are in Plans.` : jobSaySaved(job), error: !job.ok && !job.cancelled });
+      const { files, warning } = buildPlans(input, sheets, log?.sheets);
+      const job = await saveJob(input.title, input.now, files);
+      const note = warning ?? "The install plan, the assembly sheets and the parts checklist are in Plans.";
+      setMessage({ text: job.ok ? `${note} ${jobSaySaved(job)}` : jobSaySaved(job), error: job.ok ? !!warning : !job.cancelled });
     } catch (e) {
       setMessage({ text: `Could not save the build plans: ${e instanceof Error ? e.message : String(e)}`, error: true });
     }

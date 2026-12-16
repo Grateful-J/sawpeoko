@@ -112,6 +112,8 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   const at = cells.findIndex((c, i) => c === tag && /^S\d+$/.test(cells[i + 2] ?? ""));
   expect(at).toBeGreaterThanOrEqual(0);
   expect(cells[at + 2]).toBe(`S${n.pieces.length + 1}`);
+  expect(cells[at + 3]).toBe(replacement.id.slice(0, 8).toUpperCase());
+  expect(cells).toContain("No ID");
 
   // Saved and opened again: the same record. Undo in the model does not un-cut a sheet.
   const [dl] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("ControlOrMeta+s")]);
