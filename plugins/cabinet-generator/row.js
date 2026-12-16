@@ -215,7 +215,7 @@ export function hangZ(kind, endKind, project) {
 /** The line that refuses a new upper beside a base when the project has no heights (the upper has no height to hang at), or null.
  * @param {"base" | "wall" | "tall"} kind @param {"base" | "wall" | "tall" | null} endKind @param {{ heights?: unknown } | null} project */
 export function hangRefusal(kind, endKind, project) {
-  return kind === "wall" && endKind !== null && endKind !== "wall" && !project?.heights ? "An upper beside a base needs the project's upper height: set the heights in Project setup." : null;
+  return kind === "wall" && endKind !== null && endKind !== "wall" && !project?.heights ? "How high your uppers hang is not set yet. Set it once for the kitchen: Shop > Project setup > Cabinets > Set the heights." : null;
 }
 
 /**

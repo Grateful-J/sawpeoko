@@ -236,7 +236,7 @@ export function overAppliance(room, id, depth, heights) {
   if (!r) return { error: `${a.name} is on run ${a.run}, which is gone: remove it.` };
   if (typeof r.wall !== "number") return { error: `Uppers go on the room's walls only: ${a.name} is on a half wall.` };
   if (room.runs.some((x) => x.over === id)) return { error: `A cabinet run is over ${a.name} already.` };
-  if (!heights) return { error: "Set the project's heights first (Project setup): the cabinet over it goes up to the upper top." };
+  if (!heights) return { error: "Set the project's heights first, in Shop > Project setup > Cabinets: the cabinet over it goes up to the upper top." };
   if (!(depth > 0)) return { error: "The depth of the cabinet over it must be more than 0." };
   const bottom = a.bottom + a.height + a.clear.above;
   if (bottom >= heights.upperTop - TOL) return { error: `There is no room above ${a.name}: its top with its clearance is ${fmtIn(bottom)}, the upper top ${fmtIn(heights.upperTop)}.` };
