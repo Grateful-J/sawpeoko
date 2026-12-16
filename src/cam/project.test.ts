@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
 import { applyPreset, bandList, defaults, issue, normalize, plan } from "../../plugins/cabinet-generator/cabinet.js";
-import { BASE_LUMBER_MATERIAL, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, switchHead, withProjectBits, type ProjectSetup } from "./project";
+import { BASE_LUMBER_MATERIAL, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, switchHead, withFileProject, withProjectBits, type ProjectSetup } from "./project";
 import { lumberOps, lumberStock } from "../nesting/cnc";
 import { sheetScoreDepth } from "../nesting/jobsheet";
 import { readJobs } from "./jobs";
@@ -733,5 +733,41 @@ describe("the ladder base's 2x4 stick", () => {
     expect(lumberOps(empty, false).map((o) => o.op)).toEqual(["define_stock", "set_material_stock"]);
     const have = { ...empty, stocks: [{ name: "2x4 x 96", kind: "board" as const, thickness: IN, width: IN, length: IN, nominal: null, grain: "length" as const }] };
     expect(lumberOps(have, false)).toEqual([{ op: "set_material_stock", material: "Base lumber", stock: "2x4 x 96" }]);
+  });
+});
+
+describe("withFileProject: Project setup opened over a file that has its own project", () => {
+  const file: ProjectSetup = {
+    ...shopSetup(),
+    thickness: { carcass: 0.78 * IN, box: 0.45 * IN, back: 0.21 * IN }, carcassName: "Laminated carcass", moreCarcass: [{ name: "Unlaminated carcass", thickness: 0.72 * IN }],
+    heights: startHeights(false), facing: { thickness: 0.0009, name: "Laminate", sheets: { width: 48 * IN, length: 120 * IN, extra: 0.5 * IN, noGrain: true, fronts: true, under: "same", underName: "", underThickness: null } },
+    pulls: startPulls(false), shared: { gap: 0.003 },
+  };
+  const here: ProjectSetup = { ...shopSetup(), head: "spindle", spindleRpm: 18000, cutOrder: "uppers", trackSaw: false, thickness: { carcass: 0.5 * IN, box: null, back: null }, carcassName: "Somebody's", moreCarcass: [{ name: "Unlaminated carcass", thickness: 0.7 * IN, noGrain: true }], edgeBand: false, base: "toekick", shopSizes: false };
+  const stored = JSON.parse(JSON.stringify(cabinetProject(file)));
+  it("shows the file's sheets, heights, laminate, pulls and base, so Apply writes back what the file had", () => {
+    expect(JSON.parse(JSON.stringify(cabinetProject(withFileProject(here, stored))))).toEqual(stored);
+    // On a computer that never ran Project setup too.
+    expect(JSON.parse(JSON.stringify(cabinetProject(withFileProject(shopSetup(), stored))))).toEqual(stored);
+  });
+  it("keeps this computer's machine, head, bits and cut order, and the grain it knows for a sheet of that name", () => {
+    const s = withFileProject(here, stored);
+    for (const k of ["cnc", "head", "spindleRpm", "trackSaw", "cutOrder", "owned", "profile", "pocket", "narrow", "hole", "grain"] as const) expect(s[k], k).toEqual(here[k]);
+    expect(s.moreCarcass).toEqual([{ name: "Unlaminated carcass", thickness: 0.72 * IN, noGrain: true }]);
+    expect(s.carcassNoGrain).toBe(false);
+  });
+  it("each way a file can say its edges, and its double-faced fronts, comes back", () => {
+    const { facing: _, ...bare } = file;
+    for (const s of [{ ...bare, facing: null }, { ...bare, facing: null, edgeBand: false as const }, { ...bare, facing: null, edgeBand: { thickness: 0.001, name: "Oak" } }, { ...bare, facing: { thickness: 0.0009, name: "Roll" } }, { ...bare, facing: null, shared: null, heights: null, pulls: null, moreCarcass: [], carcassName: "Birch", dealer: { thickness: 0.8 * IN, noGrain: false } }] as ProjectSetup[]) {
+      const p = JSON.parse(JSON.stringify(cabinetProject(s)));
+      expect(JSON.parse(JSON.stringify(cabinetProject(withFileProject(here, p))))).toEqual(p);
+    }
+  });
+  it("a file with none, or with junk in its place, leaves this computer's answers; bad numbers in one are not used", () => {
+    for (const junk of [null, undefined, 4, "x", [], {}, { v: 2, stocks: [] }]) expect(withFileProject(here, junk)).toBe(here);
+    const bad = withFileProject(here, { v: 1, stocks: [{ name: 5, thickness: -1 }, null, { name: "A", thickness: 99 }], box: "x", back: 9, base: "q", heights: { ceiling: 1 }, facing: 3, pulls: "x" });
+    expect(bad).toMatchObject({ thickness: { carcass: null, box: null, back: null }, carcassName: "", moreCarcass: [{ name: "A", thickness: null }], base: "toekick", heights: null, facing: null, pulls: null });
+    // A file from before heights and pulls were kept says nothing of them.
+    expect(withFileProject({ ...here, heights: startHeights(false), pulls: startPulls(false) }, { v: 1, stocks: [], base: "frame", facing: null, box: null, back: null })).toMatchObject({ heights: startHeights(false), pulls: startPulls(false) });
   });
 });

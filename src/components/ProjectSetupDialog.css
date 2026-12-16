@@ -21,6 +21,7 @@
 .setup-facts dd { margin: 2px 0; font-weight: 600; }
 .project-dialog .cam-measure { border-left: 3px solid currentColor; padding: 4px 10px; line-height: 1.45; }
 .project-dialog .project-list { padding-left: 18px; margin: 0; font-size: 12px; line-height: 1.6; }
+.project-dialog .stock-notes { color: var(--warn, var(--fg)); margin: 6px 0; }
 .project-dialog .setup-extra { align-items: end; margin: 6px 0; }
 .project-dialog .setup-extra button { justify-self: start; }
 .project-dialog .setup-edges { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; }

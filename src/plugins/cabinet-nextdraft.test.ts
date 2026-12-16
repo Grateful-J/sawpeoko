@@ -110,13 +110,48 @@ describe("the first cabinet of a project", () => {
     const mm = fitDraft(defaults(true), { ...ladder, grid: 0.001, shopStep: 0.001 }, undefined, true);
     expect([mm.base, Math.round(mm.height * 1e6)]).toEqual(["none", 787000]);
   });
-  it("with no project, or one that says nothing of base, heights or step, is as it was, to the byte", () => {
+  it("with no project, or one that says nothing of sheets, base, heights or step, is as it was, to the byte", () => {
     for (const metric of [false, true])
       for (const p of PRESETS) {
         const s = applyPreset(defaults(metric), p.id, metric);
         expect(fitDraft(s, null, undefined, metric)).toBe(s);
-        expect(JSON.stringify(fitDraft(s, project(), undefined, metric)), p.id).toBe(JSON.stringify(s));
+        expect(JSON.stringify(fitDraft(s, project({ stocks: [] }), undefined, metric)), p.id).toBe(JSON.stringify(s));
       }
+  });
+  // The owner's file on a computer that held another project: 0.78 and 0.72 in carcass sheets, 0.45 boxes, 0.21 backs.
+  const mine = project({ stocks: [{ name: "Laminated carcass", thickness: 0.78 * IN }, { name: "Plain", thickness: 0.72 * IN }], box: 0.47 * IN, back: 0.21 * IN });
+  const sheets = (s: Sizes) => [s.stock, ...[s.thickness, s.frontThickness, s.drawerThickness, s.backThickness].map(inches)];
+  it("is made from the file's own sheets, as the ones after it are", () => {
+    for (const p of PRESETS) {
+      const s = { ...applyPreset(defaults(false), p.id, false), stock: "Someone else's", thickness: 0.018, frontThickness: 0.018 };
+      const first = fitDraft(s, mine, undefined, false);
+      expect(sheets(first), p.id).toEqual(["Laminated carcass", 0.78, 0.78, 0.47, 0.21]);
+      expect(sheets(nextDraft(first, mine, false)), p.id).toEqual(sheets(first));
+      // Nothing else of it changed.
+      const kept = Object.keys(first).filter((k) => JSON.stringify(rec(first)[k]) !== JSON.stringify(rec(s)[k]));
+      expect(kept.sort(), p.id).toEqual(["backThickness", "drawerThickness", "frontThickness", "stock", "thickness"]);
+    }
+    // The parts come out of that sheet: the side is 0.78 in thick.
+    const t = (s: Sizes) => plan(s, false).parts.find((x) => /side/i.test(x.name))!.blank;
+    expect(Math.min(...t(fitDraft(defaults(false), mine, undefined, false))) / IN).toBeCloseTo(0.78, 9);
+  });
+  it("keeps the project sheet picked for it, as the project measures it, and drops doors on a sheet the project does not have", () => {
+    const plain = { ...defaults(false), stock: "Plain", thickness: 0.72 * IN, frontThickness: 0.72 * IN };
+    expect(sheets(fitDraft(plain, mine, undefined, false)).slice(0, 3)).toEqual(["Plain", 0.72, 0.72]);
+    expect(sheets(fitDraft({ ...plain, thickness: 0.7 * IN }, mine, undefined, false)).slice(0, 3)).toEqual(["Plain", 0.72, 0.72]);
+    const doors = (doorStock: string, d: number) => {
+      const s = fitDraft({ ...plain, doorStock, doorThickness: d * IN, frontThickness: d * IN }, mine, undefined, false);
+      return [s.doorStock, inches(s.doorThickness), inches(s.frontThickness)];
+    };
+    expect(doors("Laminated carcass", 0.78)).toEqual(["Laminated carcass", 0.78, 0.78]);
+    expect(doors("Laminated carcass", 0.7)).toEqual(["Laminated carcass", 0.78, 0.78]);
+    expect(doors("Walnut", 0.7)).toEqual(["", 0, 0.72]);
+  });
+  it("takes the project's roll of edging, and is fitted again when only a sheet changed", () => {
+    const roll = project({ facing: { thickness: 0.0009, name: "HPL" } });
+    expect(fitDraft(defaults(false), roll, undefined, false)).toMatchObject({ band: true, band1Thick: 0.0009, band1Name: "HPL" });
+    expect(JSON.stringify(fitOf(mine))).not.toBe(JSON.stringify(fitOf({ ...mine, back: 0.22 * IN })));
+    expect(JSON.stringify(fitOf(mine))).toBe(JSON.stringify(fitOf({ ...mine })));
   });
   it("keeps a height that was typed, less the kick a ladder takes off the box", () => {
     expect(inches(fitDraft({ ...defaults(false), height: 40 * IN }, ladder, undefined, false).height)).toBe(36);

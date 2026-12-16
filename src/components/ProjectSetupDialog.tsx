@@ -7,6 +7,7 @@ import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
 import type { KernelOp, Nesting, StockLibrary } from "../kernel/types";
 import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, SPINDLE_RPM_START, startSheets, defaultBits, CHANGE_MINUTES_START, blankBit, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
+import { stockNotes } from "../cam/stockNotes";
 import { VFD_RPM } from "../cam/data";
 import type { Tool } from "../cam/tools";
 import { exactU, lenU, type Units } from "../nesting/format";
@@ -33,6 +34,8 @@ export interface ProjectSetupDialogProps {
   /** CNC setup's bits, with the project bits added. */
   tools: Tool[];
   initial: ProjectSetup;
+  /** The open document has its own project: `initial` has its sheets and heights, and its sheet size is read from its stock. */
+  fromFile?: boolean;
   onApply: (s: ProjectSetup, jobs?: CncChanges["jobs"]) => void;
   onClose: () => void;
 }
@@ -125,8 +128,8 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     if (blank && sheetSize) {
       const {x, size, band, error} = blank;
       setS(prev => ({...prev, cnc:true, sheet:sheetSize, blank:{x,size,band,error}}));
-    }
-  }, [lib]);
+    } else if (p.fromFile && sheetSize) setS(prev => ({...prev, sheet:{width:sheetSize.width, length:sheetSize.length}}));
+  }, [lib, p.fromFile]);
   const diameter = toolOf(s.profile)?.diameter ?? null;
   const plan = useMemo(() => lib && s.thickness.carcass !== null ? stockPlan(lib, s, metric, diameter, p.tools) : null, [lib, s, metric, diameter, p.tools]);
   const stocks = [...new Set(plan?.measured.map(m => m.stock))];
@@ -147,6 +150,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   // "Base boxes 31 5/16 in, uppers 39 in, tall 89 1/2 in", from the one place the arithmetic lives.
   const readout = s.heights ? (() => { const r = heightsOf(s.heights, s.base, heightGrid(metric)); return `${s.base === "frame" ? "Base boxes" : "Base cabinets"} ${lenU(r.baseBox, p.rounding)}${s.base === "frame" ? "" : " with the kick"}, uppers ${lenU(r.upperHeight, p.rounding)}, tall ${lenU(r.tallBox, p.rounding)}`; })() : null;
   const setHeight = (patch: Partial<ProjectHeights>) => s.heights && set({ heights: { ...s.heights, ...patch } });
+  const notes = useMemo(() => stockNotes(s, p.tools, metric), [s, p.tools, metric]);
   const drawn = useMemo(() => step === "check" ? drawnCheck(p.nesting, s, plan) : [], [step, p.nesting, s, plan]);
 
   const bits = defaultBits(s.head);
@@ -180,6 +184,9 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     </label>
   );
   const edit = (step: Step, label: string) => <button className="linkish" type="button" onClick={() => setStep(step)}>{label}</button>;
+  const noteList = notes.length > 0 && <ul className="project-list stock-notes" aria-label="Thicknesses to look at again">
+    {notes.map(n => <li key={n.field} data-note={n.field}>{n.text}{n.fix && <> <button className="linkish" type="button" onClick={() => set(n.fix!.patch)}>{n.fix.label}</button></>}</li>)}
+  </ul>;
   const measure = (label: string, thickness: number | null, key = label) => (
     <button type="button" className="btn" key={key} onClick={() => setStep("stock")}>
       <span>{label}</span>
@@ -222,7 +229,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     >
       <header>
         <b>Project setup</b>
-        <small>Set once for new cabinets and CNC jobs</small>
+        <small>{p.fromFile ? "This file's sheets and heights, this computer's machine and bits" : "Set once for new cabinets and CNC jobs"}</small>
       </header>
       <div className="tabs cam-tabs" role="tablist" aria-label="Project setup">
         {steps.map(([id, label]) => (
@@ -338,6 +345,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             {s.moreCarcass.map((m,i) => <LenInput key={i} label={m.name.toLowerCase() === PLAIN.toLowerCase() ? PLAIN : `Carcass ${i + 2}`} value={m.thickness} units={p.units} onCommit={v => setMore(i, { thickness: v })} placeholder="¾ in nominal" field={`t-carcass-${i + 2}`} />)}
             {ROLES.slice(1).map(r => <LenInput key={r.id} label={r.label} value={s.thickness[r.id]} units={p.units} onCommit={v => setThickness(r.id, v)} placeholder={r.id === "box" ? "½ in nominal" : "¼ in nominal"} field={`t-${r.id}`} />)}
           </div>
+          {noteList}
           <p className="note">New cabinets start on the first sheet. Choose another under Materials on the cabinet.</p>
           <h5>Carcass sheets</h5>
           <label className="check">
@@ -462,6 +470,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             {s.moreCarcass.map((m, i) => measure(m.name || "Extra sheet", m.thickness, "extra-" + i))}
             {ROLES.slice(1).map(r => measure(r.label, s.thickness[r.id]))}
           </div>
+          {noteList}
           <p className="note">Existing cabinets keep their dimensions.</p>
           <div className="setup-section"><h5>Cut order · {ORDERS[s.cutOrder ?? ""]}</h5>{edit("hardware", "Edit order")}</div>
           {s.cnc && <>
