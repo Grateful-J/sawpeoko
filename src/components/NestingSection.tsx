@@ -1113,7 +1113,7 @@ export function NestingSection(p: NestingSectionProps) {
               Carbide Create files
             </button>
           ) : null}
-          <button type="button" className="btn" disabled={off || !n} onClick={() => p.onPdf?.()} title={why("Save a PDF booklet: what to buy, then a page per sheet or board with its diagram and cut sequence")}>
+          <button type="button" className="btn" disabled={off || !n} onClick={() => p.onPdf?.()} title={why("Save a PDF booklet: what to buy, a page per sheet or board with its diagram and cut sequence, then a label per part off the router")}>
             PDF
           </button>
           {p.onPlans ? (

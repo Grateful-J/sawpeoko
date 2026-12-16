@@ -173,6 +173,8 @@ describe("the thickness line and the first-sheet reminders", () => {
       "      (Cabinet panel, 9 · Test cuts).",
       "  [ ] New or resharpened bit: cut the machine check first; its slot is the bit's",
       "      real width (9 · Test cuts).",
+      "  [ ] Print the part labels, one per part with its number and cabinet: Nesting's",
+      "      PDF, the last pages.",
     ];
     for (const count of [1, 2]) {
       const sheets = Array.from({ length: count }, () => run);
@@ -202,7 +204,7 @@ describe("the thickness line and the first-sheet reminders", () => {
       "labours.", "",
       "Sheet 2 is cut on the track saw: no file. See the PDF and the hand work list.", "",
     ]);
-    expect(lines.slice(at + 5)).toEqual(["", `  1. Sheet 1 of 1: ${run.c2d.name}`, `  1. Sheet 1 of 1: ${run.c2d.name}`]);
+    expect(lines.slice(at + 7)).toEqual(["", `  1. Sheet 1 of 1: ${run.c2d.name}`, `  1. Sheet 1 of 1: ${run.c2d.name}`]);
     // Each page is the sheet's own text, and its checklist below the thickness line is as before.
     expect(pages[0].split("\n")).toEqual(runSheetText(run, all, "half_mm"));
     expect(pages[1].split("\n")).toEqual(runSheetText(run, all, "half_mm"));

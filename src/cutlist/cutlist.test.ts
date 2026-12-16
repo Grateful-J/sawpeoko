@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { csvBytes, csvCellText, cutListCsv, parseCsv, textCell } from "./csv";
-import { labelSlot, labelsPdf, LABEL_SHEET, reportPdf } from "./documents";
+import { labelRows, labelSlot, labelsPdf, LABEL_SHEET, reportPdf } from "./documents";
 import { anyBanded, bandingByItem, bandingText, labelBandingText, laminateText, decimalSteps, defaultRounding, formatSteps, GRAIN_WORDS, nominalText, rowNotes, scopeNote, summary } from "./format";
 import { parseNumber } from "../lib/units";
 import { fit, PdfDoc, readPdf, textWidth, winAnsi } from "./pdf";
@@ -190,5 +190,12 @@ describe("PDF writer", () => {
       "Toe kick", "×1", "3/4 × 3 1/2 × 34 1/2 in", "Oak", "Grain along L",
       "Back panel", "×1", "1/4 × 34 1/2 × 71 1/4 in", "1/4 birch ply (sheet)", "Grain along L",
     ]);
+  });
+
+  it("counts the labels it prints: a row left out of the totals gets none", () => {
+    const list = bookshelf();
+    list.rows[1] = { ...list.rows[1], included: false };
+    expect(labelRows(list).map((r) => r.name)).toEqual(["Side", "Top", "Toe kick", "Back panel"]);
+    expect(readPdf(labelsPdf(list, "Bookshelf")).text[0].filter((t) => t.startsWith("×"))).toHaveLength(4);
   });
 });

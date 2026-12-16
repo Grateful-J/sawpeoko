@@ -43,7 +43,7 @@ import { overflowOps, sawDefaults, sheetSetOps } from "./nesting/sheetset";
 import { pieceFileName, pieceSvg, SVG_TYPE } from "./nesting/svg";
 import { grainOverlay } from "./cutlist/arrows";
 import { csvBytes, CSV_TYPE } from "./cutlist/csv";
-import { labelsPdf, reportPdf } from "./cutlist/documents";
+import { labelRows, labelsPdf, reportPdf } from "./cutlist/documents";
 import { bandingByItem, followRounding, GRAIN_WORDS, resolveRounding, sizeStyle, type RoundingChoice } from "./cutlist/format";
 import { loadCutRounding, saveCutRounding } from "./cutlist/rounding-store";
 import { currencyForLocale, priceList, shoppingCsvBytes, shoppingList, SHOPPING_CSV_TYPE, type ShopPrefs } from "./cutlist/shopping";
@@ -4739,7 +4739,7 @@ export function App() {
           onCsv: () => void saveCut(csvBytes, "cut list.csv", CSV_TYPE, "the cut list as a spreadsheet"),
           onPdf: () => void saveCut((l) => reportPdf(l, cutTitle), "cut list.pdf", PDF_TYPE, "the cut list report"),
           onPrint: printCut,
-          onLabels: () => void saveCut((l) => labelsPdf(l, cutTitle), "labels.pdf", PDF_TYPE, `${plural(cutList?.rows.length ?? 0, "label")} on Avery 5160-size sheets`),
+          onLabels: () => void saveCut((l) => labelsPdf(l, cutTitle), "labels.pdf", PDF_TYPE, `${plural(cutList ? labelRows(cutList).length : 0, "label")} on Avery 5160-size sheets, one per row of the list. One per piece, with its number and cabinet: the PDF in Nesting`),
           nestOpen,
           onNest: toggleNest,
           // #56: the glue-up notes only from a nesting of the model as it is now and of the

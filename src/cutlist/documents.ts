@@ -1,5 +1,5 @@
 // The cut list as paper (lane 7): a report PDF (the table, the totals and the notes, as many
-// Letter pages as it takes) and a label sheet PDF (one label per part, laid out for Avery
+// Letter pages as it takes) and a label sheet PDF (one label per row, laid out for Avery
 // 5160-style sheets: 30 labels, 3 across and 10 down, 2 5/8 x 1 in).
 import type { CutList } from "../kernel/types";
 import { fit, LETTER, PdfDoc, textWidth, type PdfPage } from "./pdf";
@@ -129,13 +129,16 @@ export function labelSlot(k: number): { page: number; x: number; y: number } {
   return { page: Math.floor(k / per), x: LABEL_SHEET.left + col * LABEL_SHEET.pitchX, y: LETTER[1] - LABEL_SHEET.top - (row + 1) * LABEL_SHEET.pitchY };
 }
 
-/** One label per part: name and quantity, size, material, and the grain as words and an arrow.
- * A part that is not a solid says so on its material line; a part left out of the totals
- * gets no label (lane 15). */
+/** The rows that get a label: a part left out of the totals gets none. */
+export const labelRows = (list: CutList) => list.rows.filter((row) => row.included !== false);
+
+/** One label per row of the list: name and quantity, size, material, and the grain as words and an arrow.
+ * A part that is not a solid says so on its material line. A label per piece, with its tag
+ * and cabinet, is the nesting booklet's (src/nesting/partlabels.ts). */
 export function labelsPdf(list: CutList, title: string, opts: { outlines?: boolean } = {}): Uint8Array {
   const doc = new PdfDoc({ title: `Labels: ${title}`, creator: "Sawhorse" });
   const { width: w, height: h } = LABEL_SHEET;
-  list.rows.filter((row) => row.included !== false).forEach((row, k) => {
+  labelRows(list).forEach((row, k) => {
     const slot = labelSlot(k);
     while (doc.pages.length <= slot.page) doc.page();
     const p = doc.pages[slot.page];
