@@ -137,6 +137,13 @@ const verified = new Map();
 let rowKey = "";
 const previewOn = () => !!kept && editing !== null && (reviewOpen || sinkSpace(kept));
 
+/** The cabinet the panel edits was made as one kind and changed to another: its settings before, its name and kind now,
+ * the settings it was first built with as that (null until it is), and the document it is in. Picking the next cabinet's kind with the last one still selected does this, unmeant.
+ * @typedef {{ was: Sizes, name: string, preset: string, begun: Sizes | null, doc: number }} Became */
+let became = /** @type {Became | null} */ (null);
+/** Whether `b` is about the cabinet in the panel, as it is now (not undone, not another one). @param {Became | null} b @returns {b is Became} */
+const sameCabinet = (b) => !!b && b.doc === docCount && editing !== null && !!kept && kept.name === b.name && JSON.stringify(kept) !== JSON.stringify(b.was);
+
 /** @param {Field[]} out @param {Sizes} built @param {number} id */
 function reviewFields(out,built,id) {
   const checks = measurements(built);
@@ -1350,6 +1357,8 @@ function body() {
   const out = [];
   // While a cabinet is selected the panel edits it: New cabinet leaves it and starts the next one.
   if (editing !== null) out.push({ type: "button", id: "newCabinet", label: "New cabinet" });
+  if (sameCabinet(became))
+    out.push({ type: "note", id: "became", text: `${became.was.name} is now ${became.name}.`, tone: "info" }, { type: "button", id: "keepBoth", label: `Keep ${became.was.name} too`, primary: true });
   if (editing !== null && kept && projectPulls() && pullsDiffer(sizes, projectPulls()))
     out.push({ type:"button", id:"projectEdge", label:"Use the project's pulls", primary:true });
   if (edgeCount > 1) out.push({type:"button", id:"edgeAll", label:`Use the project's ${edgeWhat} on ${edgeCount} cabinets`});
@@ -1595,24 +1604,14 @@ const panel = await ui.registerPanel({
         }
         return refresh();
       }
-      // On a ladder base (the project's) a cabinet starts with no toe kick, its box the kick shorter: the base frame's own arithmetic.
-      const typed = read(values);
-      let started = applyPreset(typed, p, metric());
-      // A width typed before the pick stays: the pick sets the rest.
-      if (typedWidth) started = { ...started, width: typed.width };
-      let next = project?.base === "frame" ? withoutKick(started) : started;
-      // With the project's heights, it starts at the height the project gives its kind (wall, tall or base); the planner then takes or refuses it as always.
-      const h = projectHeight(project, heightKind(started));
-      if (h !== null) next = { ...next, height: h };
-      // The project's pulls for its kind (pulls.js), when it sets them.
-      if (project?.shared) next = { ...next, ...sharedPatch(next, project.shared), ownShared: false };
-      next = { ...next, ...pullPatch(next, project?.pulls ?? null), ownPulls: false };
-      next = withSheets({ ...next, ...shopPatch(project) }, project);
+      const next = startedAs(p, read(values), typedWidth);
       if (previewOn()) {
         proposal = {preset:chosen,sizes:next,error:planCabinet(next,planMetric()).error};
         shown = "";
         return refresh();
       }
+      // A cabinet that was made is another kind now: both are one press away (Keep both).
+      if (editing !== null && kept) became = { was: sameCabinet(became) ? became.was : kept, name: next.name, preset: chosen, begun: null, doc: docCount };
       presetId = chosen;
       typedWidth = false;
       sizes = next;
@@ -1761,6 +1760,7 @@ const panel = await ui.registerPanel({
         return refresh();
       }
       if (id === "newCabinet") return startNew();
+      if (id === "keepBoth") return keepBoth();
       if (id === "bowlFit") {
         sizes = read(values);
         if (bowlShort(sizes)) sizes = { ...sizes, width: bowlWidth(sizes, planMetric()) };
@@ -2074,6 +2074,7 @@ async function syncOnce() {
     typedWidth = false;
     presetId = "";
     kept = f?.sizes ?? null;
+    if (became && !became.begun && sameCabinet(became)) became.begun = kept;
     keptUnits = f ? f.metric : metric();
     why = f ? whyNot(f, snap) : null;
     replace = f && !f.sizes ? "Rebuild it" : null;
@@ -2330,6 +2331,45 @@ async function startNew() {
   }
   await refresh();
   await ui.notify(`New cabinet: ${freeName(draft.name, taken)}. Generate adds it.`);
+}
+
+/** A cabinet's settings as a starting point begins them in this project. @param {string} p a preset's id @param {Sizes} from @param {boolean} keepWidth a width typed before the pick stays: the pick sets the rest */
+function startedAs(p, from, keepWidth) {
+  let started = applyPreset(from, p, metric());
+  if (keepWidth) started = { ...started, width: from.width };
+  // On a ladder base (the project's) a cabinet starts with no toe kick, its box the kick shorter: the base frame's own arithmetic.
+  let next = project?.base === "frame" ? withoutKick(started) : started;
+  // With the project's heights, it starts at the height the project gives its kind (wall, tall or base); the planner then takes or refuses it as always.
+  const h = projectHeight(project, heightKind(started));
+  if (h !== null) next = { ...next, height: h };
+  // The project's pulls for its kind (pulls.js), when it sets them.
+  if (project?.shared) next = { ...next, ...sharedPatch(next, project.shared), ownShared: false };
+  next = { ...next, ...pullPatch(next, project?.pulls ?? null), ownPulls: false };
+  return withSheets({ ...next, ...shopPatch(project) }, project);
+}
+
+/** The cabinet that was changed to another kind goes back to what it was, in its place, and the panel shows the other kind as a new
+ * cabinet, with what was changed on it since. Generate adds it. */
+async function keepBoth() {
+  const b = became;
+  if (!sameCabinet(b)) return;
+  // What was set on it after the pick goes with it.
+  /** @type {Record<string, unknown>} */
+  const since = {};
+  const [now, begun] = /** @type {Record<string, unknown>[]} */ (/** @type {unknown} */ ([sizes, b.begun ?? sizes]));
+  for (const k of Object.keys(now)) if (JSON.stringify(now[k]) !== JSON.stringify(begun[k])) since[k] = now[k];
+  await flushEdit();
+  if (!sameCabinet(b) || editing === null) return;
+  const id = editing;
+  await exclusive(() => generateNow("update", b.was, id));
+  // Refused: the message said why, and it is as it was before the press.
+  if (kept?.name !== b.was.name) return;
+  became = null;
+  await startNew();
+  sizes = draft = { ...startedAs(b.preset, draft, false), ...since };
+  shown = "";
+  await refresh();
+  await ui.notify(`${b.was.name} is back. ${freeName(draft.name, taken)} is next: Generate adds it.`);
 }
 
 /** A change to a cabinet was refused: the panel goes back to what the model is. @param {number} id */
