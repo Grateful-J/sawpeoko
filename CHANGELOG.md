@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Turning a plugin on, 2026-12-16)
+
+- **The question before the cabinet and room tools are turned on is nine short lines**: what it is, what it asks for by name, and **What each one means** for the rest. A plugin that did not come with the app, or one that asks for more than before, still shows everything at once.
+- **It always fits the window**, with Enable and Cancel in reach. Its title was off the top of a laptop's screen.
+
 ### Fixed (The cabinet over the fridge, 2026-12-16)
 
 - **An upper hung higher than the others is no longer "not the project's height".** The list offered to make the cabinet over a refrigerator 39 in tall from where it hangs, through the ceiling. One hung more than 1/2 in above the project's upper bottom keeps its own height.
