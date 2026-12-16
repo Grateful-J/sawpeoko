@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (A pantry's fit report, 2026-12-16)
+
+- **The fit report no longer says a pantry's trays cannot come out.** It took the pantry's doors for part of its box. The parts and the cut files were right and are the same.
+
 ### Fixed (Drawers on no sheet, 2026-12-16)
 
 - **Parts drawn for a sheet that is in Stock at another thickness are one question, not a line each.** "92 parts are drawn 0.52 in thick. Your 4 x 4 sheet, 1/2 is set to 0.45 in. What does it measure?" One press sets the sheet (one undo step), or **Something else…** opens Project setup on its sheets. The same button is on the dialog that refuses the files.

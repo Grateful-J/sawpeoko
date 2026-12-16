@@ -89,7 +89,7 @@ function groupOf(name: string): { id: string; title: string; kind: GroupKind } {
   if (d) return { id: `drawer-${d[1]}`, title: `Drawer ${d[1]}`, kind: "drawer" };
   const t = /^Tray (\d+) /.exec(name);
   if (t) return { id: `tray-${t[1]}`, title: `Tray ${t[1]}`, kind: "tray" };
-  if (/^(Left |Right )?door$/i.test(name) || /^Door \d+$/.test(name)) return { id: "doors", title: "Doors", kind: "doors" };
+  if (/^(Left |Right )?door( \d+)?$/i.test(name)) return { id: "doors", title: "Doors", kind: "doors" };
   if (/(end panel|filler)$/i.test(name)) return { id: "ends", title: "Ends and fillers", kind: "ends" };
   return { id: "box", title: "Box", kind: "box" };
 }
