@@ -19,3 +19,15 @@ export function writers(units) {
     unit: (/** @type {string} */ text) => withUnit(text, units.system(), short()),
   };
 }
+
+/**
+ * A refusal in the document's own units. The planner writes both ("914.4 mm (36.000 in)"): a person working in inches reads
+ * "36 in", one in millimetres "914.4 mm". A maker's own number ("bored 5 mm from the edge") stands as it is.
+ * @param {string} text @param {boolean} metric
+ */
+export function ownUnits(text, metric) {
+  const short = (/** @type {string} */ n) => String(Number(n));
+  return text
+    .replace(/(\d+(?:\.\d+)?) mm \((\d+(?:\.\d+)?) in\)/g, (_, mm, inch) => (metric ? `${mm} mm` : `${short(inch)} in`))
+    .replace(/(\d+(?:\.\d+)?) x (\d+(?:\.\d+)?) in \((\d+(?:\.\d+)?) x (\d+(?:\.\d+)?) mm\)/g, (_, a, b, c, d) => (metric ? `${c} x ${d} mm` : `${short(a)} x ${short(b)} in`));
+}

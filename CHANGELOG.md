@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (A way out of every refusal, 2026-12-16)
+
+- **A cabinet that cannot be built has its cure under the reason, a button each.** "This sink needs a base cabinet at least 36 in wide; this one is 30 in." **Make it 36 in wide**. Up to three, the smallest change first, and several settings in one button when one alone does not do it. The planner tries every one before it is offered, so a button never leads to another refusal. None changes a sheet, the bit, the fit or the drilling, or makes a weaker joint.
+- **A refusal is in the units you work in**, not "914.4 mm (36.000 in)".
+
 ### Fixed (A pantry's fit report, 2026-12-16)
 
 - **The fit report no longer says a pantry's trays cannot come out.** It took the pantry's doors for part of its box. The parts and the cut files were right and are the same.

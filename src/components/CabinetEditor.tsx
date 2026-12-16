@@ -21,7 +21,8 @@ function CabinetEditor(props: PluginPanelProps) {
   const basics: PanelField[] = [];
   for (const field of props.fields) {
     if (field.type === "section") sections.push(field);
-    else if (field.id && (actions.has(field.id) || field.id === "sinkPicker")) footer.push(field);
+    // The ways out of a refusal (way_0 to way_2) stay under it.
+    else if (field.id && (actions.has(field.id) || field.id === "sinkPicker" || field.id.startsWith("way_"))) footer.push(field);
     else if (field.id === "overFridge" || field.id === "overDepth") fridge.push(field);
     else if (!sections.length) basics.push(field);
     else body.push(field);

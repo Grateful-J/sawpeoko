@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { formatLength, UNIT_SYSTEMS, type UnitSystem } from "../lib/units";
 import { differences } from "../../plugins/cabinet-generator/differ.js";
 import { overFridgeSpace } from "../../plugins/cabinet-generator/overfridge.js";
-import { writers } from "../../plugins/cabinet-generator/unitsay.js";
+import { writers, ownUnits } from "../../plugins/cabinet-generator/unitsay.js";
 import { applyPreset, defaults, phrase } from "../../plugins/cabinet-generator/cabinet.js";
 import { finishedLine } from "../../plugins/cabinet-generator/trim.js";
 
@@ -106,5 +106,20 @@ describe("the text modules write the document's unit", () => {
     expect((overFridgeSpace({ ...space, fmt: mm.said }) as { error: string }).error).toMatch(/^There is no room above the refrigerator: its top with its clearance is 1725.4 mm, the upper top 1720 mm:/);
     // As it was with no writer: eighths of an inch.
     expect((overFridgeSpace(space) as { error: string }).error).toMatch(/is 67.875 in, the upper top 67.75 in:/);
+  });
+});
+
+describe("a refusal in the document's own units", () => {
+  const sink = "This sink needs a base cabinet at least 914.4 mm (36.000 in) wide; this one is 762 mm (30.000 in).";
+  it("is in inches or in millimetres, not both", () => {
+    expect(ownUnits(sink, false)).toBe("This sink needs a base cabinet at least 36 in wide; this one is 30 in.");
+    expect(ownUnits(sink, true)).toBe("This sink needs a base cabinet at least 914.4 mm wide; this one is 762 mm.");
+    expect(ownUnits("at most half the stock (9.1 mm (0.359 in)) deep.", false)).toBe("at most half the stock (0.359 in) deep.");
+    expect(ownUnits("the opening is 14.750 x 10.670 in (374.7 x 271 mm) inside", false)).toBe("the opening is 14.75 x 10.67 in inside");
+  });
+  it("leaves a maker's own number as it is", () => {
+    const blum = "Set Boring distance to at least 6 mm, or band the doors with a thinner band. Sides 12 to 16 mm (15/32 to 5/8 in) thick.";
+    expect(ownUnits(blum, false)).toBe(blum);
+    expect(ownUnits(blum, true)).toBe(blum);
   });
 });

@@ -38,8 +38,9 @@ import { fingerprint, ladderNote, ladderState } from "./ladderfit.js";
 import { blindFixes, checksAround, cornerPlace, stripDefault } from "./blindrow.js";
 import { deadCorner, deadSide } from "./deadcorner.js";
 import { fillOffers } from "./filloffers.js";
-import { writers } from "./unitsay.js";
+import { writers, ownUnits } from "./unitsay.js";
 import { withNext } from "./nextstep.js";
+import { waysOut } from "./waysout.js";
 import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
@@ -1449,8 +1450,25 @@ function body() {
   if (editing === null) out.push(len("overDepth", "Depth over the fridge", overDepth), { type: "button", id: "overFridge", label: "Cabinet over the fridge" });
   out.push({ type: "button", id: "generate", label: generateLabel(place, anchor?.name ?? null, editing !== null), primary: true });
   if (editing !== null && replace) out.push({ type: "button", id: "replace", label: replace });
-  out.push({ type: "note", id: "status", text: "" }, { type: "note", id: "summary", text: "" });
+  out.push({ type: "note", id: "status", text: "" });
+  // Under a refusal, the changes that cure it.
+  ways = waysNow();
+  ways.forEach((w, i) => out.push({ type: "button", id: `way_${i}`, label: w.label }));
+  out.push({ type: "note", id: "summary", text: "" });
   return out;
+}
+/** The ways out of the refusal in the panel (waysout.js), a button each. @type {{ label: string, sizes: Sizes }[]} */
+let ways = [];
+/** The last ones worked out, and for what: typing elsewhere in the panel does not work them out again. */
+let waysKept = { key: "", ways: /** @type {typeof ways} */ ([]) };
+/** The ways out for the cabinet in the panel: none when it can be built, or when what is wrong is the corner it would stand at. */
+function waysNow() {
+  if (editing !== null && why) return [];
+  if (cornerNow(sizes) || deadNow(sizes)) return [];
+  const m = planMetric();
+  const key = JSON.stringify([sizes, m]);
+  if (key !== waysKept.key) waysKept = { key, ways: waysOut(sizes, m, said) };
+  return waysKept.ways;
 }
 
 /** @param {Sizes} s */
@@ -1499,7 +1517,7 @@ const idsOf = (/** @type {Field[]} */ fields) => fields.map((x) => ("id" in x &&
 async function refresh() {
   const b = body();
   const fit = b.find(f=>f.type==="button" && f.id==="spiceFit");
-  const ids = idsOf(b) + edgeCount + (fit?.type === "button" ? fit.label : "");
+  const ids = idsOf(b) + edgeCount + (fit?.type === "button" ? fit.label : "") + ways.map((w) => w.label).join("|");
   if (ids !== shown) {
     shown = ids;
     lastSent.delete("cabinet");
@@ -1772,6 +1790,23 @@ const panel = await ui.registerPanel({
         } else if (!why) liveUpdate();
         return refresh();
       }
+      const way = /^way_(\d)$/.exec(id);
+      if (way) {
+        const pressedLabel = ways[Number(way[1])]?.label;
+        sizes = read(values);
+        // Worked out again for what the panel holds now: a number typed since the button was drawn has its own ways out.
+        const to = waysNow().find((w) => w.label === pressedLabel);
+        if (to) {
+          if (to.sizes.width !== sizes.width) typedWidth = true;
+          sizes = to.sizes;
+        }
+        shown = "";
+        if (editing === null) {
+          draft = sizes;
+          void storage.app.set("sizes", sizes);
+        } else if (!why) liveUpdate();
+        return refresh();
+      }
       if (id === "microFit" || id === "spiceFit") {
         sizes = read(values);
         sizes = (id === "spiceFit" ? spiceRoom(sizes).fit?.sizes : microFit(sizes)) ?? sizes;
@@ -1860,7 +1895,7 @@ async function explain() {
       editing !== null && why
         ? { text: why, tone: "warning" }
         : wrong
-          ? { text: editing === null ? wrong : `${wrong} The cabinet keeps its last good build.`, tone: "warning" }
+          ? { text: editing === null ? ownUnits(wrong, metric()) : `${ownUnits(wrong, metric())} The cabinet keeps its last good build.`, tone: "warning" }
           : editing === null
             ? { text: withNext(`Adds ${freeName(sizes.name, taken)}: ${what}${anchor && place !== "apart" ? `, ${place === "right" ? "right of" : place === "left" ? "left of" : deadSide(place) ? "at a dead corner, " + deadSide(place) + " of" : "around the corner from"} ${anchor.name}'s row` : ""}.`, stepState()), tone: "info" }
             : { text: withNext(`${sizes.name} is selected: this panel edits it. New cabinet starts the next one.`, stepState()), tone: "info" },
@@ -2152,7 +2187,7 @@ async function applyEdgeHardware() {
     const s = onProject(c.sizes, snap.project);
     if (!s.hardware && ((!s.zenyoung && s.doorPull === "goldenwarm") || s.drawerPull === "goldenwarm")) return warn(`Turn on hardware drilling for ${c.name} first.`);
     const planned = planCabinet(s,c.metric);
-    if (planned.error) return warn(c.name + ": " + planned.error);
+    if (planned.error) return warn(c.name + ": " + ownUnits(planned.error, metric()));
     const items = addParts(batch,assemblyParts(planned,s),c.world,need(sheetsOf(s)));
     const ref = batch.makeComponent(items,`${s.name} ${f(s.width)} x ${f(s.height)} x ${f(s.depth)}`);
     batch.rename({node:ref.node},c.name);
@@ -2492,7 +2527,7 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   const planned = planCabinet(s, m);
   if (planned.error) {
     // A live change that cannot be made: the panel's note says why.
-    if (mode === "new" || force) await ui.notify(planned.error, { kind: "warning" });
+    if (mode === "new" || force) await ui.notify(ownUnits(planned.error, metric()), { kind: "warning" });
     return;
   }
   const path = openPath(snap);
