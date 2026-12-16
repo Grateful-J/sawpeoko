@@ -92,5 +92,6 @@ Enable **Room layout** and **Cabinet generator** in Kitchen → Plugins. If you 
 | Rows and base frames: a thickness is not a project sheet | Choose its sheet in **4 · Materials** |
 | Blind corner warning: a cabinet stands round a corner in front of another's fronts | **Make Base 1 blind: right end in the corner** |
 | A cabinet's label is gone after a rebuild | **Label cabinets** in the room check |
+| The Cabinet panel says a cabinet cannot be built | Press one of the buttons under the reason (**Make it 36 in wide**). Each one was planned first, so it can be built |
 | Carbide Create files or CNC files refused | Read the reason in the Nesting section and fix that item; nothing is saved until it passes |
 | The save gives one .zip, not a folder | Use Chrome or Edge, which ask for a folder once |

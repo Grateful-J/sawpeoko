@@ -42,3 +42,17 @@ it("keeps an edit separate from duplicating the selected cabinet", () => {
   fireEvent.click(screen.getByText("New cabinet"));
   expect(onAction).toHaveBeenCalledExactlyOnceWith("newCabinet");
 });
+
+it("keeps the ways out of a refusal right under it, by the button they enable", () => {
+  const { onAction } = editor([
+    { type: "section", id: "secSize", label: "1 · Size", value: true, summary: "30 × 34" },
+    { type: "button", id: "generate", label: "Generate cabinet", disabled: true },
+    { type: "note", id: "status", text: "It must be 36 in wide.", tone: "warning" },
+    { type: "button", id: "way_0", label: "Make it 36 in wide" },
+  ]);
+  const way = screen.getByText("Make it 36 in wide");
+  expect(way.closest(".cabinet-footer")).toBeTruthy();
+  expect(screen.getByText("It must be 36 in wide.").compareDocumentPosition(way) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(way);
+  expect(onAction).toHaveBeenCalledExactlyOnceWith("way_0");
+});

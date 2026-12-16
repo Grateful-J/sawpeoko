@@ -63,6 +63,10 @@ Before cutting real plywood, do [Set up your shop once](#set-up-your-shop-once):
 
 Do this once per shop. The cabinet settings are remembered for the next cabinet (the plugin's own store), and the stock library and nesting settings are saved with each model.
 
+### When a cabinet cannot be built
+
+The panel says why, and the changes that cure it are buttons under the reason: **Make it 36 in wide**, **Back in a groove**. How they are found (`waysout.js`): the settings the refusal names are changed to the nearest round value the planner takes (1/2 in or 10 mm for the cabinet's size, 1/16 in or 1 mm for a dado). When that only meets the next refusal, that one's settings are changed too, up to three in one button. Every button's cabinet has been planned before it is offered. The sheets, the bit, the fit, the drilling, the style and the toe kick are never changed, dados and a back are never taken away.
+
 ### 1. Measure your plywood
 
 Every dado, groove and rabbet is cut to the thickness you type, not the thickness the yard sells. Measure a few sheets with calipers, take the average, and type it in the cabinet panel's **4 · Materials** group:
