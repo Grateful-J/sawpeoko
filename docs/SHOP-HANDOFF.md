@@ -7,6 +7,16 @@
 3. **Reconcile.** Bring the other saved copy over. In **Cut list > Progress > Switch computers**, choose **Compare progress**. This reads the other file's cut record without opening it over your design. Compare actual marks and failures against the labelled parts. A different layout needs a fresh review. Equal counts or revision numbers do not prove the histories agree.
 4. **Resume deliberately.** Keep both originals. Choose one working copy, account for verified marks in Progress and review any design edits separately. Recheck the model, sheets and CAM files before resuming. There is no automatic merge. While disconnected, coordinate who is physically cutting a given batch.
 
+## Match an export to the pieces on the bench
+
+1. In **Cut list > Nesting**, tick **Include batch index** before saving **Carbide Create files** or **CNC files**. Save the project afterward. Move the whole folder or ZIP with the project.
+2. Match the eight characters at the end of the folder name to the batch shown beside each sheet in **Progress**. Hover over the batch for the full ID. If the IDs disagree, stop and find the matching folder.
+3. Follow `Run sheet.txt` or `Job sheets.txt` for CAM. Write the batch, sheet and tag on the piece as it comes off. For example, `A12B34CD S5 #3a` means sheet 5 and tag 3a from one export.
+4. Use `Part index.txt` to gather pieces by cabinet. The first table maps sheet numbers to files. Boards and track saw pieces have no CNC file. The boxes below are for ticking pieces off at the bench.
+5. Keep earlier folders for sheets still in Progress. A recut index lists only the new export. Use the replacement piece's batch and sheet even when its tag matches the failed piece.
+
+Each indexed save gets a new full ID, even for another export of the same layout. The short code is a convenience. Compare the full ID at the foot of the index when in doubt. `Batch.json` records the sheet paths, tags, cabinet and item references, and SHA-256 of each original CNC file. The app does not verify files edited after export. Cabinet numbers such as `[N12]` distinguish identical names within that export only. Rebuild and undo can change or reuse them. Separate Build plans and diagram downloads have no batch ID.
+
 ## Sync implementation plan
 
 The two machines can both edit. They need independent durable copies, change history and conflict handling. A larger revision counter or later clock cannot settle a disagreement.
@@ -40,7 +50,7 @@ Chromium at 1280 × 720, empty profile, basic downloads, one Base cabinet, 9 par
 | Run sheet starts at 01, Progress at 02. The latter tries to finish cabinets and keep space for recuts. The run sheet also calls multiple files sheet 1 within their material. | The operator has to guess which sequence and number to use. | 2. Explain the two orders and show the exact saved filename beside each remaining sheet. Check a sheet marked out of sequence. Leave file contents and scheduling alone. |
 | The illustrated assembly steps are short. The first dry-fit instruction comes at step 6, after closing the box. | A person following one drawing at a time can glue too soon. | 3. Move the dry-fit cue to step 1 of each glued box. Keep screw-only instructions separate. Verify stacked boxes and printed PDFs. |
 | A fully marked sheet count can hide a failed part. Unplaced parts are outside the Progress totals. | One view can look complete while pieces are missing. | 4. Distinguish sheet marks from verified part completion. Check failed, unplaced and replaced parts. |
-| Separate exports use the same project and date. Build plans use a fresh whole-job nest. Recuts can have new sheet numbers. | A matching date or tag alone cannot identify a batch. | 5. Tested a left side on S2 replaced on S5. The whole-job checklist still printed S2. Use Progress for verified sheet numbers and print Check for unmatched rows. Next, propose a batch index mapping each saved filename to sheet, tag, cabinet and part. Keep existing CNC names. Flag mismatches before printing. |
+| Separate exports use the same project and date. Build plans use a fresh whole-job nest. Recuts can have new sheet numbers. | A matching date or tag alone cannot identify a batch. | 5. Tested a left side on S2 replaced on S5. The whole-job checklist still printed S2. Use Progress for verified sheet numbers and print Check for unmatched rows. Optional batch indexes link each saved filename to sheet, tag, cabinet and part. CNC names stay the same. Flag mismatches before printing. |
 | The checklist is paper. Cut marks end before assembly. | A cut cabinet can still need banding, hardware or installation. | 6. Add independent cabinet milestones after reliable identity across rename, duplication, split and rebuild. Never infer installation from cutting. Test reopen, undo and invalidation after edits. |
 
 The long workflow works as a reference. Keep the immediate action and identifier visible in the app, and put explanations behind a disclosure. Test the next pass with a run, a drawer stack, an oversized part and a failed recut.

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { readPdf } from "../src/cutlist/pdf";
@@ -95,7 +96,11 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   await expect(figures).toHaveCount(1, { timeout: 20_000 });
   await expect(figures.first()).toHaveAttribute("data-piece", String(n.pieces.length + 1));
   await expect(figures.first().locator("g.part")).toHaveAttribute("data-tag", tag);
-  const again = await save(page, 2);
+  await section.getByLabel("Include batch index").check();
+  const again = await save(page, 4);
+  const replacement = JSON.parse(again.find((f) => f.name === "Batch.json")!.bytes.toString());
+  expect(replacement.sheets).toHaveLength(1);
+  expect(replacement.sheets[0]).toMatchObject({ no: n.pieces.length + 1, parts: [{ tag }] });
   expect(again[0].name.startsWith(`${String(n.pieces.length + 1).padStart(2, "0")} `)).toBe(true);
   await expect(page.getByTestId("cuts-recut")).toHaveCount(0, { timeout: 20_000 });
   await expect(sum).toContainText(`${n.pieces.length} to go`);
@@ -124,6 +129,10 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   await page.getByRole("tab", { name: "Cut list" }).click();
   await expect(sum).toContainText(`${on - 1} of ${parts} parts cut`, { timeout: 30_000 });
   await expect(sum).toContainText(`${n.pieces.length} to go`);
+  await progress.getByText(/Remaining sheets \(/).click();
+  const remaining = progress.locator("li[data-sheet]");
+  await expect(remaining.filter({ hasText: "Batch" })).toHaveCount(1);
+  await expect(progress.locator(`li[data-sheet="${n.pieces.length + 1}"]`)).toContainText(replacement.id.slice(0, 8).toUpperCase());
 });
 
 test("the project carries a failed part to a clean computer without local recovery", async ({ page, browser }) => {
@@ -192,5 +201,60 @@ test("the project carries a failed part to a clean computer without local recove
     await expect(panel).toContainText("here cut · other uncut");
   } finally {
     await other.close();
+  }
+});
+
+test("indexed jobs identify the export while preserving the actual CNC files", async ({ page }) => {
+  test.setTimeout(180_000);
+  const section = await shop(page);
+  await page.locator('[data-jump-to="progress"]').click();
+  const box = section.getByLabel("Include batch index");
+  await expect(box).not.toBeChecked();
+  const n = await nest(page);
+  const count = n.pieces.filter((p) => !p.saw && p.kind === "sheet").length;
+  const cnc = () => savedFiles(page, count + 1, async () => {
+    await section.getByRole("button", { name: "CNC files", exact: true }).click();
+    await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: /^(Yes, cut|Save the CNC files anyway)$/ }).first().click();
+  });
+  const ids = new Set<string>();
+  // Like cabinetFiles.wasm.test.ts, hold the writer's random IDs steady for a byte
+  // comparison. Restore normal randomness for the second indexed save and all DXFs.
+  const fixedIds = () => page.evaluate(() => {
+    let seq = 0;
+    crypto.randomUUID = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}` as ReturnType<Crypto["randomUUID"]>;
+  });
+  for (const exportJob of [() => save(page, count + 1), cnc]) {
+    await box.uncheck();
+    if (exportJob !== cnc) await fixedIds();
+    const original = await exportJob();
+    expect(original).toHaveLength(count + 1);
+    await box.check();
+    for (let i = 0; i < 2; i++) {
+      if (exportJob !== cnc) {
+        if (!i) await fixedIds();
+        else await page.evaluate(() => Reflect.deleteProperty(crypto, "randomUUID"));
+      }
+      const indexed = await exportJob();
+      expect(indexed).toHaveLength(original.length + 2);
+      const index = indexed.find((f) => f.name === "Part index.txt")!.bytes.toString();
+      const { id, sheets } = JSON.parse(indexed.find((f) => f.name === "Batch.json")!.bytes.toString());
+      const code = id.slice(0, 8).toUpperCase();
+      expect(ids.has(id)).toBe(false);
+      ids.add(id);
+      expect(index).toContain(id);
+      expect(index).toContain(original[count].name);
+      expect(sheets).toHaveLength(n.pieces.length);
+      for (const f of original.slice(0, count)) {
+        const saved = indexed.find((x) => x.name === f.name)!;
+        if (!i || exportJob === cnc) expect(saved.bytes.equals(f.bytes), f.name).toBe(true);
+        expect(saved.path).toContain(` ${code}/CNC/${f.name}`);
+        const sheet = sheets.find((s: { path: string }) => s.path === `CNC/${f.name}`);
+        expect(sheet.sha256).toBe(createHash("sha256").update(saved.bytes).digest("hex"));
+        const placed = n.pieces.find((p) => p.index === sheet.no)!;
+        expect(sheet.parts.map((q: { tag: string }) => q.tag)).toEqual(placed.placements.map((q) => q.tag));
+        expect(index).toContain(`S${sheet.no}  CNC/${f.name}`);
+      }
+      await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);
+    }
   }
 });

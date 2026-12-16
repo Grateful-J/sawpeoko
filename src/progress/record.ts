@@ -4,6 +4,7 @@
 //
 // Each change advances rev locally. Offline copies can reach the same rev independently.
 import type { Nesting, StockPiece } from "../kernel/types";
+import { isBatch } from "../io/batch";
 import { unit, type Shape } from "./shape";
 
 export interface LogPart {
@@ -38,6 +39,8 @@ export interface LogSheet {
   size: [number, number, number];
   /** Its cut file, when one was saved. */
   file?: string;
+  /** The export this piece came from, including retained sheets from earlier batches. */
+  batch?: string;
   /** Minutes of cutting, estimated when its file was saved. */
   min?: number;
   /** When it was cut; absent: not yet. */
@@ -62,6 +65,7 @@ export interface PlanInfo {
   shapes: ReadonlyMap<string, Shape>;
   cabOf: (q: StockPiece["placements"][number]) => string | null;
   materialOf: (q: StockPiece["placements"][number], p: StockPiece) => string | null;
+  batch?: string;
   /** A saved sheet's file name and minutes, by its number. */
   files?: ReadonlyMap<number, { file: string; min?: number }>;
   now: Date;
@@ -84,6 +88,7 @@ function sheetOf(p: StockPiece, o: PlanInfo): LogSheet {
     stock: p.stock,
     material: p.material,
     size: [unit(p.thickness), unit(p.width), unit(p.length)],
+    ...(o.batch ? { batch: o.batch } : {}),
     ...(saved ? { file: saved.file, ...(saved.min !== undefined ? { min: Math.round(saved.min * 10) / 10 } : {}) } : {}),
     parts: p.placements.map((q) => {
       const shape = o.shapes.get(q.tag);
@@ -247,6 +252,7 @@ function sheet(v: unknown): LogSheet {
     stock: text(o.stock),
     material: maybe(o.material),
     size: ints(o.size, 3, 1) as LogSheet["size"],
+    ...(isBatch(o.batch) ? { batch: o.batch } : {}),
     ...(o.file !== undefined ? { file: text(o.file) } : {}),
     ...(o.min !== undefined ? { min: o.min as number } : {}),
     ...(o.cut !== undefined ? { cut: when(o.cut) } : {}),

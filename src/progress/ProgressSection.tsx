@@ -10,6 +10,7 @@ import { metres, sameShape, type Change, type Trim } from "./shape";
 import { finishes, type Question, type SheetState, type Status, type Want } from "./status";
 import type { Kept } from "./mirror";
 import type { Layout } from "./useCuts";
+import { batchCode } from "../io/batch";
 import { CompareProgress } from "./CompareProgress";
 import "./ProgressSection.css";
 
@@ -41,6 +42,10 @@ export interface ProgressProps {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const who = (p: { cab: string | null; name: string }) => (p.cab ? `${cabinetLabel(p.cab)} ${p.name}` : p.name);
+function Batch({ sheet }: { sheet: LogSheet }) {
+  return sheet.batch ? <small className="cuts-file" title={sheet.batch}> · Batch {batchCode(sheet.batch)}</small> : null;
+}
+
 const sheetName = (s: LogSheet) => `${s.kind === "board" ? "Board" : "Sheet"} ${s.no}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
@@ -192,7 +197,7 @@ export function ProgressSection(p: ProgressProps) {
           <b>Do not cut {s.stale.length === 1 ? sheetName(s.stale[0].sheet).toLowerCase() : `these ${s.stale.length}`}.</b> The model or the sheet's thickness changed after {s.stale.length === 1 ? "its file was" : "their files were"} saved.
           <details>
             <summary>What changed</summary>
-            <ul>{s.stale.map((r) => <li key={r.sheet.no}>{sheetName(r.sheet)}: {[...r.wrong.map(who), ...(r.thickness !== null ? [`the sheet is ${fineU(metres(r.thickness), units)} now, its file is for ${fineU(metres(r.sheet.size[0]), units)}`] : [])].join(", ")} <button type="button" className="linkish" onClick={() => { p.onCut(r.sheet.no, true); setAt(r.sheet.no); }}>It is already cut</button></li>)}</ul>
+            <ul>{s.stale.map((r) => <li key={r.sheet.no}>{sheetName(r.sheet)}<Batch sheet={r.sheet} />: {[...r.wrong.map(who), ...(r.thickness !== null ? [`the sheet is ${fineU(metres(r.thickness), units)} now, its file is for ${fineU(metres(r.sheet.size[0]), units)}`] : [])].join(", ")} <button type="button" className="linkish" onClick={() => { p.onCut(r.sheet.no, true); setAt(r.sheet.no); }}>It is already cut</button></li>)}</ul>
           </details>
         </div>
       ) : null}
@@ -219,7 +224,7 @@ export function ProgressSection(p: ProgressProps) {
 
       {shown ? (
         <div className="cuts-now" data-testid="cuts-just">
-          <b>{sheetName(shown)} is cut.</b> Click any part that failed.
+          <b>{sheetName(shown)} is cut.</b><Batch sheet={shown} /> Click any part that failed.
           <Sheet sheet={shown} onPart={(q) => p.onBad([q.id], !q.bad)} />
           <div className="cuts-do">
             <button type="button" className="btn primary" onClick={() => setAt(null)}>{shown.parts.some((q) => q.bad) ? "Done" : "All good"}</button>
@@ -229,7 +234,7 @@ export function ProgressSection(p: ProgressProps) {
         </div>
       ) : open ? (
         <div className="cuts-now" data-testid="cuts-next">
-          <b>Next{hasRuns && s.ready.length > 1 ? " by cabinet" : ""} · {sheetName(open.sheet).toLowerCase()}</b> <small>{line(open)}</small>
+          <b>Next{hasRuns && s.ready.length > 1 ? " by cabinet" : ""} · {sheetName(open.sheet).toLowerCase()}</b> <small>{line(open)}</small><Batch sheet={open.sheet} />
           {open.sheet.file ? <div className="cuts-file">{open.sheet.file}</div> : null}
           {s.ready.length > 1 && (
             <details>
@@ -263,7 +268,7 @@ export function ProgressSection(p: ProgressProps) {
           <ul className="cuts-list">
             {s.ready.map((r) => (
               <li key={r.sheet.no} data-sheet={r.sheet.no}>
-                <b>{sheetName(r.sheet)}</b> <small>{line(r)}{r.room ? " · kept for last, most room" : ""}</small>
+                <b>{sheetName(r.sheet)}</b> <small>{line(r)}{r.room ? " · kept for last, most room" : ""}</small><Batch sheet={r.sheet} />
                 {r.sheet.file && <div className="cuts-file">{r.sheet.file}</div>}
                 <button type="button" className="linkish" onClick={() => { p.onCut(r.sheet.no, true); setAt(r.sheet.no); }}>It is cut</button>
               </li>
@@ -274,7 +279,7 @@ export function ProgressSection(p: ProgressProps) {
       {s.cut.length ? (
         <details>
           <summary>Cut ({s.cut.length})</summary>
-          <ul className="cuts-list">{[...s.cut].sort((a, b) => b.cut!.localeCompare(a.cut!)).map((x) => <li key={x.no}><b>{sheetName(x)}</b> <small>{day(x.cut!)}{x.parts.some((q) => q.bad) ? ` · ${x.parts.filter((q) => q.bad).length} failed` : ""}</small> <button type="button" className="linkish" onClick={() => setAt(x.no)}>Open</button></li>)}</ul>
+          <ul className="cuts-list">{[...s.cut].sort((a, b) => b.cut!.localeCompare(a.cut!)).map((x) => <li key={x.no}><b>{sheetName(x)}</b><Batch sheet={x} /> <small>{day(x.cut!)}{x.parts.some((q) => q.bad) ? ` · ${x.parts.filter((q) => q.bad).length} failed` : ""}</small> <button type="button" className="linkish" onClick={() => setAt(x.no)}>Open</button></li>)}</ul>
         </details>
       ) : null}
     </section>
