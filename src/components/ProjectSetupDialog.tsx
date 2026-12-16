@@ -26,6 +26,8 @@ const BlankPreview=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankPrev
 const WallSurvey = lazy(() => import("./WallSurvey"));
 
 export interface ProjectSetupDialogProps {
+  /** The step it opens on; the first one when not said. */
+  start?: Step;
   wallData?: WallData;
   units: UnitSystem;
   rounding: Units;
@@ -73,7 +75,7 @@ function NoGrain({ checked, onChange, field }: { checked: boolean; onChange: (v:
 
 export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const [s, setS] = useState<ProjectSetup>(p.initial);
-  const [step, showStep] = useState<Step>("hardware");
+  const [step, showStep] = useState<Step>(p.start ?? "hardware");
   const [walls, showWalls] = useState(false);
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLElement>(null);

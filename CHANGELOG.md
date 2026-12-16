@@ -6,7 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Fixed (Drawers on no sheet, 2026-12-16)
 
-- **Each reason a part is on no stock is said once**, with the thickness in it.
+- **Parts drawn for a sheet that is in Stock at another thickness are one question, not a line each.** "92 parts are drawn 0.52 in thick. Your 4 x 4 sheet, 1/2 is set to 0.45 in. What does it measure?" One press sets the sheet (one undo step), or **Something else…** opens Project setup on its sheets. The same button is on the dialog that refuses the files.
+- **Each reason a part is on no stock is said once**, with the thickness in it, and the parts under it by name. The track saw is no longer offered for parts it has no sheet for.
 
 ### Added (The plan in sight, 2026-12-15)
 
