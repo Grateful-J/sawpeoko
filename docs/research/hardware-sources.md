@@ -52,3 +52,18 @@ From TCL's [user manual](https://static.helpjuice.com/helpjuice_production/uploa
 | Outlet | no place given; "Do not locate multiple portable socket-outlets or portable power supplies at the rear of the appliance." | p. 6 |
 
 What Sawhorse does with it: the opening starts at 24 in and is checked at least 23-13/16 in wide and 33-1/4 in under the countertop (the next sixteenths over TCL's "more than 23.8" and "33.2", so the check and the printed figure are the same number). No most is checked: TCL gives none.
+
+## The hinge cup's two screws (Blum 71B3550, screw-on)
+
+Read 2026-12-15. Every hinge the app names is the screw-on kind. The pattern is on a drawing, not in words.
+
+| | Value as printed | Source | Conf. |
+|---|---|---|---|
+| Cup | "Ø35", "13" deep | Blum Inc., [Concealed hinges, (c) 2016](https://s3.amazonaws.com/s3-absupply-net/pdf/blum_hinge_catalog.pdf), p. 2, "Hinge cup centerpoint" (fetched, read as a picture) | High |
+| The two holes beside it | "45" apart; "9.5" from the cup's centre line, on the side away from the door's edge; "Ø8" for the dowel kinds | same drawing | High |
+| The same two figures | "9.5", "45" | Blum Inc., [Concealed hinges, (c) 2025](https://d2.blum.com/services/BEC003/concealedhinges_ep_dok_bus_%24sen-us_%24aof_%24v18.pdf), p. 2 (fetched) | High |
+| What holds a screw-on hinge | "Screw-on: Use #6 wood screws" | (c) 2016, p. 9 | High |
+| The pilot | 2.5 mm, 10 mm deep, for the same 606N screw in a drawer's locking device | Blum's T65.1600.01 template, as `cabinet.js` has it (`T51_1901`) | Medium: given for the locking device, not for the cup |
+| A tolerance on the 35 mm bore | NOT FOUND | — | — |
+
+What Sawpeoko does with it (`CUP_SCREW`, setting `hingeMarks`, off unless asked for): two marks a cup at those places, 4 mm across and 2 mm deep. The mark's size is a starting value: just over the 1/8 in bit. It is not a pilot, because the smallest bit in the shop is 3.2 mm and the screw needs 2.5. With the hinges 1 in from a door's end (the farmhouse sink start) the screw would be 2.9 mm from the edge, so it is refused.
