@@ -127,7 +127,7 @@ function summaryPages(doc: PdfDoc, n: Nesting, title: string, r: Units) {
     p.text(left, y, "Not on any stock", 12, { bold: true });
     y -= 16;
     for (const u of n.unplaced) {
-      const lines = wrap(`${u.tag} ${u.name} (${len(u.size[0], r)} × ${len(u.size[1], r)} × ${len(u.size[2], r)} ${sizeUnit(r)}): ${reasonText(u)}`, 10, right - left);
+      const lines = wrap(`${u.tag} ${u.name} (${len(u.size[0], r)} × ${len(u.size[1], r)} × ${len(u.size[2], r)} ${sizeUnit(r)}): ${reasonText(u, r)}`, 10, right - left);
       need(lines.length * 13 + 4);
       lines.forEach((l) => {
         p.text(left, y, l, 10);
