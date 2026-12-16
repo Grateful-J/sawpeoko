@@ -14,6 +14,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **The first cabinet of a project is made to the project.** Pressing Generate with no **Start from** made a 34 1/2 in box with a toe kick in a ladder project, and listed it at once under **Differs from Project setup**. A new cabinet now takes the project's base, height and size step as soon as they are set or changed, as the ones after it already did. A height you typed is kept. Cabinets already made are not touched.
 - **Appliance messages use the document's units.** "Run A's widest gap is 23 15/16 in; a range with its sides needs 30 in" was always in decimal inches rounded to 1/8, in a metric document too.
 - **The Appliances group no longer says a run "fits a range" in the place of the range already on it.** The gap it names is what is left beside the appliance being changed.
+- **The Nesting note says what the sheets did with the grain.** It read "Grain kept" with **No grain** picked and parts turned. Footers read "Sizes in inches", not "Sizes in in".
 
 ### Added (Holding tabs, 2026-12-15)
 

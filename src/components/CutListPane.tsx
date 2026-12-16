@@ -888,7 +888,7 @@ export function CutListPane(p: CutListPaneProps) {
             </button>
           ) : null}
         </div>
-        <FoldedNote testid="cutlist-note" text={scopeNote(r, anyBanded(list), "Cabinets panel")} after={`Sizes in ${sizeUnit(r)}.`} />
+        <FoldedNote testid="cutlist-note" text={scopeNote(r, anyBanded(list), "Cabinets panel")} after={`Sizes in ${sizeUnit(r) === "in" ? "inches" : "mm"}.`} />
       </div>
       {p.nesting ? (
         <div data-jump="nesting" ref={place("nesting")}>
