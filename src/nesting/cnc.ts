@@ -387,6 +387,8 @@ export interface NestProblem {
   sheet?: { stock: string; drawn: number };
   /** A tool problem a bit in the library would fix: which bit, for which kind of layer. */
   bit?: { kind: string; id: string; name: string };
+  /** The same, for a bit to be replaced on every job it has. */
+  bits?: { kind: string; id: string; name: string }[];
 }
 
 /**

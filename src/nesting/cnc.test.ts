@@ -465,7 +465,7 @@ describe("spacing for the router", () => {
   });
 });
 
-describe("my sheets are as drawn", () => {
+describe("sheets set to what their parts are drawn at", () => {
   it("sets each named stock to its parts' drawn thickness, and skips a stock drawn two ways", () => {
     const lib = { stocks: [
       { name: "4 x 4 sheet, 3/4", kind: "sheet", length: 1.2192, width: 1.2192, thickness: (23 / 32) * 0.0254, nominal: "3/4", grain: "length" },

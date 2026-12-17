@@ -102,4 +102,5 @@ export function heightsOf(h: Heights, base: "toekick" | "frame", grid?: number):
 export function heightKind(s: { top: string; nailers: string; height: number }): "base" | "wall" | "tall";
 export function projectHeight(project: { heights?: Heights | null; base: "toekick" | "frame"; grid?: number } | null, kind: "base" | "wall" | "tall"): number | null;
 export function ladderFor<T extends { height: number }>(draft: T, project: { heights?: Heights | null; base: "toekick" | "frame" } | null): T;
+export function ladderSheet<T extends { thickness: number; stock: string }>(draft: T, project: { stocks?: unknown[]; box?: number | null } | null, carcass: number | undefined, start: number): T;
 export function ladderStart(project: { heights?: Heights | null; base: "toekick" | "frame" } | null, kept: unknown, lumber: Record<string, unknown>): Record<string, unknown>;

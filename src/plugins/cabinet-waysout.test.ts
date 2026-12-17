@@ -26,6 +26,8 @@ describe("one mistake, and its way out", () => {
     ["a farmhouse sink in a narrow cabinet", "farmhouse", { width: 30 * IN }, "Make it 36 in wide"],
     ["a shelf in a farmhouse sink's cabinet", "farmhouse", { shelves: 1 }, "No shelves"],
     ["a microwave in a narrow cabinet", "microwave", { width: 20 * IN }, "Make it 27.5 in wide"],
+    ["a 0.450 in sheet for drawers on the 563H", "drawers", { drawerThickness: 0.45 * IN, runner: 533 }, "Use Blum TANDEM 560H runners"],
+    ["the same for a pantry's trays", "pantry", { drawerThickness: 0.45 * IN }, "Use Blum TANDEM 560H runners"],
     ["a bought pull-out in a shallow cabinet", "trash-kit", { depth: 18 * IN }, "Make it 23 in deep"],
   ];
   for (const [what, id, to, first] of cases) {
@@ -35,6 +37,22 @@ describe("one mistake, and its way out", () => {
       expect(labels(s)[0]).toBe(first);
     });
   }
+});
+
+describe("a drawer sheet the runner does not take", () => {
+  const thin = start("drawers", { drawerThickness: 0.45 * IN, runner: 533 });
+  it("says how thick the sides are", () => {
+    expect(planCabinet(thin, false).error).toBe("Blum TANDEM 563H takes drawer sides 12 to 16 mm (15/32 to 5/8 in) thick. These are 11.4 mm (0.450 in).");
+  });
+  it("the button's cabinet is drilled for the 560H and buys it", () => {
+    const [way] = waysOut(thin, false, inches);
+    const p = planCabinet(way.sizes, false);
+    expect(p.runner?.part).toBe("560H5500B"); // 590.55 mm deep less 12.7 of inset and a 5.56 back: 572, and the 550 needs 553
+    expect(JSON.stringify(p)).not.toContain("563H");
+  });
+  it("no button for a sheet no Blum runner takes", () => {
+    expect(labels(start("drawers", { drawerThickness: 0.4 * IN })).filter((l) => /runners/.test(l))).toEqual([]);
+  });
 });
 
 describe("the ways out of random refused cabinets", () => {

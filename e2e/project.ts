@@ -12,6 +12,8 @@ export interface ProjectAnswers {
   more?: { name: string; thickness: string }[];
   /** The drawer boxes' sheet. */
   box?: string;
+  /** The backs' sheet. */
+  back?: string;
   base?: "toekick" | "frame";
   facing?: { thickness: string; name?: string; sheets?: { under: "same" | "none" | { name: string; thickness: string }; plain?: boolean } };
   /** Set the heights, at their starting values. */
@@ -65,6 +67,7 @@ export async function applyProject(page: Page, a: ProjectAnswers) {
   }
   if (a.name) await dlg.locator('[data-field="carcass-name"]').fill(a.name);
   if (a.box) await typeIn("t-box", a.box);
+  if (a.back) await typeIn("t-back", a.back);
   for (const [k, m] of (a.more ?? []).entries()) {
     await dlg.locator('[data-action="carcass-add"]').click();
     await typeIn(`t-carcass-${k + 2}`, m.thickness);

@@ -495,7 +495,7 @@ test("CNC files are not saved from a nesting the model has moved on from: an und
   expect(got).toHaveLength(1);
 });
 
-test("a cabinet drawn at a thickness its sheets are not blocks every CNC file until the sheets are set as drawn; a material keeps its own stock and the status says so", async ({ page }) => {
+test("a cabinet drawn at a thickness its sheets are not blocks every CNC file until the sheets are set to it; a material keeps its own stock and the status says so", async ({ page }) => {
   test.setTimeout(120_000);
   // Drawn at 3/4 in: the 4 x 4 plywood the button adds is 23/32.
   const section = await nestedOnFourByFour(page, ["base"], async (panel) => {
@@ -524,17 +524,17 @@ test("a cabinet drawn at a thickness its sheets are not blocks every CNC file un
   await expect(ask).toBeVisible();
   await expect(ask).toContainText("3/4 in parts");
   await expect(ask).toContainText("4 x 4 sheet, 3/4 is 23/32 in, 1/32 in thinner. Joints will be loose.");
-  await expect(ask.getByRole("button", { name: "My sheets are as drawn" })).toBeVisible();
+  await expect(ask.getByRole("button", { name: "Set the sheet to 3/4 in" })).toBeVisible();
   expect(got).toHaveLength(0);
   // Blocking: no Save anyway.
   await expect(ask.getByRole("button", { name: /anyway/ })).toHaveCount(0);
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(ask).toHaveCount(0);
   expect(got).toHaveLength(0);
-  // The sheets as drawn, then the files are written.
+  // The sheets set, then the files are written.
   await section.getByRole("button", { name: "CNC files" }).click();
-  await ask.getByRole("button", { name: "My sheets are as drawn" }).click();
-  await expect(page.locator("#hint")).toContainText("as drawn");
+  await ask.getByRole("button", { name: "Set the sheet to 3/4 in" }).click();
+  await expect(page.locator("#hint")).toContainText("Sheets set to 3/4 in.");
   await nestingSettled(page);
   const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: unknown[] };
   const files = await downloads(page, n.pieces.length + 1, async () => {

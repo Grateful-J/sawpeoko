@@ -51,7 +51,7 @@ import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
 import { SHARED, SHARED_KEYS, markShared, sharedDiffers, sharedPatch } from "./shared.js";
-import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withEdgeBand, withFacing, withSheets, withoutKick } from "./project.js";
+import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderSheet, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withEdgeBand, withFacing, withSheets, withoutKick } from "./project.js";
 import { frontLam, lamOn, lamStrips, readPiece, sheetOf, underLam, withoutLaminate } from "./laminate.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
@@ -3245,6 +3245,8 @@ let baseDraft = normalizeBase(savedBase, metric());
 if (project?.base === "frame" && project.facing && !(savedBase && typeof savedBase === "object" && "skin" in savedBase)) baseDraft = { ...baseDraft, skin: "facing" };
 // With the project's heights, a new frame starts at the project's ladder (and its lumber), for each field the saved draft never held.
 if (project?.base === "frame" && project.heights) baseDraft = normalizeBase({ ...baseDraft, ...ladderStart(project, savedBase, lumberDefaults(metric())) }, metric());
+/** A new frame on the sheet of the row it goes under. @param {BaseSizes} b @param {Placed[]} row */
+const onRowSheet = (b, row) => ladderSheet(b, project, row[0]?.sizes?.thickness, normalizeBase(null, metric()).thickness);
 /** What the fields show: the draft, or the selected frame's settings. */
 let baseSizes = baseDraft;
 /** The plan the rows panel shows now (null: none, or one that cannot be made). @type {ReturnType<typeof planBase> | null} */
@@ -3955,6 +3957,12 @@ async function rowsSync(/** @type {Snapshot} */ snap) {
     baseSizes = rowView.kind === "base" ? rowView.base.sizes : baseDraft;
     rowsShown = "";
   }
+  // The fields and the drawing show the sheet the frame will be made on.
+  if (rowView.kind === "row" && !rowView.base) {
+    const on = onRowSheet(baseSizes, rowView.floor);
+    if (on !== baseSizes) rowsShown = "";
+    baseSizes = on;
+  }
   await rowsRefresh();
 }
 
@@ -4303,7 +4311,7 @@ async function ladderForNew(id, name) {
 
 /** @param {BaseJob} job @returns {Promise<{ name: string, count: number } | void>} the frame as it was made; nothing when it was not */
 async function buildBaseNow(job) {
-  const b = job.sizes;
+  let b = job.sizes;
   // The row and its frame as they are now, not when the change was asked for: a second press
   // finds the frame made, and a change waiting for a frame rebuilt since finds its new id.
   const snap = await snapshot();
@@ -4317,6 +4325,7 @@ async function buildBaseNow(job) {
     if (v.kind !== "row" || v.base) return;
     row = v.floor;
     if (!row.length) return void (await ui.notify(NO_BASE, { kind: "warning" }));
+    b = onRowSheet(b, row);
   } else {
     const all = await placedBases(byId, snap);
     old = all.find((x) => x.id === job.id) ?? null;
@@ -4504,8 +4513,15 @@ events.on("documentOpened", () => {
   lastId = null;
   editing = null;
   editingKey = null;
+  // The cabinet that was selected in the document before is not the next new one: without this the panel kept its settings,
+  // its sheets with them, and the first cabinet of a new file was drawn on the last file's sheets.
+  kept = why = replace = null;
+  sizes = draft;
+  shown = "";
   presetId = "";
   editingBase = null;
+  baseSizes = baseDraft;
+  rowsShown = "";
   baseHeld.clear();
   picks = {};
   // This document's own place, filler and fridge depth (the app's for one that has none).
@@ -4634,7 +4650,7 @@ async function rebuildLadders(batch, bases_, rebuild, add, deleted = new Set()) 
   for (const r of rebuild) {
     const row = /** @type {Placed[]} */ (r.cabs);
     const old = r.old;
-    const b = old ? old.base.sizes : baseDraft;
+    const b = old ? old.base.sizes : onRowSheet(baseDraft, row);
     const p = planBase(row, b, rowCarcass(row), skinOf(row, b), facingOf(b));
     if (p.error) throw new Error(p.error);
     // A refit frame keeps its height above the floor, as an update does. A cabinet's own new frame

@@ -28,8 +28,8 @@ function heading(problems: NestProblem[]): string {
   if (kinds.has("sheetcheck")) return "A file failed its check";
   if ([...kinds].every((k) => k === "toolfit")) return "Check your bits";
   if ([...kinds].every((k) => k === "thickness")) return "Sheet thickness doesn't match the drawing";
-  if ([...kinds].every((k) => PER_PART.includes(k))) return `${problems.length} part${problems.length === 1 ? "" : "s"} will not be cut as drawn`;
-  return "Some parts will not be cut as drawn";
+  if ([...kinds].every((k) => PER_PART.includes(k))) return `Fix ${problems.length} part${problems.length === 1 ? "" : "s"} before you cut`;
+  return "Fix these before you cut";
 }
 
 /** Problems that are one part each: a heading can count them. The others (a thickness, cuts

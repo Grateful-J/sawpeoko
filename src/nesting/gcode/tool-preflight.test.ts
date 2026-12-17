@@ -8,7 +8,7 @@ import { jobSheets, jobSheetsText } from "../jobsheet";
 import type { BlankFeatures } from "../machine";
 import type { MeasuredNest } from "../measure";
 import { toolLayerNames } from "../tool-layers";
-import { cncToolProblems } from "../tool-preflight";
+import { bitFixes, cncToolProblems, withBit } from "../tool-preflight";
 
 const mm = 0.001;
 function setup() {
@@ -83,6 +83,24 @@ describe("export checks the assigned shop tools", () => {
     const { n, m, shop } = setup();
     shop.collets = collets;
     expect(cncToolProblems(n, m, shop, "half_mm").length).toBeGreaterThan(0);
+  });
+  it("a bit nobody measured: the measured bits that do its jobs go in together, as one button, and the check is then clear", () => {
+    const { n, m, shop } = setup();
+    const plain = { ...shop.tools[0], id: "plain", name: "1/8 in down-cut", shank: null, cuttingLength: null };
+    const wide = { ...shop.tools[0], id: "wide", name: "Too wide", diameter: 8 * mm };
+    const spare = { ...shop.tools[0], id: "spare", name: "Not mine", confirmedOwned: false };
+    shop.tools = [plain, wide, spare, shop.tools[0]];
+    shop.profileTool = "plain";
+    shop.jobs.tools = { pocket: "plain", narrow: "plain", hole: "plain", cutout: "plain" };
+    const problems = cncToolProblems(n, m, shop, "half_mm");
+    const [fix, ...more] = bitFixes(problems);
+    expect(more).toEqual([]);
+    expect(fix.names).toBe("My 1/8 inch end mill");
+    expect(fix.set.map((x) => x.kind).sort()).toEqual(["hole", "pocket", "profile"]);
+    expect(cncToolProblems(n, m, fix.set.reduce((s, x) => withBit(s, x.kind, x.id), shop), "half_mm")).toEqual([]);
+    // With no measured bit that does the jobs there is no button: none is made up.
+    shop.tools = [plain, wide, spare];
+    expect(bitFixes(cncToolProblems(n, m, shop, "half_mm"))).toEqual([]);
   });
   it("checks reverse-face features and names their operation", () => {
     const { n, m, shop, f } = setup();

@@ -83,8 +83,8 @@ test("two carcass sheets: both in the stock library, a Sheet select, each cabine
     const parts = on(`4 x 4 sheet, 3/4 (${name})`);
     expect(parts.length, `${name} parts on its sheet`).toBe(rowsOf(new RegExp(`· ${name}$`)));
     expect(parts.length).toBeGreaterThan(0);
-    // The ladder base is drawn at its own 23/32 in, whichever sheet it is cut from.
-    for (const q of parts.filter((x) => !x.name.startsWith("Base "))) expect(q.size[0] / IN, q.name).toBeCloseTo(t, 3);
+    // A ladder base too: named for its row's sheet, and drawn at that sheet's thickness.
+    for (const q of parts) expect(q.size[0] / IN, q.name).toBeCloseTo(t, 3);
   }
 });
 
@@ -197,8 +197,9 @@ test("saved with the document: the .shz carries the project (the app's own copy 
   const [d] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   const saved = readFileSync((await d.path())!);
   expect(d.suggestedFilename()).toBe("Untitled.shz");
-  // The plugin's copy in this device's store (what a new document starts from) is taken out, and the app restarted: only the file has the project now.
+  // This device's Project setup and the plugin's copy of it (what a new document starts from) are taken out, and the app restarted: only the file has the project now.
   await page.evaluate((id) => {
+    localStorage.removeItem("sawhorse.project-setup");
     const key = `sawhorse.plugin.${id}`;
     const v = JSON.parse(localStorage.getItem(key) ?? "{}");
     delete v.project;

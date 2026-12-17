@@ -4,6 +4,33 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Sheet thickness question, 2026-12-16)
+
+- When parts are drawn for other sheets than the file has, the button says what it sets: **Set sheets to 0.78 in and 0.21 in**. When they are drawn for your Project setup's sheets, it is **Use my Project setup sheets**, which puts in the sheet size and spacing too. The heading is **Fix these before you cut**.
+
+### Fixed (Bits that cannot cut, 2026-12-16)
+
+- A bit that is not measured, not yours, too short, or an up-cut on a finished face comes with a button: **Use Sharpro 1/4 in compression**, or whichever bit of yours does the job. It is offered only when the same check passes with it.
+- Project setup does not take a bit with no flute length or shank: it was taken there and refused later, at the cut file.
+- A sheet too thin for the outline bit is cut with the widest compression bit you have that can, even when it is on no job. It was refused unless that bit was also the dado bit. The job sheet says so.
+
+### Fixed (Cutting from a new file, 2026-12-16)
+
+- **A new file can be cut from the first cabinet.** It starts on your Project setup's sheets, spacing and 2x4s, or on 4 x 4 sheets at the starting thicknesses when you have set nothing up. Before, it had 4 x 8 sheets at 23/32 in whatever you had measured, and one cabinet was refused at the cut file. Until you measure, the only question is **Measured with calipers?**
+- Project setup takes over a sheet still at its starting thickness, however far off yours is. A 0.780 in sheet was added as a second one, with the 23/32 in one left beside it.
+
+### Fixed (Ladder base sheet, 2026-12-16)
+
+- A plywood ladder base is drawn at the thickness of the sheet its row's cabinets are cut from. It stayed at 23/32 in whatever you had measured, and then could not be cut. One you set to the drawer box sheet stays there.
+
+### Fixed (Cabinet panel in a new file, 2026-12-16)
+
+- **File > New** and **Open** start the cabinet panel over. It kept the settings of the cabinet you had selected in the last file, its sheet thickness with them, so the first cabinet in a new file could be drawn for the wrong sheet.
+
+### Fixed (Drawer sheets, 2026-12-16)
+
+- A drawer cabinet whose 1/2 in sheet is too thin for the runner says how thick yours is, with a button under it: **Use Blum TANDEM 560H runners**. It drills for those and puts them on the shopping list.
+
 ### Fixed (A false problem while a run is built, 2026-12-16)
 
 - **Filling a run no longer flashes "1 problem to fix before cutting".** The room was checked between the cabinets and their ladder or uppers, when the row was half built. It is checked once the row is whole.
@@ -557,6 +584,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **The review file's fit check knows the ladder.** The review said every cabinet on a base frame was "3 1/2 in above the floor": its check was given no base frames and no project heights, where the panel gives both. Now a cabinet on a base frame stands on the floor it should, and the heights are read as the panel reads them.
 
 - **A 12 in deep base is a base.** The room read a cabinet's kind from its depth alone, so the owner's 12 in bar bases ("Base 61", "Base 65") were uppers, and Place refused them on the invisible wall's far side. A cabinet the Cabinet generator made now takes its kind from its own parts (its nailers and height), as the generator does, and the review file says the same.
+
 ### Changed (Assembly sheet: Labels column, 2026-12-11)
 
 - **The parts table says which pieces are which.** A **Labels** column at the right of each assembly sheet's parts table lists the nest label of each copy of a part ("12, 13"). Without a nesting it reads "-". The other cells are as they were: the cut size and material still fit on one line.
@@ -566,6 +594,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **`Plans/Parts checklist.pdf`**, a third plan beside the install plan and the assembly sheets. One row per piece, with a tick box to mark it off as it comes off the machine or the saw. Base frames first, then each cabinet in install order (wall by wall, left to right, with its distance from the wall's left end), then the cabinets on no run, then any part that belongs to neither. Each row gives the nest label, the part, its sheet (S or B, as numbered in the nesting), its size and its assembly letter. Without a nesting the labels and sheets read "-" and page 1 says to nest first. A long section continues on the next page with its header repeated.
   How: `src/plans/checklist.ts` (`checklistPages`), from the same input as the other two plans; `planFiles` returns it as `CHECKLIST_NAME`. The review input takes the model's objects so a placed solid finds its cabinet (`src/review/packet.ts`, not in the packet file). Tests: `src/plans/checklist.test.ts`; file list in `src/plans/planFiles.test.ts` and `e2e/plans-export.spec.ts`.
+
 ### Changed (Lumber is crosscut by hand, never sent to the CNC, 2026-12-11)
 
 - **Boards leave the CNC files.** A board (lumber) went to the CNC as a job sheet and DXF, with "Rip to 3 1/2 in" on each part. Now the router's share is sheets only; a board is crosscut on the miter saw and ripped by hand, and its title says "· miter saw". `boardShare` lists the boards. Sheets, the track saw's share and every other file are as they were.
@@ -591,6 +620,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Project setup adds a 2x4 x 96 stick for a lumber ladder.** With **Ladder: lumber**, the library gets a board "2x4 x 96" (38 x 89 x 2400 mm in a metric document) if it has none, and Base lumber is cut from it. A stick already there keeps its sizes. The sizes are starting values: the usual dry dressed 2x4, no standard read; measure yours and edit the stock.
 - Nothing changes for a plywood ladder or with heights off: the same ops as before.
 - Sources: `docs/research/kitchen-heights-sources.md`.
+
 ### Added (Slim trash pull-out, 2026-12-11)
 
 - **Rev-A-Shelf 4WCSC-1550DM-1 as a bought pull-out.** Pull-out now offers the full-line unit (Blum slides, one 50 qt bin) beside the Value Line 4VLWCSC. The box is refused under 12 x 22 1/8 x 23 5/8 in inside, with the width that works: on 0.752 in sheet, 13 1/2 in is 11.996 in inside and is refused; 13 9/16 in builds. Each choice shows the opening it needs. A cabinet saved with the 4VLWCSC is unchanged. Sources: `docs/research/hardware-sources.md`.
@@ -772,6 +802,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **A test places a cabinet with the walls hidden.** `e2e/room-place-hidden.spec.ts` hides the walls, then puts a cabinet against a bare wall (it starts run A) and on an existing run (it joins it), as the snap spec does with the walls shown. Both pass: the code does not need the walls drawn to place a cabinet; what is missing with them hidden is anything on screen that shows where a wall is.
 - **A cabinet on no run shows at the top of the Room panel with its button.** "Place Pantry 30" (the first three; "2 more in Cabinets, below." past that), above the groups, so it is seen without opening **4 · Cabinets**. With no wall yet: "Draw a wall first: a cabinet is placed against one."
 - **The status after a run is drawn says what to do next.** "It is empty: make a cabinet in the Cabinet panel, then press Place at the top of this panel." when there is no cabinet yet (it used to say "Click Place a cabinet", which needs one).
+
 ### Added (plugins: one plugin can ask another to do something, 2026-12-06)
 
 - **A manifest can list what a plugin asks of others and what it answers.** A new permission, `plugins` ("Work with other plugins"), with two lists: `asks` at the top of `plugin.json` (another plugin's id and one of its requests, at most 16, no pair twice, never its own id) and `contributes.requests` (an id and a title of 1 to 64 characters, at most 16, no `ui` needed). The permission with neither list is refused, as `net` without hosts is, and a list without the permission is too. A manifest without them reads exactly as before, with the two lists empty (a test reads every bundled plugin's). Nothing in the app uses the lists yet.
@@ -795,6 +826,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Changed (docs: what the owner found laying out a fridge wall, and the fixes, 2026-12-06)
 
 - **[docs/ONE-FLOW.md](docs/ONE-FLOW.md) has a new section**: eight findings from a real layout (a ladder that does not follow its row, a ladder offered for uppers, two cabinets with one label, Place hidden in a folded group, walls that cannot be lowered, a run that makes no cabinets, an appliance that needs a run, no right-click on a face), each with what the code does today and its fix, in the order they are built.
+
 ### Added (fit: a report of every joint, measured from the parts, 2026-12-06)
 
 - **Where a part has wood along a line, to the face.** The first piece of the fit report (`docs/ASSEMBLY-GUIDE-PLAN.md`): `src/fit/runs.ts` reads a part's shape and gives the stretches of wood along any straight line through it, exactly, by every face the line crosses. Nothing in the app uses it yet; a test holds it against the older sampled measure.
@@ -829,6 +861,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **The old and new words are in [docs/ONE-FLOW-TEXT.md](docs/ONE-FLOW-TEXT.md#main-app-screens)**, one line each with the reason.
 - **No repo paths, source tags or developer words on screen.** The Start card and the Plugins pane no longer print `docs/...` paths, the bit source no longer shows its research tag, the review file says "a reviewer" (not "a chat agent"), a tool that is not built says "is not built yet", the Select hint says "Click a part", and a kernel stop reads "The modeller stopped". Screen text only.
 - The job sheet and the nesting checks point at the CNC setup tabs by their names on screen: Bits, Bits > Which bit cuts what, and Files and labels.
+
 ### Changed (Room layout: the screen words, 2026-12-06)
 
 - **Refusals say what to do next.** "Click on a wall, not on open floor." / "Raise the top, or lower the sill." / "Start the run past the door or walkway: base and tall runs stop at them." / "That overlaps the door on wall 1: start past it, or make it narrower." (names the real opening and wall) / "Only 30 in of wall 1 is left: the run stops at the wall's end." / "Click a cabinet, not the room or a wall." / "Base 3 would stick past run A's end: move it along the run." / "No run has 36 in free for Base 3: make it narrower, or add a run that long." / "Leave the cabinet you are inside first: click empty space with Select." / "Click Wall in the Room panel first." / "No uppers fit: each base run's free span is under 9 in, or a window or tall run is there." The cuts, the checks' verdicts and the files are the same.
@@ -886,6 +919,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Fixed (app: the last side tab has a name, 2026-12-06)
 
 - **The side panel's last tab reads "Kitchen".** It was a puzzle-piece icon named Plugins; it holds the Room layout and Cabinets panels (and the plugin list), so it is named for what a person goes there for. Its tab pad is a pixel narrower so seven tabs still fit at the narrowest panel. The Plugins menu and the pane's own title stay "Plugins". Nothing saved changes.
+
 ### Fixed (Nesting: a metric CNC sheet's margin is 13 mm, 2026-12-06)
 
 - **The least margin at a metric CNC sheet's edge is 13 mm, not 12.** 12 mm is 0.472 in, under the 1/2 in (12.7 mm) a sheet that sits out of square on the bed needs. CNC spacing, Re-nest for my bit, Finish on the saw, the check before the CNC files are saved, and Project setup's stock plan all use 13 mm in a metric document. An inch document is unchanged: 1/2 in. A metric document with a margin under 13 mm now gets the "Sheet margin" line with Re-nest for my bit, as an inch one under 1/2 in always did; a wider margin stays. The cabinet generator's longest base rail on a 4 x 4 bed stays 1190 mm (it fits inside 1220 less 2 x 13 mm = 1194).
@@ -897,6 +931,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Fixed (Project setup: the shop starts on a ladder base, 2026-12-06)
 
 - **A new Project setup starts with no toe kicks.** When nothing is kept on the device, the dialog opens on the ladder base (every row on a frame of 2x4s on edge) with the track saw on, as the shop builds. A setup already kept, a toe-kick one included, is read back exactly as it was saved; the plain `defaultSetup()` is unchanged.
+
 ### Added (Cabinet generator / Room layout: uppers over a row, 2026-12-06)
 
 - **The uppers over a row of base cabinets, and the base cabinets under a row of uppers, are worked out.** One cabinet per cabinet of the row, the same width, over (or under) the same place, its back on the row's back line; a cabinet narrower than 9 in shares one with its neighbour; a tall cabinet, a filler or an opening gets nothing over it and is named. Only the arithmetic for now: no button yet. Nothing changes for any cabinet.
@@ -971,9 +1006,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Changed (docs: what a walk through the screens found, 2026-12-05)
 
 - **The layout plan, part two.** [docs/ONE-FLOW.md](docs/ONE-FLOW.md) gains two flows (uppers over a selected row or a base under it; a new cabinet that starts from the project, not the last cabinet), the counts from walking the room and cabinet screens, seventeen silent changes to stop, one name for each thing, and the sections in the order you work. [docs/ONE-FLOW-TEXT.md](docs/ONE-FLOW-TEXT.md) lists every line on the screen to change, with its rewrite.
+
 ### Fixed (Files: Save As asks for a name in every browser, 2026-12-05)
 
 - **Save As always asks where the file goes.** In a browser with its own save dialog (Chrome, Edge) the dialog opens on the click itself, before the model is serialised, so it is never refused for coming too late. In a browser with no such dialog (Firefox, Safari), or when the dialog is refused, Save As asks the file's name in the app's own dialog and downloads it under that name; Escape cancels. Before, these cases downloaded the file at once under the name it had, with no question. File > Save still downloads at once there, and the status line now says the file went to the browser's downloads and that Save As names it. The desktop app is unchanged.
+
 ### Fixed (Cabinet generator: a base frame stays with its cabinet, 2026-12-06)
 
 - **A frame goes with a cabinet that sits a little off its seat.** A cabinet counted as standing on its frame only when its bottom was on the frame's top to half a millimetre and square to a millionth of a degree: one set down by hand, or carried off its seat by a tool that kept a click's height, was treated as standing elsewhere, so a move left the frame behind and made a new one (the owner's trash cabinet lost its ladder this way). Now a cabinet within 1/8 in of the frame's top and back line, turned within half a degree, stands on it (`follow.js` SEAT and SEAT_TURN, placement tolerances, not cut dimensions). Cut geometry keeps its own tolerance.
@@ -1005,6 +1042,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Cabinet generator: the space over a refrigerator, 2026-12-05)
 
 - **The space and frame for a cabinet over a refrigerator are worked out.** The width runs between the cabinets either side of the fridge (or the fridge's box plus a half inch a side, when none stands there), the height from one inch above the fridge up to the project's upper top, and the frame puts its back on the wall line. Only the arithmetic for now: no button yet. A project and a cabinet without a refrigerator change nothing.
+
 ### Added (Mate: a face flush on a face, 2026-12-05)
 
 - **Mate (G) lays one face flush on another.** Click a face of a cabinet (its back or side), then the face to mate it to: a room wall's inside face, another cabinet's side. The whole solid, group or component moves, with anything else selected, and turns about the vertical axis when both faces stand upright, so the faces touch and face each other, the clicked points meeting. Level faces only move. A slope, or an upright face with a level one, is refused in one line and nothing moves. A face inside a locked group (the room's walls) is a target only. One undo step.
@@ -1012,6 +1050,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Room layout: a refrigerator's details, 2026-12-05)
 
 - **The refrigerator's details in the panel.** Door thickness, gap between doors, toe grille height, handle length, how far the handles stand out, the freezer's share of the height (French door, top or bottom freezer) and, on a side by side, the freezer door's share of the width (35% to start, a labelled starting value). Each shows for the styles it applies to, and a "Why?" says they are starting values. A value that cannot be (a handle longer than its door, a gap of half a front or more, a door over a quarter of the depth) is refused in one line. A fridge saved before this draws as it did, its side-by-side at half the width.
+
 ### Changed (Start-up: the setup dialogs load when opened, 2026-12-05)
 
 - **The setup dialogs are fetched when they open.** Stock, CNC setup, Finishes, Project setup, Settings, the nesting problem and the import report are no longer part of the first download; each arrives in a moment the first time it opens, and is not drawn before then. If that download fails (offline, or an old page after an update), the dialog closes and the status line says so with a reload. Nothing else changes.
@@ -1043,6 +1082,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Plugins: a transform a plugin follows is one undo step, 2026-12-05)
 
 - **A plugin can follow a move, turn or other transform (`model.followTransforms`).** Its ops go in the same undo step, so one Ctrl+Z undoes the move and the part that goes with it. The API is documented in `docs/PLUGINS.md` (Following a transform) and decided in ADR-0014. A plugin that does not use it, and a project with none, behave as before.
+
 ### Added (Room layout: the space above a refrigerator, 2026-12-05)
 
 - **The panel shows the space above the appliance**, as "Above it: 37 in wide, 23.5 in high": the width of the appliance and its sides, and the height from its top with its clearance up to the project's upper top. With no project heights it says to set them. The button beside it still makes the run over it, at the depth typed (24 in).
@@ -1067,6 +1107,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Room layout: a cabinet starts a run on a wall, 2026-12-05)
 
 - **Place a cabinet against a wall and it starts a run there.** Over no run, a cabinet on a room wall, a half wall or an invisible wall takes its back on that face and its ends from the wall's ends, doors, runs' ends and a half wall's end, lettered as a run is. Beside a run of its kind it joins that run end to end. A cabinet that does not fit says why in one line. Cabinets over a run place as before.
+
 ### Added (Cabinet generator: shelf slots, 2026-12-05)
 
 - **Shelf type > Slots: slide in from the front.** A row of dados up each side, open at the front and stopped before the back, 2 in (50 mm) apart to start (**Slot spacing**). The shelves are loose and any one goes in any slot. No slot is cut across a hinge plate or a joint. With banded front edges, the shop sheet says to clear each slot's mouth with a flush-trim bit. Cabinets with pins or fixed shelves are unchanged.
@@ -1147,6 +1188,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Project setup: pulls, 2026-12-04)
 
 - **Pulls are set once in Project setup, under Cabinets.** One hole size, and a rule each for base, wall and tall doors and for drawers (type, hole spacing, where the holes sit). A drawer can take two pulls from a width you type. Saved pulls keep a name and spacing for the next rule. New cabinets take the project's pulls; cabinets made before are not changed, and Rows and base frames lists any that differ, with a button to use the project's pulls.
+
 ### Added (Room layout: appliances, 2026-12-04)
 
 - **Add an appliance, and uppers over it.** The Room layout panel's 2b group adds an appliance to a run, changes its sizes and clearances and says where its door opens, and makes a cabinet run over it: from above it and its clearance to the project's upper top, between its neighbours, at the depth typed (24 in over a fridge). Starting sizes are labelled as such.

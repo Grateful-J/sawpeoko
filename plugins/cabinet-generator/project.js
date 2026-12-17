@@ -359,3 +359,18 @@ export function ladderFor(draft, project) {
   const h = project?.base === "frame" ? project.heights?.ladder : undefined;
   return typeof h === "number" && Number.isFinite(h) && h > 0 && h !== draft.height ? { ...draft, height: h } : draft;
 }
+
+/**
+ * A new frame on the sheet it is cut from. A plywood ladder takes the name of the row's first cabinet's carcass sheet, so it is
+ * drawn at that sheet's thickness: at the starting 23/32 in, or at what another project measured, it had no sheet to be cut from.
+ * A thickness typed for another sheet stays: the project's drawer box sheet's or, with no project sheets, any but the starting one.
+ * Lumber is not a sheet.
+ * @template {{ thickness: number, stock: string }} T
+ * @param {T} draft @param {{ stocks?: unknown[], box?: number | null } | null} project @param {number | undefined} carcass the row's first cabinet's @param {number} start the thickness a frame starts at @returns {T}
+ */
+export function ladderSheet(draft, project, carcass, start) {
+  const is = (/** @type {number} */ t) => Math.abs(t - draft.thickness) < 1e-6;
+  if (draft.stock === "lumber" || !carcass || is(carcass)) return draft;
+  const typed = project?.stocks?.length ? !!project.box && is(project.box) : !is(start);
+  return typed ? draft : { ...draft, thickness: carcass };
+}

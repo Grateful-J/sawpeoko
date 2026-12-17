@@ -557,18 +557,29 @@ function outlineFor(shop: Shop, piece: Pick<StockPiece, "thickness">, want: stri
   const t = pick.tool;
   if (!t || t.type !== "compression" || t.upcut === null || t.diameter === null) return pick;
   const other = otherOutline(shop, piece, t);
-  if (other && tooShallowFor(t, piece.thickness)) return { tool: other, why: `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${other.name} cuts it` };
+  if (tooShallowFor(t, piece.thickness)) {
+    const thin = other ?? thinOutline(shop.tools, piece.thickness, t);
+    if (thin) return { tool: thin, why: `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${thin.name} cuts it` };
+  }
   return other && other.id === want ? { tool: other, why: "picked for this sheet to save a bit change (Project setup > Bits > Minutes for a bit change)" } : pick;
 }
 
-/** The widest of the job's other compression bits that cuts this sheet's outlines as well as the
- * profile bit `t` would: no wider (the gap is sized for that), past its up-cut part, and long enough. */
+/** Whether `b` cuts the outlines of a sheet as well as the compression bit `t` would: no wider (the gap is sized for that),
+ * past its up-cut part, and long enough. */
+const outlines = (b: Tool, thickness: number, t: Tool): boolean =>
+  b.type === "compression" && b.id !== t.id && b.upcut !== null && b.diameter !== null && b.diameter <= t.diameter! + 1e-9 && !tooShallowFor(b, thickness) && b.cuttingLength !== null && b.cuttingLength >= thickness + THROUGH_EXTRA - 1e-9;
+
+const widest = (bits: Tool[]): Tool | null => bits.sort((a, b) => b.diameter! - a.diameter!)[0] ?? null;
+
+/** The widest of the job's other compression bits that cuts this sheet's outlines. */
 function otherOutline(shop: Shop, piece: Pick<StockPiece, "thickness">, t: Tool): Tool | null {
-  return (
-    [bitFor(shop, "pocket").tool, bitFor(shop, "narrow").tool]
-      .filter((b): b is Tool => b?.type === "compression" && b.id !== t.id && b.upcut !== null && b.diameter !== null && b.diameter <= t.diameter! + 1e-9 && !tooShallowFor(b, piece.thickness) && b.cuttingLength !== null && b.cuttingLength >= piece.thickness + THROUGH_EXTRA - 1e-9)
-      .sort((a, b) => b.diameter! - a.diameter!)[0] ?? null
-  );
+  return widest([bitFor(shop, "pocket").tool, bitFor(shop, "narrow").tool].filter((b): b is Tool => !!b && outlines(b, piece.thickness, t)));
+}
+
+/** For a sheet too thin for the outline bit `t` and for every bit on the job: the widest compression bit you say you have
+ * (`confirmedOwned`) that cuts it, on a job or not. Without it the sheet has no file at all. */
+export function thinOutline(tools: readonly Tool[], thickness: number, t: Tool): Tool | null {
+  return widest(tools.filter((b) => b.confirmedOwned === true && b.shank !== null && outlines(b, thickness, t)));
 }
 
 /** The bits that may cut one sheet's outlines, the one it gets with nothing picked first (bitPlan.ts). */

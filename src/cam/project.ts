@@ -48,6 +48,11 @@ export const ROLES: { id: SheetRole; label: string; uses: string; nominal: [stri
   { id: "back", label: "Backs and drawer bottoms", uses: "the back, drawer bottoms", nominal: ["1/4", "6 mm"] },
 ];
 
+/** What a sheet nobody has measured starts at: what the cabinet panel draws with (cabinet.js `defaults`) and the stock library
+ * has. Starting values: a file still asks "Measured with calipers?" before it is cut from one. */
+export const startingSheets = (metric: boolean): Record<SheetRole, number> =>
+  metric ? { carcass: 18 * MM, box: 12 * MM, back: 6 * MM } : { carcass: (23 / 32) * IN, box: (15 / 32) * IN, back: (7 / 32) * IN };
+
 /** The room's vertical numbers (metres), all from the floor unless said: where the uppers start,
  * and where every upper and tall cabinet stops. The ladder is the default for every row. */
 export interface ProjectHeights {
@@ -638,6 +643,12 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
     [s.hole, "holes"],
   ] as const)
     if (id !== null && !owned(id)) return `The bit for ${what} is not one you have: check it under Bits, or pick another.`;
+  // A bit nobody measured is refused at every cut file: say it here, where another can be picked.
+  for (const id of [s.profile, s.pocket, s.narrow, s.hole]) {
+    const t = tools.find((x) => x.id === id);
+    const lacks = t ? [t.cuttingLength === null ? "flute length" : "", t.shank === null ? "shank" : "", t.type === "compression" && t.upcut === null ? "up-cut length" : ""].filter(Boolean) : [];
+    if (t && lacks.length) return `Under Bits, pick another bit than the ${t.name}, or measure its ${lacks.join(" and ")} and type ${lacks.length > 1 ? "them" : "it"} in CNC setup > Bits.`;
+  }
   return null;
 }
 
@@ -739,6 +750,10 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       stocks
         .filter((x) => candidate(x, t) && !used.has(x.name))
         .sort((a, b) => Math.abs(a.thickness - t) - Math.abs(b.thickness - t))[0];
+    // A new file's own sheet, still at its starting thickness: nobody measured it, so the one measured now is it, however far
+    // off (0.780 in is 1.55 mm from 23/32). Left beside it, parts drawn for the wrong sheet would still have one to be cut from.
+    const starting = (role: (typeof ROLES)[number]) =>
+      stocks.find((x) => match(x) && !used.has(x.name) && sameName(x.name, baseOf(role.nominal[metric ? 1 : 0])) && same(x.thickness, startingSheets(metric)[role.id]));
     /** One sheet wanted: `near` is the existing sheet that becomes it (or none: one is added). */
     // A sheet with no grain is set so; one without it keeps the grain it has (a sheet set by hand stays).
     const make = (t: number, nominal: string, tag: string, near: StockDef | undefined, ticked: boolean) => {
@@ -785,10 +800,15 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       claimed.set(p.i, p.x);
       used.add(p.x.name);
     }
+    const start = starting(carcass);
+    if (group.length && start && !claimed.has(0)) {
+      claimed.set(0, start);
+      used.add(start.name);
+    }
     group.forEach((w, i) => make(w.thickness, nominal, w.name, claimed.get(i), w.noGrain));
     for (const role of ROLES.slice(1)) {
       const t = s.thickness[role.id];
-      if (t !== null) make(t, role.nominal[metric ? 1 : 0], "", nearest(t), false);
+      if (t !== null) make(t, role.nominal[metric ? 1 : 0], "", nearest(t) ?? starting(role), false);
     }
   }
   // One answer for every sheet: those not measured here too, so no part is left on one that says otherwise.

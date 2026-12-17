@@ -2786,7 +2786,7 @@ function build(s, metric) {
     const R = runnerLine(s);
     const ds = s.drawerThickness;
     const tf = frontThick(s);
-    if (!(ds >= R.minSide * MM - 1e-9 && ds <= R.maxSide * MM + 1e-9)) throw new Error(`${R.name} takes drawer sides ${R.sides} thick.`);
+    if (!(ds >= R.minSide * MM - 1e-9 && ds <= R.maxSide * MM + 1e-9)) throw new Error(`${R.name} takes drawer sides ${R.sides} thick. These are ${both(ds)}.`);
     const inside = innerW - BLUM.insideDeduct * MM;
     if (!(inside >= BLUM.minInside * MM)) throw new Error(`The drawers are too narrow: Blum locking devices need an inside drawer width of at least ${BLUM.minInside} mm (6-11/16 in).`);
     const outside = inside + 2 * ds;
@@ -3015,7 +3015,7 @@ function build(s, metric) {
   if (trays.length) {
     const R = runnerLine(s);
     const ds = s.drawerThickness;
-    if (!(ds >= R.minSide * MM - 1e-9 && ds <= R.maxSide * MM + 1e-9)) throw new Error(`${R.name} takes drawer sides ${R.sides} thick.`);
+    if (!(ds >= R.minSide * MM - 1e-9 && ds <= R.maxSide * MM + 1e-9)) throw new Error(`${R.name} takes drawer sides ${R.sides} thick. These are ${both(ds)}.`);
     // The bottom's groove depth: half the side or 1/4 in, the less. A starting value: no maker's or
     // standard's figure was found (audit 2026-12-05).
     const gd = Math.min(ds / 2, 0.25 * IN);
