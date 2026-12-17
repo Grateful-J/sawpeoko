@@ -330,3 +330,59 @@ test("two unload lists resolve offline marks before a local confirmation queues 
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(key);
   } finally { await other.close(); }
 });
+
+test("the production board checks physical work separately and travels with the saved project", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await shop(page);
+  const n = await nest(page);
+  await page.locator('[data-jump-to="progress"]').click();
+  const progress = page.getByTestId("progress");
+  const board = page.getByTestId("production");
+  await progress.getByText("Track this layout without saving files").click();
+  await progress.getByText("Production board").click();
+  await expect(board).toContainText("Waiting for cuts");
+  await board.locator(".production-select").first().click();
+  await expect(board.getByRole("button", { name: "Finish prep" })).toBeDisabled();
+  await board.getByLabel("Location or next task").fill("Rack B");
+  await board.getByText("Keep note").click();
+  await board.getByText("Put on hold").click();
+  await expect(board).toContainText("On hold");
+  await progress.getByText("Undo last mark").click();
+  await expect(board).toContainText("Waiting for cuts");
+  await progress.getByText("Close production").click();
+  for (const _ of n.pieces) {
+    await page.getByTestId("cuts-next").getByText("It is cut").click();
+    await page.getByTestId("cuts-just").getByText("All good").click();
+  }
+  const totals = await page.getByTestId("cuts-sum").innerText();
+  await progress.getByText("Production board").click();
+  await board.locator(".production-select").first().click();
+  const edges = board.locator("summary").filter({ hasText: "Edge prep" });
+  if (await edges.count()) {
+    await edges.click();
+    for (const input of await board.getByRole("checkbox").all()) await input.check();
+  }
+  for (const name of ["Finish prep", "Confirm dry fit", "Confirm assembly", "Confirm test fit", "Mark installed"]) {
+    await board.getByRole("button", { name, exact: true }).click();
+  }
+  await expect(board.getByRole("button", { name: "Installed 1" })).toBeVisible();
+  await board.getByText("Back one step").click();
+  await expect(board.getByRole("button", { name: "Mark installed", exact: true })).toBeEnabled();
+  await expect(page.getByTestId("cuts-sum")).toHaveText(totals);
+  const [download] = await Promise.all([page.waitForEvent("download"), progress.getByRole("button", { name: "Save project" }).click()]);
+  const other = await browser.newPage();
+  try {
+    await other.goto(page.url());
+    await expect(other.locator("main.vp")).toHaveAttribute("data-kernel", "ready", { timeout: 15_000 });
+    await other.getByTestId("file-input").setInputFiles({ name: "Bench.shz", mimeType: "application/vnd.sawhorse.shz", buffer: readFileSync(await download.path()) });
+    await expect(other.locator("#hint")).toContainText("Opened Bench.shz");
+    await other.getByRole("tab", { name: "Cut list" }).click();
+    await other.locator('[data-jump-to="progress"]').click();
+    await other.getByTestId("progress").getByText("Production board").click();
+    const fresh = other.getByTestId("production");
+    await expect(fresh).toContainText("Rack B");
+    await expect(fresh).toContainText("Test fitted");
+    await expect(other.getByTestId("cuts-sum")).toHaveText(totals);
+    expect(await fresh.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  } finally { await other.close(); }
+});

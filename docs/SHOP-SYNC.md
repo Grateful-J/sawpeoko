@@ -15,7 +15,7 @@
 
 - Before confirmation, unconfirmed marks live in this browser. Clearing site data can lose unsent work. A saved project carries the local cut record. Keep backups.
 - After confirmation, close unloading and correct the sheet under **Cut**. Reopen unloading and use **Share this project’s checked result** to publish the correction. After undoing a confirmation, use **Withdraw shared confirmation** if needed. Check the other computer too. It keeps its own cut record until you correct it there.
-- The regular **It is cut** workflow stays local. Use **Compare progress** for saved copies. Model changes, CAM files and replacement layouts travel separately. Sync cannot prevent two operators from running the same job.
+- The regular **It is cut** workflow stays local. Use **Compare progress** for saved copies. Save the project for [bench marks](PROGRESS.md#from-cutting-to-assembly), holds and notes. Model changes, CAM files and replacement layouts travel separately. Sync cannot prevent two operators from running the same job.
 
 ## Optional setup for a single trusted shop
 

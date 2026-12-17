@@ -4877,6 +4877,7 @@ export function App() {
                 competing={cuts.competing}
                 onSave={() => void save(false)}
                 status={cuts.status}
+                benchSource={cuts.benchSource}
                 unplaced={cuts.unplaced}
                 busy={cuts.busy}
                 problem={nestProblem ?? cuts.problem}
