@@ -4498,8 +4498,15 @@ events.on("documentOpened", () => {
   lastId = null;
   editing = null;
   editingKey = null;
+  // The cabinet that was selected in the document before is not the next new one: without this the panel kept its settings,
+  // its sheets with them, and the first cabinet of a new file was drawn on the last file's sheets.
+  kept = why = replace = null;
+  sizes = draft;
+  shown = "";
   presetId = "";
   editingBase = null;
+  baseSizes = baseDraft;
+  rowsShown = "";
   baseHeld.clear();
   picks = {};
   // This document's own place, filler and fridge depth (the app's for one that has none).

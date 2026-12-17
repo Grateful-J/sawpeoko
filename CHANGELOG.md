@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Cabinet panel in a new file, 2026-12-16)
+
+- **File > New** and **Open** start the cabinet panel over. It kept the settings of the cabinet you had selected in the last file, its sheet thickness with them, so the first cabinet in a new file could be drawn for the wrong sheet.
+
 ### Fixed (Drawer sheets, 2026-12-16)
 
 - A drawer cabinet whose 1/2 in sheet is too thin for the runner says how thick yours is, with a button under it: **Use Blum TANDEM 560H runners**. It drills for those and puts them on the shopping list.
