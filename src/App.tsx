@@ -3589,6 +3589,22 @@ export function App() {
         },
         ask: (problems, proceed) => {
           const fixes: NonNullable<NestProblemRequest["fixes"]> = [];
+          // Drawn for other sheets than the file has: Project setup's, when they are its; else the sheets are set to what the
+          // parts are drawn at, which the button says in numbers.
+          const drawn = problems.filter((x) => x.sheet);
+          const mine = drawn.length ? loadSetup() : null;
+          const kept = mine && withFileProject(mine, pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project"));
+          const lib = shownNest?.library;
+          const set = lib && drawn.length ? setSheetsLabel(lib, drawn, nestUnits) : null;
+          if (kept && lib && onSetupSheets(lib, drawn, kept)) {
+            // Project setup puts in the spacing and the bits as well: the one button.
+            fixes.push({
+              label: "Use my Project setup sheets",
+              title: "Set this file's sheets, spacing and bits to your Project setup answers.",
+              run: () => applyProject(kept),
+            });
+            return setProblemRequest({ what, problems, onSave: proceed, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes });
+          }
           if (problems.some((x) => x.kind === "spacing")) fixes.push({ label: "Re-nest for my bit", run: renest });
           if (problems.some((x) => x.kind === "measure")) {
             fixes.push({
@@ -3607,20 +3623,7 @@ export function App() {
           for (const m of problems.some((x) => x.kind === "unplaced") && shownNest ? missingSheets(shownNest) : []) {
             fixes.push({ label: `${m.stock} is ${exactU(m.drawn, nestUnits)}`, title: "Set it so in Stock. Only if you measured it with calipers.", run: () => sheetAsDrawn(m) });
           }
-          // Drawn for other sheets than the file has: Project setup's, when they are its; else the sheets are set to what the
-          // parts are drawn at, which the button says in numbers.
-          const drawn = problems.filter((x) => x.sheet);
-          const mine = drawn.length ? loadSetup() : null;
-          const kept = mine && withFileProject(mine, pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project"));
-          const lib = shownNest?.library;
-          const set = lib && drawn.length ? setSheetsLabel(lib, drawn, nestUnits) : null;
-          if (kept && lib && onSetupSheets(lib, drawn, kept)) {
-            fixes.push({
-              label: "Use my Project setup sheets",
-              title: "Set this file's sheets, spacing and bits to your Project setup answers.",
-              run: () => applyProject(kept),
-            });
-          } else if (set) {
+          if (set) {
             fixes.push({
               label: set,
               title: "Only if that is what your calipers say. It changes the sheets in Stock, not the parts.",

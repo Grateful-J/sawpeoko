@@ -12,13 +12,19 @@ const asPerson = (page: Page) => page.addInitScript(() => Object.defineProperty(
 /** Every refusal or question in the dialog, as its own line. */
 const asks = (page: Page) => page.getByRole("dialog", { name: "The nesting has problems" }).locator("li").allInnerTexts();
 
-/** Save Carbide Create files: the thickness question answered once when it is asked, and nothing else in the way. */
-async function cut(page: Page, asked: boolean) {
+/** The Carbide Create files button, with the Nesting section open. */
+async function c2dButton(page: Page) {
   await page.getByRole("tab", { name: "Cut list" }).click();
   const toggle = page.getByRole("button", { name: /^Nesting [›‹]$/ });
   if ((await toggle.textContent()) === "Nesting ›") await toggle.click();
   const button = page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" });
   await expect(button).toBeEnabled();
+  return button;
+}
+
+/** Save Carbide Create files: the thickness question answered once when it is asked, and nothing else in the way. */
+async function cut(page: Page, asked: boolean) {
+  const button = await c2dButton(page);
   const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: { saw?: boolean; kind: string }[]; unplaced: unknown[] };
   expect(n.unplaced).toEqual([]);
   const sheets = n.pieces.filter((p) => !p.saw && p.kind === "sheet").length;
@@ -67,5 +73,35 @@ test("Project setup once, then File > New: the new file is on its sheets, and cu
   await expect(page.locator(`.plugin-row[data-plugin="${CABINET}"]`)).toHaveAttribute("data-status", "running");
   await fld(page, panel, "preset").selectOption("base");
   await generateAny(page);
+  await cut(page, false);
+});
+
+test("a file that never got its sheets: one button puts Project setup's in, and one a bit that was never measured right", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page);
+  await generateAny(page);
+  await applyProject(page, { carcass: "0.780", box: "0.500", back: "0.220", base: "toekick" });
+  // The sheets taken back out, and the cabinet: a file as it was, on 4 x 8 sheets at 23/32 in, by a person whose Project setup is done.
+  for (let k = 0; k < 2; k++) await page.keyboard.press("Control+z");
+  await expect(page.locator("main.vp")).toHaveAttribute("data-objects", "0");
+  await fld(page, panel, "preset").selectOption("base");
+  await generateAny(page);
+  const dlg = page.getByRole("dialog", { name: "The nesting has problems" });
+  await (await c2dButton(page)).click();
+  await expect(dlg).toContainText("is 23/32 in");
+  await expect(dlg).not.toContainText("as drawn");
+  // One button puts it all right, the spacing and the bits too: nothing else is offered as a fix.
+  await expect(dlg.locator(".btnrow button")).toHaveText(["CNC setup…", "Use my Project setup sheets", "Stock…", "Cancel"]);
+  await dlg.getByRole("button", { name: "Use my Project setup sheets" }).click();
+  await expect(page.locator("#hint")).toContainText("Project set up");
+  // The dado bit of the demo: in the library, its flutes and shank never typed.
+  await page.evaluate(() => {
+    const shop = JSON.parse(localStorage.getItem("sawhorse.cam.shop")!);
+    shop.jobs.tools.pocket = "seed-downcut";
+    localStorage.setItem("sawhorse.cam.shop", JSON.stringify(shop));
+  });
+  await (await c2dButton(page)).click();
+  await expect(dlg.locator("header")).toHaveText("Check your bits");
+  await dlg.getByRole("button", { name: /^Use Sharpro 1\/4 in compression/ }).click();
   await cut(page, false);
 });
