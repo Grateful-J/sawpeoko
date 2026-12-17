@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (A choice with no way back, 2026-12-17)
+
+- **Every choice in the cabinet panel can be cut, or says why not and has a button that puts it right.** All 1,400 or so were picked, one at a time, on the 17 starting cabinets. Dozens ended in a refusal with nothing to press: bins too deep for the cabinet, a TIP-ON hinge on a blind corner, a spice rack with other nailers, a microwave in the bottom section.
+- **Trash pull-out, picked under Style, starts with bins that fit.** It asked for two, front to back, which a 24 in deep cabinet does not hold.
+
 ### Fixed (Renaming a cabinet, 2026-12-16)
 
 - **A cabinet renamed in the Outliner has the new name.** The app said "Renamed", and the list and the panel went on showing the old one. The cabinet panel follows the new name, and its next change keeps it.
