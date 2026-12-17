@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Shopping list, 2026-12-16)
+
+- The Rev-A-Shelf spice pull-out is on the shopping list, with its part number (**Upright · one pull-out** and **Upright · two pull-outs**). It was drawn in the cabinet and never listed. It brings its own slides. A cabinet made before lists it once you change anything on it.
+
 ### Added (Doors off, 2026-12-16)
 
 - **Outliner → Doors off** hides every door, drawer face and pull at once, to see inside the cabinets. **Doors on** shows them again. Right-click a cabinet to do only that one. The cut list still counts them.
@@ -11,6 +15,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Fixed (Hidden doors, 2026-12-16)
 
 - A door or any other part you hid in the Outliner stays hidden when you change its cabinet. One door made two, or doors made drawers, stay off too.
+
 ### Added (Hinge screws, 2026-12-16)
 
 - **Every door has its hinge screws marked**, two a cup, where the hinge's own holes are. Project setup > Cabinets > **Hinge screws** turns it off. Doors made before are marked with one button, **Use the project's settings**. Doors you laminate by hand after cutting are not marked, and the cut list says so.

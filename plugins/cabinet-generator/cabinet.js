@@ -22,6 +22,7 @@ import { heightKind } from "./project.js";
 import { matchFronts } from "./match.js";
 import { partMesh } from "./mesh.js";
 import { PAN, panBase, panRoom, panIssue, readPan, withoutPan } from "./panbase.js";
+import { insertBom } from "./spiceinserts.js";
 import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
 import { normalizeTrim, trimDefaults } from "./trimsizes.js";
@@ -3188,7 +3189,7 @@ function build(s, metric) {
       const [g0, g1] = [backY[0] - ya, backY[1] - ya];
       prisms.push(kind === "top" ? { min: [0, g0, 0], max: [len, g1, bgd] } : { min: [0, g0, t - bgd], max: [len, g1, t] });
     }
-    add(name, carcassName, [len, yb - ya, t], prisms, [], { at: [t - tongue, ya, z], name: copyName }, jointBom(copyName), shows ? edgesIn(bandCarcass, ["front"]) : []);
+    add(name, carcassName, [len, yb - ya, t], prisms, [], { at: [t - tongue, ya, z], name: copyName }, kind === "bottom" && z === kick ? [...jointBom(copyName), ...insertBom(s)] : jointBom(copyName), shows ? edgesIn(bandCarcass, ["front"]) : []);
   };
   if (s.top === "stretchers") {
     // Two stretchers under the countertop (open for a sink): the front one notched like a top,
