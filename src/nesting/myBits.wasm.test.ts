@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The user's own bits (src/cam/project.ts `starterShop`) through the real kernel: the starting
+// The user's Compact Router bits through the real kernel: the starting
 // cabinets nested for the 1/4 in compression bit on 4 x 4 sheets, finished on the saw and not.
 // Nothing is typed: every sheet passes the checks and gets a Carbide Create file; a 3/16 in pull
 // hole the 1/8 in bit's 15 mm flutes cannot take through a 3/4 in door is bored 14 mm and said;
@@ -9,7 +9,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { starterShop } from "../cam/project";
+import { applyToShop, defaultSetup } from "../cam/project";
 import { profileBit } from "../cam/shop";
 import { defaultShop } from "../cam/store";
 import { sheetC2d, type SheetC2d } from "./c2dJob";
@@ -28,7 +28,7 @@ const run = built || process.env.REQUIRE_KERNEL ? describe : describe.skip;
 const IN = 0.0254;
 
 run("the user's bits, through the kernel", () => {
-  const shop = starterShop(defaultShop());
+  const shop = applyToShop(defaultShop(), defaultSetup());
   const bit = profileBit(shop)!;
 
   async function files(id: string, finishSaw: boolean) {

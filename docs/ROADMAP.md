@@ -145,15 +145,15 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 
 ## 2b. The hardware on hand
 
-Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pairs of TANDEM 563H5330B 21 in runners, 18 T51.1901 locking devices each hand, and one Rev-A-Shelf 4VLWCSC-1550DM-1 waste pull-out.
+Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pairs of TANDEM 563H5330B 21 in runners, 18 T51.1901 locking devices each hand, and a 30 qt waste pull-out. The owner plans to buy the 50 qt Rev-A-Shelf 4WCSC-1550DM-1 (corrected December 17).
 
 | Step | What you get | Status |
 |---|---|---|
 | The planner's hardware is the order's | In an inch document every door takes 71B3550 hinges on 173L8100 plates, bored for them, and every drawer on a 23 1/4 in deep base takes the 21 in 563H5330B with T51.1901 devices. Checked by running the planner on the starting cabinets. | Already so |
-| The ordered runner, not the longest that fits | Project setup's **Apply** starts new inch cabinets on the 21 in runner; a drawer cabinet too shallow for it is refused. A cabinet already made keeps its own. | Built |
+| The ordered runner, not the longest that fits | The first inch draft and Project setup’s **Apply** start new inch cabinets on the 21 in runner; a drawer cabinet too shallow for it is refused. A cabinet already made keeps its own. | Built |
 | What the kitchen needs against what was ordered | The shopping list has the order on hand and says what is short. | Built |
 | All of it tried in scrap | Three scrap pieces with the holes for hinges, plates, pulls, pins and runner hooks, as Carbide Create files, and a log of what fitted: [HARDWARE-TESTS.md](HARDWARE-TESTS.md). | **3/4 in hardware passed 2026-12-16**, on one board with every hole. Left: the 1/2 in and 1/4 in scrap, the locking devices and the dealer's laminated sheet |
-| The bought waste pull-out | **Trash pull-out · slim, Rev-A-Shelf 4WCSC**: a plain 13 3/4 x 24 in box with one front on the unit's own brackets, refused under 12 x 22 1/8 x 23 5/8 in inside. The ordered 4VLWCSC stays under Pull-out (11 3/4 in inside). Retailers' figures (`docs/research/hardware-sources.md`): measure the unit before cutting. | Built |
+| The planned waste pull-out | **Trash pull-out · slim, Rev-A-Shelf 4WCSC**: a plain 13 3/4 x 24 in box with one front on the unit's own brackets, refused under 12 x 22 1/8 x 23 5/8 in inside. The alternative 4VLWCSC stays under Pull-out (11 3/4 in inside). Retailers' figures (`docs/research/hardware-sources.md`): measure the unit before cutting. | Built |
 
 ## 2d. Sinks and mixed cabinets
 

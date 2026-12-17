@@ -2,13 +2,38 @@
 // document store holds, and read with suspicion (a .shz can come from anyone).
 import { describe, expect, it } from "vitest";
 import { BASELINE } from "../../plugins/cabinet-generator/baseline.js";
-import { applyPreset, defaults, normalize, PRESETS, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
+import { applyPreset, defaults, normalize, plan, PRESETS, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { BUDGET, DRAFT_VERSION, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame, type Kept } from "../../plugins/cabinet-generator/keep.js";
 import { CABINET_PLUGIN } from "../cam/project";
 import { dropOldRecords } from "./oldRecords";
 import { DOC_QUOTA, DocStore } from "./store";
 
 const frame = { linear: [[0, -1, 0], [1, 0, 0], [0, 0, 1]], translation: [1.2345678901234, -0.5, 0.1016] as [number, number, number] };
+
+describe("shop hardware on the first cabinet", () => {
+  it("uses the ordered 21 inch runner before Project setup and refuses a shorter box", () => {
+    const fresh = migrateDraft(null, 0, false).draft;
+    const box = applyPreset(fresh, "drawers", false);
+    expect(box.runner).toBe(533);
+    const made = plan(box, false);
+    expect(made.runner?.part).toBe("563H5330B");
+    expect(made.parts.flatMap(p => p.bom ?? []).map(b => b.sku)).toEqual(expect.arrayContaining(["T51.1901 L", "T51.1901 R"]));
+    expect(made).toEqual(plan(applyPreset(defaults(false), "drawers", false), false));
+    expect(plan({ ...box, depth: 20 * 0.0254 }, false).error).toMatch(/533 mm .* runner needs 557 mm/);
+    const mixed = applyPreset(fresh, "mixed", false);
+    expect(plan({ ...mixed, front: "inset" }, false).error).toMatch(/557 mm.*554 mm/);
+    expect(plan({ ...box, drawerThickness: 0.450 * 0.0254 }, false).error).toMatch(/563H/);
+    const door = plan(applyPreset(fresh, "base", false), false);
+    expect(door.parts.flatMap(p => p.bom ?? []).map(b => b.sku)).toEqual(expect.arrayContaining(["71B3550", "173L8100"]));
+  });
+
+  it("keeps Automatic, other saved hardware and the metric starting point", () => {
+    for (const draft of [defaults(false), { ...defaults(false), runner: 457 }, defaults(true)]) {
+      expect(migrateDraft(draft, DRAFT_VERSION, false).draft).toEqual(normalize({ ...draft }, false));
+    }
+    expect(migrateDraft(null, 0, true).draft).toEqual(normalize(null, true));
+  });
+});
 
 describe("kept cabinets", () => {
   it("every preset, in both units, comes back exactly as it went in", () => {

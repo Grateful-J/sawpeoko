@@ -40,7 +40,7 @@ test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and the too
     await dlg.locator(`[data-field="${field}"]`).press("Enter");
   };
   await dlg.locator('[data-tab="head"]').click();
-  await dlg.locator('[data-field="head-spindle"]').check();
+  await expect(dlg.locator('[data-field="head-spindle"]')).toBeChecked();
   await expect(dlg.locator('[data-field="spindle-rpm"]')).toHaveCount(0);
   await dlg.locator('[data-tab="stock"]').click();
   await typeIn("t-carcass", "0.71875");

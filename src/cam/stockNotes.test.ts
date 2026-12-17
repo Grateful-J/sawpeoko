@@ -64,7 +64,8 @@ describe("stockNotes", () => {
         const refused = outlineBits(shop, { thickness: back * IN }).every((t) => tooShallowFor(t, back * IN));
         expect(notes(s).some((n) => n.field === "t-back"), `${head} ${back}`).toBe(refused);
       }
-    expect(notes(typed(0.78, 0.47, 0.21))[0].text).toContain("too thin for the Sharpro 1/4 in compression: its tip");
+    expect(notes(typed(0.78, 0.47, 0.21))[0].text).toContain("too thin for the Carbide 3D #214 8 mm compression: its tip");
+    expect(notes(switchHead(typed(0.78, 0.47, 0.21), "router"))[0].text).toContain("too thin for the Sharpro 1/4 in compression: its tip");
     // Not with no CNC, with the outlines cut on the saw, or with a down-cut on the outlines.
     expect(notes(typed(0.78, 0.47, 0.21, { cnc: false }))).toEqual([]);
     expect(notes(typed(0.78, 0.47, 0.21, { tableSaw: true, finishOnSaw: true }))).toEqual([]);

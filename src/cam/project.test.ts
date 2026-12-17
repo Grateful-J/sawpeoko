@@ -237,12 +237,14 @@ describe("the bits as measured", () => {
 describe("starterShop: a device with no CNC setup kept", () => {
   const s = starterShop(defaultShop());
 
-  it("has the Sharpro bits in hand and on their jobs, the router's collets, and the score on the outline bit", () => {
-    expect(s.router).toBe(COMPACT_ROUTER.id);
-    expect(s.profileTool).toBe("sharpro-compression-14");
+  it("starts on the 4×4 Shapeoko with the VFD spindle and the purchased tools", () => {
+    expect(s.machine).toBe(SHAPEOKO_5_PRO_4X4.id);
+    expect(s.router).toBe(CUSTOM_ROUTER);
+    expect(s.rpm).toBe(18000);
+    expect(s.profileTool).toBe("c3d-214-compression-8");
     expect(s.jobs.tools).toEqual({ cutout: null, pocket: "sharpro-compression-14", narrow: "sharpro-downcut-18", hole: "sharpro-downcut-18" });
-    expect(s.tools.filter((t) => t.confirmedOwned).map((t) => t.id).sort()).toEqual(["c3d-201-endmill-14", "sharpro-compression-14", "sharpro-downcut-18"]);
-    expect(s.collets).toEqual([IN / 8, IN / 4]);
+    expect(s.tools.filter((t) => t.confirmedOwned).map((t) => t.id).sort()).toEqual(["c3d-201-endmill-14", "c3d-213-rougher-8", "c3d-214-compression-8", "sharpro-compression-14", "sharpro-downcut-18"]);
+    expect(s.collets).toEqual([IN / 8, IN / 4, 3 * IN / 8, 0.008]);
     expect(s.jobs.scoreWithProfile).toBe(true);
   });
 
@@ -455,7 +457,7 @@ describe("cabinetDraft with a laminate facing, through the plugin's own normaliz
 
 describe("the fork's own starting answers", () => {
   it("are the plain start with the track saw on and a ladder base: a Shapeoko 5 Pro on 4 x 4 sheets, the saw for what does not fit, no toe kicks", () => {
-    expect(shopSetup()).toEqual({ ...defaultSetup(), trackSaw: true, base: "frame", grain: "free" });
+    expect(shopSetup()).toEqual({ ...switchHead(defaultSetup(), "spindle"), trackSaw: true, base: "frame", grain: "free" });
     expect(shopSetup().base).toBe("frame");
     expect(shopSetup().heights).toBeNull();
     expect(shopSetup().cnc).toBe(true);

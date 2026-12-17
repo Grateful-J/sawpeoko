@@ -34,7 +34,7 @@ describe("parts drawn for sheets the file does not have", () => {
 });
 
 describe("Use my Project setup sheets", () => {
-  const project = setup(0.78, 0.5, 0.22);
+  const project = switchHead(setup(0.78, 0.5, 0.22), "router");
   const shop = applyToShop(defaultShop(), project);
   const blank = { x: true, size: 45 * IN, band: 0.02, error: 0.003, bit: 0.008 };
   const sheetSize = { width: 47 * IN, length: 48 * IN };
