@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Sheet repair, 2026-12-17)
+
+- **Use my Project setup sheets** keeps the open file’s shorter blank limits and hold-down space. It leaves the shop’s settings alone and asks about unconfirmed sheet thicknesses on the next CNC export.
+
 ### Fixed (Project setup choices that stopped the cut files, 2026-12-17)
 
 - **Parts held by a skin:** the refusal has a button, **Hold them with tabs**. It only said what Sawhorse cannot do.
