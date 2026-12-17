@@ -55,6 +55,7 @@ export interface BenchMark {
   stage: number;
   edges: string[];
   proof: string[];
+  packed?: { key: string; need: number; qty: number }[];
   hold: boolean;
   note: string;
   at: string;
@@ -278,7 +279,14 @@ function benchMarks(v: unknown): BenchMark[] {
     const key = text(o.key, 64);
     need(/^[a-f0-9]{64}$/.test(key) && typeof o.hold === "boolean");
     const ids = (values: unknown) => list(values, MAX.parts).map(x => text(x, 512));
+    const packed = o.packed === undefined ? [] : list(o.packed, MAX.parts).map(entry => {
+      const line = obj(entry);
+      const need = int(line.need, 1, Number.MAX_SAFE_INTEGER);
+      return { key: text(line.key, 512), need, qty: int(line.qty, 1, need) };
+    });
+    need(new Set(packed.map(p => p.key)).size === packed.length);
     return { cab: text(o.cab), key, stage: int(o.stage, 0, 5), edges: ids(o.edges), proof: ids(o.proof),
+      ...(packed.length ? { packed } : {}),
       hold: o.hold === true, note: text(o.note, 160), at: when(o.at) };
   });
   need(new Set(rows.map(x => x.cab)).size === rows.length);

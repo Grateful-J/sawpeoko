@@ -11,6 +11,9 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Fixed (Hidden doors, 2026-12-16)
 
 - A door or any other part you hid in the Outliner stays hidden when you change its cabinet. One door made two, or doors made drawers, stay off too.
+### Added (Hinge screws, 2026-12-16)
+
+- **Every door has its hinge screws marked**, two a cup, where the hinge's own holes are. Project setup > Cabinets > **Hinge screws** turns it off. Doors made before are marked with one button, **Use the project's settings**. Doors you laminate by hand after cutting are not marked, and the cut list says so.
 
 ### Changed (Hardware tests, 2026-12-16)
 
@@ -19,6 +22,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Production board, 2026-12-16)
 
 - **Cut list → Progress → Production board** shows what can go to the bench and what is missing. Check edges, prep, dry fit, assembly, test fit and installation. Holds and notes travel in the saved project.
+
+### Added (Hardware bags, 2026-12-16)
+
+- **Production board** tracks partial and full hardware bags by assembly. Search by SKU, see quantities left to pack and transfer counts in the saved project.
 
 ### Fixed (Recuts, 2026-12-16)
 

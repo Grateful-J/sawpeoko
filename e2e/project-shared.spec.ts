@@ -34,6 +34,10 @@ test("inset fronts for the whole project: two made before change with one button
   await action(page, panel, "edgeAll").click();
   await expect(page.locator("#hint")).toContainText("The project's settings are on 2 cabinets. Undo restores them together.");
   expect(await front()).toBeCloseTo(0, 2);
+  // The hinge screws are marked by the same button: a project marks them unless it says not to.
+  await selectCabinet(page, "Base 1");
+  await openSection(page, "secHardware");
+  await expect(fld(page, panel, "hingeMarks")).toBeChecked();
   await page.locator("#cv").screenshot({ path: test.info().outputPath("inset.png") });
 
   // One back to full overlay by hand: it is its own, and nothing nags.

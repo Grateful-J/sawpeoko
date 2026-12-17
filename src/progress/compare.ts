@@ -50,11 +50,12 @@ export function differences(here: CutLog, other: CutLog): string[] {
 }
 
 function benchDifferences(here: CutLog, other: CutLog) {
-  const byName = (log: CutLog) => new Map(log.bench?.map(({ cab, key, stage, edges, proof, note, hold }) =>
-    [cab, { key, stage, edges, proof, note, hold }]));
+  const byName = (log: CutLog) => new Map(log.bench?.map(({ cab, key, stage, edges, proof, note, hold, packed }) =>
+    [cab, { key, stage, edges, proof, note, hold, packed }]));
   const a = byName(here), b = byName(other);
   const label = (mark: ReturnType<typeof a.get>) => mark
-    ? [BENCH_STAGES[mark.stage], mark.hold ? "hold" : "", mark.note, mark.edges.length + " edge checks"].filter(Boolean).join(" · ")
+    ? [BENCH_STAGES[mark.stage], mark.hold ? "hold" : "", mark.note, mark.edges.length + " edge checks",
+      ...mark.packed?.map(p => `packed ${p.qty}/${p.need} ${p.key.replace(/^(sku|item)\|/, "").replace(/\|([^|]+)$/, " ($1)")}`) ?? []].filter(Boolean).join(" · ")
     : "no marks";
   return [...new Set([...a.keys(), ...b.keys()])].flatMap(name => {
     const x = a.get(name), y = b.get(name);

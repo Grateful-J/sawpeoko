@@ -688,6 +688,8 @@ export function applyPreset(s, id, metric) {
   /** @type {Sizes} */
   const out = { ...withoutPan(plainUpper(s)), name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
   delete out.zenyoung;
+  // The farmhouse base's hinges are 1 in from its doors' ends: no room for the screws' marks (the planner refuses them).
+  if (p.apron) delete out.hingeMarks;
   out.doorPullFrom = p.doorPullFrom ?? d.doorPullFrom;
   out.doorPullEnd = p.doorPullEnd ? (metric ? p.doorPullEnd[1] * MM : p.doorPullEnd[0] * IN) : d.doorPullEnd;
   out.nailers = p.nailers ?? d.nailers;
@@ -2591,7 +2593,7 @@ function build(s, metric) {
           // The cup is in the back face (y = td, the door's own thickness), the face against the cabinet.
           holes.push(placeHole(name, size, [], { axis: 1, at: td, inward: -1, center: [cx, cz], radius: r, depth: CUP.depth * MM }, "hinge cup"));
           note(who, `Hinge cup, ${both(cz)} up, centre ${both(cupCenter)} from the hinge edge, back face${moved}${lamF ? `, ${CUP.depth} mm deep once the laminate is on` : ""}`, `${CUP.dia} mm`, `${Math.round((CUP.depth - lamF / MM) * 100) / 100} mm`, "CNC");
-          // The cup's two screws, marked on request. Not under laminate glued on after cutting: it would cover them.
+          // The cup's two screws, marked when asked for. Not under laminate glued on after cutting: it would cover them.
           if (s.hingeMarks && !lamF) {
             const mr = (CUP_SCREW.dia * MM) / 2;
             for (const d of [-1, 1]) {
@@ -2612,6 +2614,7 @@ function build(s, metric) {
         if (leaf === leaves[0]) {
           const why = [`${both(fh)} tall`, `about ${Math.round(kg * 10) / 10} kg`, ...(wide ? ["over 600 mm wide: one more"] : [])].join(", ");
           note(who, `${count} hinges (${why}; Blum's chart by height and weight)`, "-", "-", "Hardware");
+          if (s.hingeMarks && lamF) note(who, "Its hinge screws are not marked: the laminate you glue on after would cover the marks. If the dealer laminated this sheet, say so in Project setup > Stock", "-", "-", "Check");
           const spread = cups[cups.length - 1][1] - cups[0][1];
           if (push && spread <= fw + 1e-9) throw new Error("TIP-ON needs the outer hinges farther apart than the door width. Reduce the hinge inset or narrow the door.");
           if (spread < fw) note(who, `The top and bottom hinges are ${both(spread)} apart, less than the door is wide (${both(fw)}): Blum asks for more. Pull the hinges toward the ends, or make two doors.`, "-", "-", "Check");

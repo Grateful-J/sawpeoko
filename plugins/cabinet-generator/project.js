@@ -1,7 +1,7 @@
 // @ts-check
 import { readPilot } from "./edgepilot.js";
 import { readStyle } from "./pullstyle.js";
-import { readShared } from "./shared.js";
+import { readShared, withMarks } from "./shared.js";
 import { LAM_KEYS, withoutLaminate } from "./laminate.js";
 // The project Project setup stores for this plugin (docs/PROJECT-DEFAULTS.md): the carcass sheets,
 // the base, the laminate facing. A document can come from anyone, so nothing read is used before it
@@ -197,7 +197,7 @@ export function readProject(raw, metric) {
   const sheets = f ? readSheets(f.sheets) : undefined;
   const base = o.base === "frame" ? "frame" : "toekick";
   const pulls = readPulls(o.pulls);
-  const shared = readShared(o.shared);
+  const shared = withMarks(readShared(o.shared));
   return {
     v: 1,
     stocks,
@@ -209,7 +209,7 @@ export function readProject(raw, metric) {
     back: (() => { const b = within(o.back, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
     ...(o.heights === undefined || o.heights === null ? {} : { heights: readHeights(o.heights, base) }),
     ...(pulls ? { pulls } : {}),
-    ...(shared ? { shared } : {}),
+    shared,
     // The document's units give the step its heights are rounded down to; read without them, none.
     ...(typeof metric === "boolean" ? { grid: heightGrid(metric) } : {}),
     // New cabinets on Shop sizes' step (cabinet.js shopStepStart: 1/32 in, 1 mm), when the project says so and the units are known.

@@ -4,6 +4,7 @@
 // gap is 93 in for a pantry; less a 3.5 in ladder 89.5 in; a 36 in counter less 30 mm less the ladder 31.3189 in).
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, plan, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
+import { sharedPatch } from "../../plugins/cabinet-generator/shared.js";
 import { projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
 import { pullPatch } from "../../plugins/cabinet-generator/pulls.js";
 import { MOST_MADE, NARROWEST, planMake, readMake, readOffers, runOffers, STANDARD, standardPacks } from "../../plugins/cabinet-generator/runmake.js";
@@ -190,6 +191,7 @@ describe("make-on-run", () => {
         const started = applyPreset({ ...draft, name: "x" }, preset, false);
         let s: Sizes = proj.base === "frame" ? withoutKick(started) : started;
         s = { ...s, height: projectHeight(proj, kind)! };
+        s = { ...s, ...sharedPatch(s, proj.shared), ownShared: false };
         s = { ...s, ...pullPatch(s, proj.pulls ?? null), width: 28.5 * IN };
         for (const x of m.made) {
           const want = { ...s, name: x.sizes.name };

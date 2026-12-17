@@ -72,9 +72,10 @@ test("the project's pulls are drawn on every new cabinet, one cabinet has its ow
   // The project changes its mind: one button does both bases in one undo, and the one with its own is left as it is.
   await empty(page);
   await setPulls(page, { "pull-lowerDrawer": "arch", "pull-finish": "champagne" });
-  await expect(action(page, panel, "edgeAll")).toHaveText("Use the project's pulls on 2 cabinets");
+  // Base 1 was made before the project and took only its pulls, so its hinge screws are still to be marked: "settings", not "pulls".
+  await expect(action(page, panel, "edgeAll")).toHaveText("Use the project's settings on 2 cabinets");
   await action(page, panel, "edgeAll").click();
-  await expect(page.locator("#hint")).toContainText("The project's pulls are on 2 cabinets. Undo restores them together.");
+  await expect(page.locator("#hint")).toContainText("The project's settings are on 2 cabinets. Undo restores them together.");
   await expect(action(page, panel, "edgeAll")).toHaveCount(0);
   expect(await shown(page)).toBe(4);
   await selectCabinet(page, "Base 2");

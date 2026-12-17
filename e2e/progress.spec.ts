@@ -341,7 +341,17 @@ test("the production board checks physical work separately and travels with the 
   await progress.getByText("Track this layout without saving files").click();
   await progress.getByText("Production board").click();
   await expect(board).toContainText("Waiting for cuts");
+  await board.getByRole("button", { name: "To pack 1" }).click();
   await board.locator(".production-select").first().click();
+  await board.getByText(/Hardware bag ·/).click();
+  const bag = board.locator(".production-bag");
+  await bag.getByRole("button", { name: /^Pack one / }).first().click();
+  await expect(bag).toContainText("1 packed");
+  await progress.getByText("Undo last mark").click();
+  await expect(bag).not.toContainText("1 packed");
+  for (const box of await bag.getByRole("checkbox").all()) await box.check();
+  await expect(board).toContainText("Hardware packed");
+  await expect(board.getByRole("button", { name: "To pack 0" })).toBeVisible();
   await expect(board.getByRole("button", { name: "Finish prep" })).toBeDisabled();
   await board.getByLabel("Location or next task").fill("Rack B");
   await board.getByText("Keep note").click();
@@ -360,7 +370,7 @@ test("the production board checks physical work separately and travels with the 
   const edges = board.locator("summary").filter({ hasText: "Edge prep" });
   if (await edges.count()) {
     await edges.click();
-    for (const input of await board.getByRole("checkbox").all()) await input.check();
+    for (const input of await edges.locator("..").getByRole("checkbox").all()) await input.check();
   }
   for (const name of ["Finish prep", "Confirm dry fit", "Confirm assembly", "Confirm test fit", "Mark installed"]) {
     await board.getByRole("button", { name, exact: true }).click();
@@ -382,6 +392,8 @@ test("the production board checks physical work separately and travels with the 
     const fresh = other.getByTestId("production");
     await expect(fresh).toContainText("Rack B");
     await expect(fresh).toContainText("Test fitted");
+    await expect(fresh).toContainText("Hardware packed");
+    await expect(fresh).toContainText("1/1 bags packed");
     await expect(other.getByTestId("cuts-sum")).toHaveText(totals);
     expect(await fresh.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   } finally { await other.close(); }
