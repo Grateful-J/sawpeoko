@@ -13,3 +13,6 @@
 .production-work input[name=note]{display:block;box-sizing:border-box;width:100%;margin-top:4px}
 .production-search{box-sizing:border-box;width:100%;margin-top:6px}
 .production-list{max-height:52vh;overflow-y:auto;padding-right:3px}
+.production-item{border-top:1px solid var(--line);padding:4px 0}
+.production-item>div{display:flex;gap:8px;align-items:center;justify-content:center}
+.production-item .btn{min-width:30px;min-height:30px}

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { cabinetLabel, cutMatch } from "../lib/assembly";
 import { batchCode } from "../io/batch";
-import { actions, boardOf, checkBench, identify, type Kits, type Row } from "./bench";
+import { checkText, type ShopRow } from "../cutlist/shopping";
+import { actions, boardOf, checkBench, countable, identify, type Kits, type Row } from "./bench";
 import { BENCH_STAGES } from "./compare";
 import type { CutLog } from "./record";
 import type { Status } from "./status";
@@ -27,6 +28,9 @@ export default function Production(p: Props) {
 
 const filters = ["Ready", "Waiting", "Installed"] as const;
 const group = (r: Row) => r.blocked ? "Waiting" : r.stage === 5 ? "Installed" : "Ready";
+const matches = (r: Row, f: string) => f === "All" || group(r) === f || (f === "To pack" && r.unpacked > 0);
+const unit = (qty: number, h: ShopRow) => h.unit === "pair" && qty !== 1 ? "pairs" : h.unit;
+const item = (h: ShopRow) => [h.sku, h.name].filter(Boolean).join(" · ");
 const hints = [
   "Gather the box parts. Check labels, hand work and edge treatments against the assembly sheet.",
   "Trial-fit the box before glue. Check openings and orientation.",
@@ -36,7 +40,8 @@ const hints = [
 ];
 
 function Board({ log, source, status, commit, kits }: Props & { kits: Kits }) {
-  const { rows, best, closest, finishes, detached } = useMemo(() => boardOf(log, status, source, kits), [log, status, source, kits]);
+  const { rows, best, closest, finishes, detached, toPack } = useMemo(() => boardOf(log, status, source, kits), [log, status, source, kits]);
+  const bags = rows.filter(r => r.hardware.length);
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
@@ -48,8 +53,9 @@ function Board({ log, source, status, commit, kits }: Props & { kits: Kits }) {
   const last = rows.find(r => r.name === log.bench?.[0]?.cab);
   const pick = (r: Row) => <button type="button" className="linkish" onClick={() => show(r)}>{cabinetLabel(r.name)}</button>;
   const term = query.trim().toLowerCase();
-  const match = rows.filter(r => (filter === "All" || group(r) === filter || r.name === open)
-    && (!term || cutMatch(r.name.toLowerCase(), term) || r.saved?.note.toLowerCase().includes(term)));
+  const match = rows.filter(r => (matches(r, filter) || r.name === open)
+    && (!term || cutMatch(r.name.toLowerCase(), term) || r.saved?.note.toLowerCase().includes(term)
+      || r.hardwareText.includes(term)));
   const change = (row: Row, edit: Edit) => {
     try {
       const updated = checkBench(log, row, edit, new Date());
@@ -69,15 +75,23 @@ function Board({ log, source, status, commit, kits }: Props & { kits: Kits }) {
       <div className="cuts-file">{best.batch && "Batch " + batchCode(best.batch) + " · "}{best.file ?? best.stock}</div>
       <p className="note">Most box kits completed by one ready sheet. Follow Run sheet.txt for CAM order.</p>
     </details>}
-    <p className="note">Ready counts cut parts for the next step. Verify the kit. Save the project to transfer bench marks.</p>
+    {bags.length > 0 && <details>
+      <summary>Hardware · {bags.filter(r => !r.unpacked).length}/{bags.length} bags packed</summary>
+      {toPack.length > 0 && <p>Left to pack across all listed assemblies</p>}
+      {toPack.map(h => <p key={h.key}><strong>{h.need} {unit(h.need, h)}</strong> · {item(h)}</p>)}
+      {bags.some(r => r.changed || r.problem || r.hardware.some(h => !countable(h))) &&
+        <p role="alert">Review paused bags and unknown units. Totals include only countable lines and ignore paused marks.</p>}
+      <p className="note">Check Shopping for shared tools and the full project. Verify any unlisted hardware separately.</p>
+    </details>}
+    <p className="note">Ready counts cut parts for the next step. Check hardware separately. Save the project to transfer bench marks.</p>
     {detached.length > 0 && <details className="cuts-stop"><summary>Unmatched records ({detached.length})</summary>
       {detached.map(e => <p key={e.cab}>{e.cab} · {BENCH_STAGES[e.stage]} · {e.note}</p>)}
       <p>Compare with the current model. These marks are not applied.</p>
     </details>}
     {error && <p role="alert">{error}</p>}
-    <div className="cuts-do">{["All", ...filters].map(f => <button type="button" key={f} className="btn" aria-pressed={f === filter}
-      onClick={() => { setFilter(f); setOpen(""); }}>{f} {rows.filter(r => f === "All" || group(r) === f).length}</button>)}</div>
-    {rows.length > 4 && <input type="search" className="production-search" aria-label="Find assembly" placeholder="Find by ID, name or note" value={query}
+    <div className="cuts-do">{["All", ...filters, ...(bags.length ? ["To pack"] : [])].map(f => <button type="button" key={f} className="btn" aria-pressed={f === filter}
+      onClick={() => { setFilter(f); setOpen(""); }}>{f} {rows.filter(r => matches(r, f)).length}</button>)}</div>
+    {(rows.length > 4 || bags.length > 0) && <input type="search" className="production-search" aria-label="Find assembly" placeholder="ID, name, note or hardware SKU" value={query}
       onChange={e => { if (filter === "Selected") setFilter("All"); setQuery(e.target.value); setOpen(""); }} />}
     {source.unplaced.length > 0 && <p role="alert">{source.unplaced.length} unplaced. Review Nesting, including assemblies with no placed parts.</p>}
     {!match.length && <p>No matching assemblies.</p>}
@@ -86,6 +100,7 @@ function Board({ log, source, status, commit, kits }: Props & { kits: Kits }) {
         <strong>{open === r.name ? "▾ " : "▸ "}{cabinetLabel(r.name)}</strong><span>{r.done}/{r.total} cut</span>
         <small className={r.blocked ? "blocked" : ""}>{r.changed ? r.next : [r.stage && BENCH_STAGES[r.stage], r.stage !== 5 || r.blocked ? r.next : ""].filter(Boolean).join(" · ")}</small>
         {r.unplanned > 0 && <small>{r.unplanned} awaiting layout</small>}
+        {r.hardware.length > 0 && <small>{r.unpacked ? `Hardware · ${r.unpacked} ${r.unpacked === 1 ? "line" : "lines"} left` : "Hardware packed"}</small>}
         {r.saved?.note && <small>{r.saved.note}</small>}
       </button>
       {open === r.name && <Work row={r} change={edit => change(r, edit)} />}
@@ -102,6 +117,28 @@ function Work({ row: r, change }: { row: Row; change: (edit: Edit) => void }) {
       <p>Old marks paused at {BENCH_STAGES[r.saved!.stage]}. The model or cut pieces changed.</p>
       <button type="button" className="btn" onClick={() => change({ action: "reset" })}>Restart checks, keep note</button>
     </div>}
+    {r.hardware.length > 0 && <details className="production-bag">
+      <summary>Hardware bag · {r.hardware.length - r.unpacked}/{r.hardware.length} lines packed</summary>
+      {r.check.map(c => <p key={c.why + c.name}>{checkText(c)}</p>)}
+      {r.hardware.map(h => {
+        const pack = (qty: number) => change({ action: "pack", key: h.key, qty });
+        const disabled = locked || r.saved?.hold;
+        if (!countable(h)) return <p key={h.key}>{item(h)} · Check quantity and unit ({h.need} {h.unit}).</p>;
+        return <div key={h.key} className="production-item">
+          <label className="check">
+            <input type="checkbox" checked={h.qty === h.need} disabled={disabled}
+              ref={el => { if (el) el.indeterminate = h.qty > 0 && h.qty < h.need; }}
+              onChange={e => pack(e.target.checked ? h.need : 0)} />
+            <span><strong>{h.need} {unit(h.need, h)}</strong> · {item(h)}</span>
+          </label>
+          {h.need > 1 && <div>
+            <button type="button" className="btn" disabled={disabled || !h.qty} aria-label={"Remove one " + item(h)} onClick={() => pack(h.qty - 1)}>−</button>
+            <span>{h.qty} packed · {h.need - h.qty} left</span>
+            <button type="button" className="btn" disabled={disabled || h.qty === h.need} aria-label={"Pack one " + item(h)} onClick={() => pack(h.qty + 1)}>+</button>
+          </div>}
+        </div>;
+      })}
+    </details>}
     {pending.length > 0 && <details open={pending.length <= 5}>
       <summary>Still needed ({pending.length}) · {pending.filter(p => p.box).length} for assembly</summary>
       <ul>{pending.map(p => <li key={p.tag}>#{p.tag} {p.name} · {p.box ? "Assembly" : "Final fit"} · {p.state}</li>)}</ul>
@@ -117,6 +154,7 @@ function Work({ row: r, change }: { row: Row; change: (edit: Edit) => void }) {
     </details>}
     {!locked && <>
       {!r.blocked && r.stage < 5 && <p>{hints[r.stage]}</p>}
+      {r.stage === 3 && r.unpacked > 0 && <p className="cuts-stop">Hardware bag incomplete. Verify missing items before test fit.</p>}
       <div className="cuts-do">
         {r.stage < 5 && <button type="button" className="btn primary" disabled={!r.canAdvance} onClick={() => change({ action: "advance" })}>{actions[r.stage]}</button>}
         {r.stage > 0 && <button type="button" className="btn" onClick={() => change({ action: "back" })}>Back one step</button>}
