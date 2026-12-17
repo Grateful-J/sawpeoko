@@ -49,31 +49,35 @@ function swaps(n: Nesting, m: MeasuredNest | null, shop: Shop, units: Units, opt
   const failing = (x: Shop) => scan(n, m, x, units, { ...options, bits: null, stops: true }).failing;
   let now = shop;
   let left = failing(now);
-  for (const kind of kinds) {
+  // Holes last: the dado bit cuts the wide ones (a hinge cup), so it is put right first, and is tried when no hole bit does.
+  for (const asked of [...kinds].sort((a, b) => Number(a === "hole") - Number(b === "hole"))) {
     // The bit before it put this one right too (the dado bit cuts the outlines of a 1/4 in sheet).
-    if (!left.has(kind)) continue;
-    const was = kind === "profile" || kind === "cutout" ? (shop.tools.find((x) => x.id === shop.profileTool)?.diameter ?? Infinity) : Infinity;
-    const rank = (x: Tool) => (x.diameter! > was + 1e-9 ? 2 : 0) + (x.id === first(start, kind) ? 0 : 1);
-    let put: Tool | null = null;
-    for (const x of [...have].sort((a, b) => rank(a) - rank(b) || b.diameter! - a.diameter!)) {
-      // Too wide for a groove, a dado bit leaves it to the small pocket bit: that is another job gone wrong, not this one put right.
-      // A wider outline bit does not fit between parts spaced for this one until they are spaced again, which is the next question
-      // asked (Re-nest for my bit): until then it is judged on the sheets alone.
-      if (kind === "profile" && x.diameter! > was + 1e-9) {
-        if (!cutsOutlines(x, n, now)) continue;
-        put = x;
-        left = new Set([...left].filter((k) => k !== "profile"));
+    if (!left.has(asked)) continue;
+    const was = asked === "profile" || asked === "cutout" ? (shop.tools.find((x) => x.id === shop.profileTool)?.diameter ?? Infinity) : Infinity;
+    let put: { kind: LayerKind; bit: Tool } | null = null;
+    for (const kind of asked === "hole" ? (["hole", "pocket"] as const) : [asked]) {
+      const rank = (x: Tool) => (x.diameter! > was + 1e-9 ? 2 : 0) + (x.id === first(start, kind) ? 0 : 1);
+      for (const x of [...have].sort((a, b) => rank(a) - rank(b) || b.diameter! - a.diameter!)) {
+        // Too wide for a groove, a dado bit leaves it to the small pocket bit: that is another job gone wrong, not this one put right.
+        // A wider outline bit does not fit between parts spaced for this one until they are spaced again, which is the next question
+        // asked (Re-nest for my bit): until then it is judged on the sheets alone.
+        if (kind === "profile" && x.diameter! > was + 1e-9) {
+          if (!cutsOutlines(x, n, now)) continue;
+          put = { kind, bit: x };
+          left = new Set([...left].filter((k) => k !== "profile"));
+          break;
+        }
+        const after = failing(withBit(now, kind, x.id));
+        if (after.has(asked) || [...after].some((k) => !left.has(k))) continue;
+        put = { kind, bit: x };
+        left = after;
         break;
       }
-      const after = failing(withBit(now, kind, x.id));
-      if (after.has(kind) || [...after].some((k) => !left.has(k))) continue;
-      put = x;
-      left = after;
-      break;
+      if (put) break;
     }
     if (!put) return null;
-    now = withBit(now, kind, put.id);
-    out.push({ kind, id: put.id, name: put.name });
+    now = withBit(now, put.kind, put.bit.id);
+    out.push({ kind: put.kind, id: put.bit.id, name: put.bit.name });
   }
   return out;
 }
