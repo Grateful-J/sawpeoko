@@ -2,27 +2,29 @@
 
 What hardware was tried against what the files cut, how it went, and what was done about it. A line is **Passed** only when the real hardware was in a real hole. The sizes are in [`owned.json`](../tests/fixtures/hardware/owned.json), typed from the makers' documents and calipers, and a test holds every written file against them.
 
+**2026-12-16:** the owner cut the [hardware board](#the-hardware-board) and laid the hardware on it: "everything looks locked in and good". No sizes were sent back, so a line passed on that board is a fit, not a measurement.
+
 ## The log
 
 | Hardware | What the file cuts | Tried | Result | Cause, and what was done |
 |---|---|---|---|---|
-| Hinge cup, Blum 71B3550 (34.75 mm by calipers) | 35 mm across, 13 mm deep, its centre 22.5 mm from the door's edge | First test door, late Nov 2026; measured 2026-12-15 | **Failed:** the hole is 33 mm | Not settled. That day's file draws 35 mm with nothing left. Which file was run is not known. 0.5 mm of stock to leave gives 34.0; a file set for the 8 mm bit, cut with the 1/4 in, gives 33.35. Neither is 33.0. **Scrap file 1** |
-| The hinge's two screws | Nothing then. Now, when asked for, two marks 4 mm across and 2 mm deep, 45 mm apart and 9.5 mm past the cup's centre | Same door | **Failed:** no holes | The planner never drew them. Marks added, off until scrap is cut. The pilot is 2.5 mm, under the smallest bit, so it is drilled by hand. **Scrap file 1** |
-| Hinge plate, Blum 173L8100 | Two 5 mm holes, 11.5 mm deep, 32 mm apart, 37 mm from the front | | Not tried | **Scrap file 1** |
+| Hinge cup, Blum 71B3550 (34.75 mm by calipers) | 35 mm across, 13 mm deep, its centre 22.5 mm from the door's edge | First test door, late Nov 2026; measured 2026-12-15 | **Failed:** the hole is 33 mm | Not settled. That day's file draws 35 mm with nothing left. Which file was run is not known. 0.5 mm of stock to leave gives 34.0; a file set for the 8 mm bit, cut with the 1/4 in, gives 33.35. Neither is 33.0. **Passed 2026-12-16, hardware board:** the hinge fits its cup, from a file set for the #214 |
+| The hinge's two screws | Nothing then. Now, when asked for, two marks 4 mm across and 2 mm deep, 45 mm apart and 9.5 mm past the cup's centre | Same door | **Failed:** no holes | The planner never drew them. Marks added, off until scrap is cut. The pilot is 2.5 mm, under the smallest bit, so it is drilled by hand. **Passed 2026-12-16, hardware board:** the hinge's holes sit over the marks. The marks are still off for the kitchen: turning them on needs the owner's yes |
+| Hinge plate, Blum 173L8100 | Two 5 mm holes, 11.5 mm deep, 32 mm apart, 37 mm from the front | 2026-12-16, hardware board | **Passed** | The holes line up with the plate. Whether its own screws were driven home was not said: do that on the first cabinet before the rest are cut |
 | Runner, Blum 563H5330B, 21 in | 5 mm holes at 37, 261 and 517 mm from the front | First test cabinet, late Nov 2026 | **Lines up.** Not screwed on yet: the screws are not here | The places in that day's file are the ones cut now. Mount it when the screws come |
-| Runner's rear hooks | 6 mm holes, 10 mm deep, 7 mm from each end of the drawer's back | | Not tried | **Scrap file 2** |
-| Locking device, Blum T51.1901 | Nothing: placed with Blum's template | | Not tried | **Scrap file 2** |
-| Goldenwarm edge pull, 5 in | Two 4 mm holes, 4 mm deep, 8 mm from the edge, 128 mm apart | | Not tried | 128 is the maker's. The 8 is in no listing or drawing: measure the pull, from the inside of its bend to a hole's middle. Its screws are labelled both 1 in and 18 mm: a 1 in screw comes out through a door's front. **Scrap file 1** |
-| Shelf pins, 5 mm | 5 mm holes, 10 mm deep | | Not tried | **Scrap file 1** |
-| Push latch, Zenyoung | Nothing | | Not tried | Whether it opens a door against a soft-close hinge. By hand, on file 1's door |
+| Runner's rear hooks | 6 mm holes, 10 mm deep, 7 mm from each end of the drawer's back | 2026-12-16, hardware board | **Passed** for size and depth | The board is solid under the holes, where a real drawer is open, so the place is proved by the first drawer |
+| Locking device, Blum T51.1901 | Nothing: placed with Blum's template | | Not tried | On the first drawer, or scrap file 2 |
+| Goldenwarm edge pull, 5 in | Two 4 mm holes, 4 mm deep, 8 mm from the edge, 128 mm apart | 2026-12-16, hardware board | **Passed:** "works out perfect" | 128 is the maker's. The 8 is in no listing or drawing: it is right because the pull fits. Its screws are labelled both 1 in and 18 mm: a 1 in screw comes out through a door's front, so measure them before a pull goes on |
+| Shelf pins, 5 mm | 5 mm holes, 10 mm deep | 2026-12-16, hardware board | **Passed** | |
+| Push latch, Zenyoung | Nothing | | Not tried | Whether it opens a door against a soft-close hinge. By hand, on the first door |
 | Dados, and putting a box together | The dados as planned | First test cabinet, late Nov 2026 | **Passed** by the owner: "so far so good" | |
 
 ## Cuts new since that cabinet
 
 | What | Right is | Result |
 |---|---|---|
-| #214 8 mm compression bit: outlines and cups | No chips, top or bottom; the door 352.4 x 200.0 mm | Not cut yet |
-| Holding tabs | 12 mm wide; 3 mm thick in 3/4 in, 1.35 to 2.6 mm in 1/2 in by its thickness, 1.5 mm in 1/4 in; nothing moves; trims flush | Not cut yet |
+| #214 8 mm compression bit: outlines and cups | No chips, top or bottom; the door 352.4 x 200.0 mm | The hardware board's file is set for it, 2026-12-16: the cups fit. Chips and the outline's size were not reported |
+| Holding tabs | 12 mm wide; 3 mm thick in 3/4 in, 1.35 to 2.6 mm in 1/2 in by its thickness, 1.5 mm in 1/4 in; nothing moves; trims flush | Four on the hardware board, drawn 3 mm thick, 2026-12-16: nothing reported wrong. Not cut yet in 1/2 in or 1/4 in |
 | 1/4 in sheet, 0.217 in and over | No chips on the top edge | Not cut yet |
 | 1/4 in sheet, 0.210 in | The same. **The app refuses this sheet:** the 1/4 in compression bit's up-cut part is 5 mm, with 0.5 allowed, and the sheet is 5.33. The scrap file allows 0.3, only to find out | Not cut yet |
 | A door from a sheet the dealer laminated, 0.780 in | No chips in the laminate: the front's edges, where a tab was, the cup's rim, the small holes. The cup 13 mm deep | Not cut yet. **Scrap file 4** |
@@ -41,6 +43,14 @@ A door lies front down, so its tabs are in the front's laminate, and nothing is 
 - **1/2 in sheet at 0.45 in:** every drawer is refused. Blum's table for these runners starts at 12 mm (0.472 in); the app goes down to 11.5 mm (0.453 in), its own starting value. Measure the sheet before anything is cut for it.
 - **1/2 in sheet under 0.464 in, with the #214 and tabs:** refused. The bit has to stay 10.58 mm deep, or its up-cut part chips the top face, and what is left under it is too thin for a tab. The way over is the 1/4 in compression bit for that sheet's outlines, or another way to hold it. At 0.470 in the tabs are 1.35 mm thick, against 3 mm in 3/4 in: watch that sheet first.
 - **1/4 in sheet under 0.217 in:** every back and drawer bottom is refused, for the reason above. Do not loosen the rule before the scrap has answered.
+
+## The hardware board
+
+One offcut with every hole on it, so no sample door or drawer is cut: the owner's choice, 2026-12-16. Do this first for any new hardware.
+
+The board is 270 x 180 mm, from a 14 x 10 in offcut of 0.640 to 0.794 in. It has two hinge cups with their screw marks, one hinge plate, one pull, three shelf pins and the two rear hooks, each as far from the board's edge as on the real part. It was made with the app's own writer from the sizes in `owned.json`, read back a second time without the app's code, and set for the 1/8 in down-cut and the #214. The owner has the files; the code that made them is not in the repository.
+
+It does not show the runner's screw holes, the locking devices, how a closed door sits, or anything in 1/2 in or 1/4 in sheets.
 
 ## The scrap files
 
