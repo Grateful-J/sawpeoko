@@ -643,7 +643,7 @@ declare module "sawhorse" {
    * reject. `code`: "permission" (plugin.json does not ask for it), "invalid" (a parameter
    * the app cannot use), "too_large" (the call or its answer is over the message budget,
    * lane 16: 4 MB a message, more for files and the network), "not_found", "busy" (too many
-   * calls at once or too fast), "stopped" (the plugin stopped while the call waited),
+   * calls at once, or still too fast after 20 s of trying again), "stopped" (the plugin stopped while the call waited),
    * "timeout" (a save, open or dialog nobody answered for 5 minutes), "user_activation"
    * (file.open without the person's click, in the browser), "unknown" (no such call), "send_failed" (the message could not be sent), "refused"
    * (anything else the app said no to). */

@@ -48,7 +48,8 @@ export type HostMessage =
       units: string;
     }
   | { t: "res"; id: number; ok: true; value: Data; method?: string }
-  | { t: "res"; id: number; ok: false; error: string; code?: string; method?: string }
+  /** `wait`: refused only for coming too fast, and not looked at: the same request may come again in this many ms. */
+  | { t: "res"; id: number; ok: false; error: string; code?: string; method?: string; wait?: number }
   | { t: "call"; id: number; fn: string; args: Data[] }
   | { t: "evt"; name: string; payload: Data }
   | { t: "ping"; n: number };
@@ -270,7 +271,7 @@ export function encodeHostMessage(msg: HostMessage): ArrayBuffer {
     case "init":
       return encodeFrame("init", 0, "", { protocol: msg.protocol, plugin: msg.plugin as unknown as Data, files: msg.files, entry: msg.entry, units: msg.units }, "init");
     case "res":
-      return encodeFrame("res", msg.id, msg.method ?? "", msg.ok ? { ok: true, value: msg.value } : { ok: false, error: msg.error, code: msg.code ?? null }, `${msg.method ?? "res"} answer`);
+      return encodeFrame("res", msg.id, msg.method ?? "", msg.ok ? { ok: true, value: msg.value } : { ok: false, error: msg.error, code: msg.code ?? null, ...(msg.wait === undefined ? {} : { wait: msg.wait }) }, `${msg.method ?? "res"} answer`);
     case "call":
       return encodeFrame("call", msg.id, msg.fn, msg.args, `${msg.fn} arguments`);
     case "evt":
@@ -349,6 +350,7 @@ export function decodeHostFrame(raw: unknown): HostMessage {
       if (b.ok === false) {
         const m: HostMessage = { t: "res", id: h.id, ok: false, error: str(b.error, "res.error"), method: h.name };
         if (typeof b.code === "string") m.code = b.code.slice(0, 40);
+        if (typeof b.wait === "number" && b.wait > 0) m.wait = b.wait;
         return m;
       }
       throw new ProtocolError("res.ok must be true or false");

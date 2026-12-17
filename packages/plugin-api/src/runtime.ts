@@ -19,6 +19,14 @@ export { PluginApiError };
 
 /** Taken when the runtime loads, before plugin code runs (a plugin may replace the global one). */
 const isArray = Array.isArray;
+const later = globalThis.setTimeout.bind(globalThis);
+
+/** Requests the app refused for coming too fast go again this many at a time, the app's wait between them (half its burst: the
+ * other half is for what the plugin sends meanwhile), for this long; then the call rejects with "busy". */
+const AGAIN = 50;
+const AGAIN_FOR_MS = 20_000;
+/** A larger frame is not kept for sending again (a file): its call rejects with "busy" at once. */
+const AGAIN_BYTES = 4 * 1024 * 1024;
 
 /** Lane 15: a call refused before it is sent rejects (never throws) with a typed error. */
 const refuse = (e: unknown, code = "invalid"): Promise<never> =>
@@ -349,7 +357,12 @@ function sendError(method: string, e: unknown): PluginApiError {
 
 export function createRuntime(opts: RuntimeOptions): Runtime {
   let nextId = 1;
-  const pending = new Map<number, { resolve: (v: Data) => void; reject: (e: Error) => void }>();
+  /** `frame`: the request as it was sent (posting takes the buffer itself away), to send again when the app was too busy to look at it. */
+  interface Waiting { resolve: (v: Data) => void; reject: (e: Error) => void; method: string; frame: ArrayBuffer | null; since: number }
+  const pending = new Map<number, Waiting>();
+  /** The requests held back while the app catches up, by id, and whether it is being waited for. */
+  let held: number[] = [];
+  let holding = false;
   let units = opts.units;
   const commands = new Map<string, Handler>();
   const panels = new Map<string, { onAction?: Handler; onChange?: Handler }>();
@@ -378,14 +391,38 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
       return Promise.reject(sendError(method, e));
     }
     return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
-      try {
-        opts.post(frame);
-      } catch (e) {
-        pending.delete(id);
-        reject(sendError(method, e));
-      }
+      pending.set(id, { resolve, reject, method, frame: frame.byteLength <= AGAIN_BYTES ? frame : null, since: Date.now() });
+      // After what is held already: the app gets them in the order they were asked.
+      if (holding && frame.byteLength <= AGAIN_BYTES) held.push(id);
+      else post(id, frame);
     });
+  };
+  const post = (id: number, frame: ArrayBuffer) => {
+    const p = pending.get(id)!;
+    try {
+      opts.post(p.frame ? frame.slice(0) : frame);
+    } catch (e) {
+      pending.delete(id);
+      p.reject(sendError(p.method, e));
+    }
+  };
+  /** Keep a request the app refused for coming too fast, and send it again when the app has room. */
+  const again = (id: number, wait: number) => {
+    held.push(id);
+    if (holding) return;
+    holding = true;
+    const next = () => {
+      held.sort((a, b) => a - b);
+      const now = held.slice(0, AGAIN);
+      held = held.slice(AGAIN);
+      for (const x of now) {
+        const p = pending.get(x);
+        if (p?.frame) post(x, p.frame);
+      }
+      if (now.length) later(next, wait);
+      else holding = false;
+    };
+    later(next, wait);
   };
 
   const log = (level: LogLevel, args: unknown[]) => {
@@ -648,6 +685,7 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
       case "res": {
         const p = pending.get(msg.id);
         if (!p) return;
+        if (!msg.ok && msg.wait !== undefined && p.frame && Date.now() - p.since < AGAIN_FOR_MS) return again(msg.id, msg.wait);
         pending.delete(msg.id);
         if (msg.ok) p.resolve(msg.value);
         else p.reject(new PluginApiError(msg.error, msg.code ?? "error"));
