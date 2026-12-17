@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Renaming a cabinet, 2026-12-16)
+
+- **A cabinet renamed in the Outliner has the new name.** The app said "Renamed", and the list and the panel went on showing the old one. The cabinet panel follows the new name, and its next change keeps it.
+
 ### Changed (Push latch, 2026-12-16)
 
 - The plan and the panel say where a base cabinet's Zenyoung push latch goes: at the top of the door, on its opening side. It is still fitted by hand; nothing is cut for it.
