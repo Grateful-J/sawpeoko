@@ -33,6 +33,7 @@ import { pastUpcut, type Tool } from "../cam/tools";
 import type { Nesting, Placement } from "../kernel/types";
 import { parseDxfEntities } from "./dxfVerify";
 import { layerFeeds, type JobLayer, type JobSheet } from "./jobsheet";
+import { HELD_BY_SKIN } from "./cnc";
 import { finishOn } from "./sawFinish";
 import { tabSheet, tabWood, type SheetTabs } from "./sheetTabs";
 import { TAB_WIDTH } from "./tabs";
@@ -175,7 +176,7 @@ export const OFF_FOR_SAW = "finish on the saw instead";
 /** Why the router cannot be given the outlines of parts held this way (null: it can). */
 function holdRefusal(hold: CheckOptions["hold"]): string | null {
   const instead = "Turn on Nesting > Finish on the saw, or use the DXF for this sheet";
-  if (hold === "skin") return `PROFILE_THRU: you hold the parts with a skin, and Sawhorse does not know how thick. ${instead}.`;
+  if (hold === "skin") return `PROFILE_THRU: ${HELD_BY_SKIN}, and Sawhorse does not know how thick. ${instead}.`;
   return null;
 }
 

@@ -105,3 +105,27 @@ test("a file that never got its sheets: one button puts Project setup's in, and 
   await dlg.getByRole("button", { name: /^Use Sharpro 1\/4 in compression/ }).click();
   await cut(page, false);
 });
+
+test("parts held by a skin: refused, and one button holds them with tabs instead", async ({ page }) => {
+  test.setTimeout(90_000);
+  await asPerson(page);
+  await start(page);
+  await page.getByRole("button", { name: "Set up the project" }).click();
+  const setup = page.getByRole("dialog", { name: "Project setup" });
+  await setup.locator('[data-tab="stock"]').click();
+  await setup.getByRole("button", { name: /^Use measured sizes of/ }).click();
+  await setup.locator('[data-tab="head"]').click();
+  await setup.locator('[data-field="project-hold"]').selectOption("skin");
+  await setup.locator('[data-tab="check"]').click();
+  await setup.locator('[data-action="project-apply"]').click();
+  await expect(setup).toHaveCount(0);
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await fld(page, panel, "preset").selectOption("base");
+  await generateAny(page);
+  await (await c2dButton(page)).click();
+  const dlg = page.getByRole("dialog", { name: "The nesting has problems" });
+  await expect(dlg).toContainText("you hold the parts with a skin");
+  await dlg.getByRole("button", { name: "Hold them with tabs" }).click();
+  await expect(page.locator("#hint")).toContainText("Parts are held by tabs");
+  await cut(page, false);
+});

@@ -4,6 +4,13 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Project setup choices that stopped the cut files, 2026-12-17)
+
+- **Parts held by a skin:** the refusal has a button, **Hold them with tabs**. It only said what Sawhorse cannot do.
+- **An up-cut or an 8 mm bit picked for dados:** the refusal offers the bit to use instead, for a cabinet with doors too. The hinge cups are cut by that bit, and were looked for under the hole bit.
+- **Prefer shorter CNC blanks** says to type the hold-down band and the placement error you measured. It said to allow room for them.
+- Every choice in Project setup, 117 of them, was picked from a new file, and a base cabinet and a drawer base cut with it.
+
 ### Fixed (Renaming a cabinet, 2026-12-16)
 
 - **A cabinet renamed in the Outliner has the new name.** The app said "Renamed", and the list and the panel went on showing the old one. The cabinet panel follows the new name, and its next change keeps it.
