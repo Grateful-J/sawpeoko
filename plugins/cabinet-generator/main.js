@@ -879,7 +879,7 @@ function details() {
       if (s.hingeMarks && frontLam(s)) out.push(help("Not cut on these doors: the laminate you glue on after would cover the marks."));
       if (s.hingeClose !== "push" || s.zenyoung) {
         out.push({ type: "checkbox", id: "zenyoung", label: "Zenyoung push latch · no door pulls", value: !!s.zenyoung });
-        if (s.zenyoung) out.push(help("Hand fit · test hinge release and door gap first.", "One B0GVHQD2P4 per door as a starting count. Use the locator for overlay doors. Transfer the catch from the fitted latch. Drill the pilots by hand. Damped hinges take doors up to 2 m with this latch."));
+        if (s.zenyoung) out.push(help(`Hand fit${heightKind(s) === "base" ? ", at the top of the door" : ""} · test hinge release and door gap first.`, "One B0GVHQD2P4 per door as a starting count. Use the locator for overlay doors. Transfer the catch from the fitted latch. Drill the pilots by hand. Damped hinges take doors up to 2 m with this latch."));
       }
       out.push(s.hingeClose === "push"
         ? help("No door pull · 2 mm behind the door. Fit the latch by hand.", "For single overlay doors up to 1300 mm tall, 650 mm wide and 12 kg. A free-swing 70T3550.TL works with the short magnetic 956.1004. Mount its 956.1201 adapter opposite the hinges at the press point. See Cuts and holes for the screw positions. Verify finished weight and try the release with the actual hardware.")
