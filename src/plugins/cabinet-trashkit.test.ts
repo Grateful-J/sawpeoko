@@ -129,6 +129,126 @@ describe("Rev-A-Shelf 4WCSC-1550DM-1", () => {
   });
 });
 
+// The numbers here are typed from the makers' sheets, in mm, not taken from the planner:
+// Rev-A-Shelf 4WCSC-1550DM-1_CUST sheet 1 (282.8 across; 30 a pair; 492 first to last; the front's
+// 72.4 up and 228.6 more, 318.5 to 379.4 apart) and Blum's 569R sheet (37 from the front, then 30, 432, 30).
+describe("the 4WCSC's screw marks", () => {
+  const BACK = [37, 37 + 30, 37 + 30 + 432, 37 + 30 + 432 + 30];
+  const ACROSS = 282.8;
+  const UP = [72.4, 72.4 + 228.6];
+  const sized = (over: Partial<Sizes> = {}, m = false) => normalize({ ...applyPreset(defaults(m), "trash-kit", m), hingeMarks: true, ...over }, m);
+  type P = ReturnType<typeof plan>;
+  const part = (p: P, name: string) => p.parts.find((x) => x.name === name)!;
+  /** Round holes with their mouths in one face of a part: where in the cabinet, and how wide and deep, in mm. */
+  const holes = (x: P["parts"][number], axis: 1 | 2) => {
+    const k = axis === 1 ? 2 : 1;
+    const { positions: v, faces } = x.mesh;
+    const mouth = x.blank[axis];
+    const out: { x: number; k: number; dia: number; deep: number }[] = [];
+    const mid = (n: number[]) => (Math.min(...n) + Math.max(...n)) / 2;
+    for (const f of faces) for (const ring of f.slice(1)) {
+      const pts = ring.map((i) => v[i]);
+      if (!pts.every((q) => Math.abs(q[axis] - mouth) < 1e-7)) continue;
+      const xs = pts.map((q) => q[0]), ks = pts.map((q) => q[k]);
+      const at = [mid(xs), mid(ks)];
+      const r = (Math.max(...xs) - Math.min(...xs)) / 2;
+      const under = v.filter((q) => Math.hypot(q[0] - at[0], q[k] - at[1]) < r + 1e-6).map((q) => mouth - q[axis]);
+      out.push({ x: (at[0] + x.copies[0].at[0]) * 1000, k: (at[1] + x.copies[0].at[k]) * 1000, dia: r * 2000, deep: Math.max(...under) * 1000 });
+    }
+    return out.sort((a, b) => a.x - b.x || a.k - b.k);
+  };
+
+  for (const m of [false, true]) it(`eight in the bottom's inside face, where the makers draw them, ${m ? "metric" : "inch"}`, () => {
+    const s = sized({}, m);
+    const p = plan(s, m);
+    expect(p.error).toBeNull();
+    const got = holes(part(p, "Bottom"), 2);
+    expect(got).toHaveLength(8);
+    const mid = (s.width * 1000) / 2;
+    const want = [-1, 1].flatMap((side) => BACK.map((y) => [mid + (side * ACROSS) / 2, y]));
+    got.forEach((h, i) => {
+      expect(h.x).toBeCloseTo(want[i][0], 3);
+      expect(h.k).toBeCloseTo(want[i][1], 3);
+      expect(h.dia).toBeGreaterThan(3.9);
+      expect(h.dia).toBeLessThan(4.01);
+      expect(h.deep).toBeCloseTo(2, 3);
+    });
+    const row = p.rows.find((r) => r[0] === "Bottom" && /pull-out's frame/.test(r[1]))!;
+    expect(row[1]).toMatch(/8 marks: 282\.8 mm apart side to side, centred; 37, 67, 499 and 529 mm from the front edge, inside face/);
+    expect(row.slice(2)).toEqual(["4 mm", "2 mm", "CNC"]);
+    expect(p.rows.find((r) => r[0] === "Trash pull-out")![1]).toMatch(/Its screws are marked$/);
+  });
+
+  for (const m of [false, true]) it(`four in the back of the front, in reach of its sliding brackets, ${m ? "metric" : "inch"}`, () => {
+    const s = sized({ drawerPull: "none" }, m);
+    const p = plan(s, m);
+    const front = part(p, "Drawer front");
+    const got = holes(front, 1);
+    expect(got).toHaveLength(4);
+    const floor = (part(p, "Bottom").copies[0].at[2] + s.thickness) * 1000;
+    expect(got.map((h) => Math.round((h.k - floor) * 1000) / 1000)).toEqual([...UP, ...UP].map((u) => Math.round(u * 1000) / 1000));
+    const apart = got[2].x - got[0].x;
+    expect(apart).toBeGreaterThanOrEqual(318.5);
+    expect(apart).toBeLessThanOrEqual(379.4);
+    expect((got[0].x + got[2].x) / 2).toBeCloseTo((s.width * 1000) / 2, 3);
+    // A bracket ends 9.65 mm past its screw on the drawing: it does not show past the front.
+    expect(got[0].x - front.copies[0].at[0] * 1000).toBeGreaterThanOrEqual(9.65);
+    for (const h of got) expect(h.deep).toBeCloseTo(2, 3);
+  });
+
+  it("a wide front puts them in the middle of the brackets' reach", () => {
+    const got = holes(part(plan(sized({ width: 18 * IN, drawerPull: "none" }), false), "Drawer front"), 1);
+    expect(got[2].x - got[0].x).toBeCloseTo(348, 3);
+  });
+
+  it("without them it is what it was, and with them only those two parts and their rows differ", () => {
+    for (const m of [false, true]) {
+      const { hingeMarks: _, ...plain } = sized({}, m);
+      const off = plan(normalize(plain, m), m);
+      expect(plan(sized({ hingeMarks: false }, m), m)).toEqual(off);
+      expect(off.rows.find((r) => r[0] === "Trash pull-out")![1]).toMatch(/Nothing drilled for it$/);
+      const on = plan(sized({}, m), m);
+      const rest = (p: P) => p.parts.filter((x) => x.name !== "Bottom" && x.name !== "Drawer front");
+      expect(rest(on)).toEqual(rest(off));
+      expect(on.parts.map((x) => [x.name, x.blank, x.copies, x.bom])).toEqual(off.parts.map((x) => [x.name, x.blank, x.copies, x.bom]));
+    }
+    // The Value Line's drawing was not read: it has none, asked for or not.
+    const { hingeMarks: _, ...v } = kit({ hingeMarks: true });
+    expect(plan(kit({ hingeMarks: true }), false).parts).toEqual(plan(normalize(v, false), false).parts);
+  });
+
+  it("is not cut where no sheet says, and the list says why: an inset front, laminate glued on after, a front too narrow", () => {
+    const said = (p: P) => p.rows.filter((r) => r[4] === "Check" && /not marked/.test(r[1])).map((r) => r[1]);
+    const inset = plan(sized({ front: "inset", drawerPull: "none" }), false);
+    expect(inset.error).toBeNull();
+    expect(holes(part(inset, "Bottom"), 2)).toEqual([]);
+    expect(holes(part(inset, "Drawer front"), 1)).toEqual([]);
+    expect(said(inset)).toEqual([expect.stringMatching(/not one set in\. Use the template in its box/)]);
+    const lam = plan(sized({ drawerPull: "none", lamName: "Laminate", lamThick: 1e-3, lamFronts: true, lamEdges: true, band: true, bandCount: 1, band1Size: "custom", band1Thick: 1e-3, band1Name: "Laminate", bandPremill: 0 } as Partial<Sizes>), false);
+    expect(lam.error).toBeNull();
+    expect(holes(part(lam, "Bottom"), 2)).toHaveLength(8);
+    expect(holes(part(lam, "Drawer front"), 1)).toEqual([]);
+    expect(said(lam)).toEqual([expect.stringContaining("Project setup > Stock")]);
+    // Thin sides: 13.42 in outside is 12.02 inside, and its front is under 318.5 + 2 x 10 mm.
+    const thin = plan(sized({ width: 13.42 * IN, thickness: 0.7 * IN, drawerPull: "none" }), false);
+    expect(thin.error).toBeNull();
+    expect(holes(part(thin, "Bottom"), 2)).toHaveLength(8);
+    expect(holes(part(thin, "Drawer front"), 1)).toEqual([]);
+    expect(said(thin)).toEqual([expect.stringMatching(/too narrow for them, 318\.5 mm apart at the least/)]);
+    expect(plan(sized({ hardware: false }), false).rows.some((r) => /Trash pull-out's (frame|brackets)/.test(r[1]))).toBe(false);
+  });
+
+  it("refuses a pull hole on a bracket's mark", () => {
+    const s = sized({ drawerPull: "none" });
+    const p = plan(s, false);
+    const front = part(p, "Drawer front");
+    const mark = holes(front, 1)[1];
+    const down = front.copies[0].at[2] + front.blank[2] - mark.k / 1000;
+    const spacing = holes(front, 1)[3].x / 1000 - mark.x / 1000;
+    expect(plan(sized({ drawerPull: "top", drawerPullFromTop: down, pullSpacing: spacing }), false).error).toMatch(/bracket screw's mark runs into a pull hole\. Move the pull\./);
+  });
+});
+
 describe("the kit on a project sheet", () => {
   it("cuts its front from the sheet the cabinet names, or the doors' own", () => {
     const front = (over: Partial<Sizes>) => plan(kit(over), false).parts.find((p) => p.name === "Drawer front")!.material;

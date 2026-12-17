@@ -148,7 +148,7 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   /** TIP-ON replaces door pulls with a magnetic latch. */
   hingeClose: HingeClose;
   zenyoung?: boolean;
-  /** Mark where each hinge cup's two screws go (CUP_SCREW). Absent: not marked. */
+  /** Mark where each hinge cup's two screws go (CUP_SCREW), and a bought trash pull-out's (TRASH_KITS `screws`). Absent: not marked. */
   hingeMarks?: boolean;
   drawerPull: DrawerPull;
   drawerPullFromTop: number;
@@ -272,7 +272,7 @@ export interface Runner {
   extra?: string;
 }
 export const RUNNERS: Record<Slides, Runner>;
-export const TRASH_KITS: Record<Exclude<TrashUnit, "built">, { label: string; sku: string; item: string; open: { width: number; depth: number; height: number }; widest: number | null; unit: [number, number, number] }>;
+export const TRASH_KITS: Record<Exclude<TrashUnit, "built">, { label: string; sku: string; item: string; open: { width: number; depth: number; height: number }; widest: number | null; unit: [number, number, number]; screws: { across: number; back: number[]; up: number[]; apart: [number, number] } | null }>;
 export const BINS: Record<Exclude<Bin, "custom">, { label: string; rim: [number, number]; height: number; drop: number; cut: [number, number] }>;
 export const RUNNERS_EU: Record<Slides, Runner>;
 export function runnerLine(s: { slides: Slides; catalog: Catalog }): Runner;
