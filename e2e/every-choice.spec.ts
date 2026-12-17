@@ -1,12 +1,15 @@
 // Every choice of every menu and checkbox in the cabinet panel, on every starting cabinet, in a new file: what is refused says why and has
 // a button that puts it right, or a length to type (the owner, 2026-12-16: "there shouldn't be a world where a stock item can't be cut").
 // About 1,400 choices: 2 to 3 minutes on nine workers, so only when asked:  EVERY_CHOICE=1 npx playwright test e2e/every-choice.spec.ts
+// EVERY_CHOICE=mm does it in a metric file.
 import { expect, test, type Page } from "@playwright/test";
+import { setUnits } from "./helpers";
 import { panel, start } from "./kitchen";
 
 const CABINETS = ["base", "blind", "drawers", "sink", "farmhouse", "mixed", "trash", "trash-kit", "wall", "tall", "pantry", "microwave", "open", "pan", "spice", "upper-left", "upper-right"];
 /** Refused with nothing to press, and rightly: a bin for a cabinet too shallow for any, and the test pieces, which are not cabinets. */
 const RIGHTLY = /^(wall|open|spice|upper-left|upper-right) layout=trash /;
+const METRIC = process.env.EVERY_CHOICE === "mm";
 test.skip(!process.env.EVERY_CHOICE, "asked for with EVERY_CHOICE=1");
 test.describe.configure({ mode: "parallel" });
 
@@ -44,6 +47,7 @@ for (const id of CABINETS)
       await page.evaluate(() => localStorage.clear());
       await page.goto("about:blank");
       await start(page);
+      if (METRIC) await setUnits(page, "mm");
       await field("preset").selectOption(id);
       return still(page);
     };
