@@ -41,7 +41,7 @@ import { deadCorner, deadSide } from "./deadcorner.js";
 import { fillOffers } from "./filloffers.js";
 import { writers, ownUnits } from "./unitsay.js";
 import { withNext } from "./nextstep.js";
-import { waysOut } from "./waysout.js";
+import { binsThatFit, waysOut } from "./waysout.js";
 import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
@@ -1712,6 +1712,8 @@ const panel = await ui.registerPanel({
       if ((id === "slides" || id === "catalog") && sizes.runner && !runnerLine(sizes).lengths.some((r) => r.nl === sizes.runner)) sizes = { ...sizes, runner: 0 };
       // Fields whose label or options name another choice are rebuilt with it.
       if (id === "layout" || id === "sections" || id === "stack") sizes = fitSections(sizes);
+      // A trash pull-out starts with bins that fit: the starting two, front to back, need a deeper box than the longest runner here.
+      if (id === "layout" && before.layout !== "trash") sizes = binsThatFit(sizes, planMetric());
       // A farmhouse sink fills its cabinet: no shelf, an open top, and the hinges near the ends of its short doors.
       if (id === "apron" && apronOn(sizes) && !apronOn(before)) {
         const p = applyPreset(sizes, "farmhouse", planMetric());

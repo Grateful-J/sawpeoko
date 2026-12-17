@@ -16,8 +16,8 @@ const MOST = 3;
 /** @typedef {(m: number) => string} Say */
 /**
  * One setting: the values worth trying, nearest first, and what its button says.
- * `cost`: 1 is inside the cabinet, 2 shows, 3 is the cabinet's size. `word`: the planner's refusal names it.
- * @typedef {{ cost: 1 | 2 | 3, word: RegExp, tries: (s: Sizes, metric: boolean) => Partial<Sizes>[], label: (to: Sizes, say: Say) => string }} Knob
+ * `cost`: 1 is inside the cabinet, 2 shows, 3 is the cabinet's size. `word`: the planner's refusal names it. `only`: offered for no other.
+ * @typedef {{ cost: 1 | 2 | 3, word: RegExp, only?: true, tries: (s: Sizes, metric: boolean) => Partial<Sizes>[], label: (to: Sizes, say: Say) => string }} Knob
  */
 
 /** Round values of a length round `at`, nearest first (the larger of two as near), `at` itself left out. @param {number} at @param {number} step @param {number} far @param {number} least */
@@ -35,14 +35,36 @@ const small = (key, inch, mm, far) => (s, metric) => around(s[key], metric ? mm 
 /** One other value, when it is not that already. @param {Partial<Sizes>} to @returns {Knob["tries"]} */
 const other = (to) => (s) => (Object.entries(to).every(([k, v]) => /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (s))[k] === v) ? [] : [to]);
 
+/** The first section whose door is shared with one that is not there. @param {Sizes} s */
+const alone = (s) => [1, 2, 3, 4].find((n) => n <= s.sections && /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (s))[`sec${n}Front`] === "shared") ?? 0;
+/** What a pan base and a spice rack are in sections, whatever was changed since (panbase.js, specialuppers.js). */
+const RACK = /** @type {const} */ ({ layout: "sections", sections: 2, stack: "one", doors: "one", sec1In: "shelves", sec2In: "shelves" });
+/** @type {Knob["tries"]} */
+const panBack = (s) => {
+  const front = s.sec1Front === "open" ? "open" : "door";
+  return [{ ...RACK, top: "stretchers", front: "overlay", blind: "none", sec1Count: 0, sec2Count: 0, sec1Front: front, sec2Front: front === "door" ? "shared" : "open" }];
+};
+/** @type {Knob["tries"]} */
+const spiceBack = (s) => [{ ...RACK, nailers: "both", base: "none", top: "full", sec1Front: s.spice === "door" ? "door" : "open", sec1Count: s.spice === "open" ? (s.spiceLevels ?? 1) - 1 : 0, sec2Front: "door" }];
+
+/** A microwave in the bottom section goes one up, its maker wants it higher off the floor, and what was there goes under it. Nor may it
+ * be the top one, which takes the height that is left: a cabinet of two sections gets a third. @type {Knob["tries"]} */
+const microUp = (s) =>
+  s.sec1In !== "microwave" ? [] : [{ sec1In: s.sec2In, sec1Count: s.sec2Count, sec2In: "microwave", ...(s.sections < 3 ? { sections: 3, sec3In: s.sec2In, sec3Count: s.sec2Count, sec3Front: s.sec2Front } : {}) }];
+
 /** @type {Knob[]} */
 const KNOBS = [
+  { cost: 1, word: /choose pan base again/i, only: true, tries: panBack, label: () => "Back to a pan base" },
+  { cost: 1, word: /choose spice rack again/i, only: true, tries: spiceBack, label: () => "Back to a spice rack" },
+  { cost: 1, word: /choose another hinge|different hinge|without a push adapter|one opener|tip-on/i, tries: other({ hingeClose: "soft" }), label: () => "Soft-close hinges" },
   { cost: 1, word: /dado depth|from the dados/i, tries: small("dadoDepth", 1 / 16, 1, 0.5), label: (s, say) => `Dados ${say(s.dadoDepth)} deep` },
   { cost: 1, word: /back groove/i, tries: small("backGrooveDepth", 1 / 16, 1, 0.5), label: (s, say) => `Back groove ${say(s.backGrooveDepth)} deep` },
   { cost: 1, word: /back inset/i, tries: small("backInset", 1 / 16, 1, 1), label: (s, say) => `Back ${say(s.backInset)} in from the rear` },
   { cost: 1, word: /dado ends/i, tries: other({ dadoEnd: "stopped" }), label: () => "Dados stopped short of the front" },
   { cost: 1, word: /blind dados/i, tries: other({ dados: true, fastener: "none" }), label: () => "Blind dados" },
   { cost: 1, word: /set back to|in a groove/i, tries: (s) => (s.back && s.backMount === "groove" ? [] : [{ back: true, backMount: "groove" }]), label: () => "Back in a groove" },
+  { cost: 1, word: /wide back groove/i, tries: (s) => (s.wideGroove ? [{ wideGroove: undefined }] : []), label: () => "No wide back groove" },
+  { cost: 1, word: /put a section under it/i, only: true, tries: microUp, label: () => "Microwave over a section" },
   { cost: 1, word: /nailer/i, tries: other({ nailers: "none" }), label: () => "No rear nailers" },
   { cost: 1, word: /stretcher/i, tries: other({ top: "stretchers" }), label: () => "Two stretchers for a top" },
   { cost: 1, word: /full (panel|top)/i, tries: other({ top: "full" }), label: () => "A full top" },
@@ -59,7 +81,12 @@ const KNOBS = [
   { cost: 2, word: /pair of doors|two doors/i, tries: other({ doors: "two" }), label: () => "A pair of doors" },
   { cost: 2, word: /grain/i, tries: other({ grainMatch: false }), label: () => "No grain matching" },
   { cost: 2, word: /drawer pull/i, tries: other({ drawerPull: "center" }), label: () => "Drawer pulls in the middle" },
-  { cost: 2, word: /full overlay/i, tries: other({ front: "overlay" }), label: () => "Full overlay fronts" },
+  { cost: 2, word: /one bin/i, tries: other({ trashBins: "one" }), label: () => "One bin" },
+  { cost: 2, word: /side by side in a wider/i, tries: other({ trashBins: "side" }), label: () => "Two bins side by side" },
+  { cost: 2, word: /farmhouse sink goes over/i, tries: other({ apron: "none" }), label: () => "No farmhouse sink" },
+  { cost: 2, word: /undermount sink goes over/i, tries: other({ bowl: "none" }), label: () => "No undermount sink" },
+  { cost: 2, word: /no door under it to share/i, tries: (s) => (alone(s) ? [{ [`sec${alone(s)}Front`]: "door" }] : []), label: () => "Its own door" },
+  { cost: 2, word: /full[ -]overlay/i, tries: other({ front: "overlay" }), label: () => "Full overlay fronts" },
   { cost: 2, word: /blind corner to none|no blind corner/i, tries: (s) => (s.blind === "none" ? [] : [{ blind: "none" }]), label: () => "Not a blind corner" },
   { cost: 3, word: /wide|narrow|width/i, tries: size("width"), label: (s, say) => `Make it ${say(s.width)} wide` },
   { cost: 3, word: /tall|height|shorter/i, tries: size("height"), label: (s, say) => `Make it ${say(s.height)} tall` },
@@ -130,7 +157,7 @@ export function waysOut(s, metric, say) {
   }
   if (!out.length) {
     for (const knob of KNOBS) {
-      if (first.includes(knob) || out.length === MOST) continue;
+      if (knob.only || first.includes(knob) || out.length === MOST) continue;
       const x = turn(knob, s, refusal, metric);
       if (x && x.error === null) out.push({ label: knob.label(x.sizes, say), sizes: x.sizes });
     }
@@ -139,3 +166,14 @@ export function waysOut(s, metric, say) {
 }
 /** @param {string} t */
 const lower = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** A trash pull-out as it starts: with the bins set, or, when those cannot be built in this cabinet, with one bin, or two side by side.
+ * As it is when none can: the refusal says why. @param {Sizes} s @param {boolean} metric @returns {Sizes} */
+export function binsThatFit(s, metric) {
+  if (s.layout !== "trash" || !planCabinet(s, metric).error) return s;
+  for (const trashBins of /** @type {const} */ (["one", "side"])) {
+    const to = normalize({ ...s, trashBins }, metric);
+    if (!planCabinet(to, metric).error) return { ...s, trashBins };
+  }
+  return s;
+}
