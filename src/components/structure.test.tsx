@@ -8,6 +8,7 @@ import { NameDialog } from "./NameDialog";
 import { Outliner, draggableRow, dropInto, outlineRows, type OutlineRow } from "./Outliner";
 import { SceneTabs } from "./SceneTabs";
 import { TagsPane, hexToRgb, tagCounts } from "./TagsPane";
+import { frontsIn } from "../lib/doors";
 import { entityShown } from "../lib/scope";
 import { DRAG_PX } from "../lib/gesture";
 
@@ -61,6 +62,63 @@ function state(context: number | null = null): DocState {
     },
   } as unknown as DocState;
 }
+
+describe("Doors off", () => {
+  const kitchen = (off: boolean, one = false): DocState => {
+    const s = state();
+    const part = (id: number, parent: number, label: string, hidden = false) => node(id, "instance", parent, label, 1, { hidden, visible: !hidden, in_component: true });
+    s.graph!.nodes = [
+      node(1, "instance", null, "Base 1", 2),
+      part(2, 1, "Door", off || one),
+      part(3, 1, "Goldenwarm edge pull", off),
+      part(4, 1, "Left side"),
+      node(5, "instance", null, "Drawer base 2", 2),
+      part(6, 5, "Drawer 1 front", off),
+      part(7, 5, "Drawer 1 left"),
+      // A door of its own, in no cabinet, is not one of theirs.
+      node(8, "instance", null, "Door", 1),
+    ];
+    return s;
+  };
+  const draw = (s: DocState) => {
+    const onAction = vi.fn();
+    render(<Outliner state={s} selection={[]} onSelect={() => {}} onAction={onAction} onRename={() => {}} />);
+    return onAction;
+  };
+
+  it("finds the doors, drawer faces and pulls, in every cabinet or in those named", () => {
+    expect(frontsIn(kitchen(false))).toEqual({ nodes: [2, 3, 6], off: false });
+    expect(frontsIn(kitchen(true))).toEqual({ nodes: [2, 3, 6], off: true });
+    expect(frontsIn(kitchen(false, true)).off).toBe(false);
+    expect(frontsIn(kitchen(false), new Set([5]))).toEqual({ nodes: [6], off: false });
+    expect(frontsIn(kitchen(false), new Set([7]))).toEqual({ nodes: [], off: false });
+    expect(frontsIn(state())).toEqual({ nodes: [], off: false });
+    expect(frontsIn(null)).toEqual({ nodes: [], off: false });
+  });
+  it("one button takes them all off, and puts them back on; none without a cabinet", () => {
+    const off = draw(kitchen(false));
+    fireEvent.click(screen.getByRole("button", { name: "Doors off" }));
+    expect(off).toHaveBeenCalledWith("doors-off", []);
+    cleanup();
+    const on = draw(kitchen(true));
+    fireEvent.click(screen.getByRole("button", { name: "Doors on" }));
+    expect(on).toHaveBeenCalledWith("doors-on", []);
+    cleanup();
+    draw(state());
+    expect(screen.queryByRole("button", { name: "Doors off" })).toBeNull();
+  });
+  it("right-click does one cabinet's; a row with no doors has no such line", () => {
+    const act = draw(kitchen(false));
+    fireEvent.contextMenu(screen.getByText("Drawer base 2"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Doors Off" }));
+    expect(act.mock.calls[0][0]).toBe("doors-off");
+    expect(act.mock.calls[0][1].map((r: OutlineRow) => r.label)).toEqual(["Drawer base 2"]);
+    cleanup();
+    draw(state());
+    fireEvent.contextMenu(screen.getByText("Carcass"));
+    expect(screen.queryByRole("menuitem", { name: /Doors/ })).toBeNull();
+  });
+});
 
 describe("Outliner", () => {
   it("lists the tree with kind hints, folded except along the open context", () => {

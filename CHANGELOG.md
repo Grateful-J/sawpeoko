@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Doors off, 2026-12-16)
+
+- **Outliner → Doors off** hides every door, drawer face and pull at once, to see inside the cabinets. **Doors on** shows them again. Right-click a cabinet to do only that one. The cut list still counts them.
+
 ### Fixed (Hidden doors, 2026-12-16)
 
 - A door or any other part you hid in the Outliner stays hidden when you change its cabinet. One door made two, or doors made drawers, stay off too.

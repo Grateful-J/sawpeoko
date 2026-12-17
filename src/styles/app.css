@@ -236,6 +236,7 @@ button.chip:hover{border-color:var(--accent)}
 /* #117: dragging rows onto a group */
 .tree.outline li.dragged{opacity:.5}
 .tree.outline li.drop{outline:1px solid var(--accent);outline-offset:-1px}
+.outliner>.btnrow{margin:0 0 6px}
 .outliner .drop-model{margin-top:4px;padding:6px 8px;border:1px dashed var(--line);border-radius:4px;font-size:11px;color:var(--muted)}
 .outliner .drop-model.drop{border-color:var(--accent)}
 .tree li.dim .label{opacity:.55}
