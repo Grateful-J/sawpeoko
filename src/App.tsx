@@ -19,6 +19,7 @@ import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
+import { setUpNewFile } from "./cam/newFile";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withFileProject, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
 import { cabinetFinish, finishOps, projectPullKind, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
@@ -1223,6 +1224,30 @@ export function App() {
     [setMessage],
   );
 
+  /** A blank document on Project setup's sheets and nesting (src/cam/newFile.ts). A test driver with no Project setup kept gets
+   * the bare one, as it gets the built-in shop (main.tsx). Anything that fails leaves the bare blank document. */
+  const blankFile = useCallback(async (k: KernelClient): Promise<EditResult> => {
+    const bare = await k.newDocument();
+    const kept = loadSetup();
+    if (!kept && navigator.webdriver) return bare;
+    const u = live.current.units;
+    try {
+      return await setUpNewFile(k, kept, loadShop(), u, u === "mm" || u === "cm" || u === "m");
+    } catch {
+      return k.newDocument();
+    }
+  }, []);
+  /** Project setup in a new file's own store, so that what it was drawn for stays with it. */
+  const keepProject = useCallback(() => {
+    const kept = loadSetup();
+    if (!kept || kept.thickness.carcass === null) return;
+    try {
+      for (const id of [CABINET_PLUGIN, ROOM_PLUGIN]) pluginsRef.current?.manager.doc.set(id, "project", cabinetProject(kept));
+    } catch {
+      /* over the document store's quota: the plugins read the app store's copy */
+    }
+  }, []);
+
   /** Bring a file into the model as one undo step (`.skp` through openskp, the rest through the kernel's readers). */
   const importBytes = useCallback(
     async (f: PickedFile) => {
@@ -1244,7 +1269,7 @@ export function App() {
           empty = res.empty;
           // Asked from inside the edit queue: a Save chosen here must not wait for it.
           if (!(await confirmDiscard(true))) throw new Error(`${f.name} is an empty model; the current model was kept.`);
-          let n = await k.newDocument();
+          let n = await blankFile(k);
           const face = res.empty.style?.face;
           if (face) n = await k.apply({ op: "set_style", style: { face } } as KernelOp);
           return n;
@@ -1263,6 +1288,7 @@ export function App() {
         const e = empty as EmptySkp;
         forgetResults();
         pluginsRef.current?.documentOpened(null);
+        keepProject();
         cuts.opened(null);
         layOutFewest(false);
         setDocName(null);
@@ -1284,7 +1310,7 @@ export function App() {
       w.__sawhorse = { ...(w.__sawhorse ?? {}), lastImport: { name: f.name, outcome: r.outcome, notes: [...notes, ...kernelNotes] } };
       setFitSeq((n) => n + 1);
     },
-    [run, importUnits, confirmDiscard, requestLine],
+    [run, importUnits, confirmDiscard, requestLine, blankFile, keepProject],
   );
 
   /** Open a .shz in place of the current model. */
@@ -1377,10 +1403,11 @@ export function App() {
     if (!(await confirmDiscard())) return;
     // By the name it has now: Save at the question may just have given it one.
     const closed = docNameRef.current ? stem(docNameRef.current) : "Untitled";
-    const r = await run((k) => k.newDocument(), null, () => (how === "close" ? `Closed ${closed}.` : "New model."));
+    const r = await run(blankFile, null, () => (how === "close" ? `Closed ${closed}.` : "New model."));
     if (r) {
       forgetResults();
       pluginsRef.current?.documentOpened(null);
+      keepProject();
       docNameNow.current = null;
       cuts.opened(null);
       layOutFewest(false);
@@ -1393,7 +1420,7 @@ export function App() {
       afterHistoryRef.current();
       setView("iso");
     }
-  }, [run, confirmDiscard, markClean]);
+  }, [run, confirmDiscard, markClean, blankFile, keepProject]);
 
   const openDialog = useCallback(async () => {
     try {
@@ -1620,8 +1647,11 @@ export function App() {
     } catch {
       /* no URL */
     }
-    k.init()
-      .then(async (s) => {
+    blankFile(k)
+      .then(async ({ scene: s }) => {
+        // Not markClean: it clears the autosave, and the last run's work is still to be offered below.
+        cleanLogHash.current = s.state.log_hash;
+        keepProject();
         setNameSource(s.state, s.mesh);
         live.current.scene = s;
         setScene(s);
@@ -4185,7 +4215,10 @@ export function App() {
     saveUnits(next);
     live.current.units = next;
     setVcb(defaultValue(toolIdRef.current, next));
-  }, []);
+    // A file nothing was done in yet, and no sheet measured: its starting sheets are the new units'.
+    const s = live.current.scene?.state;
+    if (s && !s.stats.objects && docNameRef.current === null && s.log_hash === cleanLogHash.current && !loadSetup()) void run(blankFile, null).then((r) => r && markClean(r.scene.state.log_hash));
+  }, [run, blankFile, markClean]);
   const [unitPickerOpen, setUnitPickerOpen] = useState(0);
 
   const st = scene?.state;

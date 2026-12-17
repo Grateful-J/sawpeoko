@@ -47,6 +47,17 @@ describe("stockPlan", () => {
       {op:"set_material_stock",material:"Drawer front plywood · Double-faced",stock:face.stock}
     ]);
   });
+  it("a sheet still at its starting thickness is the one measured now, however far off; one measured before is not", () => {
+    // 0.780 in is 1.55 mm from 23/32, past the 1.5 mm a measured sheet is matched within.
+    const s = measured({ thickness: { carcass: 0.78 * IN, box: null, back: 0.29 * IN } });
+    const p = stockPlan(lib(), s, false, IN / 4);
+    const defined = opsOf(p.op).flatMap((o) => (o.op === "define_stock" ? [[o.replace, o.stock.name, Number((o.stock.thickness / IN).toFixed(3))]] : []));
+    expect(defined).toEqual([["4 x 4 sheet, 3/4", "4 x 4 sheet, 3/4", 0.78], ["4 x 4 sheet, 1/4", "4 x 4 sheet, 1/4", 0.29]]);
+    expect(p.measured.map((m) => m.stock)).toEqual(["4 x 4 sheet, 3/4", "4 x 4 sheet, 1/4"]);
+    const l = lib();
+    l.stocks[0].thickness = 0.715 * IN;
+    expect(stockPlan(l, s, false, IN / 4).measured[0].stock).toBe("4 x 4 sheet, 3/4 (2)");
+  });
   it("sets the 23/32 sheet to the caliper thickness, keeps its name, and spaces for the 1/4 in bit", () => {
     const plan = stockPlan(lib(), measured(), false, IN / 4);
     const ops = opsOf(plan.op);

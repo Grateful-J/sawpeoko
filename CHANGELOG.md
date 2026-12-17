@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Cutting from a new file, 2026-12-16)
+
+- **A new file can be cut from the first cabinet.** It starts on your Project setup's sheets, spacing and 2x4s, or on 4 x 4 sheets at the starting thicknesses when you have set nothing up. Before, it had 4 x 8 sheets at 23/32 in whatever you had measured, and one cabinet was refused at the cut file. Until you measure, the only question is **Measured with calipers?**
+- Project setup takes over a sheet still at its starting thickness, however far off yours is. A 0.780 in sheet was added as a second one, with the 23/32 in one left beside it.
+
 ### Fixed (Ladder base sheet, 2026-12-16)
 
 - A plywood ladder base is drawn at your project's sheet thickness. It stayed at 23/32 in whatever you had measured, and then could not be cut. One you set to another of the project's sheets stays there.
