@@ -22,6 +22,7 @@ import { heightKind } from "./project.js";
 import { matchFronts } from "./match.js";
 import { partMesh } from "./mesh.js";
 import { PAN, panBase, panRoom, panIssue, readPan, withoutPan } from "./panbase.js";
+import { insertBom } from "./spiceinserts.js";
 import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
 import { normalizeTrim, trimDefaults } from "./trimsizes.js";
@@ -3228,7 +3229,7 @@ function build(s, metric) {
     const size = /** @type {V3} */ ([len, yb - ya, t]);
     // A bought pull-out's frame sits on the bottom: its screws' marks, in the face the back's groove is in.
     const marks = (kind === "bottom" ? floorMarks : []).map(([x, y]) => placeHole(name, size, prisms, { axis: 2, at: t, inward: -1, center: [x - (t - tongue), y - ya], radius: (KIT_MARK.dia * MM) / 2, depth: KIT_MARK.depth * MM }, "pull-out's screw mark", "Make the cabinet wider or deeper."));
-    add(name, carcassName, size, prisms, marks, { at: [t - tongue, ya, z], name: copyName }, jointBom(copyName), shows ? edgesIn(bandCarcass, ["front"]) : []);
+    add(name, carcassName, size, prisms, marks, { at: [t - tongue, ya, z], name: copyName }, kind === "bottom" && z === kick ? [...jointBom(copyName), ...insertBom(s)] : jointBom(copyName), shows ? edgesIn(bandCarcass, ["front"]) : []);
   };
   if (s.top === "stretchers") {
     // Two stretchers under the countertop (open for a sink): the front one notched like a top,

@@ -97,3 +97,20 @@ for (const style of ["angled","rail","twin"] as const) for (const metric of [tru
     expect(pack(applyPreset(spiceStyle(rack,style,metric),"wall",metric),metric)).toEqual(pack(ordinary,metric));
   });
 }
+
+// The part numbers are Rev-A-Shelf's (docs/research/upper-storage.md, "Spice pull-outs").
+for (const metric of [true, false]) it(`lists the bought spice unit once, on the cabinet's bottom, and nothing for a rack that is only drawn, metric=${metric}`, () => {
+  const rack = { ...applyPreset(defaults(metric), "spice", metric), depth: 12 * inch, width: 13.75 * inch, thickness: 0.752 * inch };
+  type Bom = { item: string; sku?: string; qty: number; unit: string };
+  const units = (s: typeof rack) => {
+    const p = planCabinet(s, metric);
+    expect(p.error).toBeNull();
+    return p.parts.flatMap((x) => ((x.bom ?? []) as Bom[]).filter((b) => /spice/i.test(b.item) || /^5WU/.test(b.sku ?? "")).map((b) => [x.name, x.copies.length, b.sku, b.qty, b.unit]));
+  };
+  expect(units(spiceStyle(rack, "twin", metric))).toEqual([["Bottom", 1, "5WU2-9W2-1", 1, "each"]]);
+  expect(units(spiceStyle(rack, "rail", metric))).toEqual([["Bottom", 1, "5WU2-5W1-1", 1, "each"]]);
+  for (const drawn of ["pullout", "open", "door", "angled"] as const) expect(units(spiceStyle(rack, drawn, metric)), drawn).toEqual([]);
+  // The wood does not know which unit stands on it: every blank, cut and hole is the same.
+  const wood = (style: "twin" | "rail") => JSON.stringify(planCabinet(spiceStyle(rack, style, metric), metric).parts.map(({ bom: _bom, ...part }) => part));
+  expect(wood("twin")).toBe(wood("rail"));
+});

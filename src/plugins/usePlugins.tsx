@@ -16,6 +16,7 @@ import { PluginTool } from "../tools/plugin";
 import type { Tool, ToolHost } from "../tools/tool";
 import { PluginManager, permissionLines, type AppBridge } from "./manager";
 import { selectionOf } from "./model";
+import { dropOldRecords } from "./oldRecords";
 import { pluginPlatform } from "./platform";
 import { useDialogs } from "./useDialogs";
 
@@ -131,9 +132,11 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
   /** New or opened: document-scoped stores reset (or come from the file's plugin-data.json,
    * which the kernel read, lane 16), plugins hear it. */
   const documentOpened = useCallback(
-    (name: string | null, pluginData?: string | null) => {
-      if (typeof pluginData === "string") manager.doc.loadJson(pluginData);
-      else manager.doc.clear();
+    (name: string | null, pluginData?: string | null, nodes: readonly { id: number; parent: number | null }[] = []) => {
+      if (typeof pluginData === "string") {
+        manager.doc.loadJson(pluginData);
+        dropOldRecords(manager.doc, nodes);
+      } else manager.doc.clear();
       documentChanged();
       manager.emit("documentOpened", { name });
     },

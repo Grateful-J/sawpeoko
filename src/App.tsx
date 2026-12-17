@@ -1314,7 +1314,7 @@ export function App() {
       // The plugins' document stores came back through the kernel (lane 16): the app never
       // unzips a user's file itself.
       forgetResults();
-      pluginsRef.current?.documentOpened(f.name, opened.opened.plugin_data ?? null);
+      pluginsRef.current?.documentOpened(f.name, opened.opened.plugin_data ?? null, r.scene.state.graph.nodes);
       docNameNow.current = f.name;
       cuts.opened(opened.opened.plugin_data ?? null);
       layOutFewest(fewestIn(opened.opened.plugin_data));

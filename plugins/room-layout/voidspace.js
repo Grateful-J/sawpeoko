@@ -10,13 +10,14 @@ import { applianceBox, footprint, halfPieces, kindOf, membership, overlaps, runR
 /** @typedef {import("./room.js").Cab} Cab */
 /** @typedef {import("./room.js").V2} V2 */
 /** What stands beside a space: its outline anticlockwise, and its front as someone facing it sees it (null: a half wall). `solid`: a half wall, scribed to as a wall is.
- * @typedef {{ name: string, poly: V2[], front: { left: V2, right: V2, out: V2 } | null, solid: boolean }} Beside */
+ * `top`: how high a base cabinet's top is above the floor; none for anything else.
+ * @typedef {{ name: string, poly: V2[], front: { left: V2, right: V2, out: V2 } | null, solid: boolean, top?: number }} Beside */
 /** A filler in the model, as the Cabinet generator lists it. @typedef {{ id: number, name: string, by: string, outline: V2[], wall: boolean[], width: number, at: V2, dir: V2,
  *   turn: { left: number, right: number }, fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null,
  *   height: number, proud: number }} Filler `height` its top above the floor, `proud` how far its doors stand in front of its box */
 /** A space to fill: its outline anticlockwise from its front's left end, which edges are walls, the opening in its front, how the fronts
- * beside it turn in, how the front was chosen (`by`) and the words for it.
- * @typedef {{ outline: V2[], wall: boolean[], front: { at: V2, dir: V2, width: number }, turn: { left: number, right: number }, by: "corner" | "line" | "end", words: string }} Space */
+ * beside it turn in, how the front was chosen (`by`) and the words for it. `top`: how high the base cabinets beside it are, when they are all one height.
+ * @typedef {{ outline: V2[], wall: boolean[], front: { at: V2, dir: V2, width: number }, turn: { left: number, right: number }, by: "corner" | "line" | "end", words: string, top?: number }} Space */
 
 const IN = 0.0254;
 /** What the Cabinet generator calls a filler's bottom (voidbox.js VOID_BOTTOM): it tells one from a square cabinet. */
@@ -27,6 +28,8 @@ const REACH = 120 * IN;
 const LEAST_FRONT = 6 * IN;
 /** Two things this near are touching. */
 const TOUCH = 0.0002;
+/** Tops this near are one height: the countertop lies on both. */
+const LEVEL = 0.001;
 /** What stands this close in front of a front shuts it there. */
 const SHUTS = 1.5 * IN;
 /** A front's shut end shorter than this is cut off square instead. */
@@ -80,7 +83,7 @@ export function besideOf(room, cabs, fillers = []) {
     // (one made beside another has its neighbour's), so that is read from its sides, never from a zero. With no sides to read, its doors.
     const face = c.sideDepth ? c.max[1] - c.sideDepth : c.min[1];
     const p = footprint(face > c.min[1] && face < c.min[1] + 3 * IN ? { ...c, min: [c.min[0], face, c.min[2]] } : c).corners;
-    out.push({ name: c.name, poly: round(p), front: { left: p[0], right: p[1], out: unit(sub(p[0], p[3])) }, solid: false });
+    out.push({ name: c.name, poly: round(p), front: { left: p[0], right: p[1], out: unit(sub(p[0], p[3])) }, solid: false, ...(kindOf(c) === "base" ? { top: c.world.translation[2] + c.max[2] } : {}) });
   }
   const taken = membership(room, cabs).byRun;
   for (const a of room.appliances ?? []) {
@@ -308,7 +311,10 @@ function spaceOf(shape, t, seed, walls, list) {
     };
     const isWall = (/** @type {number | null} */ who) => who !== null && who >= 0 && (who < walls.length || list[who - walls.length].solid);
     const at = along(q, d, from);
-    return { outline: cut.p, wall: cut.who.map(isWall), front: { at: from > TOUCH ? at : cut.p[0], dir: d, width: to - from }, turn: { left: turn(whoL), right: turn(whoR) }, by: t.by, words: t.words };
+    // As high as the base cabinets against it, when they agree: one countertop goes over them all.
+    const tops = [...new Set([whoL, whoR, ...cut.who])].flatMap((who) => (who === null || who < walls.length ? [] : list[who - walls.length].top ?? []));
+    const level = tops.length && Math.max(...tops) - Math.min(...tops) <= LEVEL ? { top: tops[0] } : {};
+    return { outline: cut.p, wall: cut.who.map(isWall), front: { at: from > TOUCH ? at : cut.p[0], dir: d, width: to - from }, turn: { left: turn(whoL), right: turn(whoR) }, by: t.by, words: t.words, ...level };
   }
   return null;
 }
@@ -385,12 +391,13 @@ export function sameSpace(a, b) {
 }
 
 /** The space a filler stands in now, and whether it still fits it: read again from the middle of where it stands, with the front it was made
- * with. @param {Room} room @param {Cab[]} cabs @param {Filler[]} fillers @param {Filler} f
- * @returns {{ fits: true } | { fits: false, space: Space } | { fits: false, space: null, why: string }} */
+ * with, and is as high as the cabinets beside it. `top`: how high they are. @param {Room} room @param {Cab[]} cabs @param {Filler[]} fillers @param {Filler} f
+ * @returns {{ fits: true, top?: number } | { fits: false, space: Space } | { fits: false, space: null, why: string }} */
 export function refitOf(room, cabs, fillers, f) {
   const { spaces, error } = spacesAt(room, besideOf(room, cabs, fillers.filter((x) => x.id !== f.id)), middle(f.outline));
   const was = { outline: f.outline, wall: f.wall, front: { at: f.at, dir: f.dir, width: f.width }, turn: f.turn };
-  if (spaces.some((s) => sameSpace(s, was))) return { fits: true };
+  const same = spaces.find((s) => sameSpace(s, was));
+  if (same) return same.top !== undefined && Math.abs(same.top - f.height) > LEVEL ? { fits: false, space: same } : { fits: true, ...(same.top === undefined ? {} : { top: same.top }) };
   const mid = middle(f.outline);
   const off = (/** @type {Space} */ s) => Math.hypot(...sub(middle(s.outline), mid)) + (s.by === f.by ? 0 : 100);
   const space = [...spaces].sort((a, b) => off(a) - off(b))[0];
@@ -398,7 +405,7 @@ export function refitOf(room, cabs, fillers, f) {
 }
 
 /** The question the Cabinet generator is asked about a space. @param {Space} s @param {{ shelves?: number, hinge?: "left" | "right" | null, fillers?: { left: number | null, right: number | null }, replace?: number | null }} [o] */
-export const askFor = (s, o = {}) => ({ outline: s.outline, wall: s.wall, front: s.front, turn: s.turn, by: s.by, shelves: o.shelves ?? 1, hinge: o.hinge ?? null, fillers: o.fillers ?? { left: null, right: null }, replace: o.replace ?? null });
+export const askFor = (s, o = {}) => ({ outline: s.outline, wall: s.wall, front: s.front, turn: s.turn, by: s.by, ...(s.top === undefined ? {} : { top: s.top }), shelves: o.shelves ?? 1, hinge: o.hinge ?? null, fillers: o.fillers ?? { left: null, right: null }, replace: o.replace ?? null });
 
 /**
  * The countertop over each filler: its space whole, to the walls, and out over its doors as the tops beside it go. Where a front beside it

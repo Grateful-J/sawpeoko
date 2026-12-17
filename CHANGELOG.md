@@ -12,6 +12,18 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **The Rev-A-Shelf 4WCSC trash pull-out has its screws marked**: eight for its frame in the cabinet's bottom and four for its brackets in the back of the front, from Rev-A-Shelf's drawing and Blum's template. One switch covers it and the hinges: Project setup > Cabinets > **Screw marks**. A cabinet made before takes them with **Use the project's settings**.
 
+### Fixed (Void filler height, 2026-12-16)
+
+- **A void filler is as tall as the base cabinets beside it.** It took the project's height, so beside lower cabinets its top stood above theirs and the countertop could not lie flat. One already made too tall or too short is said, with **Refit** to make it again.
+
+### Fixed (Old cabinet records, 2026-12-16)
+
+- A kitchen you changed, saved, opened and changed again could take a base frame for a cabinet you had replaced: the count was too high, and a button that fixes every cabinet could have built one that was not there. Opening a file now drops what it kept of cabinets and frames no longer in it. A file made this way before is put right when you open it.
+
+### Fixed (Shopping list, 2026-12-16)
+
+- The Rev-A-Shelf spice pull-out is on the shopping list, with its part number (**Upright · one pull-out** and **Upright · two pull-outs**). It was drawn in the cabinet and never listed. It brings its own slides. A cabinet made before lists it once you change anything on it.
+
 ### Added (Doors off, 2026-12-16)
 
 - **Outliner → Doors off** hides every door, drawer face and pull at once, to see inside the cabinets. **Doors on** shows them again. Right-click a cabinet to do only that one. The cut list still counts them.

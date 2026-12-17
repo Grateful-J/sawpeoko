@@ -31,6 +31,14 @@ export function insert(s) {
     minD: y + (height+lip)*cos + (jar+lip)*sin, minH: ((height+lip)*sin + (jar+lip)*cos + gap)*(s.spiceLevels ?? 0) };
 }
 
+/** What to buy for a rack on tracks, for the shopping list: the maker's unit, with its own slides. It screws to the cabinet's
+ * floor, so it is listed on the Bottom. Nothing for a rack that is only drawn. @param {Sizes} s @returns {import("./cabinet.js").BomItem[]} */
+export function insertBom(s) {
+  if (!onTracks(s.spice)) return [];
+  const { code, tracks } = insert(s);
+  return [{ item: `Rev-A-Shelf two-tier spice ${tracks === 2 ? "unit, two pull-outs" : "pull-out"}, ball-bearing slides included`, sku: code, qty: 1, unit: "each" }];
+}
+
 /** @param {Sizes} s @param {number} depth */
 export function insertIssue(s,depth) {
   if (s.front !== "overlay") return "Use overlay doors with this spice insert.";
