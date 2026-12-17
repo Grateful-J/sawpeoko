@@ -56,6 +56,7 @@ import { createKernel, KernelUnavailableError, type EditResult, type EmptySkp, t
 import { CancelHandle, RequestDropped } from "./kernel/cancel";
 import { useRenderGate } from "./credits/gate";
 import type { DocState, Entity, KernelOp, MeshData, SceneData, V3 } from "./kernel/types";
+import { frontsIn } from "./lib/doors";
 import { describeTarget, nextTarget, type Target } from "./lib/edit";
 import { entityKey, eraseOps, heldByModel, objectOf, selectionHighlight, selectionLookup, withHover } from "./lib/entities";
 import { thumbnailUrl } from "./lib/thumbnail";
@@ -2739,6 +2740,16 @@ export function App() {
         case "show":
           void applyFromOutside({ op: "set_hidden", items, hidden: action === "hide" }, () => `${action === "hide" ? "Hid" : "Showed"} ${plural(items.length, "item")}.`);
           return;
+        case "doors-off":
+        case "doors-on": {
+          const fronts = frontsIn(live.current.scene?.state ?? null, rows.length ? new Set(nodes) : undefined).nodes;
+          if (!fronts.length) return;
+          const off = action === "doors-off";
+          void applyFromOutside({ op: "set_hidden", items: fronts.map((node) => ({ node })), hidden: off }, () =>
+            !off ? "Doors on." : cutVisibleOnly ? "Doors off. The cut list is on Visible only, so it leaves them out." : "Doors off. The cut list still counts them.",
+          );
+          return;
+        }
         case "lock":
         case "unlock":
           void apply({ op: "set_locked", items, locked: action === "lock" }, () => `${action === "lock" ? "Locked" : "Unlocked"} ${plural(items.length, "item")}.`);
@@ -2760,7 +2771,7 @@ export function App() {
         }
       }
     },
-    [apply, applyFromOutside, makeGroup, makeComponent, explode, inContext, parentOfItem, select],
+    [apply, applyFromOutside, makeGroup, makeComponent, explode, inContext, parentOfItem, select, cutVisibleOnly],
   );
 
   /** #117: rows dragged in the Outliner onto a group (`into`), or out to the model (`null`).

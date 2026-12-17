@@ -23,6 +23,7 @@ import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelv
 import { apronOn, apronPull, APRONS, SINK, SINK_DRAIN, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
 import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { stayHidden } from "./hidden.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, hangRefusal, hangZ, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
@@ -2197,7 +2198,9 @@ async function applyEdgeHardware() {
     if (!s.hardware && ((!s.zenyoung && s.doorPull === "goldenwarm") || s.drawerPull === "goldenwarm")) return warn(`Turn on hardware drilling for ${c.name} first.`);
     const planned = planCabinet(s,c.metric);
     if (planned.error) return warn(c.name + ": " + ownUnits(planned.error, metric()));
-    const items = addParts(batch,assemblyParts(planned,s),c.world,need(sheetsOf(s)));
+    const parts = assemblyParts(planned,s);
+    const items = addParts(batch,parts,c.world,need(sheetsOf(s)));
+    hideAgain(batch,c.node.id,snap,items,parts);
     const ref = batch.makeComponent(items,`${s.name} ${f(s.width)} x ${f(s.height)} x ${f(s.depth)}`);
     batch.rename({node:ref.node},c.name);
     carryOver(batch,ref,c.node);
@@ -2249,6 +2252,17 @@ function addParts(batch, parts, frame, materials) {
 function carryOver(batch, ref, was) {
   if (was.tag) batch.setTag([{ node: ref.node }], was.tag);
   if (was.hidden) batch.op({ op: "set_hidden", items: [{ node: ref.node }], hidden: true });
+}
+
+/** The parts hidden in a cabinet (a door taken off to see inside) are hidden in the one that replaces it (hidden.js).
+ * @param {import("sawhorse").FollowBatch} batch @param {number} was @param {Snapshot} snap
+ * @param {import("sawhorse").Item[]} items @param {import("./cabinet.js").Part[]} parts */
+function hideAgain(batch, was, snap, items, parts) {
+  const old = (snap.kids.get(was) ?? []).flatMap((id) => snap.byId.get(id) ?? []).map((n) => ({ name: n.label, hidden: n.hidden }));
+  // The names in the order addParts makes the copies.
+  const off = stayHidden(old, parts.flatMap((p) => p.copies.map((c) => c.name ?? p.name)));
+  const hide = items.filter((_, i) => off[i]);
+  if (hide.length) batch.op({ op: "set_hidden", items: hide, hidden: true });
 }
 
 /** The open group or component's frame in the model (where new parts are made). */
@@ -2667,7 +2681,10 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     }
   }
   const need = await materialsToAdd();
-  const items = addParts(batch, assemblyParts(planned, made), frame, need(sheetsOf(made)));
+  const parts = assemblyParts(planned, made);
+  const items = addParts(batch, parts, frame, need(sheetsOf(made)));
+  // A door taken off in the Outliner stays off in the cabinet as changed.
+  if (own) hideAgain(batch, own.id, snap, items, parts);
   // The old parts or the old cabinet go last: deleted first, their ids would be free for the
   // new parts, and the batch would number them differently from the same ops one by one.
   /** @type {import("sawhorse").Ref | null} */
@@ -2691,8 +2708,10 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   /** @type {import("sawhorse").Ref | null} */
   let anchorRef = null;
   if (rebuild) {
-    const parts = addParts(batch, assemblyParts(rebuild.planned, rebuild.sizes), rebuild.frame, need(sheetsOf(rebuild.sizes)));
-    anchorRef = batch.makeComponent(parts, rebuild.label);
+    const parts = assemblyParts(rebuild.planned, rebuild.sizes);
+    const items = addParts(batch, parts, rebuild.frame, need(sheetsOf(rebuild.sizes)));
+    hideAgain(batch, rebuild.own.id, snap, items, parts);
+    anchorRef = batch.makeComponent(items, rebuild.label);
     batch.rename({ node: anchorRef.node }, rebuild.sizes.name);
     carryOver(batch, anchorRef, rebuild.own);
     batch.delete({ node: rebuild.own.id });
@@ -3109,7 +3128,9 @@ function makeVoid(data) {
     const name = old?.name ?? p.name;
     const batch = model.batch(old ? `Refit ${name}` : `Make ${name}`);
     const frame = compose(invert(await contextFrame()), p.frame);
-    const items = addParts(batch, [...p.parts, ...p.shown], frame, (await materialsToAdd())(sheetsOf(p.sizes)));
+    const parts = [...p.parts, ...p.shown];
+    const items = addParts(batch, parts, frame, (await materialsToAdd())(sheetsOf(p.sizes)));
+    if (old) hideAgain(batch, old.id, snap, items, parts);
     const ref = batch.makeComponent(items, `${p.name} ${f(p.sizes.width)} x ${f(p.sizes.height)} x ${f(p.sizes.depth)}`);
     batch.rename({ node: ref.node }, name);
     if (old) {
@@ -4371,7 +4392,9 @@ async function buildBaseNow(job) {
       if (planned.error) return refuse(`${c.name} without its toe kick: ${planned.error}`);
       // Its origin goes from the floor to the frame's top: the box stays put when the frame is its kick tall.
       const frame = compose(invert(ctx), compose(translation(up), c.world));
-      const items = addParts(batch, assemblyParts(planned, s), frame, add(sheetsOf(s)));
+      const parts = assemblyParts(planned, s);
+      const items = addParts(batch, parts, frame, add(sheetsOf(s)));
+      hideAgain(batch, c.node.id, snap, items, parts);
       const ref = batch.makeComponent(items, `${s.name} ${f(s.width)} x ${f(s.height)} x ${f(s.depth)}`);
       batch.rename({ node: ref.node }, c.name);
       carryOver(batch, ref, c.node);
