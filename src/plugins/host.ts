@@ -445,7 +445,7 @@ export class PluginHost {
     const head = peekFrame(raw);
     if (head && head.kind !== "pong" && head.kind !== "done" && !this.take()) {
       if (this.flooding()) return;
-      if (head.kind === "req") this.post({ t: "res", id: head.id, ok: false, error: `too many requests: at most ${this.opts.ratePerSec} a second`, code: "busy", method: head.name });
+      if (head.kind === "req") this.post({ t: "res", id: head.id, ok: false, error: `too many requests: at most ${this.opts.ratePerSec} a second`, code: "busy", method: head.name, wait: Math.ceil((this.opts.burst * 500) / this.opts.ratePerSec) });
       else if (head.kind === "log") this.logWindow.dropped++;
       return;
     }

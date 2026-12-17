@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Too many requests, 2026-12-16)
+
+- **"Too many requests: at most 300 a second" no longer stops a cabinet from being made.** Now and then **Make it** on a void filler (or any large change) was refused because the app had fallen behind. The request now waits a moment and goes again. A plugin that floods the app is still stopped.
+
 ### Fixed (Row buttons, 2026-12-16)
 
 - **What a button under Rows changes on the selected cabinet now stays.** The panel kept the settings from before the press, so the next change made there put them back: a toe kick taken off returned, hinge screw marks just added were lost.
