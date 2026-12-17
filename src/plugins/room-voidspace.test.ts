@@ -49,6 +49,16 @@ describe("the space under a click", () => {
     expect(spaces[0].turn).toEqual({ left: 0, right: 0 });
   });
 
+  it("a wine fridge standing off its wall for air: the slot behind it is no way in, and 5 in is", () => {
+    // Its back 2 3/4 in off the back wall: from its end to the wall along the top, in line with its front, the whole depth to the angled wall.
+    const { spaces, error } = at([base(1, 2.75, 54, 90, 24, 21.25)], 14, 84);
+    expect(error).toBe("");
+    expect(inch(spaces[0].outline)).toEqual([[24, 78], [24, 100], [0, 78]]);
+    expect(at([base(1, 5, 54, 90, 24, 19)], 14, 84).error).toMatch(/open on a side/);
+    // Shut all along, as before: the same shape as with its back on the wall.
+    expect(inch(at([back], 14, 84).spaces[0].outline)).toEqual(inch(spaces[0].outline));
+  });
+
   it("a blind end: behind the end of a row round the corner, opening only where that row does not stand", () => {
     // A row out from the bottom wall's corner, facing +y (its end flush with x = 22), and the back wall's row from y = 40.
     const side = base(3, 46, 0, 180, 24, 12);

@@ -36,6 +36,8 @@ const SHUTS = 1.5 * IN;
 const LEAST_BLIND = 4 * IN;
 /** An edge shorter than this takes no upright: the corner is cut off. */
 const LEAST_EDGE = 3 * IN;
+/** What is open along a side and narrower than this is no way in: the air behind an appliance that stands off its wall. */
+const SLOT = 3 * IN;
 /** Room to stand at a front. */
 const STAND = 12 * IN;
 /** A front across a corner is offered from this angle to its neighbours: nearer in line, it is in line. */
@@ -319,8 +321,8 @@ function spaceOf(shape, t, seed, walls, list) {
   return null;
 }
 
-/** Whether every side of a space but its front has a wall or a neighbour against it, or close behind it, all along: an edge is cut on its
- * owner's line, which goes on past where the owner ends. @param {Shape} s @param {{ a: V2, b: V2 }[]} walls @param {Beside[]} list */
+/** Whether every side of a space but its front has a wall or a neighbour against it, or close behind it, all along but a slot: an edge is cut
+ * on its owner's line, which goes on past where the owner ends. @param {Shape} s @param {{ a: V2, b: V2 }[]} walls @param {Beside[]} list */
 function shutIn(s, walls, list) {
   const sides = [...walls.map((w) => [w.a, w.b]), ...list.flatMap((b) => b.poly.map((a, i) => [a, b.poly[(i + 1) % b.poly.length]]))];
   return s.p.every((a, i) => {
@@ -329,8 +331,7 @@ function shutIn(s, walls, list) {
     const l = Math.hypot(...v);
     const d = unit(v);
     const out = /** @type {V2} */ ([d[1], -d[0]]);
-    const steps = Math.max(1, Math.ceil(l / (2 * IN)));
-    return Array.from({ length: steps }, (_, k) => along(a, v, (k + 0.5) / steps)).every((x) => sides.some(([p, q]) => {
+    const shut = (/** @type {V2} */ x) => sides.some(([p, q]) => {
       // How far out from here this side is, where a line square to the edge meets it.
       const e = sub(q, p);
       const den = cross(out, e);
@@ -338,7 +339,14 @@ function shutIn(s, walls, list) {
       const far = cross(sub(p, x), e) / den;
       const on = cross(sub(p, x), out) / den;
       return far > -NEAR && far < POCKET && on >= -1e-6 && on <= 1 + 1e-6;
-    }));
+    });
+    /** How much of it is open, looked at every `step`. @param {number} step */
+    const open = (step) => {
+      const n = Math.max(1, Math.ceil(l / step));
+      return (Array.from({ length: n }, (_, k) => along(a, v, (k + 0.5) / n)).filter((x) => !shut(x)).length * l) / n;
+    };
+    // Closer only where the first look finds an opening: this runs as the cursor moves.
+    return open(2 * IN) === 0 || open(IN / 8) < SLOT;
   });
 }
 
