@@ -169,11 +169,12 @@ describe("any bit in the library on any job", () => {
       const s = setupFor(head, sheets(0.75, 0.5, 0.25));
       const tools = shopOf(s).tools;
       const rows: string[] = [];
-      for (const t of tools)
+      // Doors have hinge cups, which the pocket bit may cut though they are holes; drawers have not.
+      for (const [id, t] of ["base", "drawers"].flatMap((c) => tools.map((x) => [c, x] as const)))
         for (const job of ["profile", "pocket", "narrow", "hole"]) {
-          const r = await cut("drawers", false, s, withBit(shopOf(s), job, t.id));
-          expect(r.pressed.length, `${job}: ${t.name}`).toBeLessThanOrEqual(2);
-          rows.push(`${r.left.length ? "REFUSED" : "cut"} | ${job} | ${t.name} | ${r.pressed.join(" > ")} | ${r.left.join(" / ").slice(0, 300)}`);
+          const r = await cut(id, false, s, withBit(shopOf(s), job, t.id));
+          expect(r.pressed.length, `${id}, ${job}: ${t.name}`).toBeLessThanOrEqual(2);
+          rows.push(`${r.left.length ? "REFUSED" : "cut"} | ${id} | ${job} | ${t.name} | ${r.pressed.join(" > ")} | ${r.left.join(" / ").slice(0, 300)}`);
         }
       if (process.env.SHOW_BITS) writeFileSync(`${process.env.SHOW_BITS}-${head}.txt`, rows.join("\n"));
       expect(rows.filter((r) => r.startsWith("REFUSED"))).toEqual([]);
