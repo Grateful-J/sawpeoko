@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Push latch, 2026-12-16)
+
+- The plan and the panel say where a base cabinet's Zenyoung push latch goes: at the top of the door, on its opening side. It is still fitted by hand; nothing is cut for it.
+
 ### Fixed (Voids beside an appliance, 2026-12-16)
 
 - **The Void tool fills the corner beside a wine fridge that stands off its wall.** It took the air behind the fridge for a way in: "This space is open on a side." An opening under 3 in is no way in now.

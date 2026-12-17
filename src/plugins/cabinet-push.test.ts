@@ -103,6 +103,12 @@ it("counts one latch per door without changing a drawer or adding any door pull 
   expect(p.holes).toBe(plan({ ...s, doorPull: "none" }, false).holes);
 });
 
+it("says a base cabinet's Zenyoung latch goes at the top, where it is pressed; an upper's line is as it was", () => {
+  const line = (p: string) => plan(normalize({ ...applyPreset(base, p, false), zenyoung: true }, false), false).rows.find((r) => r[1].startsWith("Zenyoung push latch"))![1];
+  expect(line("base")).toContain("At the top of the door, on its opening side.");
+  expect(line("wall")).not.toContain("At the top");
+});
+
 it("checks Zenyoung's damped hinge limit against the finished leaf", () => {
   const s = { ...base, width: 0.45, zenyoung: true, base: "none" as const, gap: 0.004, height: 2.004 };
   const atLimit = plan(s, false);
