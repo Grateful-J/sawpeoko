@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { action, empty, fld, generate, openSection, panel, rows, selectCabinet, solidsNow, start } from "./kitchen";
 import { openProjectSetup } from "./project";
 
@@ -54,4 +54,49 @@ test("inset fronts for the whole project: two made before change with one button
   await fld(page, panel, "preset").selectOption("base");
   await openSection(page, "secFronts");
   await expect(fld(page, panel, "front")).toHaveValue("inset");
+});
+
+/** One cabinet made before the project, then a Project setup with only its sheet: the cabinet is selected, and its row offers the project's. */
+async function madeBefore(page: Page, preset: string, name: string) {
+  await start(page);
+  await fld(page, panel, "preset").selectOption(preset);
+  await generate(page, name);
+  await empty(page);
+  const dlg = await openProjectSetup(page);
+  await dlg.getByRole("tab", { name: /Stock/ }).click();
+  await dlg.locator('[data-field="t-carcass"]').fill("0.71875");
+  await dlg.locator('[data-field="t-carcass"]').press("Enter");
+  await dlg.getByRole("tab", { name: /Cabinets/ }).click();
+  await expect(dlg.locator('[data-field="shared-hingeMarks"]')).toHaveValue("on");
+  await dlg.screenshot({ path: test.info().outputPath("setup.png") });
+  await dlg.getByRole("tab", { name: /Check/ }).click();
+  await dlg.locator('[data-action="project-apply"]').click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await selectCabinet(page, name);
+  return page.locator(`[data-panel="${rows}"] [data-action$="_shared"]`);
+}
+const width = async (page: Page) => {
+  const all = await solidsNow(page);
+  return Math.max(...all.map((x) => x.max[0])) - Math.min(...all.map((x) => x.min[0]));
+};
+
+test("what a row's button changed on the selected cabinet stays when the panel changes it next", async ({ page }) => {
+  test.setTimeout(120_000);
+  const offer = await madeBefore(page, "base", "Base 1");
+  await openSection(page, "secHardware");
+  const marks = fld(page, panel, "hingeMarks");
+  await expect(marks).not.toBeChecked();
+  await offer.click();
+  // The panel has what was built, not what it had before the press.
+  await expect(marks).toBeChecked();
+  await page.locator(`[data-panel="${rows}"] button`, { hasText: "Remove its toe kick" }).click();
+  await openSection(page, "secSize");
+  await expect(fld(page, panel, "base")).toHaveValue("none");
+  const before = await width(page);
+  await fld(page, panel, "width").fill("20");
+  await fld(page, panel, "width").press("Enter");
+  await expect.poll(() => width(page)).toBeCloseTo(20, 2);
+  expect(before).not.toBeCloseTo(20, 1);
+  await expect(offer).toHaveCount(0);
+  await expect(page.locator(`[data-panel="${rows}"] button`, { hasText: "Remove its toe kick" })).toHaveCount(0);
 });

@@ -2472,7 +2472,7 @@ async function anchorRebuild(snap, end, sizes) {
  * @param {number | null} [target] the cabinet to rebuild
  * @param {boolean} [force] rebuild it although its settings were never kept, or it holds what the plugin did not make
  * @param {{ frame: Frame } | null} [over] a new cabinet at this frame (over a refrigerator), not against a row
- * @param {{ rowShift: number, lift?: number, fitOpening?: boolean } | null} [extra] a rebuilt cabinet's whole row moves this far along itself as well (filling the space left at a row's left end: the row grows left); `lift` raises the rebuilt cabinet (its toe kick taken off: the box stays where it was)
+ * @param {{ rowShift: number, lift?: number, fitOpening?: boolean } | null} [extra] a rebuild a row's button asked for, not the panel: the rebuilt cabinet's whole row moves this far along itself as well (filling the space left at a row's left end: the row grows left); `lift` raises the rebuilt cabinet (its toe kick taken off: the box stays where it was)
  */
 async function generateNow(mode, s, target = null, force = false, extra = null, over = null) {
   const snap = await snapshot();
@@ -2750,8 +2750,9 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
     if (editing === own.id) {
       // Still the cabinet the panel shows: it is what was built (what is typed meanwhile stays).
       editing = id;
-      // A row action replaces the whole blind base. Reload its new controls on selection.
-      editingKey = made.panSide && f0?.sizes && blindOn(f0.sizes) ? null : `n${holder}|${mine.p ?? ""}`;
+      // Built by a row's button (`extra`), not by the panel: the sync below reads the cabinet again, or the panel's next
+      // change would be made to the settings it had before and take the button's back.
+      editingKey = extra ? null : `n${holder}|${mine.p ?? ""}`;
       kept = made;
       why = null;
       replace = null;
@@ -3897,7 +3898,7 @@ async function fixCabinet(id, fix, side, refused) {
     if (s === f0.sizes) return;
     const planned = planCabinet(/** @type {Sizes} */ (s), f0.metric);
     if (planned.error) return void (refused ? refused(name, planned.error) : await ui.notify(`${name}: ${planned.error}`, { kind: "warning" }));
-    await generateNow("update", /** @type {Sizes} */ (s), id, false, fix === "kick" ? { rowShift: 0, lift: f0.sizes.toeKick } : null);
+    await generateNow("update", /** @type {Sizes} */ (s), id, false, { rowShift: 0, ...(fix === "kick" ? { lift: f0.sizes.toeKick } : {}) });
   });
 }
 
