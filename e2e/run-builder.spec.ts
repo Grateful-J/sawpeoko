@@ -87,8 +87,14 @@ test("both on a ladder project keeps the uppers off the ladder", async ({ page }
   await drawRunA(page, "56");
   await run(page, "mode_both").click();
   await expect(run(page, "mode_both")).toHaveAttribute("aria-pressed", "true");
+  // Every line the panel shows from here on: a row that fits is never called a problem while it is being built.
+  await page.evaluate((sel) => {
+    const said = ((window as unknown as { said: string[] }).said = [] as string[]);
+    new MutationObserver(() => said.push(document.querySelector(sel)?.textContent ?? "")).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, `[data-panel="${roomPanel}"] [data-note="status"]`);
   await run(page, "2").click();
   await expect(status(page)).toHaveText("Layout fits. 4 cabinets on 2 runs.");
+  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said.filter((t) => /problem/.test(t)))).toEqual([]);
   expect(await topNames(page)).toContain("Base frame 1");
   near((await cab(page, "A1 · Base 1")).t[2], 3.5);
   await checkSides(page, [.5, 28.25, 56], 54, 12);
