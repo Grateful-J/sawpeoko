@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Bits that cannot cut, 2026-12-16)
+
+- A bit that is not measured, not yours, too short, or an up-cut on a finished face comes with a button: **Use Sharpro 1/4 in compression**, or whichever bit of yours does the job. It is offered only when the same check passes with it.
+- Project setup does not take a bit with no flute length or shank: it was taken there and refused later, at the cut file.
+- A sheet too thin for the outline bit is cut with the widest compression bit you have that can, even when it is on no job. It was refused unless that bit was also the dado bit. The job sheet says so.
+
 ### Fixed (Cutting from a new file, 2026-12-16)
 
 - **A new file can be cut from the first cabinet.** It starts on your Project setup's sheets, spacing and 2x4s, or on 4 x 4 sheets at the starting thicknesses when you have set nothing up. Before, it had 4 x 8 sheets at 23/32 in whatever you had measured, and one cabinet was refused at the cut file. Until you measure, the only question is **Measured with calipers?**

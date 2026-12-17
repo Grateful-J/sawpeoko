@@ -20,6 +20,19 @@ const measured = (patch: Partial<ProjectSetup> = {}): ProjectSetup => ({ ...defa
 const settingsOf = (op: KernelOp) => opsOf(op).flatMap((o) => (o.op === "set_nest_settings" ? [o.settings] : []))[0];
 const opsOf = (op: KernelOp) => (op as { op: "batch"; ops: KernelOp[] }).ops;
 
+describe("a bit nobody measured", () => {
+  it("is refused in Project setup, where another can be picked, and not first at the cut file", () => {
+    const tools = withProjectBits(defaultShop().tools);
+    const ok = { ...shopSetup(), thickness: { carcass: 0.78 * IN, box: 0.5 * IN, back: 0.22 * IN } };
+    expect(setupProblem(ok, tools)).toBeNull();
+    expect(setupProblem({ ...ok, pocket: "seed-downcut", owned: [...ok.owned, "seed-downcut"] }, tools)).toBe(
+      "Under Bits, pick another bit than the 1/4 in down-cut, or measure its flute length and shank and type them in CNC setup > Bits.",
+    );
+    const typed = tools.map((t) => (t.id === "seed-downcut" ? { ...t, cuttingLength: 0.022, shank: IN / 4 } : t));
+    expect(setupProblem({ ...ok, pocket: "seed-downcut", owned: [...ok.owned, "seed-downcut"] }, typed)).toBeNull();
+  });
+});
+
 describe("stockPlan", () => {
   it("keeps both 3/4 inch finishes distinct for cases, doors and drawer fronts", () => {
     for (const t of [0.75, 0.752]) {

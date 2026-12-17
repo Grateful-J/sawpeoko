@@ -134,6 +134,8 @@ plugin (`com.sawhorse3d.room-layout`, so `heights` reaches both; each is reloade
 | App store (localStorage) | `storage.app.get("project")` | A new document starts from it. |
 | Document store (in the .shz, `plugin-data.json`) | `storage.document.get("project")` | The project this document was built under. Saved and opened with the file; New clears it. |
 
+**A new document** (File > New, Close, and the one the app opens with) starts on Project setup's sheets, sheet size, spacing and 2x4s (`src/cam/newFile.ts`), with nothing to undo, and carries the project. With nothing set up it has 4 x 4 sheets at 23/32, 15/32 and 7/32 in (18, 12 and 6 mm in a metric file), the thicknesses the cabinet panel draws with. These are starting values: the first cut file asks **Measured with calipers?** Applying Project setup to it takes over a sheet still at its starting thickness, however far off yours is.
+
 Absent (`null`) when Apply has never run: the plugin behaves as before. The document store is
 written from the app, not by the plugin, so a plugin must read it and never assume it is
 current: Apply in one document does not update other open documents, and a plugin may write its

@@ -27,7 +27,7 @@ import { renestPatch } from "./nesting/spacingFix";
 import { leadProblems, lastCheck } from "./nesting/sheetGate";
 import { loadShop, onShop, profileBit, saveShop, toolById as shopToolById, type Shop } from "./cam/shop";
 import { cncSaveMessage, exportBlock, guardedSave, handWorkNote, NEST_REPLACED, sameStamp, shopExportBlock, stampOf, type NestStamp } from "./nesting/exportGuard";
-import { cncToolProblems } from "./nesting/tool-preflight";
+import { bitFixes, cncToolProblems, stoppedBits, withBit } from "./nesting/tool-preflight";
 import { cncDxfOptions } from "./nesting/tool-layers";
 import type { SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
@@ -3523,6 +3523,19 @@ export function App() {
     () => (shownNest ? exportBlock({ nesting: shownNest, stamp: (cuts.layout === "job" ? nestStamps : leftStamps).current.get(shownNest), now: stampOf(scene?.state, cutVisibleOnly), pending: nestBusy || (cuts.layout !== "job" && cuts.leftBusy), failed: !!nestProblem || (cuts.layout !== "job" && !!cuts.leftProblem) }) : null),
     [shownNest, scene, cutVisibleOnly, nestBusy, nestProblem, cuts.layout, cuts.leftBusy, cuts.leftProblem, leftStamps],
   );
+  /** "Use <bit>": the bits a refusal can be put right with, set in CNC setup. */
+  const bitButtons = useCallback(
+    (problems: readonly NestProblem[]): NonNullable<NestProblemRequest["fixes"]> =>
+      bitFixes(problems).map((b) => ({
+        label: `Use ${b.names}`,
+        title: `Set ${b.names} for ${b.jobs} cuts in CNC setup`,
+        run: () => {
+          saveShop(b.set.reduce((shop, x) => withBit(shop, x.kind, x.id), loadShop()));
+          setMessage({ text: `${b.names} set for ${b.jobs} cuts. Save the CNC files again.`, error: false });
+        },
+      })),
+    [],
+  );
   /** Save the nesting on screen for cutting (`guardedSave`): refused, in the status line, when
    * it is not of the model as it is now; its cuts measured once, for the questions and for the
    * file alike; asked about first when the file would not cut the parts as drawn. */
@@ -3586,23 +3599,7 @@ export function App() {
             });
           }
           // A bit from the library for the layers that have none or one that does not fit.
-          const bits = new Map<string, { name: string; kinds: Set<string> }>();
-          for (const x of problems) if (x.bit) bits.set(x.bit.id, { name: x.bit.name, kinds: (bits.get(x.bit.id)?.kinds ?? new Set()).add(x.bit.kind) });
-          for (const [id, b] of bits) {
-            fixes.push({
-              label: `Use ${b.name}`,
-              title: `Set ${b.name} for ${[...b.kinds].join(", ")} cuts in CNC setup`,
-              run: () => {
-                const shop = loadShop();
-                for (const k of b.kinds) {
-                  if (k === "profile") shop.profileTool = id;
-                  else if (k in shop.jobs.tools) shop.jobs.tools[k as keyof Shop["jobs"]["tools"]] = id;
-                }
-                saveShop(shop);
-                setMessage({ text: `${b.name} set for ${[...b.kinds].join(", ")} cuts. Save the CNC files again.`, error: false });
-              },
-            });
-          }
+          fixes.push(...bitButtons(problems));
           // Lumber ripped from a wider board: the ladder's 2x4 stick, the one button.
           if (problems.some((x) => x.kind === "lumber")) fixes.push({ label: "Use 2x4s", title: USE_2X4S_TITLE, run: useTwoByFours });
           // Drawn for a sheet that is in Stock at another thickness: it measures what they are drawn at.
@@ -3634,7 +3631,7 @@ export function App() {
         save,
       }).catch((e) => setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true }));
     },
-    [shownNest, nestUnits, renest, applyFromStock, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
+    [shownNest, nestUnits, renest, bitButtons, applyFromStock, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {
@@ -3690,8 +3687,8 @@ export function App() {
   }, [shownNest, nestUnits, measureNesting]);
   /** Nothing is saved: say what failed the last check, with the re-nest when it is the spacing. */
   const blockSave = useCallback(
-    (what: string, problems: NestProblem[]) => setProblemRequest({ what, problems, onSave: () => {}, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes: problems.some((x) => x.kind === "spacing") ? [{ label: "Re-nest for my bit", run: renest }] : [] }),
-    [renest],
+    (what: string, problems: NestProblem[]) => setProblemRequest({ what, problems, onSave: () => {}, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes: [...(problems.some((x) => x.kind === "spacing") ? [{ label: "Re-nest for my bit", run: renest }] : []), ...bitButtons(problems)] }),
+    [renest, bitButtons],
   );
   const saveNestDxf = useCallback(
     async (flavour: DxfFlavour, n: Nesting, features: MeasuredNest | null, bit: { diameter: number; name: string } | null) => {
@@ -3839,7 +3836,7 @@ export function App() {
         const [{ sheetC2d }, edges] = await Promise.all([import("./nesting/c2dJob"), edgesOf(features)]);
         const made = n.pieces.map((_, i) => sheetC2d({ n, index: i, sheet: sheets[i], dxf: dxfs[i], shop: prepared.shop, options, edges }));
         const refused: NestProblem[] = made.flatMap((r, i) => (r.ok ? [] : r.why.map((text) => ({ kind: "sheetcheck" as const, tag: "", name: pieceNumber(n.pieces[i]), text }))));
-        if (refused.length) return blockSave(what, refused);
+        if (refused.length) return blockSave(what, refused.map((p, i) => (i ? p : { ...p, ...stoppedBits(n, features, prepared.shop, nestUnits) })));
         const runs: RunSheet[] = made.flatMap((r, i) => (r.ok ? [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet }] : []));
         const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf, order);
         // One folder for the job (or one .zip): the sheets in CNC/, the run sheet at its top.

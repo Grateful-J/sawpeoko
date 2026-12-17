@@ -643,6 +643,12 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
     [s.hole, "holes"],
   ] as const)
     if (id !== null && !owned(id)) return `The bit for ${what} is not one you have: check it under Bits, or pick another.`;
+  // A bit nobody measured is refused at every cut file: say it here, where another can be picked.
+  for (const id of [s.profile, s.pocket, s.narrow, s.hole]) {
+    const t = tools.find((x) => x.id === id);
+    const lacks = t ? [t.cuttingLength === null ? "flute length" : "", t.shank === null ? "shank" : "", t.type === "compression" && t.upcut === null ? "up-cut length" : ""].filter(Boolean) : [];
+    if (t && lacks.length) return `Under Bits, pick another bit than the ${t.name}, or measure its ${lacks.join(" and ")} and type ${lacks.length > 1 ? "them" : "it"} in CNC setup > Bits.`;
+  }
   return null;
 }
 
