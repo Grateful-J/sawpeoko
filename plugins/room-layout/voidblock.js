@@ -5,7 +5,7 @@
 // for. Nothing about fillers is kept here: the Cabinet generator keeps them and lists them, and only a model that has one is asked.
 // Unit-tested in src/plugins/room-voidblock.test.ts.
 import { CABINETS } from "./fillrun.js";
-import { askFor, besideOf, fillerTops, refitOf, spacesAt } from "./voidspace.js";
+import { askFor, besideOf, fillerTops, refitOf, sameSpace, spacesAt } from "./voidspace.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").Cab} Cab */
@@ -81,7 +81,7 @@ export function createVoid(host) {
   /** The space a filler stands in now and every front it could have, its own first picked. @param {Room} room @param {Cab[]} cabs @param {Filler} f */
   const edit = (room, cabs, f) => {
     const r = refitOf(room, cabs, fillers, f);
-    const own = r.fits || !r.space ? /** @type {Space} */ ({ outline: f.outline, wall: f.wall, front: { at: f.at, dir: f.dir, width: f.width }, turn: f.turn, by: f.by === "corner" || f.by === "end" ? f.by : "line", words: "As it is" }) : r.space;
+    const own = r.fits || !r.space ? /** @type {Space} */ ({ outline: f.outline, wall: f.wall, front: { at: f.at, dir: f.dir, width: f.width }, turn: f.turn, by: f.by === "corner" || f.by === "end" ? f.by : "line", words: "As it is", ...(r.fits && r.top !== undefined ? { top: r.top } : {}) }) : r.space;
     const others = spacesAt(room, besideOf(room, cabs, fillers.filter((x) => x.id !== f.id)), center(own)).spaces.filter((s) => s.by !== own.by);
     open([own, ...others], f);
   };
@@ -202,7 +202,9 @@ export function createVoid(host) {
       return [...lost, ...fillers.flatMap((f) => {
         const r = refitOf(room, cabs, fillers, f);
         if (r.fits) return [];
-        if (r.space) return [{ tone: /** @type {const} */ ("error"), text: `${f.name} does not fit its space any more.`, fix: { kind: /** @type {const} */ ("void"), cab: f.id, what: f.name } }];
+        const off = r.space && sameSpace(r.space, { ...f, front: { at: f.at, dir: f.dir, width: f.width } }) && r.space.top !== undefined ? f.height - r.space.top : 0;
+        const what = off ? `is ${host.fmt(Math.abs(off))} ${off > 0 ? "taller" : "shorter"} than the cabinets beside it.` : "does not fit its space any more.";
+        if (r.space) return [{ tone: /** @type {const} */ ("error"), text: `${f.name} ${what}`, fix: { kind: /** @type {const} */ ("void"), cab: f.id, what: f.name } }];
         return [{ tone: /** @type {const} */ ("error"), text: `${f.name}: ${r.why[0].toLowerCase()}${r.why.slice(1)}` }];
       })];
     },

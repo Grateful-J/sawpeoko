@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Void filler height, 2026-12-16)
+
+- **A void filler is as tall as the base cabinets beside it.** It took the project's height, so beside lower cabinets its top stood above theirs and the countertop could not lie flat. One already made too tall or too short is said, with **Refit** to make it again.
+
 ### Fixed (Old cabinet records, 2026-12-16)
 
 - A kitchen you changed, saved, opened and changed again could take a base frame for a cabinet you had replaced: the count was too high, and a button that fixes every cabinet could have built one that was not there. Opening a file now drops what it kept of cabinets and frames no longer in it. A file made this way before is put right when you open it.

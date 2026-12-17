@@ -37,7 +37,7 @@ function stand(on = true) {
       const p = planMakeVoid(data, at);
       const q = data as Filler & { front: { at: [number, number]; dir: [number, number]; width: number }; replace: number | null };
       const id = 50 + asks.length;
-      here.splice(0, here.length, { id, name: "Void filler 1", by: q.by, outline: q.outline, wall: q.wall, width: q.front.width, at: q.front.at, dir: q.front.dir, turn: q.turn, fillers: q.fillers, shelves: q.shelves, hinge: q.hinge, height: 35 * IN, proud: 0.75 * IN });
+      here.splice(0, here.length, { id, name: "Void filler 1", by: q.by, outline: q.outline, wall: q.wall, width: q.front.width, at: q.front.at, dir: q.front.dir, turn: q.turn, fillers: q.fillers, shelves: q.shelves, hinge: q.hinge, height: p.sizes.height, proud: 0.75 * IN });
       return { id, name: "Void filler 1", info: p.info };
     },
     notify: (t, k) => void notes.push([t, k]),
@@ -178,10 +178,29 @@ describe("a filler in the model", () => {
     expect(asks[asks.length - 1]).toEqual([MAKE, expect.objectContaining({ replace: id, shelves: 2 })]);
     await v.read([here[0].id]);
     expect(v.findings(bay, now)).toEqual([]);
-    expect(refitOf(bay, now, here, here[0])).toEqual({ fits: true });
+    expect(refitOf(bay, now, here, here[0])).toEqual({ fits: true, top: 34.5 * IN });
     // With its neighbour gone there may be no space: said, with nothing to press.
     const [gone] = v.findings(bay, []);
     expect(gone).toEqual({ tone: "error", text: expect.stringMatching(/^Void filler 1: nothing stands beside/) });
+  });
+
+  it("one taller than the cabinets beside it is said, and one press makes it as tall as they are; an update keeps it so", async () => {
+    const { v, id, asks, here } = await made();
+    expect(here[0].height / IN).toBeCloseTo(34.5, 9);
+    here[0] = { ...here[0], height: 36 * IN };
+    await v.read([id]);
+    expect(v.findings(bay, cabs)).toEqual([{ tone: "error", text: "Void filler 1 is 1.5 in taller than the cabinets beside it.", fix: { kind: "void", cab: id, what: "Void filler 1" } }]);
+    await v.refit(bay, cabs, id);
+    expect(here[0].height / IN).toBeCloseTo(34.5, 9);
+    await v.read([here[0].id]);
+    expect(v.findings(bay, cabs)).toEqual([]);
+    v.selected(bay, cabs, here[0].id);
+    await settle();
+    v.change("voidShelves", "0", null);
+    await settle();
+    await v.press("voidMake");
+    expect(asks[asks.length - 1]).toEqual([MAKE, expect.objectContaining({ shelves: 0, top: 34.5 * IN })]);
+    expect(here[0].height / IN).toBeCloseTo(34.5, 9);
   });
 
   it("one that was copied or changed by hand is said, never passed over; so is the Cabinet generator being off", async () => {

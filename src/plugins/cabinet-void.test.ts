@@ -232,9 +232,33 @@ describe("what it is asked", () => {
       ["no front", { ...ok, front: undefined }], ["a front that is no direction", { ...ok, front: { ...ok.front, dir: [2, 0] } }],
       ["clockwise", { ...ok, outline: [...ok.outline].reverse() }], ["a corner that turns back", { ...ok, outline: [[0, 0], [1, 0], [1, 1], [0.5, 0.2], [0, 1]], wall: Array(5).fill(false), front: { ...ok.front, width: 1 } }],
       ["shelves past the most", { ...ok, shelves: MAX_SHELVES + 1 }], ["half a shelf", { ...ok, shelves: 0.5 }], ["a filler less than nothing", { ...ok, fillers: { left: -1 } }],
+      ["neighbours on the floor", { ...ok, top: 0 }], ["neighbours of no height", { ...ok, top: NaN }], ["neighbours in inches", { ...ok, top: 34.5 }], ["a height in words", { ...ok, top: "36" }],
       ["a hinge on top", { ...ok, hinge: "top" }], ["something else to replace", { ...ok, replace: "n1" }],
     ];
     for (const [what, data] of bad) expect(thrown(() => readVoid(data)), what).toMatch(/^[A-Z].*\.$/);
+  });
+  it("is as high as the cabinets beside it, by the meshes; at the project's own height nothing changes", () => {
+    for (const s of Object.values(besideCorner)) {
+      const own = planned(s);
+      const at = (top: number) => planVoid(readVoid(askOf(s, { top })), { draft: defaults(false), project: project(), metric: false });
+      // To a tenth of a millimetre it is the project's height: every number is the one it was.
+      for (const same of [own.sizes.height, own.sizes.height + 0.00005]) expect({ ...at(same), frame: null }).toEqual({ ...own, frame: null });
+      const low = at(33.375 * IN);
+      const [was, now] = [pieces(own.parts), pieces(low.parts)];
+      expect(now.map((p) => p.name)).toEqual(was.map((p) => p.name));
+      const top = (ps: typeof now) => Math.max(...ps.map((p) => p.hi[2]));
+      expect(top(now)).toBeCloseTo(33.375, 6);
+      const down = top(was) - top(now);
+      expect(down).toBeGreaterThan(1);
+      now.forEach((p, i) => {
+        const full = /^Void (back|left|right)/.test(p.name) || /door$/i.test(p.name);
+        // What reaches the top comes down by the difference; the floor, the kick and every plan size stay.
+        if (full) expect(was[i].hi[2] - p.hi[2], p.name).toBeCloseTo(down, 6);
+        if (full || p.name === VOID_BOTTOM || p.name === "Toe kick") expect(p.lo[2], p.name).toBeCloseTo(was[i].lo[2], 6);
+        for (const k of [0, 1]) expect([p.lo[k], p.hi[k]], p.name).toEqual([was[i].lo[k], was[i].hi[k]].map((v) => expect.closeTo(v, 6)));
+      });
+    }
+    expect(thrown(() => planVoid(readVoid(askOf(alcove, { top: 5 * IN })), { draft: defaults(false), project: project(), metric: false }))).toMatch(/\.$/);
   });
   it("says why a space is no cabinet", () => {
     expect(thrown(() => planned({ ...alcove, outline: [[0, 0], [30, 0], [30, 3], [0, 3]] }))).toMatch(/shallow|tight/);

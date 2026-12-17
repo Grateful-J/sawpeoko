@@ -26,7 +26,8 @@ import { along, area, dot, edge, layout, left, mouth, outlineProblem, plate, rea
 /** What the room asks for, checked. `outline` in the cabinet's own axes (voidplan.js), `wall[i]` whether edge i is a wall, `turn` how far the
  * front beside each end turns in toward this one (radians, 0 in line), `fillers` the strips asked for (null: worked out here).
  * @typedef {{ outline: V2[], wall: boolean[], width: number, frame: Frame, turn: { left: number, right: number },
- *   fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null, replace: number | null }} VoidAsk */
+ *   fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null, replace: number | null, top?: number }} VoidAsk `top`: how high the
+ * cabinets beside it are above the floor; left out, the project's height */
 /** What a planned filler is, for the room to say: its doors, how wide they open, its floor (m²), and how it goes in: "any" time, "first" (before what stands
  * beside it), or "built" (no straight way in past the walls: put together where it stands).
  * @typedef {{ doors: number, opening: number, deep: number, floor: number, goes: "any" | "first" | "built", strips: { left: number, right: number } }} VoidInfo */
@@ -57,6 +58,10 @@ const LEAST_STRIP = 0.75 * IN;
 const MOST_TURN = (100 * Math.PI) / 180;
 /** In line: less than a degree. */
 const IN_LINE = Math.PI / 180;
+/** Tops this near are one: the project's own number is kept. */
+const SAME_TOP = 0.0001;
+/** No base cabinet is this high: a wrong number, not a height. */
+const HIGHEST = 2;
 
 /** @param {string} line @returns {never} */
 const refuse = (line) => {
@@ -72,7 +77,7 @@ const point = (v) => Array.isArray(v) && v.length === 2 && v.every((x) => finite
 /** The room's question, checked and in the cabinet's own axes. Throws the one line. @param {unknown} data @returns {VoidAsk} */
 export function readVoid(data) {
   if (!plain(data)) return refuse("Say what shape the space is.");
-  const { outline, wall, front, turn, fillers, shelves, hinge, replace } = data;
+  const { outline, wall, front, turn, fillers, shelves, hinge, replace, top } = data;
   if (!Array.isArray(outline) || outline.length < 3 || outline.length > 12 || !outline.every(point)) return refuse("The space needs 3 to 12 corners.");
   if (!Array.isArray(wall) || wall.length !== outline.length || !wall.every((w) => typeof w === "boolean")) return refuse("Say which sides of the space are walls.");
   if (!plain(front) || !point(front.at) || !point(front.dir) || !finite(front.width) || !(front.width > 0)) return refuse("Say where the front of the space is.");
@@ -104,16 +109,18 @@ export function readVoid(data) {
   if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > MAX_SHELVES) return refuse(`Choose 0 to ${MAX_SHELVES} shelves.`);
   if (hinge !== undefined && hinge !== null && hinge !== "left" && hinge !== "right") return refuse("A door hinges on its left or its right.");
   if (replace !== undefined && replace !== null && !(typeof replace === "number" && Number.isSafeInteger(replace) && replace >= 0)) return refuse("Say which filler to replace.");
+  if (top !== undefined && !(finite(top) && top > 0 && top < HIGHEST)) return refuse("Say how high the cabinets beside the space are.");
   return {
     outline: own, wall: /** @type {boolean[]} */ (wall), width: front.width,
     frame: { linear: [[x[0], -x[1], 0], [x[1], x[0], 0], [0, 0, 1]], translation: [at[0], at[1], 0] },
     turn: { left: side("left"), right: side("right") }, fillers: { left: strip("left"), right: strip("right") },
-    shelves: n, hinge: hinge ?? null, replace: /** @type {number | null} */ (replace ?? null),
+    shelves: n, hinge: hinge ?? null, replace: /** @type {number | null} */ (replace ?? null), ...(top === undefined ? {} : { top: /** @type {number} */ (top) }),
   };
 }
 
 /** The settings the front is planned with: the project's base cabinet, its doors, its own toe kick (it stands on the floor: a ladder is
- * square), fixed shelves in dados, and nothing on its ends. Its width and depth are set when the posts are known.
+ * square), fixed shelves in dados, and nothing on its ends. Its width and depth are set when the posts are known. Its height is the project's, or that of the
+ * cabinets beside it where they are another: one countertop goes over them all.
  * @param {Sizes} draft @param {import("./project.js").Project | null} project @param {boolean} metric @param {VoidAsk} ask @param {string} name @returns {Sizes} */
 function frontSizes(draft, project, metric, ask, name) {
   // The sheet the panel's next cabinet is cut from, when it is one of the project's; else the project's first, never another.
@@ -122,8 +129,10 @@ function frontSizes(draft, project, metric, ask, name) {
   const sheet = named ? {} : { stock: sheets[0].name, thickness: sheets[0].thickness, frontThickness: sheets[0].thickness, doorThickness: 0, doorStock: "" };
   const s = startedOver({ ...draft, ...sheet, ...clean }, "base", project, metric, name, ask.width, null);
   const ladder = s.base === "toekick" ? null : project?.heights?.ladder ?? s.toeKick;
+  const own = ladder === null ? s.height : s.height + ladder;
+  const height = ask.top !== undefined && Math.abs(ask.top - own) > SAME_TOP ? ask.top : own;
   return {
-    ...s, ...clean, base: "toekick", ...(ladder === null ? {} : { toeKick: ladder, height: s.height + ladder }),
+    ...s, ...clean, base: "toekick", height, ...(ladder === null ? {} : { toeKick: ladder }),
     shelves: ask.shelves, hingeSide: ask.hinge ?? s.hingeSide,
   };
 }
