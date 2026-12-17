@@ -22,6 +22,18 @@ Open **Production board** after tracking a layout. It includes cabinets, frames 
 
 Changing the design, replacing checked pieces or losing a verified match can pause checks. Review the labels and pieces, then **Restart checks, keep note**. Renamed or removed assemblies can leave unmatched records. Give duplicates unique names. **Compare progress** highlights differences between saved copies without applying them.
 
+### Pack hardware by cabinet
+
+Label one bag with the same ID as the parts. In **Production board**, choose **To pack** and open the cabinet's **Hardware bag**. You can do this before cutting.
+
+- Tick a line when the full quantity is in the bag. Clear it to start that line over. Use **+** or **−** for partial quantities. A pair counts as one pair.
+- Search by SKU to find the cabinets that use it. Expand **Hardware** above the filters for the quantities left across all listed assemblies, even when searching.
+- Put the bag with the parts. Save a bin or rack location in the note. **Save project** carries the counts to the other computer. **Compare progress** shows differences. Live sync covers unloading only.
+
+The counts come from hardware attached to parts, including parts excluded from wood totals. No spares or pack rounding are added. Check **Shopping** for the full project and shared tools. Verify hand work and anything missing from the model separately.
+
+Packing is independent of the cut and assembly checks. An incomplete bag prompts a check before test fit. Use **Put on hold** if the shortage stops work. A hold also locks packing until released. Restarting changed checks clears packing marks for that assembly.
+
 ## At the machine
 
 1. In **Nesting**, save the Carbide Create files (or CNC files). Tick [Include batch index](SHOP-HANDOFF.md#match-an-export-to-the-pieces-on-the-bench) to identify the folder for each sheet. Save the project after exporting to carry this record to another computer.
