@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Hinge screws, 2026-12-16)
+
+- **Every door has its hinge screws marked**, two a cup, where the hinge's own holes are. Project setup > Cabinets > **Hinge screws** turns it off. Doors made before are marked with one button, **Use the project's settings**. Doors you laminate by hand after cutting are not marked, and the cut list says so.
+
 ### Changed (Hardware tests, 2026-12-16)
 
 - The hinges, hinge plates, edge pulls, shelf pins and runner hooks on hand fit the holes the app cuts. The [hardware tests](docs/HARDWARE-TESTS.md) say what is still untried.

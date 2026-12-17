@@ -10,7 +10,7 @@ import { lumberDefaults, normalizeBase } from "../../plugins/cabinet-generator/r
 const IN = 0.0254;
 const MM = 0.001;
 const heights = { ceiling: 96 * IN, ceilingGap: 3 * IN, counter: 36 * IN, counterThickness: 30 * MM, ladder: 3.5 * IN, ladderStock: "plywood", upperBottom: 54 * IN };
-const make = (base: "toekick" | "frame", h: unknown = heights) => readProject({ v: 1, stocks: [], base, facing: null, box: null, back: null, heights: h })!;
+const make = (base: "toekick" | "frame", h: unknown = heights) => readProject({ v: 1, stocks: [], base, facing: null, box: null, back: null, heights: h, shared: { hingeMarks: false } })!;
 const say = (m: number) => `${Math.round((m / IN) * 100) / 100} in`;
 
 /** What picking a preset does in main.js, with the project. */
@@ -138,7 +138,7 @@ describe("not the project's heights", () => {
     expect(differences(base(31.3189 * IN), frame, say)).toEqual([]);
     expect(differences(base(31.3189 * IN + 0.0004), frame, say)).toEqual([]);
     expect(differences(base(30.5 * IN), make("frame", null), say)).toEqual([]);
-    expect(differences(base(30.5 * IN), readProject({ v: 1, base: "frame" }), say)).toEqual([]);
+    expect(differences(base(30.5 * IN), readProject({ v: 1, base: "frame", shared: { hingeMarks: false } }), say)).toEqual([]);
     expect(differences(base(30.5 * IN), null, say)).toEqual([]);
   });
 

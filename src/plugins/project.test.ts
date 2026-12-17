@@ -19,7 +19,9 @@ const good = {
 
 describe("readProject", () => {
   it("reads a good project as it is", () => {
-    expect(readProject(good)).toEqual(good);
+    // One stored before there were hinge screw marks takes them.
+    expect(readProject(good)).toEqual({ ...good, shared: { hingeMarks: true } });
+    expect(readProject({ ...good, shared: { hingeMarks: false } })).toEqual({ ...good, shared: { hingeMarks: false } });
   });
 
   it("is null for anything that is not a version 1 object", () => {
@@ -106,7 +108,7 @@ describe("withoutKick", () => {
 });
 
 describe("differences", () => {
-  const project = readProject(good)!;
+  const project = readProject({ ...good, shared: { hingeMarks: false } })!;
   const say = (m: number) => `${(m / IN).toFixed(3)} in`;
   const matching = (over: Partial<Sizes> = {}): Sizes => ({ ...applyPreset(defaults(false), "wall", false), thickness: 0.709 * IN, frontThickness: 0.709 * IN, drawerThickness: 0.5 * IN, backThickness: 0.25 * IN, ...facingPatch(project.facing!), ...over }) as Sizes;
 
