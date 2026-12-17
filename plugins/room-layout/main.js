@@ -2087,6 +2087,7 @@ panel = await ui.registerPanel({
         return await fill.press(id, room, await cabinets(), editRun, { frames: lastFrames, ladder: !!proj && typeof proj === "object" && /** @type {{ base?: unknown }} */ (proj).base === "frame" });
       } finally {
         filling = false;
+        if (owed) later();
       }
     }
     const gapOf = /^gap(\d+)$/.exec(id);
@@ -3013,11 +3014,15 @@ await plugin.answer("openings", async (data, from) => {
 // --- Keeping up with the model -----------------------------------------------------------
 
 let pending = /** @type {ReturnType<typeof setTimeout> | null} */ (null);
+/** The model changed while a run was being filled. Its cabinets, their ladder and the uppers' run come in steps, and a check between two of
+ * them found cabinets on no run: "1 problem to fix before cutting" for a row that was being built right. It is checked once it is whole. */
+let owed = false;
 const later = () => {
   if (pending) clearTimeout(pending);
   pending = setTimeout(() => {
     pending = null;
-    refresh();
+    owed = filling;
+    if (!filling) refresh();
   }, 150);
 };
 events.on("documentChanged", later);

@@ -31,6 +31,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A drawer cabinet whose 1/2 in sheet is too thin for the runner says how thick yours is, with a button under it: **Use Blum TANDEM 560H runners**. It drills for those and puts them on the shopping list.
 
+### Fixed (A false problem while a run is built, 2026-12-16)
+
+- **Filling a run no longer flashes "1 problem to fix before cutting".** The room was checked between the cabinets and their ladder or uppers, when the row was half built. It is checked once the row is whole.
+
 ### Fixed (Too many requests, 2026-12-16)
 
 - **"Too many requests: at most 300 a second" no longer stops a cabinet from being made.** Now and then **Make it** on a void filler (or any large change) was refused because the app had fallen behind. The request now waits a moment and goes again. A plugin that floods the app is still stopped.
