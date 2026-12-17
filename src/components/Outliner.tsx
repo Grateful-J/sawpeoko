@@ -3,11 +3,13 @@
 // each label). Each row has an eye (hide / show) and a lock; a click selects (Shift adds,
 // Ctrl toggles) and the viewport's selection shows here; a double-click on a name renames
 // it; right-click offers Make Group, Make Component, Make Unique, Explode, Hide, Lock,
-// Rename and Delete. The open group or component is marked "editing". Section planes (lane
+// Rename and Delete. Doors off, over the rows, hides every cabinet's doors, drawer faces and
+// pulls at once. The open group or component is marked "editing". Section planes (lane
 // 12) are listed in their group or component; right-click activates, reverses, slices or
 // exports one.
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import type { DocState, Entity } from "../kernel/types";
+import { frontsIn } from "../lib/doors";
 import { selectionLookup } from "../lib/entities";
 import { DRAG_PX } from "../lib/gesture";
 import { chain, graphOf } from "../lib/scope";
@@ -25,6 +27,9 @@ export type OutlinerAction =
   | "lock"
   | "unlock"
   | "delete"
+  // The doors, drawer faces and pulls in these rows, or (no rows) in every cabinet.
+  | "doors-off"
+  | "doors-on"
   // Section planes (lane 12).
   | "activate"
   | "deactivate"
@@ -264,6 +269,7 @@ export function Outliner({ state, selection, onSelect, onAction, onRename, start
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathKey]);
   const rows = useMemo(() => outlineRows(state, expanded), [state, expanded]);
+  const doors = useMemo(() => frontsIn(state), [state]);
   // Lane 16: a long tree draws only the rows in view (and a screenful either side); the
   // list keeps its full height, so the scroll bar and scrolling work as before. Every row
   // is drawn as a node of the page, and at the model's 100,000 solids drawing them all kept
@@ -443,6 +449,8 @@ export function Outliner({ state, selection, onSelect, onAction, onRename, start
   const solidsOrNodes = m ? m.rows.every((r) => r.kind !== "mesh" && r.kind !== "section") : false;
   const anyHidden = m ? m.rows.some((r) => r.hidden) : false;
   const anyLocked = m ? m.rows.some((r) => r.locked) : false;
+  // The cabinets right-clicked: their doors come off, or go back on.
+  const menuDoors = m && nodesOnly ? frontsIn(state, new Set(m.rows.map(nodeOf))) : null;
   const act = (a: OutlinerAction) => {
     if (!m) return;
     setMenu(null);
@@ -451,6 +459,19 @@ export function Outliner({ state, selection, onSelect, onAction, onRename, start
 
   return (
     <div className="outliner" data-testid="outliner">
+      {doors.nodes.length ? (
+        <div className="btnrow">
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={doors.off}
+            title={doors.off ? "Show every door, drawer face and pull" : "Hide every door, drawer face and pull to see inside. The cut list keeps them"}
+            onClick={() => onAction(doors.off ? "doors-on" : "doors-off", [])}
+          >
+            <PanelGlyph name={doors.off ? "eye-off" : "eye"} /> {doors.off ? "Doors on" : "Doors off"}
+          </button>
+        </div>
+      ) : null}
       {empty ? (
         <>
           <p className="note">Nothing yet. Draw a shape and push it into a solid; select solids and press Ctrl+G to group them.</p>
@@ -641,6 +662,11 @@ export function Outliner({ state, selection, onSelect, onAction, onRename, start
           <button type="button" role="menuitem" disabled={!solidsOrNodes && !anySection} onClick={() => act(anyHidden ? "show" : "hide")}>
             {anyHidden ? "Show" : "Hide"}
           </button>
+          {menuDoors?.nodes.length ? (
+            <button type="button" role="menuitem" onClick={() => act(menuDoors.off ? "doors-on" : "doors-off")}>
+              {menuDoors.off ? "Doors On" : "Doors Off"}
+            </button>
+          ) : null}
           <button type="button" role="menuitem" disabled={!solidsOrNodes} onClick={() => act(anyLocked ? "unlock" : "lock")}>
             {anyLocked ? "Unlock" : "Lock"}
           </button>
