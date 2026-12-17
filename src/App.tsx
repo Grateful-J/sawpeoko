@@ -18,6 +18,7 @@ import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonT
 import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
+import { onSetupSheets, setSheetsLabel } from "./nesting/sheetFixes";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withFileProject, withProjectBits, type ProjectSetup } from "./cam/project";
@@ -3606,12 +3607,23 @@ export function App() {
           for (const m of problems.some((x) => x.kind === "unplaced") && shownNest ? missingSheets(shownNest) : []) {
             fixes.push({ label: `${m.stock} is ${exactU(m.drawn, nestUnits)}`, title: "Set it so in Stock. Only if you measured it with calipers.", run: () => sheetAsDrawn(m) });
           }
-          // The sheets as drawn: only when the user says their sheets measure that.
+          // Drawn for other sheets than the file has: Project setup's, when they are its; else the sheets are set to what the
+          // parts are drawn at, which the button says in numbers.
           const drawn = problems.filter((x) => x.sheet);
-          if (drawn.length) {
+          const mine = drawn.length ? loadSetup() : null;
+          const kept = mine && withFileProject(mine, pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project"));
+          const lib = shownNest?.library;
+          const set = lib && drawn.length ? setSheetsLabel(lib, drawn, nestUnits) : null;
+          if (kept && lib && onSetupSheets(lib, drawn, kept)) {
             fixes.push({
-              label: "My sheets are as drawn",
-              title: "Set each sheet's thickness in Stock to the drawn thickness. Only if you measured them.",
+              label: "Use my Project setup sheets",
+              title: "Set this file's sheets, spacing and bits to your Project setup answers.",
+              run: () => applyProject(kept),
+            });
+          } else if (set) {
+            fixes.push({
+              label: set,
+              title: "Only if that is what your calipers say. It changes the sheets in Stock, not the parts.",
               run: () => {
                 let said: number[] = [];
                 void applyFromStock(
@@ -3620,7 +3632,7 @@ export function App() {
                     said = made.drawn;
                     return { op: "batch", ops: made.ops };
                   },
-                  () => (said.length ? `Sheets set to ${said.map((t) => exactU(t, nestUnits)).join(", ")}, as drawn.` : "No sheet changed."),
+                  () => (said.length ? `Sheets set to ${said.map((t) => exactU(t, nestUnits)).join(", ")}.` : "No sheet changed."),
                 );
               },
             });
@@ -3631,7 +3643,7 @@ export function App() {
         save,
       }).catch((e) => setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true }));
     },
-    [shownNest, nestUnits, renest, bitButtons, applyFromStock, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
+    [shownNest, nestUnits, renest, bitButtons, applyFromStock, applyProject, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {

@@ -12,7 +12,7 @@ describe("nest problem dialog", () => {
     const onStock = vi.fn();
     const onClose = vi.fn();
     render(<NestProblemDialog req={{ what: "the CNC files", problems, onSave, onStock }} onClose={onClose} />);
-    expect(screen.getByRole("dialog", { name: "The nesting has problems" }).textContent).toContain("2 parts will not be cut as drawn");
+    expect(screen.getByRole("dialog", { name: "The nesting has problems" }).textContent).toContain("Fix 2 parts before you cut");
     expect(screen.getByText(/Pantry side/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onSave).not.toHaveBeenCalled();
@@ -65,11 +65,11 @@ describe("nest problem dialog with a fix", () => {
   it("a thickness that is not the drawing's is blocking: its fixes, Stock and Cancel, never Save anyway", () => {
     const { container } = render(
       <NestProblemDialog
-        req={{ what: "the DXF", problems: [{ kind: "thickness", tag: "", name: "3/4 in parts", text: "x" }], onSave: () => {}, onStock: () => {}, fixes: [{ label: "My sheets are as drawn", run: () => {} }] }}
+        req={{ what: "the DXF", problems: [{ kind: "thickness", tag: "", name: "3/4 in parts", text: "x" }], onSave: () => {}, onStock: () => {}, fixes: [{ label: "Set the sheet to 3/4 in", run: () => {} }] }}
         onClose={() => {}}
       />,
     );
-    expect([...container.querySelectorAll("button")].map((x) => x.textContent)).toEqual(["My sheets are as drawn", "Stock…", "Cancel"]);
+    expect([...container.querySelectorAll("button")].map((x) => x.textContent)).toEqual(["Set the sheet to 3/4 in", "Stock…", "Cancel"]);
   });
 
   it("a file that failed its check, with a spacing line, is blocking and offers the re-nest", () => {
@@ -106,7 +106,7 @@ describe("nest problem dialog, short", () => {
           problems: [{ kind: "thickness", tag: "", name: "3/4 in parts", text: "4 x 4 sheet, 3/4 is 23/32 in, 1/32 in thinner. Joints will be loose.", detail: "Door, Left side" }],
           onSave: () => {},
           onStock: () => {},
-          fixes: [{ label: "Use Amana 46170", run: a }, { label: "My sheets are as drawn", run: b }],
+          fixes: [{ label: "Use Amana 46170", run: a }, { label: "Set the sheet to 3/4 in", run: b }],
         }}
         onClose={() => {}}
       />,
@@ -114,8 +114,8 @@ describe("nest problem dialog, short", () => {
     expect(container.querySelector("header")?.textContent).toBe("Sheet thickness doesn't match the drawing");
     expect(container.querySelector(".nest-problems .detail")?.textContent).toBe("Door, Left side");
     const buttons = [...container.querySelectorAll("button")].map((x) => x.textContent);
-    expect(buttons.slice(0, 2)).toEqual(["Use Amana 46170", "My sheets are as drawn"]);
-    fireEvent.click(within(container).getByRole("button", { name: "My sheets are as drawn" }));
+    expect(buttons.slice(0, 2)).toEqual(["Use Amana 46170", "Set the sheet to 3/4 in"]);
+    fireEvent.click(within(container).getByRole("button", { name: "Set the sheet to 3/4 in" }));
     expect(b).toHaveBeenCalledTimes(1);
     expect(a).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe("nest problem dialog for cuts that would be wrong", () => {
     const cuts = [{ kind: "cuts" as const, tag: "2", name: "Left side", text: "some of its cuts could not be placed on the part and would be left out of the file" }];
     const first = render(<NestProblemDialog req={{ what: "the CNC files", problems: cuts, onSave, onStock: () => {} }} onClose={() => {}} />);
     const mine = within(first.container);
-    expect(first.container.textContent).toContain("Some parts will not be cut as drawn");
+    expect(first.container.textContent).toContain("Fix these before you cut");
     expect(first.container.textContent).toContain("Left side");
     expect(mine.queryByRole("button", { name: "Stock…" })).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
@@ -144,7 +144,7 @@ describe("nest problem dialog for cuts that would be wrong", () => {
     const sheet = [{ kind: "footprint" as const, tag: "1a, 1b, 2", name: "4 x 8 sheet, 3/4", text: "a sheet 48 x 96 in, not the 48 x 48 in the router is set to" }];
     const first = render(<NestProblemDialog req={{ what: "the CNC files", problems: sheet, onSave: () => {}, onStock: () => {} }} onClose={() => {}} />);
     // One line, three parts on it: never "1 part".
-    expect(first.container.querySelector("header")?.textContent).toBe("Some parts will not be cut as drawn");
+    expect(first.container.querySelector("header")?.textContent).toBe("Fix these before you cut");
     expect(within(first.container).getByRole("button", { name: "Stock…" })).toBeTruthy();
     first.unmount();
     const mixed = [
@@ -152,14 +152,14 @@ describe("nest problem dialog for cuts that would be wrong", () => {
       { kind: "thickness" as const, tag: "", name: "Door, Left side", text: "drawn 3/4 in thick" },
     ];
     const second = render(<NestProblemDialog req={{ what: "the DXF", problems: mixed, onSave: () => {}, onStock: () => {} }} onClose={() => {}} />);
-    expect(second.container.querySelector("header")?.textContent).toBe("Some parts will not be cut as drawn");
+    expect(second.container.querySelector("header")?.textContent).toBe("Fix these before you cut");
     second.unmount();
     const parts = [
       { kind: "unplaced" as const, tag: "3", name: "Top", text: "too large" },
       { kind: "material" as const, tag: "4", name: "Back", text: "went on another sheet" },
     ];
     const third = render(<NestProblemDialog req={{ what: "the DXF", problems: parts, onSave: () => {}, onStock: () => {} }} onClose={() => {}} />);
-    expect(third.container.querySelector("header")?.textContent).toBe("2 parts will not be cut as drawn");
+    expect(third.container.querySelector("header")?.textContent).toBe("Fix 2 parts before you cut");
   });
 });
 
@@ -212,6 +212,6 @@ describe("nest problem dialog, many of one problem", () => {
     const row = container.querySelector(".nest-problems li")!;
     expect(row.textContent).toContain("6a Side 6 and 3 more: larger than every sheet");
     expect(row.getAttribute("title")).toContain("9a Side 9");
-    expect(container.querySelector("header")!.textContent).toBe("9 parts will not be cut as drawn");
+    expect(container.querySelector("header")!.textContent).toBe("Fix 9 parts before you cut");
   });
 });

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Sheet thickness question, 2026-12-16)
+
+- When parts are drawn for other sheets than the file has, the button says what it sets: **Set sheets to 0.78 in and 0.21 in**. When they are drawn for your Project setup's sheets, it is **Use my Project setup sheets**, which puts in the sheet size and spacing too. The heading is **Fix these before you cut**.
+
 ### Fixed (Bits that cannot cut, 2026-12-16)
 
 - A bit that is not measured, not yours, too short, or an up-cut on a finished face comes with a button: **Use Sharpro 1/4 in compression**, or whichever bit of yours does the job. It is offered only when the same check passes with it.

@@ -81,10 +81,12 @@ test("two carcass sheets: both in the stock library, a Sheet select, each cabine
   const rowsOf = (re: RegExp) => cuts.filter((r) => re.test(r.material ?? "")).reduce((k, r) => k + r.qty, 0);
   for (const [name, t] of [["Laminated birch", T1], ["Baltic birch", T2]] as const) {
     const parts = on(`4 x 4 sheet, 3/4 (${name})`);
-    expect(parts.length, `${name} parts on its sheet`).toBe(rowsOf(new RegExp(`· ${name}$`)));
-    expect(parts.length).toBeGreaterThan(0);
-    // The ladder base is drawn at its own 23/32 in, whichever sheet it is cut from.
-    for (const q of parts.filter((x) => !x.name.startsWith("Base "))) expect(q.size[0] / IN, q.name).toBeCloseTo(t, 3);
+    // The ladder bases have no sheet's name on them: they are cut from the project's main sheet, and drawn for it.
+    const ladder = parts.filter((x) => x.name.startsWith("Base "));
+    expect(ladder.length > 0, `ladder parts on ${name}`).toBe(name === "Laminated birch");
+    expect(parts.length - ladder.length, `${name} parts on its sheet`).toBe(rowsOf(new RegExp(`· ${name}$`)));
+    expect(parts.length).toBeGreaterThan(ladder.length);
+    for (const q of parts) expect(q.size[0] / IN, q.name).toBeCloseTo(t, 3);
   }
 });
 
@@ -197,8 +199,9 @@ test("saved with the document: the .shz carries the project (the app's own copy 
   const [d] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   const saved = readFileSync((await d.path())!);
   expect(d.suggestedFilename()).toBe("Untitled.shz");
-  // The plugin's copy in this device's store (what a new document starts from) is taken out, and the app restarted: only the file has the project now.
+  // This device's Project setup and the plugin's copy of it (what a new document starts from) are taken out, and the app restarted: only the file has the project now.
   await page.evaluate((id) => {
+    localStorage.removeItem("sawhorse.project-setup");
     const key = `sawhorse.plugin.${id}`;
     const v = JSON.parse(localStorage.getItem(key) ?? "{}");
     delete v.project;
