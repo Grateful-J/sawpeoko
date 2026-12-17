@@ -18,7 +18,7 @@ import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonT
 import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, HELD_BY_SKIN, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
-import { onSetupSheets, setSheetsLabel } from "./nesting/sheetFixes";
+import { onSetupSheets, repairSheets, setSheetsLabel } from "./nesting/sheetFixes";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withFileProject, withProjectBits, type ProjectSetup } from "./cam/project";
@@ -3613,11 +3613,14 @@ export function App() {
           const lib = shownNest?.library;
           const set = lib && drawn.length ? setSheetsLabel(lib, drawn, nestUnits) : null;
           if (kept && lib && onSetupSheets(lib, drawn, kept)) {
-            // Project setup puts in the spacing and the bits as well: the one button.
+            // Only a stock edit. Applying the whole project would confirm thicknesses from the file.
             fixes.push({
               label: "Use my Project setup sheets",
-              title: "Set this file's sheets, spacing and bits to your Project setup answers.",
-              run: () => applyProject(kept),
+              title: "Use the project's stock and space parts for the current bit. Keep this file's hold-down settings.",
+              run: () => void applyFromStock(
+                (library) => repairSheets(library, kept, loadShop(), units === "mm" || units === "cm" || units === "m"),
+                () => "Project sheets and spacing updated. Save again to check the sheet thicknesses.",
+              ),
             });
             return setProblemRequest({ what, problems, onSave: proceed, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes });
           }
@@ -3662,7 +3665,7 @@ export function App() {
         save,
       }).catch((e) => setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true }));
     },
-    [shownNest, nestUnits, renest, bitButtons, applyFromStock, applyProject, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
+    [shownNest, nestUnits, renest, bitButtons, applyFromStock, units, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {

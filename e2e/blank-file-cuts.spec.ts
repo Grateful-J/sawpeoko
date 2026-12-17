@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Nesting } from "../src/kernel/types";
 import { CABINET, fld, panel, start } from "./kitchen";
 import { savedFiles } from "./saved-files";
-import { applyProject, generateAny, nestNow } from "./project";
+import { applyProject, clearModel, generateAny, nestNow, openProjectSetup } from "./project";
 
 // A blank file, one cabinet, Carbide Create files: what a person does first (the owner's demo, 2026-12-16, was refused three
 // ways). Nothing is set in the file: the sheets, the nesting and the bits are what the app starts with.
@@ -93,7 +94,7 @@ test("a file that never got its sheets: one button puts Project setup's in, and 
   // One button puts it all right, the spacing and the bits too: nothing else is offered as a fix.
   await expect(dlg.locator(".btnrow button")).toHaveText(["CNC setup…", "Use my Project setup sheets", "Stock…", "Cancel"]);
   await dlg.getByRole("button", { name: "Use my Project setup sheets" }).click();
-  await expect(page.locator("#hint")).toContainText("Project set up");
+  await expect(page.locator("#hint")).toContainText("Project sheets and spacing updated");
   // The dado bit of the demo: in the library, its flutes and shank never typed.
   await page.evaluate(() => {
     const shop = JSON.parse(localStorage.getItem("sawhorse.cam.shop")!);
@@ -103,6 +104,60 @@ test("a file that never got its sheets: one button puts Project setup's in, and 
   await (await c2dButton(page)).click();
   await expect(dlg.locator("header")).toHaveText("Check your bits");
   await dlg.getByRole("button", { name: /^Use Sharpro 1\/4 in compression/ }).click();
+  await cut(page, false);
+});
+
+test("repair keeps this file's hold-down space and asks before using another computer's thickness", async ({ page }) => {
+  test.setTimeout(90_000);
+  await start(page);
+  await generateAny(page);
+  const setup = await openProjectSetup(page);
+  await setup.getByRole("tab", { name: /Stock/ }).click();
+  await setup.getByLabel("Prefer shorter CNC blanks").check();
+  for (const [selector, value] of [
+    ['[data-field="t-carcass"]', "0.71875"], ['[data-field="t-back"]', "0.220"],
+    ['[data-field="sheet-width"]', "47"], ['[aria-label="Hold-down band per edge"]', "0.5"],
+    ['[aria-label="Placement error per edge"]', "0.25"],
+  ]) {
+    const field = setup.locator(selector);
+    await field.fill(value);
+    await field.press("Enter");
+  }
+  await setup.getByRole("tab", { name: /Check/ }).click();
+  await setup.locator('[data-action="project-apply"]').click();
+  await expect(setup).toBeHidden();
+  await applyProject(page, { carcass: "0.780", back: "0.220", base: "toekick" });
+  // Undo only the stock edit. The cabinet panel still draws for the project's 0.780 in sheet.
+  await page.keyboard.press("Control+z");
+  await clearModel(page);
+  await fld(page, panel, "preset").selectOption("base");
+  await generateAny(page);
+  // The receiving device has different stock and has never measured the file's sheets.
+  const device = await page.evaluate(() => {
+    const key = "sawhorse.project-setup";
+    const local = JSON.parse(localStorage.getItem(key)!);
+    local.thickness.carcass = 0.720 * 0.0254;
+    local.sheet.width = 48 * 0.0254;
+    localStorage.setItem(key, JSON.stringify(local));
+    localStorage.removeItem("sawhorse.caliper-ok");
+    return localStorage.getItem(key);
+  });
+  const dlg = page.getByRole("dialog", { name: "The nesting has problems" });
+  await (await c2dButton(page)).click();
+  await expect(dlg).toContainText("is 23/32 in");
+  await dlg.getByRole("button", { name: "Use my Project setup sheets" }).click();
+  await expect(dlg).toBeHidden();
+  const library = () => page.evaluate(async () => {
+    const { __sawhorse } = window as unknown as { __sawhorse: { nest(): Promise<Nesting> } };
+    return (await __sawhorse.nest()).library;
+  });
+  await expect.poll(async () => (await library()).stocks.some(s => Math.abs(s.thickness / IN - 0.780) < 1e-6)).toBe(true);
+  const { settings } = await library();
+  expect(settings.sheetSize?.width).toBeCloseTo(47 * IN, 8);
+  expect(settings.blank).toMatchObject({ x: false, size: 45 * IN, band: 0.5 * IN, error: 0.25 * IN });
+  expect(await page.evaluate(() => localStorage.getItem("sawhorse.project-setup"))).toBe(device);
+  expect(await page.evaluate(() => localStorage.getItem("sawhorse.caliper-ok"))).toBeNull();
+  await cut(page, true);
   await cut(page, false);
 });
 
