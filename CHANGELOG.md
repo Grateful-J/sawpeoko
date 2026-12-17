@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Hidden doors, 2026-12-16)
+
+- A door or any other part you hid in the Outliner stays hidden when you change its cabinet. One door made two, or doors made drawers, stay off too.
+
 ### Changed (Hardware tests, 2026-12-16)
 
 - The hinges, hinge plates, edge pulls, shelf pins and runner hooks on hand fit the holes the app cuts. The [hardware tests](docs/HARDWARE-TESTS.md) say what is still untried.
