@@ -41,7 +41,7 @@ import { deadCorner, deadSide } from "./deadcorner.js";
 import { fillOffers } from "./filloffers.js";
 import { writers, ownUnits } from "./unitsay.js";
 import { withNext } from "./nextstep.js";
-import { waysOut } from "./waysout.js";
+import { binsThatFit, waysOut } from "./waysout.js";
 import { fitDraft, fitOf, nextDraft } from "./nextdraft.js";
 import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
@@ -879,7 +879,7 @@ function details() {
       if (s.hingeMarks && frontLam(s)) out.push(help("Not cut on these doors: the laminate you glue on after would cover the marks."));
       if (s.hingeClose !== "push" || s.zenyoung) {
         out.push({ type: "checkbox", id: "zenyoung", label: "Zenyoung push latch · no door pulls", value: !!s.zenyoung });
-        if (s.zenyoung) out.push(help("Hand fit · test hinge release and door gap first.", "One B0GVHQD2P4 per door as a starting count. Use the locator for overlay doors. Transfer the catch from the fitted latch. Drill the pilots by hand. Damped hinges take doors up to 2 m with this latch."));
+        if (s.zenyoung) out.push(help(`Hand fit${heightKind(s) === "base" ? ", at the top of the door" : ""} · test hinge release and door gap first.`, "One B0GVHQD2P4 per door as a starting count. Use the locator for overlay doors. Transfer the catch from the fitted latch. Drill the pilots by hand. Damped hinges take doors up to 2 m with this latch."));
       }
       out.push(s.hingeClose === "push"
         ? help("No door pull · 2 mm behind the door. Fit the latch by hand.", "For single overlay doors up to 1300 mm tall, 650 mm wide and 12 kg. A free-swing 70T3550.TL works with the short magnetic 956.1004. Mount its 956.1201 adapter opposite the hinges at the press point. See Cuts and holes for the screw positions. Verify finished weight and try the release with the actual hardware.")
@@ -1712,6 +1712,8 @@ const panel = await ui.registerPanel({
       if ((id === "slides" || id === "catalog") && sizes.runner && !runnerLine(sizes).lengths.some((r) => r.nl === sizes.runner)) sizes = { ...sizes, runner: 0 };
       // Fields whose label or options name another choice are rebuilt with it.
       if (id === "layout" || id === "sections" || id === "stack") sizes = fitSections(sizes);
+      // A trash pull-out starts with bins that fit: the starting two, front to back, need a deeper box than the longest runner here.
+      if (id === "layout" && before.layout !== "trash") sizes = binsThatFit(sizes, planMetric());
       // A farmhouse sink fills its cabinet: no shelf, an open top, and the hinges near the ends of its short doors.
       if (id === "apron" && apronOn(sizes) && !apronOn(before)) {
         const p = applyPreset(sizes, "farmhouse", planMetric());
@@ -2128,6 +2130,11 @@ async function syncOnce() {
     if (!(same && pending?.id === id)) sizes = f ? (f.sizes ?? draft) : draft;
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     shown = "";
+  } else if (f?.sizes && kept && f.sizes.name !== kept.name) {
+    // Renamed in the Outliner (or labelled by the room): the panel says so, or its next change would put the old name back. A name being
+    // typed here stays.
+    if (sizes.name === kept.name) sizes = { ...sizes, name: f.sizes.name };
+    kept = { ...kept, name: f.sizes.name };
   }
   await refresh();
   await rowsSync(snap);

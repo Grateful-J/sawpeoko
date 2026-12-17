@@ -2655,7 +2655,7 @@ function build(s, metric) {
       }
       if (s.zenyoung) {
         const locate = overlay ? "Seat the locator against the finished cabinet edge." : "Use the inset instructions supplied with the latch.";
-        note(who, `Zenyoung push latch, no pull. ${locate} Check shelf clearance and mark the body pilots through the tabs.`, "B0GVHQD2P4", "Check fit", "By hand");
+        note(who, `Zenyoung push latch, no pull.${heightKind(s) === "base" ? " At the top of the door, on its opening side." : ""} ${locate} Check shelf clearance and mark the body pilots through the tabs.`, "B0GVHQD2P4", "Check fit", "By hand");
         note(who, "Transfer the catch with its tape. Check full closure and press to release before drilling the catch pilots. Adjust with the wheel.", "Use catch", "Check fit", "By hand");
       }
       const kind = s.doorPull === "goldenwarm" ? heightKind(s) : null;

@@ -375,6 +375,9 @@ export function cncFileName(n: Nesting, index: number): string {
   return `${safeName(`${num} ${material}${safeName(piece.stock, 60)} - ${place}`, 240)}.dxf`;
 }
 
+/** Said of a sheet whose parts a skin holds (c2dJob.ts): its refusal comes with a button for tabs. */
+export const HELD_BY_SKIN = "you hold the parts with a skin";
+
 export interface NestProblem {
   kind: "unplaced" | "glued" | "material" | "spacing" | "nobit" | "thickness" | "cuts" | "footprint" | "toolfit" | "sheetcheck" | "measure" | "lumber";
   tag: string;

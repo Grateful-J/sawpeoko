@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
-import { waysOut } from "../../plugins/cabinet-generator/waysout.js";
+import { binsThatFit, waysOut } from "../../plugins/cabinet-generator/waysout.js";
 import { randomCabinet } from "../fit/randomCabinet";
 import { fitReport } from "../fit/report";
 
@@ -28,7 +28,22 @@ describe("one mistake, and its way out", () => {
     ["a microwave in a narrow cabinet", "microwave", { width: 20 * IN }, "Make it 27.5 in wide"],
     ["a 0.450 in sheet for drawers on the 563H", "drawers", { drawerThickness: 0.45 * IN, runner: 533 }, "Use Blum TANDEM 560H runners"],
     ["the same for a pantry's trays", "pantry", { drawerThickness: 0.45 * IN }, "Use Blum TANDEM 560H runners"],
+    // Every choice of a menu that a starting cabinet refused with no button (a walk of all of them, 2026-12-17).
+    ["two bins front to back", "trash", { trashBins: "deep" }, "One bin"],
+    ["a trash pull-out of a blind corner", "blind", { layout: "trash" }, "Not a blind corner, one bin"],
+    ["drawers under a farmhouse sink", "farmhouse", { layout: "drawers" }, "No farmhouse sink"],
+    ["a TIP-ON hinge on a blind corner", "blind", { hingeClose: "push" }, "Soft-close hinges"],
+    ["a TIP-ON hinge on inset doors", "base", { hingeClose: "push", front: "inset" }, "Soft-close hinges"],
+    ["a TIP-ON hinge with the drilling off", "base", { hingeClose: "push", hardware: false }, "Soft-close hinges"],
+    ["a TIP-ON hinge on a pan base", "pan", { hingeClose: "push" }, "Soft-close hinges"],
+    ["two push openers", "base", { hingeClose: "push", zenyoung: true }, "Soft-close hinges"],
+    ["a spice rack with other nailers", "spice", { nailers: "none" }, "Back to a spice rack"],
+    ["a spice rack with a toe kick", "spice", { base: "toekick" }, "Back to a spice rack"],
+    ["a pan base of another style", "pan", { layout: "drawers" }, "Back to a pan base"],
+    ["a door shared with none under it", "microwave", { sec3Front: "shared" }, "Its own door"],
     ["a bought pull-out in a shallow cabinet", "trash-kit", { depth: 18 * IN }, "Make it 23 in deep"],
+    ["a wide back groove in a spice rack", "spice", { wideGroove: true }, "No wide back groove"],
+    ["a microwave in a pantry's bottom section", "pantry", { sec1In: "microwave" }, "Make it 27.5 in wide, microwave over a section"],
   ];
   for (const [what, id, to, first] of cases) {
     it(what, () => {
@@ -37,6 +52,22 @@ describe("one mistake, and its way out", () => {
       expect(labels(s)[0]).toBe(first);
     });
   }
+});
+
+describe("a trash pull-out picked under Style", () => {
+  it("starts with bins that fit, in every floor cabinet that takes one, and keeps the ones that do", () => {
+    for (const id of ["base", "drawers", "mixed", "sink", "tall"]) {
+      const s = binsThatFit(start(id, { layout: "trash" }), false);
+      expect(planCabinet(s, false).error, id).toBeNull();
+      expect(s.trashBins, id).toBe("one");
+    }
+    const two = start("sink", { layout: "trash", trashBins: "side" });
+    expect(binsThatFit(two, false)).toBe(two);
+    // An upper is too shallow for any: as it was, with the refusal to say why.
+    const upper = start("wall", { layout: "trash" });
+    expect(binsThatFit(upper, false)).toBe(upper);
+    expect(planCabinet(upper, false).error).toContain("bins do not fit");
+  });
 });
 
 describe("a drawer sheet the runner does not take", () => {

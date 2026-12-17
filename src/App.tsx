@@ -17,7 +17,7 @@ import { DXF_TYPE, nestingDxf, type DxfFlavour } from "./nesting/dxf";
 import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonText, sizeUnit } from "./nesting/format";
 import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
-import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
+import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, HELD_BY_SKIN, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { onSetupSheets, setSheetsLabel } from "./nesting/sheetFixes";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
@@ -37,7 +37,7 @@ import { partsOf, useCuts, type SavedSheets } from "./progress/useCuts";
 import { jobSaySaved, saveJob, ZIP_TYPE, type JobFile } from "./io/jobFolder";
 import { reviewFiles } from "./review/exportReview";
 import pkg from "../package.json";
-import { loadOptions } from "./c2d/options-store";
+import { loadOptions, saveOptions } from "./c2d/options-store";
 import { assemblyIndex } from "./lib/assembly";
 import { applyFromLibrary, ownStockMaterials, patchSettings, type NestSettingsPatch } from "./nesting/settingsQueue";
 import { measuredAsDrawn, missingSheets, type MissingSheet } from "./nesting/missingSheet";
@@ -2885,8 +2885,10 @@ export function App() {
       const g = graphOf(live.current.scene?.state);
       if (e.kind === "node") {
         const n = nodeById(g, e.node);
-        // A component is renamed as a whole (every copy shows the new name); a group by itself.
-        if (n?.kind === "instance" && n.definition !== null && name) {
+        // A component is renamed as a whole (every copy shows the new name); a group by itself, and so is a copy with a name of its
+        // own (every generated cabinet: its component's name has its size in it), or the list went on showing the old one.
+        const own = n?.name && n.name !== g.definitions.find((d) => d.id === n.definition)?.name;
+        if (n?.kind === "instance" && n.definition !== null && name && !own) {
           void apply({ op: "rename_definition", definition: n.definition, name }, () => `Renamed the component to ${quoted(name)}.`);
           return;
         }
@@ -3524,6 +3526,20 @@ export function App() {
     () => (shownNest ? exportBlock({ nesting: shownNest, stamp: (cuts.layout === "job" ? nestStamps : leftStamps).current.get(shownNest), now: stampOf(scene?.state, cutVisibleOnly), pending: nestBusy || (cuts.layout !== "job" && cuts.leftBusy), failed: !!nestProblem || (cuts.layout !== "job" && !!cuts.leftProblem) }) : null),
     [shownNest, scene, cutVisibleOnly, nestBusy, nestProblem, cuts.layout, cuts.leftBusy, cuts.leftProblem, leftStamps],
   );
+  /** Parts held by a skin cannot be cut from a Carbide Create file: the app's own tabs can hold them instead. */
+  const tabsButton = useCallback(
+    (problems: readonly NestProblem[]): NonNullable<NestProblemRequest["fixes"]> =>
+      problems.some((x) => x.kind === "sheetcheck" && x.text.includes(HELD_BY_SKIN))
+        ? [{
+            label: "Hold them with tabs",
+            title: "Sets Parts held by, in CNC setup",
+            run: () => setMessage(saveOptions({ ...loadOptions(), hold: "tabs" })
+              ? { text: "Parts are held by tabs. Save the CNC files again.", error: false }
+              : { text: "Allow local storage to change Parts held by, then try again.", error: true }),
+          }]
+        : [],
+    [],
+  );
   /** "Use <bit>": the bits a refusal can be put right with, set in CNC setup. */
   const bitButtons = useCallback(
     (problems: readonly NestProblem[]): NonNullable<NestProblemRequest["fixes"]> =>
@@ -3702,8 +3718,8 @@ export function App() {
   }, [shownNest, nestUnits, measureNesting]);
   /** Nothing is saved: say what failed the last check, with the re-nest when it is the spacing. */
   const blockSave = useCallback(
-    (what: string, problems: NestProblem[]) => setProblemRequest({ what, problems, onSave: () => {}, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes: [...(problems.some((x) => x.kind === "spacing") ? [{ label: "Re-nest for my bit", run: renest }] : []), ...bitButtons(problems)] }),
-    [renest, bitButtons],
+    (what: string, problems: NestProblem[]) => setProblemRequest({ what, problems, onSave: () => {}, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes: [...(problems.some((x) => x.kind === "spacing") ? [{ label: "Re-nest for my bit", run: renest }] : []), ...bitButtons(problems), ...tabsButton(problems)] }),
+    [renest, bitButtons, tabsButton],
   );
   const saveNestDxf = useCallback(
     async (flavour: DxfFlavour, n: Nesting, features: MeasuredNest | null, bit: { diameter: number; name: string } | null) => {

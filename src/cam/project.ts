@@ -598,7 +598,8 @@ export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
     const edge = Math.max(trimMin(false), band + error + bit);
     if (!len(s.sheet.length,SHAPEOKO_5_PRO_4X4.travelX.value*MM) || !len(s.sheet.width,SHAPEOKO_5_PRO_4X4.travelY.value*MM))
       return "Enter maximum X and Y within the Shapeoko travel. Check your stops and dust boot.";
-    if (!len(band,4*IN) || !len(error,4*IN) || edge>4*IN || 2*edge>=Math.min(size,s.sheet.width,s.sheet.length))
+    if (!len(band,4*IN) || !len(error,4*IN)) return "Under Stock, type the hold-down band and the placement error you measured, up to 4 in each.";
+    if (edge>4*IN || 2*edge>=Math.min(size,s.sheet.width,s.sheet.length))
       return "Allow room for the bit, hold-down band and placement error within 4 in per edge.";
   }
   if (!(s.sheet.width > 0 && s.sheet.length > 0)) return "Type the sheet's width and length.";

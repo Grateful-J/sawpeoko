@@ -8,6 +8,30 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **A 0.210 in sheet is cut with the 1/4 in compression bit.** Backs and drawer bottoms on it were refused: the bit's up-cut part (5 mm, 0.5 either way) was held against the sheet's thickness, though the outline is cut 0.3 mm or more past it. A sheet of 0.204 in or less is still refused.
 
+### Fixed (Project setup choices that stopped the cut files, 2026-12-17)
+
+- **Parts held by a skin:** the refusal has a button, **Hold them with tabs**. It only said what Sawhorse cannot do.
+- **An up-cut or an 8 mm bit picked for dados:** the refusal offers the bit to use instead, for a cabinet with doors too. The hinge cups are cut by that bit, and were looked for under the hole bit.
+- **Prefer shorter CNC blanks** says to type the hold-down band and the placement error you measured. It said to allow room for them.
+- Every choice in Project setup, 117 of them, was picked from a new file, and a base cabinet and a drawer base cut with it.
+
+### Fixed (A choice with no way back, 2026-12-17)
+
+- **Every choice in the cabinet panel can be cut, or says why not and has a button that puts it right.** All 1,400 or so were picked, one at a time, on the 17 starting cabinets. Dozens ended in a refusal with nothing to press: bins too deep for the cabinet, a TIP-ON hinge on a blind corner, a spice rack with other nailers, a microwave in the bottom section.
+- **Trash pull-out, picked under Style, starts with bins that fit.** It asked for two, front to back, which a 24 in deep cabinet does not hold.
+
+### Fixed (Renaming a cabinet, 2026-12-16)
+
+- **A cabinet renamed in the Outliner has the new name.** The app said "Renamed", and the list and the panel went on showing the old one. The cabinet panel follows the new name, and its next change keeps it.
+
+### Changed (Push latch, 2026-12-16)
+
+- The plan and the panel say where a base cabinet's Zenyoung push latch goes: at the top of the door, on its opening side. It is still fitted by hand; nothing is cut for it.
+
+### Fixed (Voids beside an appliance, 2026-12-16)
+
+- **The Void tool fills the corner beside a wine fridge that stands off its wall.** It took the air behind the fridge for a way in: "This space is open on a side." An opening under 3 in is no way in now.
+
 ### Changed (Sheet thickness question, 2026-12-16)
 
 - When parts are drawn for other sheets than the file has, the button says what it sets: **Set sheets to 0.78 in and 0.21 in**. When they are drawn for your Project setup's sheets, it is **Use my Project setup sheets**, which puts in the sheet size and spacing too. The heading is **Fix these before you cut**.
