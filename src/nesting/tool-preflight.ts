@@ -7,7 +7,7 @@ import type { Nesting } from "../kernel/types";
 import type { NestProblem } from "./cnc";
 import { pieceNumber, type Units } from "./format";
 import { findPocketCutters } from "./gcode/tool-inventory";
-import { jobSheet, thinOutline, tooShallowFor, type LayerKind, type SheetBits } from "./jobsheet";
+import { jobSheet, outlineTooShallow, thinOutline, type LayerKind, type SheetBits } from "./jobsheet";
 import type { MeasuredNest } from "./measure";
 
 /** What CNC setup still has to be told about one bit, over every layer of every sheet it cuts. */
@@ -82,7 +82,7 @@ function swaps(n: Nesting, m: MeasuredNest | null, shop: Shop, units: Units, opt
  * thin sheet, jobsheet.ts `outlineFor`), long enough, and no up-cut, which lifts a finished face. */
 const cutsOutlines = (t: Tool, n: Nesting, shop: Shop) =>
   (t.type === "compression" || t.type === "downcut") &&
-  n.pieces.every((p) => p.saw || (t.cuttingLength !== null && t.cuttingLength >= p.thickness + 0.0005 - 1e-9 && (!tooShallowFor(t, p.thickness) || thinOutline(shop.tools, p.thickness, t) !== null)));
+  n.pieces.every((p) => p.saw || (t.cuttingLength !== null && t.cuttingLength >= p.thickness + 0.0005 - 1e-9 && (!outlineTooShallow(t, p.thickness) || thinOutline(shop.tools, p.thickness, t) !== null)));
 
 /** Project setup's own bit for a job. */
 const first = (start: ReturnType<typeof defaultBits>, kind: LayerKind) => (kind === "cutout" ? start.profile : start[kind]);

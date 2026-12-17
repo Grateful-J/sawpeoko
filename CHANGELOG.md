@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Thin 1/4 in sheets, 2026-12-16)
+
+- **A 0.210 in sheet is cut with the 1/4 in compression bit.** Backs and drawer bottoms on it were refused: the bit's up-cut part (5 mm, 0.5 either way) was held against the sheet's thickness, though the outline is cut 0.3 mm or more past it. A sheet of 0.204 in or less is still refused.
+
 ### Changed (Sheet thickness question, 2026-12-16)
 
 - When parts are drawn for other sheets than the file has, the button says what it sets: **Set sheets to 0.78 in and 0.21 in**. When they are drawn for your Project setup's sheets, it is **Use my Project setup sheets**, which puts in the sheet size and spacing too. The heading is **Fix these before you cut**.

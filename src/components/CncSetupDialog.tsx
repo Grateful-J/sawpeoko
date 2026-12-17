@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BIT_TYPES, MAKERS, MATERIALS, figureCounts, type BitType, type ChartFigure, type MakerId, type MaterialId } from "../cam/chipload";
 import { COMMUNITY, M_PER_IN, ROUTERS, SHAPEOKO_5_PRO_4X4, confidenceOf, tableGap, type DialTable, type Router, type Sourced } from "../cam/data";
 import { PLUNGE, PUSH_MIN, bothUnits, chiploadText, ipmToMmMin, mmMinToIpm, timeSaved, type FeedInput, type FeedsOptions, type FeedsResult } from "../cam/feeds";
+import { THROUGH_MIN } from "../c2d/options";
 import { HOLE_LAYERS, OPERATIONS, holeOf, type Operation } from "../cam/layers";
 import { SCRAP_TEST } from "../cam/scrap";
 import { feedsFor, machineOf, routerOf, tableOf, toolById } from "../cam/shop";
@@ -741,7 +742,7 @@ function FeedsTab({ shop, set, units }: { shop: Shop; set: (s: Shop) => void; un
   const r = routerOf(shop);
   const table = tableOf(shop);
   const setFeeds = (patch: Partial<Shop["feeds"]>) => set({ ...shop, feeds: { ...shop.feeds, ...patch } });
-  const opts: FeedsOptions = { dial, depth, firstPass, cutDepth: op === "pocket" ? cutDepth : null, thickness, hole: op === "hole" ? holeOf(hole) : null, feedIpm: feed, metric };
+  const opts: FeedsOptions = { dial, depth, firstPass, cutDepth: op === "pocket" ? cutDepth : op === "profile" && thickness !== null ? thickness + THROUGH_MIN / 1000 : null, thickness, hole: op === "hole" ? holeOf(hole) : null, feedIpm: feed, metric };
   const res: FeedsResult | null = tool ? feedsFor(tool, material, op, opts, shop) : null;
   const ipm = (v: number) => (metric ? `${num(ipmToMmMin(v))} mm/min (${num(v)} IPM)` : `${num(v)} IPM (${num(ipmToMmMin(v))} mm/min)`);
   const len = (m: number, d = 4) => bothUnits(m, metric, d);

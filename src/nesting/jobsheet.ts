@@ -24,6 +24,7 @@ import { labelJobSheet } from "./tool-layers";
 import { SOURCES, type Confidence, type Source, type SourceId } from "../cam/sources";
 import { feedsForLayer, machineOf, profileTool, routerOf, tableOf, toolById, type Shop } from "../cam/shop";
 import { pastUpcut, seedField, type Tool } from "../cam/tools";
+import { THROUGH_MIN } from "../c2d/options";
 import { MATERIALS, type BitType } from "../cam/chipload";
 import { dxfLayers, featureLayers, overcutLoop, pieceLabel, pilotKey, pocketKey, pocketOvercut, reachesEdge, scoreLayer, SMALL } from "./dxf";
 import { finishOn, notchLoops, SAW_OPTIONAL, SAW_ORDER_NOTE, scoreDepthOf, scoreLimit } from "./sawFinish";
@@ -443,6 +444,15 @@ export function tooShallowFor(t: Tool, depth: number): boolean {
   return t.type === "compression" && (t.upcut === null || depth <= t.upcut + (t.upcutTol ?? 0) + 1e-9);
 }
 
+/** The least an outline goes past the bottom of its sheet (m): what **Cut through by** can be set to at the lowest (c2d/options.ts). */
+const THROUGH_LEAST = THROUGH_MIN / 1000;
+
+/** Whether a compression bit's up-cut part reaches the top face in an outline through a sheet this thick. The cut is deeper than the
+ * sheet: a 0.210 in (5.33 mm) back is cut 5.63 mm deep or more, past an up-cut part of 5 ± 0.5 mm. */
+export function outlineTooShallow(t: Tool, thickness: number): boolean {
+  return tooShallowFor(t, thickness + THROUGH_LEAST);
+}
+
 /** Whether the dado bit can cut this pocket: narrower than it, squaring its end at the part's
  * edge, and (a compression bit) deeper than its up-cut part. */
 export function dadoBitCuts(t: Tool, s: LayerShape, depth: number): boolean {
@@ -557,7 +567,7 @@ function outlineFor(shop: Shop, piece: Pick<StockPiece, "thickness">, want: stri
   const t = pick.tool;
   if (!t || t.type !== "compression" || t.upcut === null || t.diameter === null) return pick;
   const other = otherOutline(shop, piece, t);
-  if (tooShallowFor(t, piece.thickness)) {
+  if (outlineTooShallow(t, piece.thickness)) {
     const thin = other ?? thinOutline(shop.tools, piece.thickness, t);
     if (thin) return { tool: thin, why: `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${thin.name} cuts it` };
   }
@@ -567,7 +577,7 @@ function outlineFor(shop: Shop, piece: Pick<StockPiece, "thickness">, want: stri
 /** Whether `b` cuts the outlines of a sheet as well as the compression bit `t` would: no wider (the gap is sized for that),
  * past its up-cut part, and long enough. */
 const outlines = (b: Tool, thickness: number, t: Tool): boolean =>
-  b.type === "compression" && b.id !== t.id && b.upcut !== null && b.diameter !== null && b.diameter <= t.diameter! + 1e-9 && !tooShallowFor(b, thickness) && b.cuttingLength !== null && b.cuttingLength >= thickness + THROUGH_EXTRA - 1e-9;
+  b.type === "compression" && b.id !== t.id && b.upcut !== null && b.diameter !== null && b.diameter <= t.diameter! + 1e-9 && !outlineTooShallow(b, thickness) && b.cuttingLength !== null && b.cuttingLength >= thickness + THROUGH_EXTRA - 1e-9;
 
 const widest = (bits: Tool[]): Tool | null => bits.sort((a, b) => b.diameter! - a.diameter!)[0] ?? null;
 
@@ -787,7 +797,7 @@ export function faceUp(f: BlankFeatures | undefined, measured: boolean): string 
  * the saw, where the score is as deep as it is and a notch is a pocket through the sheet. */
 export function layerFeeds(name: string, tool: Tool, piece: Pick<StockPiece, "thickness" | "stock">, shop: Shop, metric: boolean, finish: boolean): FeedsResult | null {
   const job = layerJob(name);
-  const own = finish && name.startsWith("SCORE_") ? { thickness: job?.depth ?? piece.thickness } : name === "NOTCH_THRU" && finish ? { cutDepth: piece.thickness + THROUGH_EXTRA } : {};
+  const own = finish && name.startsWith("SCORE_") ? { thickness: job?.depth ?? piece.thickness } : name === "NOTCH_THRU" && finish ? { cutDepth: piece.thickness + THROUGH_EXTRA } : job?.op === "profile" ? { cutDepth: piece.thickness + THROUGH_LEAST } : {};
   return feedsForLayer(tool, materialFor(shop.jobs, piece.stock), name, { thickness: piece.thickness, metric, ...own }, shop);
 }
 
