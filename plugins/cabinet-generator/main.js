@@ -869,6 +869,8 @@ function details() {
       out.push(pick("cupDistance", "Boring distance", k, (ks.includes(k) ? ks : [...ks, k]).map((x) => [x, `${x} mm${x === "5" ? " · 16 mm overlay" : ""}`])));
       out.push(help("The cup's edge to the door's edge. Cuts and holes compares the overlay it gives with your door's."));
       out.push(pick("hingeClose", "Hinges", s.hingeClose, [["soft", "BLUMOTION (soft close)"], ["self", "Self-closing"], ["push", "Push to open · Blum TIP-ON"]]));
+      out.push({ type: "checkbox", id: "hingeMarks", label: "Mark the hinge screws", value: s.hingeMarks === true });
+      if (s.hingeMarks && frontLam(s)) out.push(help("Not cut on these doors: the laminate you glue on after would cover the marks."));
       if (s.hingeClose !== "push" || s.zenyoung) {
         out.push({ type: "checkbox", id: "zenyoung", label: "Zenyoung push latch · no door pulls", value: !!s.zenyoung });
         if (s.zenyoung) out.push(help("Hand fit · test hinge release and door gap first.", "One B0GVHQD2P4 per door as a starting count. Use the locator for overlay doors. Transfer the catch from the fitted latch. Drill the pilots by hand. Damped hinges take doors up to 2 m with this latch."));

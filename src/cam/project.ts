@@ -1,6 +1,6 @@
 import { readPilot } from "../../plugins/cabinet-generator/edgepilot.js";
 import { readStyle, styleOf, type PullStyle } from "../../plugins/cabinet-generator/pullstyle.js";
-import { GAP_MAX, readShared, type Shared } from "../../plugins/cabinet-generator/shared.js";
+import { GAP_MAX, readShared, withMarks, type Shared } from "../../plugins/cabinet-generator/shared.js";
 // Project setup: the questions asked once at the start of a project (which machines, router or
 // spindle, the sheet and its caliper thickness, the bits in hand), and what each answer
 // changes. One answer sets every place that used to be set by hand: the stock library and the
@@ -233,7 +233,8 @@ export interface ProjectSetup {
   facing: { thickness: number | null; name: string; sheets?: LaminateSheets } | null;
   /** The pulls for doors and drawers (null: not used; each cabinet says). */
   pulls: ProjectPulls | null;
-  /** Fronts, hinges and shelves said once for every cabinet (a field that is absent, or null: each cabinet says). */
+  /** Fronts, hinges and shelves said once for every cabinet (a field that is absent, or null: each cabinet says;
+   * the hinge screws are marked unless it says not). */
   shared: Shared | null;
   /** New cabinets' parts on a whole 1/32 in (1 mm metric), what a person can measure and set a saw to (the cabinet's Shop
    * sizes). On unless turned off: a setup saved before it reads as on. */
@@ -329,7 +330,7 @@ export function defaultSetup(): ProjectSetup {
     heights: null,
     facing: null,
     pulls: null,
-    shared: null,
+    shared: withMarks(null),
     shopSizes: true,
     ...defaultBits("router"),
   };
@@ -515,7 +516,7 @@ export function readSetup(x: unknown): ProjectSetup {
       : !o.facing && o.edgeBand && typeof o.edgeBand === "object" && !Array.isArray(o.edgeBand)
         ? { edgeBand: { thickness: facingThickness((o.edgeBand as Record<string, unknown>).thickness), name: nameOf((o.edgeBand as Record<string, unknown>).name) || "Edge banding" } } : {}),
     pulls: readPulls(o.pulls),
-    shared: readShared(o.shared),
+    shared: withMarks(readShared(o.shared)),
     shopSizes: bool(o.shopSizes, d.shopSizes),
     owned: Array.isArray(o.owned) ? o.owned.filter((v): v is string => typeof v === "string").slice(0, 100) : d.owned,
     profile: idOr(o.profile, d.profile),

@@ -133,7 +133,7 @@ describe("applyToShop", () => {
 describe("cabinetDraft", () => {
   it("gives new cabinets the measured thicknesses and the dado bit", () => {
     const s = measured({ thickness: { carcass: 0.752 * IN, box: 0.5 * IN, back: 0.236 * IN } });
-    expect(cabinetDraft(s, withProjectBits([]))).toEqual({ thickness: 0.752 * IN, frontThickness: 0.752 * IN, drawerThickness: 0.5 * IN, backThickness: 0.236 * IN, bit: IN / 4 });
+    expect(cabinetDraft(s, withProjectBits([]))).toEqual({ thickness: 0.752 * IN, frontThickness: 0.752 * IN, drawerThickness: 0.5 * IN, backThickness: 0.236 * IN, bit: IN / 4, hingeMarks: true, ownShared: false });
   });
   it("names the main sheet on the materials when it has a name, and not otherwise", () => {
     const named = measured({ thickness: { carcass: 0.752 * IN, box: null, back: null }, carcassName: "Laminated birch" });
@@ -388,9 +388,9 @@ describe("project answers: reading and refusing", () => {
 describe("cabinetProject", () => {
   const MM = 0.001;
   it("is empty of sheets until the carcass is typed, and carries what the plugin reads", () => {
-    expect(cabinetProject(defaultSetup())).toEqual({ v: 1, stocks: [], base: "toekick", facing: null, box: null, back: null, heights: null, pulls: null, shop: true });
+    expect(cabinetProject(defaultSetup())).toEqual({ v: 1, stocks: [], base: "toekick", facing: null, box: null, back: null, heights: null, pulls: null, shared: { hingeMarks: true }, shop: true });
     const s = measured({ thickness: { carcass: 19.8 * MM, box: 12 * MM, back: 6 * MM }, carcassName: "Laminated birch", moreCarcass: [{ name: "Baltic birch", thickness: 18 * MM }], base: "frame", facing: { thickness: 0.9 * MM, name: "Laminate" } });
-    expect(cabinetProject(s)).toEqual({ v: 1, stocks: [{ name: "Laminated birch", thickness: 19.8 * MM }, { name: "Baltic birch", thickness: 18 * MM }], base: "frame", facing: { thickness: 0.9 * MM, name: "Laminate" }, box: 12 * MM, back: 6 * MM, heights: null, pulls: null, shop: true });
+    expect(cabinetProject(s)).toEqual({ v: 1, stocks: [{ name: "Laminated birch", thickness: 19.8 * MM }, { name: "Baltic birch", thickness: 18 * MM }], base: "frame", facing: { thickness: 0.9 * MM, name: "Laminate" }, box: 12 * MM, back: 6 * MM, heights: null, pulls: null, shared: { hingeMarks: true }, shop: true });
     expect(JSON.parse(JSON.stringify(cabinetProject(s)))).toEqual(cabinetProject(s));
   });
   it("leaves out a facing not yet measured and a sheet with no name or thickness; an unnamed main sheet has name \"\"", () => {
@@ -741,7 +741,7 @@ describe("withFileProject: Project setup opened over a file that has its own pro
     ...shopSetup(),
     thickness: { carcass: 0.78 * IN, box: 0.45 * IN, back: 0.21 * IN }, carcassName: "Laminated carcass", moreCarcass: [{ name: "Unlaminated carcass", thickness: 0.72 * IN }],
     heights: startHeights(false), facing: { thickness: 0.0009, name: "Laminate", sheets: { width: 48 * IN, length: 120 * IN, extra: 0.5 * IN, noGrain: true, fronts: true, under: "same", underName: "", underThickness: null } },
-    pulls: startPulls(false), shared: { gap: 0.003 },
+    pulls: startPulls(false), shared: { gap: 0.003, hingeMarks: false },
   };
   const here: ProjectSetup = { ...shopSetup(), head: "spindle", spindleRpm: 18000, cutOrder: "uppers", trackSaw: false, thickness: { carcass: 0.5 * IN, box: null, back: null }, carcassName: "Somebody's", moreCarcass: [{ name: "Unlaminated carcass", thickness: 0.7 * IN, noGrain: true }], edgeBand: false, base: "toekick", shopSizes: false };
   const stored = JSON.parse(JSON.stringify(cabinetProject(file)));
@@ -758,7 +758,7 @@ describe("withFileProject: Project setup opened over a file that has its own pro
   });
   it("each way a file can say its edges, and its double-faced fronts, comes back", () => {
     const { facing: _, ...bare } = file;
-    for (const s of [{ ...bare, facing: null }, { ...bare, facing: null, edgeBand: false as const }, { ...bare, facing: null, edgeBand: { thickness: 0.001, name: "Oak" } }, { ...bare, facing: { thickness: 0.0009, name: "Roll" } }, { ...bare, facing: null, shared: null, heights: null, pulls: null, moreCarcass: [], carcassName: "Birch", dealer: { thickness: 0.8 * IN, noGrain: false } }] as ProjectSetup[]) {
+    for (const s of [{ ...bare, facing: null }, { ...bare, facing: null, edgeBand: false as const }, { ...bare, facing: null, edgeBand: { thickness: 0.001, name: "Oak" } }, { ...bare, facing: { thickness: 0.0009, name: "Roll" } }, { ...bare, facing: null, shared: { hingeMarks: true }, heights: null, pulls: null, moreCarcass: [], carcassName: "Birch", dealer: { thickness: 0.8 * IN, noGrain: false } }] as ProjectSetup[]) {
       const p = JSON.parse(JSON.stringify(cabinetProject(s)));
       expect(JSON.parse(JSON.stringify(cabinetProject(withFileProject(here, p))))).toEqual(p);
     }

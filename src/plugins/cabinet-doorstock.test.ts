@@ -185,7 +185,7 @@ describe("doorStock", () => {
 });
 
 describe("differences (Project setup)", () => {
-  const project = readProject({ v: 1, stocks: [{ name: "", thickness: BOX }, { name: "Lam", thickness: DOOR }], base: "toekick", facing: null, box: null, back: null });
+  const project = readProject({ v: 1, stocks: [{ name: "", thickness: BOX }, { name: "Lam", thickness: DOOR }], base: "toekick", facing: null, box: null, back: null, shared: { hingeMarks: false } });
   const say = (m: number) => `${Math.round(m / MM * 100) / 100} mm`;
   it("lists a door thickness that is no project sheet, with no button, and nothing for a sheet or none", () => {
     const base = make("base");

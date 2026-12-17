@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, plan, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { overRowOffer, selectedOf, startedOver, type Offer, type Standing } from "../../plugins/cabinet-generator/overrowplan.js";
+import { sharedPatch } from "../../plugins/cabinet-generator/shared.js";
 import { heightsOf, projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
 import { pullPatch } from "../../plugins/cabinet-generator/pulls.js";
 import { IDENTITY, type Frame } from "../../plugins/cabinet-generator/row.js";
@@ -77,6 +78,7 @@ describe("uppers over a row of base cabinets", () => {
       const started = applyPreset({ ...draft, name: "Wall 1" }, "wall", false);
       let s: Sizes = proj.base === "frame" ? withoutKick(started) : started;
       s = { ...s, height: projectHeight(proj, "wall")! };
+      s = { ...s, ...sharedPatch(s, proj.shared), ownShared: false };
       s = { ...s, ...pullPatch(s, proj.pulls ?? null), name: "Wall 1", width: 24 * IN, depth: 12 * IN };
       expect(JSON.stringify(planCabinet(o.made[0].sizes, false))).toBe(JSON.stringify(planCabinet(s, false)));
       expect(JSON.stringify(o.made[0].sizes)).toBe(JSON.stringify(s));
@@ -194,8 +196,8 @@ describe("nothing changes for a cabinet that does not use it", () => {
     expect(JSON.stringify(offer(row))).toBe(a);
   });
   it("a new cabinet from the panel is what it was: startedOver adds no key and takes none", () => {
-    const o = startedOver(draft, "wall", project(), false, "Wall 1", 24 * IN, null);
-    expect(Object.keys(o).sort()).toEqual(Object.keys({ ...applyPreset(draft, "wall", false), ...pullPatch(applyPreset(draft, "wall", false), null) }).sort());
+    const o = startedOver(draft, "wall", project("toekick", { shared: { hingeMarks: false } }), false, "Wall 1", 24 * IN, null);
+    expect(Object.keys(o).sort()).toEqual(Object.keys({ ...applyPreset(draft, "wall", false), hingeMarks: false, ...pullPatch(applyPreset(draft, "wall", false), null) }).sort());
   });
 });
 
