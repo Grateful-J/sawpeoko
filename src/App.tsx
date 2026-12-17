@@ -595,7 +595,7 @@ export function App() {
   const [shopPrefs, setShopPrefsState] = useState<ShopPrefs>(() => loadShopPrefs(currencyForLocale(LOCALE)));
   const setShopPrefs = useCallback((p: ShopPrefs) => {
     setShopPrefsState(p);
-    saveShopPrefs(p);
+    return saveShopPrefs(p);
   }, []);
   const [nesting, setNesting] = useState<Nesting | null>(null);
   /** #56: the scene `nesting` was worked out for, so the cut list's glue-up notes come only
@@ -4688,6 +4688,7 @@ export function App() {
             nesting={nesting}
             tools={withProjectBits(loadShop().tools)}
             initial={projectAnswers()}
+            inventory={{ prefs: shopPrefs, save: setShopPrefs, revision: scene?.state }}
             fromFile={!!fileProject()}
             wallData={{
               nodes: st?.graph.nodes ?? [],
