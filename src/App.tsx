@@ -2885,8 +2885,10 @@ export function App() {
       const g = graphOf(live.current.scene?.state);
       if (e.kind === "node") {
         const n = nodeById(g, e.node);
-        // A component is renamed as a whole (every copy shows the new name); a group by itself.
-        if (n?.kind === "instance" && n.definition !== null && name) {
+        // A component is renamed as a whole (every copy shows the new name); a group by itself, and so is a copy with a name of its
+        // own (every generated cabinet: its component's name has its size in it), or the list went on showing the old one.
+        const own = n?.name && n.name !== g.definitions.find((d) => d.id === n.definition)?.name;
+        if (n?.kind === "instance" && n.definition !== null && name && !own) {
           void apply({ op: "rename_definition", definition: n.definition, name }, () => `Renamed the component to ${quoted(name)}.`);
           return;
         }

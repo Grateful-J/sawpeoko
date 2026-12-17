@@ -2128,6 +2128,11 @@ async function syncOnce() {
     if (!(same && pending?.id === id)) sizes = f ? (f.sizes ?? draft) : draft;
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     shown = "";
+  } else if (f?.sizes && kept && f.sizes.name !== kept.name) {
+    // Renamed in the Outliner (or labelled by the room): the panel says so, or its next change would put the old name back. A name being
+    // typed here stays.
+    if (sizes.name === kept.name) sizes = { ...sizes, name: f.sizes.name };
+    kept = { ...kept, name: f.sizes.name };
   }
   await refresh();
   await rowsSync(snap);
