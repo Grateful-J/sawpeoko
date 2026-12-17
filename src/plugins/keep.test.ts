@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { BASELINE } from "../../plugins/cabinet-generator/baseline.js";
 import { applyPreset, defaults, normalize, PRESETS, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { BUDGET, DRAFT_VERSION, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame, type Kept } from "../../plugins/cabinet-generator/keep.js";
-import { DOC_QUOTA } from "./store";
+import { CABINET_PLUGIN } from "../cam/project";
+import { dropOldRecords } from "./oldRecords";
+import { DOC_QUOTA, DocStore } from "./store";
 
 const frame = { linear: [[0, -1, 0], [1, 0, 0], [0, 0, 1]], translation: [1.2345678901234, -0.5, 0.1016] as [number, number, number] };
 
@@ -303,5 +305,63 @@ describe("each entry is tied to the parts it was made with", () => {
     // Kept whole by an older version: the document's.
     expect(keptMetric({ sizes: defaults(true) }, true)).toBe(true);
     expect(keptMetric({ sizes: defaults(true) }, false)).toBe(false);
+  });
+});
+
+// The ids are the ones a real kitchen file had: V15, opened, its cabinets changed, saved, opened and changed again.
+describe("a document just opened keeps only the records of what is in it", () => {
+  const run = (p: number, n: number) => Array.from({ length: n }, (_, i) => p + i);
+  const node = (id: number, parent: number | null = null) => ({ id, parent });
+  const cabinet = (name: string, kids: number[]): Kept => ({ ...pack({ ...defaults(false), name }, false), frame, ...stampOf(kids) });
+  const open = (records: Record<string, Record<string, unknown>>, nodes: { id: number; parent: number | null }[]) => {
+    const doc = new DocStore();
+    for (const [k, v] of Object.entries(records)) doc.set(CABINET_PLUGIN, k, v);
+    dropOldRecords(doc, nodes);
+    return doc;
+  };
+
+  it("a base frame that was given a dead cabinet's id is a base frame, not that cabinet", () => {
+    // M1 was replaced (its parts 650..673 went with it); the file was saved and opened, and the next frame got its id and five of theirs.
+    const cabinets = { n674: cabinet("M1", run(650, 24)), n900: cabinet("M1", run(901, 24)) };
+    const bases = { n674: { sizes: {}, ...stampOf(run(669, 5)) } };
+    const nodes = [node(674), ...run(669, 5).map((id) => node(id, 674)), node(900), ...run(901, 24).map((id) => node(id, 900))];
+    // Without the clean-up the frame reads as M1.
+    expect(keptFor<Kept>(cabinets, 674, run(669, 5))).not.toBeNull();
+    const doc = open({ cabinets, bases }, nodes);
+    expect(Object.keys(doc.get(CABINET_PLUGIN, "cabinets") as object)).toEqual(["n900"]);
+    expect(doc.get(CABINET_PLUGIN, "bases")).toEqual(bases);
+  });
+
+  it("the same whichever record is read first, and for a cabinet that was given a dead frame's id", () => {
+    const real = { n30: cabinet("C1", run(31, 24)) }, dead = { n30: { sizes: {}, ...stampOf(run(40, 60)) } };
+    const nodes = [node(30), ...run(31, 24).map((id) => node(id, 30))];
+    for (const records of [{ cabinets: real, bases: dead }, { bases: dead, cabinets: real }]) {
+      const doc = open(records, nodes);
+      expect(doc.get(CABINET_PLUGIN, "cabinets")).toEqual(real);
+      expect(doc.get(CABINET_PLUGIN, "bases")).toEqual({});
+    }
+  });
+
+  it("drops what left the model and the ids now held by a part, and keeps a cabinet saved after an Undo as it stands", () => {
+    const all: Record<string, Kept> = { n5: cabinet("gone", run(6, 4)), n50: cabinet("a part now", run(51, 4)) };
+    keep(all, 17, cabinet("before", run(18, 4)));
+    keep(all, 17, cabinet("undone", run(41, 4)));
+    const nodes = [node(17), ...run(18, 4).map((id) => node(id, 17)), node(50, 17)];
+    const doc = open({ cabinets: all }, nodes);
+    const left = doc.get(CABINET_PLUGIN, "cabinets") as Record<string, Kept>;
+    expect(Object.keys(left)).toEqual(["n17"]);
+    expect(unpack(left.n17, false)!.name).toBe("before");
+  });
+
+  it("changes nothing in a file with nothing old in it: older cabinets with no parts listed, parts taken out by hand, keys it does not know", () => {
+    const cabinets = { n1: { d: { name: "old file" } }, n2: cabinet("a door taken out", run(10, 8)), later: { any: 1 } };
+    const nodes = [node(1), node(3, 1), node(2), ...run(11, 7).map((id) => node(id, 2))];
+    const doc = new DocStore();
+    doc.set(CABINET_PLUGIN, "cabinets", cabinets);
+    doc.set(CABINET_PLUGIN, "project", { v: 1 });
+    doc.set("another.plugin", "cabinets", { n99: { x: 1 } });
+    const was = doc.json();
+    dropOldRecords(doc, nodes);
+    expect(doc.json()).toBe(was);
   });
 });

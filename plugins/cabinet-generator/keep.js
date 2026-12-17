@@ -11,6 +11,7 @@
 //   rows and a finite translation, or cannot be inverted, is not used.
 import { BASELINE } from "./baseline.js";
 import { defaults, normalize } from "./cabinet.js";
+import { describes } from "./records.js";
 
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./row.js").Frame} Frame */
@@ -91,54 +92,8 @@ export function prune(all, live, budget, gone = []) {
   return all;
 }
 
-// --- which parts an entry describes ------------------------------------------------------------
-//
-// The document's store is not part of Undo, and the kernel hands ids out again after an Undo:
-// an entry kept by instance id alone could describe parts that are no longer there (an edit
-// made inside an open cabinet, undone), or a node that is not a cabinet at all. So each entry
-// says which parts it was made with, and is taken only for an instance holding them. A
-// cabinet rebuilt in place (the same instance, new parts) moves its earlier entry to
-// "n<id>/<its first part>", so an Undo finds it again.
-
-/** What to keep of the children an instance was made with. @param {number[]} kids @returns {Stamp} */
-export function stampOf(kids) {
-  const ids = [...kids].sort((a, b) => a - b);
-  if (!ids.length) return {};
-  return ids.every((v, i) => v === ids[0] + i) ? { p: ids[0], n: ids.length } : { p: ids[0], k: ids };
-}
-
-/** Whether `id` is one of the parts an entry was made with. @param {Stamp} kept @param {number} id */
-export const madeWith = (kept, id) => (Array.isArray(kept.k) ? kept.k.includes(id) : typeof kept.p === "number" && typeof kept.n === "number" && id >= kept.p && id < kept.p + kept.n);
-
-/** Whether an entry describes an instance with these children: any of the parts it was made
- * with still in it (one deleted by hand does not make it a stranger). An entry that does not
- * say (an older file) does. @param {Stamp | null | undefined} kept @param {number[]} kids */
-export function describes(kept, kids) {
-  if (!kept || typeof kept !== "object") return false;
-  if (typeof kept.p !== "number") return true;
-  return kids.some((c) => madeWith(kept, c));
-}
-
-/** The children this plugin did not make (added by hand); none when the entry does not say.
- * @param {Stamp} kept @param {number[]} kids */
-export const strangers = (kept, kids) => (typeof kept.p === "number" ? kids.filter((c) => !madeWith(kept, c)) : []);
-
-/**
- * The entry for an instance: its own when it describes the instance's children, else the
- * earlier one of the same instance that does (an edit in place, undone). Null when none does.
- * @template {Stamp} T @param {Record<string, T>} all @param {number} id @param {number[]} kids
- * @returns {{ key: string, kept: T } | null}
- */
-export function keptFor(all, id, kids) {
-  const own = all[`n${id}`];
-  if (own && typeof own === "object" && describes(own, kids)) return { key: `n${id}`, kept: own };
-  if (!own || typeof own !== "object") return null;
-  for (const c of kids) {
-    const h = all[`n${id}/${c}`];
-    if (h && typeof h === "object" && describes(h, kids)) return { key: `n${id}/${c}`, kept: h };
-  }
-  return null;
-}
+// Which parts an entry describes: records.js, a small file of its own, since the app reads it when a document opens.
+export { describes, keptFor, madeWith, onlyStanding, stampOf, strangers } from "./records.js";
 
 /**
  * Keep an entry for an instance. An entry it replaces that was made with other parts (a
