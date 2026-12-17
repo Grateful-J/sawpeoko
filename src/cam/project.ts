@@ -346,7 +346,7 @@ export function defaultSetup(): ProjectSetup {
  * It stands every row on a ladder base (no toe kicks), and its cabinets are grain free. `defaultSetup` stays the plain start
  * everything else is measured against, and a setup kept on the device is read as it was saved. */
 export function shopSetup(): ProjectSetup {
-  return { ...defaultSetup(), trackSaw: true, base: "frame", grain: "free" };
+  return { ...switchHead(defaultSetup(), "spindle"), trackSaw: true, base: "frame", grain: "free" };
 }
 
 const len = (v: unknown, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= hi ? v : null);
@@ -679,11 +679,11 @@ export function applyToShop(shop: Shop, s: ProjectSetup): Shop {
   };
 }
 
-/** CNC setup as a device that has none kept starts: the user's own bits on the Compact Router,
+/** CNC setup as a device that has none kept starts: the shop's own bits on the VFD spindle,
  * each on its job, with nothing to type (`applyToShop` of the starting answers). The sheets and
  * their caliper thickness are still Project setup's to ask: they are the model's. */
 export function starterShop(shop: Shop): Shop {
-  return applyToShop(shop, defaultSetup());
+  return applyToShop(shop, shopSetup());
 }
 
 const fits = (s: StockDef, size: { width: number; length: number }) => s.kind === "sheet" && ((same(s.width, size.width) && same(s.length, size.length)) || (same(s.width, size.length) && same(s.length, size.width)));

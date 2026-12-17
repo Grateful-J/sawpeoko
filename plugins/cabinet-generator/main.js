@@ -68,6 +68,13 @@ const MM = 0.001;
 
 const metric = () => isMetric(units.system());
 
+// Offer the planned 50 qt kit first among trash bases without changing either recipe.
+const starts = [...PRESETS, PAN, ...SPECIAL_UPPERS];
+const inchStarts = starts.slice();
+const kitIndex = inchStarts.findIndex(p => p.id === "trash-kit");
+const builtIndex = inchStarts.findIndex(p => p.id === "trash");
+if (kitIndex > builtIndex && builtIndex >= 0) inchStarts.splice(builtIndex, 0, ...inchStarts.splice(kitIndex, 1));
+
 /** The project Project setup stored (docs/PROJECT-DEFAULTS.md), checked: the document's, else the app's; null when there is none.
  * Read again at each sync, as the app writes it, not the plugin. */
 const projectNow = async () => readProject((await storage.document.get("project")) ?? (await storage.app.get("project")), metric());
@@ -1388,7 +1395,7 @@ function body() {
       id: "preset",
       label: previewOn() ? "Preview replacement" : editing === null ? "Start from" : "Replace selected",
       value: proposal?.preset ?? presetId,
-      options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...[...PRESETS, PAN, ...SPECIAL_UPPERS].map((p) => ({ value: p.id, label: p.label }))],
+      options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...(metric() ? starts : inchStarts).map((p) => ({ value: p.id, label: p.label }))],
     },
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
   );
@@ -1615,7 +1622,7 @@ const panel = await ui.registerPanel({
       sinkOpen = false;
       const p = String(values.preset ?? "");
       if (!p) return refresh();
-      const chosen = [...PRESETS, PAN, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
+      const chosen = starts.some((x) => x.id === p) ? p : "";
       if (!chosen) return;
       // The pan conversion keeps the accessible edge. Offer it only for an eligible end cabinet.
       if (p === "pan" && editing !== null && kept && blindOn(kept)) {

@@ -150,7 +150,9 @@ export const DRAFT_VERSION = 2;
  * @param {number} version its stamp (0 when it has none) @param {boolean} metric
  * @returns {{ draft: Sizes, version: number, changed: boolean }} */
 export function migrateDraft(raw, version, metric) {
-  const draft = normalize(/** @type {Partial<Sizes> | null} */ (raw && typeof raw === "object" ? raw : null), metric);
+  // Match Project setup's orderedRunner even before the first Apply. A saved zero means Automatic.
+  const start = !metric && raw == null ? { runner: 533 } : null;
+  const draft = normalize(/** @type {Partial<Sizes> | null} */ (raw && typeof raw === "object" ? raw : start), metric);
   if (version >= DRAFT_VERSION) return { draft, version, changed: false };
   const said = raw && typeof raw === "object" && typeof (/** @type {{ fit?: unknown }} */ (raw).fit) === "number" ? /** @type {{ fit: number }} */ (raw).fit : null;
   // Either unit system's old default (a draft may have been kept in the other units).

@@ -197,3 +197,11 @@ The preview and CNC warnings both use the existing inclusive 0.1 mm limit. For e
 5. **Update measurements** changes this model independently of Apply. Save the model to keep the survey in its .shz. Back discards edits in this pane. Existing models have no survey. Measurements stay off the device defaults.
 
 Moving the range leaves the openings in place. Room layout and the review file flag offsets, cabinet coverage on runs and service space conflicts. If a wall changes, check the references before confirming the new wall. Check loose cabinets, corners and depth separately. These planning checks leave the existing appliance geometry and machining untouched.
+
+## Hardware on hand
+
+A fresh inch cabinet draft starts with the 533 mm Blum TANDEM 563H5330B and its T51.1901 locking devices. A box too shallow for it stops with a message. Choose a different length or Automatic under Hardware if you have different runners. Saved drafts keep their selection. Standard full-overlay soft-close doors already use 71B3550 hinges and 173L8100 plates.
+
+The first trash starting point in inches is the planned 50 qt **Rev-A-Shelf 4WCSC-1550DM-1**. The 30 qt unit on hand does not count toward either 50 qt kit. Confirm the mounting pattern on the new unit before drilling. See [the hardware drawings](research/hardware-sources.md).
+
+On a fresh device, CNC and Project setup start with the Shapeoko 5 Pro 4 × 4 and VFD spindle. After Apply, look for “spindle” on both the machine label and the start card. The existing spindle profile starts at 18,000 RPM with automatic bit choice. The preferred outline bit is the #214. The Sharpro 1/4 in compression bit handles suitable pockets and the 1/8 in down-cut handles narrow grooves and holes. The #201 and #213 are also in the kit. Verify tools, workholding, thicknesses, speeds and feeds before export. Existing settings stay in place. To switch from a stored Compact Router setup, choose the VFD spindle in Project setup and check the Bits tab.

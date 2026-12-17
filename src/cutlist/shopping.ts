@@ -232,7 +232,6 @@ export const ORDERED: Readonly<Record<string, number>> = {
   "sku|563H5330B|pair": 18,
   "sku|T51.1901 R|each": 18,
   "sku|T51.1901 L|each": 18,
-  "sku|4VLWCSC-1550DM-1|each": 1,
 };
 
 /** How many of a row are on hand; null when none of it is. */

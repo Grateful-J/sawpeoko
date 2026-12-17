@@ -22,11 +22,12 @@ const inch = .0254;
 const bit = { diameter: .25 * inch, name: "Quarter" };
 const pref = { x:false, size:45*inch, band:inch/2, error:inch/4 };
 const tools = withProjectBits([]);
-const setup = {...shopSetup(), blank:pref, thickness:{carcass:.75*inch, box:.5*inch, back:.25*inch}};
+const setup = {...switchHead(shopSetup(), "router"), blank:pref, thickness:{carcass:.75*inch, box:.5*inch, back:.25*inch}};
 
 it("requires explicit allowances, a smaller target and the widest assigned cutter", () => {
   expect(setupProblem(setup,tools)).toBeNull();
-  expect(blankBit(setup,tools)).toBeCloseTo(bit.diameter);
+  expect(blankBit(setup,tools)).toBeCloseTo(bit.diameter, 9);
+  expect(blankBit(shopSetup(),tools)).toBe(.008);
   const spindle = switchHead(setup,"spindle");
   expect(blankBit({...setup, pocket:spindle.profile},tools)).toBe(.008);
   expect(readSetup(setup).blank).toEqual(pref);

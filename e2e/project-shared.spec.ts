@@ -12,6 +12,12 @@ test("inset fronts for the whole project: two made before change with one button
   await generate(page, "Base 1");
   await empty(page);
   await fld(page, panel, "preset").selectOption("mixed");
+  // The inset face leaves 554 mm. Pick the shorter runner explicitly for this shared-front test.
+  await openSection(page, "secHardware");
+  const runner = fld(page, panel, "runner");
+  await expect(runner).toHaveValue("533");
+  await runner.selectOption("457");
+  await expect(runner).toHaveValue("457");
   await generate(page, "Base 2");
   await empty(page);
 
