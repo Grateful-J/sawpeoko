@@ -48,6 +48,18 @@ export interface LogSheet {
   parts: LogPart[];
 }
 
+/** Physical checks at the bench. These never count as a cut. */
+export interface BenchMark {
+  cab: string;
+  key: string;
+  stage: number;
+  edges: string[];
+  proof: string[];
+  hold: boolean;
+  note: string;
+  at: string;
+}
+
 export interface CutLog {
   v: 1;
   id: string;
@@ -58,6 +70,7 @@ export interface CutLog {
   top: number;
   /** Cabinets to finish first, in order. */
   first: string[];
+  bench?: BenchMark[];
   sheets: LogSheet[];
 }
 
@@ -110,7 +123,7 @@ export function recordPlan(log: CutLog | null, n: Nesting, o: PlanInfo, keep: Re
   if (twice) throw new Error(`sheet ${twice.no} is already in the record`);
   // With nothing cut and nothing kept the numbers start over: no sheet carries an old one.
   const top = Math.max(0, stay.length ? (log?.top ?? 0) : 0, ...sheets.map((s) => s.no));
-  return { v: 1, id: log?.id ?? o.newId(), rev: (log?.rev ?? 0) + 1, at: o.now.toISOString(), top, first: log?.first ?? [], sheets: [...stay, ...sheets] };
+  return { v: 1, id: log?.id ?? o.newId(), rev: (log?.rev ?? 0) + 1, at: o.now.toISOString(), top, first: log?.first ?? [], ...(log?.bench ? { bench: log.bench } : {}), sheets: [...stay, ...sheets] };
 }
 
 const next = (log: CutLog, now: Date, sheets: LogSheet[]): CutLog => ({ ...log, rev: log.rev + 1, at: now.toISOString(), sheets });
@@ -259,6 +272,19 @@ function sheet(v: unknown): LogSheet {
     parts: list(o.parts, MAX.parts).map(part),
   };
 }
+function benchMarks(v: unknown): BenchMark[] {
+  const rows = list(v, MAX.parts).map((item) => {
+    const o = obj(item);
+    const key = text(o.key, 64);
+    need(/^[a-f0-9]{64}$/.test(key) && typeof o.hold === "boolean");
+    const ids = (values: unknown) => list(values, MAX.parts).map(x => text(x, 512));
+    return { cab: text(o.cab), key, stage: int(o.stage, 0, 5), edges: ids(o.edges), proof: ids(o.proof),
+      hold: o.hold === true, note: text(o.note, 160), at: when(o.at) };
+  });
+  need(new Set(rows.map(x => x.cab)).size === rows.length);
+  return rows;
+}
+
 function log(v: unknown): CutLog {
   const o = obj(v);
   need(o.v === 1);
@@ -268,7 +294,7 @@ function log(v: unknown): CutLog {
   need(new Set(ids).size === ids.length);
   const top = int(o.top, 0);
   need(sheets.every((s) => s.no <= top));
-  return { v: 1, id: text(o.id, 64), rev: int(o.rev, 1), at: when(o.at), top, first: list(o.first, MAX.parts).map((x) => text(x)), sheets };
+  return { v: 1, id: text(o.id, 64), rev: int(o.rev, 1), at: when(o.at), top, first: list(o.first, MAX.parts).map((x) => text(x)), ...(o.bench === undefined ? {} : { bench: benchMarks(o.bench) }), sheets };
 }
 
 // ---- in the project file --------------------------------------------------------------------
