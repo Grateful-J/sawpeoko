@@ -37,6 +37,65 @@ async function open({ source, log }: ReturnType<typeof fixture>) {
 }
 
 describe("production board", () => {
+  it("packs from physical pieces by owner, including omitted fronts, without counting strips or shared tools twice", async () => {
+    const f = fixture();
+    const [side, front, back] = f.source.list.rows;
+    side.bom!.push({ sku: "R1", item: "Runner", qty: 2, unit: "pair" },
+      { item: "Template", qty: 1, unit: "each", once: true });
+    side.qty = 2;
+    side.occurrences.push(...back.occurrences);
+    f.source.list.rows.pop();
+    f.source.wants.push({ ...f.source.wants[0], strip: 2, tag: "strip" });
+    front.included = false;
+    front.qty = 1;
+    front.bom = [{ sku: "R1", item: "Runner", qty: 1, unit: "pair" },
+      { sku: "R1", item: "Clip", qty: 4, unit: "each" }];
+    f.source.wants.splice(1, 1);
+    const { row, board, edit } = await open(f);
+    const key = "sku|R1|pair";
+    expect(row(f.log).hardware).toMatchObject([{ key, need: 3 }, { unit: "each", need: 4 }]);
+    expect(board(f.log).rows[1].hardware).toMatchObject([{ key, need: 2 }]);
+    const partial = edit(f.log, { action: "pack", key, qty: 2 });
+    expect(partial.sheets).toBe(f.log.sheets);
+    expect(row(partial)).toMatchObject({ unpacked: 2, stage: 0, hardware: [{ qty: 2 }, { qty: 0 }] });
+    expect(board(partial).toPack).toMatchObject([{ key, need: 3 }, { unit: "each", need: 4 }]);
+    const packed = edit(edit(partial, { action: "pack", key, qty: 3 }), { action: "pack", key: "sku|R1|each", qty: 4 });
+    expect(row(packed).unpacked).toBe(0);
+    expect(board(packed).toPack).toMatchObject([{ key, need: 2 }]);
+    const note = edit(packed, { action: "note", text: "Bag C2" });
+    const reopened = logIn(withLog(null, note));
+    if (typeof reopened === "string") throw new Error(reopened);
+    expect(row(reopened).unpacked).toBe(0);
+    const other = edit(f.log, { action: "pack", key: "sku|R1|each", qty: 2 });
+    expect(competingMarks(partial, other)).toBe(true);
+    expect(differences(partial, other)[0]).toContain("2/3 R1 (pair)");
+    expect(differences(partial, other)[0]).toContain("2/4 R1 (each)");
+    expect(edit(partial, { action: "pack", key, qty: 0 }).bench![0].packed).toBeUndefined();
+    front.bom[0].qty++;
+    const changed = await open(f);
+    expect(changed.row(note)).toMatchObject({ changed: true, unpacked: 2 });
+    expect(changed.edit(note, { action: "reset" }).bench![0]).toMatchObject({ note: "Bag C2" });
+    expect(changed.edit(note, { action: "reset" }).bench![0].packed).toBeUndefined();
+  });
+
+  it("refuses unsupported, stale, held or invalid packing marks", async () => {
+    const f = fixture();
+    f.source.list.rows[0].bom = [{ item: "Screw", qty: 4, unit: "each" }, { item: "New", qty: 2, unit: "other" }];
+    const { row, edit } = await open(f);
+    const key = "item|screw|each";
+    const pack = { action: "pack", key, qty: 2 } as const;
+    const partial = edit(f.log, pack);
+    for (const qty of [-1, 1.5, NaN, 5]) expect(() => edit(partial, { ...pack, qty })).toThrow();
+    for (const unknown of ["item|new|other", "absent"]) expect(() => edit(partial, { ...pack, key: unknown })).toThrow();
+    expect(() => edit(edit(partial, { action: "hold" }), pack)).toThrow();
+    expect(() => checkBench(partial, row(f.log), pack, now)).toThrow();
+    const mark = partial.bench![0];
+    const line = mark.packed![0];
+    for (const packed of [[line, line], [{ ...line, qty: 5 }], [{ ...line, qty: 0 }], [{ ...line, key: 2 }]])
+      expect(readLog({ ...partial, bench: [{ ...mark, packed }] })).toBeNull();
+    expect(row({ ...partial, bench: [{ ...mark, packed: [{ ...line, key: "absent" }] }] }).changed).toBe(true);
+  });
+
   it("counts only kits a single ready sheet would complete and permits box work before fronts", async () => {
     const f = fixture();
     const { board, row, advance, edit } = await open(f);

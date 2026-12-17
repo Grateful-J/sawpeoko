@@ -1,4 +1,6 @@
 import { labelBandingText } from "../cutlist/format";
+import { shoppingList, type ShopRow } from "../cutlist/shopping";
+import type { CutRow } from "../kernel/types";
 import { assemblyIndex } from "../lib/assembly";
 import { recordedSheets } from "../plans/recordedSheets";
 import { itemKey } from "./nestLeft";
@@ -16,6 +18,19 @@ function later(name: string) {
 
 export async function identify(source: BenchSource, job: string) {
   const owner = assemblyIndex(source.graph);
+  // One physical occurrence can have several nested strips. A cut-list row
+  // can also span several cabinets. Split by owner before totaling hardware.
+  const byOwner = new Map<number, CutRow[]>();
+  for (const row of source.list.rows) {
+    if (!row.bom?.length || row.qty <= 0) continue;
+    for (const occurrence of row.occurrences) {
+      const assembly = owner(occurrence.item);
+      if (!assembly) continue;
+      const rows = byOwner.get(assembly.id) ?? [];
+      rows.push({ ...row, occurrences: [occurrence], qty: 1 });
+      byOwner.set(assembly.id, rows);
+    }
+  }
   const nodes = new Map(source.graph.nodes.map(n => [n.id, n]));
   const items = new Map(source.list.rows.flatMap(row => row.occurrences.map(o => [itemKey(o.item), row] as const)));
   const groups = new Map<string, Want[]>();
@@ -44,13 +59,20 @@ export async function identify(source: BenchSource, job: string) {
     const bytes = new TextEncoder().encode(JSON.stringify([job, name, node?.id, node?.xform, data]));
     const hash = await crypto.subtle.digest("SHA-256", bytes);
     const key = Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
-    return [name, { name, key, pieces, problem }] as const;
+    const rows = node && ids.size === 1 ? byOwner.get(node.id) ?? [] : [];
+    const shopping = shoppingList({ ...source.list, rows }, null);
+    const hardware = shopping.rows.filter(h => h.category === "hardware");
+    const hardwareText = hardware.map(h => [h.sku, h.name].join(" ")).join("\n").toLowerCase();
+    return [name, { name, key, pieces, problem, hardware, hardwareText, check: shopping.check }] as const;
   }));
   return new Map(kits);
 }
 
 export type Kits = Awaited<ReturnType<typeof identify>>;
 export const actions = ["Finish prep", "Confirm dry fit", "Confirm assembly", "Confirm test fit", "Mark installed"];
+
+export const countable = (h: ShopRow) => (h.unit === "each" || h.unit === "pair") &&
+  Number.isSafeInteger(h.need) && h.need > 0 && h.key.length <= 512;
 
 export function boardOf(log: CutLog, s: Status, source: BenchSource, kits: Kits) {
   const assigned = recordedSheets(log, source.wants, source.stocks);
@@ -61,6 +83,7 @@ export function boardOf(log: CutLog, s: Status, source: BenchSource, kits: Kits)
     [p.tag, JSON.stringify([sheet.no, p.id, sheet.cut])] as const)));
   const entries = new Map(log.bench?.map(e => [e.cab, e]));
   const finishes = new Map<number, string[]>();
+  const toPack = new Map<string, ShopRow>();
   const rows = s.cabs.map(c => {
     const kit = kits.get(c.name)!;
     const saved = entries.get(c.name);
@@ -79,9 +102,20 @@ export function boardOf(log: CutLog, s: Status, source: BenchSource, kits: Kits)
     const availableEdges = new Set(parts.filter(p => p.edge && p.id).map(p => p.id));
     const proof = new Set(saved?.proof);
     const requiredBefore = parts.filter(p => saved?.stage && (saved.stage > 3 || p.box));
-    const changed = !!saved && (saved.key !== kit.key || saved.edges.some(id => !availableEdges.has(id)) ||
+    const packed = new Map(saved?.packed?.map(p => [p.key, p]));
+    const matched = kit.hardware.filter(h => countable(h) && packed.get(h.key)?.need === h.need);
+    const changed = !!saved && (saved.key !== kit.key || matched.length !== packed.size || saved.edges.some(id => !availableEdges.has(id)) ||
       requiredBefore.length !== proof.size || requiredBefore.some(p => !p.id || !proof.has(p.id) || (p.edge && !saved.edges.includes(p.id))));
     const stage = changed ? 0 : saved?.stage ?? 0;
+    const hardware = kit.hardware.map(h => {
+      const qty = changed || problem ? 0 : packed.get(h.key)?.qty ?? 0;
+      if (qty < h.need && countable(h)) {
+        const total = toPack.get(h.key)?.need ?? 0;
+        toPack.set(h.key, { ...h, need: total + h.need - qty });
+      }
+      return { ...h, qty };
+    });
+    const unpacked = hardware.filter(h => !countable(h) || h.qty < h.need).length;
     const edges = changed ? [] : saved?.edges ?? [];
     const needsEdge = parts.filter(p => p.edge && (!p.id || !edges.includes(p.id)));
     const missing = parts.filter(p => !p.id);
@@ -99,18 +133,20 @@ export function boardOf(log: CutLog, s: Status, source: BenchSource, kits: Kits)
     }
     const boxSheets = [...new Set(boxMissing.flatMap(p => p.sheet ?? []))];
     return { ...c, log, boxSheets, key: kit.key, parts, stage, edges, needsEdge, saved, changed, problem, blocked, next,
-      canAdvance: !blocked && !prep.length && stage < 5 };
+      hardware, hardwareText: kit.hardwareText, unpacked, check: kit.check, canAdvance: !blocked && !prep.length && stage < 5 };
   });
   const best = s.ready.filter(r => finishes.has(r.sheet.no)).sort((a,b) =>
     finishes.get(b.sheet.no)!.length - finishes.get(a.sheet.no)!.length)[0]?.sheet;
   const closest = rows.filter(r => r.stage < 3 && r.blocked === "Waiting for cuts" && r.boxSheets.length)
     .sort((a,b) => a.boxSheets.length - b.boxSheets.length)[0];
   return { rows, best, closest, finishes: best ? finishes.get(best.no)! : [],
+    toPack: [...toPack.values()],
     detached: log.bench?.filter(e => !kits.has(e.cab)) ?? [] };
 }
 
 export type Row = ReturnType<typeof boardOf>["rows"][number];
-type Check = { action: "advance" | "back" | "hold" | "reset" } | { action: "edge"; id: string } | { action: "note"; text: string };
+type Check = { action: "advance" | "back" | "hold" | "reset" } | { action: "edge"; id: string }
+  | { action: "pack"; key: string; qty: number } | { action: "note"; text: string };
 
 export function checkBench(log: CutLog, row: Row, edit: Check, now: Date): CutLog {
   const old = row.saved;
@@ -118,8 +154,21 @@ export function checkBench(log: CutLog, row: Row, edit: Check, now: Date): CutLo
   if (row.log !== log || row.problem || (row.changed && edit.action !== "reset"))
     throw new Error("Check the current assembly.");
   const mark: BenchMark = { cab: row.name, key: row.key, stage: row.stage, edges: row.edges, proof: [],
+    ...(old?.packed && edit.action !== "reset" ? { packed: old.packed } : {}),
     note: old?.note ?? "", hold: old?.hold ?? false, at: now.toISOString() };
   switch (edit.action) {
+    case "pack": {
+      const line = row.hardware.find(h => h.key === edit.key);
+      if (!line || !countable(line) || !Number.isInteger(edit.qty) || edit.qty < 0 || edit.qty > line.need || mark.hold)
+        throw new Error("Check the hardware quantity.");
+      const packed = row.hardware.flatMap(({ key, need, qty }) => {
+        const value = key === edit.key ? edit.qty : qty;
+        return value ? [{ key, need, qty: value }] : [];
+      }).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+      if (packed.length) mark.packed = packed;
+      else delete mark.packed;
+      break;
+    }
     case "reset": mark.stage = 0; mark.edges = []; break;
     case "advance":
       if (!row.canAdvance) throw new Error("Finish the required parts first.");
