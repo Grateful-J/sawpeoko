@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Hardware tests, 2026-12-16)
+
+- The hinges, hinge plates, edge pulls, shelf pins and runner hooks on hand fit the holes the app cuts. The [hardware tests](docs/HARDWARE-TESTS.md) say what is still untried.
+
 ### Added (Production board, 2026-12-16)
 
 - **Cut list → Progress → Production board** shows what can go to the bench and what is missing. Check edges, prep, dry fit, assembly, test fit and installation. Holds and notes travel in the saved project.
