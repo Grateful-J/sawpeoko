@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Drawer sheets, 2026-12-16)
+
+- A drawer cabinet whose 1/2 in sheet is too thin for the runner says how thick yours is, with a button under it: **Use Blum TANDEM 560H runners**. It drills for those and puts them on the shopping list.
+
 ### Fixed (Void filler height, 2026-12-16)
 
 - **A void filler is as tall as the base cabinets beside it.** It took the project's height, so beside lower cabinets its top stood above theirs and the countertop could not lie flat. One already made too tall or too short is said, with **Refit** to make it again.

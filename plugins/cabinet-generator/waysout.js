@@ -4,7 +4,7 @@
  * another refusal. A refused plan costs about 0.01 ms and a built one 1 to 2 ms (2026-12-16), so every setting below can be tried.
  * What is never offered: thinner or thicker sheets, another bit or fit, the drilling turned off, a weaker joint, no back.
  */
-import { normalize } from "./cabinet.js";
+import { normalize, runnerLine } from "./cabinet.js";
 import { planCabinet } from "./trim.js";
 
 const IN = 0.0254;
@@ -49,6 +49,8 @@ const KNOBS = [
   { cost: 1, word: /boring distance/i, tries: (s) => [3, 4, 5, 6].map((k) => k * MM).filter((k) => Math.abs(k - s.cupDistance) > 1e-9).sort((a, b) => Math.abs(a - s.cupDistance) - Math.abs(b - s.cupDistance)).map((cupDistance) => ({ cupDistance })), label: (s) => `Hinge cups ${Math.round(s.cupDistance / MM)} mm from the edge` },
   { cost: 1, word: /hinge inset/i, tries: (s, metric) => around(s.hingeInset, metric ? 5 * MM : 0.25 * IN, 3 * IN, 2 * IN).map((hingeInset) => ({ hingeInset })), label: (s, say) => `Hinges ${say(s.hingeInset)} from the door's ends` },
   { cost: 1, word: /pre-?mill/i, tries: (s) => (s.bandPremill > 0 ? [{ bandPremill: 0 }] : []), label: () => "No pre-mill" },
+  // The same kind of slide from Blum's other catalogue, at the length the cabinet takes: its own screw holes, and its own part to buy.
+  { cost: 1, word: /takes drawer sides/i, tries: other({ catalog: "eu", runner: 0 }), label: (s) => `Use ${runnerLine(s).name} runners` },
   { cost: 2, word: /shel(f|ves)/i, tries: (s) => counts(s.shelves, 0, 6).map((shelves) => ({ shelves })), label: (s) => (s.shelves ? `${s.shelves} ${s.shelves === 1 ? "shelf" : "shelves"}` : "No shelves") },
   { cost: 2, word: /fewer drawers|drawers take/i, tries: (s) => counts(s.drawers, 1, 6).map((drawers) => ({ drawers })), label: (s) => `${s.drawers} ${s.drawers === 1 ? "drawer" : "drawers"}` },
   { cost: 2, word: /equal/i, tries: other({ drawerFronts: "equal" }), label: () => "Drawers all one height" },

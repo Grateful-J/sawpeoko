@@ -345,7 +345,7 @@ describe("the mini drawer", () => {
     expect(mini.error).toBeNull();
     expect(mini.planned!.runner!.part).toBe(withDrawer.runner!.part);
     const bad = miniDrawer({ ...applyPreset(defaults(true), "drawers", true), drawerThickness: 18 * MM }, true);
-    expect(bad.error).toMatch(/^Drawer base 1: Blum TANDEM 560H takes drawer sides 11 to 16 mm thick\.$/);
+    expect(bad.error).toMatch(/^Drawer base 1: Blum TANDEM 560H takes drawer sides 11 to 16 mm thick\. These are \S+ mm \(\S+ in\)\.$/);
   });
 });
 
