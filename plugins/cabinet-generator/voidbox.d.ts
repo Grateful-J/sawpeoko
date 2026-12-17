@@ -12,6 +12,8 @@ export interface VoidAsk {
   shelves: number;
   hinge: "left" | "right" | null;
   replace: number | null;
+  /** How high the cabinets beside it are above the floor; left out, the project's height. */
+  top?: number;
 }
 /** What a planned filler is: its doors, the width between its posts, its depth, its floor (m²), its filler strips, and how it goes in: any time, before what stands beside it, or put together where it stands. */
 export interface VoidInfo { doors: number; opening: number; deep: number; floor: number; goes: "any" | "first" | "built"; strips: { left: number; right: number } }

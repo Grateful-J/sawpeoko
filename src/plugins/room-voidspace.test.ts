@@ -26,7 +26,7 @@ const back = base(1, 0, 54, 90, 24, 24);
 const top = base(2, 34, 100, 0, 30, 12);
 const at = (cabs: Cab[], x: number, y: number, room = bay, fillers: Filler[] = []) => spacesAt(room, besideOf(room, cabs, fillers), [x * IN, y * IN]);
 const plan = (s: Space) => planVoid(readVoid(askFor(s)), { draft: defaults(false), project: project(), metric: false });
-const asFiller = (s: Space, id = 9): Filler => ({ id, name: `Void filler ${id}`, by: s.by, outline: s.outline, wall: s.wall, width: s.front.width, at: s.front.at, dir: s.front.dir, turn: s.turn, fillers: { left: null, right: null }, shelves: 1, hinge: null, height: 35 * IN, proud: 0.75 * IN });
+const asFiller = (s: Space, id = 9): Filler => ({ id, name: `Void filler ${id}`, by: s.by, outline: s.outline, wall: s.wall, width: s.front.width, at: s.front.at, dir: s.front.dir, turn: s.turn, fillers: { left: null, right: null }, shelves: 1, hinge: null, height: s.top ?? 35 * IN, proud: 0.75 * IN });
 
 describe("the space under a click", () => {
   it("a bay's corner: across it from one row to the other, its back on the angled wall", () => {
@@ -157,13 +157,13 @@ function overlap(p: V2[], q: V2[]) {
 
 describe("the countertop over a filler", () => {
   const topped: Room = { ...bay, top: { on: true, thickness: 1.5 * IN, overhang: 1 * IN } };
-  const slab = (x0: number, y0: number, x1: number, y1: number) => ({ poly: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]): V2 => [x * IN, y * IN]), z0: 35 * IN, z1: 36.5 * IN });
+  const slab = (x0: number, y0: number, x1: number, y1: number) => ({ poly: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]): V2 => [x * IN, y * IN]), z0: 34.5 * IN, z1: 36 * IN });
   it("goes round the corner from one neighbour's top to the other's, to the walls behind", () => {
     const f = asFiller(at([back, top], 14, 84).spaces[0]);
     // The tops beside it are out 3/4 in of door and 1 in: x = 25.75 over the back row, y = 86.25 over the top row.
     const [t] = fillerTops(topped, [f], [slab(0, 54, 25.75, 78), slab(34, 86.25, 64, 100)]);
     expect(inch(t.poly)).toEqual([[25.75, 78], [34, 86.25], [34, 100], [22, 100], [0, 78]]);
-    expect([t.z0 / IN, t.z1 / IN]).toEqual([35, 36.5]);
+    expect([t.z0 / IN, t.z1 / IN]).toEqual([34.5, 36]);
     expect(signedArea(t.poly)).toBeGreaterThan(0);
   });
   it("stops at a bar that is already there, beside a blind end", () => {
@@ -180,11 +180,35 @@ describe("the countertop over a filler", () => {
   });
 });
 
+describe("how high a space's cabinet is", () => {
+  const tall = (c: Cab, h: number): Cab => ({ ...c, max: [c.max[0], c.max[1], h * IN] });
+  const topOf = (cabs: Cab[]) => at(cabs, 14, 84).spaces[0].top;
+  it("as high as the base cabinets beside it, above the floor; asked of the Cabinet generator with the space", () => {
+    expect(topOf([back, top])! / IN).toBeCloseTo(34.5, 9);
+    expect(topOf([tall(back, 29.875), tall(top, 29.875)])! / IN).toBeCloseTo(33.375, 9);
+    expect(askFor(at([back, top], 14, 84).spaces[0]).top).toBe(34.5 * IN);
+  });
+  it("none when they differ, so the project's height stands; a tall cabinet beside it does not count", () => {
+    const s = at([back, tall(top, 29.875)], 14, 84).spaces[0];
+    expect(s.top).toBeUndefined();
+    expect("top" in askFor(s)).toBe(false);
+    expect(topOf([back, { ...tall(top, 84), kind: "tall" }])! / IN).toBeCloseTo(34.5, 9);
+  });
+  it("one made at another height than the cabinets beside it does not fit, whatever its shape", () => {
+    const s = at([back, top], 14, 84).spaces[0];
+    const high = { ...asFiller(s), height: 36 * IN };
+    const r = refitOf(bay, [back, top], [high], high);
+    if (r.fits || !r.space) throw new Error("passed over");
+    expect(sameSpace(r.space, s)).toBe(true);
+    expect(r.space.top).toBe(34.5 * IN);
+  });
+});
+
 describe("a filler and what moves round it", () => {
   const s = at([back, top], 14, 84).spaces[0];
   const f = asFiller(s);
   it("still fits while nothing moves, read again from its own middle", () => {
-    expect(refitOf(bay, [back, top], [f], f)).toEqual({ fits: true });
+    expect(refitOf(bay, [back, top], [f], f)).toEqual({ fits: true, top: 34.5 * IN });
     expect(inside(s.outline, middle(s.outline))).toBe(true);
   });
   it("a neighbour that moves away, or comes in, gives it a new shape with the same kind of front", () => {
