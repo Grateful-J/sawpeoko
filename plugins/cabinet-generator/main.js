@@ -51,7 +51,7 @@ import { gripMaterials, gripParts } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
 import { SHARED, SHARED_KEYS, markShared, sharedDiffers, sharedPatch } from "./shared.js";
-import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withEdgeBand, withFacing, withSheets, withoutKick } from "./project.js";
+import { dealerStock, facingPatch, heightKind, heightsOf, inFinish, ladderFor, ladderSheet, ladderStart, projectHeight, readProject, sheetsMatch, shopPatch, withEdgeBand, withFacing, withSheets, withoutKick } from "./project.js";
 import { frontLam, lamOn, lamStrips, readPiece, sheetOf, underLam, withoutLaminate } from "./laminate.js";
 import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
@@ -2056,7 +2056,11 @@ async function syncOnce() {
     draft = toProject(projectDraft(draft));
     if (editing === null) sizes = draft;
     shown = "";
-    if (rowsReady) rowsShown = "";
+    if (rowsReady) {
+      baseDraft = ladderSheet(baseDraft, project);
+      if (editingBase === null) baseSizes = baseDraft;
+      rowsShown = "";
+    }
   }
   const f = await focused(snap);
   const id = f ? f.node.id : null;
@@ -3239,6 +3243,7 @@ let baseDraft = normalizeBase(savedBase, metric());
 if (project?.base === "frame" && project.facing && !(savedBase && typeof savedBase === "object" && "skin" in savedBase)) baseDraft = { ...baseDraft, skin: "facing" };
 // With the project's heights, a new frame starts at the project's ladder (and its lumber), for each field the saved draft never held.
 if (project?.base === "frame" && project.heights) baseDraft = normalizeBase({ ...baseDraft, ...ladderStart(project, savedBase, lumberDefaults(metric())) }, metric());
+baseDraft = ladderSheet(baseDraft, project);
 /** What the fields show: the draft, or the selected frame's settings. */
 let baseSizes = baseDraft;
 /** The plan the rows panel shows now (null: none, or one that cannot be made). @type {ReturnType<typeof planBase> | null} */

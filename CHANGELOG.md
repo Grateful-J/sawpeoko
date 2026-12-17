@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Ladder base sheet, 2026-12-16)
+
+- A plywood ladder base is drawn at your project's sheet thickness. It stayed at 23/32 in whatever you had measured, and then could not be cut. One you set to another of the project's sheets stays there.
+
 ### Fixed (Cabinet panel in a new file, 2026-12-16)
 
 - **File > New** and **Open** start the cabinet panel over. It kept the settings of the cabinet you had selected in the last file, its sheet thickness with them, so the first cabinet in a new file could be drawn for the wrong sheet.

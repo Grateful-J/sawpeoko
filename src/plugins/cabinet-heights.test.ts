@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize, plan, PRESETS, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { differences, sayBoth } from "../../plugins/cabinet-generator/differ.js";
-import { heightKind, heightsOf, ladderFor, ladderStart, projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
+import { heightKind, heightsOf, ladderFor, ladderSheet, ladderStart, projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
 import { lumberDefaults, normalizeBase } from "../../plugins/cabinet-generator/row.js";
 
 const IN = 0.0254;
@@ -174,6 +174,21 @@ describe("the base frame's start", () => {
     expect(ladderFor(draft, make("toekick"))).toBe(draft);
     expect(ladderFor(draft, make("frame", null))).toBe(draft);
     expect(ladderFor(draft, null)).toBe(draft);
+  });
+  it("a plywood ladder is cut from the project's sheets: one kept at another thickness takes the main sheet's", () => {
+    const on = (box: number | null, stocks: unknown[]) => readProject({ v: 1, stocks, base: "frame", facing: null, box, back: null, heights })!;
+    const p = on(0.5 * IN, [{ name: "", thickness: 0.78 * IN }, { name: "Walnut", thickness: 0.74 * IN }]);
+    const at = (thickness: number, more = {}) => normalizeBase({ height: 3.5 * IN, thickness, ...more }, false);
+    expect(ladderFor(at((23 / 32) * IN), p)).toEqual(at(0.78 * IN));
+    expect(ladderSheet(at((23 / 32) * IN, { stock: "saw" }), p).thickness).toBe(0.78 * IN);
+    // A lumber ladder's thickness on a plywood one is no sheet at all.
+    expect(ladderSheet(at(1.5 * IN), p).thickness).toBe(0.78 * IN);
+    for (const t of [0.78, 0.74, 0.5]) expect(ladderSheet(at(t * IN), p).thickness).toBe(t * IN);
+    const lumberFrame = at(1.5 * IN, { stock: "lumber" });
+    expect(ladderSheet(lumberFrame, p)).toBe(lumberFrame);
+    const typed = at(0.7 * IN);
+    expect(ladderSheet(typed, on(null, []))).toBe(typed);
+    expect(ladderSheet(typed, null)).toBe(typed);
   });
   it("leaves a field the draft already held, and everything without heights or a ladder base", () => {
     expect(ladderStart(make("frame"), { height: 0.1 }, lumber)).toEqual({});
