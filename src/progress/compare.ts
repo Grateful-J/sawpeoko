@@ -6,6 +6,7 @@ import type { CutLog, LogSheet } from "./record";
 export function competingMarks(file: CutLog, local: CutLog): boolean {
   if (file.id !== local.id) return false;
   if (file.rev === local.rev) return differences(file, local).length > 0;
+  if (benchDifferences(file, local).length) return true;
   const incoming = new Map(file.sheets.map((s) => [s.no, s]));
   return local.sheets.some((s) => {
     const next = incoming.get(s.no);
@@ -45,5 +46,24 @@ export function differences(here: CutLog, other: CutLog): string[] {
     }
   }
   if (JSON.stringify(here.first) !== JSON.stringify(other.first)) rows.push("Cabinet priorities differ.");
-  return rows;
+  return rows.concat(benchDifferences(here, other));
 }
+
+function benchDifferences(here: CutLog, other: CutLog) {
+  const byName = (log: CutLog) => new Map(log.bench?.map(({ cab, key, stage, edges, proof, note, hold }) =>
+    [cab, { key, stage, edges, proof, note, hold }]));
+  const a = byName(here), b = byName(other);
+  const label = (mark: ReturnType<typeof a.get>) => mark
+    ? [BENCH_STAGES[mark.stage], mark.hold ? "hold" : "", mark.note, mark.edges.length + " edge checks"].filter(Boolean).join(" · ")
+    : "no marks";
+  return [...new Set([...a.keys(), ...b.keys()])].flatMap(name => {
+    const x = a.get(name), y = b.get(name);
+    if (JSON.stringify(x) === JSON.stringify(y)) return [];
+    const reason = x && y && x.key !== y.key ? " Different assembly."
+      : x && y && JSON.stringify(x.edges) !== JSON.stringify(y.edges) ? " Edge checks differ."
+      : x && y && JSON.stringify(x.proof) !== JSON.stringify(y.proof) ? " Checked parts differ." : "";
+    return [`Bench · ${name} · here ${label(x)} · other ${label(y)}.${reason}`];
+  });
+}
+
+export const BENCH_STAGES = ["To prepare", "Prep done", "Dry fitted", "Assembled", "Test fitted", "Installed"];

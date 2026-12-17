@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Production board, 2026-12-16)
+
+- **Cut list → Progress → Production board** shows what can go to the bench and what is missing. Check edges, prep, dry fit, assembly, test fit and installation. Holds and notes travel in the saved project.
+
 ### Fixed (Recuts, 2026-12-16)
 
 - Progress keeps printed tags for interchangeable copies and lists the parts waiting for a layout in **Recut queue**.

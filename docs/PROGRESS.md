@@ -8,6 +8,20 @@ After export, open **Unload parts** and match the filename and batch. Tap **Good
 
 Partial marks stay in this browser. [Optional shop sync](SHOP-SYNC.md) shares marks with a second computer. Review any disagreements against the pieces before confirming.
 
+## From cutting to assembly
+
+Open **Production board** after tracking a layout. It includes cabinets, frames and trim groups. Find an ID, name or saved note, or choose **Ready**. **Last** returns to the most recent bench entry. **Next** favors work you already started. An assembly on hold stays under **Waiting**.
+
+1. **Gather the kit.** Expand **Still needed** for tags, failed parts and sheet numbers. S means sheet and B means board. When one ready sheet could complete several kits, the board shows the one completing the most. Otherwise it suggests a kit needing the fewest remaining sheets. Follow the actual run sheet for CAM order.
+2. **Prepare.** Check off each tagged edge treatment in **Edge prep**. A check covers the banding or laminate listed for that piece. Check the assembly sheet for additional hand work and bought parts.
+3. **Dry fit and assemble.** Follow the printed steps. Verify the kit, check both diagonals and record each stage when complete. A missing door, drawer or tray can wait until test fit. The board keeps shelves, unfamiliar names and strips in the first check. Confirm the assembly order at the bench.
+4. **Test fit and install.** Finish remaining edges and check hardware and moving parts. Test fit requires all tracked parts. Mark installed only after checking the work in the room. Use **Back one step** for a correction or **Undo last mark** for the latest change.
+5. **Leave a note.** Record a rack location, missing hardware or next task with **Keep note**. Use **Put on hold** to pause that assembly. **Save project** carries bench marks to another computer. Use the updated app on both machines. Older builds may drop bench marks on save. Cloudflare shop sync shares unload marks only.
+
+**Ready** refers to the next step for parts in the tracked cut list. Check for intentionally excluded parts and hardware yourself. Unplaced parts block the affected assembly. An assembly with nothing placed has no row. Resolve these in Nesting.
+
+Changing the design, replacing checked pieces or losing a verified match can pause checks. Review the labels and pieces, then **Restart checks, keep note**. Renamed or removed assemblies can leave unmatched records. Give duplicates unique names. **Compare progress** highlights differences between saved copies without applying them.
+
 ## At the machine
 
 1. In **Nesting**, save the Carbide Create files (or CNC files). Tick [Include batch index](SHOP-HANDOFF.md#match-an-export-to-the-pieces-on-the-bench) to identify the folder for each sheet. Save the project after exporting to carry this record to another computer.

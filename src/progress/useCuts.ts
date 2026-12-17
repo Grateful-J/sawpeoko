@@ -39,8 +39,17 @@ export interface CutsInput {
 
 const asGraph = (s: DocState) => s.graph;
 
+/** Reuse the same model and full cut list for the optional production board. */
+export interface BenchSource {
+  graph: DocState["graph"];
+  list: CutList;
+  wants: Want[];
+  unplaced: Nesting["unplaced"];
+  stocks: Nesting["library"]["stocks"];
+}
+
 /** Every part of a nesting as the model has it: shape, cabinet, material. */
-export async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise<{ wants: Want[]; info: Omit<PlanInfo, "now" | "newId" | "files"> }> {
+export async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise<{ source: BenchSource; wants: Want[]; info: Omit<PlanInfo, "now" | "newId" | "files"> }> {
   const list: CutList = await k.cutList({ rounding: "sixteenth", visible_only: false });
   const material = new Map(list.rows.flatMap((r) => r.occurrences.map((o) => [itemKey(o.item), r.material] as const)));
   const measured = await measureNest(k, asGraph(s).objects, unturned(n));
@@ -57,7 +66,7 @@ export async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise
     material: materialOf(q),
     shape: shapes.get(q.tag)!,
   }));
-  return { wants, info: { shapes, cabOf, materialOf } };
+  return { source: { graph: s.graph, list, wants, unplaced: n.unplaced, stocks: n.library.stocks }, wants, info: { shapes, cabOf, materialOf } };
 }
 
 /** The numbers a layout of what is left starts after: those of the plan it already is (`stands`:
@@ -81,6 +90,8 @@ export function useCuts(i: CutsInput) {
   const now = useRef(i);
   now.current = i;
   const [log, setLogState] = useState<CutLog | null>(null);
+  // Only a bench annotation can change without invalidating the pending layout.
+  const [plan, setPlan] = useState<CutLog | null>(null);
   const logRef = useRef<CutLog | null>(null);
   const [savedRev, setSavedRev] = useState(0);
   const savedRef = useRef(0);
@@ -93,7 +104,7 @@ export function useCuts(i: CutsInput) {
 
   const [layout, setLayoutState] = useState<Layout>("job");
   const layoutRef = useRef<Layout>("job");
-  const [parts, setParts] = useState<{ of: Nesting; wants: Want[]; stock: Map<string, number>; unplaced: number } | null>(null);
+  const [parts, setParts] = useState<{ of: Nesting; source: BenchSource; wants: Want[]; stock: Map<string, number>; unplaced: number } | null>(null);
   const [left, setLeft] = useState<Nesting | null>(null);
   /** As App's nestNow: read at the moment of a click. */
   const leftNow = useRef<{ nesting: Nesting | null; pending: boolean; failed: boolean }>({ nesting: null, pending: false, failed: false });
@@ -102,10 +113,14 @@ export function useCuts(i: CutsInput) {
   const [problem, setProblem] = useState<string | null>(null);
 
   const put = useCallback((l: CutLog | null) => {
+    const old = logRef.current;
     logRef.current = l;
+    setLogState(l);
+    if (old && l && old.bench !== l.bench && old.id === l.id && old.top === l.top &&
+        old.sheets === l.sheets && old.first === l.first) return;
     // A layout of what was left a moment ago is not saved from.
     if (layoutRef.current !== "job") leftNow.current.pending = true;
-    setLogState(l);
+    setPlan(l);
   }, []);
 
   /** A change to the record: kept in this browser at once. */
@@ -217,9 +232,9 @@ export function useCuts(i: CutsInput) {
       if (!k || !s || stale) return;
       // Every part of the model, drawn or not: a hidden cabinet is still to be cut.
       const all = visibleOnly ? await k.nest({ visible_only: false }) : n;
-      const { wants } = await partsOf(k, s, all);
+      const { wants, source } = await partsOf(k, s, all);
       if (stale || !sameStamp(at, stamp())) return;
-      setParts({ of: n, wants, stock: new Map(all.library.stocks.map((x) => [x.name, unit(x.thickness)])), unplaced: all.unplaced.length });
+      setParts({ of: n, source, wants, stock: new Map(all.library.stocks.map((x) => [x.name, unit(x.thickness)])), unplaced: all.unplaced.length });
       setProblem(null);
     })()
       .catch((e) => !stale && setProblem(`What is left could not be worked out: ${friendlyError(e instanceof Error ? e.message : String(e))}`))
@@ -230,7 +245,7 @@ export function useCuts(i: CutsInput) {
   }, [has, i.shown, i.whole]);
 
   const fresh = !!parts && parts.of === i.whole;
-  const status: Status | null = useMemo(() => (log && parts && fresh ? statusOf(log, parts.wants, parts.stock) : null), [log, parts, fresh]);
+  const status: Status | null = useMemo(() => (plan && parts && fresh ? statusOf(plan, parts.wants, parts.stock) : null), [plan, parts, fresh]);
 
   // ---- the layout of what is left --------------------------------------------------------------
 
@@ -245,7 +260,7 @@ export function useCuts(i: CutsInput) {
   useEffect(() => {
     if (layout === "job") return;
     leftNow.current.pending = true;
-    if (!wanted || !log) return;
+    if (!wanted || !plan) return;
     if (!wanted.length) {
       leftNow.current = { nesting: null, pending: false, failed: false };
       setLeft(null);
@@ -259,7 +274,7 @@ export function useCuts(i: CutsInput) {
       const at = now.current.stamp();
       const raw = await now.current.kernel.current!.nestLeft({}, wanted);
       if (stale) return;
-      const n = numberedFrom(raw, numberBase(log, raw, !status?.stale.length));
+      const n = numberedFrom(raw, numberBase(plan, raw, !status?.stale.length));
       if (at) leftStamps.current.set(n, at);
       leftNow.current = { nesting: n, pending: false, failed: false };
       setLeft(n);
@@ -274,7 +289,7 @@ export function useCuts(i: CutsInput) {
     return () => {
       stale = true;
     };
-  }, [layout, wanted, log, status]);
+  }, [layout, wanted, plan, status]);
 
   // ---- recording a plan -------------------------------------------------------------------------
 
@@ -328,6 +343,7 @@ export function useCuts(i: CutsInput) {
   return {
     log,
     status,
+    benchSource: fresh ? parts?.source : undefined,
     unplaced: parts?.unplaced ?? 0,
     busy: busy || (has && !!i.whole && !fresh),
     problem,

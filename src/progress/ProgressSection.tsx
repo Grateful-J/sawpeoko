@@ -9,12 +9,13 @@ import type { Accept, CutLog, LogPart, LogSheet } from "./record";
 import { metres, sameShape, type Change, type Trim } from "./shape";
 import { finishes, type Question, type SheetState, type Status, type Want } from "./status";
 import type { Kept } from "./mirror";
-import type { Layout } from "./useCuts";
+import type { BenchSource, Layout } from "./useCuts";
 import { batchCode } from "../io/batch";
 import { CompareProgress } from "./CompareProgress";
 import { Deferred } from "../components/Deferred";
 import "./ProgressSection.css";
 
+const Production = lazy(() => import("./Production"));
 const Unload = lazy(() => import("./Unload"));
 
 export interface ProgressProps {
@@ -23,6 +24,7 @@ export interface ProgressProps {
   dirty: boolean;
   onSave: () => void;
   status: Status | null;
+  benchSource?: BenchSource;
   /** Parts no stock takes: on no sheet, and not counted. */
   unplaced: number;
   busy: boolean;
@@ -136,6 +138,7 @@ export function ProgressSection(p: ProgressProps) {
   const { log, status: s, units } = p;
   // The sheet just marked stays up, to say what failed on it.
   const [at, setAt] = useState<number | null>(null);
+  const [board, setBoard] = useState(false);
   const [unload, setUnload] = useState(false);
   const [loadError, setLoadError] = useState("");
   const last = useMemo(() => (s ? finishes(s) : new Map<number, string[]>()), [s]);
@@ -200,6 +203,9 @@ export function ProgressSection(p: ProgressProps) {
       </p>
       {handoff}
       {p.onConfirm && <button type="button" className="btn" aria-expanded={unload} onClick={() => { setAt(null); setLoadError(""); setUnload(!unload); }}>{unload ? "Close unloading" : "Unload parts"}</button>}
+      {p.benchSource && p.onConfirm && <button type="button" className="btn" aria-expanded={board} onClick={() => { setLoadError(""); setBoard(!board); }}>
+        {board ? "Close production" : "Production board"}
+      </button>}
       {loadError && <p role="alert">{loadError}</p>}
       {unload && p.onConfirm && <Deferred what="Unloading" fallback={<p>Loading part marks…</p>} fail={text => { setLoadError(text); setUnload(false); }}>
         <Unload key={log.id} log={log} status={s} commit={p.onConfirm} />
@@ -242,6 +248,9 @@ export function ProgressSection(p: ProgressProps) {
         </div>
       ) : null}
 
+      {board && p.benchSource && p.onConfirm && <Deferred what="Production" fallback={<p>Loading production…</p>} fail={text => { setLoadError(text); setBoard(false); }}>
+        <Production key={log.id} log={log} status={s} source={p.benchSource} commit={p.onConfirm} />
+      </Deferred>}
       {unload ? null : shown ? (
         <div className="cuts-now" data-testid="cuts-just">
           <b>{sheetName(shown)} is cut.</b><Batch sheet={shown} /> Click any part that failed.
