@@ -7,7 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Changed (Shop hardware, 2026-12-17)
 
 - The first inch drawer now starts on the ordered 21 in Blum TANDEM 563H before Project setup. The first trash option in inches is the planned 50 qt 4WCSC. The smaller bin on hand no longer counts as a 50 qt kit.
-- New CNC setups start with the Shapeoko 5 Pro 4 × 4, VFD spindle and the shop’s five bits. Saved setups and cabinets keep their settings.
+- New CNC setups start with the Shapeoko 5 Pro 4 × 4, VFD spindle and the shop’s five bits. Saved setups and cabinets keep their settings. The machine label and start card show the spindle after you apply the defaults.
 
 ### Fixed (Sheet repair, 2026-12-17)
 
