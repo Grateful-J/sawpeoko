@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Window-wall uppers, 2026-12-17)
+
+- Four editable upper-cabinet examples and an offline comparison show how cabinet and microwave doors share the corner.
+
 ### Added (Project hardware, 2026-12-17)
 
 - **Project setup → Hardware** compares each model in the design with the shop’s counts. Check off the boxes you have verified or show just what to buy. Shopping list shares the counts. The first setup step is now **Shop**.

@@ -123,6 +123,8 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 
 **In the app.** Start from a blind upper, left or right, or a spice rack with storage above. The default narrow pull-out and the door baskets model purchased organizers. The open rack cuts the shelves. Room layout includes an adjustable hood over a range and open or closed corner uppers. The L-shaped option fits unequal walls, shows gaps to windows and hoods, and mixes shelves, Lazy Susans, pull-out trays and glass rails by level.
 
+**Upper options.** [Compare four window-wall layouts](../examples/upper-cabinets/README.md) with editable upper pairs and a door swing study.
+
 **Base storage.** A pan base holds a removable rack and cookware under a shelf. Convert an end blind base without moving its accessible edge, then provide separate support over any unused corner. A [two-tier Lazy Susan](research/turntable-base.md) can be planned independently of the upper in Room layout.
 
 **Waiting on specifications.** The hood and both corner shapes in Room layout are for planning. Cutting a shroud, machining the diagonal cabinet and drilling for a purchased organizer still need maker details. What was read and what the owner needs to look up is in `docs/research/corner-suite-sources.md`, `blum-blind-corner-hinge.md`, `lazy-susan-sources.md`, `floating-shelf-sources.md`, `bottle-and-stemware-sources.md` and `feature-pieces-sources.md`.
