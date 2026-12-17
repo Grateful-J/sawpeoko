@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+import { action, panel, pick, start } from "./kitchen";
+import { openProjectSetup } from "./project";
+
+test("Hardware counts the current design and shares checked quantities with Shopping list without applying setup", async ({ page }) => {
+  await start(page);
+  await pick(page, "layout", "doors");
+  await action(page, panel, "generate").click();
+  await expect(page.locator("main.vp")).not.toHaveAttribute("data-objects", "0");
+  const dlg = await openProjectSetup(page);
+  const tab = dlg.getByRole("tab", { name: "Hardware", exact: true });
+  await tab.click();
+  const hinge = dlg.locator('[data-item="sku|71B3550|each"]');
+  await expect(hinge).toContainText("68 spare");
+  const count = hinge.getByRole("textbox");
+  await count.fill("1");
+  await count.press("Enter");
+  await expect(hinge).toContainText("1 short");
+  await hinge.getByRole("checkbox").check();
+  await dlg.getByRole("button", { name: /To buy/ }).click();
+  await expect(hinge).toBeVisible();
+  await expect(dlg.getByText("173L8100")).toHaveCount(0);
+  await dlg.getByRole("button", { name: "Back to setup" }).click();
+  await tab.click();
+  await expect(hinge.getByRole("checkbox")).toBeChecked();
+  await dlg.getByRole("button", { name: /Close without/ }).click();
+  await page.getByRole("button", { name: "Shopping list ›" }).click();
+  const shop = page.locator('[data-shop-row="sku|71B3550|each"]');
+  await expect(shop).toContainText("1 short");
+  await shop.getByLabel(/^On hand/).fill("4");
+  await openProjectSetup(page);
+  await tab.click();
+  await expect(count).toHaveValue("4");
+  await expect(hinge.getByRole("checkbox")).not.toBeChecked();
+  await expect(hinge).toContainText("2 spare");
+  await page.setViewportSize({ width: 390, height: 750 });
+  expect(await dlg.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});

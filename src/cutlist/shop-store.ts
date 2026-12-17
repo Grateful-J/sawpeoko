@@ -37,6 +37,12 @@ export function readShopPrefs(v: unknown, currency: string | null): ShopPrefs {
   const overage = { ...DEFAULT_OVERAGE };
   if (isObj(v.overage)) for (const c of SHOP_CATEGORIES) overage[c.id] = num(v.overage[c.id], MAX_OVERAGE) ?? overage[c.id];
   const labour = isObj(v.labour) ? v.labour : {};
+  const onHand = isObj(v.onHand) ? table(v.onHand, MAX_PRICE, true) : d.onHand;
+  for (const key of Object.keys(onHand)) if (!Number.isInteger(onHand[key])) delete onHand[key];
+  const verified = table(v.verified, MAX_PRICE, false);
+  for (const [key, count] of Object.entries(verified)) {
+    if (count !== (onHand[key] ?? 0)) delete verified[key];
+  }
   return {
     prices: table(v.prices, MAX_PRICE, false),
     packs: table(v.packs, MAX_PRICE, true),
@@ -44,8 +50,8 @@ export function readShopPrefs(v: unknown, currency: string | null): ShopPrefs {
     currency: v.currency === null ? null : (validCurrency(v.currency) ?? currency),
     labour: { hours: num(labour.hours, 100_000), rate: num(labour.rate, MAX_PRICE) },
     countLeftOut: typeof v.countLeftOut === "boolean" ? v.countLeftOut : d.countLeftOut,
-    // Kept before there was such a list: what was ordered.
-    onHand: isObj(v.onHand) ? table(v.onHand, MAX_PRICE, true) : d.onHand,
+    onHand,
+    ...(Object.keys(verified).length ? { verified } : {}),
   };
 }
 
@@ -59,10 +65,11 @@ export function loadShopPrefs(currency: string | null): ShopPrefs {
   }
 }
 
-export function saveShopPrefs(p: ShopPrefs): void {
+export function saveShopPrefs(p: ShopPrefs): boolean {
   try {
     localStorage.setItem(SHOP_PREFS_KEY, JSON.stringify(p));
+    return true;
   } catch {
-    /* storage blocked or full: the prices last until the page closes */
+    return false;
   }
 }

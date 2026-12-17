@@ -1,4 +1,4 @@
-// Project setup > Hardware: the pulls for the whole project. Four places (upper and lower, doors and drawers), each with its
+// Project setup > Shop: the pulls for the whole project. Four places (upper and lower, doors and drawers), each with its
 // style and hole spacing, and one finish. Where exactly they sit is folded away. Stored as ProjectPulls (src/cam/project.ts).
 import { Fragment, useState } from "react";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PLACES, PULL_FINISHES, isDoorPlace, styleOf, type Place, type PlacePick, type PullFinish, type PullStyle } from "../../plugins/cabinet-generator/pullstyle.js";

@@ -74,7 +74,7 @@ it("keeps old settings on Cancel and on a saw-only Apply", () => {
   tab(/Router/);
   change("Parts held by", "skin");
   change("Label paper", "a4");
-  tab(/Hardware/);
+  tab(/Shop/);
   fireEvent.click(dialog().getByLabelText(/^CNC:/));
   tab(/Check/);
   fireEvent.click(applyButton());

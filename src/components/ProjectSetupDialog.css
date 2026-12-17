@@ -27,9 +27,12 @@
 .project-dialog .setup-edges { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; }
 .project-dialog .setup-edges label { margin: 0; }
 .project-dialog .note { font-size: 12px; margin: 6px 0; }
-@media (max-width: 600px) {
+.project-dialog .cam-tabs:has(:nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.project-dialog .cam-tabs:has(:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 680px) {
   .project-dialog .cam-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .project-dialog .cam-tabs:has(:nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+  .project-dialog .cam-tabs:has(:nth-child(7)), .project-dialog .cam-tabs:has(:nth-child(5):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .project-dialog .setup-measures, .project-dialog .setup-stock { grid-template-columns: 1fr; }
   .project-dialog .setup-facts { grid-template-columns: 1fr 1fr; }
 }

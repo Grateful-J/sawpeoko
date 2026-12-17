@@ -11,10 +11,10 @@ const IN = 0.0254;
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
 describe("Project setup", () => {
-  it("walks hardware, router, stock, bits, cabinets and check, and will not apply until the carcass is measured", () => {
+  it("walks shop, router, stock, bits, cabinets and check, and will not apply until the carcass is measured", () => {
     const onApply = vi.fn();
     render(<ProjectSetupDialog units="frac-in" rounding="sixteenth" nesting={smallNesting()} tools={withProjectBits([])} initial={defaultSetup()} onApply={onApply} onClose={vi.fn()} />);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["1 · Hardware", "2 · Router", "3 · Stock", "4 · Bits", "5 · Cabinets", "6 · Check"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["1 · Shop", "2 · Router", "3 · Stock", "4 · Bits", "5 · Cabinets", "6 · Check"]);
     next();
     next();
     // Stock: the sheet starts at 48 x 48, the thickness is not assumed.
@@ -39,9 +39,9 @@ describe("Project setup", () => {
     expect(onApply.mock.calls[0][0].thickness.carcass).toBeCloseTo(0.752 * IN, 9);
   });
 
-  it("without the CNC asks only hardware, stock, cabinets and check", () => {
+  it("without the CNC asks only shop, stock, cabinets and check", () => {
     render(<ProjectSetupDialog units="frac-in" rounding="sixteenth" nesting={null} tools={withProjectBits([])} initial={{ ...defaultSetup(), cnc: false }} onApply={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["1 · Hardware", "2 · Stock", "3 · Cabinets", "4 · Check"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["1 · Shop", "2 · Stock", "3 · Cabinets", "4 · Check"]);
   });
 
   it("the numbers stay in order when the CNC is ticked or not, and Check is always last", () => {
@@ -49,9 +49,9 @@ describe("Project setup", () => {
     const names = () => screen.getAllByRole("tab").map((t) => t.textContent);
     expect(names().at(-1)).toBe("6 · Check");
     fireEvent.click(screen.getByLabelText(/^CNC: Shapeoko 5 Pro/));
-    expect(names()).toEqual(["1 · Hardware", "2 · Stock", "3 · Cabinets", "4 · Check"]);
+    expect(names()).toEqual(["1 · Shop", "2 · Stock", "3 · Cabinets", "4 · Check"]);
     fireEvent.click(screen.getByLabelText(/^CNC: Shapeoko 5 Pro/));
-    expect(names()).toEqual(["1 · Hardware", "2 · Router", "3 · Stock", "4 · Bits", "5 · Cabinets", "6 · Check"]);
+    expect(names()).toEqual(["1 · Shop", "2 · Router", "3 · Stock", "4 · Bits", "5 · Cabinets", "6 · Check"]);
   });
 
   const commit = (label: string, value: string) => {
@@ -216,7 +216,7 @@ describe("Project setup", () => {
     return onApply.mock.calls[0][0].pulls;
   };
 
-  it("Hardware: pulls are off to start; on shows four places, one finish and where they sit, and Apply passes the starting values as they are", () => {
+  it("Shop: pulls are off to start; on shows four places, one finish and where they sit, and Apply passes the starting values as they are", () => {
     const onApply = open();
     expect((screen.getByLabelText("Same pulls on every cabinet") as HTMLInputElement).checked).toBe(false);
     expect(screen.queryByLabelText("Upper doors")).toBeNull();
@@ -230,7 +230,7 @@ describe("Project setup", () => {
     expect(applied(onApply)).toEqual(startPulls(true));
   });
 
-  it("Hardware: pulls are asked in one place, not again under Cabinets", () => {
+  it("Shop: pulls are asked in one place, not again under Cabinets", () => {
     open();
     fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
     tab("5 · Cabinets");
@@ -238,7 +238,7 @@ describe("Project setup", () => {
     expect(screen.queryByLabelText("Upper doors")).toBeNull();
   });
 
-  it("Hardware: each place has its own style and spacing; the lower doors' go on the tall doors, and nothing else moves", () => {
+  it("Shop: each place has its own style and spacing; the lower doors' go on the tall doors, and nothing else moves", () => {
     const onApply = open();
     fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
     pick("Upper doors", "knob");
@@ -261,7 +261,7 @@ describe("Project setup", () => {
     expect(got.upperDrawer).toEqual(was.drawer);
   });
 
-  it("Hardware: Same on all four copies the upper doors' style and spacing; None asks nothing more; a cup is a drawer's only", () => {
+  it("Shop: Same on all four copies the upper doors' style and spacing; None asks nothing more; a cup is a drawer's only", () => {
     const onApply = open();
     fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
     expect([...(screen.getByLabelText("Upper doors") as HTMLSelectElement).options].map((o) => o.value)).toEqual(["bar", "arch", "knob", "edge", "holes", "none"]);
@@ -279,7 +279,7 @@ describe("Project setup", () => {
     expect([got.upperDrawer.type, got.drawer.type, got.drawer.spacing, got.tall.spacing]).toEqual(["none", "center", 0.128, 0.128]);
   });
 
-  it("Hardware: a saved pull shows its spacing, a place takes it, and Apply passes it", () => {
+  it("Shop: a saved pull shows its spacing, a place takes it, and Apply passes it", () => {
     const onApply = open();
     fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
     pick("Saved pull name", "Amerock 128");
@@ -293,7 +293,7 @@ describe("Project setup", () => {
     expect(got.saved).toEqual([{ name: "Amerock 128", spacing: 0.128 }]);
   });
 
-  it("Hardware: the edge pull on one place waits for its three pilot measurements, and goes when no place has it", () => {
+  it("Shop: the edge pull on one place waits for its three pilot measurements, and goes when no place has it", () => {
     const onApply = open();
     fireEvent.click(screen.getByLabelText("Same pulls on every cabinet"));
     pick("Lower drawers", "edge");
@@ -302,7 +302,7 @@ describe("Project setup", () => {
     expect(val("Pull hole")).toBe("5 mm");
     tab("6 · Check");
     expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
-    tab("1 · Hardware");
+    tab("1 · Shop");
     pick("Lower drawers", "bar");
     expect(screen.queryByLabelText("Pilot diameter")).toBeNull();
     pick("Upper doors", "edge");
@@ -350,7 +350,7 @@ describe("Project setup", () => {
     expect(onApply.mock.calls[0][0].shared).toEqual({ hingeMarks: false });
   });
 
-  it("Hardware: a project saved before the styles shows what it had and is applied as it was", () => {
+  it("Shop: a project saved before the styles shows what it had and is applied as it was", () => {
     const { style: _style, ...old } = startPulls(true);
     for (const [pulls, shown] of [[old, "holes"], [{ ...old, goldenwarm: { edgeSetback: 0.009, edgeDiameter: 0.0025, edgeDepth: 0.011 } }, "edge"]] as const) {
       const onApply = open({ ...defaultSetup(), thickness: { carcass: 0.752 * IN, box: null, back: null }, pulls: pulls as ReturnType<typeof startPulls> });
@@ -412,7 +412,7 @@ describe("No grain on a carcass sheet", () => {
 
   it("the saw box reads Finish on the saw, its sentence under it", () => {
     render1({ ...measured, cnc: true, tableSaw: true });
-    tab("1 · Hardware");
+    tab("1 · Shop");
     const label = box("finish-saw").closest("label")!;
     expect(label.textContent).toBe("Finish on the saw");
     expect(label.nextElementSibling?.textContent).toBe("The CNC cuts the dados and holes and scores each outline; the saw cuts the parts out along the scores.");

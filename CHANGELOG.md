@@ -4,6 +4,15 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Project hardware, 2026-12-17)
+
+- **Project setup → Hardware** compares each model in the design with the shop’s counts. Check off the boxes you have verified or show just what to buy. Shopping list shares the counts. The first setup step is now **Shop**.
+- New hardware inventories include the confirmed Rev-A-Shelf 4VLWCSC-1550DM-1. Existing inventories keep their counts.
+
+### Tests (Ladder bases, 2026-12-17)
+
+- The two-row cabinet test allows the room to finish fitting the rows before checking the final layout.
+
 ### Changed (Shop hardware, 2026-12-17)
 
 - The first inch drawer now starts on the ordered 21 in Blum TANDEM 563H before Project setup. The first trash option in inches is the planned 50 qt 4WCSC. The smaller bin on hand no longer counts as a 50 qt kit.

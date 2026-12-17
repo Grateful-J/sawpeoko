@@ -93,7 +93,9 @@ test("both on a ladder project keeps the uppers off the ladder", async ({ page }
     new MutationObserver(() => said.push(document.querySelector(sel)?.textContent ?? "")).observe(document.body, { childList: true, subtree: true, characterData: true });
   }, `[data-panel="${roomPanel}"] [data-note="status"]`);
   await run(page, "2").click();
-  await expect(status(page)).toHaveText("Layout fits. 4 cabinets on 2 runs.");
+  // Four cabinets and the ladder commit first. The room then fits both rows in a second
+  // batch before publishing its status. Keep watching for transient problems throughout.
+  await expect(status(page)).toHaveText("Layout fits. 4 cabinets on 2 runs.", { timeout: 30_000 });
   expect(await page.evaluate(() => (window as unknown as { said: string[] }).said.filter((t) => /problem/.test(t)))).toEqual([]);
   expect(await topNames(page)).toContain("Base frame 1");
   near((await cab(page, "A1 · Base 1")).t[2], 3.5);
