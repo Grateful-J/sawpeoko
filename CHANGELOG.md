@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Old cabinet records, 2026-12-16)
+
+- A kitchen you changed, saved, opened and changed again could take a base frame for a cabinet you had replaced: the count was too high, and a button that fixes every cabinet could have built one that was not there. Opening a file now drops what it kept of cabinets and frames no longer in it. A file made this way before is put right when you open it.
+
 ### Fixed (Shopping list, 2026-12-16)
 
 - The Rev-A-Shelf spice pull-out is on the shopping list, with its part number (**Upright · one pull-out** and **Upright · two pull-outs**). It was drawn in the cabinet and never listed. It brings its own slides. A cabinet made before lists it once you change anything on it.
