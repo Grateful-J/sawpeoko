@@ -771,6 +771,11 @@ function details() {
     if (isKit()) {
       const k = TRASH_KITS[/** @type {keyof typeof TRASH_KITS} */ (s.trashUnit)];
       out.push(help(`Needs ${k.open.width} × ${k.open.depth} × ${k.open.height} in inside. One 50 qt bin; screws to the bottom, front on its brackets.`));
+      if (k.screws) {
+        out.push({ type: "checkbox", id: "hingeMarks", label: "Mark its screws", value: s.hingeMarks === true });
+        if (s.hingeMarks && s.front !== "overlay") out.push(help("Not cut with an inset front: use the template in the pull-out's box."));
+        else if (s.hingeMarks && frontLam(s)) out.push(help("Not cut on the front: the laminate you glue on after would cover the marks."));
+      }
     } else if (isTrash()) {
       out.push(pick("trashBins", "Bins", s.trashBins, [["deep", "Two, front to back"], ["side", "Two, side by side"], ["one", "One"]]));
       out.push(pick("bin", "Bin", s.bin, [...Object.entries(BINS).map(([k, b]) => /** @type {[string, string]} */ ([k, b.label])), ["custom", "Other: measure it"]]));

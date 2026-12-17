@@ -57,6 +57,8 @@ describe("hinge screw marks", () => {
       const off = plan(s, metric);
       expect(plan(clean({ ...s, hingeMarks: false }, metric), metric), id).toEqual(off);
       const on = plan({ ...s, hingeMarks: true }, metric);
+      // A bought trash pull-out has no doors: its own screws are marked (cabinet-trashkit.test.ts).
+      if (id === "trash-kit") continue;
       // Its hinges are 1 in from the doors' ends, so Blum's screw is 2.9 mm from the edge (25.4 - 22.5): refused, not cut.
       if (id === "farmhouse") {
         expect(on.error).toMatch(/hinge screw's mark lands on .*an edge\. Change the hinge inset\./);

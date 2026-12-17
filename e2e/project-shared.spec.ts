@@ -100,3 +100,21 @@ test("what a row's button changed on the selected cabinet stays when the panel c
   await expect(offer).toHaveCount(0);
   await expect(page.locator(`[data-panel="${rows}"] button`, { hasText: "Remove its toe kick" })).toHaveCount(0);
 });
+
+test("a bought trash pull-out made before takes its screw marks with one button, and one box turns them off", async ({ page }) => {
+  test.setTimeout(120_000);
+  const offer = await madeBefore(page, "trash-kit", "Trash 1");
+  await openSection(page, "secLayout");
+  const marks = fld(page, panel, "hingeMarks");
+  await expect(marks).not.toBeChecked();
+  await offer.click();
+  await expect(marks).toBeChecked();
+  await page.screenshot({ path: test.info().outputPath("trash.png") });
+  await marks.click();
+  await expect(marks).not.toBeChecked();
+  // Off in the cabinet too, as its own choice: selected again it is still off, and nothing offers them.
+  await empty(page);
+  await selectCabinet(page, "Trash 1");
+  await expect(marks).not.toBeChecked();
+  await expect(offer).toHaveCount(0);
+});
