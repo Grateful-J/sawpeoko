@@ -81,11 +81,9 @@ test("two carcass sheets: both in the stock library, a Sheet select, each cabine
   const rowsOf = (re: RegExp) => cuts.filter((r) => re.test(r.material ?? "")).reduce((k, r) => k + r.qty, 0);
   for (const [name, t] of [["Laminated birch", T1], ["Baltic birch", T2]] as const) {
     const parts = on(`4 x 4 sheet, 3/4 (${name})`);
-    // The ladder bases have no sheet's name on them: they are cut from the project's main sheet, and drawn for it.
-    const ladder = parts.filter((x) => x.name.startsWith("Base "));
-    expect(ladder.length > 0, `ladder parts on ${name}`).toBe(name === "Laminated birch");
-    expect(parts.length - ladder.length, `${name} parts on its sheet`).toBe(rowsOf(new RegExp(`· ${name}$`)));
-    expect(parts.length).toBeGreaterThan(ladder.length);
+    expect(parts.length, `${name} parts on its sheet`).toBe(rowsOf(new RegExp(`· ${name}$`)));
+    expect(parts.length).toBeGreaterThan(0);
+    // A ladder base too: named for its row's sheet, and drawn at that sheet's thickness.
     for (const q of parts) expect(q.size[0] / IN, q.name).toBeCloseTo(t, 3);
   }
 });

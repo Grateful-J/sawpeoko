@@ -175,20 +175,24 @@ describe("the base frame's start", () => {
     expect(ladderFor(draft, make("frame", null))).toBe(draft);
     expect(ladderFor(draft, null)).toBe(draft);
   });
-  it("a plywood ladder is cut from the project's sheets: one kept at another thickness takes the main sheet's", () => {
-    const on = (box: number | null, stocks: unknown[]) => readProject({ v: 1, stocks, base: "frame", facing: null, box, back: null, heights })!;
-    const p = on(0.5 * IN, [{ name: "", thickness: 0.78 * IN }, { name: "Walnut", thickness: 0.74 * IN }]);
+  it("a plywood ladder is drawn at its row's carcass sheet: the starting thickness, or another project's, is no sheet it has", () => {
+    const start = normalizeBase(null, false).thickness;
+    const p = readProject({ v: 1, stocks: [{ name: "Birch", thickness: 0.78 * IN }, { name: "Walnut", thickness: 0.709 * IN }], base: "frame", facing: null, box: 0.5 * IN, back: null, heights })!;
     const at = (thickness: number, more = {}) => normalizeBase({ height: 3.5 * IN, thickness, ...more }, false);
-    expect(ladderFor(at((23 / 32) * IN), p)).toEqual(at(0.78 * IN));
-    expect(ladderSheet(at((23 / 32) * IN, { stock: "saw" }), p).thickness).toBe(0.78 * IN);
-    // A lumber ladder's thickness on a plywood one is no sheet at all.
-    expect(ladderSheet(at(1.5 * IN), p).thickness).toBe(0.78 * IN);
-    for (const t of [0.78, 0.74, 0.5]) expect(ladderSheet(at(t * IN), p).thickness).toBe(t * IN);
-    const lumberFrame = at(1.5 * IN, { stock: "lumber" });
-    expect(ladderSheet(lumberFrame, p)).toBe(lumberFrame);
-    const typed = at(0.7 * IN);
-    expect(ladderSheet(typed, on(null, []))).toBe(typed);
-    expect(ladderSheet(typed, null)).toBe(typed);
+    const on = (b: ReturnType<typeof at>, carcass: number, project: typeof p | null = p) => ladderSheet(b, project, carcass * IN, start).thickness / IN;
+    expect(on(at(start), 0.78)).toBeCloseTo(0.78, 9);
+    // The sheet it is named for, not the project's main one.
+    expect(on(at(start), 0.709)).toBeCloseTo(0.709, 9);
+    expect(on(at(0.78 * IN), 0.709)).toBeCloseTo(0.709, 9);
+    expect(on(at(0.7 * IN, { stock: "saw" }), 0.78)).toBeCloseTo(0.78, 9);
+    // Typed for the drawer box sheet; lumber; and no project: what was typed stays, the starting one follows the cabinet.
+    expect(on(at(0.5 * IN), 0.78)).toBeCloseTo(0.5, 9);
+    expect(on(at(1.5 * IN, { stock: "lumber" }), 0.78)).toBeCloseTo(1.5, 9);
+    expect(on(at(0.6 * IN), 0.75, null)).toBeCloseTo(0.6, 9);
+    expect(on(at(start), 0.75, null)).toBeCloseTo(0.75, 9);
+    const same = at(start);
+    expect(ladderSheet(same, p, start, start)).toBe(same);
+    expect(ladderSheet(same, p, undefined, start)).toBe(same);
   });
   it("leaves a field the draft already held, and everything without heights or a ladder base", () => {
     expect(ladderStart(make("frame"), { height: 0.1 }, lumber)).toEqual({});

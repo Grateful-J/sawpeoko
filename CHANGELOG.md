@@ -21,7 +21,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Fixed (Ladder base sheet, 2026-12-16)
 
-- A plywood ladder base is drawn at your project's sheet thickness. It stayed at 23/32 in whatever you had measured, and then could not be cut. One you set to another of the project's sheets stays there.
+- A plywood ladder base is drawn at the thickness of the sheet its row's cabinets are cut from. It stayed at 23/32 in whatever you had measured, and then could not be cut. One you set to the drawer box sheet stays there.
 
 ### Fixed (Cabinet panel in a new file, 2026-12-16)
 

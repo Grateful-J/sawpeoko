@@ -352,25 +352,25 @@ export function ladderStart(project, kept, lumber) {
  * layout fills): the frame draft, at the project's ladder height when the project has heights. The project's cabinets are sized
  * to stand on that ladder, so a draft kept from before the project was opened would leave their tops off its height.
  * Without a frame base or heights, the draft as it is.
- * @template {{ height: number, thickness: number, stock: string }} T
- * @param {T} draft @param {{ heights?: Heights | null, base: "toekick" | "frame", stocks?: { thickness: number }[], box?: number | null } | null} project @returns {T}
+ * @template {{ height: number }} T
+ * @param {T} draft @param {{ heights?: Heights | null, base: "toekick" | "frame" } | null} project @returns {T}
  */
 export function ladderFor(draft, project) {
-  const on = ladderSheet(draft, project);
   const h = project?.base === "frame" ? project.heights?.ladder : undefined;
-  return typeof h === "number" && Number.isFinite(h) && h > 0 && h !== on.height ? { ...on, height: h } : on;
+  return typeof h === "number" && Number.isFinite(h) && h > 0 && h !== draft.height ? { ...draft, height: h } : draft;
 }
 
 /**
- * The frame draft on the project's sheets. A plywood ladder is cut from them, so one kept at a thickness that is none of them (the
- * starting 23/32 in, or what another project measured) is the main sheet's; one typed to the project's other sheet, or to its
- * drawer box's, stays. Lumber is not a sheet, and a project with no sheet measured changes nothing.
+ * A new frame on the sheet it is cut from. A plywood ladder takes the name of the row's first cabinet's carcass sheet, so it is
+ * drawn at that sheet's thickness: at the starting 23/32 in, or at what another project measured, it had no sheet to be cut from.
+ * A thickness typed for another sheet stays: the project's drawer box sheet's or, with no project sheets, any but the starting one.
+ * Lumber is not a sheet.
  * @template {{ thickness: number, stock: string }} T
- * @param {T} draft @param {{ stocks?: { thickness: number }[], box?: number | null } | null} project @returns {T}
+ * @param {T} draft @param {{ stocks?: unknown[], box?: number | null } | null} project @param {number | undefined} carcass the row's first cabinet's @param {number} start the thickness a frame starts at @returns {T}
  */
-export function ladderSheet(draft, project) {
-  const main = project?.stocks?.[0];
-  if (!main || draft.stock === "lumber") return draft;
-  const sheets = [...(project?.stocks ?? []).map((x) => x.thickness), ...(project?.box ? [project.box] : [])];
-  return sheets.some((t) => Math.abs(t - draft.thickness) < 1e-6) ? draft : { ...draft, thickness: main.thickness };
+export function ladderSheet(draft, project, carcass, start) {
+  const is = (/** @type {number} */ t) => Math.abs(t - draft.thickness) < 1e-6;
+  if (draft.stock === "lumber" || !carcass || is(carcass)) return draft;
+  const typed = project?.stocks?.length ? !!project.box && is(project.box) : !is(start);
+  return typed ? draft : { ...draft, thickness: carcass };
 }
