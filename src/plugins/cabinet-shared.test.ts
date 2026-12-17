@@ -113,6 +113,16 @@ describe("hinge screw marks for the whole project", () => {
     }
   });
 
+  it("a bought trash pull-out made before is offered its screws' marks, only where the maker's drawing was read", () => {
+    const s = preset("trash-kit");
+    expect(differences(s, old(), String)).toEqual([{ text: "screw marks not the project's", fix: "shared", label: "Use the project's screw marks" }]);
+    const on = take(s, old().shared!);
+    expect(on.hingeMarks).toBe(true);
+    expect(differences(on, old(), String)).toEqual([]);
+    expect(sized(nextDraft(s, old(), false)).hingeMarks).toBe(true);
+    for (const x of [{ ...s, trashUnit: "rv-4vlwcsc" as const }, { ...s, trashUnit: "built" as const }, { ...s, hardware: false }]) expect(sharedPatch(x, { hingeMarks: true })).toEqual({});
+  });
+
   it("every starting cabinet builds from a panel that has them, inch and metric", () => {
     for (const metric of [false, true])
       for (const id of [...PRESETS.map((p) => p.id), ...SPECIAL_UPPERS.map((p) => p.id)]) {

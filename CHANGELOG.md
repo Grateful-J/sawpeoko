@@ -4,6 +4,14 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Row buttons, 2026-12-16)
+
+- **What a button under Rows changes on the selected cabinet now stays.** The panel kept the settings from before the press, so the next change made there put them back: a toe kick taken off returned, hinge screw marks just added were lost.
+
+### Added (Trash pull-out's screws, 2026-12-16)
+
+- **The Rev-A-Shelf 4WCSC trash pull-out has its screws marked**: eight for its frame in the cabinet's bottom and four for its brackets in the back of the front, from Rev-A-Shelf's drawing and Blum's template. One switch covers it and the hinges: Project setup > Cabinets > **Screw marks**. A cabinet made before takes them with **Use the project's settings**.
+
 ### Fixed (Void filler height, 2026-12-16)
 
 - **A void filler is as tall as the base cabinets beside it.** It took the project's height, so beside lower cabinets its top stood above theirs and the countertop could not lie flat. One already made too tall or too short is said, with **Refit** to make it again.
@@ -26,7 +34,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Hinge screws, 2026-12-16)
 
-- **Every door has its hinge screws marked**, two a cup, where the hinge's own holes are. Project setup > Cabinets > **Hinge screws** turns it off. Doors made before are marked with one button, **Use the project's settings**. Doors you laminate by hand after cutting are not marked, and the cut list says so.
+- **Every door has its hinge screws marked** once the kitchen has a Project setup: two a cup, where the hinge's own holes are. Project setup > Cabinets > **Screw marks** turns it off. Doors made before are marked with one button, **Use the project's settings**. Doors you laminate by hand after cutting are not marked, and the cut list says so.
 
 ### Changed (Hardware tests, 2026-12-16)
 

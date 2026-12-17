@@ -132,7 +132,7 @@ describe("Project setup", () => {
     commit("Facing thickness", "0.9");
     fireEvent.change(screen.getByLabelText("Facing name"), { target: { value: "White laminate" } });
     tab("6 · Check");
-    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toBe("Ladder base, no toe kicksEvery cabinet: hinge screws markedWhite laminate facing, 0.90 mm");
+    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toBe("Ladder base, no toe kicksEvery cabinet: hinge and trash pull-out screws markedWhite laminate facing, 0.90 mm");
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     const a = onApply.mock.calls[0][0];
     expect([a.base, a.facing.name, Math.round(a.facing.thickness * 1e6)]).toEqual(["frame", "White laminate", 900]);
@@ -154,7 +154,7 @@ describe("Project setup", () => {
     fireEvent.change(screen.getByLabelText("Name of the laminate under the uppers"), { target: { value: "Oak" } });
     commit("Its thickness", "0.7");
     tab("6 · Check");
-    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toBe("Every cabinet: hinge screws markedTest blue, 0.90 mm, from 1219 x 3048 mm sheets: edges, both faces of the fronts. Under the uppers: Oak, 0.70 mm");
+    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toBe("Every cabinet: hinge and trash pull-out screws markedTest blue, 0.90 mm, from 1219 x 3048 mm sheets: edges, both faces of the fronts. Under the uppers: Oak, 0.70 mm");
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(onApply.mock.calls[0][0].facing).toEqual({ thickness: expect.closeTo(0.0009, 9), name: "Test blue", sheets: { width: 48 * IN, length: 120 * IN, extra: 0.5 * IN, noGrain: true, fronts: true, under: "other", underName: "Oak", underThickness: expect.closeTo(0.0007, 9) } });
     // Back to a roll: the sheets are forgotten.
@@ -171,7 +171,7 @@ describe("Project setup", () => {
     const sheets = within(screen.getByRole("list", { name: "Sheet changes" })).getAllByRole("listitem").map((l) => l.textContent);
     expect(sheets.some((x) => x?.includes("(Laminated birch)"))).toBe(true);
     expect(sheets.some((x) => x?.includes("(Baltic birch)") && x.includes("added at"))).toBe(true);
-    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toBe("Every cabinet: hinge screws marked");
+    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toBe("Every cabinet: hinge and trash pull-out screws marked");
   });
 
   it("Cabinets: heights are off to start; on shows the fields and the read-out, which follows a typed ceiling; Apply passes them", () => {
@@ -320,7 +320,7 @@ describe("Project setup", () => {
     const onApply = open();
     tab("5 · Cabinets");
     expect(["Fronts", "Gap between fronts", "Hinges", "Shelves"].map(val)).toEqual(["", "", "", ""]);
-    expect(val("Hinge screws")).toBe("on");
+    expect(val("Screw marks")).toBe("on");
     pick("Fronts", "inset");
     expect(screen.getByText(/stay full overlay/)).toBeTruthy();
     commit("Gap between fronts", "3");
@@ -328,7 +328,7 @@ describe("Project setup", () => {
     pick("Shelves", "fixed");
     pick("Hinges", "");
     tab("6 · Check");
-    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toContain("Every cabinet: inset fronts, 3 mm gaps, hinge screws marked, fixed shelves");
+    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toContain("Every cabinet: inset fronts, 3 mm gaps, hinge and trash pull-out screws marked, fixed shelves");
     tab("5 · Cabinets");
     commit("Gap between fronts", "20");
     tab("6 · Check");
@@ -343,9 +343,9 @@ describe("Project setup", () => {
   it("Cabinets: the hinge screws are marked unless turned off, and off stays off", () => {
     const onApply = open();
     tab("5 · Cabinets");
-    pick("Hinge screws", "off");
+    pick("Screw marks", "off");
     tab("6 · Check");
-    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toContain("hinge screws not marked");
+    expect(screen.getByRole("list", { name: "Cabinet defaults" }).textContent).toContain("hinge and trash pull-out screws not marked");
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(onApply.mock.calls[0][0].shared).toEqual({ hingeMarks: false });
   });
