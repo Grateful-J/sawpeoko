@@ -93,6 +93,58 @@ describe("requests", () => {
   });
 });
 
+describe("a request refused for coming too fast", () => {
+  type Req = Extract<PluginMessage, { t: "req" }>;
+  const slow = (id: number) => ({ t: "res" as const, id, ok: false as const, error: "too many requests", code: "busy", wait: 5 });
+  const quiet = () => new Promise((r) => setTimeout(r, 40));
+
+  it("is sent again as it was asked, and the plugin sees only the answer", async () => {
+    const { rt, api, sent } = setup();
+    const params = { title: "Make it", text: "now" };
+    const p = api.ui.confirm(params) as Promise<unknown>;
+    const first = sent[0] as Req;
+    params.text = "changed since";
+    rt.receive(slow(first.id));
+    expect(sent).toHaveLength(1);
+    await quiet();
+    expect(sent).toEqual([first, first]);
+    rt.receive({ t: "res", id: first.id, ok: true, value: true });
+    await expect(p).resolves.toBe(true);
+  });
+
+  it("goes before what is asked while it waits, at most 50 at a time", async () => {
+    const { rt, api, sent } = setup();
+    const all = Array.from({ length: 70 }, () => api.model.stats() as Promise<unknown>);
+    const ids = sent.map((m) => (m as Req).id);
+    sent.length = 0;
+    for (const id of [...ids].reverse()) rt.receive(slow(id));
+    all.push(api.model.solids() as Promise<unknown>);
+    expect(sent).toHaveLength(0);
+    await new Promise<void>((r) => { const look = () => (sent.length ? r() : void setTimeout(look, 0)); look(); });
+    expect(sent.length).toBe(50);
+    await quiet();
+    expect(sent.map((m) => (m as Req).id)).toEqual([...ids, ids.at(-1)! + 1]);
+    for (const m of sent) rt.receive({ t: "res", id: (m as Req).id, ok: true, value: 1 });
+    await expect(Promise.all(all)).resolves.toHaveLength(71);
+    // Nothing is held any more: the next goes at once.
+    void api.model.stats();
+    expect(sent).toHaveLength(72);
+  });
+
+  it("gives up in the end", async () => {
+    const { rt, api, sent } = setup();
+    const p = api.model.stats() as Promise<unknown>;
+    const now = Date.now;
+    try {
+      Date.now = () => now() + 60_000;
+      rt.receive(slow((sent[0] as Req).id));
+    } finally {
+      Date.now = now;
+    }
+    await expect(p).rejects.toMatchObject({ code: "busy" });
+  });
+});
+
 describe("events (lane 15)", () => {
   it("an event the host refuses rejects `ready`, drops the listener and logs it", async () => {
     const { rt, api, sent, last } = setup();

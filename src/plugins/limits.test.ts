@@ -164,6 +164,8 @@ describe("rates and work in flight", () => {
     await flush();
     const answers = Array.from({ length: 20 }, (_, i) => c.answer(i + 1) as Extract<HostMessage, { t: "res" }> | undefined);
     expect(answers.filter((a) => a?.ok === false && a.code === "busy").length).toBeGreaterThanOrEqual(10);
+    // Each says when to come again: half the burst's worth of time.
+    expect(answers.filter((a) => a?.ok === false).every((a) => a?.ok === false && a.wait === 250)).toBe(true);
     expect(m.get(id)!.status).toBe("running");
     for (let i = 100; i < 260; i++) c.fromPlugin({ t: "req", id: i, method: "model.stats", params: null });
     await flush();
