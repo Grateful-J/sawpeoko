@@ -155,7 +155,7 @@ Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pair
 | The ordered runner, not the longest that fits | The first inch draft and Project setup’s **Apply** start new inch cabinets on the 21 in runner; a drawer cabinet too shallow for it is refused. A cabinet already made keeps its own. | Built |
 | What the kitchen needs against what was ordered | Project setup → Hardware and Shopping list share the order. Verify each model and count, then filter to what is short. | Built |
 | All of it tried in scrap | Three scrap pieces with the holes for hinges, plates, pulls, pins and runner hooks, as Carbide Create files, and a log of what fitted: [HARDWARE-TESTS.md](HARDWARE-TESTS.md). | **3/4 in hardware passed 2026-12-16**, on one board with every hole. Left: the 1/2 in and 1/4 in scrap, the locking devices and the dealer's laminated sheet |
-| Waste pull-out choices | **Trash pull-out · slim, Rev-A-Shelf 4WCSC**: a plain 13 3/4 x 24 in box with one front on the unit's own brackets, refused under 12 x 22 1/8 x 23 5/8 in inside. The alternative 4VLWCSC stays under Pull-out (11 3/4 in inside). Retailers' figures (`docs/research/hardware-sources.md`): measure the unit before cutting. | Built |
+| Waste pull-out choices | **Trash pull-out · slim, Rev-A-Shelf 4WCSC**: a plain 13 3/4 x 24 in box with one front on the unit's own brackets, refused under 12 x 22 1/8 x 23 5/8 in inside. The first waste preset is the purchased 4VLWCSC (11 3/4 in inside), with [eight optional marks](research/rev-a-shelf-4vlwcsc-sources.md). Retailers' figures (`docs/research/hardware-sources.md`): measure the unit before cutting. | Built |
 
 ## 2d. Sinks and mixed cabinets
 

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Value Line waste pull-out, 2026-12-17)
+
+- The cabinet panel offers the 4VLWCSC-1550DM-1 first among waste kits, recovers eight matching starter marks on rebuild and offers them on new cabinets after a fit check.
+
 ### Added (Window-wall uppers, 2026-12-17)
 
 - Four editable upper-cabinet examples and an offline comparison show how cabinet and microwave doors share the corner.
