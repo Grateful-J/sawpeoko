@@ -200,7 +200,7 @@ Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pair
 | Step | What you get | Status |
 |---|---|---|
 | What is cut and what is left | **Cut list > Progress**: mark sheets cut and parts failed, cut the cabinet you want first, lay out only what is left, and see what a changed measurement does to parts already cut ([PROGRESS.md](PROGRESS.md)). | Built |
-| Every device in the house | A Home Assistant app: Sawpeoko in the sidebar, and on every computer, tablet and phone at `http://homeassistant.local:8765` ([HOME-ASSISTANT.md](HOME-ASSISTANT.md)). Next: a scanned part label opens that part's card on the phone. | Built 2026-12-18, not installed yet |
+| Every device in the house | A Home Assistant app: Sawpeoko in the sidebar, and on every computer, tablet and phone at `http://homeassistant.local:8765` ([HOME-ASSISTANT.md](HOME-ASSISTANT.md)). A scanned part label opens that part's card on a phone (**Shop Mode › Parts & labels › Send to phones**). | Built 2026-12-18, not installed yet |
 
 ## 5. Review by a chat agent
 

@@ -28,8 +28,10 @@ export const ticketsOf = (sheets:LogSheet[]) => sheets.flatMap(s=>s.parts.map(p=
 
 export function findTickets(log:CutLog, query:string, tickets=ticketsOf(log.sheets)) {
   const q=query.trim().toUpperCase();
+  // A label printed after Send to phones holds a link to its card (phones.ts): a scanner types that.
+  const code=/^HTTPS?:\/\/[^/]+\/P\/(SHOP-[0-9A-F]+)$/.exec(q)?.[1] ?? (q.startsWith("SHOP-") ? q : "");
   return tickets.filter(t=>{
-    if(q.startsWith("SHOP-")) return t.scan===q;
+    if(code) return t.scan===code;
     return [t.ref,t.role,t.p.shop?.part,t.p.shop?.kit,t.p.cab,t.p.name,t.s.stock,t.p.material,log.places?.[t.key],log.places?.[t.bag]]
       .some(v=>v?.toUpperCase().includes(q));
   });

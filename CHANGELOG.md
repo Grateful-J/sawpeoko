@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Part cards on phones, 2026-12-18)
+
+- The shop server keeps the parts sent from Home Assistant's sidebar and shows a part's card on a phone at `/P/<label code>`: the rack first, then what the part is. The network port only reads.
+- **Shop Mode › Parts & labels › Send to phones**, when Sawpeoko is opened from Home Assistant: the job's parts go to the box, and labels printed after that hold a link a phone camera opens. A keyboard scanner reading that link finds the piece as before. Labels printed anywhere else are unchanged.
+
 ### Added (Home Assistant, 2026-12-18)
 
 - The app works when opened over plain http from another computer, tablet or phone on the network. CNC export, the cut record, bench checks and shop marks no longer need HTTPS.

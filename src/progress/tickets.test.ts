@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
+import { phoneLink } from "./phones";
 import { assignIds, findTickets, ticket } from "./tickets";
 import { ticketPdf } from "./ticketPdf";
 import { readPdf } from "../cutlist/pdf";
@@ -34,4 +36,26 @@ it("does not give duplicate names the same assembly ID",()=>{
   const sheets=[sample(),sample(4)];
   assignIds(sheets,[],{pieces:[...nest.pieces,...nest.pieces]} as Nesting,(()=>{let i=0;return ()=>({name:"same",id:++i});})());
   expect(sheets[0].parts[0].shop?.kit).not.toBe(sheets[1].parts[0].shop?.kit);
+});
+it("finds a piece from a scanned link, and prints the link only when asked, leaving plain labels as they were",()=>{
+  const s:LogSheet={ no:3, batch:"11111111-2222-4333-8444-555555555555", kind:"sheet", material:"Birch", size:[1800,100000,120000], stock:"Stock",
+    parts:[{ id:"3:6", tag:"6", cab:"I1 · Single", name:"Left side", material:"Birch", at:[1000,2000,20000,50000], shape:{ s:[1800,20000,50000] } }] };
+  const t=ticket(s,s.parts[0]);
+  const log:CutLog={id:"log",v:1,top:3,rev:1,first:[],at:new Date(0).toISOString(),sheets:[s]};
+  const link=phoneLink("http://homeassistant.local:8765",t.scan);
+  expect(findTickets(log,link)).toHaveLength(1);
+  expect(findTickets(log,link.toLowerCase())).toHaveLength(1);
+  expect(findTickets(log,link+"F")).toEqual([]);
+  expect(findTickets(log,"HTTP://BOX/X/"+t.scan)).toEqual([]);
+  // Worked out before this change on the same piece: a plain label is the same file, byte for byte.
+  expect(t.scan).toBe("SHOP-F6305EE812720F56F5B779721FBD0C3416E7356324DCDB8A6FD741EB143FA74B");
+  const plain=ticketPdf([t],"sixteenth");
+  expect(createHash("sha256").update(plain).digest("hex")).toBe("1a805769ce953c7a54b3b8fcce8968b169b3c140370087f4d8dd706ce53f332a");
+  const seen:string[]=[];
+  const linked=ticketPdf([t],"sixteenth",scan=>{seen.push(scan);return phoneLink("http://homeassistant.local:8765",scan);});
+  expect(seen).toEqual([t.scan]);
+  expect(Buffer.from(linked).equals(Buffer.from(plain))).toBe(false);
+  expect(readPdf(linked).text[0]).toContain("I1-LS");
+  // The QR's alphanumeric mode takes no lower case: phoneLink is what keeps it there.
+  expect(()=>ticketPdf([t],"sixteenth",scan=>"http://box/p/"+scan)).toThrow();
 });

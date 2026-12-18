@@ -1,0 +1,77 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { findShop, guessPhone, phoneAddress, phoneLink, phonePart, sendToPhones } from "./phones";
+import { ticket } from "./tickets";
+import type { CutLog, LogSheet } from "./record";
+
+const sheet: LogSheet = { no: 3, batch: "11111111-2222-4333-8444-555555555555", kind: "sheet", material: "Birch", size: [1800, 100000, 120000], stock: "Stock",
+  parts: [{ id: "3:6", tag: "6", cab: "I1 · Single", name: "Left side", material: "Birch", at: [1000, 2000, 20000, 50000], shape: { s: [1800, 20000, 50000] } }] };
+const t = ticket(sheet, sheet.parts[0]);
+const log: CutLog = { id: "job-1", v: 1, top: 3, rev: 1, first: [], at: new Date(0).toISOString(), sheets: [sheet], places: { [t.key]: "A3", [t.bag]: "Bin 4" } };
+const base = "http://homeassistant.local:8765/";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("phone address", () => {
+  it("takes scheme, host and port only", () => {
+    expect(phoneAddress(" http://HomeAssistant.local:8765/ ")).toBe("http://homeassistant.local:8765");
+    expect(phoneAddress("http://192.168.1.20:8765")).toBe("http://192.168.1.20:8765");
+    for (const bad of ["", "homeassistant.local:8765", "http://box:8765/p", "http://box?x=1", "javascript:alert(1)", "http://ho_me:1", "http://a b"]) expect(phoneAddress(bad), bad).toBeNull();
+    expect(guessPhone("homeassistant.local")).toBe("http://homeassistant.local:8765");
+    expect(guessPhone("")).toBe("");
+  });
+
+  it("makes an upper-case link, so the QR keeps to the small alphanumeric set", () => {
+    const link = phoneLink("http://homeassistant.local:8765", t.scan);
+    expect(link).toBe("HTTP://HOMEASSISTANT.LOCAL:8765/P/" + t.scan);
+    expect(link).toMatch(/^[0-9A-Z $%*+\-./:]+$/);
+    expect(() => phoneLink("http://box/path", t.scan)).toThrow(/http:\/\/name:port/);
+  });
+});
+
+describe("a part's card", () => {
+  it("says what the label says, with its rack, bag and place on the sheet", () => {
+    expect(phonePart(t, log, "sixteenth", "Planned")).toEqual({
+      scan: t.scan, role: t.role, name: "Left side", cab: "I1 · Single", ref: t.ref, size: expect.stringContaining(" × "),
+      stock: "Birch", face: "Check plan", band: "Check assembly drawing", grain: "check stock", rack: "A3", bag: "Bin 4", state: "Planned",
+      map: { w: 120000, h: 100000, x: 1000, y: 2000, pw: 20000, ph: 50000 },
+    });
+    expect(phonePart(t, { ...log, places: {} }, "sixteenth", "Planned")).toMatchObject({ rack: undefined, bag: undefined });
+  });
+});
+
+describe("the box", () => {
+  const answer = (body: unknown, init: ResponseInit = {}) => new Response(typeof body === "string" ? body : JSON.stringify(body), { headers: { "content-type": typeof body === "string" ? "text/plain" : "application/json" }, ...init });
+
+  it("is found only when the page came from it and it answers as one", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ send: true, phone: "http://HA.local:8765", parts: 4 })));
+    expect(await findShop(base)).toEqual({ send: true, phone: "http://ha.local:8765", parts: 4 });
+    for (const reply of [
+      () => answer("<!doctype html>", { headers: { "content-type": "text/html" } }),
+      () => answer({ send: "yes", parts: 1 }),
+      () => answer({ send: true, phone: null, parts: 1.5 }),
+      () => answer({}, { status: 404 }),
+      () => { throw new TypeError("offline"); },
+    ]) {
+      vi.stubGlobal("fetch", vi.fn(async () => reply()));
+      expect(await findShop(base)).toBeNull();
+    }
+  });
+
+  it("is sent the job's labelled parts, and its refusal is shown as it says it", async () => {
+    const calls: [string, RequestInit][] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: URL, init: RequestInit) => {
+      calls.push([String(url), init]);
+      return answer({ parts: 1 });
+    }));
+    expect(await sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base)).toBe(1);
+    expect(calls[0][0]).toBe(base + "api/parts");
+    expect(calls[0][1].method).toBe("PUT");
+    expect(JSON.parse(String(calls[0][1].body))).toMatchObject({ v: 1, job: "job-1", phone: "http://homeassistant.local:8765", parts: [{ scan: t.scan, rack: "A3" }] });
+    vi.stubGlobal("fetch", vi.fn(async () => answer("Send from Sawpeoko in Home Assistant's sidebar.\n", { status: 403 })));
+    await expect(sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow("Send from Sawpeoko in Home Assistant's sidebar.");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    await expect(sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow(/did not answer/);
+    await expect(sendToPhones("box", log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow(/http:\/\/name:port/);
+    await expect(sendToPhones("http://box:1", log, [{ ...t, scan: "" }], "sixteenth", () => "Planned", base)).rejects.toThrow(/Include batch index/);
+  });
+});
