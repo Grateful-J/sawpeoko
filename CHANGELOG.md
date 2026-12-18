@@ -6,6 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Fixed (Home Assistant, 2026-12-18)
 
+- Home Assistant starts with direct access off. Save work at the old address before updating and use the sidebar for the editor. To keep printed links, enable read-only cards at the original address in [app settings](docs/HOME-ASSISTANT.md). Only the job just sent prints linked labels. A separate opt-in allows recovery from the old browser.
 - Sent cards survive overlapping reads at startup. The box protects damaged stores from replacement and refuses to assign a printed label to two jobs.
 
 ### Added (Part cards on phones, 2026-12-18)

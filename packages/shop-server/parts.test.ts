@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MOST_JOBS, MOST_PARTS, partsStore, sendable } from "./parts.mjs";
-import { shopHandler } from "./server.mjs";
+import { homeAssistantSettings, settings, shopHandler } from "./server.mjs";
 
 let dir: string, root: string;
 vi.mock("node:fs/promises", { spy: true });
@@ -195,5 +195,64 @@ describe("part cards", () => {
     expect((await store.find(code(2)))?.rack).toBe("A3");
     await store.send(job([part(2)]));
     expect((await store.find(code(1)))?.rack).toBe("B");
+  });
+});
+
+describe("Home Assistant network settings", () => {
+  it("ships with no published port and keeps the watchdog on ingress", () => {
+    const manifest = readFileSync("home-assistant/sawpeoko/config.yaml", "utf8");
+    expect(manifest).toMatch(/^  8080\/tcp: null$/m);
+    expect(manifest).toMatch(/^  allow_direct_editor: false$/m);
+    expect(manifest).toContain('watchdog: "tcp://[HOST]:8099"');
+    const docker = readFileSync("home-assistant/sawpeoko/Dockerfile", "utf8");
+    expect(docker).toContain("ENV SAWPEOKO_PORT=0");
+    expect(docker).toContain("ENV SAWPEOKO_HA_OPTIONS=/data/options.json");
+  });
+
+  it("only an explicit valid origin enables the listener", () => {
+    const base = settings({});
+    for (const phone_origin of [undefined, null, false, 8765, "", "http://public.example:8765", "http://user@shop.local",
+      "http://shop.local:99999", "http://shop.local:0", "http://shop.local/p", "http://shop.local#part", "http://192.168.1.299"]) {
+      expect(homeAssistantSettings(base, { phone_origin })).toMatchObject({ lan: 0, ingress: 8099, phoneOrigin: null });
+    }
+    for (const phone_origin of ["https://shop.example", "http://shop.local:8765", "http://192.168.1.20:8765"]) {
+      expect(homeAssistantSettings(settings({ SAWPEOKO_PORT: "0" }), { phone_origin })).toMatchObject({ lan: 8080, phoneOrigin: phone_origin });
+    }
+  });
+
+  it("requires a separate explicit opt-in to recover work at the old address", () => {
+    const base = settings({});
+    const phone_origin = "http://shop.local:8765";
+    expect(homeAssistantSettings(base, { allow_direct_editor: true }).lan).toBe(0);
+    for (const flag of ["true", 1, undefined, false, null, true]) {
+      expect(homeAssistantSettings(base, { phone_origin, allow_direct_editor: flag }).directEditor).toBe(flag === true);
+    }
+  });
+
+  it("ignores old destinations, pins sends and serves cards only at the configured host", async () => {
+    const parts = partsStore(join(dir, "pinned"));
+    const phoneOrigin = "http://shop.local:8765";
+    const body = JSON.stringify(job([part(1)], { phone: phoneOrigin }));
+    await parts.send(job([part(1)], { phone: "https://previous.example" }));
+    const off = await serve(shopHandler(root, { parts, send: true, phoneOrigin: null }));
+    expect(JSON.parse((await call(off, "GET", "/api/shop")).text)).toMatchObject({ send: false, fixed: true, phone: null });
+    expect((await call(off, "PUT", "/api/parts", body)).status).toBe(403);
+    const sidebar = await serve(shopHandler(root, { parts, send: true, phoneOrigin }));
+    expect(JSON.parse((await call(sidebar, "GET", "/api/shop")).text)).toMatchObject({ send: true, fixed: true, phone: phoneOrigin });
+    expect((await call(sidebar, "PUT", "/api/parts", JSON.stringify(job([part(1)])))).status).toBe(400);
+    expect((await call(sidebar, "PUT", "/api/parts", body)).status).toBe(200);
+    const editor = await serve(shopHandler(root, { parts, direct: true, directEditor: true, phoneOrigin }));
+    const cards = await serve(shopHandler(root, { parts, direct: true, phoneOrigin }));
+    const headers = { host: "SHOP.LOCAL:8765" };
+    expect((await call(editor, "GET", "/", undefined, headers)).status).toBe(200);
+    expect((await call(editor, "GET", "/")).status).toBe(404);
+    expect((await call(editor, "GET", "/api/shop", undefined, headers)).status).toBe(404);
+    expect((await call(editor, "PUT", "/api/parts", body, headers)).status).toBe(404);
+    for (const path of ["/", "/index.html", "/api/shop", "/api/parts", "/P/other/more"]) {
+      expect((await call(cards, "GET", path, undefined, headers)).status).toBe(404);
+    }
+    expect((await call(cards, "PUT", "/api/parts", body, headers)).status).toBe(404);
+    expect((await call(cards, "GET", "/P/" + code(1))).status).toBe(404);
+    expect((await call(cards, "GET", "/P/" + code(1), undefined, headers)).status).toBe(200);
   });
 });

@@ -1,10 +1,14 @@
 # Sawpeoko in Home Assistant
 
-Sawpeoko runs as a Home Assistant app (Home Assistant's new name for an add-on). It is in the sidebar, and every computer, tablet and phone on the house network opens it at `http://homeassistant.local:8765`.
+Open Sawpeoko in the Home Assistant sidebar over trusted HTTPS. Keep Protection mode on. The add-on starts with direct network access off, even if an old host port is still mapped. The editor and CNC exports use the signed-in sidebar.
+
+## Before updating an existing installation
+
+Save any work at the old direct address as project files **before updating**. The sidebar uses different browser storage. Open those files in the sidebar after the update. Back up the app data and clear any old **8080/tcp** host mapping. Remove router forwards and public proxy routes to this port. Direct links on printed labels require the optional setup below. The editor stays off on that port by default.
 
 ## Install it (once)
 
-1. **Home Assistant:** **Settings > Apps > Install app**, search for **Samba share**, then **Install**. On its **Configuration** tab, set a **password** and save. Then **Start**.
+1. **Home Assistant:** **Settings > Apps > Install app**, search for **Samba share**, then **Install**. Choose a unique password. For a dedicated transfer, set `enabled_shares` to just `local_apps` and restrict `allow_hosts` to the Mac. Require signing if supported. Check other uses before changing an existing share. Save and start. See [Samba options](https://github.com/home-assistant/addons/blob/master/samba/DOCS.md).
 2. **Mac:** in Finder, **Go > Connect to Server** (Cmd + K), type `smb://homeassistant.local`, then **Connect**. Sign in as `homeassistant` with that password and pick **local_apps**. It mounts at `/Volumes/local_apps`.
 3. **Terminal, in the sawhorse folder:**
 
@@ -12,37 +16,27 @@ Sawpeoko runs as a Home Assistant app (Home Assistant's new name for an add-on).
    npm run ha:app -- --to /Volumes/local_apps
    ```
 
-   It builds the app (about a minute). The last line reads `ha:app: copied to /Volumes/local_apps/sawpeoko`.
+   Check the final copy confirmation. Eject the share. If Samba is just for installs, stop it and disable Start on boot between transfers.
 4. **Home Assistant:** **Settings > Apps > Install app**. In the top-right menu (⋮), choose **Check for updates**, then refresh the page. Under **Local apps**, pick **Sawpeoko**, then **Install**. The box builds it, which takes a few minutes on a Raspberry Pi. Then **Start**, and turn on **Show in sidebar** and **Watchdog**.
-5. **Check it:** the app's **Log** tab reads `Sawpeoko is up on port 8080 for the network, 8099 for Home Assistant`. Open **Sawpeoko** in the sidebar. On a phone on the same Wi-Fi, open `http://homeassistant.local:8765`. If the phone cannot find it (some Android phones), use the box's address from **Settings > System > Network**, like `http://192.168.1.20:8765`.
-
-If a step goes wrong, send back the text of the app's **Log** tab. If Sawpeoko does not show under Local apps, send the lines that mention `sawpeoko` under **Settings > System > Logs**, with **Supervisor** chosen in the top-right menu.
+5. Check that the app log reports port 8099 for Home Assistant. Open the sidebar and verify the old direct port is unreachable. Keep **phone_origin** unset and **8080/tcp** empty unless you need direct phone links.
 
 ## Update it
 
-Run step 3 again. Then, on **Settings > Apps > Sawpeoko**, press **Update**. If it is not offered, choose **Check for updates** in the app store menu first.
+Follow the backup and migration steps above. Repeat the transfer, then choose **Settings > Apps > Sawpeoko > Update**. If necessary, choose **Check for updates** in the app store first.
 
-## What to expect
+## Optional part labels on phones
 
-- Everything works from the network address, Carbide Create files included.
-- Each browser keeps its own projects, as before. The phone does not see the Mac's projects. Carry a project as a file.
-- **Save** downloads the file. Browsers save in place only over HTTPS.
-- The network address has no password. Anyone on your Wi-Fi can open the app, but no project is kept on the box. Do not forward port 8765 on the router.
+By default a label holds only a part code. A keyboard scanner works offline. Enable phone links only on a trusted network. Anyone with network access and a known label can read the card without a login. HTTP can be read or changed in transit. Never forward the port to the internet.
 
-## Part labels on phones
+1. In **Configuration**, set **phone_origin** to the address your phone will use, without a path or trailing slash. For example, use `http://homeassistant.local:8765` or the box's private IPv4 address with the same port. For previous labels use the exact original address.
+2. Under **Network**, map **8080/tcp** to the matching port, here `8765`. Save and restart. Only card URLs work. The root page and shop API return 404. A trusted HTTPS proxy must terminate TLS, preserve the original Host header and stay private. The card listener itself speaks HTTP.
+3. In the sidebar, open the project, save CNC files with **Include batch index**, then open **Shop Mode › Parts & labels**. Check the fixed address, save racks and bags, press **Send to phones**, then **Print labels**. Scan one before printing the batch.
+4. Send again after changes or reopening the panel. Only the current acknowledged job gets linked labels. Backups include the newest 50 jobs.
+5. To turn cards off, remove **phone_origin**, clear **8080/tcp**, save and restart. Check a previously working link.
 
-Scan a part label with a phone's camera and it opens that part's card: the rack first, then the part, its cabinet, size, face, band, grain, hardware bag and where it sat on the sheet.
+## Recover work at the old address
 
-1. **Mac:** open **Sawpeoko from Home Assistant's sidebar**. Sending works only there, because Home Assistant has signed you in. The network address can read cards but cannot send.
-2. Open the project. Save the CNC files with **Include batch index** ticked.
-3. **Shop Mode › Parts & labels:** save the racks and bags you know. Check **Phone address**: it is what phones open, like `http://homeassistant.local:8765`. If an Android phone cannot open that name, type the box's number address instead.
-4. Press **Send to phones**. It says `Sent 9 parts.` Then **Print labels**.
-5. **Phone:** point the camera at a label and tap the link.
-
-- The card shows what was sent. After moving a part to another rack, save it and send again. The label stays the same.
-- Labels printed before sending, or printed anywhere but Home Assistant, hold only the bare code, as before. A keyboard scanner finds a piece from either kind.
-- A label this box was not sent opens a page that says how to send it.
-- Parts are kept in Sawpeoko's own folder on the box, which Home Assistant's backups include. It keeps the 50 newest jobs.
+If an unsaved project is still in the old browser, use a trusted isolated network. Enable the steps above with the exact previous address and set **allow_direct_editor** to true. Save and restart. This temporarily serves the editor without a login to anyone who can reach the port. Open the old address in the same browser profile and save your work as a file. Turn **allow_direct_editor** off and restart immediately. Close the port too if phone cards are unnecessary. Use the signed-in sidebar for CNC files. The direct port never exposes the shop API.
 
 ## Protect saved cards
 
@@ -55,7 +49,7 @@ If the box cannot read its saved cards, it refuses to overwrite them. Save a cop
 | Piece | What it does |
 |---|---|
 | `home-assistant/sawpeoko/` | The app's `config.yaml`, `Dockerfile` and `DOCS.md` (the app's own Documentation tab). |
-| `packages/shop-server/server.mjs` | Serves the built app. Node's own modules only. Port 8080 (8765 on the box) for the network. Port 8099 for the sidebar, which answers Home Assistant's Supervisor (172.30.32.2) alone, as the [ingress guide](https://contributors.home-assistant.io/apps/guides/ingress/) asks. |
+| `packages/shop-server/server.mjs` | Serves the built app. Node's own modules only. Internal port 8080 serves optional cards and separately enabled editor recovery via [app options](https://contributors.home-assistant.io/apps/guides/options/). Port 8099 for the sidebar, which answers Home Assistant's Supervisor (172.30.32.2) alone, as the [ingress guide](https://contributors.home-assistant.io/apps/guides/ingress/) asks. |
 | `scripts/ha-app.mjs` | `npm run ha:app`: the production build, the server and the app folder in `dist-ha/sawpeoko`, with a version that only goes up (`2026.12.18.1532`), copied with `--to`. |
 | `packages/shop-server/parts.mjs` | The sent parts and the phone card. `PUT /api/parts` on the sidebar's port only, every field checked, kept in `/data/parts.json`. `GET /P/<label code>` is the card: no script, its own strict policy. |
 | `src/progress/phones.ts` | **Send to phones** and the link a label's QR holds: `HTTP://<BOX>:8765/P/SHOP-…`, upper case so the QR stays in its small alphanumeric mode. |
