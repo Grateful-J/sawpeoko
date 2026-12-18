@@ -58,7 +58,7 @@ import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer, selectedOf, standingIn } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
-import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
+import { bareRanges, doorHit, openMicrowaves, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -3391,7 +3391,7 @@ const hasPieces = (row) => row.some((c) => c.ends && (c.ends.left.length || c.en
 let diffsNow = [];
 /** The doors and drawers that cannot open, per cabinet, as of the last sync (clearance.js): one line per clash or
  * warning, and the cabinet's hinge side when hinging it the other way would clear its door. */
-let clashesNow = /** @type {{ id: number, name: string, hinge: "left" | "right", lines: import("./clearance.js").Line[] }[]} */ ([]);
+let clashesNow = /** @type {{ both: boolean, id: number, name: string, hinge: "left" | "right", lines: import("./clearance.js").Line[] }[]} */ ([]);
 /** What that check left out, as of the last sync: said, since an empty list would read as a pass. */
 let uncheckedNow = /** @type {import("./clearance.js").Line[]} */ ([]);
 /** The base frames off the floor, from the last sync (follow.js offFloor). @type {ReturnType<typeof offFloor>} */
@@ -3508,12 +3508,17 @@ async function clashesOf(snap) {
     const room = snap.nodes.find((n) => n.kind === "group" && n.parent == null && (n.name === "Room" || n.label === "Room"));
     /** @type {{ name: string, min: number[], max: number[] }[]} */
     const solids = [];
+    /** @type {ReturnType<typeof openMicrowaves>} */
+    let opened = [];
     let moved = false;
     if (room) {
       const home = worldOf(snap.byId, room.id);
       moved = !unturned(home) || home.translation.some((v) => Math.abs(v) > 1e-9);
-      if (!moved)
-        for (const x of await model.solids()) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.tag === "Room walls" ? roomWall(x.name) : (x.name ?? "an appliance"), min: x.min, max: x.max });
+      if (!moved) {
+        const scene = await model.solids();
+        opened = openMicrowaves(scene);
+        for (const x of scene) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.tag === "Room walls" ? roomWall(x.name) : (x.name ?? "an appliance"), min: x.min, max: x.max });
+      }
     }
     const say = said;
     const ranges = bareRanges(solids);
@@ -3536,7 +3541,10 @@ async function clashesOf(snap) {
       const blind = blindOn(s) ? (s.blind === "right" ? { x0: s.width - s.blindWidth, x1: s.width } : { x0: 0, x1: s.blindWidth }) : null;
       const lines = frontLines({ name: c.name, zones, travel: runner ? runner.nl * MM : 0, runner: runner ? `${runner.part}, ${runner.nl} mm` : "", blind, pulls: pullsOf(c.sizes) }, obstacles, say);
       const hinge = /** @type {"left" | "right"} */ (s.hingeSide === "left" ? "right" : "left");
-      return lines.length ? [{ id: c.id, name: c.name, hinge, lines }] : [];
+      // Conditional conflicts do not imply the door is blocked on its own or that a hinge swap is safe.
+      const both = opened.length && zones.leaves.length ? obstaclesOf(c, [], opened) : [];
+      const crosses = zones.leaves.some(leaf => doorHit(leaf, both));
+      return lines.length || crosses ? [{ id: c.id, name: c.name, hinge, lines, both: crosses }] : [];
     });
     return { clashes, unchecked: notChecked({ moved, cabinets, pulls, ranges }) };
   } catch (e) {
@@ -3550,7 +3558,7 @@ async function clashesOf(snap) {
 function clashFields() {
   /** @type {Field[]} */
   const out = [];
-  if (clashesNow.length) out.push(heading("Cannot open"));
+  if (clashesNow.some(d => d.lines.length)) out.push(heading("Cannot open"));
   let shown = 0;
   let more = 0;
   for (const d of clashesNow) {
@@ -3565,6 +3573,14 @@ function clashFields() {
     });
   }
   if (more) out.push(help(`And ${more} more.`));
+  const together = clashesNow.filter(d => d.both);
+  if (together.length) out.push(heading("Both doors open"));
+  for (const d of together.slice(0, MOST_CLASHES)) {
+    out.push({ type: "note", id: "both_" + d.id, tone: "warning",
+      text: d.name + " may hit the microwave door when it is open to 90°. Open one at a time.",
+      more: "The preview holds the microwave door at 90° and checks the cabinet swing up to 90°. Verify the actual hinge, stops and handles on site." });
+  }
+  if (together.length > MOST_CLASHES) out.push(help("And " + (together.length - MOST_CLASHES) + " more."));
   if (uncheckedNow.length) out.push(heading("Not checked"));
   uncheckedNow.slice(0, MOST_CLASHES).forEach((l, i) => out.push({ type: "note", id: `unchecked_${i}`, text: l.text, more: l.why, tone: "warning" }));
   if (uncheckedNow.length > MOST_CLASHES) out.push(help(`And ${uncheckedNow.length - MOST_CLASHES} more.`));
