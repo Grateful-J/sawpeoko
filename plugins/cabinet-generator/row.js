@@ -286,7 +286,17 @@ export function baseDefaults(metric) {
 }
 
 /** What lumber starts at: a 2x4 (1 1/2 in, 38 mm), 8 ft (2400 mm) long. @param {boolean} metric */
-export const lumberDefaults = (metric) => (metric ? { thickness: 38 * MM, maxLength: 2400 * MM, joints: /** @type {const} */ ("butt") } : { thickness: 1.5 * IN, maxLength: 96 * IN, joints: /** @type {const} */ ("butt") });
+export const lumberDefaults = (metric) => ({
+  stock: /** @type {const} */ ("lumber"),
+  thickness: metric ? 38 * MM : 1.5 * IN,
+  maxLength: metric ? 2400 * MM : 96 * IN,
+  joints: /** @type {const} */ ("butt"),
+});
+
+/** Imported frames can have a component label but no instance name. Keep
+ * the name that identifies the frame on the cut list through refits.
+ * @param {{ name: string | null, label: string }} node */
+export const frameName = node => node.name ?? node.label;
 
 /** Plywood strips with the long rails ripped on the track saw from a 4 x 8: rails up to 95 in
  * (2420 mm), what a 4 x 8 takes inside the saw's 1/4 in (6 mm) trim, and butted sleepers (a

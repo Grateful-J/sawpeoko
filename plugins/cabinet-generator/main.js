@@ -27,7 +27,7 @@ import { savedMarks } from "./valueLine.js";
 import { stayHidden } from "./hidden.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
-import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, hangRefusal, hangZ, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
+import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, frameName, freeName, hangRefusal, hangZ, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, standOut, trimChecks, trimEnds } from "./trim.js";
 import { PAN, cookwareFit, panRoom, replaceBlind, withoutPan } from "./panbase.js";
 import { insert, JARS, onTracks } from "./spiceinserts.js";
@@ -3243,7 +3243,7 @@ async function ladderUnder(ids) {
   if (v.kind !== "row") return null;
   if (!v.base) return (await buildBaseNow({ kind: "make", sizes: ladderFor(baseDraft, snap.project) }))?.name ?? null;
   await fitLadderToNew(ids[0]);
-  return v.base.node.name ?? null;
+  return frameName(v.base.node);
 }
 
 // --- rows and base frames -------------------------------------------------------------------
@@ -3728,7 +3728,7 @@ function rowsBody() {
       if (note.fit) out.push({ type: "button", id: "fitBase", label: "Fit the ladder to the row", primary: true });
       for (const j of note.join ?? []) out.push({ type: "button", id: `joinBase_${j.keep}`, label: j.label, primary: (note.join ?? []).length === 1 });
     }
-    out.push({ type: "button", id: "selectBase", label: `Select ${v.base.node.name ?? "its base frame"}` });
+    out.push({ type: "button", id: "selectBase", label: `Select ${frameName(v.base.node)}` });
     return out;
   }
   // The button and what it makes first, the sizes to change under them: the button was under fifteen fields.
@@ -3787,7 +3787,7 @@ async function explainRows() {
   if (!row.length) fields.row = { text: `No cabinets stand on ${v.kind === "base" ? (v.base.node.name ?? "this frame") : "it"} now.`, tone: "warning" };
   else {
     const lay = rowLayout(row);
-    const on = v.kind === "row" && v.base ? ` · on ${v.base.node.name ?? "a base frame"}` : "";
+    const on = v.kind === "row" && v.base ? ` · on ${frameName(v.base.node)}` : "";
     fields.row = { text: `Row of ${row.length}: ${row.map((c) => c.name).join(", ")} · ${said(lay.length)} long, ${said(lay.depth)} deep${on}`, tone: "info" };
     if (v.kind === "row" && v.base) {
       const note = ladderNote(v.ladder);
@@ -4492,7 +4492,7 @@ async function buildBaseNow(job) {
   }
   // A new frame is numbered after the frames in the model, with a name not in use.
   const frames = await placedBases(byId, snap);
-  const name = old?.node.name ?? freeName(`Base frame ${frames.length + 1}`, new Set(frames.map((x) => x.node.name ?? "")));
+  const name = old ? frameName(old.node) : freeName(`Base frame ${frames.length + 1}`, new Set(frames.map(x => frameName(x.node))));
   const frame = compose(invert(ctx), baseWorld);
   const skin = skinOf(row, b);
   const items = addParts(batch, p.parts, frame, add([...(b.stock === "lumber" ? [BASE_LUMBER] : [stockMaterial("carcass", row[0]?.sizes.stock)]), ...(skin ? [skin.of] : [])]));
@@ -4725,7 +4725,7 @@ async function rebuildLadders(batch, bases_, rebuild, add, deleted = new Set()) 
   const ctx = await contextFrame();
   /** @type {{ ref: import("sawhorse").Ref, name: string, frame: Frame, b: BaseSizes, p: ReturnType<typeof planBase>, row: Placed[], was: PlacedBase | null }[]} */
   const made = [];
-  const taken = new Set(bases_.map((x) => x.node.name ?? ""));
+  const taken = new Set(bases_.map(x => frameName(x.node)));
   const replaced = new Set();
   for (const r of rebuild) {
     const row = /** @type {Placed[]} */ (r.cabs);
@@ -4755,7 +4755,7 @@ async function rebuildLadders(batch, bases_, rebuild, add, deleted = new Set()) 
     // The first frame a frame is refit to keeps its name; the rest (a split) are numbered after the frames.
     /** @type {string} */
     let name;
-    if (old && !made.some((m) => m.was?.id === old.base.id)) name = old.base.node.name ?? freeName(`Base frame ${bases_.length + 1}`, taken);
+    if (old && !made.some((m) => m.was?.id === old.base.id)) name = frameName(old.base.node);
     else name = freeName(`Base frame ${bases_.length + made.length + 1}`, taken);
     taken.add(name);
     const ref = batch.makeComponent(items, `${name} ${f(p.length)}`);
