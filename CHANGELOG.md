@@ -29,6 +29,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The two-row cabinet test allows the room to finish fitting the rows before checking the final layout.
 
+### Added (Door clearance, 2026-12-17)
+
+- **Rows and base frames** flags a cabinet door that may hit a microwave door held open at 90°. Check the real hinge and handles before building.
+
 ### Changed (Shop hardware, 2026-12-17)
 
 - The first inch drawer now starts on the ordered 21 in Blum TANDEM 563H before Project setup. The first trash option in inches is the planned 50 qt 4WCSC. The smaller bin on hand no longer counts as a 50 qt kit.

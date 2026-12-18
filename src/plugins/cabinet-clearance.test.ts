@@ -1,9 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, frontZones, normalize, plan, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { CLEARANCE, doorHit, drawerHit, frontLines, obstaclesOf, pullHit, PULL_OUT, pullRoom, pullsOf, sideGap, type Leaf, type Obstacle, type Self, roomWall } from "../../plugins/cabinet-generator/clearance.js";
+import { openMicrowaves, CLEARANCE, doorHit, drawerHit, frontLines, obstaclesOf, pullHit, PULL_OUT, pullRoom, pullsOf, sideGap, type Leaf, type Obstacle, type Self, roomWall } from "../../plugins/cabinet-generator/clearance.js";
 import type { Cab } from "../../plugins/cabinet-generator/row.js";
 
 const IN = 0.0254;
+
+describe("simultaneous microwave and cabinet doors", () => {
+  const solid = (part: string, x0: number, y0: number, x1: number, y1: number) => ({
+    name: "Range · microwave" + part, parent: 2, visible: true,
+    min: [x0 * IN, y0 * IN, 54 * IN], max: [x1 * IN, y1 * IN, 71 * IN],
+  });
+  const unit = [solid("", 0, 0, 30, 15), solid(", door", 7, 15, 30, 16), solid(", controls", 0, 15, 7, 16)];
+
+  it("turns the full leaf about the edge opposite the controls, on each wall", () => {
+    // Front edge from (30,16) to (7,16) rotates out to (30,39). The slab stays on the control side.
+    const turn = ([x, y, z]: number[]) => [-y, x, z];
+    let model = unit;
+    let corners = [[29, 16, 54], [30, 39, 71]].map(p => p.map(v => v * IN));
+    for (let i = 0; i < 4; i++) {
+      const doors = openMicrowaves(model);
+      expect(doors).toHaveLength(1);
+      for (let k = 0; k < 3; k++) {
+        expect(doors[0].min[k]).toBeCloseTo(Math.min(...corners.map(p => p[k])), 8);
+        expect(doors[0].max[k]).toBeCloseTo(Math.max(...corners.map(p => p[k])), 8);
+      }
+      corners = corners.map(turn);
+      model = model.map(s => ({ ...s, min: [-s.max[1], s.min[0], s.min[2]], max: [-s.min[1], s.max[0], s.max[2]] }));
+    }
+  });
+
+  it("warns for the long return door, while the short pair and a cabinet above clear the open leaf", () => {
+    const cab: Cab = { id: 1, name: "Return", width: 17 * IN, depth: 12 * IN, height: 39 * IN,
+      world: { linear: [[0, 1, 0], [-1, 0, 0], [0, 0, 1]], translation: [43 * IN, 41 * IN, 54 * IN] } };
+    const opened = obstaclesOf(cab, [], openMicrowaves(unit));
+    const long = leaf("left", 0, 17, 0);
+    // From (43,41) the nearest corner is (30,39). A single leaf reaches it, half the width cannot.
+    expect(doorHit(long, opened)?.dist).toBeCloseTo(Math.hypot(13, 2) * IN, 8);
+    expect(doorHit(long, obstaclesOf(cab, [], unit))).toBeNull();
+    expect(doorHit(leaf("left", 0, 8.5, 0), opened)).toBeNull();
+    expect(doorHit(leaf("right", 8.5, 17, 0), opened)).toBeNull();
+    cab.world.translation[2] = 71 * IN;
+    expect(doorHit(long, obstaclesOf(cab, [], openMicrowaves(unit)))).toBeNull();
+  });
+
+  it("keeps separate previews apart and declines hidden, incomplete or ambiguous references", () => {
+    for (const replacement of [{ visible: false }, { parent: 3 }, { min: [NaN, 0, 0] }, { name: "Range, controls" }]) {
+      expect(openMicrowaves([unit[0], unit[1], { ...unit[2], ...replacement }])).toEqual([]);
+    }
+    expect(openMicrowaves([unit[1], unit[2]])).toEqual([]);
+    expect(openMicrowaves([...unit, unit[1]])).toEqual([]);
+    expect(openMicrowaves([unit[0], unit[1], solid(", controls", 0, 15, 6, 16)])).toEqual([]);
+  });
+});
 const say = (m: number) => `${Math.round((m / IN) * 1000) / 1000} in`;
 const ID = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] as [number, number, number] };
 
