@@ -41,6 +41,7 @@ const asGraph = (s: DocState) => s.graph;
 
 /** Reuse the same model and full cut list for the optional production board. */
 export interface BenchSource {
+  current?: { n:Nesting; info:Omit<PlanInfo,"now"|"newId"|"files"> };
   graph: DocState["graph"];
   list: CutList;
   wants: Want[];
@@ -66,7 +67,8 @@ export async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise
     material: materialOf(q),
     shape: shapes.get(q.tag)!,
   }));
-  return { source: { graph: s.graph, list, wants, unplaced: n.unplaced, stocks: n.library.stocks }, wants, info: { shapes, cabOf, materialOf } };
+  const info = { shapes, cabOf, materialOf };
+  return { source: { graph: s.graph, list, wants, unplaced: n.unplaced, stocks: n.library.stocks, current: { n, info } }, wants, info };
 }
 
 /** The numbers a layout of what is left starts after: those of the plan it already is (`stands`:
@@ -299,23 +301,30 @@ export function useCuts(i: CutsInput) {
    * Read this layout's parts before its files are saved; the result records it once they are.
    * Throws when the record could not hold it, so a file is never saved that is not tracked.
    */
-  const prepare = useCallback(async (n: Nesting): Promise<(files?: SavedSheets, batch?: string) => void> => {
+  const prepare = useCallback(async (n: Nesting): Promise<(files?: SavedSheets, batch?: string, run?: PlanInfo["run"]) => void> => {
     const { kernel, state } = now.current;
     const k = kernel.current;
     const s = state();
     if (!k || !s) throw new Error("the kernel is not loaded");
-    const { info } = await partsOf(k, s, n);
+    const { info, source } = await partsOf(k, s, n);
+    const { assignIds } = await import("./tickets").catch(() => { throw new Error("Shop IDs could not load. Try again."); });
+    const owner = assemblyIndex(s.graph);
+    const { stampParts } = await import("./pilot").catch(() => { throw new Error("Part checks could not load. Try again."); });
+    info.assign = (sheets, previous) => {
+      assignIds(sheets, previous, n, owner);
+      stampParts(sheets, n, source.list);
+    };
     const of = layoutRef.current;
     const was = logRef.current;
     const st = statusRef.current;
     if (of === "recuts" && !st) throw new Error("what is left is still being worked out");
     const keep = new Set(of === "recuts" ? st!.ready.map((r) => r.sheet.no) : []);
-    const make = (files?: SavedSheets, batch?: string) => recordPlan(was, n, { ...info, files, batch, now: new Date(), newId: () => crypto.randomUUID() }, keep);
+    const make = (files?: SavedSheets, batch?: string, run?: PlanInfo["run"]) => recordPlan(was, n, { ...info, files, batch, run, now: new Date(), newId: () => crypto.randomUUID() }, keep);
     make();
-    return (files, batch) => {
+    return (files, batch, run) => {
       // A sheet marked while the files were on their way is in one of them too.
       if (logRef.current !== was) throw new Error("the files are written, but something was marked in Progress while they were. Save them again");
-      const l = make(files, batch);
+      const l = make(files, batch, run);
       back.current = [];
       setCanUndo(false);
       unread.current = undefined;

@@ -8,6 +8,10 @@ import { isBatch } from "../io/batch";
 import { unit, type Shape } from "./shape";
 
 export interface LogPart {
+  // The same design role can have several successive physical copies.
+  originalTag?: string;
+  proof?: string;
+  shop?: { kit: string; part: string; link: string };
   /** Its own for good: "12:3b", the sheet's number and the part's tag on it. */
   id: string;
   /** What its label says. */
@@ -27,7 +31,16 @@ export interface LogPart {
 /** Used in another cabinet, cut down to the new size, or used as it is. */
 export type Accept = "moved" | "trimmed" | "kept";
 
+export interface RunStep {
+  step: number;
+  hash: string | null;
+  grain: "length" | "none";
+  tools: string[];
+  labels: { tag: string; face: string; band: string; grain: string; turned: boolean }[];
+}
+
 export interface LogSheet {
+  run?: RunStep;
   /** Its number: never used again for another sheet once anything is cut. */
   no: number;
   kind: "sheet" | "board";
@@ -61,7 +74,17 @@ export interface BenchMark {
   at: string;
 }
 
+export interface Remnant {
+  id:string;
+  material:string;
+  location:string;
+  note:string;
+  grain:"length"|"width"|"none";
+  size:[number,number,number];
+  used:boolean;
+}
 export interface CutLog {
+  remnants?: Remnant[];
   v: 1;
   id: string;
   rev: number;
@@ -72,10 +95,14 @@ export interface CutLog {
   /** Cabinets to finish first, in order. */
   first: string[];
   bench?: BenchMark[];
+  interrupted?: number;
+  places?: Record<string,string>;
   sheets: LogSheet[];
 }
 
 export interface PlanInfo {
+  run?: ReadonlyMap<number, RunStep>;
+  assign?: (sheets:LogSheet[], previous:LogSheet[])=>void;
   shapes: ReadonlyMap<string, Shape>;
   cabOf: (q: StockPiece["placements"][number]) => string | null;
   materialOf: (q: StockPiece["placements"][number], p: StockPiece) => string | null;
@@ -102,6 +129,7 @@ function sheetOf(p: StockPiece, o: PlanInfo): LogSheet {
     stock: p.stock,
     material: p.material,
     size: [unit(p.thickness), unit(p.width), unit(p.length)],
+    ...(o.run?.has(p.index) ? { run: o.run.get(p.index) } : {}),
     ...(o.batch ? { batch: o.batch } : {}),
     ...(saved ? { file: saved.file, ...(saved.min !== undefined ? { min: Math.round(saved.min * 10) / 10 } : {}) } : {}),
     parts: p.placements.map((q) => {
@@ -117,14 +145,16 @@ function sheetOf(p: StockPiece, o: PlanInfo): LogSheet {
  * those in `keep` (their files still stand, and the layout is only what they do not have).
  */
 export function recordPlan(log: CutLog | null, n: Nesting, o: PlanInfo, keep: ReadonlySet<number> = new Set()): CutLog {
+  if (log?.interrupted) throw new Error("Review the interrupted sheet in Shop Mode before replacing its layout.");
   const stay = (log?.sheets ?? []).filter((s) => s.cut || keep.has(s.no));
   const taken = new Set(stay.map((s) => s.no));
   const sheets = n.pieces.map((p) => sheetOf(p, o));
+  o.assign?.(sheets, log?.sheets ?? []);
   const twice = sheets.find((s) => taken.has(s.no));
   if (twice) throw new Error(`sheet ${twice.no} is already in the record`);
   // With nothing cut and nothing kept the numbers start over: no sheet carries an old one.
   const top = Math.max(0, stay.length ? (log?.top ?? 0) : 0, ...sheets.map((s) => s.no));
-  return { v: 1, id: log?.id ?? o.newId(), rev: (log?.rev ?? 0) + 1, at: o.now.toISOString(), top, first: log?.first ?? [], ...(log?.bench ? { bench: log.bench } : {}), sheets: [...stay, ...sheets] };
+  return { v: 1, id: log?.id ?? o.newId(), rev: (log?.rev ?? 0) + 1, at: o.now.toISOString(), top, ...(log?.remnants ? { remnants: log.remnants } : {}), ...(log?.places ? { places: log.places } : {}), ...(log?.interrupted && taken.has(log.interrupted) ? { interrupted: log.interrupted } : {}), first: log?.first ?? [], ...(log?.bench ? { bench: log.bench } : {}), sheets: [...stay, ...sheets] };
 }
 
 const next = (log: CutLog, now: Date, sheets: LogSheet[]): CutLog => ({ ...log, rev: log.rev + 1, at: now.toISOString(), sheets });
@@ -137,7 +167,11 @@ function asLaid(p: LogPart): LogPart {
 
 /** A sheet is cut, or (`cut` false) was marked by mistake: then nothing on it failed or was taken for another part. */
 export function markCut(log: CutLog, no: number, cut: boolean, now: Date): CutLog {
-  return next(log, now, log.sheets.map((s) => {
+  // A pilot is physical inventory. It has no executable sheet to put back
+  // into the queue. Withdrawing credit sends the pieces to re-layout.
+  if (!cut && log.sheets.some(s => s.no===no && s.parts.some(p=>p.originalTag)))
+    return next(log,now,log.sheets.filter(s=>s.no!==no));
+  return next(cut && log.interrupted === no ? { ...log, interrupted: undefined } : log, now, log.sheets.map((s) => {
     if (s.no !== no) return s;
     if (cut) return s.cut ? s : { ...s, cut: now.toISOString() };
     const { cut: _, ...rest } = s;
@@ -239,11 +273,39 @@ function shape(v: unknown): Shape {
     ...(o.u !== undefined ? { u: 1 as const } : {}),
   };
 }
+function shopId(v: unknown) {
+  const s = obj(v);
+  need(isBatch(s.kit) && isBatch(s.part));
+  return {kit:text(s.kit),part:text(s.part),link:text(s.link,100)};
+}
+export function readRemnants(v:unknown):Remnant[] {
+  const rows=list(v,MAX.parts).map(item=>{
+    const r=obj(item);
+    const id=text(r.id,40).trim(), material=text(r.material).trim(), location=text(r.location,60).trim();
+    need(!!id && !!material && !!location && typeof r.used==="boolean");
+    need(r.grain==="none" || r.grain==="length" || r.grain==="width");
+    return {id,material,location,used:r.used===true,note:text(r.note,160),grain:r.grain as Remnant["grain"],size:ints(r.size,3,1) as Remnant["size"]};
+  });
+  need(new Set(rows.map(r=>r.id.toUpperCase())).size===rows.length);
+  return rows;
+}
+function places(v: unknown) {
+  const pairs = Object.entries(obj(v));
+  need(pairs.length <= MAX.parts * 3);
+  return Object.fromEntries(pairs.map(([k,x])=>{
+    need(/^[0-9a-f]{64}$/.test(k));
+    return [k,text(x,60)];
+  }));
+}
 function part(v: unknown): LogPart {
   const o = obj(v);
+  if (o.proof !== undefined) need(/^[a-f0-9]{64}$/.test(text(o.proof)));
   const was = o.was === undefined ? null : obj(o.was);
   if (was) need(was.how === "moved" || was.how === "trimmed" || was.how === "kept");
   return {
+    ...(o.originalTag !== undefined ? { originalTag: text(o.originalTag) } : {}),
+    ...(o.proof !== undefined ? { proof: text(o.proof) } : {}),
+    ...(o.shop !== undefined ? { shop: shopId(o.shop) } : {}),
     id: text(o.id),
     tag: text(o.tag),
     name: text(o.name),
@@ -254,6 +316,19 @@ function part(v: unknown): LogPart {
     ...(o.bad !== undefined ? { bad: 1 as const } : {}),
     ...(was ? { was: { name: text(was.name), cab: maybe(was.cab), material: maybe(was.material), shape: shape(was.shape), how: was.how as Accept } } : {}),
   };
+}
+function step(v: unknown): RunStep {
+  const o = obj(v);
+  const hash = maybe(o.hash);
+  need(hash === null || /^[a-f0-9]{64}$/.test(hash));
+  need(o.grain === "length" || o.grain === "none");
+  return { step: int(o.step, 1, MAX.sheets), hash, grain: o.grain as RunStep["grain"],
+    tools: list(o.tools, MAX.parts).map(x => text(x)),
+    labels: list(o.labels, MAX.parts).map(x => {
+      const l = obj(x);
+      need(typeof l.turned === "boolean" && ["length","width","none"].includes(text(l.grain)));
+      return { tag: text(l.tag), face: text(l.face, 2000), band: text(l.band, 2000), grain: text(l.grain), turned: l.turned === true };
+    }) };
 }
 function sheet(v: unknown): LogSheet {
   const o = obj(v);
@@ -266,6 +341,7 @@ function sheet(v: unknown): LogSheet {
     stock: text(o.stock),
     material: maybe(o.material),
     size: ints(o.size, 3, 1) as LogSheet["size"],
+    ...(o.run !== undefined ? { run: step(o.run) } : {}),
     ...(isBatch(o.batch) ? { batch: o.batch } : {}),
     ...(o.file !== undefined ? { file: text(o.file) } : {}),
     ...(o.min !== undefined ? { min: o.min as number } : {}),
@@ -302,7 +378,8 @@ function log(v: unknown): CutLog {
   need(new Set(ids).size === ids.length);
   const top = int(o.top, 0);
   need(sheets.every((s) => s.no <= top));
-  return { v: 1, id: text(o.id, 64), rev: int(o.rev, 1), at: when(o.at), top, first: list(o.first, MAX.parts).map((x) => text(x)), ...(o.bench === undefined ? {} : { bench: benchMarks(o.bench) }), sheets };
+  if (o.interrupted !== undefined) need(sheets.some(s => !s.cut && s.no === o.interrupted));
+  return { v: 1, ...(o.remnants !== undefined ? { remnants: readRemnants(o.remnants) } : {}), ...(o.places !== undefined ? { places: places(o.places) } : {}), ...(o.interrupted !== undefined ? { interrupted: int(o.interrupted, 1) } : {}), id: text(o.id, 64), rev: int(o.rev, 1), at: when(o.at), top, first: list(o.first, MAX.parts).map((x) => text(x)), ...(o.bench === undefined ? {} : { bench: benchMarks(o.bench) }), sheets };
 }
 
 // ---- in the project file --------------------------------------------------------------------

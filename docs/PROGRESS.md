@@ -93,3 +93,36 @@ A record that cannot be read is never guessed at: nothing is marked cut, the app
 
 - Offcuts of cut sheets, and failed parts, as stock. In the owner's kitchen the room is nearly all on the last sheet of each stock, which is kept for this.
 - The bits and feeds a saved file was made with: change CNC setup and the saved files are as they were.
+
+## Shop Mode
+
+Choose **Include batch index** when exporting, save the project, then open **Progress → Shop Mode**. **Run** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. **Resume** selects a sheet for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
+
+**Verify** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
+
+**Mark interrupted** records a stop in the project. Save and inspect the stock, setup and any partial work before clearing it. Check unload marks before proceeding. **Unload** opens the selected sheet. Confirm the pieces that actually came off. **Assemble** opens the production board. Save the project to carry changes between devices.
+
+### One-sided registration
+
+Use the [front-left square and optional edge guide](research/short-blanks.md#front-left-registration). Compare the straight edge with actual axis motion at separated points and check both axes. Check the machine separately with Test cuts. Enter measured usable travel from the stock corner for this setup only. The blank comparison uses stock length along X and width along Y, with [published travel](https://carbide3d.com/shapeoko/shapeoko5pro-specs/) as an upper bound. Limits and checkboxes clear on setup changes. Confirm workholding, travel, probing, tool changes and simulation independently. The indicator cannot detect obstacles.
+
+### IDs and staging
+
+Use **Shop Mode → Parts & labels** to select a sheet or search by role, name, kit or part ID, material, rack or hardware bag location. Enter the location on a piece and save the project. A cleared field removes the location. Compare progress reports location differences.
+
+An indexed export gives each assembly and its members IDs stored with the project. A surviving model link can carry them through a rename. A unique matching name can carry them through a rebuild. Duplicate names and changed links need review. The short role code (such as I1-LS) may repeat. Match the batch, sheet and tag on the label. A new export gives the physical copy a different QR even for the same design role. Its rack starts empty. Mark failed parts in Progress and set them aside.
+
+Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. The QR contains a local lookup key, with no URL, machine command or automatic progress change.
+
+### Credit a finished pilot once
+
+1. Use an indexed export made with Shop Mode for the standalone test. Confirm every physical piece in Progress. Save the test project separately.
+2. In a fresh, untouched kitchen, use **Track this layout without saving files**. Keep a backup. In **Shop Mode → Pilot** choose the saved test project.
+3. Check each actual part against the old batch and new tag, including material, grain, face, hardware and physical fit. Check both identical sleepers separately. Retire all pending kitchen files before accepting. Do not reuse a shared sheet program.
+4. Apply the new tag to each accepted piece, save the project and choose **Lay out everything left**. Review the new layout and simulate the new files. Undo the import before exporting if needed.
+
+A partial, failed, altered or previously imported pilot cannot be credited. The comparison requires the same named assembly, stock, material, thickness, size, hardware and grain data, with exact recorded machining on both faces. A half-turn is allowed. Grain groups and glue-ups are excluded. The old physical QR still finds the piece. Shop Mode does not sign off its fit.
+
+### Measured remnants
+
+**Remnants** keeps labeled rectangular pieces with the project. Record the usable area after defects, measured thickness, material, grain and rack. Mark consumed pieces before relying on the list again. Review possible recuts by size, thickness, material and grain. Check actual clearances, saw loss, trim, deficits and stock setup separately. This list does not nest an offcut or issue a CNC file.
