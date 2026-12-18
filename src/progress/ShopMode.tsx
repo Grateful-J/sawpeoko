@@ -10,6 +10,7 @@ import { exportedRun, inspectFolder } from "./run";
 import { Registration } from "./Registration";
 import "./ShopMode.css";
 
+const Parts = lazy(() => import("./Parts"));
 const Unload = lazy(() => import("./Unload"));
 const Production = lazy(() => import("./Production"));
 type Props = ProgressProps & { log: CutLog; status: Status; onConfirm: NonNullable<ProgressProps["onConfirm"]>; close: () => void };
@@ -83,7 +84,7 @@ export default function ShopMode(p:Props) {
     <header><strong>Shop Mode</strong><span>{status.done.length} / {status.total} parts</span>
       <button className="btn" onClick={()=>{close();p.onSave();}} disabled={!p.dirty}>Save project</button>
       <button className="btn" onClick={close}>Close</button></header>
-    <nav>{["Run","Verify","Unload","Assemble"].map(t=><button key={t} className="btn" aria-pressed={tab===t} onClick={()=>open(t)}>{t}</button>)}</nav>
+    <nav>{["Run","Verify","Unload","Parts & labels","Assemble"].map(t=><button key={t} className="btn" aria-pressed={tab===t} onClick={()=>open(t)}>{t}</button>)}</nav>
     <main>
     {blocked && <p className="cuts-stop" role="alert">Review layout, changes or conflicting marks in Progress before cutting.</p>}
     {log.interrupted && <div className="cuts-stop" role="alert">Interrupted #{log.interrupted}. Review stock and CAM before continuing. Never restart a partial sheet from this screen.
@@ -104,6 +105,7 @@ export default function ShopMode(p:Props) {
         <Setup sheet={current} units={p.units}/>
       </section>}
     </>}
+    {tab==="Parts & labels" && <Parts log={log} units={p.units} status={status} commit={onConfirm}/>}
     {tab==="Verify" && <Verify log={log}/>}
     {tab==="Unload" && <Unload log={log} status={status} initial={current?.no} commit={onConfirm}/>}
     {tab==="Assemble" && p.benchSource && <Production log={log} status={status} source={p.benchSource} commit={onConfirm}/>}

@@ -8,6 +8,8 @@ import { isBatch } from "../io/batch";
 import { unit, type Shape } from "./shape";
 
 export interface LogPart {
+  // The same design role can have several successive physical copies.
+  shop?: { kit: string; part: string; link: string };
   /** Its own for good: "12:3b", the sheet's number and the part's tag on it. */
   id: string;
   /** What its label says. */
@@ -82,11 +84,13 @@ export interface CutLog {
   first: string[];
   bench?: BenchMark[];
   interrupted?: number;
+  places?: Record<string,string>;
   sheets: LogSheet[];
 }
 
 export interface PlanInfo {
   run?: ReadonlyMap<number, RunStep>;
+  assign?: (sheets:LogSheet[], previous:LogSheet[])=>void;
   shapes: ReadonlyMap<string, Shape>;
   cabOf: (q: StockPiece["placements"][number]) => string | null;
   materialOf: (q: StockPiece["placements"][number], p: StockPiece) => string | null;
@@ -132,11 +136,12 @@ export function recordPlan(log: CutLog | null, n: Nesting, o: PlanInfo, keep: Re
   const stay = (log?.sheets ?? []).filter((s) => s.cut || keep.has(s.no));
   const taken = new Set(stay.map((s) => s.no));
   const sheets = n.pieces.map((p) => sheetOf(p, o));
+  if (o.batch) o.assign?.(sheets, log?.sheets ?? []);
   const twice = sheets.find((s) => taken.has(s.no));
   if (twice) throw new Error(`sheet ${twice.no} is already in the record`);
   // With nothing cut and nothing kept the numbers start over: no sheet carries an old one.
   const top = Math.max(0, stay.length ? (log?.top ?? 0) : 0, ...sheets.map((s) => s.no));
-  return { v: 1, id: log?.id ?? o.newId(), rev: (log?.rev ?? 0) + 1, at: o.now.toISOString(), top, ...(log?.interrupted && taken.has(log.interrupted) ? { interrupted: log.interrupted } : {}), first: log?.first ?? [], ...(log?.bench ? { bench: log.bench } : {}), sheets: [...stay, ...sheets] };
+  return { v: 1, id: log?.id ?? o.newId(), rev: (log?.rev ?? 0) + 1, at: o.now.toISOString(), top, ...(log?.places ? { places: log.places } : {}), ...(log?.interrupted && taken.has(log.interrupted) ? { interrupted: log.interrupted } : {}), first: log?.first ?? [], ...(log?.bench ? { bench: log.bench } : {}), sheets: [...stay, ...sheets] };
 }
 
 const next = (log: CutLog, now: Date, sheets: LogSheet[]): CutLog => ({ ...log, rev: log.rev + 1, at: now.toISOString(), sheets });
@@ -251,11 +256,25 @@ function shape(v: unknown): Shape {
     ...(o.u !== undefined ? { u: 1 as const } : {}),
   };
 }
+function shopId(v: unknown) {
+  const s = obj(v);
+  need(isBatch(s.kit) && isBatch(s.part));
+  return {kit:text(s.kit),part:text(s.part),link:text(s.link,100)};
+}
+function places(v: unknown) {
+  const pairs = Object.entries(obj(v));
+  need(pairs.length <= MAX.parts * 3);
+  return Object.fromEntries(pairs.map(([k,x])=>{
+    need(/^[0-9a-f]{64}$/.test(k));
+    return [k,text(x,60)];
+  }));
+}
 function part(v: unknown): LogPart {
   const o = obj(v);
   const was = o.was === undefined ? null : obj(o.was);
   if (was) need(was.how === "moved" || was.how === "trimmed" || was.how === "kept");
   return {
+    ...(o.shop !== undefined ? { shop: shopId(o.shop) } : {}),
     id: text(o.id),
     tag: text(o.tag),
     name: text(o.name),
@@ -329,7 +348,7 @@ function log(v: unknown): CutLog {
   const top = int(o.top, 0);
   need(sheets.every((s) => s.no <= top));
   if (o.interrupted !== undefined) need(sheets.some(s => !s.cut && s.no === o.interrupted));
-  return { v: 1, ...(o.interrupted !== undefined ? { interrupted: int(o.interrupted, 1) } : {}), id: text(o.id, 64), rev: int(o.rev, 1), at: when(o.at), top, first: list(o.first, MAX.parts).map((x) => text(x)), ...(o.bench === undefined ? {} : { bench: benchMarks(o.bench) }), sheets };
+  return { v: 1, ...(o.places !== undefined ? { places: places(o.places) } : {}), ...(o.interrupted !== undefined ? { interrupted: int(o.interrupted, 1) } : {}), id: text(o.id, 64), rev: int(o.rev, 1), at: when(o.at), top, first: list(o.first, MAX.parts).map((x) => text(x)), ...(o.bench === undefined ? {} : { bench: benchMarks(o.bench) }), sheets };
 }
 
 // ---- in the project file --------------------------------------------------------------------

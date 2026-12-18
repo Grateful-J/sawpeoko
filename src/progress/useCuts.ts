@@ -305,6 +305,9 @@ export function useCuts(i: CutsInput) {
     const s = state();
     if (!k || !s) throw new Error("the kernel is not loaded");
     const { info } = await partsOf(k, s, n);
+    const { assignIds } = await import("./tickets").catch(() => { throw new Error("Shop IDs could not load. Try again."); });
+    const owner = assemblyIndex(s.graph);
+    info.assign = (sheets, previous) => assignIds(sheets, previous, n, owner);
     const of = layoutRef.current;
     const was = logRef.current;
     const st = statusRef.current;

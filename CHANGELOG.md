@@ -6,6 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Shop Mode, 2026-12-18)
 
+- Find kit and part IDs, save rack and hardware bag locations, and print offline QR labels with a sheet map and face information.
+
 - Follow saved run steps, compare original CNC files with the project, check blank size from the front-left locator and flag interrupted sheets in Progress.
 
 ### Fixed (Base frame refits, 2026-12-17)

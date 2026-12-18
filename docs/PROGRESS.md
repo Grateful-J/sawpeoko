@@ -105,3 +105,11 @@ Choose **Include batch index** when exporting, save the project, then open **Pro
 ### One-sided registration
 
 Use the [front-left square and optional edge guide](research/short-blanks.md#front-left-registration). Compare the straight edge with actual axis motion at separated points and check both axes. Check the machine separately with Test cuts. Enter measured usable travel from the stock corner for this setup only. The blank comparison uses stock length along X and width along Y, with [published travel](https://carbide3d.com/shapeoko/shapeoko5pro-specs/) as an upper bound. Limits and checkboxes clear on setup changes. Confirm workholding, travel, probing, tool changes and simulation independently. The indicator cannot detect obstacles.
+
+### IDs and staging
+
+Use **Shop Mode → Parts & labels** to select a sheet or search by role, name, kit or part ID, material, rack or hardware bag location. Enter the location on a piece and save the project. A cleared field removes the location. Compare progress reports location differences.
+
+An indexed export gives each assembly and its members IDs stored with the project. A surviving model link can carry them through a rename. A unique matching name can carry them through a rebuild. Duplicate names and changed links need review. The short role code (such as I1-LS) may repeat. Match the batch, sheet and tag on the label. A new export gives the physical copy a different QR even for the same design role. Its rack starts empty. Mark failed parts in Progress and set them aside.
+
+Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. The QR contains a local lookup key, with no URL, machine command or automatic progress change.

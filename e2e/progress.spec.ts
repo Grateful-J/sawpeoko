@@ -268,6 +268,20 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
       await mode.getByRole("button", { name: "Mark interrupted" }).click();
       await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeDisabled();
       await mode.getByRole("button", { name: /clear interruption/ }).click();
+      await mode.getByRole("button", { name: "Parts & labels" }).click();
+      const print = mode.getByRole("button", { name: /Print labels/ });
+      await expect(print).toBeEnabled();
+      if (!i && exportJob !== cnc) {
+        const [pdf] = await Promise.all([page.waitForEvent("download"), print.click()]);
+        const document = readPdf(readFileSync(await pdf.path()));
+        expect(document.text.flat().join(" ")).toContain(code);
+        const part = mode.locator("details").first();
+        await part.locator("summary").click();
+        await part.getByLabel("Piece rack").fill("Rack A");
+        await part.getByRole("button", { name: "Save location" }).first().click();
+        await mode.getByLabel("Find a piece").fill("Rack A");
+        await expect(mode.locator("details")).toHaveCount(1);
+      }
       await mode.getByRole("button", { name: "Close" }).click();
     }
   }
