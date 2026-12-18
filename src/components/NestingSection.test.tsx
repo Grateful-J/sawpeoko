@@ -1613,6 +1613,10 @@ describe("Base lumber in the Nesting section", () => {
     expect(onSequence).toHaveBeenLastCalledWith("");
     fireEvent.change(screen.getByLabelText("Cut order"), { target: { value: "lowers" } });
     expect(onSequence).toHaveBeenLastCalledWith("2,1");
+    fireEvent.change(screen.getByLabelText("Cut order"), { target: { value: "complete-1" } });
+    expect(onSequence).toHaveBeenLastCalledWith("2,1");
+    expect(screen.getByText("Parts for this cabinet").parentElement!.textContent).toContain("2-0 Left side");
+    expect(screen.getByText("Parts for this cabinet").parentElement!.textContent).not.toContain("1-0 Left side");
     fireEvent.change(screen.getByLabelText("Cut order"), { target: { value: "" } });
     expect(onSequence).toHaveBeenLastCalledWith("");
   });

@@ -708,6 +708,10 @@ It works on the CNC's sheets with the **Tightest (CNC)** layout. Boards, track s
 
 In **Cut list → Nesting → Cut order**, choose **Lowers first**, **Uppers first**, a run or one cabinet. **Group carcasses** gives every cabinet equal priority. **Stock order** restores the original sequence. The choice lasts while Nesting is open. It leaves the model and the layout of every sheet alone.
 
+For a test build, pick the cabinet under **Complete cabinet first**. Open **Parts for this cabinet** to check each part tag against the highlighted diagrams. It groups the assembly’s nested parts, including drawer boxes, trays and fronts. Boards come first, then left and right sides, remaining parts and finally sheets carrying finished fronts. Mixed sheets stay whole. The other sheets keep their relative order. Files cover the entire job. Check the estimated time and bits again after changing order.
+
+Separate frames and installation trim need explicit labels. A unique **I1 ·** cabinet picks up **Base frame I1** and parts beginning with **I1** followed by a space in the installation trim assembly. Both named ends of **Base frame C1 to C2** can use the frame. Verify unlabelled frames, shared runs, excluded parts and hardware separately.
+
 Read **Step** as the order to work in. Each step is one sheet or board. **#** is the original job number, the one on the file and PDF. For example, if a lower needs sheets #4 and #9 and an upper shares #4, both cabinets get their parts from #4 at step 1. After #9 at step 2 you have the lower’s listed carcass parts. The diagrams show these milestones, and the CNC job sheets and Carbide Create run sheet include a checklist for the whole job.
 
 The next selected cabinet is the one needing the fewest remaining stock pieces. Ties favour sheets shared with other selected cabinets, then cabinet name. The first selected carcass takes as few steps as the smallest set of sheets. The last takes exactly the number of distinct sheets and boards used across the selection. Intermediate completion times can vary. A change of stock or a long router program can make one step take longer than another.
