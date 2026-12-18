@@ -262,6 +262,13 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         expect(index).toContain(`S${sheet.no}  CNC/${f.name}`);
       }
       await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);
+      await page.getByRole("button", { name: "Shop Mode" }).click();
+      const mode = page.getByRole("dialog", { name: "Shop Mode" });
+      await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeEnabled();
+      await mode.getByRole("button", { name: "Mark interrupted" }).click();
+      await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeDisabled();
+      await mode.getByRole("button", { name: /clear interruption/ }).click();
+      await mode.getByRole("button", { name: "Close" }).click();
     }
   }
 });

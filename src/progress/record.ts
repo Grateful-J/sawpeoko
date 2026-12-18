@@ -27,7 +27,16 @@ export interface LogPart {
 /** Used in another cabinet, cut down to the new size, or used as it is. */
 export type Accept = "moved" | "trimmed" | "kept";
 
+export interface RunStep {
+  step: number;
+  hash: string | null;
+  grain: "length" | "none";
+  tools: string[];
+  labels: { tag: string; face: string; band: string; grain: string; turned: boolean }[];
+}
+
 export interface LogSheet {
+  run?: RunStep;
   /** Its number: never used again for another sheet once anything is cut. */
   no: number;
   kind: "sheet" | "board";
@@ -72,10 +81,12 @@ export interface CutLog {
   /** Cabinets to finish first, in order. */
   first: string[];
   bench?: BenchMark[];
+  interrupted?: number;
   sheets: LogSheet[];
 }
 
 export interface PlanInfo {
+  run?: ReadonlyMap<number, RunStep>;
   shapes: ReadonlyMap<string, Shape>;
   cabOf: (q: StockPiece["placements"][number]) => string | null;
   materialOf: (q: StockPiece["placements"][number], p: StockPiece) => string | null;
@@ -102,6 +113,7 @@ function sheetOf(p: StockPiece, o: PlanInfo): LogSheet {
     stock: p.stock,
     material: p.material,
     size: [unit(p.thickness), unit(p.width), unit(p.length)],
+    ...(o.run?.has(p.index) ? { run: o.run.get(p.index) } : {}),
     ...(o.batch ? { batch: o.batch } : {}),
     ...(saved ? { file: saved.file, ...(saved.min !== undefined ? { min: Math.round(saved.min * 10) / 10 } : {}) } : {}),
     parts: p.placements.map((q) => {
@@ -124,7 +136,7 @@ export function recordPlan(log: CutLog | null, n: Nesting, o: PlanInfo, keep: Re
   if (twice) throw new Error(`sheet ${twice.no} is already in the record`);
   // With nothing cut and nothing kept the numbers start over: no sheet carries an old one.
   const top = Math.max(0, stay.length ? (log?.top ?? 0) : 0, ...sheets.map((s) => s.no));
-  return { v: 1, id: log?.id ?? o.newId(), rev: (log?.rev ?? 0) + 1, at: o.now.toISOString(), top, first: log?.first ?? [], ...(log?.bench ? { bench: log.bench } : {}), sheets: [...stay, ...sheets] };
+  return { v: 1, id: log?.id ?? o.newId(), rev: (log?.rev ?? 0) + 1, at: o.now.toISOString(), top, ...(log?.interrupted && taken.has(log.interrupted) ? { interrupted: log.interrupted } : {}), first: log?.first ?? [], ...(log?.bench ? { bench: log.bench } : {}), sheets: [...stay, ...sheets] };
 }
 
 const next = (log: CutLog, now: Date, sheets: LogSheet[]): CutLog => ({ ...log, rev: log.rev + 1, at: now.toISOString(), sheets });
@@ -137,7 +149,7 @@ function asLaid(p: LogPart): LogPart {
 
 /** A sheet is cut, or (`cut` false) was marked by mistake: then nothing on it failed or was taken for another part. */
 export function markCut(log: CutLog, no: number, cut: boolean, now: Date): CutLog {
-  return next(log, now, log.sheets.map((s) => {
+  return next(cut && log.interrupted === no ? { ...log, interrupted: undefined } : log, now, log.sheets.map((s) => {
     if (s.no !== no) return s;
     if (cut) return s.cut ? s : { ...s, cut: now.toISOString() };
     const { cut: _, ...rest } = s;
@@ -255,6 +267,19 @@ function part(v: unknown): LogPart {
     ...(was ? { was: { name: text(was.name), cab: maybe(was.cab), material: maybe(was.material), shape: shape(was.shape), how: was.how as Accept } } : {}),
   };
 }
+function step(v: unknown): RunStep {
+  const o = obj(v);
+  const hash = maybe(o.hash);
+  need(hash === null || /^[a-f0-9]{64}$/.test(hash));
+  need(o.grain === "length" || o.grain === "none");
+  return { step: int(o.step, 1, MAX.sheets), hash, grain: o.grain as RunStep["grain"],
+    tools: list(o.tools, MAX.parts).map(x => text(x)),
+    labels: list(o.labels, MAX.parts).map(x => {
+      const l = obj(x);
+      need(typeof l.turned === "boolean" && ["length","width","none"].includes(text(l.grain)));
+      return { tag: text(l.tag), face: text(l.face, 2000), band: text(l.band, 2000), grain: text(l.grain), turned: l.turned === true };
+    }) };
+}
 function sheet(v: unknown): LogSheet {
   const o = obj(v);
   need(o.kind === "sheet" || o.kind === "board");
@@ -266,6 +291,7 @@ function sheet(v: unknown): LogSheet {
     stock: text(o.stock),
     material: maybe(o.material),
     size: ints(o.size, 3, 1) as LogSheet["size"],
+    ...(o.run !== undefined ? { run: step(o.run) } : {}),
     ...(isBatch(o.batch) ? { batch: o.batch } : {}),
     ...(o.file !== undefined ? { file: text(o.file) } : {}),
     ...(o.min !== undefined ? { min: o.min as number } : {}),
@@ -302,7 +328,8 @@ function log(v: unknown): CutLog {
   need(new Set(ids).size === ids.length);
   const top = int(o.top, 0);
   need(sheets.every((s) => s.no <= top));
-  return { v: 1, id: text(o.id, 64), rev: int(o.rev, 1), at: when(o.at), top, first: list(o.first, MAX.parts).map((x) => text(x)), ...(o.bench === undefined ? {} : { bench: benchMarks(o.bench) }), sheets };
+  if (o.interrupted !== undefined) need(sheets.some(s => !s.cut && s.no === o.interrupted));
+  return { v: 1, ...(o.interrupted !== undefined ? { interrupted: int(o.interrupted, 1) } : {}), id: text(o.id, 64), rev: int(o.rev, 1), at: when(o.at), top, first: list(o.first, MAX.parts).map((x) => text(x)), ...(o.bench === undefined ? {} : { bench: benchMarks(o.bench) }), sheets };
 }
 
 // ---- in the project file --------------------------------------------------------------------

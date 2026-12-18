@@ -82,9 +82,9 @@ export interface NestingSectionProps {
   onSvg?: (piece: StockPiece | null) => void;
   onDxf?: (flavour: "lwpolyline" | "r12") => void;
   /** One DXF per sheet for a CNC router: the sheet's corner at the origin, a layer per cut. */
-  onCnc?: (order?: string, indexed?: boolean) => void;
+  onCnc?: (order?: string, indexed?: boolean, sequence?: number[]) => void;
   /** One Carbide Create project per router sheet with its toolpaths already set up, and the run sheet. */
-  onC2d?: (order?: string, indexed?: boolean) => void;
+  onC2d?: (order?: string, indexed?: boolean, sequence?: number[]) => void;
   /** The sheets' numbers in the cut order picked here ("3,1,2"), or "" for file order: the bits are
    * picked for it when bit changes are counted. */
   onSequence?: (order: string) => void;
@@ -1143,7 +1143,7 @@ export function NestingSection(p: NestingSectionProps) {
               type="button"
               className="btn"
               disabled={off || !n || !n.pieces.length}
-              onClick={() => p.onCnc?.(browse.order ? orderText(browse.order) : undefined, indexed)}
+              onClick={() => p.onCnc?.(browse.order ? orderText(browse.order) : undefined, indexed, browse.order?.pieces.map(piece => piece.index))}
               title={why("One DXF per sheet, origin at the sheet's lower-left corner. Layers: PROFILE_THRU (outlines), POCKET_<depth> (dados, grooves), DRILL_<size>_<depth> (holes), CUTOUT_THRU (openings).")}
             >
               CNC files
@@ -1154,7 +1154,7 @@ export function NestingSection(p: NestingSectionProps) {
               type="button"
               className="btn primary"
               disabled={off || !n || !n.pieces.length}
-              onClick={() => p.onC2d?.(browse.order ? orderText(browse.order) : undefined, indexed)}
+              onClick={() => p.onC2d?.(browse.order ? orderText(browse.order) : undefined, indexed, browse.order?.pieces.map(piece => piece.index))}
               data-action="c2d-files"
               title={why("One Carbide Create file (.c2d) per router sheet with every toolpath already set up from CNC setup: the bit, depth, feeds and cut order. Open it, watch the simulation, save it there and cut. With a job sheet to follow at the machine.")}
             >

@@ -6,7 +6,7 @@ import type { CutLog } from "./record";
 import type { Status } from "./status";
 import "./Unload.css";
 
-type Props = { log: CutLog; status: Status; commit: (was: CutLog, next: CutLog) => void };
+type Props = { initial?: number; log: CutLog; status: Status; commit: (was: CutLog, next: CutLog) => void };
 type Plan = Awaited<ReturnType<typeof identity>>;
 type Link = { origin: string; key: string };
 const storeKey = (job: string) => "shop-unload-v1/" + job;
@@ -25,13 +25,13 @@ export default function Unload(p: Props) {
   return <Board {...p} plan={plan.data} key={plan.data.job} changing={p.log !== plan.log} />;
 }
 
-function Board({ log, status, commit, plan, changing }: Props & { plan: Plan; changing: boolean }) {
+function Board({ initial, log, status, commit, plan, changing }: Props & { plan: Plan; changing: boolean }) {
   const storage = storeKey(plan.job);
   const [book, setBook] = useState<Book | null>(null);
   const [error, setError] = useState("");
   const [link, setLink] = useState<Link | null>(null);
   const [sync, setSync] = useState("");
-  const [at, setAt] = useState<number | undefined>();
+  const [at, setAt] = useState<number | undefined>(initial);
   const current = useRef<Book | null>(null);
 
   // One synchronous save holds both the displayed edit and its outgoing message.

@@ -93,3 +93,15 @@ A record that cannot be read is never guessed at: nothing is marked cut, the app
 
 - Offcuts of cut sheets, and failed parts, as stock. In the owner's kitchen the room is nearly all on the last sheet of each stock, which is kept for this.
 - The bits and feeds a saved file was made with: change CNC setup and the saved files are as they were.
+
+## Shop Mode
+
+Choose **Include batch index** when exporting, save the project, then open **Progress → Shop Mode**. **Run** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. **Resume** selects a sheet for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
+
+**Verify** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
+
+**Mark interrupted** records a stop in the project. Save and inspect the stock, setup and any partial work before clearing it. Check unload marks before proceeding. **Unload** opens the selected sheet. Confirm the pieces that actually came off. **Assemble** opens the production board. Save the project to carry changes between devices.
+
+### One-sided registration
+
+Use the [front-left square and optional edge guide](research/short-blanks.md#front-left-registration). Compare the straight edge with actual axis motion at separated points and check both axes. Check the machine separately with Test cuts. Enter measured usable travel from the stock corner for this setup only. The blank comparison uses stock length along X and width along Y, with [published travel](https://carbide3d.com/shapeoko/shapeoko5pro-specs/) as an upper bound. Limits and checkboxes clear on setup changes. Confirm workholding, travel, probing, tool changes and simulation independently. The indicator cannot detect obstacles.

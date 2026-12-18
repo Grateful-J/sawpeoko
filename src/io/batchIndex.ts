@@ -66,3 +66,23 @@ export function batchIndex(
     { kind: "manifest", name: "", bytes: encode(JSON.stringify({ version: 1, id, title, unplaced: n.unplaced.length, sheets }, null, 2) + "\n") },
   ];
 }
+
+// Preserve the sequence separately. The layout and filenames stay in stock order.
+export function captureRun(n: Nesting, files: JobFile[], tracked: SavedSheets,
+  jobs: import("../nesting/jobsheet").JobSheet[], sequence?: number[], runs?: import("../nesting/runsheet").RunSheet[]) {
+  const steps = new Map((sequence ?? n.pieces.map(p => p.index)).map((no, i) => [no, i + 1]));
+  if (steps.size !== n.pieces.length || (sequence && sequence.length !== steps.size) || n.pieces.some(p => !steps.has(p.index)))
+    throw new Error("Cut order changed. Check the layout and export again.");
+  const cnc = new Map(files.filter(f => f.kind === "sheet").map(f => [f.name, f]));
+  return new Map(n.pieces.map(p => {
+    const file = cnc.get(tracked.get(p.index)?.file ?? "");
+    const job = jobs.find(j => j.index === p.index);
+    const cuts = runs?.find(r => r.piece.index === p.index)?.c2d.steps.filter(t => t.enabled) ?? [];
+    const tools = cuts.filter((t, i) => !i || t.toolNumber !== cuts[i-1].toolNumber).map(t => "#" + t.toolNumber + " " + t.bit);
+    const labels = p.placements.map(q => {
+      const part = job?.parts.find(a => a.tag === q.tag);
+      return { tag: q.tag, grain: q.grain, turned: q.turned, face: part?.faceUp ?? "", band: part?.banding ?? "" };
+    });
+    return [p.index, { step: steps.get(p.index)!, hash: file ? sha256Hex(file.bytes) : null, grain: p.grain, tools, labels }];
+  }));
+}
