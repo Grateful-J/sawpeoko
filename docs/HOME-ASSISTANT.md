@@ -28,7 +28,21 @@ Run step 3 again. Then, on **Settings > Apps > Sawpeoko**, press **Update**. If 
 - Each browser keeps its own projects, as before. The phone does not see the Mac's projects. Carry a project as a file.
 - **Save** downloads the file. Browsers save in place only over HTTPS.
 - The network address has no password. Anyone on your Wi-Fi can open the app, but no project is kept on the box. Do not forward port 8765 on the router.
-- Next: scanning a part label on a phone opens that part's card.
+
+## Part labels on phones
+
+Scan a part label with a phone's camera and it opens that part's card: the rack first, then the part, its cabinet, size, face, band, grain, hardware bag and where it sat on the sheet.
+
+1. **Mac:** open **Sawpeoko from Home Assistant's sidebar**. Sending works only there, because Home Assistant has signed you in. The network address can read cards but cannot send.
+2. Open the project. Save the CNC files with **Include batch index** ticked.
+3. **Shop Mode › Parts & labels:** save the racks and bags you know. Check **Phone address**: it is what phones open, like `http://homeassistant.local:8765`. If an Android phone cannot open that name, type the box's number address instead.
+4. Press **Send to phones**. It says `Sent 9 parts.` Then **Print labels**.
+5. **Phone:** point the camera at a label and tap the link.
+
+- The card shows what was sent. After moving a part to another rack, save it and send again. The label stays the same.
+- Labels printed before sending, or printed anywhere but Home Assistant, hold only the bare code, as before. A keyboard scanner finds a piece from either kind.
+- A label this box was not sent opens a page that says how to send it.
+- Parts are kept in Sawpeoko's own folder on the box, which Home Assistant's backups include. It keeps the 50 newest jobs.
 
 ## How it is put together
 
@@ -37,6 +51,8 @@ Run step 3 again. Then, on **Settings > Apps > Sawpeoko**, press **Update**. If 
 | `home-assistant/sawpeoko/` | The app's `config.yaml`, `Dockerfile` and `DOCS.md` (the app's own Documentation tab). |
 | `packages/shop-server/server.mjs` | Serves the built app. Node's own modules only. Port 8080 (8765 on the box) for the network. Port 8099 for the sidebar, which answers Home Assistant's Supervisor (172.30.32.2) alone, as the [ingress guide](https://contributors.home-assistant.io/apps/guides/ingress/) asks. |
 | `scripts/ha-app.mjs` | `npm run ha:app`: the production build, the server and the app folder in `dist-ha/sawpeoko`, with a version that only goes up (`2026.12.18.1532`), copied with `--to`. |
+| `packages/shop-server/parts.mjs` | The sent parts and the phone card. `PUT /api/parts` on the sidebar's port only, every field checked, kept in `/data/parts.json`. `GET /P/<label code>` is the card: no script, its own strict policy. |
+| `src/progress/phones.ts` | **Send to phones** and the link a label's QR holds: `HTTP://<BOX>:8765/P/SHOP-…`, upper case so the QR stays in its small alphanumeric mode. |
 | `src/lib/secureContext.ts` | Over plain http, browsers give no `crypto.randomUUID` and no Web Crypto. This supplies the first. Bench and shop-mark keys use the app's own SHA-256. |
 
 The sidebar serves the app under a path that changes per install, so the build keeps every URL relative (the default; `VITE_BASE` builds are refused). Tested by `packages/shop-server/server.test.ts` and `e2e/shop-server.spec.ts`. That spec opens the app over plain http at a name that is not this computer, saves Carbide Create files, and loads it through a stand-in for the sidebar's path.
