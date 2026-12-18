@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { saveFile } from "../io/files";
 import { type Units } from "../nesting/format";
 import { findTickets, ticketsOf, type Ticket } from "./tickets";
+import { findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type Shop } from "./phones";
 import type { CutLog } from "./record";
 import type { Status } from "./status";
 
@@ -12,19 +13,45 @@ export default function Parts({log,units,status,commit}:Props) {
   const [scope,select]=useState("");
   const [message,say]=useState("");
   const [busy,wait]=useState(false);
+  // Served by the shop server (Home Assistant): the job's parts can go to phones.
+  const [shop,setShop]=useState<Shop|null>(null);
+  const [phone,setPhone]=useState("");
+  useEffect(()=>{
+    let live=true;
+    void findShop().then(found=>{
+      if(!live || !found) return;
+      setShop(found);
+      setPhone(found.phone ?? guessPhone(location.hostname));
+    });
+    return ()=>{live=false;};
+  },[]);
   const tickets=useMemo(()=>ticketsOf(log.sheets),[log.sheets]);
   const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>!scope || String(t.s.no)===scope),[log,query,tickets,scope]);
   const stale=new Set(status.stale.map(r=>r.sheet.no));
   const printable=(t:Ticket)=>!!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !status.questions.some(q=>q.part.id===t.p.id);
   const labels=rows.filter(printable);
+  const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":s.cut?"Confirmed":stale.has(s.no)?"Do not cut":"Planned";
+  const linked=shop?.phone ?? null;
   async function print(selected:Ticket[]) {
     wait(true);
     say("");
     try {
       const {ticketPdf}=await import("./ticketPdf");
-      const result=await saveFile("Shop labels.pdf",ticketPdf(selected,units),{description:"Shop labels",mime:"application/pdf",extensions:[".pdf"]});
-      if(result) say("Saved "+selected.length+" labels. Check one on plain paper first.");
+      const link=linked ? (scan:string)=>phoneLink(linked,scan) : undefined;
+      const result=await saveFile("Shop labels.pdf",ticketPdf(selected,units,link),{description:"Shop labels",mime:"application/pdf",extensions:[".pdf"]});
+      if(result) say("Saved "+selected.length+" labels"+(link ? ", each opening its card on a phone" : "")+". Check one on plain paper first.");
     } catch { say("Could not save shop labels. Check the batch and try again."); }
+    finally { wait(false); }
+  }
+  async function send() {
+    wait(true);
+    say("");
+    try {
+      const n=await sendToPhones(phone,log,tickets,units,stateOf);
+      const address=phoneAddress(phone);
+      setShop(was=>was && {...was,phone:address});
+      say("Sent "+n+" parts. Labels printed now open on a phone.");
+    } catch(e) { say(e instanceof Error ? e.message : "Could not send the parts."); }
     finally { wait(false); }
   }
   function place(ids:string[],value:string) {
@@ -45,17 +72,22 @@ export default function Parts({log,units,status,commit}:Props) {
   return <section>
     <h3>Find a piece · {rows.length} matches</h3>
     <input type="search" aria-label="Find a piece" placeholder="Scan, ID, rack or part" maxLength={400} value={query}
-      onChange={e=>{search(e.target.value);say("");if(e.target.value.toUpperCase().startsWith("SHOP-")) select("");}}/>
+      onChange={e=>{search(e.target.value);say("");if(e.target.value.toUpperCase().includes("SHOP-")) select("");}}/>
     <select aria-label="Label sheet" value={scope} onChange={e=>select(e.target.value)}>
       <option value="">All sheets</option>
       {log.sheets.map(s=><option key={s.no} value={s.no}>#{s.no} · {s.stock}</option>)}
     </select>
     <button className="btn primary" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Print labels ({labels.length})</button>
+    {shop && <div className="btnrow">
+      <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
+      <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
+      <small>{!shop.send ? "Send from Sawpeoko in Home Assistant's sidebar." : linked ? "Labels open on a phone at "+linked+"." : "Send, then print: each label opens its card on a phone."}</small>
+    </div>}
     <p role="status">{message || (!rows.length ? "No match. Check the project and batch." : "Scan with a keyboard scanner or paste the QR text. Scans never mark a part cut.")}</p>
     <small>Only original indexed pieces with current layouts print. Match the batch and tag for identical parts.</small>
     {rows.map(t=>{
       const {s,p,ref,role,key,bag}=t;
-      const state=p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":s.cut?"Confirmed":stale.has(s.no)?"Do not cut":"Planned";
+      const state=stateOf(t);
       return <details key={p.id} className="cuts-now" open={rows.length===1}>
         <summary><b>{role} · {p.name}</b> · {p.cab} · {state} {log.places?.[key]}<div className="cuts-file">{ref}</div></summary>
         {p.originalTag && <p>Original pilot tag #{p.originalTag} · Relabel #{p.tag}</p>}

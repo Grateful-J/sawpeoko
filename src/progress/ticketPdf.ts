@@ -17,7 +17,8 @@ function symbol(page:PdfPage, data:string, x:number, y:number) {
   }
 }
 
-export function ticketPdf(rows:Ticket[], units:Units) {
+// `link`: what the QR holds in place of the bare code, the part card's address (phones.ts).
+export function ticketPdf(rows:Ticket[], units:Units, link?:(scan:string)=>string) {
   const doc=new PdfDoc({title:"Shop labels",creator:"Sawpeoko"});
   if(!rows.length || rows.some(t=>!t.scan || t.p.bad || t.p.was)) throw new Error("Select original, indexed pieces only.");
   rows.forEach(({p,s,role,ref,label,scan},i)=>{
@@ -37,7 +38,7 @@ export function ticketPdf(rows:Ticket[], units:Units) {
     const axis=grain && grain!=="none" ? (grain==="length")!==label!.turned?"X":"Y" : "check stock";
     page.text(x+9,y+20,"Grain on sheet · "+axis,9);
     if(p.shop) page.text(x+9,y+7,"Kit "+p.shop.kit.slice(0,8)+" / Part "+p.shop.part.slice(0,8),8);
-    symbol(page,scan,x+200,y+70);
+    symbol(page,link ? link(scan) : scan,x+200,y+70);
     const [,width,length]=s.size;
     const scale=Math.min(78/length,48/width);
     const [a,b,c,d]=p.at;
