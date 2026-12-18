@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
 import type { Nesting } from "../kernel/types";
 import { boardOf, checkBench, identify } from "./bench";
 import { competingMarks, differences } from "./compare";
@@ -154,5 +155,37 @@ describe("production board", () => {
     g.source.unplaced.push({ item: { node: 10 } } as Nesting["unplaced"][number]);
     expect((await open(g)).row(g.log).problem).toContain("unplaced");
     expect((await open(g)).board(g.log).finishes).toEqual(["G1"]);
+  });
+});
+
+describe("bench keys over plain http", () => {
+  // Worked out a second time without bench.ts: the key is the SHA-256 of the kit's own data.
+  const expected = () => {
+    const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+    const shape = { s: [1800, 30000, 40000] };
+    const c2 = [
+      JSON.stringify(["n10", undefined, "Left side", "Birch", shape, [{ unit: "m", item: "edge banding, oak", qty: 1 }]]),
+      JSON.stringify(["n11", undefined, "Drawer front", "Birch", shape, []]),
+    ].sort();
+    const g1 = [JSON.stringify(["n12", undefined, "Back", "Birch", shape, []])];
+    return { C2: sha(JSON.stringify(["job", "C2", 1, undefined, c2])), G1: sha(JSON.stringify(["job", "G1", 2, undefined, g1])) };
+  };
+  const keys = async () => {
+    const { source, log } = fixture();
+    const kits = await identify(source, log.id);
+    return { C2: kits.get("C2")?.key, G1: kits.get("G1")?.key };
+  };
+
+  it("are the keys saved before", async () => {
+    expect(await keys()).toEqual(expected());
+  });
+
+  it("are the same where the browser has no Web Crypto", async () => {
+    vi.stubGlobal("crypto", { getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto), randomUUID: () => "x" });
+    try {
+      expect(await keys()).toEqual(expected());
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

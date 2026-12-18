@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Home Assistant, 2026-12-18)
+
+- The app works when opened over plain http from another computer, tablet or phone on the network. CNC export, the cut record, bench checks and shop marks no longer need HTTPS.
+
 ### Fixed (Base frame refits, 2026-12-17)
 
 - A frame named by its component keeps that name when a cabinet is resized. Lumber defaults include the board stock setting so new frames built with those defaults stay on boards.

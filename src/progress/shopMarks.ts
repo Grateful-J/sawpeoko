@@ -1,9 +1,10 @@
 import { check, valid, type Changes, type Mark } from "./exchange";
 import { markBad, markCut, readLog, type CutLog, type LogSheet } from "./record";
+import { sha256Hex } from "../lib/sha256";
 
+// The app's own SHA-256: Web Crypto's is missing on a page opened over plain http on the network.
 async function digest(v: unknown) {
-  const data = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)));
-  return Array.from(new Uint8Array(data), x => x.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(JSON.stringify(v));
 }
 
 // Normalize a fresh plan exactly like a reopened one. Bind each slot to the full

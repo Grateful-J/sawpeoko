@@ -1,5 +1,6 @@
 import { labelBandingText } from "../cutlist/format";
 import { shoppingList, type ShopRow } from "../cutlist/shopping";
+import { sha256Hex } from "../lib/sha256";
 import type { CutRow } from "../kernel/types";
 import { assemblyIndex } from "../lib/assembly";
 import { recordedSheets } from "../plans/recordedSheets";
@@ -56,9 +57,8 @@ export async function identify(source: BenchSource, job: string) {
     // Stable across re-layouts and Save As. A different owner, rebuild, material,
     // edge treatment, placement or machining requires a fresh physical check.
     const data = pieces.map(({ w, row }) => JSON.stringify([itemKey(w.item), w.strip, w.name, w.material, w.shape, row?.bom])).sort();
-    const bytes = new TextEncoder().encode(JSON.stringify([job, name, node?.id, node?.xform, data]));
-    const hash = await crypto.subtle.digest("SHA-256", bytes);
-    const key = Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
+    // The app's own SHA-256: Web Crypto's is missing on a page opened over plain http on the network.
+    const key = sha256Hex(JSON.stringify([job, name, node?.id, node?.xform, data]));
     const rows = node && ids.size === 1 ? byOwner.get(node.id) ?? [] : [];
     const shopping = shoppingList({ ...source.list, rows }, null);
     const hardware = shopping.rows.filter(h => h.category === "hardware");
