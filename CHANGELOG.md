@@ -10,6 +10,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Fixed (Home Assistant, 2026-12-18)
 
+- The [setup guide](docs/HOME-ASSISTANT.md) covers installation and updates on a Mac. The app’s Documentation tab covers daily use, optional QR cards and project recovery.
 - Home Assistant starts with direct access off. Save work at the old address before updating and use the sidebar for the editor. To keep printed links, enable read-only cards at the original address in [app settings](docs/HOME-ASSISTANT.md). Only the job just sent prints linked labels. A separate opt-in allows recovery from the old browser.
 - Sent cards survive overlapping reads at startup. The box protects damaged stores from replacement and refuses to assign a printed label to two jobs.
 
@@ -20,9 +21,9 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Home Assistant, 2026-12-18)
 
-- The app works when opened over plain http from another computer, tablet or phone on the network. CNC export, the cut record, bench checks and shop marks no longer need HTTPS.
-- A small shop server (`packages/shop-server`) serves the built app to the network and to Home Assistant's sidebar. It only reads, and the sidebar port answers Home Assistant alone.
-- Sawpeoko installs as a Home Assistant app: `npm run ha:app -- --to /Volumes/local_apps`, then install it under Local apps. It appears in the sidebar, and phones open it at `http://homeassistant.local:8765` ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md)).
+- Use the signed-in sidebar over HTTPS for projects and CNC exports. A temporary recovery option can open the old network editor.
+- The shop server serves the editor through the Home Assistant sidebar. Optional phone access is read-only.
+- Sawpeoko installs as a Home Assistant app: `npm run ha:app -- --to /Volumes/local_apps`, then install it under Local apps. Open it from the sidebar on any device ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md)).
 
 ### Added (Shop Mode, 2026-12-18)
 

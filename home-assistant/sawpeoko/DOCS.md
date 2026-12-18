@@ -1,27 +1,22 @@
 # Sawpeoko
 
-## Open it
+Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTTPS. Keep **Protection mode** on. Leave the network port empty for normal use.
 
-Turn on **Show in sidebar** and open Sawpeoko from Home Assistant. Use a trusted HTTPS connection and keep Protection mode on. Each browser keeps its own work. Save a project as a file to carry it to another device.
+- In **Kitchen**, enable **Cabinet generator** to create cabinets or **Room layout** to draw walls.
+- Each browser keeps its own projects. To switch devices, choose **File → Save As**, transfer the `.shz` file and choose **File → Open**.
 
-**Updating from the old network app?** Save work from the old browser address before updating. Open the saved file from the sidebar after the update. Clear any old **8080/tcp** host port under **Network** and restart. The old address no longer opens the editor by default.
+## Phone cards (optional)
 
-## Optional phone cards
+A keyboard scanner works with plain labels. For camera links, use a trusted network only. Anyone who can reach the port and has a label link can read that card. HTTP is unencrypted. Never forward this port to the internet.
 
-Leave **phone_origin** unset and **8080/tcp** empty to keep direct access off. Printed labels still work with a keyboard scanner.
+1. In **Configuration**, set `phone_origin` to `http://homeassistant.local:8765` without a trailing slash. Under **Network**, set **8080/tcp** to `8765`. Leave `allow_direct_editor` off. Save and restart.
+2. From the sidebar, save CNC files with **Include batch index**. In **Shop Mode → Parts & labels**, check the address, select **Send to phones**, then **Print labels**.
+3. Test one label before printing the batch. The base address returns 404 by design. Send again after edits or reopening the panel.
 
-On a trusted network only, you can enable read-only cards. Anyone who can reach the port and has a label link can read its card without signing in. HTTP can be read or changed in transit. Never forward the port to the internet.
+Sawpeoko keeps cards for the 50 most recent jobs. If two jobs share a label, correct the duplicate and send again.
 
-1. Under **Configuration**, set **phone_origin** to your phone-facing address, for example `http://homeassistant.local:8765`. Under **Network**, set **8080/tcp** to the matching host port, here `8765`. Save and restart. Use the original address for existing labels.
-2. Open the project in the sidebar. Save the CNC files with **Include batch index**. In **Shop Mode › Parts & labels**, check the address, press **Send to phones**, then **Print labels**. Test one label first.
-3. After a change or reopening the panel, send again before printing linked labels. Home Assistant backups include the 50 newest sent jobs.
+**Turn cards off** by removing `phone_origin` and clearing **8080/tcp**. Save and restart.
 
-To disable cards, remove **phone_origin**, clear **8080/tcp**, save and restart.
+## Recover a project from the old address
 
-## Recover unsaved work at the old address
-
-Leave **allow_direct_editor** off unless recovering data in the old browser. This setting opens the editor without authentication. Only on a trusted isolated network, configure the exact original phone address and port above, turn it on and restart. Recover the project in the same browser, save the file, then turn it off and restart. Use the sidebar for CNC exports.
-
-## Update
-
-Back up Sawpeoko first. From the Mac, copy with `npm run ha:app -- --to /Volumes/local_apps`, then choose **Update** here. If Samba is only for this transfer, limit it to the Mac and the local_apps share, then stop it after copying.
+On an isolated network, set `phone_origin` and **8080/tcp** to match your old address and port. Temporarily enable `allow_direct_editor` and restart. Anyone on that network can now open the editor without signing in. Save the project from the original browser, disable the setting immediately and restart. Clear both phone settings too if you don’t use cards.
