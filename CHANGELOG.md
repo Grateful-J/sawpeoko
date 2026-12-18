@@ -13,6 +13,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Project setup → Hardware** compares each model in the design with the shop’s counts. Check off the boxes you have verified or show just what to buy. Shopping list shares the counts. The first setup step is now **Shop**.
 - New hardware inventories include the confirmed Rev-A-Shelf 4VLWCSC-1550DM-1. Existing inventories keep their counts.
 
+### Added (Complete cabinet, 2026-12-17)
+
+- **Nesting → Cut order → Complete cabinet first** highlights the selected cabinet’s nested parts and lists their whole sheets and boards, including fronts and explicitly matched frames. The job keeps its file numbers.
+
 ### Tests (Ladder bases, 2026-12-17)
 
 - The two-row cabinet test allows the room to finish fitting the rows before checking the final layout.

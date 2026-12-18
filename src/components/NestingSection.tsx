@@ -605,8 +605,8 @@ function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, f
       }
       return hits.size > before;
     });
-    return { pieces, hits };
-  }, [matches, index, focus, active, search]);
+    return { pieces, hits: !focus && !terms.length && order?.target ? order.target : hits };
+  }, [matches, index, focus, active, search, order]);
   const pos = Math.max(0, Math.min(at, pieces.length - 1));
   if (focus && waiting) return { nav: null, order, long, hits, names: index.names, shown: [] };
   const nav = nesting && (nesting.pieces.length || focus) ? (
@@ -621,13 +621,29 @@ function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, f
             setLinked(undefined);
           }}>
             <option value="">Stock order</option>
-            {[...choices].filter(([key]) => !key.startsWith("box-")).map(([key, choice]) => <option key={key} value={key}>{choice.label} ({choice.boxes.length})</option>)}
+            {[...choices].filter(([key, choice]) => !key.startsWith("box-") && !choice.complete).map(([key, choice]) => <option key={key} value={key}>{choice.label} ({choice.boxes.length})</option>)}
             <optgroup label="One cabinet first">
               {[...choices].filter(([key]) => key.startsWith("box-")).map(([key, choice]) => <option key={key} value={key}>{choice.label}</option>)}
             </optgroup>
+            <optgroup label="Complete cabinet first">
+              {[...choices].filter(([, choice]) => choice.complete).map(([key, choice]) => <option key={key} value={key}>{choice.label} · with fronts</option>)}
+            </optgroup>
           </select>
         </label>
-        {order ? <>
+        {order?.target ? <>
+          <p className="note" role="status">
+            <b>{order.label} · {order.target.size} nested parts</b>
+            <br />First {order.last} of {order.pieces.length} sheets and boards · {order.pieces.slice(0, order.last).map(p => "#" + p.index).join(", ")}
+          </p>
+          <details>
+            <summary>Parts for this cabinet</summary>
+            {order.pieces.slice(0, order.last).map((piece, i) =>
+              <p key={piece.index} className="note">Step {i + 1} · #{piece.index} · {piece.placements.filter(q => order.target!.has(q)).map(q => q.tag + " " + q.name).join(", ")}</p>)}
+          </details>
+          <details><summary>Why?</summary>
+            <p className="note">Includes nested fronts, drawers and trays. Check separate frames and trim against the list. Only explicit, unique cabinet positions link those parts. Mixed sheets stay together. Files cover the full job. Changing order can change bit choices and time.</p>
+          </details>
+        </> : order ? <>
           <p className="note" role="status">
             <b>First carcass at step {order.first}</b> (was {order.beforeFirst})
             {order.count > 1 ? <> · All {order.count} at {order.last} (was {order.beforeLast})</> : null}

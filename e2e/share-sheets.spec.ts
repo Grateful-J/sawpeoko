@@ -94,6 +94,16 @@ test("cut order groups a base before its fronts and keeps the kernel layout inta
   const ids = () => section.locator("figure.nest-piece").evaluateAll(figs => figs.map(f => Number(f.getAttribute("data-piece"))));
   const original = before.pieces.map(p => p.index);
   await expect.poll(ids).toEqual(original);
+  const complete = order.locator('optgroup[label="Complete cabinet first"] option').first();
+  await order.selectOption((await complete.getAttribute("value"))!);
+  const fronts = [...sheetsOf(before, DOOR), ...sheetsOf(before, FRONT)];
+  await expect(section.getByText(/nested parts$/, { exact: true }).first()).toBeVisible();
+  await section.getByText("Parts for this cabinet").click();
+  const list = section.locator("details").filter({ hasText: "Parts for this cabinet" });
+  await expect(list).toContainText("Drawer front");
+  await expect(list).toContainText("Left side");
+  for (const i of fronts) await expect(list).toContainText("#" + i + " ·");
+  expect(await nest(page)).toEqual(before);
   await order.selectOption("lowers");
   const body = sheetsOf(before, /^(?:Left side|Right side|Back|Bottom|Front stretcher|Rear stretcher|Shelf|Toe kick)$/);
   await expect(section.getByText(`First carcass at step ${body.length}`)).toBeVisible();
