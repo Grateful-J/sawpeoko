@@ -12,6 +12,8 @@ dist-e2e/
 dist-site/
 # packed plugins (npm run plugin:pack)
 dist-plugins/
+# the Home Assistant app, built (npm run ha:app)
+dist-ha/
 .env
 src-tauri/target/
 src-tauri/gen/schemas/
