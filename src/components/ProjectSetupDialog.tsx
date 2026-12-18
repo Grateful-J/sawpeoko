@@ -25,6 +25,7 @@ import type { WallData } from "./WallSurvey";
 
 const BlankPreview=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankPreview})));
 const ProjectHardware = lazy(() => import("./ProjectHardware"));
+const ProjectRoomCheck = lazy(() => import("./ProjectRoomCheck"));
 const WallSurvey = lazy(() => import("./WallSurvey"));
 
 export interface ProjectSetupDialogProps {
@@ -193,6 +194,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const noteList = notes.length > 0 && <ul className="project-list stock-notes" aria-label="Thicknesses to look at again">
     {notes.map(n => <li key={n.field} data-note={n.field}>{n.text}{n.fix && <> <button className="linkish" type="button" onClick={() => set(n.fix!.patch)}>{n.fix.label}</button></>}</li>)}
   </ul>;
+  const checkStock = drawn.filter(r => r.status === "none" || r.status === "off").reduce((sum, r) => sum + r.count, 0);
   const measure = (label: string, thickness: number | null, key = label) => (
     <button type="button" className="btn" key={key} onClick={() => setStep("stock")}>
       <span>{label}</span>
@@ -470,6 +472,27 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "check" ? (
         <div role="tabpanel" aria-label="Check" className="cam-panel">
+          <section aria-label="Before cutting">
+            <h5>Before cutting</h5>
+            <ul className="project-list">
+              <li>Check stock with calipers. {checkStock > 0 && <strong>Missing or mismatched thickness · {checkStock} parts. </strong>}
+                {notes.length > 0 && <strong>Stock notes · {notes.length}. </strong>}{edit("stock", "Review stock")}</li>
+              {!p.nesting?.pieces.length && <li>Open Nesting to check the full layout.</li>}
+              {p.nesting?.visible_only && <li>Visible parts only. Check the full layout with hidden parts included.</li>}
+              {!!p.nesting?.unplaced.length && <li>Unplaced parts · {p.nesting.unplaced.length}. Review in Nesting.</li>}
+              {p.inventory && <li>
+                <Deferred what="Hardware counts" fallback={<span>Counting hardware…</span>} fail={setNotice}>
+                  <ProjectHardware {...p.inventory} kernel={p.kernel} rounding={p.rounding} summary />
+                </Deferred>{" "}{edit("hardware", "Review hardware")}
+              </li>}
+              {p.wallData?.rooms != null && <li>
+                <Deferred what="Room checks" fallback={<span>Checking room…</span>} fail={setNotice}>
+                  <ProjectRoomCheck data={p.wallData} metric={metric} />
+                </Deferred>{" "}
+                <button type="button" className="linkish" onClick={() => showWalls(true)}>Check wall measurements</button></li>}
+              {s.cnc && <li>Confirm the installed tools and workholding. Simulate in Carbide Create before cutting.</li>}
+            </ul>
+          </section>
           {s.cnc && blank && <>
             <h5>Preferred {blank.x?"X":"Y"} · {exactU(blank.size,p.rounding)}</h5>
             {plan && !problem && p.kernel && <Deferred what="Batch preview" fallback={<p>Loading batch preview…</p>} fail={setError}>

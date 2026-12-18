@@ -78,6 +78,22 @@ describe("Project hardware", () => {
     expect(screen.queryByText("563H5330B")).toBeNull();
   });
 
+  it("flags zero through two spares in their original units without adding purchases", async () => {
+    const prefs = { ...defaultShopPrefs(), onHand: { [runner]: 22, [kit]: 1 } };
+    render(<View initial={prefs} />);
+    fireEvent.click(await screen.findByText("Low spares · 2"));
+    expect(screen.getByText("2 pairs spare")).toBeTruthy();
+    expect(screen.getByText("Enough")).toBeTruthy();
+    expect(screen.queryByText("4WCSC-1550DM-1")).toBeNull();
+    const field = screen.getByLabelText("On hand · 563H5330B");
+    fireEvent.change(field, { target: { value: "23" } });
+    fireEvent.blur(field);
+    expect(screen.getByText("Low spares · 1")).toBeTruthy();
+    expect(screen.queryByText("563H5330B")).toBeNull();
+    fireEvent.click(screen.getByText("To buy · 2"));
+    expect(screen.queryByText("4VLWCSC-1550DM-1")).toBeNull();
+  });
+
   it("warns about storage failure and distinguishes optional extra stock from a shortage", async () => {
     const prefs = defaultShopPrefs();
     render(<View initial={{ ...prefs, overage: { ...prefs.overage, hardware: 10 } }} save={() => false} />);

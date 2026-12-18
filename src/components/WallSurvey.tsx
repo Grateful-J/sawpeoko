@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { parseLength, type UnitSystem } from "../lib/units";
 import { findRoom } from "../review/roomsummary";
-import type { PacketNode } from "../review/cabinets";
+import type { PacketDefinition, PacketNode } from "../review/cabinets";
 import { readHeights, wallCount } from "../../plugins/room-layout/room.js";
 import { bounds, elevation, issue, microwave, readSurvey, rebase, surveyFindings, type Feature, type Preview } from "../../plugins/room-layout/survey.js";
 import "./WallSurvey.css";
 
 export interface WallData {
   nodes: PacketNode[];
+  definitions?: PacketDefinition[];
+  cabinets?: unknown;
   rooms: unknown;
   project: unknown;
   raw: unknown;

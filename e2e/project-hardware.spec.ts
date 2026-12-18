@@ -33,6 +33,14 @@ test("Hardware counts the current design and shares checked quantities with Shop
   await expect(count).toHaveValue("4");
   await expect(hinge.getByRole("checkbox")).not.toBeChecked();
   await expect(hinge).toContainText("2 spare");
+  await dlg.getByRole("button", { name: /Low spares/ }).click();
+  await expect(hinge).toBeVisible();
+  await expect(dlg.getByText("173L8100")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 750 });
   expect(await dlg.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await dlg.getByRole("tab", { name: /· Check$/ }).click();
+  const checks = dlg.getByRole("region", { name: "Before cutting" });
+  await expect(checks).toContainText(/1 with low spares/);
+  await checks.getByText("Review hardware").click();
+  await expect(count).toHaveValue("4");
 });

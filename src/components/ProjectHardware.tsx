@@ -14,6 +14,7 @@ export interface Inventory {
 type Props = Inventory & {
   kernel?: { cutList?(options: CutOptions): Promise<CutList> } | null;
   rounding: Units;
+  summary?: boolean;
 };
 
 // Never reuse the visible-only or possibly stale list in the Cut list pane.
@@ -46,7 +47,7 @@ function totals(rows: PricedRow[], count: (row: PricedRow) => number) {
   return [pieces && `${pieces} piece${pieces === 1 ? "" : "s"}`, pairs && amountText(pairs, "pair")].filter(Boolean).join(" + ") || "0";
 }
 
-function HardwareList({ list, prefs, save }: Omit<Inventory, "revision"> & { list: CutList }) {
+function HardwareList({ list, prefs, save, summary }: Omit<Props, "revision" | "rounding" | "kernel"> & { list: CutList }) {
   const [filter, setFilter] = useState("all");
   const [blocked, setBlocked] = useState(false);
   const update = (p: ShopPrefs) => setBlocked(!save(p));
@@ -58,7 +59,16 @@ function HardwareList({ list, prefs, save }: Omit<Inventory, "revision"> & { lis
   const shortage = (r: PricedRow) => Math.max(0, r.need - (haveOf(r, prefs) ?? 0));
   const buy = valid.filter(r => r.buyOver.count > 0);
   const review = valid.filter(r => !checked(r));
-  const shown = filter === "buy" ? buy : filter === "check" ? review : valid;
+  const low = valid.filter(r => {
+    const spare = (haveOf(r, prefs) ?? 0) - r.need;
+    return spare >= 0 && spare < 3;
+  });
+  if (summary) return <>
+    <span>{valid.length ? `Hardware models · ${review.length} unchecked · ${valid.filter(shortage).length} short · ${low.length} with low spares` : "No hardware counted. Check the parts list."}</span>
+    {(rows.length !== valid.length || shop.check.length > 0 || (shop.excluded > 0 && !prefs.countLeftOut)) &&
+      <span> Review excluded or uncertain counts in Hardware.</span>}
+  </>;
+  const shown = filter === "buy" ? buy : filter === "check" ? review : filter === "low" ? low : valid;
   return <section className="inventory" aria-label="Hardware inventory">
     {shop.excluded > 0 && !prefs.countLeftOut && <p className="note warn">Hardware on {shop.excluded} excluded cut list rows omitted. Change in Shopping list.</p>}
     {shop.check.map(c => <p className="note warn" key={JSON.stringify(c)}>{checkText(c)}</p>)}
@@ -73,18 +83,20 @@ function HardwareList({ list, prefs, save }: Omit<Inventory, "revision"> & { lis
       </div>
       <p className="note">Check the model and count against each box. Edits save to Shopping list on this device for all projects.</p>
       <div className="inventory-filter" role="group" aria-label="Show hardware">
-        {([["all", "All", valid], ["buy", "To buy", buy], ["check", "Unchecked", review]] as const).map(([id, label, items]) =>
+        {([["all", "All", valid], ["buy", "To buy", buy], ["check", "Unchecked", review], ["low", "Low spares", low]] as const).map(([id, label, items]) =>
           <button key={id} type="button" className="btn" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} · {items.length}</button>)}
         <small>{prefs.countLeftOut || !shop.excluded ? "Full design" : "Included rows"} · {prefs.overage.hardware}% extra</small>
       </div>
+      {filter === "low" && <p className="note">Zero to two pieces or pairs left after this design. These are covered. Extra purchases are optional.</p>}
       {blocked && <p role="alert" className="warn">Storage unavailable. These changes last until the page closes.</p>}
-      {!shown.length && <p role="status">{filter === "buy" ? "No purchases suggested for the counted hardware." : "All listed counts checked."}</p>}
+      {!shown.length && <p role="status">{filter === "buy" ? "No purchases suggested for the counted hardware." : filter === "low" ? "No covered items with low spares." : "All listed counts checked."}</p>}
       <ul aria-label="Hardware by model">
         {shown.map(row => <HardwareRow key={row.key} row={row} prefs={prefs} save={update} checked={checked(row)} />)}
       </ul>
       <details className="note"><summary>Why these counts?</summary>
         Hardware comes from the parts, including hidden cabinets.
         {shop.excluded > 0 && prefs.countLeftOut && <> Hardware on {shop.excluded} excluded cut list rows still counts. </>} A kit counts once and runner pairs stay together.
+        Low spares means zero to two units left after this design. It does not change the order.
         A blank on-hand count means zero. Verify by description where the design has no model number.
         Change pack sizes and extra percentages in Shopping list. Tools are listed separately there.
       </details>
@@ -138,7 +150,7 @@ function HardwareRow({ row, prefs, checked, save }: {
       }}>Use order ({ORDERED[key]})</button>}
     </div>
     <div className="inventory-result">
-      <b className={short > 0 ? "warn" : ""}>{short > 0 ? `${amountText(short, unit)} short` : short < 0 ? `${amountText(-short, unit)} spare` : "Enough"}</b>
+      <b className={short > -3 ? "warn" : ""}>{short > 0 ? `${amountText(short, unit)} short` : short < 0 ? `${amountText(-short, unit)} spare` : "Enough"}</b>
       {buyOver.count > 0 && <div>Buy {boughtText(row, buyOver)}{buyOver.count !== buy.count && " incl. extra"}</div>}
       {pack > 1 && buyOver.count > 0 && <div>{Math.ceil(buyOver.count / pack)} × {pack}-pack</div>}
       <label className="check"><input type="checkbox" aria-label={`Confirm model and count · ${id}`} checked={checked} disabled={invalid} onChange={verify} />Checked</label>
