@@ -7,6 +7,7 @@ import { between, sectionsOf } from "../../plugins/cabinet-generator/sections.js
 import { microFitted, microFloor, microShown } from "../../plugins/cabinet-generator/microwave.js";
 import { spiceShown, spiceStyle } from "../../plugins/cabinet-generator/specialuppers.js";
 import { frontProud, planCabinet, standOut, trimEnds } from "../../plugins/cabinet-generator/trim.js";
+import { cabinetSaves } from "../../plugins/cabinet-generator/keep.js";
 import { readLaminated, withLaminateOn } from "../../plugins/room-layout/laminated.js";
 import { planLights, STRIPS } from "../../plugins/room-layout/lights.js";
 import { emptyRoom, frameOnRun, membership, type Cab, type Room } from "../../plugins/room-layout/room.js";
@@ -23,6 +24,42 @@ const hull = (parts: Part[]): { min: V3; max: V3 } => {
   const all = parts.flatMap((p) => p.copies.map((c) => [c.at, c.at.map((v, k) => v + p.blank[k])]));
   return { min: [0, 1, 2].map((k) => Math.min(...all.map((b) => b[0][k]))) as V3, max: [0, 1, 2].map((k) => Math.max(...all.map((b) => b[1][k]))) as V3 };
 };
+
+describe("room reads during a cabinet rebuild", () => {
+  it("never fits the run to bare wood while the new id is waiting for its laminate settings", async () => {
+    const edits = cabinetSaves();
+    let finish = 0;
+    let release!: () => void;
+    const storage = new Promise<void>(resolve => { release = resolve; });
+    const writing = edits.write(async () => { await storage; finish = .04; });
+    const reading = edits.read(async () => 13.71 + finish);
+    await Promise.resolve();
+    release();
+    await writing;
+    expect(await reading).toBeCloseTo(13.75, 8);
+  });
+
+  it("rechecks a read spanning the change and does not leave readers stuck after a rejected batch", async () => {
+    const edits = cabinetSaves();
+    let width = 24;
+    let ready!: () => void;
+    let resume!: () => void;
+    const started = new Promise<void>(resolve => { ready = resolve; });
+    const hold = new Promise<void>(resolve => { resume = resolve; });
+    const reading = edits.read(async () => {
+      const old = width;
+      ready();
+      await hold;
+      return old;
+    });
+    await started;
+    await edits.write(async () => { width = 25; });
+    resume();
+    expect(await reading).toBe(25);
+    await expect(edits.write(async () => { throw Error("locked"); })).rejects.toThrow("locked");
+    expect(await edits.read(async () => width)).toBe(25);
+  });
+});
 
 describe("how far a cabinet's laminate stands out past its wood", () => {
   it("with it on, every preset is exactly as wide, as tall and as far out as it was typed", () => {

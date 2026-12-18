@@ -113,3 +113,23 @@ test("resizing a placed cabinet grows its run and slab and leaves undo available
   await expect(room(page)).not.toContainText("Fit runs and tops to cabinets");
   await expect.poll(() => tops(page)).toEqual(before);
 });
+
+test("a resized laminated cabinet keeps the finished width on the run and countertop", async ({ page }) => {
+  await start(page, true);
+  await drawRoom(page, 96, 48);
+  await pick(page, "preset", "base");
+  await type(page, "width", "24");
+  await pick(page, "endRight", "laminate");
+  await generate(page, "Base 1");
+  await placeAt(page, 60, 3);
+  await expect.poll(() => topNames(page)).toEqual(["A1 · Base 1"]);
+  const width = async () => {
+    const slab = (await tops(page))[0]?.split(",").map(Number);
+    return slab && slab[3] - slab[0];
+  };
+  await expect.poll(width).toBeCloseTo(24, 3);
+  await selectCabinet(page, "Base 1");
+  await type(page, "width", "30");
+  await expect.poll(width).toBeCloseTo(30, 3);
+  await expect(room(page)).not.toContainText(/past run|short:|tops do not match/);
+});

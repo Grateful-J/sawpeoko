@@ -160,3 +160,28 @@ export function migrateDraft(raw, version, metric) {
   if (said === null || !olds.some((old) => Math.abs(said - old) <= 1e-12)) return { draft, version: DRAFT_VERSION, changed: false };
   return { draft: { ...draft, fit: defaults(metric).fit }, version: DRAFT_VERSION, changed: true };
 }
+
+// A replacement's geometry and its saved finish become visible in two steps.
+// Room layout must read the pair together. Never hold a write while calling
+// back into Room layout (for example, when checking an appliance opening).
+export function cabinetSaves() {
+  let saved = Promise.resolve();
+  return {
+    /** @template T @param {() => Promise<T>} commitAndRemember */
+    write(commitAndRemember) {
+      const result = saved.then(commitAndRemember);
+      // Propagate an error to the editor, but let later reads and writes proceed.
+      saved = result.then(() => {}, () => {});
+      return result;
+    },
+    /** @template T @param {() => Promise<T>} measure */
+    async read(measure) {
+      for (;;) {
+        const before = saved;
+        await before;
+        const value = await measure();
+        if (before === saved) return value;
+      }
+    },
+  };
+}
