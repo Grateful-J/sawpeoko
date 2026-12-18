@@ -15,6 +15,7 @@ import { CompareProgress } from "./CompareProgress";
 import { Deferred } from "../components/Deferred";
 import "./ProgressSection.css";
 
+const ShopMode = lazy(() => import("./ShopMode"));
 const Production = lazy(() => import("./Production"));
 const Unload = lazy(() => import("./Unload"));
 
@@ -138,6 +139,7 @@ export function ProgressSection(p: ProgressProps) {
   const { log, status: s, units } = p;
   // The sheet just marked stays up, to say what failed on it.
   const [at, setAt] = useState<number | null>(null);
+  const [shop, setShop] = useState(false);
   const [board, setBoard] = useState(false);
   const [unload, setUnload] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -202,6 +204,10 @@ export function ProgressSection(p: ProgressProps) {
         {s.timed ? <> · {minutesText(s.minutes)} left{s.timed < s.ready.filter((r) => !r.sheet.saw && r.sheet.kind === "sheet").length ? " on the timed sheets" : ""}</> : null}
       </p>
       {handoff}
+      {p.onConfirm && <button type="button" className="btn primary" onClick={() => { setLoadError(""); setShop(true); setUnload(false); setBoard(false); }}>Shop Mode</button>}
+      {shop && p.onConfirm && <Deferred what="Shop Mode" fallback={<p>Opening shop…</p>} fail={text => { setShop(false); setLoadError(text); }}>
+        <ShopMode key={log.id} {...p} log={log} status={s} onConfirm={p.onConfirm} close={() => setShop(false)} />
+      </Deferred>}
       {p.onConfirm && <button type="button" className="btn" aria-expanded={unload} onClick={() => { setAt(null); setLoadError(""); setUnload(!unload); }}>{unload ? "Close unloading" : "Unload parts"}</button>}
       {p.benchSource && p.onConfirm && <button type="button" className="btn" aria-expanded={board} onClick={() => { setLoadError(""); setBoard(!board); }}>
         {board ? "Close production" : "Production board"}

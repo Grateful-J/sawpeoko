@@ -5,6 +5,9 @@ import type { CutLog, LogSheet } from "./record";
 
 export function competingMarks(file: CutLog, local: CutLog): boolean {
   if (file.id !== local.id) return false;
+  if (JSON.stringify(file.remnants) !== JSON.stringify(local.remnants)) return true;
+  if (JSON.stringify(file.places) !== JSON.stringify(local.places)) return true;
+  if (file.interrupted !== local.interrupted) return true;
   if (file.rev === local.rev) return differences(file, local).length > 0;
   if (benchDifferences(file, local).length) return true;
   const incoming = new Map(file.sheets.map((s) => [s.no, s]));
@@ -45,6 +48,9 @@ export function differences(here: CutLog, other: CutLog): string[] {
       rows.push(`${kind} ${no} · here ${marks(x)}${code(x)} · other ${marks(y)}${code(y)}${changed ? ". Layout, file or part assignment differs." : ""}`);
     }
   }
+  if (JSON.stringify(here.remnants) !== JSON.stringify(other.remnants)) rows.push("Remnant inventories differ. Check labels and consumed stock.");
+  if (JSON.stringify(here.places) !== JSON.stringify(other.places)) rows.push("Rack or hardware locations differ.");
+  if (here.interrupted !== other.interrupted) rows.push("Interrupted sheets differ. Review the stock before resuming.");
   if (JSON.stringify(here.first) !== JSON.stringify(other.first)) rows.push("Cabinet priorities differ.");
   return rows.concat(benchDifferences(here, other));
 }

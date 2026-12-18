@@ -4,6 +4,14 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Shop Mode, 2026-12-18)
+
+- Check a separately built pilot against the current kitchen before nesting the remainder. Record measured remnants and find possible recuts.
+
+- Find kit and part IDs, save rack and hardware bag locations, and print offline QR labels with a sheet map and face information.
+
+- Follow saved run steps, compare original CNC files with the project, check blank size from the front-left locator and flag interrupted sheets in Progress.
+
 ### Fixed (Base frame refits, 2026-12-17)
 
 - A frame named by its component keeps that name when a cabinet is resized. Lumber defaults include the board stock setting so new frames built with those defaults stay on boards.
