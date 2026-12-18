@@ -41,6 +41,7 @@ const asGraph = (s: DocState) => s.graph;
 
 /** Reuse the same model and full cut list for the optional production board. */
 export interface BenchSource {
+  current?: { n:Nesting; info:Omit<PlanInfo,"now"|"newId"|"files"> };
   graph: DocState["graph"];
   list: CutList;
   wants: Want[];
@@ -66,7 +67,8 @@ export async function partsOf(k: KernelClient, s: DocState, n: Nesting): Promise
     material: materialOf(q),
     shape: shapes.get(q.tag)!,
   }));
-  return { source: { graph: s.graph, list, wants, unplaced: n.unplaced, stocks: n.library.stocks }, wants, info: { shapes, cabOf, materialOf } };
+  const info = { shapes, cabOf, materialOf };
+  return { source: { graph: s.graph, list, wants, unplaced: n.unplaced, stocks: n.library.stocks, current: { n, info } }, wants, info };
 }
 
 /** The numbers a layout of what is left starts after: those of the plan it already is (`stands`:
@@ -304,10 +306,14 @@ export function useCuts(i: CutsInput) {
     const k = kernel.current;
     const s = state();
     if (!k || !s) throw new Error("the kernel is not loaded");
-    const { info } = await partsOf(k, s, n);
+    const { info, source } = await partsOf(k, s, n);
     const { assignIds } = await import("./tickets").catch(() => { throw new Error("Shop IDs could not load. Try again."); });
     const owner = assemblyIndex(s.graph);
-    info.assign = (sheets, previous) => assignIds(sheets, previous, n, owner);
+    const { stampParts } = await import("./pilot").catch(() => { throw new Error("Part checks could not load. Try again."); });
+    info.assign = (sheets, previous) => {
+      assignIds(sheets, previous, n, owner);
+      stampParts(sheets, n, source.list);
+    };
     const of = layoutRef.current;
     const was = logRef.current;
     const st = statusRef.current;

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { saveFile } from "../io/files";
 import { type Units } from "../nesting/format";
-import { findTickets, type Ticket } from "./tickets";
+import { findTickets, ticketsOf, type Ticket } from "./tickets";
 import type { CutLog } from "./record";
 import type { Status } from "./status";
 
@@ -12,7 +12,8 @@ export default function Parts({log,units,status,commit}:Props) {
   const [scope,select]=useState("");
   const [message,say]=useState("");
   const [busy,wait]=useState(false);
-  const rows=useMemo(()=>findTickets(log,query).filter(t=>!scope || String(t.s.no)===scope),[log,query,scope]);
+  const tickets=useMemo(()=>ticketsOf(log.sheets),[log.sheets]);
+  const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>!scope || String(t.s.no)===scope),[log,query,tickets,scope]);
   const stale=new Set(status.stale.map(r=>r.sheet.no));
   const printable=(t:Ticket)=>!!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !status.questions.some(q=>q.part.id===t.p.id);
   const labels=rows.filter(printable);
@@ -57,6 +58,7 @@ export default function Parts({log,units,status,commit}:Props) {
       const state=p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":s.cut?"Confirmed":stale.has(s.no)?"Do not cut":"Planned";
       return <details key={p.id} className="cuts-now" open={rows.length===1}>
         <summary><b>{role} · {p.name}</b> · {p.cab} · {state} {log.places?.[key]}<div className="cuts-file">{ref}</div></summary>
+        {p.originalTag && <p>Original pilot tag #{p.originalTag} · Relabel #{p.tag}</p>}
         {p.shop && <p className="cuts-file">Kit {p.shop.kit} · Part {p.shop.part}</p>}
         <p>{p.material ?? s.stock} · {t.label?.face}</p>
         {t.label?.band && <p>Band · {t.label.band}</p>}

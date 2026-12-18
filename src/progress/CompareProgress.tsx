@@ -15,7 +15,7 @@ function Comparison({ log, other, name }: { log: CutLog; other: CutLog; name: st
   );
 }
 
-export function CompareProgress({ log, local }: { log: CutLog; local?: CutLog | null }) {
+export function CompareProgress({ log, local, review }: { review?:(other:CutLog)=>React.ReactNode; log: CutLog; local?: CutLog | null }) {
   const [other, setOther] = useState<{ log: CutLog; name: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,6 +56,11 @@ export function CompareProgress({ log, local }: { log: CutLog; local?: CutLog | 
       if (!signal.aborted) setBusy(false);
     }
   };
+  if (review) return <div>
+    <button type="button" className="btn" disabled={busy} onClick={()=>void compare()}>{busy ? "Reading…" : "Choose pilot project"}</button>
+    {error && <p role="alert">{error}</p>}
+    {other && <><p>{other.name}</p>{review(other.log)}</>}
+  </div>;
   return (
     <>
       {local && <details className="cuts-stop">

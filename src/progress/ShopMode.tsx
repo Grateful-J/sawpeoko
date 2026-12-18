@@ -10,6 +10,8 @@ import { exportedRun, inspectFolder } from "./run";
 import { Registration } from "./Registration";
 import "./ShopMode.css";
 
+const Remnants = lazy(() => import("./Remnants"));
+const PilotReview = lazy(() => import("./PilotReview"));
 const Parts = lazy(() => import("./Parts"));
 const Unload = lazy(() => import("./Unload"));
 const Production = lazy(() => import("./Production"));
@@ -84,7 +86,7 @@ export default function ShopMode(p:Props) {
     <header><strong>Shop Mode</strong><span>{status.done.length} / {status.total} parts</span>
       <button className="btn" onClick={()=>{close();p.onSave();}} disabled={!p.dirty}>Save project</button>
       <button className="btn" onClick={close}>Close</button></header>
-    <nav>{["Run","Verify","Unload","Parts & labels","Assemble"].map(t=><button key={t} className="btn" aria-pressed={tab===t} onClick={()=>open(t)}>{t}</button>)}</nav>
+    <nav>{["Run","Verify","Unload","Parts & labels","Assemble","Pilot","Remnants"].map(t=><button key={t} className="btn" aria-pressed={tab===t} onClick={()=>open(t)}>{t}</button>)}</nav>
     <main>
     {blocked && <p className="cuts-stop" role="alert">Review layout, changes or conflicting marks in Progress before cutting.</p>}
     {log.interrupted && <div className="cuts-stop" role="alert">Interrupted #{log.interrupted}. Review stock and CAM before continuing. Never restart a partial sheet from this screen.
@@ -106,6 +108,10 @@ export default function ShopMode(p:Props) {
       </section>}
     </>}
     {tab==="Parts & labels" && <Parts log={log} units={p.units} status={status} commit={onConfirm}/>}
+    {tab==="Remnants" && p.benchSource && <Remnants log={log} status={status} source={p.benchSource} commit={onConfirm} units={p.units}/>}
+    {tab==="Pilot" && (!p.benchSource?.current || blocked || log.interrupted || status.cut.length || status.left.some(r=>r.sheet===null)
+      ? <p>Track a fresh, complete uncut kitchen layout before importing.</p>
+      : <PilotReview key={log.rev} bench={p.benchSource} log={log} commit={onConfirm} close={close}/>)}
     {tab==="Verify" && <Verify log={log}/>}
     {tab==="Unload" && <Unload log={log} status={status} initial={current?.no} commit={onConfirm}/>}
     {tab==="Assemble" && p.benchSource && <Production log={log} status={status} source={p.benchSource} commit={onConfirm}/>}

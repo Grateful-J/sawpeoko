@@ -17,16 +17,18 @@ export function ticket(s:LogSheet, p:LogPart) {
   const cab = p.was ? p.was.cab : p.cab;
   const group = cab?.match(/^(?:Base frame )?([A-Z]+\d+)(?: ·|$)/)?.[1] ?? "CAB"+digest(cab).slice(0,6).toUpperCase();
   const role = roles.get(name) ?? (name.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,9) || "PART");
-  const key = s.batch ? digest(s.batch,s.no,p.tag) : "";
+  const key = s.batch ? digest(s.batch,s.no,p.originalTag ?? p.tag) : "";
   const label = s.run?.labels.find(l=>l.tag===p.tag);
   return {s,p,key,label,role:group+"-"+role, bag:digest("hardware",p.shop?.kit ?? cab),
     scan:key ? "SHOP-"+key.toUpperCase() : "", ref:(s.batch ? batchCode(s.batch)+" " : "")+(s.kind==="board"?"B":"S")+s.no+" #"+p.tag};
 }
 export type Ticket = ReturnType<typeof ticket>;
 
-export function findTickets(log:CutLog, query:string) {
+export const ticketsOf = (sheets:LogSheet[]) => sheets.flatMap(s=>s.parts.map(p=>ticket(s,p)));
+
+export function findTickets(log:CutLog, query:string, tickets=ticketsOf(log.sheets)) {
   const q=query.trim().toUpperCase();
-  return log.sheets.flatMap(s=>s.parts.map(p=>ticket(s,p))).filter(t=>{
+  return tickets.filter(t=>{
     if(q.startsWith("SHOP-")) return t.scan===q;
     return [t.ref,t.role,t.p.shop?.part,t.p.shop?.kit,t.p.cab,t.p.name,t.s.stock,t.p.material,log.places?.[t.key],log.places?.[t.bag]]
       .some(v=>v?.toUpperCase().includes(q));

@@ -113,3 +113,16 @@ Use **Shop Mode → Parts & labels** to select a sheet or search by role, name, 
 An indexed export gives each assembly and its members IDs stored with the project. A surviving model link can carry them through a rename. A unique matching name can carry them through a rebuild. Duplicate names and changed links need review. The short role code (such as I1-LS) may repeat. Match the batch, sheet and tag on the label. A new export gives the physical copy a different QR even for the same design role. Its rack starts empty. Mark failed parts in Progress and set them aside.
 
 Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. The QR contains a local lookup key, with no URL, machine command or automatic progress change.
+
+### Credit a finished pilot once
+
+1. Use an indexed export made with Shop Mode for the standalone test. Confirm every physical piece in Progress. Save the test project separately.
+2. In a fresh, untouched kitchen, use **Track this layout without saving files**. Keep a backup. In **Shop Mode → Pilot** choose the saved test project.
+3. Check each actual part against the old batch and new tag, including material, grain, face, hardware and physical fit. Check both identical sleepers separately. Retire all pending kitchen files before accepting. Do not reuse a shared sheet program.
+4. Apply the new tag to each accepted piece, save the project and choose **Lay out everything left**. Review the new layout and simulate the new files. Undo the import before exporting if needed.
+
+A partial, failed, altered or previously imported pilot cannot be credited. The comparison requires the same named assembly, stock, material, thickness, size, hardware and grain data, with exact recorded machining on both faces. A half-turn is allowed. Grain groups and glue-ups are excluded. The old physical QR still finds the piece. Shop Mode does not sign off its fit.
+
+### Measured remnants
+
+**Remnants** keeps labeled rectangular pieces with the project. Record the usable area after defects, measured thickness, material, grain and rack. Mark consumed pieces before relying on the list again. Review possible recuts by size, thickness, material and grain. Check actual clearances, saw loss, trim, deficits and stock setup separately. This list does not nest an offcut or issue a CNC file.
