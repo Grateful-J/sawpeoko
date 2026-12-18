@@ -23,6 +23,7 @@ import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelv
 import { apronOn, apronPull, APRONS, SINK, SINK_DRAIN, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
 import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { savedMarks } from "./valueLine.js";
 import { stayHidden } from "./hidden.js";
 import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
@@ -70,10 +71,13 @@ const metric = () => isMetric(units.system());
 
 // Offer the planned 50 qt kit first among trash bases without changing either recipe.
 const starts = [...PRESETS, PAN, ...SPECIAL_UPPERS];
+const valueKit = { id: "trash-value", label: "Trash pull-out · Value Line 4VLWCSC-1550DM-1" };
 const inchStarts = starts.slice();
 const kitIndex = inchStarts.findIndex(p => p.id === "trash-kit");
 const builtIndex = inchStarts.findIndex(p => p.id === "trash");
 if (kitIndex > builtIndex && builtIndex >= 0) inchStarts.splice(builtIndex, 0, ...inchStarts.splice(kitIndex, 1));
+starts.splice(builtIndex, 0, valueKit);
+inchStarts.splice(builtIndex, 0, valueKit);
 
 /** The project Project setup stored (docs/PROJECT-DEFAULTS.md), checked: the document's, else the app's; null when there is none.
  * Read again at each sync, as the app writes it, not the plugin. */
@@ -113,6 +117,8 @@ function toProject(/** @type {Sizes} */ s) {
   void storage.app.set("sizes", out);
   return out;
 }
+// A fit check belongs to one cabinet, never to the next project.
+delete migrated.draft.valueLineMarks;
 let draft = toProject(projectDraft(migrated.draft));
 /** A cabinet on the project's fronts, hinges, shelves and pulls, but for what is its own. @param {Sizes} s @param {import("./project.js").Project | null} p @returns {Sizes} */
 function onProject(s, p) {
@@ -319,7 +325,7 @@ async function snapshot() {
   /** The instances of each component definition. @type {Map<number, number[]>} */
   const copies = new Map();
   for (const n of nodes) if (n.kind === "instance" && n.definition != null) copies.set(n.definition, [...(copies.get(n.definition) ?? []), n.id]);
-  return {
+  const snap = {
     nodes,
     byId: new Map(nodes.map((n) => [n.id, n])),
     kids: childrenOf(nodes),
@@ -333,6 +339,41 @@ async function snapshot() {
     ladders: validLadderRecord(ladders),
     project: proj,
   };
+  await recoverKitMarks(snap, doc.hash);
+  return snap;
+}
+
+// Never write on open. The next rebuild packs the recovered setting along
+// with the cabinet. Cache by model and record so panel refreshes do no geometry work.
+let inspectedHash = "";
+/** @type {Map<string, Sizes["valueLineMarks"]>} */
+const inspectedKits = new Map();
+/** @param {Snapshot} snap @param {string} hash */
+async function recoverKitMarks(snap, hash) {
+  if (hash !== inspectedHash) {
+    inspectedKits.clear();
+    inspectedHash = hash;
+  }
+  for (const [key, entry] of Object.entries(snap.cabinets)) {
+    const raw = entry?.d ?? entry?.sizes;
+    if (raw?.trashUnit !== "rv-4vlwcsc" || raw.layout !== "trash" || raw.valueLineMarks !== undefined) continue;
+    const id = Number(key.split("/")[0].slice(1));
+    const children = snap.kids.get(id);
+    if (!children || keptFor(snap.cabinets, id, children)?.key !== key) continue;
+    const m = keptMetric(entry, metric());
+    const s = unpack(entry, m);
+    if (!s) continue;
+    const token = JSON.stringify([hash, key, entry]);
+    if (!inspectedKits.has(token)) {
+      const frame = validFrame(entry.frame);
+      const world = compose(worldOf(snap.byId, id), frame ?? IDENTITY);
+      const solids = (await model.solids()).filter(x => x.parent !== null && children.includes(x.parent));
+      const faces = await Promise.all(solids.map(x => model.faces(x.id)));
+      inspectedKits.set(token, rigid(world) ? savedMarks(s, m, world, faces.flat()) : "review");
+    }
+    const marks = inspectedKits.get(token);
+    if (marks) snap.cabinets[key] = { ...entry, ...pack({ ...s, valueLineMarks: marks }, m) };
+  }
 }
 
 /**
@@ -779,7 +820,16 @@ function details() {
     if (isKit()) {
       const k = TRASH_KITS[/** @type {keyof typeof TRASH_KITS} */ (s.trashUnit)];
       out.push(help(`Needs ${k.open.width} × ${k.open.depth} × ${k.open.height} in inside. One 50 qt bin; screws to the bottom, front on its brackets.`));
-      if (k.screws) {
+      if (s.trashUnit === "rv-4vlwcsc") {
+        const state = s.valueLineMarks;
+        /** @type {[string, string][]} */
+        const options = [["off", "Off"], ["checked", "Fit checked · 8 marks"]];
+        if (state === "saved") options.push(["saved", "Keep 8 saved marks"]);
+        if (state === "review") options.push(["review", "Review saved marks"]);
+        out.push(pick("valueLineMarks", "Kit marks", state ?? "off", options),
+          help("Check the physical kit first. Set the strap ¾ in back. Confirm the slots at 43.74 and 507.98 mm from the finished front, 171.04 mm apart.",
+            "Check the brackets at 310 mm apart, 81.88 and 233.88 mm above the cabinet floor. All eight marks are 4 mm across and 2 mm deep."));
+      } else if (k.screws) {
         out.push({ type: "checkbox", id: "hingeMarks", label: "Mark its screws", value: s.hingeMarks === true });
         if (s.hingeMarks && s.front !== "overlay") out.push(help("Not cut with an inset front: use the template in the pull-out's box."));
         else if (s.hingeMarks && frontLam(s)) out.push(help("Not cut on the front: the laminate you glue on after would cover the marks."));
@@ -1741,7 +1791,7 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {

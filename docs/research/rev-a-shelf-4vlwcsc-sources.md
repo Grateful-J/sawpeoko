@@ -1,5 +1,18 @@
 # Rev-A-Shelf RV-4VLWCSC-1550DM-1: sources
 
+## Mounting marks · 2026-12-17
+
+Read from local PDF snapshots of Rev-A-Shelf’s [4VLWCSC-1550DM-1 customer drawing, sheet 1](https://images.salsify.com/images/l8rkvsgdovmhubxfqbet/4VLWCSC-1550DM-1_Cust.pdf) and [installation sheet I-4VLWCSC-0926, pages 1–2](https://images.salsify.com/images/aj8giiveug4vvd1omplx/I-4VLWCSC-0926.pdf). The original opening research below predates these snapshots.
+
+| Location | Drawing dimensions in mm | Check on the physical unit |
+| --- | --- | --- |
+| Bottom, inside face | 171.04 across, 43.74 to the first row, 464.24 between rows | Center the slide set. Set the strap ¾″ back per figure B. Check the slots at 43.74 and 507.98 from the finished cabinet front. |
+| Overlay front, back face | 81.88 above the opening floor, 152.00 between rows, 286.80 to 360.70 adjustable across | Measure per figures C through F. Check 81.88 and 233.88 above the floor. The shop starts at 310 across. Verify all four bracket positions and overlay. |
+
+The finished-front reference is a shop assumption. With 19.05 mm strap setback the first centers must be 24.69 mm behind the strap edge. Leave marks off if these dimensions disagree with the kit. The 310 mm span, 10 mm minimum center setback from a front edge and Ø4 × 2 mm starter marks are shop starting values. The 13¾ × 34½ × 24 inch and 350 × 870 × 610 mm preset boxes use the existing slim box as a starting size. Verify the opening, finished stock, pull holes and actual screws on scrap.
+
+## Opening research · 2026-12-03
+
 Research for the cabinet size of a frameless base for one Rev-A-Shelf 50 quart bottom-mount waste container on a 15 in base. Fetched 2026-12-03 with WebFetch and WebSearch. House format as in `shelf-span-sources.md`: every number is a quote with its URL, where on the page, and a confidence rating. Paraphrase is not presented as a quote. Anything not found is said plainly.
 
 Read this first:

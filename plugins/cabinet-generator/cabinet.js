@@ -86,7 +86,7 @@ const MM = 0.001;
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
- *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hingeMarks?: boolean,
+ *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
  *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
@@ -508,7 +508,9 @@ export const TRASH_KITS = {
     open: { width: 11.75, depth: 21.75, height: 24 },
     widest: 15,
     unit: [11.5, 21.5, 23 + 17 / 32],
-    screws: null,
+    // Customer drawing, sheet 1. The fixed 310 mm setting is a shop starting value,
+    // checked against the physical brackets. See docs/research/rev-a-shelf-4vlwcsc-sources.md.
+    screws: { across: 171.04, back: [43.74, 507.98], up: [81.88, 233.88], apart: [310, 310] },
   },
   // The full line (Blum slides), not the Value Line: a 12 in opening. BeyondStyle's listing (read):
   // "Minimum Cabinet Opening for a face frame/ frameless cabinet is 12"W x 22.125"D x 23.625"H";
@@ -693,6 +695,8 @@ export const PRESETS = [
  * @param {Sizes} s @param {string} id @param {boolean} metric @returns {Sizes}
  */
 export function applyPreset(s, id, metric) {
+  // Same starting box as the slim kit. Keep the two products distinct in saved cabinets.
+  if (id === "trash-value") return { ...applyPreset(s, "trash-kit", metric), trashUnit: "rv-4vlwcsc" };
   if (id === PAN.id) return panBase(applyPreset(s,"base",metric),metric);
   if (SPECIAL_UPPERS.some((option) => option.id === id)) return specialUpper(applyPreset(s, "wall", metric), id, metric);
   const p = PRESETS.find((x) => x.id === id);
@@ -703,6 +707,7 @@ export function applyPreset(s, id, metric) {
   /** @type {Sizes} */
   const out = { ...withoutPan(plainUpper(s)), name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
   delete out.zenyoung;
+  delete out.valueLineMarks;
   // The farmhouse base's hinges are 1 in from its doors' ends: no room for the screws' marks (the planner refuses them).
   if (p.apron) delete out.hingeMarks;
   out.doorPullFrom = p.doorPullFrom ?? d.doorPullFrom;
@@ -926,6 +931,8 @@ export function normalize(saved, metric) {
     cupDistance: num("cupDistance"),
     ...(s.zenyoung === true ? { zenyoung: true } : {}),
     ...(s.hingeMarks === true ? { hingeMarks: true } : {}),
+    ...(s.layout === "trash" && s.trashUnit === "rv-4vlwcsc" && s.valueLineMarks !== undefined && s.valueLineMarks !== "off"
+      ? { valueLineMarks: s.valueLineMarks === "checked" || s.valueLineMarks === "saved" ? s.valueLineMarks : /** @type {const} */ ("review") } : {}),
     hingeClose: pick("hingeClose", /** @type {const} */ (["soft", "self", "push"])),
     drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "goldenwarm", "none"])),
     drawerPullFromTop: num("drawerPullFromTop"),
@@ -2729,7 +2736,16 @@ function build(s, metric) {
     const need = (/** @type {number} */ inches) => inches * IN;
     // Its screws, marked with the hinges' (hingeMarks). The maker's sheets have the front over the
     // cabinet's edges; where an inset front puts the frame, none of them says.
-    const asked = s.hardware && s.hingeMarks === true;
+    const valueLine = s.trashUnit === "rv-4vlwcsc";
+    const asked = valueLine ? s.valueLineMarks != null : s.hardware && s.hingeMarks === true;
+    if (valueLine && asked) {
+      if (s.valueLineMarks !== "checked" && s.valueLineMarks !== "saved")
+        throw Error("Value Line marks need review. Check the kit and choose eight marks or turn them off.");
+      if (!s.hardware || !overlay || frontLam(s))
+        throw Error("Value Line marks need hardware drilling and an overlay front finished before cutting. Correct the setup or turn the marks off.");
+      if (kit.widest !== null && innerW > need(kit.widest) + 1e-9)
+        throw Error("Value Line marks need an opening no wider than 15 in. Narrow the cabinet or turn the marks off.");
+    }
     const marked = asked && overlay ? kit.screws : null;
     if (innerW < need(kit.open.width) - 1e-9) throw new Error(`The ${kit.label} needs ${both(need(kit.open.width))} inside a frameless box; this one is ${both(innerW)} inside. Make the cabinet at least ${both(need(kit.open.width) + 2 * t)} wide.`);
     if (depthIn < need(kit.open.depth) - 1e-9) throw new Error(`The ${kit.label} needs ${both(need(kit.open.depth))} of depth inside; this one has ${both(depthIn)}. Make the cabinet deeper.`);
@@ -2760,9 +2776,11 @@ function build(s, metric) {
     }
     if (marked) {
       for (const x of [-1, 1]) for (const y of marked.back) floorMarks.push([s.width / 2 + (x * marked.across * MM) / 2, y * MM]);
-      note("Bottom", `Trash pull-out's frame, ${floorMarks.length} marks: ${fmtMm(marked.across * MM)} apart side to side, centred; ${marked.back.slice(0, -1).join(", ")} and ${marked.back[marked.back.length - 1]} mm from the front edge, inside face. Set the frame on them, check it is square to the front, drill 2.5 mm and drive its screws`, `${KIT_MARK.dia} mm`, `${KIT_MARK.depth} mm`, "CNC");
+      if (valueLine) note("Bottom", "Value Line · 4 frame marks, 171.04 mm apart, 43.74 and 507.98 mm from the finished front. Check the strap at ¾ in and verify all four slots.", "4 mm", "2 mm", "CNC");
+      else note("Bottom", `Trash pull-out's frame, ${floorMarks.length} marks: ${fmtMm(marked.across * MM)} apart side to side, centred; ${marked.back.slice(0, -1).join(", ")} and ${marked.back[marked.back.length - 1]} mm from the front edge, inside face. Set the frame on them, check it is square to the front, drill 2.5 mm and drive its screws`, `${KIT_MARK.dia} mm`, `${KIT_MARK.depth} mm`, "CNC");
       // Its brackets slide: the middle of their reach, or what the front is wide enough for.
       const apart = Math.floor(Math.min((marked.apart[0] + marked.apart[1]) / 2, fw / MM - 2 * KIT_MARK.edge) + 1e-6);
+      if (valueLine && apart < marked.apart[0]) throw Error("Value Line marks need 310 mm between brackets. Widen the front or turn the marks off.");
       if (frontLam(s)) note("Drawer front", "The pull-out's bracket screws are not marked: the laminate you glue on after would cover the marks. If the dealer laminated this sheet, say so in Project setup > Stock", "-", "-", "Check");
       else if (apart < marked.apart[0]) note("Drawer front", `The pull-out's bracket screws are not marked: the front is too narrow for them, ${fmtMm(marked.apart[0] * MM)} apart at the least. Mark them from the brackets`, "-", "-", "Check");
       else {
@@ -2772,7 +2790,8 @@ function build(s, metric) {
           if (fHoles.some((o) => Math.hypot(o.center[0] - at[0], o.center[1] - at[1]) < o.radius + r + WEB - 1e-9)) throw new Error("The pull-out's front: a bracket screw's mark runs into a pull hole. Move the pull.");
           fHoles.push(placeHole("Drawer front", fSize, fPrisms, { axis: 1, at: tf, inward: -1, center: at, radius: r, depth: KIT_MARK.depth * MM }, "pull-out's bracket screw mark", "Move the pull, or turn the screw marks off."));
         }
-        note("Drawer front", `Trash pull-out's brackets, 4 marks: ${apart} mm apart side to side, ${marked.up.map((u) => fmtMm(u * MM)).join(" and ")} above the cabinet's floor, back face. Slide the brackets out to them and drive the screws that came with it`, `${KIT_MARK.dia} mm`, `${KIT_MARK.depth} mm`, "CNC");
+        if (valueLine) note("Drawer front", "Value Line · 4 bracket marks on back, 310 mm apart, 81.88 and 233.88 mm above the floor. Check against the actual brackets.", "4 mm", "2 mm", "CNC");
+        else note("Drawer front", `Trash pull-out's brackets, 4 marks: ${apart} mm apart side to side, ${marked.up.map((u) => fmtMm(u * MM)).join(" and ")} above the cabinet's floor, back face. Slide the brackets out to them and drive the screws that came with it`, `${KIT_MARK.dia} mm`, `${KIT_MARK.depth} mm`, "CNC");
       }
     } else if (asked && kit.screws) note("Trash pull-out", "Its screws are not marked: the maker draws the frame for a front over the cabinet's edges, not one set in. Use the template in its box", "-", "-", "Check");
     /** @type {BomItem[]} */
