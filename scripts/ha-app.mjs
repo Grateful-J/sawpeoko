@@ -61,7 +61,7 @@ function main() {
   if (!/^version: .*$/m.test(config)) fail("home-assistant/sawpeoko/config.yaml has no version line.");
   writeFileSync(join(out, "config.yaml"), config.replace(/^version: .*$/m, `version: "${version}"`));
   for (const f of ["Dockerfile", "DOCS.md"]) cpSync(join(app, f), join(out, f));
-  cpSync(join(repo, "packages", "shop-server", "server.mjs"), join(out, "server.mjs"));
+  for (const f of ["server.mjs", "parts.mjs"]) cpSync(join(repo, "packages", "shop-server", f), join(out, f));
   cpSync(dist, join(out, "www"), { recursive: true });
   console.log(`ha:app: made dist-ha/${SLUG}, version ${version}`);
 

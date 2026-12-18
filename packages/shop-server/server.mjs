@@ -11,6 +11,10 @@
 //   SAWPEOKO_INGRESS_FROM  the only addresses that port answers, separated by commas (default
 //                          172.30.32.2, Home Assistant's Supervisor, as its ingress guide asks:
 //                          https://contributors.home-assistant.io/apps/guides/ingress/)
+//   SAWPEOKO_DATA          where sent parts are kept (default: data beside this file; /data in Home Assistant)
+//
+// Part cards (parts.mjs): the sidebar port takes a job's parts (PUT /api/parts); both ports show
+// a part's card at /P/<label code>. The network port only reads.
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -18,13 +22,20 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gzip as gzipCallback } from "node:zlib";
+import { cardHtml, missingHtml, partsStore, Refusal, SCAN } from "./parts.mjs";
 
 const gzip = promisify(gzipCallback);
 
 /** @typedef {import("node:http").IncomingMessage} Req */
 /** @typedef {import("node:http").ServerResponse} Res */
 /** @typedef {(req: Req, res: Res) => unknown} Handler */
-/** @typedef {{ root: string; lan: number; ingress: number; from: string[] }} Settings */
+/** @typedef {{ root: string; lan: number; ingress: number; from: string[]; data: string }} Settings */
+/** @typedef {ReturnType<typeof partsStore>} Store */
+
+/** The largest send: about 5,000 parts. */
+export const MOST_BYTES = 4 * 1024 * 1024;
+/** The phone card's own policy: no script, nothing loaded. */
+const CARD_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /** Content types by extension. Anything else goes as application/octet-stream. @type {Record<string, string>} */
 export const TYPES = {
@@ -77,13 +88,96 @@ function end(res, status, headers = {}) {
   res.writeHead(status, headers).end();
 }
 
+/** One line of text: what to change. @param {Res} res @param {number} status @param {string} line */
+function say(res, status, line) {
+  const body = Buffer.from(line + "\n");
+  res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", "Content-Length": body.length, "Cache-Control": "no-store" }).end(body);
+}
+
+/** @param {Res} res @param {number} status @param {unknown} value */
+function json(res, status, value) {
+  const body = Buffer.from(JSON.stringify(value));
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Content-Length": body.length, "Cache-Control": "no-store" }).end(body);
+}
+
+/** @param {Req} req @param {Res} res @param {number} status @param {string} html */
+function html(req, res, status, html) {
+  const body = Buffer.from(html);
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Length": body.length, "Cache-Control": "no-store", "Content-Security-Policy": CARD_POLICY });
+  res.end(req.method === "HEAD" ? undefined : body);
+}
+
+/** @param {Req} req @returns {Promise<Buffer>} */
+function readBody(req) {
+  return new Promise((done, fail) => {
+    /** @type {Buffer[]} */
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => done(Buffer.concat(chunks)));
+    req.on("error", fail);
+  });
+}
+
+/**
+ * The part-card routes, or false when the path is not one of them.
+ * @param {Req} req @param {Res} res @param {string} pathname @param {{ parts?: Store | null; send?: boolean }} o
+ * @returns {Promise<boolean>}
+ */
+async function partRoutes(req, res, pathname, o) {
+  const parts = o.parts;
+  if (!parts) return false;
+  const reads = req.method === "GET" || req.method === "HEAD";
+  if (pathname === "/api/shop") {
+    if (!reads) end(res, 405, { Allow: "GET, HEAD" });
+    else json(res, 200, { send: !!o.send, ...(await parts.shop()) });
+    return true;
+  }
+  if (pathname === "/api/parts") {
+    if (req.method !== "PUT") end(res, 405, { Allow: "PUT" });
+    else if (!o.send) say(res, 403, "Send from Sawpeoko in Home Assistant's sidebar.");
+    else if (!/^application\/json\b/i.test(String(req.headers["content-type"] ?? ""))) say(res, 415, "Send the parts as JSON.");
+    else {
+      const length = Number(req.headers["content-length"]);
+      if (!Number.isSafeInteger(length) || length <= 0) return say(res, 411, "Send the parts with their length."), true;
+      if (length > MOST_BYTES) return say(res, 413, "Too many parts at once: send one batch at a time."), true;
+      let input;
+      try {
+        input = JSON.parse((await readBody(req)).toString("utf8"));
+      } catch {
+        return say(res, 400, "The parts are not JSON."), true;
+      }
+      try {
+        json(res, 200, { parts: await parts.send(input) });
+      } catch (e) {
+        if (e instanceof Refusal) say(res, 400, e.message);
+        else {
+          console.error(`Sawpeoko: could not keep the parts: ${e instanceof Error ? e.message : e}`);
+          say(res, 500, "The box could not keep the parts: see Sawpeoko's Log in Home Assistant.");
+        }
+      }
+    }
+    return true;
+  }
+  const card = /^\/p(?:\/([^/]*))?\/?$/i.exec(pathname);
+  if (card) {
+    if (!reads) return end(res, 405, { Allow: "GET, HEAD" }), true;
+    const scan = (card[1] ?? "").toUpperCase();
+    const p = SCAN.test(scan) ? await parts.find(scan) : null;
+    html(req, res, p ? 200 : 404, p ? cardHtml(p) : missingHtml());
+    return true;
+  }
+  return false;
+}
+
 /**
  * Serves the built app in `root`: GET and HEAD only, hashed files cached for a year, the rest
- * checked again every time, text and the kernel gzipped once and kept.
+ * checked again every time, text and the kernel gzipped once and kept. With `parts`, the part
+ * cards too; `send` lets this port take a job's parts (the sidebar's port only).
  * @param {string} root
+ * @param {{ parts?: Store | null; send?: boolean }} [o]
  * @returns {Handler}
  */
-export function shopHandler(root) {
+export function shopHandler(root, o = {}) {
   const base = resolve(root);
   /** @type {Map<string, { tag: string; body: Promise<Buffer> }>} */
   const squeezed = new Map();
@@ -91,13 +185,14 @@ export function shopHandler(root) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
     try {
-      if (req.method !== "GET" && req.method !== "HEAD") return end(res, 405, { Allow: "GET, HEAD" });
       let pathname;
       try {
         pathname = new URL(req.url ?? "/", "http://shop").pathname;
       } catch {
         return end(res, 404);
       }
+      if (await partRoutes(req, res, pathname, o)) return;
+      if (req.method !== "GET" && req.method !== "HEAD") return end(res, 405, { Allow: "GET, HEAD" });
       let file = fileFor(base, pathname);
       let info = file ? await stat(file).catch(() => null) : null;
       if (file && info?.isDirectory()) {
@@ -173,7 +268,8 @@ export function settings(env) {
   const from = (env.SAWPEOKO_INGRESS_FROM ?? "172.30.32.2").split(",").map((s) => s.trim()).filter(Boolean);
   if (ingress && !from.length) throw new Error("SAWPEOKO_INGRESS_FROM is empty: give Home Assistant's address, 172.30.32.2.");
   const root = resolve(env.SAWPEOKO_ROOT || fileURLToPath(new URL("./www", import.meta.url)));
-  return { root, lan, ingress, from };
+  const data = resolve(env.SAWPEOKO_DATA || fileURLToPath(new URL("./data", import.meta.url)));
+  return { root, lan, ingress, from, data };
 }
 
 /**
@@ -184,7 +280,9 @@ export function settings(env) {
 export async function start(s) {
   const index = await stat(join(s.root, "index.html")).catch(() => null);
   if (!index?.isFile()) throw new Error(`No built app in ${s.root}: build it with npm run ha:app.`);
-  const serve = shopHandler(s.root);
+  const parts = partsStore(s.data);
+  const serve = shopHandler(s.root, { parts });
+  const sidebar = shopHandler(s.root, { parts, send: true });
   /** @param {Handler} handler @param {number} port @returns {Promise<import("node:http").Server>} */
   const listen = (handler, port) =>
     new Promise((done, fail) => {
@@ -196,7 +294,7 @@ export async function start(s) {
   const servers = [];
   try {
     if (s.lan) servers.push(await listen(serve, s.lan));
-    if (s.ingress) servers.push(await listen(onlyFrom(s.from, serve), s.ingress));
+    if (s.ingress) servers.push(await listen(onlyFrom(s.from, sidebar), s.ingress));
   } catch (e) {
     for (const server of servers) server.close();
     throw e;

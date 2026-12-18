@@ -132,7 +132,8 @@ describe("shop server", () => {
 describe("shop server settings", () => {
   it("defaults to 8080 for the network and 8099 for Home Assistant, from the Supervisor only", () => {
     const s = settings({ SAWPEOKO_ROOT: root });
-    expect(s).toEqual({ root, lan: 8080, ingress: 8099, from: ["172.30.32.2"] });
+    expect(s).toMatchObject({ root, lan: 8080, ingress: 8099, from: ["172.30.32.2"] });
+    expect(s.data).toMatch(/data$/);
     expect(settings({ SAWPEOKO_ROOT: root, SAWPEOKO_INGRESS_PORT: "0", SAWPEOKO_INGRESS_FROM: "" }).ingress).toBe(0);
   });
 
@@ -144,7 +145,7 @@ describe("shop server settings", () => {
   });
 
   it("will not start without a built app", async () => {
-    await expect(start({ root: join(dir, "outside"), lan: 0, ingress: 0, from: [] })).rejects.toThrow("No built app");
+    await expect(start({ root: join(dir, "outside"), lan: 0, ingress: 0, from: [], data: join(dir, "data") })).rejects.toThrow("No built app");
   });
 
   it("starts both ports and serves the app on each", async () => {
@@ -156,7 +157,7 @@ describe("shop server settings", () => {
       return p;
     };
     const [a, b] = [await pick(), await pick()];
-    const started = await start({ root, lan: a, ingress: b, from: ["127.0.0.1"] });
+    const started = await start({ root, lan: a, ingress: b, from: ["127.0.0.1"], data: join(dir, "data") });
     servers.push(...started);
     expect((await get(a, "/")).status).toBe(200);
     expect((await get(b, "/")).status).toBe(200);

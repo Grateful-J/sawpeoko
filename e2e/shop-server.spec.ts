@@ -37,7 +37,7 @@ async function freePort() {
 
 test.beforeAll(async () => {
   lan = await freePort();
-  servers.push(...(await start({ root, lan, ingress: 0, from: [] })));
+  servers.push(...(await start({ root, lan, ingress: 0, from: [], data: mkdtempSync(path.join(tmpdir(), "shop-data-")) })));
   // Home Assistant's ingress, as its guide describes it: the browser asks for
   // /api/hassio_ingress/<token>/..., the app gets the rest of the path.
   const prefix = `/api/hassio_ingress/${TOKEN}`;
