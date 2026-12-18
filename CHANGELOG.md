@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Base frame refits, 2026-12-17)
+
+- A frame named by its component keeps that name when a cabinet is resized. Lumber defaults include the board stock setting so new frames built with those defaults stay on boards.
+
 ### Fixed (Value Line waste pull-out, 2026-12-17)
 
 - The cabinet panel offers the 4VLWCSC-1550DM-1 first among waste kits, recovers eight matching starter marks on rebuild and offers them on new cabinets after a fit check.

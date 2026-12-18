@@ -34,6 +34,7 @@ The step-by-step guide, from a cabinet to the CAM job (shop setup, rows, base fr
 6. **A base frame for a row.** With a cabinet of the row selected, the panel plans the frame the row stands on, and its **cut list** (part, quantity, length, width, thickness, then what to do) shows before you make it. **Put the row on a base frame** is one undo step:
    - each cabinet with a toe kick is rebuilt without it, its box the kick shorter, where it stands (the panel says so, and where the tops end up: 34 1/2 in on a 4 in frame);
    - every cabinet is lifted onto the frame's top;
+   - A refit keeps the frame’s instance name or, if unnamed, its component label. For an imported frame, check the saved stock in **Rows and base frames** before resizing. Choosing lumber sets the stock type along with its dimensions. An explicit choice of plywood is preserved even at lumber thickness.
    - the frame goes under them, a component named Base frame 1, selected, so the panel edits it: each change rebuilds it in place (a taller frame lifts the row with it). **Fit to the row again** when the row has changed under it (a wider cabinet, one more).
 
 ## Push to open

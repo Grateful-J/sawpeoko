@@ -162,7 +162,7 @@ describe("the base frame's start", () => {
     expect(ladderStart(make("frame"), null, lumber)).toEqual({ height: 3.5 * IN });
     const l = make("frame", { ...heights, ladderStock: "lumber" });
     const start = ladderStart(l, null, lumber);
-    expect(start).toEqual({ height: 3.5 * IN, stock: "lumber", ...lumber });
+    expect(start).toEqual({ height: 3.5 * IN, ...lumber });
     const n = normalizeBase({ ...normalizeBase(null, false), ...start }, false);
     expect(n).toMatchObject({ height: 3.5 * IN, stock: "lumber", thickness: 1.5 * IN, maxLength: 96 * IN, joints: "butt" });
   });

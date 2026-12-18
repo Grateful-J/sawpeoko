@@ -3,7 +3,7 @@
 // cut list had both. Positions are worked out by hand, in inches, for a 1 1/2 in thick 2x4.
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize } from "../../plugins/cabinet-generator/cabinet.js";
-import { baseDefaults, IDENTITY, lumberDefaults, placeNext, planBase, sleepers, type Cab } from "../../plugins/cabinet-generator/row.js";
+import { BASE_LUMBER, baseDefaults, frameName, normalizeBase, IDENTITY, lumberDefaults, placeNext, planBase, sleepers, type Cab } from "../../plugins/cabinet-generator/row.js";
 import { trimEnds } from "../../plugins/cabinet-generator/trim.js";
 
 const IN = 0.0254;
@@ -73,6 +73,30 @@ describe("over random ladders", () => {
   });
 });
 
+describe("refitting a named lumber ladder", () => {
+  it("keeps the component label when there is no separate instance name", () => {
+    expect(frameName({ name: null, label: "Base frame I1" })).toBe("Base frame I1");
+    expect(frameName({ name: "Base frame G1 to G2", label: "Base frame 3" })).toBe("Base frame G1 to G2");
+  });
+
+  it.each([false, true])("keeps lumber when the saved settings are read and the frame is resized, metric=%s", metric => {
+    const base = baseDefaults(metric);
+    const saved = { ...base, ...lumberDefaults(metric) };
+    expect(saved.stock).toBe("lumber");
+    const row = [{ id: 1, name: "I1", world: IDENTITY, width: 13.75 * IN, height: 30 * IN, depth: 23.875 * IN }];
+    const settings = normalizeBase(JSON.parse(JSON.stringify(saved)), metric);
+    const p = planBase(row, settings);
+    expect(p.error).toBeNull();
+    expect(p.parts.every(part => part.material === BASE_LUMBER.name)).toBe(true);
+    expect(p.parts.flatMap(part => part.copies)).toHaveLength(4);
+    const short = planBase(row, { ...settings, thickness: 0 });
+    expect(short.error).toMatch(/thickness/);
+    expect(short.parts).toEqual([]);
+    const explicit = normalizeBase({ ...saved, stock: "plywood" }, metric);
+    expect(planBase(row, explicit, "Sheet").parts.every(part => part.material === "Sheet")).toBe(true);
+  });
+});
+
 describe("a row on 2x4s with a 1 in filler in it", () => {
   it("plans each sleeper once, 1 1/2 in of wood to itself, and a dado for each in both rails", () => {
     const make = (id: number, filler: number): Cab => {
@@ -83,7 +107,7 @@ describe("a row on 2x4s with a 1 in filler in it", () => {
     const second = make(2, 0);
     const row = [first, { ...second, world: placeNext(first, second, "right") }];
     for (const joints of ["butt", "dado"] as const) {
-      const p = planBase(row, { ...baseDefaults(false), ...lumberDefaults(false), stock: "lumber", joints });
+      const p = planBase(row, { ...baseDefaults(false), ...lumberDefaults(false), joints });
       expect(p.error).toBeNull();
       const xs = p.layout.ladders[0].sleepers.map((x) => x / IN);
       for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(1.5 - 1e-6);

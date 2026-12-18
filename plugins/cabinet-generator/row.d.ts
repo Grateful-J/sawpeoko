@@ -76,7 +76,8 @@ export interface BaseSizes {
   skin: "none" | "carcass" | "doors" | "back" | "facing";
 }
 export function baseDefaults(metric: boolean): BaseSizes;
-export function lumberDefaults(metric: boolean): { thickness: number; maxLength: number; joints: "butt" };
+export function frameName(node: { name: string | null; label: string }): string;
+export function lumberDefaults(metric: boolean): { stock: "lumber"; thickness: number; maxLength: number; joints: "butt" };
 export function normalizeBase(saved: Partial<BaseSizes> | null | undefined, metric: boolean): BaseSizes;
 export const BASE_LUMBER: { name: string; color: [number, number, number, number] };
 export function rowLayout(row: Cab[]): { starts: number[]; length: number; depth: number; depths: number; items: RowItem[] };
