@@ -44,6 +44,12 @@ Scan a part label with a phone's camera and it opens that part's card: the rack 
 - A label this box was not sent opens a page that says how to send it.
 - Parts are kept in Sawpeoko's own folder on the box, which Home Assistant's backups include. It keeps the 50 newest jobs.
 
+## Protect saved cards
+
+A printed code must belong to one job. If two older jobs share a label, the box hides that card. Send the corrected job without the duplicate before reusing the label. The other cards remain available.
+
+If the box cannot read its saved cards, it refuses to overwrite them. Save a copy of the app data, restore a known good backup of Sawpeoko and restart. A missing file starts an empty store.
+
 ## How it is put together
 
 | Piece | What it does |

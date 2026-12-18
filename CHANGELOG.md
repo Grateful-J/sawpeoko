@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Home Assistant, 2026-12-18)
+
+- Sent cards survive overlapping reads at startup. The box protects damaged stores from replacement and refuses to assign a printed label to two jobs.
+
 ### Added (Part cards on phones, 2026-12-18)
 
 - The shop server keeps the parts sent from Home Assistant's sidebar and shows a part's card on a phone at `/P/<label code>`: the rack first, then what the part is. The network port only reads.

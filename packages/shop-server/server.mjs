@@ -22,7 +22,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gzip as gzipCallback } from "node:zlib";
-import { cardHtml, missingHtml, partsStore, Refusal, SCAN } from "./parts.mjs";
+import { cardHtml, missingHtml, partsStore, Refusal, SCAN, StoreUnavailable, MOST_BYTES } from "./parts.mjs";
 
 const gzip = promisify(gzipCallback);
 
@@ -33,7 +33,7 @@ const gzip = promisify(gzipCallback);
 /** @typedef {ReturnType<typeof partsStore>} Store */
 
 /** The largest send: about 5,000 parts. */
-export const MOST_BYTES = 4 * 1024 * 1024;
+export { MOST_BYTES };
 /** The phone card's own policy: no script, nothing loaded. */
 const CARD_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
@@ -149,6 +149,7 @@ async function partRoutes(req, res, pathname, o) {
       try {
         json(res, 200, { parts: await parts.send(input) });
       } catch (e) {
+        if (e instanceof StoreUnavailable) throw e;
         if (e instanceof Refusal) say(res, 400, e.message);
         else {
           console.error(`Sawpeoko: could not keep the parts: ${e instanceof Error ? e.message : e}`);
@@ -227,8 +228,9 @@ export function shopHandler(root, o = {}) {
       res.writeHead(200, { ...headers, "Content-Length": info.size });
       if (req.method === "HEAD") return void res.end();
       createReadStream(file).on("error", () => res.destroy()).pipe(res);
-    } catch {
+    } catch (e) {
       if (res.headersSent) res.destroy();
+      else if (e instanceof StoreUnavailable) say(res, 503, e.message);
       else end(res, 500);
     }
   };

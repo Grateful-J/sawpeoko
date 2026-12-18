@@ -1,7 +1,7 @@
 // Part cards for phones (docs/HOME-ASSISTANT.md). The Mac sends a job's parts from Shop Mode in
 // Home Assistant's sidebar; a phone that scans a label opens /P/<label code> and gets that part's
 // card. What is sent is checked field by field and refused with one line; nothing else is kept.
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /** @typedef {{ w: number; h: number; x: number; y: number; pw: number; ph: number }} SheetMap */
@@ -22,6 +22,10 @@ const MAP = ["w", "h", "x", "y", "pw", "ph"];
 
 /** What was sent cannot be kept: the message says what to change. */
 export class Refusal extends Error {}
+export class StoreUnavailable extends Error {}
+/** Per-request limit, also used to bound a restored file before parsing. */
+export const MOST_BYTES = 4 * 1024 * 1024;
+const MAX_STORE = MOST_JOBS * (MOST_BYTES + 1024);
 
 /** @param {string} line @returns {never} */
 const refuse = (line) => {
@@ -79,38 +83,49 @@ export function sendable(input) {
  */
 export function partsStore(dir) {
   const file = join(dir, "parts.json");
-  /** @type {Kept | null} */
-  let kept = null;
+  /** @type {Promise<Kept> | undefined} */
+  let snapshot;
   /** @type {Map<string, Part & { sent: string }>} */
   let index = new Map();
   let queue = Promise.resolve();
-  /** @param {Kept} k */
+  /** An old file can have one printed label in several jobs. Hide it until resolved.
+   * @param {Kept} k */
   const reindex = (k) => {
     index = new Map();
-    for (const { sent, parts } of Object.values(k.jobs)) for (const p of parts) index.set(p.scan, { ...p, sent });
+    const seen = new Set();
+    for (const { sent, parts } of Object.values(k.jobs)) for (const p of parts) {
+      if (seen.has(p.scan)) index.delete(p.scan);
+      else index.set(p.scan, { ...p, sent });
+      seen.add(p.scan);
+    }
   };
   /** @returns {Promise<Kept>} */
-  const load = async () => {
-    if (kept) return kept;
-    /** @type {Kept} */
-    let k = { v: 1, phone: null, jobs: {} };
+  const restore = async () => {
     try {
+      const info = await stat(file).catch(e => {
+        if (e.code === "ENOENT") return null;
+        throw e;
+      });
+      if (!info) return { v: 1, phone: null, jobs: {} };
+      if (!info.isFile() || info.size > MAX_STORE) throw new Error();
       const raw = JSON.parse(await readFile(file, "utf8"));
-      if (raw?.v === 1 && raw.jobs && typeof raw.jobs === "object") {
-        const jobs = /** @type {Kept["jobs"]} */ ({});
-        for (const [job, j] of Object.entries(raw.jobs)) {
-          const { parts } = sendable({ v: 1, job, phone: raw.phone ?? "http://x", parts: /** @type {{ parts: unknown }} */ (j).parts });
-          jobs[job] = { sent: String(/** @type {{ sent: unknown }} */ (j).sent), parts };
-        }
-        k = { v: 1, phone: typeof raw.phone === "string" && PHONE.test(raw.phone) ? raw.phone : null, jobs };
+      if (raw?.v !== 1 || !raw.jobs || typeof raw.jobs !== "object" || Array.isArray(raw.jobs) ||
+          Object.keys(raw.jobs).length > MOST_JOBS || typeof raw.phone !== "string" || !PHONE.test(raw.phone)) throw new Error();
+      const jobs = /** @type {Kept["jobs"]} */ (Object.create(null));
+      for (const [job, j] of Object.entries(raw.jobs)) {
+        const { parts, sent } = /** @type {{parts: unknown, sent: unknown}} */ (j);
+        if (typeof sent !== "string" || new Date(sent).toISOString() !== sent) throw new Error();
+        jobs[job] = { sent, parts: sendable({ v: 1, job, phone: raw.phone, parts }).parts };
       }
-    } catch (e) {
-      if (/** @type {NodeJS.ErrnoException} */ (e).code !== "ENOENT") console.error(`Sawpeoko: ${file} could not be read, so it starts empty: send the parts again.`);
+      const k = /** @type {Kept} */ ({ v: 1, phone: raw.phone, jobs });
+      reindex(k);
+      return k;
+    } catch {
+      throw new StoreUnavailable("Cannot read saved cards. Restore parts.json from backup and restart Sawpeoko.");
     }
-    kept = k;
-    reindex(k);
-    return k;
   };
+  // Share the first read, including failure. Only a successful rename replaces the snapshot.
+  const load = () => snapshot ??= restore();
   return {
     /** @returns {Promise<{ phone: string | null; parts: number }>} */
     async shop() {
@@ -132,15 +147,22 @@ export function partsStore(dir) {
       const s = sendable(input);
       const run = queue.then(async () => {
         const k = await load();
+        const incoming = new Set(s.parts.map(p => p.scan));
+        for (const [job, kept] of Object.entries(k.jobs)) {
+          if (job !== s.job && kept.parts.some(p => incoming.has(p.scan)))
+            refuse("A label belongs to another job. Remove the duplicate from one job before sending.");
+        }
         const jobs = { ...k.jobs, [s.job]: { sent: now.toISOString(), parts: s.parts } };
         const order = Object.keys(jobs).sort((a, b) => jobs[b].sent.localeCompare(jobs[a].sent));
         for (const old of order.slice(MOST_JOBS)) delete jobs[old];
         /** @type {Kept} */
         const next = { v: 1, phone: s.phone, jobs };
+        const data = JSON.stringify(next);
+        if (Buffer.byteLength(data) > MAX_STORE) refuse("The card store is full. Send fewer parts.");
         await mkdir(dir, { recursive: true });
-        await writeFile(file + ".tmp", JSON.stringify(next));
+        await writeFile(file + ".tmp", data, { mode: 0o600 });
         await rename(file + ".tmp", file);
-        kept = next;
+        snapshot = Promise.resolve(next);
         reindex(next);
         return s.parts.length;
       });

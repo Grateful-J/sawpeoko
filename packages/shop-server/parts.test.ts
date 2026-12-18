@@ -1,14 +1,16 @@
 // @vitest-environment node
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MOST_JOBS, MOST_PARTS, partsStore, sendable } from "./parts.mjs";
 import { shopHandler } from "./server.mjs";
 
 let dir: string, root: string;
+vi.mock("node:fs/promises", { spy: true });
 const servers: Server[] = [];
 const code = (n: number) => "SHOP-" + n.toString(16).toUpperCase().padStart(64, "0");
 const part = (n: number, extra: Record<string, unknown> = {}) => ({ scan: code(n), role: "I1-LS", name: "Left side", cab: "I1 · Single", rack: "A3", ...extra });
@@ -142,13 +144,56 @@ describe("part cards", () => {
     expect((await partsStore(join(dir, "e")).shop()).parts).toBe(20);
   });
 
-  it("starts empty from a damaged file instead of failing", async () => {
+  it("shares the first read across lookups and sends", async () => {
+    const data = join(dir, "cold");
+    await partsStore(data).send(job([part(1)]));
+    const store = partsStore(data);
+    vi.mocked(readFile).mockClear();
+    await Promise.all([store.shop(), store.find(code(1)), store.send(job([part(2)], { job: "Bath" }))]);
+    expect(readFile).toHaveBeenCalledTimes(1);
+    expect((await store.shop()).parts).toBe(2);
+    expect((await partsStore(data).shop()).parts).toBe(2);
+  });
+
+  it("preserves unreadable and unsupported stores and refuses further writes", async () => {
     const data = join(dir, "f");
     mkdirSync(data);
-    writeFileSync(join(data, "parts.json"), "{broken");
+    const path = join(data, "parts.json");
+    for (const raw of ["{broken", '{"v":2,"jobs":{}}', '{"v":1,"jobs":[]}', JSON.stringify({
+      v: 1, phone: "http://shop", jobs: { Kitchen: { sent: "unknown", parts: [part(1)] } },
+    })]) {
+      writeFileSync(path, raw);
+      const [lan, sidebar] = await ports(data);
+      expect((await call(lan, "GET", "/P/" + code(1))).status).toBe(503);
+      expect((await call(sidebar, "PUT", "/api/parts", JSON.stringify(job([part(2)])))).status).toBe(503);
+      expect(readFileSync(path, "utf8")).toBe(raw);
+    }
+  });
+
+  it("refuses to put another job on a printed label, even on concurrent sends", async () => {
+    const data = join(dir, "conflict");
     const store = partsStore(data);
-    expect(await store.shop()).toEqual({ phone: null, parts: 0 });
     await store.send(job([part(1)]));
-    expect(await partsStore(data).find(code(1))).not.toBeNull();
+    const other = job([part(1, { rack: "B" })], { job: "Bath" });
+    await expect(store.send(other)).rejects.toThrow(/another job/);
+    expect((await partsStore(data).find(code(1)))?.rack).toBe("A3");
+    const results = await Promise.allSettled(["A", "B"].map(j => store.send(job([part(2)], { job: j }))));
+    expect(results.map(r => r.status)).toEqual(["fulfilled", "rejected"]);
+  });
+
+  it("hides ambiguous old cards while keeping unrelated labels available", async () => {
+    const data = join(dir, "legacy");
+    mkdirSync(data);
+    const sent = new Date(1000).toISOString();
+    writeFileSync(join(data, "parts.json"), JSON.stringify({
+      v: 1, phone: "http://shop", jobs: {
+        Kitchen: { sent, parts: [part(1), part(2)] }, Bath: { sent, parts: [part(1, { rack: "B" })] },
+      },
+    }));
+    const store = partsStore(data);
+    expect(await store.find(code(1))).toBeNull();
+    expect((await store.find(code(2)))?.rack).toBe("A3");
+    await store.send(job([part(2)]));
+    expect((await store.find(code(1)))?.rack).toBe("B");
   });
 });
