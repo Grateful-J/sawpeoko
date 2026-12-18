@@ -1,3 +1,6 @@
+import { base, kitchen, room12x10, run } from "../review/kitchen.testkit";
+import { defaultShopPrefs } from "../cutlist/shopping";
+import { bookshelf, row } from "../cutlist/fixture";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultSetup, startHeights, startPulls } from "../cam/project";
@@ -11,6 +14,38 @@ const IN = 0.0254;
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
 describe("Project setup", () => {
+  it("shows incomplete nesting and unverified hardware with a shortcut to the inventory", async () => {
+    const cutList = vi.fn(async () => ({ ...bookshelf(), rows: [
+      row("Drawer", 19, [1,2,3], { bom: [{ item: "Runner", sku: "563H5330B", qty: 1, unit: "pair" as const }] }),
+    ] }));
+    const nesting = { ...smallNesting(), visible_only: true };
+    render(<ProjectSetupDialog units="frac-in" rounding="sixteenth" start="check" nesting={nesting}
+      inventory={{ prefs: defaultShopPrefs(), revision: 1, save: vi.fn() }} kernel={{ cutList, stockLibrary: vi.fn() }}
+      tools={withProjectBits([])} initial={defaultSetup()} onApply={vi.fn()} onClose={vi.fn()} />);
+    const check = within(screen.getByRole("region", { name: "Before cutting" }));
+    expect(check.getByText(/visible parts only/i)).toBeTruthy();
+    expect(await check.findByText(/1 unchecked.*1 short/)).toBeTruthy();
+    fireEvent.click(check.getByText("Review hardware"));
+    expect(await screen.findByText("563H5330B")).toBeTruthy();
+    expect(cutList).toHaveBeenCalledWith(expect.objectContaining({ visible_only: false }));
+  });
+
+  it("brings the modeled sill conflict into Check without making stock changes", async () => {
+    const room = room12x10();
+    const a = run("A", 0, 0, 60);
+    room.runs = [a];
+    room.top.on = true;
+    room.top.thickness = 1.5 * IN;
+    room.openings = [{ id: 1, kind: "window", wall: 0, from: 10 * IN, to: 40 * IN, sill: 35 * IN, head: 72 * IN }];
+    const k = kitchen(room, [{ sizes: base(), run: a, t: 0 }]);
+    const apply = vi.fn();
+    render(<ProjectSetupDialog units="frac-in" rounding="sixteenth" start="check" nesting={null}
+      wallData={{ nodes: k.nodes, definitions: k.definitions, cabinets: k.cabinetStore, rooms: k.roomStore, raw: null, project: null, save: vi.fn() }}
+      tools={withProjectBits([])} initial={defaultSetup()} onApply={apply} onClose={vi.fn()} />);
+    expect(await screen.findByText(/above the window's sill/)).toBeTruthy();
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("walks shop, router, stock, bits, cabinets and check, and will not apply until the carcass is measured", () => {
     const onApply = vi.fn();
     render(<ProjectSetupDialog units="frac-in" rounding="sixteenth" nesting={smallNesting()} tools={withProjectBits([])} initial={defaultSetup()} onApply={onApply} onClose={vi.fn()} />);

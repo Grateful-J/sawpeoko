@@ -8,6 +8,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Four editable upper-cabinet examples and an offline comparison show how cabinet and microwave doors share the corner.
 
+### Added (Shop checks, 2026-12-17)
+
+- Project setup’s Check tab brings room warnings, layout issues and hardware counts together before a cut. Hardware can show just the models with fewer than three spares.
+
 ### Added (Project hardware, 2026-12-17)
 
 - **Project setup → Hardware** compares each model in the design with the shop’s counts. Check off the boxes you have verified or show just what to buy. Shopping list shares the counts. The first setup step is now **Shop**.
