@@ -1,3 +1,5 @@
+// First: a page opened over plain http on the network has no crypto.randomUUID until this runs.
+import "./lib/secureContext";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 // Self-hosted fonts (the desktop app works offline): the mock's three families and weights.

@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Home Assistant, 2026-12-18)
+
+- The app works when opened over plain http from another computer, tablet or phone on the network. CNC export, the cut record, bench checks and shop marks no longer need HTTPS.
+- A small shop server (`packages/shop-server`) serves the built app to the network and to Home Assistant's sidebar. It only reads, and the sidebar port answers Home Assistant alone.
+- Sawpeoko installs as a Home Assistant app: `npm run ha:app -- --to /Volumes/local_apps`, then install it under Local apps. It appears in the sidebar, and phones open it at `http://homeassistant.local:8765` ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md)).
+
 ### Added (Shop Mode, 2026-12-18)
 
 - Check a separately built pilot against the current kitchen before nesting the remainder. Record measured remnants and find possible recuts.
