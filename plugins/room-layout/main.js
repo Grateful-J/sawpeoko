@@ -35,7 +35,7 @@ import { roomItems } from "./items.js";
 import { reserveTrim, returnGap } from "./spacing.js";
 import { barMeasure, sideDepth } from "./bar.js";
 import { surveyFindings } from "./survey.js";
-import { applianceForPart, applianceAction, applianceChange, applianceFindings, applianceSection, applianceState, placeAppliance, standIn, withoutCarried } from "./appliances.js";
+import { gapsFor, runFor as applianceRun, applianceForPart, applianceAction, applianceChange, applianceFindings, applianceSection, applianceState, placeAppliance, standIn, withoutCarried } from "./appliances.js";
 import { beside, besideKinds, besideOffers, besideSection } from "./beside.js";
 import { besidePick, besidePress, besideSelect } from "./besidepanel.js";
 import { flipWalls, goesLine, removeRoomLine, removeWall } from "./walledit.js";
@@ -1492,6 +1492,8 @@ async function refitAfterDelete(ids) {
 /** @type {import("sawhorse").Panel | null} */
 let panel = null;
 let refreshing = Promise.resolve();
+let roomReady = false;
+let documentVersion = 0;
 /** Every countertop: the runs' and the void fillers'. @param {Room} r @param {Cab[]} cabs */
 const slabsOf = (r, cabs) => {
   const own = tops(r, cabs);
@@ -1508,6 +1510,7 @@ async function topFillers() {
 function refresh() {
   refreshing = refreshing
     .then(async () => {
+      roomReady = false;
       await syncProject();
       await load();
       const previous = lastCabs;
@@ -1564,6 +1567,7 @@ function refresh() {
       planNow = await planSrc();
       if (diagonal && review.active) await reviewUpper();
       await panel?.setBody(body());
+      roomReady = true;
     })
     .catch((e) => console.error("Room layout: the panel could not be redrawn:", e instanceof Error ? `${e.message}\n${e.stack}` : String(e)));
   return refreshing;
@@ -1614,6 +1618,37 @@ async function setWalls(mode) {
 
 /** A length the panel or the Pick tool asked for: rebuilt, or refused with why (one undo step each). @param {ReturnType<typeof lengthChange>} x */
 const applyLength = (x) => ("error" in x ? ui.notify(x.error, { kind: "error" }) : rebuild(x.room, x.title));
+
+/** The depth edit and Add both replace the room group. Flush a pending refit and
+ * put the whole add on the same queue, so neither can overwrite the other.
+ * @param {string} id */
+function addFromPanel(id) {
+  const version = documentVersion;
+  const { kind, run } = applianceState;
+  const picked = applianceRun(room, kind, run);
+  const slot = Number(id.slice("appAdd_".length));
+  const gap = picked && id !== "appAdd" ? gapsFor(room, lastCabs, kind, picked)[slot] : null;
+  if (pending && !filling) {
+    clearTimeout(pending);
+    pending = null;
+    refresh();
+  }
+  refreshing = refreshing.then(async () => {
+    const spaces = picked ? gapsFor(room, lastCabs, kind, picked) : [];
+    const changed = id === "appAdd" ? spaces.length > 1 :
+      !gap || spaces[slot]?.a !== gap.a || spaces[slot]?.b !== gap.b;
+    if (!roomReady || filling || version !== documentVersion || kind !== applianceState.kind ||
+        picked !== applianceRun(room, kind, applianceState.run) || changed) {
+      await ui.notify("The room changed. Check the run and choose the appliance again.", { kind: "warning" });
+      return;
+    }
+    const x = applianceAction(room, lastCabs, id, readHeights(proj));
+    if (x.room) await build(x.room, x.title ?? "Appliance");
+    else if (x.error) await ui.notify(x.error, { kind: "error" });
+  }).catch(() => ui.notify("Could not add the appliance. Check the room and try again.", { kind: "error" }));
+  // Queue the redraw after the write. Awaiting refresh inside the queue would wait on itself.
+  return refresh();
+}
 
 panel = await ui.registerPanel({
   id: "room",
@@ -2021,7 +2056,8 @@ panel = await ui.registerPanel({
       const a = (room.appliances ?? []).find((x) => x.id === applianceState.edit);
       return a ? carryAppliance({ kind: a.kind, id: a.id }) : refresh();
     }
-    if (/^app(Add|Add_\d+|Over|Remove|Samsung|Handle|HoodStart|HoodBespoke|HoodUnder|HoodChimney|HoodFewer|HoodApply|HoodCancel|HoodRemove)$/.test(id)) {
+    if (/^appAdd(_\d+)?$/.test(id)) return addFromPanel(id);
+    if (/^app(Over|Remove|Samsung|Handle|HoodStart|HoodBespoke|HoodUnder|HoodChimney|HoodFewer|HoodApply|HoodCancel|HoodRemove)$/.test(id)) {
       const x = applianceAction(room, lastCabs, id, readHeights(proj));
       if (x.room && id==="appSamsung") return rebuildAppliance(x.room,x.title ?? "Samsung appliance");
       if (x.room) return rebuild(x.room, x.title ?? "Appliance");
@@ -3028,6 +3064,7 @@ const later = () => {
 events.on("documentChanged", later);
 events.on("selectionChanged", later);
 events.on("documentOpened", () => {
+  documentVersion++;
   inspecting=null;
   followIssue=false;
   applianceChange(room, [], "appEdit", "", null);
