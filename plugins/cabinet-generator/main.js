@@ -25,7 +25,7 @@ import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesO
 import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { savedMarks } from "./valueLine.js";
 import { stayHidden } from "./hidden.js";
-import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
+import { BUDGET, cabinetSaves, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
 import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, hangRefusal, hangZ, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, standOut, trimChecks, trimEnds } from "./trim.js";
@@ -1995,6 +1995,8 @@ async function explain() {
   await send(panel, fields);
 }
 
+const saves = cabinetSaves();
+
 /** The sync running now, and whether another was asked for while it ran. */
 let syncing = /** @type {Promise<void> | null} */ (null);
 let syncAgain = false;
@@ -2795,42 +2797,49 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   const adopt = own && f0?.kept && !inside && f0.owner === own.id && own.definition != null ? (snap.copies.get(own.definition) ?? []).filter((c) => c !== own.id) : [];
   // Selected now, it is selected again once rebuilt.
   const reselect = !!own && !!cabinet && (await selectedIn(snap, own.id));
-  /** @type {import("sawhorse").BatchResult} */
-  let result;
-  try {
-    result = await batch.commit();
-  } catch (e) {
-    await ui.notify(`Could not ${own ? "update" : "make"} the cabinet: ${e instanceof Error ? e.message : String(e)}`, { kind: "error" });
+  const saved = await saves.write(async () => {
+    /** @type {import("sawhorse").BatchResult} */
+    let result;
+    try {
+      result = await batch.commit();
+    } catch (e) {
+      await ui.notify(`Could not ${own ? "update" : "make"} the cabinet: ${e instanceof Error ? e.message : String(e)}`, { kind: "error" });
+      return null;
+    }
+    const id = cabinet ? /** @type {number} */ (result.value(cabinet.node)) : /** @type {number} */ (own?.id);
+    // Selected before the panels say so: a click on empty space after the message is never
+    // undone by the selection landing after it. A rebuilt cabinet is selected again only if it
+    // was selected as it was rebuilt, and nothing else is selected since; at once, so a click
+    // elsewhere just after is not overridden (no sync runs meanwhile: it waits for this).
+    if (cabinet && (!own || (reselect && (await model.selection()).every((it) => it.kind === "instance" && it.id === own.id)))) await model.select([{ kind: "instance", id }], { ifEmpty: !!own });
+    // Open, the entry stays with the instance it is kept under (a copy opened changes the cabinet's component).
+    const holder = cabinet || !f0 ? id : f0.owner;
+    const kids = childrenOf(await model.nodes());
+    // A new component's own coordinates are the model's: its origin is where the parts went.
+    const mine = entry(made, m, frame, kids.get(holder) ?? []);
+    /** @type {[number, Kept][]} */
+    const keepList = [[holder, mine]];
+    if (f0?.kept) {
+      const { p: _p, n: _n, k: _k, ...was } = f0.kept;
+      for (const c of adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
+    }
+    if (rebuild && anchorRef) {
+      // The anchor, rebuilt with its strip: kept as the update keeps a cabinet rebuilt from outside.
+      const aid = /** @type {number} */ (result.value(anchorRef.node));
+      keepList.push([aid, entry(rebuild.sizes, rebuild.m, rebuild.frame, kids.get(aid) ?? [])]);
+      const { p: _p, n: _n, k: _k, ...was } = rebuild.f0.kept ?? /** @type {Kept} */ ({});
+      if (rebuild.f0.kept) for (const c of rebuild.adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
+      retarget(rebuild.own.id, aid);
+    }
+    await rememberOrWarn(name, keepList, [own?.id, rebuild?.own.id].flatMap((x) => x ?? []));
+    return { result, id, holder, mine };
+  });
+  if (!saved) {
     if (own) await restore(own.id);
     else await syncOnce();
     return;
   }
-  const id = cabinet ? /** @type {number} */ (result.value(cabinet.node)) : /** @type {number} */ (own?.id);
-  // Selected before the panels say so: a click on empty space after the message is never
-  // undone by the selection landing after it. A rebuilt cabinet is selected again only if it
-  // was selected as it was rebuilt, and nothing else is selected since; at once, so a click
-  // elsewhere just after is not overridden (no sync runs meanwhile: it waits for this).
-  if (cabinet && (!own || (reselect && (await model.selection()).every((it) => it.kind === "instance" && it.id === own.id)))) await model.select([{ kind: "instance", id }], { ifEmpty: !!own });
-  // Open, the entry stays with the instance it is kept under (a copy opened changes the cabinet's component).
-  const holder = cabinet || !f0 ? id : f0.owner;
-  const kids = childrenOf(await model.nodes());
-  // A new component's own coordinates are the model's: its origin is where the parts went.
-  const mine = entry(made, m, frame, kids.get(holder) ?? []);
-  /** @type {[number, Kept][]} */
-  const keepList = [[holder, mine]];
-  if (f0?.kept) {
-    const { p: _p, n: _n, k: _k, ...was } = f0.kept;
-    for (const c of adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
-  }
-  if (rebuild && anchorRef) {
-    // The anchor, rebuilt with its strip: kept as the update keeps a cabinet rebuilt from outside.
-    const aid = /** @type {number} */ (result.value(anchorRef.node));
-    keepList.push([aid, entry(rebuild.sizes, rebuild.m, rebuild.frame, kids.get(aid) ?? [])]);
-    const { p: _p, n: _n, k: _k, ...was } = rebuild.f0.kept ?? /** @type {Kept} */ ({});
-    if (rebuild.f0.kept) for (const c of rebuild.adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
-    retarget(rebuild.own.id, aid);
-  }
-  await rememberOrWarn(name, keepList, [own?.id, rebuild?.own.id].flatMap((x) => x ?? []));
+  const { result, id, holder, mine } = saved;
   if (afterFrames) await afterFrames(result);
   if (own) {
     retarget(own.id, id);
@@ -4566,7 +4575,10 @@ await plugin.answer("make-on-run", (data) => makeOnRun(data));
 await plugin.answer("void-offers", async (data) => voidOffers(data, { draft, project: await projectNow(), metric: metric(), say: (m) => said(m).replace(/^~\s*/, "") }));
 await plugin.answer("make-void", (data) => makeVoid(data));
 await plugin.answer("voids", () => listVoids());
-await plugin.answer("laminated", async () => (await placed()).list.flatMap((c) => { const out = standOut(c.sizes); return out ? [[c.id, ...out]] : []; }));
+await plugin.answer("laminated", () => saves.read(async () => (await placed()).list.flatMap(c => {
+  const out = standOut(c.sizes);
+  return out ? [[c.id, ...out]] : [];
+})));
 
 await ui.registerCommand({
   id: "generate",

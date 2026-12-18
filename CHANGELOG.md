@@ -8,6 +8,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The cabinet panel offers the 4VLWCSC-1550DM-1 first among waste kits, recovers eight matching starter marks on rebuild and offers them on new cabinets after a fit check.
 
+### Fixed (Finished width, 2026-12-17)
+
+- Room layout waits for the laminate settings when the cabinet panel rebuilds a cabinet. This prevents a slow save from shortening the run to the width of the bare wood.
+
 ### Added (Window-wall uppers, 2026-12-17)
 
 - Four editable upper-cabinet examples and an offline comparison show how cabinet and microwave doors share the corner.

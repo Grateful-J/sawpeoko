@@ -21,3 +21,8 @@ export function keptMetric(kept: Kept, fallback: boolean): boolean;
 export const BUDGET: { cabinets: number; bases: number; voids: number };
 export const DRAFT_VERSION: number;
 export function migrateDraft(raw: unknown, version: number, metric: boolean): { draft: Sizes; version: number; changed: boolean };
+
+export function cabinetSaves(): {
+  write<T>(commitAndRemember: () => Promise<T>): Promise<T>;
+  read<T>(measure: () => Promise<T>): Promise<T>;
+};
