@@ -1,7 +1,8 @@
 // The plans, made from the same input as the review file: Plans/Install plan.pdf (one page per
-// wall, an elevation to scale with its dimensions and table), Plans/Assembly sheets.pdf (one
-// page per cabinet: its front view, parts, hardware and the planner's own rows to do by hand, then its
-// steps, a picture each) and Plans/Parts checklist.pdf (every piece to tick off, in the order to assemble).
+// wall, an elevation to scale with its dimensions and table), Plans/Assembly sheets.pdf (first the hardware
+// guide, a page for each kind of hardware the cabinets take; then one page per cabinet: its front view, parts,
+// hardware and the planner's own rows to do by hand, then its steps, a picture each, naming the guide's pages)
+// and Plans/Parts checklist.pdf (every piece to tick off, in the order to assemble).
 // Pure and read only: nothing here changes a cabinet or touches the model.
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
@@ -9,6 +10,9 @@ import { assemblyPages } from "./assemblyPages";
 import type { LogSheet } from "../progress/record";
 import { buildChecklist } from "./checklist";
 import { frameChecks } from "./frames";
+import { guidesFor } from "./hardwareGuide";
+import { hardwarePages } from "./hardwarePages";
+import type { GuideRefs } from "./steps";
 import { matchPieces, nestPieces } from "./nestmatch";
 import { factsOf } from "./facts";
 import { installPages } from "./installPages";
@@ -43,11 +47,17 @@ export function planPages(input: ReviewInput, sheets?: ReadonlyMap<string, strin
   const frames = frameChecks(input, f, plan, L);
   const install = installPages(plan, input.title, input.now, L, frames);
   const placed = nestPieces(input).byOwner;
-  const assemblies = [...f.facts].sort(byLabel).flatMap((fact) => {
-    const a = assembly(fact);
-    const pieces = input.nesting ? matchPieces(a.parts, placed.get(fact.id) ?? []).copies : undefined;
-    return assemblyPages(a, where.get(fact.id) ?? "on no run", input.title, input.now, L, pieces);
-  });
+  const cabinets = [...f.facts].sort(byLabel).map((fact) => ({ fact, a: assembly(fact) }));
+  // The hardware guide first, so its page numbers are known to every cabinet's steps.
+  const guide = hardwarePages(guidesFor(cabinets.map((c) => c.a), L), input.title, input.now);
+  const refs: GuideRefs = Object.fromEntries([...guide.first].map(([id, i]) => [id, `Hardware guide, page ${i + 1}`]));
+  const assemblies = [
+    ...guide.pages,
+    ...cabinets.flatMap(({ fact, a }) => {
+      const pieces = input.nesting ? matchPieces(a.parts, placed.get(fact.id) ?? []).copies : undefined;
+      return assemblyPages(a, where.get(fact.id) ?? "on no run", input.title, input.now, L, pieces, refs);
+    }),
+  ];
   // The void fillers after the cabinets, each with its view from above and its build order.
   for (const v of voidFacts(input)) assemblies.push(...voidPages(v, input.title, input.now, L, input.nesting ? matchPieces(v.parts, placed.get(v.id) ?? []).copies : undefined));
   // A document with no cabinet still gets a page that says so (a PDF has at least one page).

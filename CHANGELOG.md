@@ -4,14 +4,22 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
-### Added (Home Assistant projects, 2026-12-18)
+### Fixed (Assembly sheets, 2026-12-18)
 
-- Share a project between the designer, cutter and bench through Home Assistant’s sidebar. Open directly to assembly on a phone and save progress. Older copies cannot overwrite a newer save.
-- Find the parts and racks and read matching assembly steps on the signed-in board. Scan a read-only test card on screen before printing labels.
+- With hardware holes off, or inset drawer fronts, the steps and the hardware guide no longer say the runner, plate or hook holes are drilled. They say what to drill or place by Blum's sheet, and the hardware step is no longer left out.
+
+### Added (Assembly sheets, 2026-12-18)
+
+- Assembly sheets open with a hardware guide: a page for each kind of hardware in the job, in the order it goes in, with its tools, screws, steps and sources. Drawings show where the locking-device screws go (through the tab into the box front, never up into the bottom), the drawer-face screw holes and the rear hook holes. Each cabinet's steps name the guide page for its hardware.
 
 ### Tests (dog bone corner, 2026-12-18)
 
 - A scrap file for the open square at the front corners of a top: one corner as cut today, one with an ear in the side's groove and a dog bone in the top's notch, to hold side by side. No cabinet is cut this way. See `docs/HARDWARE-TESTS.md`.
+
+### Added (Home Assistant projects, 2026-12-18)
+
+- Share a project between the designer, cutter and bench through Home Assistant’s sidebar. Open directly to assembly on a phone and save progress. Older copies cannot overwrite a newer save.
+- Find the parts and racks and read matching assembly steps on the signed-in board. Scan a read-only test card on screen before printing labels.
 
 ### Tests (Home Assistant, 2026-12-18)
 
