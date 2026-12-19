@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, extentOf, fld, generate, note, panel, start, topNames, type } from "./kitchen";
+import { action, extentOf, fld, generate, note, openSection, panel, start, topNames, type } from "./kitchen";
 
 // A cabinet that cannot be built said why, and left a beginner to find the setting. The changes that cure it are buttons
 // under the reason, each tried by the planner first (plugins/cabinet-generator/waysout.js).
@@ -37,4 +37,21 @@ test("a cabinet in the model keeps its last good build until a way out is presse
   await page.keyboard.press("Control+z");
   await expect.poll(wide).toBeCloseTo(was, 3);
   expect((await topNames(page)).length).toBe(1);
+});
+
+test("the shallow open preset keeps its size until both runner depth and hinge position are accepted", async ({ page }) => {
+  await start(page);
+  await fld(page, panel, "preset").selectOption("open");
+  await openSection(page, "secLayout");
+  await fld(page, panel, "layout").selectOption("mixed");
+  await expect(note(page, panel, "status")).toContainText("557 mm");
+  await expect(action(page, panel, "generate")).toBeDisabled();
+  const fix = action(page, panel, "way_0");
+  await expect(fix).toHaveText("Make it 23 in deep, hinges 3 1/4 in from the door's ends");
+  await openSection(page, "secSize");
+  await expect(fld(page, panel, "depth")).toHaveValue(/^12\b/);
+  await fix.click();
+  await expect(fld(page, panel, "depth")).toHaveValue(/^23\b/);
+  await expect(fix).toHaveCount(0);
+  await expect(action(page, panel, "generate")).toBeEnabled();
 });
