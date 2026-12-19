@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Home Assistant, 2026-12-19)
+
+- Recall the complete phone report history and saved B1 Pro roll and layout by job, even after a restart or replacement label.
+
 ### Added (Phone cards, 2026-12-19)
 
 - Phone cards lead with the part name and cabinet. Pair a phone from the Home Assistant sidebar to report completion, damage or a request for another pass. Review reports separately from cut progress.

@@ -466,6 +466,61 @@ describe("phone reports", () => {
     expect(await store.reports("Kitchen")).toEqual({});
   });
 
+  it("recalls every change after restart, replacement and eviction without sharing with another job", async () => {
+    const data = join(dir,"recall");
+    const store = partsStore(data);
+    const layout = {across:50,idFirst:true} as const;
+    await store.saveLabel("Kitchen",layout);
+    expect(await partsStore(data).label("Kitchen")).toEqual(layout);
+    const label = job([part(1,{ref:"S2 #2",tag:"2b",state:"Confirmed"})], {book:book()});
+    await store.send(label,new Date(1000));
+    const sent = new Date(1000).toISOString();
+    await store.report("Kitchen",code(1),sent,"","Broken","Corner");
+    const first = (await store.find(code(1)))!.report!;
+    const restarted = partsStore(data);
+    await Promise.all([
+      restarted.report("Kitchen",code(1),sent,first.version,"Complete","Fixed"),
+      restarted.saveLabel("Kitchen",{across:40,idFirst:false}),
+    ]);
+    const again = partsStore(data);
+    expect((await again.find(code(1)))?.book).toEqual(book());
+    expect((await again.find(code(1)))?.report?.state).toBe("Complete");
+    await again.send(job([part(2,{state:"Confirmed"})]),new Date(2000));
+    expect((await again.find(code(2)))?.report).toBeUndefined();
+    for (let i=0;i<MOST_JOBS;i++) await again.send(job([part(i+10)],{job:"Other"+i}),new Date(3000+i));
+    const archive = partsStore(data);
+    expect(await archive.find(code(2))).toBeNull();
+    expect((await archive.history("Kitchen")).entries).toMatchObject([
+      {state:"Complete",note:"Fixed",rack:"A3",ref:"S2 #2"}, {state:"Broken",note:"Corner"},
+    ]);
+    expect((await archive.history("Kitchen",1)).entries).toHaveLength(1);
+    expect((await archive.history("Bath")).entries).toEqual([]);
+    expect(await archive.label("Kitchen")).toEqual({across:40,idFirst:false});
+    expect(await archive.label("Bath")).toBeNull();
+    await archive.send(label);
+    expect((await archive.find(code(1)))?.report?.state).toBe("Complete");
+  });
+
+  it("keeps records accessible with the phone port off and protects damaged history", async () => {
+    const data = join(dir,"recall-off");
+    const parts = partsStore(data);
+    const sidebar = await serve(shopHandler(root,{parts,send:true,phoneOrigin:null}));
+    const action = (input:object) => call(sidebar,"POST","/api/bench",JSON.stringify({job:"Kitchen",...input}));
+    expect((await action({action:"invite"})).status).toBe(404);
+    expect((await action({action:"history",before:-1})).status).toBe(400);
+    expect((await action({action:"saveLabel",layout:{across:80,idFirst:false}})).status).toBe(400);
+    await parts.send(job([part(1,{state:"Confirmed"})]));
+    const sent = (await parts.find(code(1)))!.sent;
+    await parts.report("Kitchen",code(1),sent,"","Complete","OK");
+    expect(JSON.parse((await action({action:"history"})).text).entries[0].note).toBe("OK");
+    const file = join(data,"parts.json");
+    const raw = JSON.parse(readFileSync(file,"utf8"));
+    raw.archive.Kitchen.entries[0].note = {};
+    writeFileSync(file,JSON.stringify(raw));
+    await expect(partsStore(data).send(job([part(3)]))).rejects.toThrow(StoreUnavailable);
+    expect(JSON.parse(readFileSync(file,"utf8"))).toEqual(raw);
+  });
+
   it("expires codes, limits guesses and ends grants after a shift", () => {
     vi.useFakeTimers();
     try {

@@ -56,7 +56,17 @@ Cards are read-only until you pair a browser. Use a trusted shop network. Anyone
 
 **Complete** means ready for assembly. **Broken** and **Needs re-pass** flag the piece for inspection and hide the steps until resolved. **Open** clears the bench flag after review. A project hold still takes priority. These reports never confirm sheet progress, mark a cabinet assembled or create a toolpath.
 
-Each browser pairs with one job at a time for eight hours. **Unpair all** revokes that job's codes and access. Restarting the server ends all pairings. The latest report stays with that exact QR in the phone card store while the piece is retained. Sending the same label again keeps its report. A new physical copy starts clean. Reports are separate from project backups.
+Each browser pairs with one job at a time for eight hours. **Unpair all** revokes that job's codes and access. Restarting the server ends all pairings. Saved reports survive restarts. A replacement piece starts clean.
+
+### Recall a job
+
+1. Save the project with its indexed cut record using **File → Home Assistant projects…**. Open that same revision or a newer one with the same job on any signed-in device.
+2. Open **Progress → Shop Mode → Parts & labels → Phone updates**. Current reports load automatically. **Refresh reports** checks for later changes. **Report history** shows every saved status, note, time, part reference and rack for the job, newest first. Use **Older reports** for the next 50. This works with the phone port off.
+3. In **B1 Pro…**, choose **Save roll and layout**. Reopening the printer loads these choices for this job. Check the physical roll and reconnect the printer. Use **Send to phones** before printing linked stickers again.
+
+The server keeps the 50 most recently sent jobs as active QR cards with their instructions. Resend an older job from the current project to restore its cards. The same QR recalls its latest report. Old reports and printer choices survive card rotation. Copies of a project retaining the same job ID share its history and printer choices.
+
+Include the Sawpeoko app data in Home Assistant backups. The app keeps cards, report history and label choices in `/data/parts.json`, separately from project revisions. A downloaded `.shz` alone cannot restore those records on a different server. If a save fails, check the server storage and refresh before continuing.
 
 ## Moving from a local install
 

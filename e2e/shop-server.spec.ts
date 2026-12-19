@@ -217,6 +217,10 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await expect(mode).toContainText("QR · Phone card");
   await expect(mode.getByRole("button", {name:"Save for Niimbell"})).toBeEnabled();
   await expect(mode.getByRole("button", {name:"Connect Bluetooth"})).toHaveCount(0);
+  await mode.getByLabel("White roll").selectOption("50");
+  await mode.getByRole("combobox",{name:"Layout",exact:true}).selectOption("id");
+  await mode.getByRole("button",{name:"Save roll and layout"}).click();
+  await expect(mode).toContainText("Roll and layout saved");
   await b1.click();
 
   const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; tag: string; role: string; name: string; cab: string; rack?: string }[]; book?: { cabinets: unknown[] } }> };
@@ -296,9 +300,25 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     }
     await mode.getByRole("button",{name:"Unpair all"}).click();
     await expect(mode).toContainText("All phones unpaired");
+    // Restart both HA listeners against the same /data. Keep the ingress proxy running.
+    const active = servers.splice(1,2);
+    await Promise.all(active.map(s=>new Promise<void>(done=>s.close(()=>done()))));
+    servers.push(...await start({root,lan:cards,ingress,from:["127.0.0.1"],data,phoneOrigin:`http://${HOST}:${cards}`}));
+    await mode.getByRole("button",{name:"Phone updates"}).click();
+    await mode.getByRole("button",{name:"Phone updates"}).click();
+    await expect(mode).toContainText("1 complete");
+    await mode.getByRole("button",{name:"Report history"}).click();
+    const history = mode.getByRole("region",{name:"Report history"});
+    for (const text of ["Complete","Needs re-pass","Broken","Look at edge","Rack A3"]) await expect(history).toContainText(text);
+    await b1.click();
+    await expect(mode.getByLabel("White roll")).toHaveValue("50");
+    await expect(mode.getByRole("combobox",{name:"Layout",exact:true})).toHaveValue("id");
+    await b1.click();
     await card.reload();
     await expect(card.locator("form")).toHaveCount(0);
     await expect(card.locator("body")).not.toContainText("Look at edge");
+    await expect(card.locator(".condition")).toContainText("Complete");
+    await expect(card.locator("li#this")).toContainText("This part goes in here.");
     const other = parts.find((p) => p.scan !== racked.scan && !p.rack)!;
     await card.goto(`http://${HOST}:${cards}/P/${other.scan}`);
     await expect(card.locator(".where")).toHaveText("No rack saved");

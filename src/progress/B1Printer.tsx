@@ -7,16 +7,41 @@ import { niimbellFile, renderLabel, rolls } from "./b1Label";
 import { connect, printRoll } from "./printRoll";
 
 type Props = {
-  labels: Ticket[]; units: Units; phone: string | null;
+  job?: string; labels: Ticket[]; units: Units; phone: string | null;
   busy: boolean; wait: (busy: boolean) => void;
 };
 
 const message = (e: unknown) => e instanceof Error ? e.message : "Check the printer.";
 const release = (device: NiimbotAbstractClient) => device.disconnect().catch(() => {});
 
-export default function B1Printer({ labels, units, phone, busy, wait }: Props) {
+export default function B1Printer({ job, labels, units, phone, busy, wait }: Props) {
   const [roll, select] = useState<typeof rolls[number]>(rolls[0]);
   const [idFirst, setIdFirst] = useState(false);
+  const [loading, setLoading] = useState(!!job);
+  useEffect(() => {
+    if (!job) return;
+    let live = true;
+    setLoading(true);
+    void readLayout(job).then(layout => {
+      if (!live || !layout) return;
+      select(layout.roll);
+      setIdFirst(layout.idFirst);
+      say("Loaded job settings. Check the roll before printing.");
+    }).catch(() => {
+      if (live) say("Could not load job settings. Check the roll and layout.");
+    }).finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [job]);
+  async function remember() {
+    if (!job) return;
+    wait(true);
+    try {
+      const saved = await readLayout(job, {across:roll.across,idFirst});
+      if (saved?.roll !== roll || saved.idFirst !== idFirst) throw new Error();
+      say("Roll and layout saved in Home Assistant for this job.");
+    } catch { say("Could not confirm the save. Reopen to check the roll and layout."); }
+    finally { wait(false); }
+  }
   const [key, pick] = useState("");
   const index = Math.max(0, labels.findIndex(t => t.key === key));
   const ticket = labels[index];
@@ -100,7 +125,7 @@ export default function B1Printer({ labels, units, phone, busy, wait }: Props) {
 
   const bluetooth = window.isSecureContext && "bluetooth" in navigator;
   const serial = window.isSecureContext && "serial" in navigator;
-  return <fieldset style={{minWidth:0, marginBlock:12}}>
+  return <fieldset disabled={loading} style={{minWidth:0, marginBlock:12}}>
     <legend>NIIMBOT B1 Pro</legend>
     <div className="shop-split">
       <div>
@@ -114,6 +139,9 @@ export default function B1Printer({ labels, units, phone, busy, wait }: Props) {
         <label> Layout <select disabled={busy} value={idFirst ? "id" : "name"} onChange={e => {setIdFirst(e.target.value === "id");say("");}}>
           <option value="name">Part first</option><option value="id">ID first</option>
         </select></label>
+        {job && <button className="btn" disabled={busy} onClick={()=>void remember()}>
+          {loading ? "Loading settings…" : "Save roll and layout"}
+        </button>}
         {client ? <p>Connected · B1 Pro <button className="btn" disabled={busy} onClick={() => {setClient(undefined);say("");}}>Disconnect</button></p>
           : bluetooth || serial ? <p>
             {bluetooth && <button className="btn" disabled={busy} onClick={() => void pair("bluetooth")}>Connect Bluetooth</button>}
@@ -137,4 +165,17 @@ export default function B1Printer({ labels, units, phone, busy, wait }: Props) {
       </div>}
     </div>
   </fieldset>;
+}
+
+async function readLayout(job:string, layout?:{across:number;idFirst:boolean}) {
+  const response = await fetch(new URL("api/bench", document.baseURI), {
+    method:"POST", mode:"same-origin", redirect:"error", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({job,action:layout?"saveLabel":"label",layout}), cache:"no-store",
+  });
+  if (!response.ok) throw new Error();
+  const saved = (await response.json()).layout;
+  if (saved === null) return null;
+  const roll = rolls.find(r=>r.across===saved.across);
+  if (!roll || typeof saved.idFirst!=="boolean") throw new Error();
+  return {roll,idFirst:saved.idFirst as boolean};
 }

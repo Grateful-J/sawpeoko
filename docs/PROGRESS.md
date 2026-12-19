@@ -132,9 +132,9 @@ Example stickers for a sample piece, with a local lookup code. The images show t
 | --- | --- |
 | ![Left side of Base 1 on the smaller roll](labels/40x20.png) | ![The same part on the larger roll](labels/50x30.png) |
 
-The **Part first** layout leads with the name and cabinet. Type the printed reference such as `Sheet 2 · #2` or `Batch BC133A81` into **Find a piece**. Choose **ID first** to put the shop role at the top instead. The QR is the same in both layouts.
+The **Part first** layout leads with the name and cabinet. Type the printed reference such as `Sheet 2 · #2` or `Batch BC133A81` into **Find a piece**. Choose **ID first** to put the shop role at the top instead. The QR is the same in both layouts. **Save roll and layout** in the Home Assistant sidebar remembers both choices for this job.
 
-[Pair a phone](HOME-ASSISTANT.md#report-a-piece-from-its-sticker) for job-specific bench reports. Choose **Phone updates → Refresh reports** to review broken pieces and requests for another pass.
+[Pair a phone](HOME-ASSISTANT.md#report-a-piece-from-its-sticker) for job-specific bench reports. Choose **Phone updates → Refresh reports** to review broken pieces and requests for another pass. **Report history** includes earlier notes and replaced labels. [Recall a job](HOME-ASSISTANT.md#recall-a-job) explains server backups.
 
 ### Credit a finished pilot once
 

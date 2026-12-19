@@ -167,7 +167,7 @@ export function phoneAccess() {
   };
 }
 
-/** @param {Req} req @param {Res} res @param {Store} parts @param {ReturnType<typeof phoneAccess>} phones */
+/** @param {Req} req @param {Res} res @param {Store} parts @param {ReturnType<typeof phoneAccess> | undefined} phones */
 async function managePhones(req, res, parts, phones) {
   if (req.method !== "POST" || req.headers["content-type"] !== "application/json") return end(res, 405);
   const size = Number(req.headers["content-length"]);
@@ -175,10 +175,25 @@ async function managePhones(req, res, parts, phones) {
   const data = await readBody(req);
   let input;
   try { input = JSON.parse(data.toString()); } catch { return end(res, 400); }
-  const reports = typeof input?.job === "string" && await parts.reports(input.job);
+  if (typeof input?.job !== "string" || !input.job || input.job.length > 200) return end(res, 400);
+  if (input.action === "history") {
+    if (input.before !== undefined && (!Number.isSafeInteger(input.before) || input.before < 0)) return end(res, 400);
+    return json(res, 200, await parts.history(input.job,input.before));
+  }
+  if (input.action === "label") return json(res, 200, { layout:await parts.label(input.job) });
+  if (input.action === "saveLabel") {
+    try { return json(res, 200, { layout:await parts.saveLabel(input.job,input.layout) }); }
+    catch(e) {
+      if (e instanceof Refusal) return say(res, 400, e.message);
+      throw e;
+    }
+  }
+  const reports = await parts.reports(input.job);
+  if (input.action === "refresh") return json(res, 200, {reports:reports ?? {}});
+  if (!phones) return end(res, 404);
   if (!reports) return say(res, 404, "Send these parts to phones first.");
   if (input.action === "revoke") phones.revoke(input.job);
-  else if (input.action !== "invite" && input.action !== "refresh") return end(res, 400);
+  else if (input.action !== "invite") return end(res, 400);
   json(res, 200, { reports, code: input.action === "invite" ? phones.invite(input.job) : undefined });
 }
 
@@ -192,15 +207,15 @@ async function partRoutes(req, res, pathname, o) {
   if (!parts) return false;
   const reads = req.method === "GET" || req.method === "HEAD";
   if (pathname === "/api/bench") {
-    if (!o.send || !o.phoneOrigin || !o.phones) end(res, 404);
-    else await managePhones(req, res, parts, o.phones);
+    if (!o.send || o.phoneOrigin === undefined || o.direct) end(res, 404);
+    else await managePhones(req, res, parts, o.phoneOrigin ? o.phones : undefined);
     return true;
   }
   if (pathname === "/api/shop") {
     if (!reads) end(res, 405, { Allow: "GET, HEAD" });
     else if (o.phoneOrigin !== undefined) {
       // Only the administrator configures the QR destination. Ignore addresses in old jobs.
-      json(res, 200, { send: !!o.send && !!o.phoneOrigin, fixed: true, bench: o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
+      json(res, 200, { send: !!o.send && !!o.phoneOrigin, fixed: true, records: o.send || undefined, bench: o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
     } else json(res, 200, { send: !!o.send, ...(await parts.shop()) });
     return true;
   }

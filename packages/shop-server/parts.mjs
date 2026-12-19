@@ -14,7 +14,10 @@ import { join } from "node:path";
 /** @typedef {{ job: string; phone: string; parts: Part[]; book?: Book }} Sent */
 /** @typedef {{ state: string; note: string; at: string; version: string }} Report */
 /** @typedef {{ sent: string; parts: Part[]; book?: Book; reports?: Record<string, Report> }} Snapshot */
-/** @typedef {{ v: 1; phone: string | null; jobs: Record<string, Snapshot> }} Kept */
+/** @typedef {Report & { scan:string; name:string; cab:string; ref:string; rack:string }} Entry */
+/** @typedef {{ across:40|50; idFirst:boolean }} Layout */
+/** @typedef {{ entries:Entry[]; layout?:Layout }} Archive */
+/** @typedef {{ v: 1; phone: string | null; jobs: Record<string, Snapshot>; archive: Record<string, Archive> }} Kept */
 
 /** A label's code, as tickets.ts makes it: SHOP- and a SHA-256 in upper-case hex. */
 export const SCAN = /^SHOP-[0-9A-F]{64}$/;
@@ -186,6 +189,38 @@ function condition(state, note) {
   return { state: /** @type {string} */ (state), note: text(note, "note")?.trim() ?? "" };
 }
 
+/** @param {Report} r @returns {Report} */
+function checkedReport(r) {
+  if (typeof r.version !== "string" || !/^[a-f0-9-]{36}$/.test(r.version) ||
+      typeof r.at !== "string" || new Date(r.at).toISOString() !== r.at) throw new Error();
+  return { ...condition(r.state, r.note), at:r.at, version:r.version };
+}
+
+/** @param {Layout} v @returns {Layout} */
+function layout(v) {
+  if (!v || ![40,50].includes(v.across) || typeof v.idFirst !== "boolean") return refuse("Choose a white roll and layout.");
+  return { across:v.across, idFirst:v.idFirst };
+}
+
+/** History is per job and outlives the rolling set of current cards.
+ * @param {Kept["archive"]} raw @returns {Kept["archive"]} */
+function restoreArchive(raw) {
+  if (raw === undefined) return {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error();
+  return Object.fromEntries(Object.entries(raw).map(([job,a]) => {
+    if (!job || job.length > 200 || !Array.isArray(a.entries)) throw new Error();
+    const entries = a.entries.map(e => {
+      if (typeof e.scan !== "string" || !SCAN.test(e.scan)) throw new Error();
+      return { ...checkedReport(e), scan:e.scan, name:text(e.name,"name",true) ?? "",
+        cab:text(e.cab,"cabinet") ?? "", ref:text(e.ref,"reference",true) ?? "", rack:text(e.rack,"rack") ?? "" };
+    });
+    return [job, { entries, layout:a.layout === undefined ? undefined : layout(a.layout) }];
+  }));
+}
+
+/** @param {Kept} k @param {string} job @returns {Archive} */
+const archiveFor = (k, job) => Object.hasOwn(k.archive,job) ? k.archive[job] : {entries:[]};
+
 /** @param {Snapshot} saved @param {Part[]} parts */
 function restoreReports(saved, parts) {
   if (saved.reports === undefined) return {};
@@ -194,9 +229,8 @@ function restoreReports(saved, parts) {
   /** @type {Record<string, Report>} */
   const reports = {};
   for (const [scan, r] of Object.entries(saved.reports)) {
-    if (!scans.has(scan) || typeof r.version !== "string" || !/^[a-f0-9-]{36}$/.test(r.version) ||
-        typeof r.at !== "string" || new Date(r.at).toISOString() !== r.at) throw new Error();
-    reports[scan] = { ...condition(r.state, r.note), at:r.at, version:r.version };
+    if (!scans.has(scan)) throw new Error();
+    reports[scan] = checkedReport(r);
   }
   return reports;
 }
@@ -230,11 +264,12 @@ export function partsStore(dir) {
         if (e.code === "ENOENT") return null;
         throw e;
       });
-      if (!info) return { v: 1, phone: null, jobs: {} };
+      if (!info) return { v: 1, phone: null, jobs: {}, archive: {} };
       if (!info.isFile() || info.size > MAX_STORE) throw new Error();
       const raw = JSON.parse(await readFile(file, "utf8"));
       if (raw?.v !== 1 || !raw.jobs || typeof raw.jobs !== "object" || Array.isArray(raw.jobs) ||
-          Object.keys(raw.jobs).length > MOST_JOBS || typeof raw.phone !== "string" || !PHONE.test(raw.phone)) throw new Error();
+          Object.keys(raw.jobs).length > MOST_JOBS ||
+          (raw.phone === null ? Object.keys(raw.jobs).length > 0 : typeof raw.phone !== "string" || !PHONE.test(raw.phone))) throw new Error();
       const jobs = /** @type {Kept["jobs"]} */ (Object.create(null));
       for (const [job, j] of Object.entries(raw.jobs)) {
         const { parts, sent, book } = /** @type {{parts: unknown, sent: unknown, book?: unknown}} */ (j);
@@ -243,7 +278,7 @@ export function partsStore(dir) {
         const reports = restoreReports(/** @type {Snapshot} */ (j), checked);
         jobs[job] = { sent, parts: checked, reports, ...(book === undefined ? {} : { book: bookable(book) }) };
       }
-      const k = /** @type {Kept} */ ({ v: 1, phone: raw.phone, jobs });
+      const k = /** @type {Kept} */ ({ v: 1, phone: raw.phone, jobs, archive: restoreArchive(raw.archive) });
       reindex(k);
       return k;
     } catch {
@@ -273,6 +308,29 @@ export function partsStore(dir) {
       await load();
       return index.get(scan) ?? null;
     },
+    /** @param {string} job @param {number} [before] */
+    async history(job, before) {
+      const {entries} = archiveFor(await load(),job);
+      const end = Math.min(before ?? entries.length, entries.length);
+      const start = Math.max(0, end - 50);
+      return { entries: entries.slice(start,end).reverse(), before:start };
+    },
+    /** @param {string} job */
+    async label(job) {
+      return archiveFor(await load(),job).layout ?? null;
+    },
+    /** @param {string} job @param {Layout} input */
+    saveLabel(job, input) {
+      const run = queue.then(async () => {
+        if (!job || job.length > 200) return refuse("Choose a job.");
+        const k = await load();
+        const saved = { ...archiveFor(k,job), layout:layout(input) };
+        await save({ ...k, archive: { ...k.archive, [job]:saved } });
+        return saved.layout;
+      });
+      queue = run.then(() => undefined, () => undefined);
+      return run;
+    },
     /** @param {string} job */
     async reports(job) {
       const jobs = (await load()).jobs;
@@ -294,7 +352,10 @@ export function partsStore(dir) {
         const saved = k.jobs[job];
         const report = { ...condition(state, note), version: randomUUID(), at: new Date().toISOString() };
         const reports = { ...saved.reports, [scan]: report };
-        await save({ ...k, jobs: { ...k.jobs, [job]: { ...saved, reports } } });
+        const previous = archiveFor(k,job);
+        const entry = { ...report, scan, name:p.name, cab:p.cab ?? "", ref:p.ref || p.role, rack:p.rack ?? "" };
+        const archive = { ...k.archive, [job]: { ...previous, entries:[...previous.entries,entry] } };
+        await save({ ...k, archive, jobs: { ...k.jobs, [job]: { ...saved, reports } } });
       });
       queue = run.catch(() => undefined);
       return run;
@@ -316,11 +377,14 @@ export function partsStore(dir) {
         }
         // Only the same physical scan can carry a report to the next snapshot.
         const reports = Object.fromEntries(Object.entries(k.jobs[s.job]?.reports ?? {}).filter(([scan]) => incoming.has(scan)));
+        for (const entry of archiveFor(k,s.job).entries) {
+          if (incoming.has(entry.scan)) reports[entry.scan] = checkedReport(entry);
+        }
         const jobs = { ...k.jobs, [s.job]: { sent: now.toISOString(), parts: s.parts, reports, ...(s.book ? { book: s.book } : {}) } };
         const order = Object.keys(jobs).sort((a, b) => jobs[b].sent.localeCompare(jobs[a].sent));
         for (const old of order.slice(MOST_JOBS)) delete jobs[old];
         /** @type {Kept} */
-        const next = { v: 1, phone: s.phone, jobs };
+        const next = { ...k, phone: s.phone, jobs };
         await save(next);
         return s.parts.length;
       });
@@ -469,7 +533,7 @@ export function cardHtml(p, mode = "") {
       <label>Bench status<select name="state">${conditions.map(state=>`<option${state === report?.state ? " selected" : ""}>${state}</option>`).join("")}</select></label>
       <small>Complete means finished and ready for assembly.</small>
       <label>Note for the shop<input name="note" maxlength="200" value="${esc(report?.note ?? "")}" placeholder="Optional · What needs attention?"></label>
-      <button>Save status</button><small>No cuts are confirmed or scheduled.</small></form>` : "";
+      <button>Save status</button><small>Saving leaves cut progress and machine work unchanged.</small></form>` : "";
   let map = "";
   if (p.map && !held) {
     const { w, h, x, y, pw, ph } = p.map;
@@ -489,7 +553,7 @@ export function cardHtml(p, mode = "") {
   const assembly = !held && p.book && cab ? assemblyHtml(p.book, cab, p.tag) : null;
   const status = esc(p.state || "Check status");
   const sent = esc(p.sent.slice(0, 16).replace("T", " "));
-  const stamp = `<div class="stamp"><strong>${status}</strong><time datetime="${esc(p.sent)}">Sent ${sent} UTC</time></div>`;
+  const stamp = `<div class="stamp"><strong>Cut · ${status}</strong><time datetime="${esc(p.sent)}">Sent ${sent} UTC</time></div>`;
   const warning = held ? '<p class="hold">Set this piece aside. Check the label and current project before using it.</p>' : "";
   const label = p.ref || (p.tag ? "#" + p.tag : "");
   const ref = label ? `<p class="ref">${esc(label)}</p>` : "";
