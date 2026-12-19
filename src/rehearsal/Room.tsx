@@ -103,6 +103,7 @@ function stage(canvas: HTMLCanvasElement, scene: SceneData, steps: Step[]) {
     controls.update();
     resize();
   }
+  let focused: string | undefined;
   function show(i: number, alone: boolean) {
     const s = steps[i];
     const box = new T.Box3();
@@ -114,7 +115,10 @@ function stage(canvas: HTMLCanvasElement, scene: SceneData, steps: Step[]) {
     });
     dots.geometry.dispose();
     dots.geometry = new T.BufferGeometry().setFromPoints((s.holes ?? []).map((p) => new T.Vector3(...p)));
-    if (alone) fit(box);
+    // Leave a close inspection at the chosen angle while stepping through the same cabinet.
+    const scope = alone ? (s.cabinetId == null ? "step" + i : "cabinet" + s.cabinetId) : undefined;
+    if (scope && scope !== focused) fit(box);
+    focused = scope;
     draw();
   }
   fit(all);

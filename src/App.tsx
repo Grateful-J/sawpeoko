@@ -2339,15 +2339,15 @@ export function App() {
   /** Every sheet as one PDF, or printed (lane 12; the Sheet pane writes one sheet). */
   /** What the review file and the build plans are made from: the model's tree, the two plugins'
    * kept settings, the cut list, the nesting and the stock (src/review/packet.ts). Read only. */
-  const gatherReview = useCallback(async () => {
+  const gatherReview = useCallback(async (wholeJob?: Nesting) => {
     const k = kernelRef.current;
     const graph = live.current.scene?.state.graph;
     if (!k || !graph) return null;
     const doc = pluginsRef.current?.manager.doc;
     const [cutList, nesting, library] = await Promise.all([
       k.cutList({ rounding: cutRounding, visible_only: false }).catch(() => null),
-      k.nest({ visible_only: false }).catch(() => null),
-      k.stockLibrary().catch(() => null),
+      wholeJob ?? k.nest({ visible_only: false }).catch(() => null),
+      wholeJob?.library ?? k.stockLibrary().catch(() => null),
     ]);
     return {
       title: docName ? stem(docName) : "Untitled",
@@ -4746,7 +4746,7 @@ export function App() {
             const n=shownNest, scene=live.current.scene, kernel=kernelRef.current;
             if(!n || !scene || !kernel || nestBlocked(n))throw Error("Nest the whole job first.");
             const bases=pluginsRef.current?.manager.doc.get(CABINET_PLUGIN,"bases");
-            const data=await gatherReview();
+            const data=await gatherReview(n);
             const measured=await measure(kernel,scene.state.graph.objects,n);
             const first=n.pieces.find(s=>s.kind==="sheet" && !s.saw);
             const r=first?await routerSheets(first):null;

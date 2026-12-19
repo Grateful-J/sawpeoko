@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Improved (Check assembly, 2026-12-19)
+
+- Find a tag or cabinet, see its issues at the assembly step and highlight the corresponding blank on its router sheet. Switching views keeps your place and saw kerf until the dialog closes.
+
 ### Fixed (shop checks, 2026-12-19)
 
 - The hardware guide uses finished thickness and exact screw lengths, distinguishes rear pilots from through holes and checks the right trash kit. Assembly sheets include latch work.
