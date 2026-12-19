@@ -271,6 +271,37 @@ describe("Rectangle with no width (#130)", () => {
 });
 
 describe("Rectangle: typed sizes after a corner click (#130)", () => {
+  it("uses the clicked corner even when the last hover was somewhere else", async () => {
+    const h = fakeHost({ outcome: { kind: "drawn", sketch: null, regions: [], faces: [2, 7], inside: 2 } });
+    const t = new RectTool(h);
+    const old = P(2, 1, 0.75);
+    const a = P(8, 3, 0.75);
+    t.onEvent(at("move", S(old, "on-face", top(old))));
+    t.onEvent(at("click", S(a, "on-face", top(a))));
+    expect(t.view().overlay.some(item => item.kind === "loop")).toBe(false);
+    t.onValue("8, 2");
+    await tick();
+    close(lastDraw(h)!.points[0], a);
+    close(lastDraw(h)!.points[2], P(16, 5, 0.75));
+  });
+
+  it("ignores roundoff on each axis but keeps a real move and a typed minus sign", async () => {
+    const a = P(8, 3, 0.75);
+    for (const [dx, dy, typed, x, y] of [
+      [-1e-12, -1e-12, "2, 1", 10, 4],
+      [-1e-12, -0.01, "-2, 1", 6, 2],
+      [-0.01, -1e-12, "2, 1", 6, 4],
+      [-0.01, -0.01, "-2, -1", 10, 4],
+    ] as const) {
+      const { h, t } = await fromCorner(S(a, "on-face", top(a)));
+      const q: V3 = [a[0] + dx, a[1] + dy, a[2]];
+      t.onEvent(at("move", S(q, "on-face", top(q))));
+      t.onValue(typed);
+      await tick();
+      close(lastDraw(h)!.points[2], P(x, y, 0.75));
+    }
+  });
+
   it("with the cursor still on the corner and the kernel refusing: the corner stays, the kernel's words and a sentence after them", async () => {
     const { h, t } = await fromCorner();
     t.onEvent(at("move", cornerSnap));

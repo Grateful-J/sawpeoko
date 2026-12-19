@@ -1,0 +1,31 @@
+dialog.shared-projects{width:min(35rem,94vw);max-width:96vw;max-height:90dvh;box-sizing:border-box;overflow:auto;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1rem;font-size:15px;overflow-wrap:anywhere}
+.shared-projects::backdrop{background:#0008}
+.shared-projects > :is(header,section:not(.production),form){display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.shared-projects :is(input,.btn){box-sizing:border-box;min-height:42px;font-size:15px;max-width:100%;margin:0}
+.shared-projects input{display:block;width:100%;margin-top:5px}
+.shared-projects form{align-items:flex-end;margin-bottom:12px}
+.shared-projects>form label,.shared-projects>section:not(.production)>div{flex:1 1 12rem;min-width:0}
+.shared-projects>section:not(.production){border-top:1px solid var(--line);padding:12px 0}
+.shared-projects [role=alert]{color:var(--warn)}
+
+.shared-projects>section.project-entry>.project-actions{display:flex;gap:6px;flex:0 0 auto;max-width:100%;flex-wrap:wrap}
+.shared-projects .backup-result{flex:1 1 100%}
+.shared-projects>input[type=search]{margin:0 0 12px}
+.shared-projects #shared-name-error{margin:0 0 8px}
+@media(max-width:520px){
+  .shared-projects>section.project-entry>.project-actions,.shared-projects>form>.btn{flex:1 1 100%}
+  .shared-projects .project-actions .btn{flex:1 0 auto;padding-inline:8px}
+  .shared-projects input{font-size:16px}
+}
+
+.shared-bench .bench-actions{position:sticky;top:-1rem;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 0;z-index:1}
+.shared-bench .bench-actions>strong{display:block;margin-bottom:6px}
+.shared-bench .bench-actions .btn{margin-right:8px}
+.shared-bench>fieldset{border:0;margin:0;padding:0;min-width:0}
+.shared-bench .production-list{max-height:none;overflow:visible;padding:0}
+.shared-bench :is(button,input,summary){scroll-margin-top:8rem}
+.shared-bench summary{padding-block:8px;cursor:pointer}
+.shared-bench .production-item .btn{min-width:42px;min-height:42px}
+@media(max-height:480px){
+  .shared-bench .bench-actions{position:static}
+}

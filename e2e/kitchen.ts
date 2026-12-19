@@ -27,8 +27,9 @@ export async function enable(page: Page, id: string, name: string) {
 }
 
 /** The app with the cabinet generator running, and the Room layout too when asked. */
-export async function start(page: Page, withRoom = false) {
-  await page.goto("/?autosave=0&io=basic");
+/** `url`: the page to start on; the default saves as downloads (`io=basic`), no file pickers. */
+export async function start(page: Page, withRoom = false, url = "/?autosave=0&io=basic") {
+  await page.goto(url);
   const vp = page.locator("main.vp");
   await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
   if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
@@ -159,29 +160,33 @@ export async function drawRoom(page: Page, w = 42, d = 30) {
 }
 /** A base run along wall 1 from its corner end (x = 0), `length` typed: run A. Its left end, facing the wall, is x = length. */
 export async function drawRunA(page: Page, length: string) {
-  await openRoomSection(page, "runs");
-  await roomAction(page, "drawRun").click();
-  await clickPt(page, [1.5, 1, 0]);
-  await aim(page, [20, 1, 0], /^20\b/);
-  await typeKeys(page, length);
-  await expect(page.locator(`[data-panel="${roomPanel}"] [data-table="runTable"]`)).toContainText("A");
+  await drawRun(page, [1.5, 1, 0], [20, 1, 0], /^20\b/, length, "A");
 }
 /** Drop the selected cabinet on a run with the Place tool, the cursor over (x, y) in the model: the tool says "Click to put" once it has the spot. */
 export async function placeAt(page: Page, x: number, y: number) {
   await openRoomSection(page, "cabinets");
   await roomAction(page, "place").click();
+  let px = 0, py = 0;
   await expect(async () => {
+    await viewStill(page);
     await point(page, [x + 1, y, 0]);
-    await point(page, [x, y, 0]);
+    [px, py] = await at(page, [x, y, 0]);
+    await page.mouse.move(px, py, { steps: 4 });
     await expect(hint(page)).toContainText(/Click to put .* on run/, { timeout: 1500 });
+    // A refit after preview would turn the click into a different placement.
+    const [cx, cy] = await at(page, [x, y, 0]);
+    expect(cx).toBeCloseTo(px, 1);
+    expect(cy).toBeCloseTo(py, 1);
   }).toPass({ timeout: 10_000 });
-  const [px, py] = await at(page, [x, y, 0]);
   await page.mouse.click(px, py);
 }
 /** A run: click near a wall's end at `from`, aim along the wall to `toward` (the value box shows `shows`), type its length. */
 export async function drawRun(page: Page, from: V3, toward: V3, shows: RegExp, length: string, letter: string) {
   await openRoomSection(page, "runs");
   await roomAction(page, "drawRun").click();
+  // Activating Run can refit the room after the previous view settled.
+  // Locate the start only after that refit, before committing either point.
+  await viewStill(page);
   await clickPt(page, from);
   await aim(page, toward, shows);
   await typeKeys(page, length);

@@ -196,3 +196,25 @@ describe("what the steps say", () => {
     expect(r.error).toContain("no straight way in");
   });
 });
+
+describe("holes the steps say are drilled", () => {
+  const said = (preset: string, over?: Record<string, unknown>) => stepsOf(preset, over).steps.flatMap((s) => s.text).join(" ");
+
+  it("with hardware holes on, the runners and the plates go in the holes already drilled", () => {
+    expect(said("drawers")).toContain("Runners to the sides, in the holes already drilled.");
+    expect(said("base")).toMatch(/\d+ hinge plates, in the holes already drilled\./);
+  });
+
+  it("with hardware holes off, nothing says the holes are drilled", () => {
+    for (const preset of ["drawers", "base"]) {
+      const t = said(preset, { hardware: false });
+      expect(t).not.toContain("already drilled");
+    }
+    expect(said("drawers", { hardware: false })).toContain("Runners to the sides: no holes are drilled for them.");
+    expect(said("base", { hardware: false })).toMatch(/\d+ hinge plates: no holes are drilled for them\./);
+  });
+
+  it("inset drawer fronts: the runner holes are not drilled, and the steps say so", () => {
+    expect(said("drawers", { front: "inset" })).toContain("Runners to the sides: no holes are drilled for them.");
+  });
+});

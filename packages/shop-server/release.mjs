@@ -4,7 +4,7 @@ import { zipSync } from "fflate";
 
 /** Package only the runtime, with stable order and no host file metadata. @param {string} out */
 export function releaseArchive(out) {
-  const names = ["LICENSE", "parts.mjs", "server.mjs"];
+  const names = ["LICENSE", "parts.mjs", "projects.mjs", "server.mjs"];
   for (const file of readdirSync(join(out, "www"), { recursive: true, withFileTypes: true })) {
     if (file.name.startsWith(".")) throw new Error("Unexpected release file: " + file.name);
     if (file.isDirectory()) continue;

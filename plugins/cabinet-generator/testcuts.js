@@ -33,16 +33,16 @@ const MM = 0.001;
 /** @typedef {import("./mesh.js").Prism} Prism */
 /** @typedef {import("./mesh.js").Hole} Hole */
 /** @typedef {[number, number, number]} V3 */
-/** @typedef {"machine" | "ladders" | "drawer" | "door"} TestKind */
+/** @typedef {"machine" | "ladders" | "drawer" | "door" | "mount"} TestKind */
 /** @typedef {"dado" | "back" | "bottom"} LadderKind */
 
 /** The tag every test assembly is put on: hide it (Tags pane) and tick Visible only in the Cut
  * list, and Nesting and CNC files leave the tests out. */
 export const TEST_TAG = "Test cuts";
 /** @type {TestKind[]} */
-export const TEST_KINDS = ["machine", "ladders", "drawer", "door"];
+export const TEST_KINDS = ["machine", "ladders", "drawer", "door", "mount"];
 /** @type {Record<TestKind, string>} */
-export const TEST_TITLES = { machine: "Machine check", ladders: "Joint ladders", drawer: "Mini drawer", door: "Mini door" };
+export const TEST_TITLES = { machine: "Machine check", ladders: "Joint ladders", drawer: "Mini drawer", door: "Mini door", mount: "Drawer screw test" };
 
 /** A joint ladder has this many dados. */
 export const LADDER_STEPS = 5;
@@ -444,7 +444,37 @@ export function testCut(kind, s, metric, steps) {
   const L = (/** @type {number} */ m) => measureText(m, metric);
   /** @type {TestCut} */
   const out = { error: null, kind, name: `${TEST_TAG} · ${TEST_TITLES[kind]}`, parts: [], area: 0, size: null, proves: "", stock: "", rows: [], holes: [], columns: [], steps: [], coupons: [], skipped: [], sizes: null };
-  if (kind === "machine") {
+  if (kind === "mount") {
+    // Starting scrap dimensions only. See docs/research/hardware-install-sources.md §7.
+    const t = s.drawerThickness;
+    const face = s.frontThickness + 2 * frontLam(s);
+    const stack = t + face;
+    const runner = runnerLine(s);
+    const length = [1, 1.125, 1.25].find(n => stack >= (n + .125) * IN - 1e-9 && stack <= (n + .25) * IN + 1e-9);
+    if (![t, s.frontThickness, face].every(v => Number.isFinite(v) && v > 0 && v <= 2 * IN) ||
+        !(t >= runner.minSide * MM - 1e-9 && t <= runner.maxSide * MM + 1e-9) || s.frontThickness < (metric ? 10 * MM : 3 * IN / 8) ||
+        !length || t >= length * IN || !Number.isFinite(s.bit) || s.bit <= 0 || s.bit > .25 * IN + 1e-9)
+      return { ...out, error: "Check measured box and face stock, screw length and a bit at most 1/4 in." };
+    const width = 6 * IN, height = 4 * IN;
+    /** @type {Hole[]} */
+    const holes = [];
+    for (const x of [1.5 * IN, width - 1.5 * IN]) for (const y of [IN, height - IN])
+      holes.push({ axis: 2, at: t, inward: -1, center: [x, y], radius: IN / 8, depth: t, through: true });
+    try {
+      out.parts = [coupon("Box front scrap", MATERIALS.box.name, [width, height, t], [], holes)];
+    } catch (e) {
+      return { ...out, error: e instanceof Error ? e.message : String(e) };
+    }
+    out.proves = "Check screw fit on scrap only. Use a separate test document. No production holes or pull relief are added.";
+    out.stock = `Measure both scraps. Box ${L(t)}, finished face ${L(face)}. Cut the box scrap alone. Check the cutter, flute length and tabs in Carbide Create.`;
+    out.columns = ["From left", "From bottom", "Diameter", "Depth"];
+    out.holes = holes.map(h => [L(h.center[0]), L(h.center[1]), "6.35 mm", "through"]);
+    out.rows = [
+      ["Box scrap", "6 × 4 in, four 1/4 in through holes", "Check the bit and diameter before trying screws."],
+      ["Trial screw", `#8 × ${length} in, 1/2 in washer head`, "Verify actual length under the head. Clamp to face scrap and mark #8 pilots. Use a depth stop."],
+      ["Wood left at tip", `${(1000 * (stack - length * IN)).toFixed(3)} mm`, "Test only if 3.175 to 6.35 mm remains. Check head coverage at full adjustment and measure for overdrive."],
+    ];
+  } else if (kind === "machine") {
     const m = machineCheck(s, metric);
     out.columns = ["Cut", "Size", "Depth", "Toolpath"];
     out.proves = "That the machine moves the distances the file says, its axes are square, the bit cuts the width you think, and depths are measured from where you zero Z. Cut it first, before any test in real sheet goods.";
@@ -592,7 +622,7 @@ export function testCut(kind, s, metric, steps) {
     }
   }
   // Coupons side by side, 1 in (25 mm) apart, in the assembly's axes.
-  if (kind === "machine" || kind === "ladders") {
+  if (kind === "mount" || kind === "machine" || kind === "ladders") {
     const gap = metric ? 25 * MM : 1 * IN;
     let x = 0;
     out.parts = out.parts.map((p) => {

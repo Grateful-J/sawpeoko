@@ -25,6 +25,9 @@ type Variant = "rect" | "rotated";
 /** The kernel's smallest side: it refuses a shape "under 0.01 mm" (crates/kernel error.rs). */
 const KERNEL_MIN = 1e-5;
 
+// An axis considered flat on click also has no direction for a typed size.
+const FLAT = 1e-9;
+
 /** #130: added after the kernel's own reason when typed sizes were refused with the cursor on
  * the first corner, on a line through it or not there at all, so the way they ran was a guess. */
 export const GUESSED_WAY = "The cursor did not show which way the rectangle runs, so that was a guess: move the cursor onto the face to choose it.";
@@ -37,8 +40,8 @@ export const GUESSED_WAY = "The cursor did not show which way the rectangle runs
  */
 export function flatWords(f: Frame, a: V3, p: V3): string | null {
   const [la, lb] = [local(f, a), local(f, p)];
-  const wide = Math.abs(lb[0] - la[0]) > 1e-9;
-  const deep = Math.abs(lb[1] - la[1]) > 1e-9;
+  const wide = Math.abs(lb[0] - la[0]) > FLAT;
+  const deep = Math.abs(lb[1] - la[1]) > FLAT;
   if (wide && deep) return null;
   if (!wide && !deep) return "On the drawing plane the second corner is on the first. Click the opposite corner, or type width, depth.";
   return "On the drawing plane both corners are on one line, so the rectangle has no width. Click off the line, or type width, depth.";
@@ -254,6 +257,12 @@ export class RectTool extends StrokeTool {
       this.inFlight = false;
       this.plane = this.planeFor(snap);
       this.anchor = snap.point;
+      // A move delivered before this click belongs to the approach to the
+      // corner. Only a later move chooses the direction of a typed rectangle.
+      if (this.variant === "rect") {
+        this.cursor = null;
+        this.snap = snap;
+      }
       this.snaps = [snap];
       // Inside a face (or with an arrow-key plane) the plane is set; otherwise the cursor
       // chooses it.
@@ -350,16 +359,16 @@ export class RectTool extends StrokeTool {
     // Typed sizes run toward the quadrant the cursor is in; a negative size flips that.
     const f = this.plane.frame;
     const la = local(f, this.anchor);
-    const lc = this.cursor ? local(f, this.cursor) : [la[0] + 1, la[1] + 1];
-    const sx = Math.sign(lc[0] - la[0]) || 1;
-    const sy = Math.sign(lc[1] - la[1]) || 1;
+    const lc = this.cursor ? local(f, this.cursor) : la;
+    const dx = lc[0] - la[0];
+    const dy = lc[1] - la[1];
     const [w, d] = v.m;
     // #130: with the plane still open and the cursor on the first corner (or on a line
     // through it), the cursor chose no face and no direction. The sizes are tried as before
     // (toward + where the cursor gave no sign); if the kernel refuses them, the first corner
     // stays and the words say what to do.
-    const aimless = this.undecided && !this.edgeEnd && (!this.cursor || Math.abs(lc[0] - la[0]) <= 1e-9 || Math.abs(lc[1] - la[1]) <= 1e-9);
-    void this.finish(this.anchor, [w * sx, d * sy], undefined, aimless);
+    const aimless = this.undecided && !this.edgeEnd && (Math.abs(dx) <= FLAT || Math.abs(dy) <= FLAT);
+    void this.finish(this.anchor, [dx < -FLAT ? -w : w, dy < -FLAT ? -d : d], undefined, aimless);
   }
 
   view(): ToolView {

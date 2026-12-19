@@ -4,6 +4,149 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Screw holes, 2026-12-19)
+
+- **Project setup > Router > Screw holes in the waste**: each Carbide Create sheet gets a second file to run first, with holes for #8 screws over the MDF, clear of the T-tracks and every cut. Measure two T-tracks once to turn it on. The run sheet gives the screw's length, marks each hole with an S, and names the corners no screw can reach. The sheets' own files do not change. Not cut yet.
+
+### Released (Home Assistant, 2026-12-19)
+
+- Sawpeoko 2026.12.19 brings shared projects, assembly checks, B1 Pro labels and paired phone reports to the existing Home Assistant app. The app documentation includes a first-pass checklist. The package includes the optional hold-down work, off by default.
+
+### Added (Home Assistant, 2026-12-19)
+
+- Recall the complete phone report history and saved B1 Pro roll and layout by job, even after a restart or replacement label.
+
+### Added (Phone cards, 2026-12-19)
+
+- Phone cards lead with the part name and cabinet. Pair a phone from the Home Assistant sidebar to report completion, damage or a request for another pass. Review reports separately from cut progress.
+
+### Added (Part stickers, 2026-12-19)
+
+- B1 Pro stickers now lead with the part and cabinet names. Search by the printed sheet, tag or batch. Choose **ID first** for the original layout.
+
+### Added (Shop Mode, 2026-12-19)
+
+- **Parts & labels → B1 Pro…** previews and prints one sticker or all matching parts over Bluetooth or USB on 40 × 20 or 50 × 30 mm white rolls. Save the displayed sticker for Niimbell when direct printing is unavailable.
+
+### Fixed (Saving a job, 2026-12-19)
+
+- Chrome will not save straight into Desktop, Documents or Downloads, so Build plans, CNC files and Carbide Create files seemed unable to save anywhere. Now the message says so, with **Pick a folder** (pick or make a folder inside one) and **Save as .zip** (the Desktop is fine). The files are the same as before.
+
+### Fixed (Hardware guidance, 2026-12-19)
+
+- Drawer instructions show screw direction and distinguish loose pull measurements from a later dry fit. The Value Line guide flags unverified marks and Project setup prompts for the full kit number. Existing models and cuts stay unchanged.
+
+### Tests (Room layout, 2026-12-19)
+
+- Room tests wait for the view to settle after activating Draw a run. This keeps the cursor on the intended wall point when checking countertop placement and undo.
+
+### Fixed (Rectangle, 2026-12-19)
+
+- Typing dimensions immediately after a corner click starts from that corner. An earlier hover or a rounding difference can no longer flip the rectangle to the opposite side.
+
+### Fixed (Project setup, 2026-12-19)
+
+- Applying Project setup keeps **Automatic** if you selected it for drawer runner length. A fresh inch draft still starts with the ordered 21-inch runner.
+- If a deeper cabinet would leave a door pull screw against the top or bottom, the panel can suggest moving the pull too. Review both measurements before accepting.
+
+### Fixed (Measurements, 2026-12-19)
+
+- When you switch tools while an edit is finishing, the measurement box keeps the first digits you typed for the new tool. Escape still clears the entry.
+
+### Fixed (Runner fit, 2026-12-19)
+
+- When a long runner and a shelf conflict block a cabinet, the panel now looks for a deeper box that also clears the shelf. Review both changes before accepting.
+
+### Fixed (Move and Scale, 2026-12-19)
+
+- Like curves on different sketches now share one count in the status line. Their faces still count only once.
+
+### Tests (Browser input, 2026-12-19)
+
+- Check both selected rows before Outliner drags on macOS and verify the polygon’s radius and six edges after redo.
+
+### Added (Shared project backups, 2026-12-19)
+
+- **Back up** downloads the saved Home Assistant revision as a checked `.shz` file. The open project, unsaved edits and future save destination stay in place.
+
+### Improved (Production board, 2026-12-19)
+
+- Search by full tag or sheet and tag. The signed-in bench links matching steps, brings hardware guides and racks together and points frame work to the ladder plan.
+
+### Fixed (Shared saves, 2026-12-19)
+
+- A stalled upload times out. After a lost reply Sawpeoko checks the saved revision and reads back the file before confirming success. Unconfirmed edits stay open.
+
+### Improved (QR cards, 2026-12-19)
+
+- Read the status and send time first, then jump to the marked steps and hardware. Flagged cards withhold assembly steps and maps. New saw-only parts and boards omit the router map.
+
+### Fixed (Phone bench, 2026-12-19)
+
+- Save progress includes typed notes across collapsed or filtered cabinets. The signed-in board warns before closing with unsaved work and keeps edits available after a failed upload.
+
+### Improved (Assembly checklist, 2026-12-19)
+
+- Search checks by sheet, see the current layout and print the whole checklist or just the matching rows. Each page shows the layout, scope and sheet counts.
+
+### Improved (Assembly fit, 2026-12-19)
+
+- Check assembly spends less time testing blocked moves and scanning distant holes. The fit report still measures the full obstruction.
+
+### Improved (Cut measurements, 2026-12-19)
+
+- When checking an assembly or preparing cut files, the app reads face outlines in small groups and keeps them in model order. An unreadable face still flags its part for review.
+
+### Fixed (Home Assistant projects, 2026-12-19)
+
+- Save on the way to Assemble opens the revision just saved. Search projects on a phone, refresh stale choices and close a stalled list. Damaged project details are refused.
+
+### Fixed (Project recovery, 2026-12-19)
+
+- Restore Unsaved Work asks before replacing unsaved shop marks and project settings. Restored drawings start without the previous project's settings.
+
+### Improved (Check assembly, 2026-12-19)
+
+- Find a tag or cabinet, see its issues at the assembly step and highlight the corresponding blank on its router sheet. Switching views keeps your place and saw kerf until the dialog closes.
+
+### Fixed (shop checks, 2026-12-19)
+
+- The hardware guide uses finished thickness and exact screw lengths, distinguishes rear pilots from through holes and checks the right trash kit. Assembly sheets include latch work.
+- Phone cards withhold steps for conflicting or incomplete labels and changed machining. Finishing a local save after switching projects preserves the new project’s destination.
+- Check assembly flags changed grooves and modified ladder stock, recognizes saved Value Line marks and repeats the kerf warning on planning sheets.
+- The Kreg planner clears the measurement check when sizes change or fall back to defaults and rejects an opening that leaves no room for the legs.
+
+### Added (Kreg table, 2026-12-18)
+
+- **Shop › Kreg table…** plans the 64 x 64 in Kreg bench a 4 x 4 Shapeoko stands on. Drag the spindle box, the controller, the E-stop and the laptop about and see whether each shipped cable still reaches: along the frame, only cutting across, or not at all. An E-stop at the front left corner is refused. Type your own cable's length to use it instead.
+- Shelves and drawers for each bay, the drawers on Blum runners or on no hardware at all (wood in slots). **Put it in the model** makes each cabinet a component in the cut list; the bench and machine are drawn and never cut. Not cut yet. Guide: [docs/KREG-TABLE.md](docs/KREG-TABLE.md). Sources: `docs/research/kreg-table-sources.md`.
+
+### Added (phone cards, 2026-12-18)
+
+- A scanned label's phone card now shows its cabinet's assembly steps, with this part's step marked and a link to it, then the cabinet's hardware guides. **Send to phones** sends them only when the open project's cabinets match the batch; otherwise it says so and sends the parts alone.
+
+### Added (Before cutting, 2026-12-18)
+
+- [Check assembly](docs/BUILD-CHECK.md) in Nesting matches parts and bores, flags drawer-face work, walks through the room assembly, prints lumber crosscuts with ladder top views and previews router operations per sheet.
+- Cabinet generator → Test cuts adds a drawer screw trial on separate scrap. Existing cabinet cut files stay unchanged.
+
+### Fixed (Assembly sheets, 2026-12-18)
+
+- With hardware holes off, or inset drawer fronts, the steps and the hardware guide no longer say the runner, plate or hook holes are drilled. They say what to drill or place by Blum's sheet, and the hardware step is no longer left out.
+
+### Added (Assembly sheets, 2026-12-18)
+
+- Assembly sheets open with a hardware guide: a page for each kind of hardware in the job, in the order it goes in, with its tools, screws, steps and sources. Drawings show where the locking-device screws go (through the tab into the box front, never up into the bottom), the drawer-face screw holes and the rear hook holes. Each cabinet's steps name the guide page for its hardware.
+
+### Tests (dog bone corner, 2026-12-18)
+
+- A scrap file for the open square at the front corners of a top: one corner as cut today, one with an ear in the side's groove and a dog bone in the top's notch, to hold side by side. No cabinet is cut this way. See `docs/HARDWARE-TESTS.md`.
+
+### Added (Home Assistant projects, 2026-12-18)
+
+- Share a project between the designer, cutter and bench through Home Assistant’s sidebar. Open directly to assembly on a phone and save progress. Older copies cannot overwrite a newer save.
+- Find the parts and racks and read matching assembly steps on the signed-in board. Scan a read-only test card on screen before printing labels.
+
 ### Tests (Home Assistant, 2026-12-18)
 
 - The container test serves a complete HTML page when checking sidebar access on ARM and x86.

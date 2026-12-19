@@ -71,3 +71,50 @@ test("a value typed right after a tool key that waited for an edit goes to the n
   expect(vol).toHaveLength(1);
   expect(vol[0] / 0.0254 ** 3).toBeCloseTo(12 * 12 * 6, 3);
 });
+
+/** Keep the first edit in flight until the test has actually seen the pending entry. */
+async function typeAhead(page: Page, distance: string) {
+  await holdKernelReplies(page);
+  const vp = await ready(page);
+  await page.keyboard.press("r");
+  await page.keyboard.type("12,12");
+  await page.evaluate(() => (window.__kernelHold.on = true));
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.__kernelHold.held.length)).toBeGreaterThan(0);
+  await page.keyboard.press("p");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("p");
+  await page.keyboard.type(distance);
+  await expect(page.locator("#vcb")).toHaveValue(distance);
+  await expect(page.locator("#vcbName")).toHaveText("Distance");
+  await expect(page.locator("#vcb")).toBeEditable();
+  await expect(page.locator(".tool[data-tool=rect]")).toHaveAttribute("aria-pressed", "true");
+  return vp;
+}
+
+async function finishSwitch(page: Page) {
+  await page.evaluate(() => {
+    window.__kernelHold.on = false;
+    for (const deliver of window.__kernelHold.held.splice(0)) deliver();
+  });
+  await expect(page.locator(".tool[data-tool=pushpull]")).toHaveAttribute("aria-pressed", "true");
+}
+
+test("a delayed rectangle cannot replace the first digit typed for Push", async ({ page }) => {
+  const vp = await typeAhead(page, "3");
+  await finishSwitch(page);
+  await expect(page.locator("#vcb")).toHaveValue("3");
+  await page.keyboard.type("1");
+  await expect(page.locator("#vcb")).toHaveValue("31");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#hint")).toContainText("Extruded 31 in");
+  expect(Number(await vp.getAttribute("data-volume"))).toBeCloseTo(12 * 12 * 31 * 0.0254 ** 3, 9);
+});
+
+test("Escape discards a distance entered before Push activates", async ({ page }) => {
+  const vp = await typeAhead(page, "31");
+  await page.keyboard.press("Escape");
+  await finishSwitch(page);
+  await expect(page.locator("#vcb")).toHaveValue("12");
+  expect(Number(await vp.getAttribute("data-volume"))).toBe(0);
+});

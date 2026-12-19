@@ -1,0 +1,202 @@
+dialog.rehearse {
+  width: min(1100px, 96vw);
+  max-width: 97vw;
+  max-height: 93dvh;
+  box-sizing: border-box;
+  overflow: auto;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1rem;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.rehearse::backdrop {
+  background: #10292dc4;
+}
+.rehearse .line {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0.7rem 0;
+}
+.rehearse header.line {
+  margin-top: 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.8rem;
+}
+.rehearse header strong {
+  margin-right: auto;
+  font-size: 1.2rem;
+}
+.rehearse :is(input, select, .btn) {
+  box-sizing: border-box;
+  min-height: 36px;
+  max-width: 100%;
+  margin: 0;
+  font-size: 14px;
+}
+.rehearse input[type="range"],
+.rehearse select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.rehearse .btn[aria-pressed="true"],
+.rehearse .stick span {
+  background: #116762;
+  color: white;
+}
+.rehearse .metrics,
+.rehearse .split {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(4, 1fr);
+}
+.rehearse .metrics div {
+  background: #e5efed;
+  color: #23413e;
+  border-radius: 8px;
+  padding: 1rem;
+}
+.rehearse .metrics b {
+  display: block;
+  font-size: 1.4rem;
+}
+.rehearse .split {
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+}
+.rehearse :is(canvas, svg) {
+  width: 100%;
+  height: 48dvh;
+  display: block;
+  background: #f5e8cf;
+  border-radius: 8px;
+}
+.rehearse .reading {
+  max-height: 53dvh;
+  overflow: auto;
+}
+.rehearse h2 {
+  font-size: 1.2rem;
+  margin: 0.6rem 0;
+}
+.rehearse summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.rehearse :is(details, article) {
+  padding: 0.65rem 0.15rem;
+  border-top: 1px solid var(--line);
+}
+.rehearse [role="alert"] {
+  color: var(--warn);
+}
+.rehearse .stick {
+  margin: 0.5rem 0;
+  height: 32px;
+  background: #c1b29d;
+  position: relative;
+}
+.rehearse .stick span {
+  position: absolute;
+  line-height: 32px;
+  text-align: center;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #fff;
+}
+@media (max-width: 720px) {
+  .rehearse .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rehearse .split {
+    grid-template-columns: 1fr;
+  }
+  .rehearse :is(canvas, svg) {
+    height: 34dvh;
+  }
+  .rehearse .reading {
+    max-height: 22dvh;
+  }
+}
+.rehearse .review-tools h2 {
+  margin-right: auto;
+}
+.rehearse input:not([type="range"]) {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+}
+.rehearse .review-note {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.rehearse .review-group summary span {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 1rem;
+  font-size: 0.84rem;
+  background: var(--rail);
+}
+.rehearse .review-group article {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+}
+.rehearse .review-group article:first-of-type {
+  margin-top: 0.5rem;
+}
+.rehearse .review-group article b {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.rehearse .review-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+.rehearse .part-warning,
+.rehearse .marked-part {
+  border-left: 4px solid var(--warn);
+  padding: 0.6rem 0.8rem;
+  background: var(--bg);
+}
+.rehearse .marked-part {
+  border-color: var(--accent);
+}
+.rehearse .found-step {
+  flex-basis: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.rehearse .finder {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  .rehearse .review-group article {
+    grid-template-columns: 1fr;
+  }
+  .rehearse .review-tools h2 {
+    width: 100%;
+  }
+  .rehearse .review-tools input {
+    flex: 1;
+    min-width: 0;
+  }
+  .rehearse .btn {
+    min-height: 42px;
+  }
+}
+
+.rehearse .metrics[hidden] {
+  display: none;
+}
+.rehearse .review-actions .btn {
+  white-space: nowrap;
+}

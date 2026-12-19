@@ -1,17 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, useEffect, useMemo, useState } from "react";
+import { Deferred } from "../components/Deferred";
 import { saveFile } from "../io/files";
 import { type Units } from "../nesting/format";
 import { findTickets, ticketsOf, type Ticket } from "./tickets";
-import { findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type Shop } from "./phones";
+import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type MakeBook, type Shop } from "./phones";
 import type { CutLog } from "./record";
 import type { Status } from "./status";
 
-type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void};
+const B1Printer = lazy(() => import("./B1Printer"));
 
-export default function Parts({log,units,status,commit}:Props) {
+const PhoneReports = lazy(() => import("./PhoneReports"));
+
+type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
+
+export default function Parts({log,units,status,commit,book}:Props) {
+  const [reports,showReports]=useState(false);
   const [query,search]=useState("");
   const [scope,select]=useState("");
   const [message,say]=useState("");
+  const [printer,showPrinter]=useState(false);
   const [busy,wait]=useState(false);
   // Served by the shop server (Home Assistant): the job's parts can go to phones.
   const [shop,setShop]=useState<Shop|null>(null);
@@ -29,9 +36,9 @@ export default function Parts({log,units,status,commit}:Props) {
   const tickets=useMemo(()=>ticketsOf(log.sheets),[log.sheets]);
   const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>!scope || String(t.s.no)===scope),[log,query,tickets,scope]);
   const stale=new Set(status.stale.map(r=>r.sheet.no));
-  const printable=(t:Ticket)=>!!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !status.questions.some(q=>q.part.id===t.p.id);
+  const printable=(t:Ticket)=>!log.interrupted && !!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !status.questions.some(q=>q.part.id===t.p.id);
   const labels=rows.filter(printable);
-  const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":s.cut?"Confirmed":stale.has(s.no)?"Do not cut":"Planned";
+  const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":log.interrupted || stale.has(s.no)?"Do not cut":s.cut?"Confirmed":"Planned";
   // A saved server address does not mean this revision was sent.
   const linked=sent?.log===log && sent.address===phoneAddress(phone) ? sent.address : null;
   async function print(selected:Ticket[]) {
@@ -50,10 +57,15 @@ export default function Parts({log,units,status,commit}:Props) {
     wait(true);
     say("");
     try {
-      const n=await sendToPhones(phone,log,tickets,units,stateOf);
+      // The steps go only when they were made from the nest these labels came from (bookFits).
+      const made=book ? await book().catch(()=>null) : null;
+      const fits=!!made?.book.cabinets.length && !log.interrupted && !stale.size && !status.questions.length && !status.failed.length &&
+        bookFits(tickets,made.book,made.tags,[...status.done,...status.left.map(l=>l.want)]);
+      const n=await sendToPhones(phone,log,tickets,units,stateOf,document.baseURI,fits ? made!.book : undefined);
       const address=phoneAddress(phone);
       if(address) setSent({log,address});
-      say("Sent "+n+" parts. Labels printed now open on a phone.");
+      const why=!book || fits ? "" : !made ? " Steps not sent: open the original project and place every part." : " Steps not sent: check the batch for changed, failed or missing pieces before sending again.";
+      say("Sent "+n+" parts"+(fits ? " with their assembly steps" : "")+". Labels printed now open on a phone."+why);
     } catch(e) { say(e instanceof Error ? e.message : "Could not send the parts."); }
     finally { wait(false); }
   }
@@ -70,29 +82,39 @@ export default function Parts({log,units,status,commit}:Props) {
     place(ids,String(new FormData(e.currentTarget).get("location") ?? ""));
   }}>
     <label>{name} <input name="location" maxLength={60} defaultValue={ids.length===1?log.places?.[ids[0]]:""} /></label>
-    <button className="btn">Save location</button>
+    <button className="btn" disabled={busy}>Save location</button>
   </form>;
   return <section>
     <h3>Find a piece · {rows.length} matches</h3>
-    <input type="search" aria-label="Find a piece" placeholder="Scan, ID, rack or part" maxLength={400} value={query}
+    <input type="search" disabled={busy} aria-label="Find a piece" placeholder="Scan, ID, rack or part" maxLength={400} value={query}
       onChange={e=>{search(e.target.value);say("");if(e.target.value.toUpperCase().includes("SHOP-")) select("");}}/>
-    <select aria-label="Label sheet" value={scope} onChange={e=>select(e.target.value)}>
+    <select disabled={busy} aria-label="Label sheet" value={scope} onChange={e=>select(e.target.value)}>
       <option value="">All sheets</option>
       {log.sheets.map(s=><option key={s.no} value={s.no}>#{s.no} · {s.stock}</option>)}
     </select>
-    <button className="btn primary" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Print labels ({labels.length})</button>
+    <button className="btn primary" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Print labels ({labels.length}) · PDF</button>
+    <button className="btn" disabled={busy || (!printer && !labels.length)} aria-expanded={printer}
+      onClick={()=>{showPrinter(!printer);say("");}}>B1 Pro…</button>
+    {printer && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
+      <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={linked} busy={busy} wait={wait}/>
+    </Deferred>}
     {shop?.fixed && !shop.send ? <small>Phone cards are off in Home Assistant. Labels hold the part code.</small> : shop && <div className="btnrow">
       <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} readOnly={shop.fixed} disabled={busy} onChange={e=>{setPhone(e.target.value);setSent(null);say("");}}/></label>
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
       <small>{!shop.send ? "Send from Sawpeoko in Home Assistant's sidebar." : linked ? "Labels open on a phone at "+linked+"." : "Send, then print: each label opens its card on a phone."}</small>
     </div>}
+    {shop?.records && <button className="btn" disabled={busy} aria-expanded={reports} onClick={()=>showReports(!reports)}>Phone updates</button>}
+    {shop?.records && reports && <Deferred what="Phone updates" fallback={<p>Loading phone updates…</p>} fail={error=>{showReports(false);say(error);}}>
+      <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{select("");search(scan);showReports(false);}}/>
+    </Deferred>}
+    {linked && labels[0] && <TestLabel address={linked} ticket={labels[0]}/>}
     <p role="status">{message || (!rows.length ? "No match. Check the project and batch." : "Scan with a keyboard scanner or paste the QR text. Scans never mark a part cut.")}</p>
-    <small>Only original indexed pieces with current layouts print. Match the batch and tag for identical parts.</small>
+    <small>{tickets.some(t=>t.scan) ? "Only original indexed pieces with current layouts print. Match the batch and tag for identical parts." : "Choose Include batch index on export to enable part labels."}</small>
     {rows.map(t=>{
       const {s,p,ref,role,key,bag}=t;
       const state=stateOf(t);
       return <details key={p.id} className="cuts-now" open={rows.length===1}>
-        <summary><b>{role} · {p.name}</b> · {p.cab} · {state} {log.places?.[key]}<div className="cuts-file">{ref}</div></summary>
+        <summary><b>{p.name} · {p.cab || "Loose"}</b> · {state} · {role} {log.places?.[key]}<div className="cuts-file">{ref}</div></summary>
         {p.originalTag && <p>Original pilot tag #{p.originalTag} · Relabel #{p.tag}</p>}
         {p.shop && <p className="cuts-file">Kit {p.shop.kit} · Part {p.shop.part}</p>}
         <p>{p.material ?? s.stock} · {t.label?.face}</p>
@@ -103,4 +125,26 @@ export default function Parts({log,units,status,commit}:Props) {
       </details>;
     })}
   </section>;
+}
+
+// Use the same URL and QR mode as the first printable label in this selection.
+function TestLabel({address,ticket}:{address:string;ticket:Ticket}) {
+  const link=phoneLink(address,ticket.scan);
+  const [code,setCode]=useState<{link:string;image:string}>();
+  useEffect(()=>{
+    let active=true;
+    void import("qrcode-generator").then(({default:qr})=>{
+      const symbol=qr(0,"M");
+      symbol.addData(link,"Alphanumeric");
+      symbol.make();
+      if(active) setCode({link,image:symbol.createDataURL(4)});
+    }).catch(()=>{if(active) setCode({link,image:""});});
+    return ()=>{active=false;};
+  },[link]);
+  if(code?.link!==link) return <small>Preparing a test label…</small>;
+  if(!code.image) return <small>Preview unavailable. Test one printed label first.</small>;
+  return <div>
+    <p>Test one label on shop Wi-Fi · {ticket.ref}</p>
+    <img alt="Scan to test this part card" style={{maxWidth:"100%"}} src={code.image}/>
+  </div>;
 }

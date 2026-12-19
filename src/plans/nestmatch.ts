@@ -95,3 +95,11 @@ export function matchPieces(parts: readonly MatchPart[], placed: NestPiece[]): {
 
 /** The tags of some pieces, in order ("12a, 12a2"), or "-" when there are none. */
 export const labelsOf = (pieces: NestPiece[]): string => pieces.map((q) => q.p.tag).join(", ") || "-";
+
+/** Match the same nested tags to a step on a printed-label card and the signed-in board.
+ * Grouped drawer steps install a copy in every matching drawer. */
+export function stepTags(parts: readonly { copies: readonly { name: string }[] }[], placed?: NestPiece[][][]) {
+  const tags = new Map(parts.flatMap((p, i) => p.copies.map((copy, k) => [copy.name, (placed?.[i]?.[k] ?? []).map(q => q.p.tag)] as const)));
+  return (step: import("./steps").BuildStep) =>
+    [...new Set([...step.added, ...(step.each?.flat() ?? [])].flatMap(p => tags.get(p.name) ?? []))];
+}

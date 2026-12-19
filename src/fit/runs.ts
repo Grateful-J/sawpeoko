@@ -4,7 +4,8 @@
 // metres, in the model's axes (x across, y back, z up). Nothing here draws or moves a part.
 import type { Mesh, Placed, Run, V3 } from "../plugins/solid";
 
-type PF = { n: V3; d: number; loops: number[][] };
+type Ring = { indices: number[]; low: V3; high: V3 };
+type PF = { n: V3; d: number; loops: Ring[] };
 type Prepared = { faces: PF[]; lo: V3; hi: V3 };
 
 const prepared = new WeakMap<Mesh, Prepared>();
@@ -38,7 +39,19 @@ function prepare(m: Mesh): Prepared {
     if (!(l > 0)) continue;
     const n: V3 = [nx / l, ny / l, nz / l];
     const q = m.positions[o[0]];
-    faces.push({ n, d: n[0] * q[0] + n[1] * q[1] + n[2] * q[2], loops: f });
+    const loops = f.map(indices => {
+      const low: V3 = [Infinity, Infinity, Infinity];
+      const high: V3 = [-Infinity, -Infinity, -Infinity];
+      for (const i of indices) {
+        const v = m.positions[i];
+        for (let axis = 0; axis < 3; axis++) {
+          low[axis] = Math.min(low[axis], v[axis]);
+          high[axis] = Math.max(high[axis], v[axis]);
+        }
+      }
+      return { indices, low, high };
+    });
+    faces.push({ n, d: n[0] * q[0] + n[1] * q[1] + n[2] * q[2], loops });
   }
   p = { faces, lo, hi };
   prepared.set(m, p);
@@ -64,7 +77,11 @@ export function lineRuns(s: Placed, axis: 0 | 1 | 2, pu: number, pv: number): Ru
   for (const f of pr.faces) {
     if (Math.abs(f.n[k]) < 1e-9) continue;
     let inside = false;
-    for (const loop of f.loops) {
+    for (const ring of f.loops) {
+      // The crossing test below needs one endpoint strictly above y and
+      // another at or below it. Skip rings with no such pair, including holes.
+      if (y < ring.low[v] || y >= ring.high[v]) continue;
+      const loop = ring.indices;
       for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
         const xi = P[loop[i]][u];
         const yi = P[loop[i]][v];

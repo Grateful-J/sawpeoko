@@ -174,6 +174,12 @@ npm run dev -- --port 5197 --strictPort   # in another terminal
 node scripts/capture-lane07.mjs --url http://localhost:5197 --out ../_captures
 ```
 
+### Browser input across platforms
+
+Test typing ahead with a held kernel reply in `e2e/tool-switch.spec.ts`. Start a measurement before the queued shortcuts finish, check the text again after the tool activates, then verify the resulting volume. Room tools can refit the view when activated. Use `drawRun` or `drawRunA` in `e2e/kitchen.ts` to wait for the camera before locating the first point. Use `placeAt` so the cabinet preview and click share a screen point.
+
+Use Playwright’s `ControlOrMeta` for a click that toggles selection. Control-click on macOS can open a context menu. Assert each selected row before dragging. After undo or redo, a remembered point can guide a new sketch. When testing erasure, check the shape and its dimensions before the sweep. A curve ID is local to its sketch. Test selections across owners as well as within one sketch.
+
 ### Responsiveness bounds in the end-to-end tests (lane 16b)
 
 A spec that asserts the window stayed responsive (the longest gap between two animation frames) never states its bound in plain milliseconds: the same work is 0.1 s on the development machine and ten or twenty times that on a GitHub runner, which has two to four shared CPUs and no GPU (WebGL there is SwiftShader, the GPU emulated on the CPU). Lane 16's 6-second bound on "select all at 100,000 solids" held locally and failed every CI run (19 to 31 s). The rule, implemented in `e2e/perf.ts`:
@@ -301,6 +307,10 @@ Lane 9's walk-through, `scripts/capture-lane09.mjs`, does the same in a running 
 npx vite --port 5201 --strictPort        # in another terminal
 node scripts/capture-lane09.mjs --url http://localhost:5201 --out ../_captures
 ```
+
+#### Checking measurements on a large nesting
+
+Run `npx vitest run src/nesting/measure.test.ts src/nesting/cabinetFiles.wasm.test.ts` with the built kernel. The first suite checks face order, missing solids and incomplete reads. The second compares files for new and previously saved cabinets. Keep face batches bounded to one solid and drain failed reads before continuing. Compare the project on the shop computer as well. Time **Check assembly** separately from the initial nest.
 
 ### CNC setup: feeds and speeds (`src/cam/`)
 

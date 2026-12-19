@@ -122,3 +122,36 @@ describe("the ways out of random refused cabinets", () => {
     expect(cured / refused).toBeGreaterThan(0.85);
   }, 300_000);
 });
+
+it("looks deeper for a specified runner, then clears the second shelf without changing stock or hardware", () => {
+  const original = start("open", { layout: "mixed", runner: 533 });
+  const typed = { ...original, depth: 23 * IN, hingeInset: 3.25 * IN };
+  expect(planCabinet(original, false).error).toContain("557 mm");
+  expect(planCabinet({ ...typed, depth: 22.5 * IN }, false).error).toContain("553 mm");
+  expect(planCabinet({ ...original, depth: typed.depth }, false).error).toContain("Shelf 2");
+  const [offer] = waysOut(original, false, inches);
+  expect(offer?.label).toBe("Make it 23 in deep, hinges 3.25 in from the door's ends");
+  expect(offer.sizes).toEqual(typed);
+  const plan = planCabinet(offer.sizes, false);
+  expect(plan.error).toBeNull();
+  expect(fitReport("mixed", plan, typed).rows.filter(row => row.level === "error")).toEqual([]);
+  expect(waysOut(typed, false, inches)).toEqual([]);
+  expect(original).toEqual(start("open", { layout: "mixed", runner: 533 }));
+});
+
+it("keeps the ordered runner and clears the door screw when an inch draft takes the metric tall preset", () => {
+  const preset = applyPreset({ ...defaults(false), runner: 533 }, "tall", true);
+  const s = normalize({ ...preset, layout: "sections" }, true);
+  const deep = { ...s, depth: 0.59 };
+  expect(planCabinet(s, true).error).toContain("runner needs 557 mm");
+  expect(planCabinet(deep, true).error).toContain("screw head");
+  expect(planCabinet({ ...deep, doorPullEnd: 0.75 }, true).error).toContain("screw head");
+  const [offer] = waysOut(s, true, m => Math.round(1000 * m) + " mm");
+  expect(offer?.label).toBe("Make it 590 mm deep, door pulls 745 mm from the chosen end");
+  expect(offer.sizes).toEqual({ ...deep, doorPullEnd: 0.745 });
+  const planned = planCabinet(offer.sizes, true);
+  expect(planned.error).toBeNull();
+  expect(planned.runner?.part).toBe("563H5330B");
+  expect(fitReport("tall", planned, offer.sizes).rows.filter(row => row.level === "error")).toEqual([]);
+  expect(s.doorPullEnd).toBe(0.76);
+});

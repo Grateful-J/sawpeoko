@@ -21,8 +21,10 @@ import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, HELD_BY_SKIN
 import { onSetupSheets, repairSheets, setSheetsLabel } from "./nesting/sheetFixes";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
+import { bedOf, loadBed } from "./cam/bed";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withFileProject, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
+import type { TableHost } from "./kreg/TableWindow";
 import { cabinetFinish, finishOps, projectPullKind, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
 import { renestPatch } from "./nesting/spacingFix";
 import { leadProblems, lastCheck } from "./nesting/sheetGate";
@@ -34,7 +36,7 @@ import type { SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
 import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
 import { partsOf, useCuts, type SavedSheets } from "./progress/useCuts";
-import { jobSaySaved, saveJob, ZIP_TYPE, type JobFile } from "./io/jobFolder";
+import { jobSaySaved, realHost, saveJob, ZIP_TYPE, type JobFile, type JobHost, type JobResult } from "./io/jobFolder";
 import { reviewFiles } from "./review/exportReview";
 import pkg from "../package.json";
 import { loadOptions, saveOptions } from "./c2d/options-store";
@@ -198,6 +200,10 @@ export const DEFAULT_DISTANCE = 12 * M_PER_IN;
 export const DEFAULT_RECT: [number, number] = [24 * M_PER_IN, 16 * M_PER_IN];
 
 // The dialogs are downloaded the first time they open (components/Deferred.tsx), not at start-up.
+const BuildCheck = lazy(() => import("./rehearsal/BuildCheck"));
+const SharedProjects = lazy(() => import("./components/SharedProjects"));
+const SharedAssembly = lazy(() => import("./components/SharedAssembly"));
+type SharedProject = import("./io/sharedProjects").SharedProject;
 const StockDialog = lazy(() => import("./components/StockDialog").then((m) => ({ default: m.StockDialog })));
 const ProgressSection = lazy(() => import("./progress/ProgressSection").then((m) => ({ default: m.ProgressSection })));
 const NestingSection = lazy(() => import("./components/NestingSection").then((m) => ({ default: m.NestingSection })));
@@ -209,6 +215,7 @@ const ProjectSetupDialog = lazy(() => import("./components/ProjectSetupDialog").
 const NestProblemDialog = lazy(() => import("./components/NestProblemDialog").then((m) => ({ default: m.NestProblemDialog })));
 const SettingsDialog = lazy(() => import("./components/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
 const ImportReport = lazy(() => import("./components/ImportReport").then((m) => ({ default: m.ImportReport })));
+const TableWindow = lazy(() => import("./kreg/TableWindow").then((m) => ({ default: m.TableWindow })));
 const SheetsWorkspace = lazy(() => import("./sheets/SheetsWorkspace").then((m) => ({ default: m.SheetsWorkspace })));
 
 
@@ -505,8 +512,22 @@ export function App() {
   const [toolView, setToolView] = useState<ToolView>(EMPTY_VIEW);
   // The open document: its name, where it lives (for Save), the log length when last saved.
   const [docName, setDocName] = useState<string | null>(null);
-  const fileHandle = useRef<FileHandle | undefined>(undefined);
+  const [checkingBuild, setCheckingBuild] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [assembling, setAssembling] = useState(false);
+  const [shared, setShared] = useState<SharedProject | null>(null);
+  const sharedRef = useRef<SharedProject | null>(null);
+  const documentEpoch = useRef(0);
   const surveyRevision = useRef(0);
+  const savedSurveyRevision = useRef(0);
+  const changeTarget = useCallback((p: SharedProject | null, savedRevision = surveyRevision.current) => {
+    savedSurveyRevision.current = savedRevision;
+    documentEpoch.current++;
+    if (!p) setAssembling(false);
+    sharedRef.current = p;
+    setShared(p);
+  }, []);
+  const fileHandle = useRef<FileHandle | undefined>(undefined);
   const [savedLogLen, setSavedLogLen] = useState<number | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [nameRequest, setNameRequest] = useState<NameRequest | null>(null);
@@ -590,7 +611,7 @@ export function App() {
       return false;
     }
   });
-  const progressShown = cutOpen && progressOpen;
+  const progressShown = assembling || (cutOpen && progressOpen);
   const nestWanted = nestShown || shopShown || stockOpen || progressShown;
   const [shopPrefs, setShopPrefsState] = useState<ShopPrefs>(() => loadShopPrefs(currencyForLocale(LOCALE)));
   const setShopPrefs = useCallback((p: ShopPrefs) => {
@@ -647,6 +668,7 @@ export function App() {
   const [laminateOpen, setLaminateOpen] = useState(false);
   const [finishes, setFinishes] = useState(loadFinishes);
   const [finishesOpen, setFinishesOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
   const [pullsNeeded, setPullsNeeded] = useState<number | null>(null);
   // The saved project setup, for the top bar's machine chip (read again when it is applied).
   const [savedSetup, setSavedSetup] = useState<ProjectSetup | null>(() => loadSetup());
@@ -1011,15 +1033,24 @@ export function App() {
         // as one more offer, at the back of the list: the offer line and the Edit menu take the
         // front, so every other set comes back before this one (the next start orders by time).
         // Nothing to keep when it is as it was started, saved or opened, or holds no work.
+        // The recovery log has no plugin-data.json. Only a project save can keep
+        // surveys, Kreg settings, layout choices, cabinet records and bench marks.
+        // Ask before stopping autosave so Cancel leaves the current session intact.
+        const clean = cleanLogHash.current !== null && live.current.scene?.state.log_hash === cleanLogHash.current;
+        const doc = pluginsRef.current?.manager.doc;
+        const needsFile = cuts.dirtyNow() || surveyRevision.current !== savedSurveyRevision.current || (!clean && !!doc && !doc.empty());
+        if (needsFile && !goesAhead(await askUnsavedRef.current({ queued: true, always: true }))) {
+          setOffers([a, ...offersRef.current]);
+          return;
+        }
         // An autosave still waiting is not needed: the log below is what it would write. Were it to
         // run during the replay, it would write that same log to `current`, which the move into
         // `current` below then replaces (and a start keeps one of two exact copies).
         if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
         autosaveTimer.current = null;
         const ops = k.logTexts();
-        const clean = cleanLogHash.current !== null && live.current.scene?.state.log_hash === cleanLogHash.current;
         let kept: Offer | null = null;
-        if (!clean && logIsWorth(ops)) {
+        if (!needsFile && !clean && logIsWorth(ops)) {
           kept = await setAside(k.logJson(), { savedAt: Date.now(), solids: live.current.scene?.state.stats.objects ?? 0, steps: ops.length, worth: true });
           // Too large to keep, or storage failed: the question File > Open asks (#120: with
           // Save; asked from inside the edit queue, and whatever the unsaved mark says, since
@@ -1042,12 +1073,12 @@ export function App() {
           const others = offersRef.current.filter((o) => o.state === "ok").length;
           if (kept) setOffers([...offersRef.current, kept]);
           // An untitled model, as at start: Save never writes it over the file that was open.
-          if (docNameRef.current !== null) {
-            pluginsRef.current?.documentOpened(null);
-            setDocName(null);
-          }
+          pluginsRef.current?.documentOpened(null);
+          docNameNow.current = null;
+          setDocName(null);
           cuts.opened(null);
           layOutFewest(false);
+          changeTarget(null);
           fileHandle.current = undefined;
           cleanLogHash.current = null;
           setSavedLogLen(emptyLogLen.current);
@@ -1293,6 +1324,7 @@ export function App() {
         cuts.opened(null);
         layOutFewest(false);
         setDocName(null);
+        changeTarget(null);
         fileHandle.current = undefined;
         setSavedLogLen(r.scene.state.log_len);
         if (e.units && UNIT_SYSTEMS.some((x) => x.id === e.units)) {
@@ -1316,8 +1348,18 @@ export function App() {
 
   /** Open a .shz in place of the current model. */
   const openBytes = useCallback(
-    async (f: PickedFile) => {
-      if (!(await confirmDiscard())) return;
+    async (file: PickedFile | SharedProject) => {
+      const previous = sharedRef.current;
+      const outcome = await unsaved.ask();
+      if (!goesAhead(outcome)) return;
+      const from = "version" in file ? file : null;
+      // Save in this prompt advances the selected shared project. It is already open.
+      // A different project or a stale row must still pass the server's version check.
+      if (outcome === "saved" && from && previous?.version === from.version &&
+          previous.name === from.name && sharedRef.current?.name === from.name && sharedRef.current.version !== from.version) return true;
+      const epoch = documentEpoch.current;
+      const f: PickedFile = "version" in file ? await (await import("./io/sharedProjects")).readShared(file) : file;
+      if (epoch !== documentEpoch.current) return;
       // #163: as for an import, nothing to cancel when the kernel is given up on or absent.
       // #158, #169: and the Cancel is this open's alone; dropped, it leaves the document as it is.
       const { cancel, end } = requestLine("Opening", f.name);
@@ -1346,6 +1388,7 @@ export function App() {
       cuts.opened(opened.opened.plugin_data ?? null);
       layOutFewest(fewestIn(opened.opened.plugin_data));
       setDocName(f.name);
+      changeTarget(from);
       fileHandle.current = f.handle;
       setSavedLogLen(r.scene.state.log_len);
       // Opened: the file is the copy to go back to (lane 16).
@@ -1362,8 +1405,9 @@ export function App() {
       setSelection([]);
       afterHistoryRef.current();
       setFitSeq((n) => n + 1);
+      return true;
     },
-    [run, confirmDiscard, markClean, requestLine],
+    [run, unsaved, markClean, requestLine, changeTarget],
   );
 
   /** Route files (picked, dropped): a .shz opens, anything else is imported. */
@@ -1413,6 +1457,7 @@ export function App() {
       cuts.opened(null);
       layOutFewest(false);
       setDocName(null);
+      changeTarget(null);
       fileHandle.current = undefined;
       setSavedLogLen(r.scene.state.log_len);
       markClean(r.scene.state.log_hash);
@@ -1452,10 +1497,12 @@ export function App() {
   );
   /** File > Save and Save As. How it ended, for the question over unsaved changes (#120): `signal` gives up on a save not yet written, and `queued` is a save asked for from inside the edit queue, which waiting for the queue would stop for good. */
   const save = useCallback(
-    async (as: boolean, o: { signal?: AbortSignal; queued?: boolean } = {}): Promise<SaveResult> => {
+    async (as: boolean, o: { signal?: AbortSignal; queued?: boolean; share?: string; report?: boolean } = {}): Promise<SaveResult> => {
       const k = kernelRef.current;
       if (!k) return "failed";
       try {
+        const target = o.share ?? (as ? null : sharedRef.current);
+        const epoch = documentEpoch.current;
         const untitled = !docNameRef.current;
         const name = `${docNameRef.current ? stem(docNameRef.current) : "Untitled"}.shz`;
         // What the file holds: the model as it is when it is serialised. A change that lands
@@ -1471,7 +1518,7 @@ export function App() {
         // first and the dialog after, as before (saveFileLate). Save As starts in the folder of
         // the file the model has (#71); in a browser with no picker it asks the name (never a
         // download under a name nobody chose).
-        const res = await saveFileLate(name, SHZ, as ? undefined : fileHandle.current, { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, async () => {
+        const serialize = async () => {
           // Keep the picker on the click. The worker may still be waiting to build
           // the last typed value or recording the settings of a replacement part.
           const manager = pluginsRef.current?.manager;
@@ -1480,16 +1527,32 @@ export function App() {
           const png = (await engineRef.current?.snapshotThumbnail(512)) ?? new Uint8Array();
           // Plugins' document-scoped stores ride along as plugin-data.json (lane 11), written by
           // the kernel's own writer (lane 16).
+          if (epoch !== documentEpoch.current) throw new Error("The open document changed. Save the current project again.");
           surveyWritten = surveyRevision.current;
           // The cut record goes beside them (src/progress/record.ts).
           const data = cuts.toFile(pluginsRef.current?.manager.doc.json() ?? null);
           cutsSaved = data.saved;
           const bytes = await k.saveShz(live.current.units, png, data.text);
+          if (epoch !== documentEpoch.current) throw new Error("The open document changed. Save the current project again.");
           written = live.current.scene?.state;
           size = bytes.length;
           return bytes;
-        });
-        if (!res) return "cancelled";
+        };
+        let destination: SharedProject | null = null;
+        let res: import("./io/files").Saved | null;
+        if (target) {
+          const { writeShared } = await import("./io/sharedProjects");
+          const bytes = await serialize();
+          if (epoch !== documentEpoch.current || o.signal?.aborted) return "cancelled";
+          destination = await writeShared(target, bytes, o.signal);
+          if (epoch !== documentEpoch.current) return "cancelled";
+          res = { name: destination.name + ".shz" };
+        } else {
+          res = await saveFileLate(name, SHZ, as ? undefined : fileHandle.current,
+            { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, serialize);
+        }
+        if (!res || epoch !== documentEpoch.current) return "cancelled";
+        changeTarget(destination, surveyWritten);
         const writtenLen = written?.log_len ?? null;
         const writtenHash = written?.log_hash ?? null;
         setDocName(res.name);
@@ -1510,15 +1573,16 @@ export function App() {
         if (changed) scheduleAutosave();
         const kb = `${(size / 1024).toFixed(0)} KB`;
         // A download says where it went: no dialog of the system's showed it going.
-        const saved = res.downloaded ? `Saved ${res.name} to your browser's downloads (${kb}): this browser cannot ask where to put it.${untitled && !as ? " Save As names it." : ""}` : `Saved ${res.name} (${kb}).`;
+        const saved = destination ? `Saved ${destination.name} to Home Assistant · revision ${destination.rev}.` : res.downloaded ? `Saved ${res.name} to your browser's downloads (${kb}): this browser cannot ask where to put it.${untitled && !as ? " Save As names it." : ""}` : `Saved ${res.name} (${kb}).`;
         setMessage({ text: changed ? `${saved} The model changed while it was being saved, so it is still marked unsaved.` : saved, error: false });
         return "saved";
       } catch (e) {
+        if (o.report) throw e;
         setMessage({ text: `Could not save: ${e instanceof Error ? e.message : String(e)}`, error: true });
         return "failed";
       }
     },
-    [askSaveName, markClean, scheduleAutosave],
+    [askSaveName, markClean, scheduleAutosave, changeTarget],
   );
   saveRef.current = save;
 
@@ -1881,7 +1945,11 @@ export function App() {
       state: () => live.current.scene?.state ?? null,
       apply: (op, describe) => apply(op, describe),
       lastError: () => live.current.lastError,
-      status: (text, error = false) => setMessage(text === null ? null : { text, error }),
+      // A message kept for its answer (`keep`) is not replaced by a tool's hint: an error still is.
+      status: (text, error = false) => {
+        if (!error && shownRef.current?.keep) return;
+        setMessage(text === null ? null : { text, error });
+      },
       showValue: (text) => {
         if (!live.current.vcbEditing) setVcb(text);
       },
@@ -2206,7 +2274,7 @@ export function App() {
   const onContextClickRef = useRef(onContextClick);
   onContextClickRef.current = onContextClick;
   /** A tool switch requested by a key and not applied yet (see the keydown handler). */
-  const pendingToolRef = useRef<ToolId | null>(null);
+  const pendingToolRef = useRef<{ id: ToolId } | null>(null);
 
   const defaultValue = useCallback(
     (id: ToolId, uu: UnitSystem): string => {
@@ -2240,13 +2308,14 @@ export function App() {
       setToolId(id);
       setMessage(null);
       setHover(null);
-      // Typing that began for this very tool while its key was on its way ("p" then "6"
-      // faster than the switch) stays; anything else gives way to the tool's default.
-      if (!(live.current.vcbEditing && live.current.vcbFor === id)) {
+      // A later shortcut can already own the text. Leave it alone until its switch
+      // lands, even if this intermediate tool has no measurement box of its own.
+      const entry = live.current.vcbFor;
+      if (!live.current.vcbEditing || !entry || (entry !== id && entry !== pendingToolRef.current?.id)) {
         live.current.vcbEditing = false;
         setVcb(defaultValue(id, live.current.units));
       }
-      live.current.vcbFor = null;
+      if (entry !== pendingToolRef.current?.id) live.current.vcbFor = null;
       const next = toolFor(id);
       activeRef.current = next;
       next?.activate();
@@ -2292,15 +2361,15 @@ export function App() {
   /** Every sheet as one PDF, or printed (lane 12; the Sheet pane writes one sheet). */
   /** What the review file and the build plans are made from: the model's tree, the two plugins'
    * kept settings, the cut list, the nesting and the stock (src/review/packet.ts). Read only. */
-  const gatherReview = useCallback(async () => {
+  const gatherReview = useCallback(async (wholeJob?: Nesting) => {
     const k = kernelRef.current;
     const graph = live.current.scene?.state.graph;
     if (!k || !graph) return null;
     const doc = pluginsRef.current?.manager.doc;
     const [cutList, nesting, library] = await Promise.all([
       k.cutList({ rounding: cutRounding, visible_only: false }).catch(() => null),
-      k.nest({ visible_only: false }).catch(() => null),
-      k.stockLibrary().catch(() => null),
+      wholeJob ?? k.nest({ visible_only: false }).catch(() => null),
+      wholeJob?.library ?? k.stockLibrary().catch(() => null),
     ]);
     return {
       title: docName ? stem(docName) : "Untitled",
@@ -2322,6 +2391,31 @@ export function App() {
       shop: loadShop(),
     };
   }, [docName, units, cutRounding]);
+  /** Shop Mode › Send to phones: each cabinet's steps and hardware guides for the part cards, from the model now. Loads with
+   * the plans, when first sent (AGENTS.md, Performance). */
+  const phoneBook = useCallback(async () => {
+    const input = await gatherReview();
+    if (!input?.nesting || input.nesting.unplaced.length || !input.cutList) return null;
+    const { phoneBook: make } = await import("./plans/phoneBook");
+    return make(input);
+  }, [gatherReview]);
+  /** A job save whose folder pick ended with no folder (cancelled, or Chrome refused the folder:
+   * it will not write straight into Desktop, Documents or Downloads) says why, with Pick a folder
+   * and Save as .zip. Each runs `again` with that host if the model is as it was; else it says to
+   * save again. False: the save was not that. */
+  const offerFolderAgain = useCallback((job: JobResult, again: (host: JobHost) => Promise<void>): boolean => {
+    if (job.ok || !job.cancelled || !job.folder) return false;
+    const at = stampOf(live.current.scene?.state, false);
+    let used = false; // one press: a second picker while one is open would fall back to a download
+    const run = (host: () => JobHost) => () => {
+      if (used) return;
+      used = true;
+      if (!sameStamp(at, stampOf(live.current.scene?.state, false))) return setMessage({ text: "The project changed. Save again.", error: true });
+      void again(host());
+    };
+    setMessage({ text: jobSaySaved(job), error: false, keep: true, actions: [{ label: "Pick a folder", run: run(() => realHost()) }, { label: "Save as .zip", run: run(() => realHost({ zip: true })) }] });
+    return true;
+  }, []);
   /** Export > Review file: the kitchen as one .zip for a chat agent to check (src/review). */
   const exportReview = useCallback(async () => {
     try {
@@ -2356,13 +2450,23 @@ export function App() {
         throw new Error("The project changed. Export the plans again.");
       }
       const { files, warning } = buildPlans(input, sheets, log?.sheets);
-      const job = await saveJob(input.title, input.now, files);
-      const note = warning ?? "The install plan, the assembly sheets and the parts checklist are in Plans.";
-      setMessage({ text: job.ok ? `${note} ${jobSaySaved(job)}` : jobSaySaved(job), error: !job.ok && !job.cancelled });
+      // Again from the message's buttons when the folder pick ends with no folder.
+      const finish = async (host?: JobHost): Promise<void> => {
+        try {
+          if (log !== cutLog.current) throw new Error("The project changed. Export the plans again.");
+          const job = await saveJob(input.title, input.now, files, host);
+          if (offerFolderAgain(job, finish)) return;
+          const note = warning ?? "The install plan, the assembly sheets and the parts checklist are in Plans.";
+          setMessage({ text: job.ok ? `${note} ${jobSaySaved(job)}` : jobSaySaved(job), error: !job.ok && !job.cancelled });
+        } catch (e) {
+          setMessage({ text: `Could not save the build plans: ${e instanceof Error ? e.message : String(e)}`, error: true });
+        }
+      };
+      await finish();
     } catch (e) {
       setMessage({ text: `Could not save the build plans: ${e instanceof Error ? e.message : String(e)}`, error: true });
     }
-  }, [gatherReview]);
+  }, [gatherReview, offerFolderAgain]);
   const exportSheets = useCallback(
     (kind: SheetExportKind) => {
       const k = kernelRef.current;
@@ -3291,6 +3395,32 @@ export function App() {
   const fileProject = () => pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project");
   const projectAnswers = () => withFileProject(loadSetup() ?? shopSetup(), fileProject());
 
+  /** What the Kreg table planner needs of the open document (src/kreg/TableWindow.tsx). */
+  const tableHost: TableHost = {
+    doc: () => pluginsRef.current?.manager.doc,
+    touched: () => {
+      // As a wall survey: no kernel operation, so the log's length does not say there is something to save.
+      surveyRevision.current++;
+      dirtyRef.current = true;
+      setSavedLogLen(-1);
+    },
+    nodes: () => live.current.scene?.state.graph.nodes ?? [],
+    materials: () => (live.current.scene?.state.materials ?? []).map((m) => m.name),
+    right: () => {
+      const p = live.current.scene?.mesh.positions ?? [];
+      let x = -Infinity;
+      for (let i = 0; i < p.length; i += 3) x = Math.max(x, p[i]);
+      return Number.isFinite(x) ? x : null;
+    },
+    batch: async (name, ops, said) => {
+      const r = await run((k) => k.namedBatch(name, ops), null, () => said);
+      if (!r) throw new Error(live.current.lastError ?? "The model refused it.");
+      zoomExtents();
+      return r.outcome.kind === "batch" ? r.outcome.outcomes : [r.outcome];
+    },
+    sheets: projectAnswers,
+  };
+
   /** What the machine chip says: the open file's own sheets over this computer's answers, as Project setup shows them. */
   const shownSetup = useMemo(() => {
     const own = savedSetup ? fileProject() : null;
@@ -3826,29 +3956,38 @@ export function App() {
         const tracked: SavedSheets = new Map(n.pieces.map((p, i) => [p.index, { file: files[i].name }]));
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence) : undefined;
         const batch = index?.id;
-        const job = toSave.length ? await saveJob(cutTitle, new Date(), toSave, undefined, batch) : null;
         const notes = cncNotes(all, features, nestUnits, shopToolById(prepared.shop, prepared.shop.jobs.tools.pocket)?.diameter ?? null);
-        if (job && !job.ok) {
-          if (job.cancelled) return setMessage({ text: jobSaySaved(job), error: false });
-          // A write failed part way: the sheets already in the folder can be cut, so what they
-          // get wrong (the notes) is said with the stop, as it is after a whole save.
-          const written = job.written.filter((p) => p.startsWith("CNC/")).length;
-          const rest = written ? cncSaveMessage({ saved: written, total: files.length, stoppedAt: job.failed, hand, sawSheets, jobSheets: null }, notes) : null;
-          return setMessage({ text: [jobSaySaved(job), rest].filter(Boolean).join(" "), error: true });
-        }
-        track(tracked, batch, index?.run);
-        if (hand) hand.saved = items.length > 0;
-        const jobs = files.length ? { name: "Job sheets.txt", saved: true, sheets: sheets.length } : null;
-        // A save the questions were answered for is not an error: what the files get wrong is
-        // in the notes, and was asked about before anything was written.
-        const text = cncSaveMessage({ saved: files.length, total: files.length, stoppedAt: null, hand, sawSheets, jobSheets: jobs }, notes);
-        const said = [job ? jobSaySaved(job) : "", text].filter(Boolean).join(" ");
-        if (said) setMessage({ text: said, error: false });
+        // Again from the message's buttons when the folder pick ends with no folder.
+        const finish = async (host?: JobHost): Promise<void> => {
+          try {
+            const job = toSave.length ? await saveJob(cutTitle, new Date(), toSave, host, batch) : null;
+            if (job && offerFolderAgain(job, finish)) return;
+            if (job && !job.ok) {
+              if (job.cancelled) return setMessage({ text: jobSaySaved(job), error: false });
+              // A write failed part way: the sheets already in the folder can be cut, so what they
+              // get wrong (the notes) is said with the stop, as it is after a whole save.
+              const written = job.written.filter((p) => p.startsWith("CNC/")).length;
+              const rest = written ? cncSaveMessage({ saved: written, total: files.length, stoppedAt: job.failed, hand, sawSheets, jobSheets: null }, notes) : null;
+              return setMessage({ text: [jobSaySaved(job), rest].filter(Boolean).join(" "), error: true });
+            }
+            track(tracked, batch, index?.run);
+            if (hand) hand.saved = items.length > 0;
+            const jobs = files.length ? { name: "Job sheets.txt", saved: true, sheets: sheets.length } : null;
+            // A save the questions were answered for is not an error: what the files get wrong is
+            // in the notes, and was asked about before anything was written.
+            const text = cncSaveMessage({ saved: files.length, total: files.length, stoppedAt: null, hand, sawSheets, jobSheets: jobs }, notes);
+            const said = [job ? jobSaySaved(job) : "", text].filter(Boolean).join(" ");
+            if (said) setMessage({ text: said, error: false });
+          } catch (e) {
+            setMessage({ text: `Could not save the CNC files: ${e instanceof Error ? e.message : String(e)}`, error: true });
+          }
+        };
+        await finish();
       } catch (e) {
         setMessage({ text: `Could not save the CNC files: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave, prepareCuts],
+    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave, prepareCuts, offerFolderAgain],
   );
   /** Carbide Create files: each router sheet as a .c2d with its toolpaths set up (c2dJob.ts), then
    * the run sheet. Every file is made and checked before the first save dialog; one sheet that
@@ -3872,26 +4011,45 @@ export function App() {
         const made = n.pieces.map((_, i) => sheetC2d({ n, index: i, sheet: sheets[i], dxf: dxfs[i], shop: prepared.shop, options, edges }));
         const refused: NestProblem[] = made.flatMap((r, i) => (r.ok ? [] : r.why.map((text) => ({ kind: "sheetcheck" as const, tag: "", name: pieceNumber(n.pieces[i]), text }))));
         if (refused.length) return blockSave(what, refused.map((p, i) => (i ? p : { ...p, ...stoppedBits(n, features, prepared.shop, nestUnits) })));
-        const runs: RunSheet[] = made.flatMap((r, i) => (r.ok ? [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet }] : []));
+        // Screw holes (Project setup > Router): a second file beside each sheet's, which stays as it is.
+        const kept = loadBed();
+        const bed = kept.on ? bedOf(kept.first, kept.last) : null;
+        const drill = bed?.ok ? (await import("./nesting/screwHoles")).screwHoles : null;
+        const runs: RunSheet[] = made.flatMap((r, i) => {
+          if (!r.ok) return [];
+          const holes = drill && bed?.ok ? drill({ n, index: i, sheet: sheets[i], dxf: dxfs[i], shop: prepared.shop, options }, r.sheet, bed.bed) : undefined;
+          return [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet, ...(holes ? { holes } : {}) }];
+        });
         const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf, order);
         // One folder for the job (or one .zip): the sheets in CNC/, the run sheet at its top.
-        const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
+        const holeFiles = runs.flatMap((r): JobFile[] => (r.holes?.ok ? [{ kind: "screwHoles", name: r.holes.holes.name, bytes: r.holes.holes.file }] : []));
+        const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), ...holeFiles, { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
         const track = await prepareCuts(all);
         const tracked: SavedSheets = new Map(runs.map((r) => [r.piece.index, { file: r.c2d.name, min: r.c2d.time.total }]));
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;
         const batch = index?.id;
-        const job = await saveJob(cutTitle, new Date(), toSave, undefined, batch);
-        if (!job.ok) return setMessage({ text: jobSaySaved(job), error: !job.cancelled });
-        track(tracked, batch, index?.run);
-        const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
-        const sawSheets = all.pieces.filter((p) => p.saw).length;
-        if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
-        setMessage({ text: said.join(" "), error: false });
+        // Again from the message's buttons when the folder pick ends with no folder.
+        const finish = async (host?: JobHost): Promise<void> => {
+          try {
+            const job = await saveJob(cutTitle, new Date(), toSave, host, batch);
+            if (offerFolderAgain(job, finish)) return;
+            if (!job.ok) return setMessage({ text: jobSaySaved(job), error: !job.cancelled });
+            track(tracked, batch, index?.run);
+            const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
+            if (holeFiles.length) said.push("Run each sheet's screw holes file first.");
+            const sawSheets = all.pieces.filter((p) => p.saw).length;
+            if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
+            setMessage({ text: said.join(" "), error: false });
+          } catch (e) {
+            setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true });
+          }
+        };
+        await finish();
       } catch (e) {
         setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [cutTitle, nestUnits, ownerOfItem, edgesOf, bandingOfPlacement, blockSave, prepareCuts],
+    [cutTitle, nestUnits, ownerOfItem, edgesOf, bandingOfPlacement, blockSave, prepareCuts, offerFolderAgain],
   );
   // The router's sheets measured for the Nesting section's job sheets: once per nesting of
   // one model, whichever sheet's job sheet is opened.
@@ -4009,6 +4167,7 @@ export function App() {
   const commit = useCallback(
     (text: string) => {
       live.current.vcbEditing = false;
+      live.current.vcbFor = null;
       vcbRef.current?.blur();
       // After any click or tool switch still on its way (click a face, press P, type, Enter):
       // the value goes to whichever tool is active by then.
@@ -4175,11 +4334,11 @@ export function App() {
       }
       // A tool key may still be on its way (it waits for clicks and edits in flight): typing
       // right after it belongs to that tool, so "r" then "24,16" never loses the "2".
-      const typingFor = pendingToolRef.current ? toolFor(pendingToolRef.current) : activeRef.current;
+      const typingFor = pendingToolRef.current ? toolFor(pendingToolRef.current.id) : activeRef.current;
       if (typingFor?.valueLabel() && startsValueEntry(e.key)) {
         e.preventDefault();
         live.current.vcbEditing = true;
-        live.current.vcbFor = pendingToolRef.current;
+        live.current.vcbFor = pendingToolRef.current?.id ?? null;
         setVcb(e.key);
         // The box may still be read-only (a tool without values was active a moment ago and
         // React has not re-rendered yet): open it now so the next keys land in it.
@@ -4194,9 +4353,11 @@ export function App() {
       const t = toolForKey(e.key);
       if (t) {
         e.preventDefault();
-        if (t.id !== toolIdRef.current) pendingToolRef.current = t.id;
+        // P, Space, P are distinct requests. Only the last one can clear the queue marker.
+        const request = { id: t.id };
+        pendingToolRef.current = request;
         void afterPointer(() => {
-          if (pendingToolRef.current === t.id) pendingToolRef.current = null;
+          if (pendingToolRef.current === request) pendingToolRef.current = null;
           // The active tool's key again switches its variant (Rect / Rotated Rect, ...).
           if (t.id === toolIdRef.current && activeRef.current) {
             const hint = activeRef.current.cycleVariant();
@@ -4396,6 +4557,7 @@ export function App() {
         // Next to Open, where #44 looked for it (and where macOS and Windows apps keep it).
         { label: "Close", title: "Close this model and start an empty one (asks first if there are unsaved changes)", onSelect: () => void newDocument("close") },
         { label: "Save", keys: "Ctrl+S", onSelect: () => void save(false) },
+        ...(location.pathname.includes("/api/hassio_ingress/") ? [{ label: "Home Assistant projects…", onSelect: () => setSharing(true) }] : []),
         { label: "Save As…", keys: "Ctrl+Shift+S", onSelect: () => void save(true) },
         "-",
         { label: "Import…", keys: "Ctrl+I", title: "SketchUp, STL, 3MF, glTF, OBJ, DXF or SVG, as one undo step", onSelect: () => void importDialog() },
@@ -4583,6 +4745,8 @@ export function App() {
         { label: "CNC setup…", title: "The CNC's bits, feeds and depths", onSelect: () => setCncSetupOpen(true) },
         { label: "Finishes…", title: "Cabinet color, countertop and pulls, with prices", onSelect: () => void openFinishes() },
         "-",
+        { label: "Kreg table…", title: "Plan the bench your Shapeoko stands on: drawers, the E-stop, and whether every cable reaches", onSelect: () => setTableOpen(true) },
+        "-",
         { label: "Build plans (PDF)…", title: "An install plan, a page per wall, and an assembly sheet per cabinet, in the job's folder under Plans", onSelect: () => void exportPlans() },
         { label: "Review file (.zip)…", title: "The room, every cabinet and the fit check as one file for a reviewer, with a checker script", onSelect: () => void exportReview() },
       ],
@@ -4596,7 +4760,8 @@ export function App() {
     [st?.can_undo, st?.can_redo, st?.guides?.length, st?.meshes, st?.scenes, st?.graph, st?.style, toolId, apply, applyFromOutside, undo, redo, zoomExtents, projection, corners, setCorners, setView, selectAll, eraseSelection, selection, selItems, offers, restore, newDocument, openDialog, save, importDialog, importUnits, exportAs, exportSection, sectionAction, makeGroup, makeComponent, explode, explodeCurves, addScene, goScene, activeScene, plugins.menu, mode, setMode, scene?.sheets, exportSheets, setGrid, units, chooseUnits, closeShell, setMessage, exportPlans, exportReview, openFinishes, host],
   );
 
-  const valueLabel = active?.valueLabel() ?? null;
+  const entryTool = live.current.vcbFor;
+  const valueLabel = (entryTool ? toolFor(entryTool) : active)?.valueLabel() ?? null;
 
   // Render credits (lane 8): the chip and the Render pane share one connection and balance.
   // Lane 15: both appear only when a render service is set (Settings) and answers.
@@ -4656,6 +4821,41 @@ export function App() {
       {report ? <Deferred what="The import report" fail={(text) => { setReport(null); setMessage({ text, error: true }); }}><ImportReport report={report} onClose={() => setReport(null)} /></Deferred> : null}
       {nameRequest ? <NameDialog req={nameRequest} onClose={() => setNameRequest(null)} /> : null}
       {problemRequest ? <Deferred what="The problem dialog" fail={(text) => { setProblemRequest(null); setMessage({ text, error: true }); }}><NestProblemDialog req={problemRequest} onClose={() => setProblemRequest(null)} /></Deferred> : null}
+      {checkingBuild && <Deferred what="Assembly check" fallback={<p>Opening assembly check…</p>} fail={text=>{setCheckingBuild(false);setMessage({text,error:true});}}>
+        <BuildCheck close={()=>setCheckingBuild(false)} blocked={!shownNest || cuts.layout!=="job" || cutVisibleOnly || !!nestBlocked(shownNest)}
+          load={async(measure)=>{
+            const n=shownNest, scene=live.current.scene, kernel=kernelRef.current;
+            if(!n || !scene || !kernel || nestBlocked(n))throw Error("Nest the whole job first.");
+            const bases=pluginsRef.current?.manager.doc.get(CABINET_PLUGIN,"bases");
+            const data=await gatherReview(n);
+            const measured=await measure(kernel,scene.state.graph.objects,n);
+            const first=n.pieces.find(s=>s.kind==="sheet" && !s.saw);
+            const r=first?await routerSheets(first):null;
+            const router=r?{...r,options:loadOptions(),units:nestUnits,edges:await edgesOf(r.measured)}:null;
+            if(!data || !measured || nestBlocked(n))throw Error("Check the model and nest again.");
+            return {input:{...data,nesting:n},bases,measured,scene,router};
+          }}/>
+      </Deferred>}
+      {sharing && <Deferred what="Home Assistant projects" fallback={<p>Opening projects…</p>} fail={text=>{setSharing(false);setMessage({text,error:true});}}>
+        <SharedProjects current={shared} name={docName ? stem(docName) : ""} close={()=>setSharing(false)}
+          share={async name=>(await save(false,{share:name,report:true}))==="saved"}
+          open={async (project, board)=>{
+            if (!(await openBytes(project))) return false;
+            if (board) { setCutVisibleOnly(false); setAssembling(true); }
+            return true;
+          }}/>
+      </Deferred>}
+      {assembling && shared && <Deferred what="Shared assembly" fallback={<p>Opening assembly…</p>} fail={text=>{setAssembling(false);setMessage({text,error:true});}}>
+        <SharedAssembly review={gatherReview} title={shared.name+" · revision "+shared.rev} close={()=>setAssembling(false)}
+          log={cuts.log} status={cuts.status} source={cuts.benchSource} dirty={dirty}
+          device={cuts.competing} keepOpened={cuts.keepOpened} problem={nestProblem ?? cuts.problem}
+          save={async ()=>(await save(false,{report:true}))==="saved"}
+          commit={(was, next) => {
+            if (cutLog.current !== was) return false;
+            cuts.change(() => next);
+            return true;
+          }}/>
+      </Deferred>}
       {unsavedPrompt ? <UnsavedDialog prompt={unsavedPrompt} /> : null}
       {settingsOpen ? <Deferred what="Settings" fail={(text) => { setSettingsOpen(false); setMessage({ text, error: true }); }}><SettingsDialog url={gate.url} status={gate.status} onUrl={gate.setUrl} onRecheck={gate.recheck} onClose={() => setSettingsOpen(false)} /></Deferred> : null}
       {plugins.dialogs}
@@ -4668,6 +4868,11 @@ export function App() {
       {finishesOpen ? (
         <Deferred what="Finishes" fail={(text) => { setFinishesOpen(false); setMessage({ text, error: true }); }}>
           <FinishesDialog projectPulls={projectPullKind(projectAnswers().pulls)} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
+        </Deferred>
+      ) : null}
+      {tableOpen ? (
+        <Deferred what="The Kreg table" fail={(text) => { setTableOpen(false); setMessage({ text, error: true }); }}>
+          <TableWindow host={tableHost} onClose={() => setTableOpen(false)} />
         </Deferred>
       ) : null}
       {orderOpen && (
@@ -4905,6 +5110,7 @@ export function App() {
           nesting: nestShown ? (focus) => (
             <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
+              onReview={()=>setCheckingBuild(true)}
               defaultOrder={savedSetup?.cutOrder}
               focus={focus}
               assemblyOf={nestScene === scene ? assemblyOf : undefined}
@@ -4953,6 +5159,7 @@ export function App() {
             <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { openProgress(false); setMessage({ text, error: true }); }}>
               <ProgressSection
                 log={cuts.log}
+                phoneBook={phoneBook}
                 dirty={dirty}
                 competing={cuts.competing}
                 onSave={() => void save(false)}
@@ -5086,6 +5293,7 @@ export function App() {
         onCommit={commit}
         onCancel={() => {
           live.current.vcbEditing = false;
+          live.current.vcbFor = null;
           setVcb(defaultValue(toolId, units));
           setMessage(null);
           activeRef.current?.cancel();

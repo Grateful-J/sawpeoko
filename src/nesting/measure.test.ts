@@ -45,6 +45,58 @@ describe("measuring a nesting against the model", () => {
     expect(m.skipped).toEqual([]);
   });
 
+  it("limits outstanding reads and pairs out-of-order rings with the original faces", async () => {
+    const objects = [{ id: 100, parent: 3 }];
+    const kernel = model({ 100: shelf });
+    const baseline = await measureNest(kernel, objects, n);
+    const faces = await kernel.faces(100);
+    let pending = 0, high = 0;
+    const done: number[] = [];
+    const result = await measureNest({
+      // Enough extra faces with no rings to need several batches.
+      faces: async () => [...faces, ...Array.from({ length: 80 }, (_, i) => ({ ...faces[0], id: i + 6 }))],
+      async outline(part, owner, index) {
+        high = Math.max(high, ++pending);
+        if (index === 0) await new Promise(resolve => setTimeout(resolve, 0));
+        done.push(index);
+        pending--;
+        return index < 6 ? kernel.outline(part, owner, index) : [];
+      },
+    }, objects, n);
+    expect(high).toBeGreaterThan(1);
+    expect(high).toBeLessThanOrEqual(16);
+    expect(done.indexOf(0)).toBeGreaterThan(done.indexOf(1));
+    expect(done).toHaveLength(86);
+    expect(result).toEqual(baseline);
+  });
+
+  it("a rejected face leaves no partial measurements or pending reads for that part", async () => {
+    const objects = [{ id: 100, parent: 3 }, { id: 101, parent: 4 }];
+    const kernel = model({ 100: shelf, 101: shelf });
+    let pending = 0;
+    let carried = false;
+    const result = await measureNest({
+      ...kernel,
+      async outline(part, owner, index) {
+        if (owner === 101) carried ||= pending > 0;
+        if (owner === 100 && index === 1) throw new Error("outline unavailable");
+        if (owner === 100) {
+          pending++;
+          await new Promise(resolve => setTimeout(resolve, 0));
+          pending--;
+        }
+        return kernel.outline(part, owner, index);
+      },
+    }, objects, n);
+    expect(carried).toBe(false);
+    expect(pending).toBe(0);
+    expect(result.skipped).toContain("Shelf");
+    for (const part of tags.filter(t => t.node === 3 || t.node === 4)) {
+      expect(result.axes!.has(part.tag)).toBe(part.node === 4);
+      expect(result.features.has(part.tag)).toBe(false);
+    }
+  });
+
   it("a part whose solids are no longer in the model is named, never passed off as a plain rectangle", async () => {
     // The nesting is older than the model: the second shelf (node 4) has been deleted.
     const kept = tags.filter((t) => t.node !== 4);

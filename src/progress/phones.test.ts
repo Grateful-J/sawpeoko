@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { findShop, guessPhone, phoneAddress, phoneLink, phonePart, sendToPhones } from "./phones";
+import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, phonePart, sendToPhones } from "./phones";
+import type { BookTags, PhoneBook } from "../plans/phoneBook";
 import { ticket } from "./tickets";
 import type { CutLog, LogSheet } from "./record";
 
@@ -29,9 +30,16 @@ describe("phone address", () => {
 });
 
 describe("a part's card", () => {
+  it("does not draw a router bed for lumber and saw-only pieces", () => {
+    for (const s of [{ ...sheet, saw: 1 as const }, { ...sheet, kind: "board" as const }]) {
+      const card = phonePart(ticket(s, s.parts[0]), log, "sixteenth", "Planned");
+      expect(card.map).toBeUndefined();
+      expect(card.tag).toBe("6");
+    }
+  });
   it("says what the label says, with its rack, bag and place on the sheet", () => {
     expect(phonePart(t, log, "sixteenth", "Planned")).toEqual({
-      scan: t.scan, role: t.role, name: "Left side", cab: "I1 · Single", ref: t.ref, size: expect.stringContaining(" × "),
+      scan: t.scan, role: t.role, name: "Left side", cab: "I1 · Single", ref: t.ref, tag: "6", size: expect.stringContaining(" × "),
       stock: "Birch", face: "Check plan", band: "Check assembly drawing", grain: "check stock", rack: "A3", bag: "Bin 4", state: "Planned",
       map: { w: 120000, h: 100000, x: 1000, y: 2000, pw: 20000, ph: 50000 },
     });
@@ -83,5 +91,51 @@ describe("the box", () => {
     await expect(sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow(/did not answer/);
     await expect(sendToPhones("box", log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow(/http:\/\/name:port/);
     await expect(sendToPhones("http://box:1", log, [{ ...t, scan: "" }], "sixteenth", () => "Planned", base)).rejects.toThrow(/Include batch index/);
+  });
+});
+
+describe("the assembly book", () => {
+  const book: PhoneBook = { cabinets: [{ cab: "I1 · Single", steps: [{ title: "Left side", text: "Lay it on the bench.", tags: ["6"] }], guides: [] }], guides: [] };
+  const tags: BookTags = new Map([["6", { cab: "I1 · Single", name: "Left side" }]]);
+  const part = (over: Partial<LogSheet["parts"][number]>) => ticket(sheet, { ...sheet.parts[0], ...over });
+
+  it("fits labels printed from the nest it was made from", () => {
+    expect(bookFits([t], book, tags)).toBe(true);
+    // A strip of a glue-up keeps its piece's name before ", strip".
+    expect(bookFits([part({ name: "Left side, strip 1 of 2" })], book, tags)).toBe(true);
+    // A part of a cabinet the book does not have (a base frame, a loose part) says nothing about it.
+    expect(bookFits([part({ tag: "40", cab: "Base frame A1" }), part({ tag: "41", cab: null })], book, tags)).toBe(true);
+  });
+
+  it("does not fit when the nest changed since: a label that is another piece, another cabinet's, or missing", () => {
+    expect(bookFits([part({ name: "Right side" })], book, tags)).toBe(false);
+    expect(bookFits([part({ cab: "I2 · Double" })], book, tags)).toBe(false);
+    expect(bookFits([part({ tag: "7" })], book, tags)).toBe(false);
+  });
+
+  it("rejects missing or duplicate tags, changed bores and changed stock even with matching names", () => {
+    const want = { ...t.p, item: {node: 3} };
+    expect(bookFits([t], book, tags, [want])).toBe(true);
+    expect(bookFits([t,t], book, tags, [want])).toBe(false);
+    expect(bookFits([t], book, new Map(tags).set("9", tags.get("6")!), [want])).toBe(false);
+    expect(bookFits([t], book, tags, [{...want, material:"Other"}])).toBe(false);
+    expect(bookFits([t], book, tags, [{...want, shape:{...want.shape,h:[[1000,1000,500,300]]}}])).toBe(false);
+  });
+
+  it("a reassigned or unlabelled part is not held against it", () => {
+    expect(bookFits([part({ name: "Right side", was: { name: "Left side", cab: "I1 · Single", material: "Birch", shape: { s: [1800, 20000, 50000] }, how: "same" } as never })], book, tags)).toBe(true);
+    expect(bookFits([{ ...part({ name: "Right side" }), scan: "" }], book, tags)).toBe(true);
+  });
+
+  it("is sent beside the parts when given, and not at all when not", async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: URL, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ parts: 1 }), { headers: { "content-type": "application/json" } });
+    }));
+    await sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base, book);
+    await sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base);
+    expect(bodies[0]).toMatchObject({ book, parts: [{ tag: "6" }] });
+    expect(bodies[1]).not.toHaveProperty("book");
   });
 });

@@ -4,6 +4,8 @@ A sample Sawhorse plugin (plugin API 1). It builds a frameless (European-style) 
 
 ## Use it
 
+When a selected runner is too long, the suggested fix can include both a deeper box and a hinge adjustment to clear a shelf. Check the new depth against the room and the hinge position against the door before accepting. The button changes both settings together.
+
 Enable Room layout to share appliance measurements. Cabinet generator asks for opening widths, clearances and neighbouring cabinet IDs, and checks the proposed row shift before changing a saved opening. Cabinet edits also refit the ladders underneath. Locked frames, added parts or overlapping ladders need attention first.
 
 The step-by-step guide, from a cabinet to the CAM job (shop setup, rows, base frames, the track saw, and what to change when a joint is too tight), is [CNC cabinets](../../docs/CNC-CABINETS.md). What follows is the plugin's own reference.

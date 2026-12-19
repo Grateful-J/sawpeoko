@@ -3,7 +3,6 @@
 // About 1,400 choices: 2 to 3 minutes on nine workers, so only when asked:  EVERY_CHOICE=1 npx playwright test e2e/every-choice.spec.ts
 // EVERY_CHOICE=mm does it in a metric file.
 import { expect, test, type Page } from "@playwright/test";
-import { setUnits } from "./helpers";
 import { panel, start } from "./kitchen";
 
 const CABINETS = ["base", "blind", "drawers", "sink", "farmhouse", "mixed", "trash", "trash-kit", "wall", "tall", "pantry", "microwave", "open", "pan", "spice", "upper-left", "upper-right"];
@@ -39,6 +38,9 @@ async function still(page: Page) {
 for (const id of CABINETS)
   test(id, async ({ page }) => {
     test.setTimeout(900_000);
+    // Start the cabinet plugin in the target units. Switching after startup
+    // would keep the ordered runner from the first inch draft.
+    if (METRIC) await page.addInitScript(() => localStorage.setItem("sawhorse.units", "mm"));
     await start(page);
     const stuck: string[] = [];
     let tried = 0;
@@ -47,7 +49,7 @@ for (const id of CABINETS)
       await page.evaluate(() => localStorage.clear());
       await page.goto("about:blank");
       await start(page);
-      if (METRIC) await setUnits(page, "mm");
+      if (METRIC) await expect(page.locator(".vcb button.units")).toHaveText("mm");
       await field("preset").selectOption(id);
       return still(page);
     };

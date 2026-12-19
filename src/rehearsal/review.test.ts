@@ -1,0 +1,135 @@
+import { expect, it } from "vitest";
+import { applyPreset, defaults, plan } from "../../plugins/cabinet-generator/cabinet.js";
+import { IDENTITY, translation } from "../../plugins/cabinet-generator/row.js";
+import { readPdf } from "../cutlist/pdf";
+import type { V3 } from "../kernel/types";
+import type { ReviewInput } from "../review/packet";
+import { checkBores } from "./bores";
+import { ladderPdf } from "./ladderPdf";
+import { crosscuts, laddersOf, sawKerf } from "./ladders";
+import { pullFit } from "./review";
+
+function frame() {
+  const parts: [string, V3, V3][] = [
+    ["Front rail A", [0, 0, 0], [0.5, 0.04, 0.09]],
+    ["Back rail A", [0, 0.36, 0], [0.5, 0.04, 0.09]],
+    ["Sleeper A1", [0, 0.04, 0], [0.04, 0.32, 0.09]],
+    ["Sleeper A2", [0.46, 0.04, 0], [0.04, 0.32, 0.09]],
+  ];
+  const nodes = parts.map(([label, at], id) => ({ id, label, parent: 8, xform: translation(at), definition: id }));
+  const definitions = parts.map(([name, , max], id) => ({ id, name, min: [0, 0, 0], max }));
+  const placements = parts.map((_, node) => {
+    const dx = node < 2 ? 0.5 : 0.32;
+    return { tag: "part" + node, item: { node }, x: node * 0.51, y: 0, dx, dy: 0.09, size: [0.04, 0.09, dx] };
+  });
+  const stock = { kind: "board", width: 0.09, length: 2, thickness: 0.04, trim: 0.01, index: 1, placements, stock: "Pine" };
+  const input = {
+    nodes: [...nodes, { id: 8, label: "Base frame 8", parent: null, xform: IDENTITY }],
+    definitions,
+    nesting: { pieces: [stock] },
+  } as unknown as ReviewInput;
+  const sizes = {
+    stock: "lumber",
+    joints: "butt",
+    thickness: 0.04,
+    height: 0.09,
+    spacing: 0.46,
+    maxLength: 2,
+    skin: "none",
+    setback: 0,
+    backInset: 0,
+    ends: "none",
+  };
+  return {
+    nodes,
+    stock,
+    sizes,
+    read: (measure?: Parameters<typeof laddersOf>[3]) => laddersOf(input, { n8: { sizes, frame: IDENTITY, p: 0, n: 4 } }, undefined, measure),
+  };
+}
+it("prints the actual board in cut order and a matching top view, reserving both trims and every cut", () => {
+  const l = frame().read();
+  expect(l.errors).toEqual([]);
+  const [s] = crosscuts(l, 0.003);
+  expect(s.left).toBeCloseTo((2000 - 20 - 2 * 500 - 2 * 320 - 4 * 3) / 1000, 9);
+  expect(s.parts[1].start).toBeCloseTo(0.513, 9);
+  const pdf = readPdf(ladderPdf(l, 0.003, "Demo"));
+  expect(pdf.pages).toBe(2);
+  for (const page of pdf.text) for (let i = 0; i < 4; i++) expect(page.join(" ")).toContain("#part" + i);
+  expect(pdf.text[1].join(" ")).toContain("460 mm");
+  expect(
+    readPdf(ladderPdf(l, null, "Demo"))
+      .text.flat()
+      .join(" "),
+  ).toContain("Waste incl. cuts");
+  for (const k of [0, -1, NaN, 0.09]) expect(() => crosscuts(l, k)).toThrow();
+});
+it("refuses open ends, duplicate members, a changed section or the wrong recipe", () => {
+  const a = frame();
+  a.nodes[2].xform = translation([0, 0.041, 0]);
+  expect(() => crosscuts(a.read(), 0.003)).toThrow(/meet/);
+  const b = frame();
+  b.stock.placements.push(b.stock.placements[0]);
+  expect(() => crosscuts(b.read(), 0.003)).toThrow(/one solid/);
+  const c = frame();
+  c.stock.width = 0.1;
+  expect(() => crosscuts(c.read(), 0.003)).toThrow(/rip/);
+  const d = frame();
+  d.sizes.stock = "plywood";
+  expect(() => crosscuts(d.read(), 0.003)).toThrow(/disagrees/);
+});
+it("checks rear Goldenwarm pilots separately from return clearance", () => {
+  const s = {
+    ...applyPreset(defaults(false), "drawers", false),
+    drawerPull: "goldenwarm" as const,
+    drawerTwoAt: 0,
+    edgeSetback: 0.008,
+    edgeDiameter: 0.004,
+    edgeDepth: 0.004,
+    hardware: true,
+  };
+  const p = plan(s, false);
+  expect(p.error).toBeNull();
+  const face = p.parts.find((p) => p.name === "Drawer front")!;
+  const [w, t, h] = face.blank;
+  const bores = [-0.064, 0.064].map((dx) => ({ axis: 1, through: false, diameter: 0.004, depth: 0.004, center: [w / 2 + dx, t, h - 0.008] as V3 }));
+  expect(checkBores(face, bores, s)).toEqual([]);
+  for (const change of [{ through: true }, { depth: 0.003 }, { center: [w / 2 - 0.064, 0, h - 0.008] as V3 }])
+    expect(checkBores(face, [{ ...bores[0], ...change }, bores[1]], s).join(" ")).toContain("Goldenwarm");
+  expect(checkBores(face, [], s).join(" ")).toContain("Goldenwarm");
+  const box = p.parts.find((p) => p.name === "Drawer sub-front")!;
+  const top = face.copies[0].at[2] + h;
+  box.copies[0].at[2] = top - 0.005 - box.blank[2];
+  const note = pullFit([face, box], s)[0].text;
+  expect(note).toContain("5 mm");
+  expect(note).toContain("8 mm");
+  expect(note).toContain("Hold");
+  expect(note).toContain("screw heads");
+  box.copies[0].at[2] -= 0.004;
+  const edge = pullFit([face, box], s)[0].text;
+  expect(edge).toContain("Measure");
+  expect(edge).not.toContain("centers");
+  box.copies[0].at[2] -= 0.02;
+  expect(pullFit([face, box], s).some(row => row.name === box.copies[0].name)).toBe(false);
+  expect(note).not.toMatch(/clamp/i);
+});
+
+it("keeps an unknown kerf visible and rejects impossible entries", () => {
+  expect(sawKerf("3,175")).toBeCloseTo(0.003175);
+  expect(sawKerf(" ")).toBeNull();
+  const l = frame().read();
+  for (const k of ["0", "1e-12", "0x03", "3.0008"]) expect(() => crosscuts(l, sawKerf(k))).toThrow();
+  const many = { ...l, sticks: Array(5).fill(l.sticks[0]) };
+  const pdf = readPdf(ladderPdf(many, null, "Frame"));
+  const cuts = pdf.text.map((p) => p.join(" ")).filter((p) => p.includes("Crosscuts"));
+  expect(cuts.length).toBeGreaterThan(1);
+  for (const page of cuts) expect(page).toContain("PLANNING ONLY");
+});
+it("rejects an unmeasured solid and a replacement sleeper even at the same size", () => {
+  const a = frame();
+  const m = { solids: new Map(), features: new Map(), axes: new Map() } as unknown as Parameters<typeof laddersOf>[3];
+  expect(() => crosscuts(a.read(m), 0.003)).toThrow(/rectangular/);
+  a.nodes[2].id = 11;
+  a.stock.placements[2].item.node = 11;
+  expect(() => crosscuts(a.read(), 0.003)).toThrow(/saved frame/);
+});

@@ -360,6 +360,12 @@ export function useCuts(i: CutsInput) {
     undo: canUndo ? undo : null,
     offers,
     competing,
+    // Only after reviewing differences. A newer device record keeps its existing recovery prompt.
+    keepOpened: (opened: CutLog, device: CutLog) => {
+      if (logRef.current !== opened || device !== competing || device.rev > opened.rev) return;
+      setCompeting(null);
+      void keepLog({ name: now.current.docName(), log: opened });
+    },
     bringBack,
     layout,
     layoutRef,

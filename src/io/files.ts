@@ -156,6 +156,9 @@ function fsa(): FsaWindow | null {
   return typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function" ? (w as FsaWindow) : null;
 }
 
+/** The browser has a save dialog (the File System Access API): a file can be saved where the person picks. */
+export const hasSaveDialog = () => fsa() !== null;
+
 const fsaTypes = (types: FileType[]) => types.map((t) => ({ description: t.description, accept: { [t.mime]: t.extensions } }));
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 

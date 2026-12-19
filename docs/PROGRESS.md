@@ -10,7 +10,9 @@ Partial marks stay in this browser. [Optional shop sync](SHOP-SYNC.md) shares ma
 
 ## From cutting to assembly
 
-Open **Production board** after tracking a layout. It includes cabinets, frames and trim groups. Find an ID, name or saved note, or choose **Ready**. **Last** returns to the most recent bench entry. **Next** favors work you already started. An assembly on hold stays under **Waiting**.
+Open **Production board** after tracking a layout. It includes cabinets, frames and trim groups. Find an ID, name, saved note or complete tag like `#12a`. Include the sheet or board (`S3 #12a` or `B2 #6`) to check the recorded placement. Use **Show matches** to clear a status filter. Verify the batch before using the part.
+
+In Home Assistant, open **Assemble** and search for the tag. Expand **Assembly steps** for the specific copy, matching steps, hardware guides and racks. A hold pauses instructions. Use the ladder saw plan for frame lumber. Match trim and loose parts to the install plan by hand. **Last** returns to the most recent bench entry. **Next** favors work you already started. An assembly on hold stays under **Waiting**.
 
 1. **Gather the kit.** Expand **Still needed** for tags, failed parts and sheet numbers. S means sheet and B means board. When one ready sheet could complete several kits, the board shows the one completing the most. Otherwise it suggests a kit needing the fewest remaining sheets. Follow the actual run sheet for CAM order.
 2. **Prepare.** Check off each tagged edge treatment in **Edge prep**. A check covers the banding or laminate listed for that piece. Check the assembly sheet for additional hand work and bought parts.
@@ -112,7 +114,27 @@ Use **Shop Mode → Parts & labels** to select a sheet or search by role, name, 
 
 An indexed export gives each assembly and its members IDs stored with the project. A surviving model link can carry them through a rename. A unique matching name can carry them through a rebuild. Duplicate names and changed links need review. The short role code (such as I1-LS) may repeat. Match the batch, sheet and tag on the label. A new export gives the physical copy a different QR even for the same design role. Its rack starts empty. Mark failed parts in Progress and set them aside.
 
-Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. The QR contains a local lookup key, with no URL, machine command or automatic progress change.
+Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. The QR contains a local lookup key. After **Send to phones**, it links to the current part card instead. Scanning never changes progress or sends a machine command.
+
+### B1 Pro stickers
+
+1. Choose **Include batch index** when exporting. In **Progress → Shop Mode → Parts & labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
+2. Open **B1 Pro…** and match the white roll to **40 × 20 mm** or **50 × 30 mm**. The first number is across the head. Check the loaded roll yourself. The printer may not report its size. The default is gap labels, with black marks supported when reported.
+3. In Chrome or Edge on HTTPS or localhost, use **Connect Bluetooth** or **Connect USB** (Web Serial). Close other apps using the printer. Choose only the B1 Pro.
+4. Use **Previous** and **Next** to find a sticker. **Print this sticker** sends one. Check alignment, batch, sheet and tag, then scan the QR. Long names may be shortened. Use the assembly drawing for edge details.
+5. **Print all** includes the test piece and every other printable match. **Stop sending** stops before the next sticker. The printer can finish stickers it has already received. Check the last printed tag before retrying.
+
+If the browser cannot reach the printer, **Save for Niimbell** saves the displayed sticker as a single image in a JSON label. In [Niimbell](https://github.com/Grateful-J/niimbell), choose the storage icon → **Import**, select the card, then **Load → Preview**. Check the roll before printing. Treat the file like a part label, including any phone link.
+
+Example stickers for a sample piece, with a local lookup code. The images show the printable area.
+
+| 40 × 20 mm | 50 × 30 mm |
+| --- | --- |
+| ![Left side of Base 1 on the smaller roll](labels/40x20.png) | ![The same part on the larger roll](labels/50x30.png) |
+
+The **Part first** layout leads with the name and cabinet. Type the printed reference such as `Sheet 2 · #2` or `Batch BC133A81` into **Find a piece**. Choose **ID first** to put the shop role at the top instead. The QR is the same in both layouts. **Save roll and layout** in the Home Assistant sidebar remembers both choices for this job.
+
+[Pair a phone](HOME-ASSISTANT.md#report-a-piece-from-its-sticker) for job-specific bench reports. Choose **Phone updates → Refresh reports** to review broken pieces and requests for another pass. **Report history** includes earlier notes and replaced labels. [Recall a job](HOME-ASSISTANT.md#recall-a-job) explains server backups.
 
 ### Credit a finished pilot once
 

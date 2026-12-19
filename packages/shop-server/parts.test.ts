@@ -6,8 +6,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { MOST_JOBS, MOST_PARTS, partsStore, sendable } from "./parts.mjs";
-import { homeAssistantSettings, settings, shopHandler } from "./server.mjs";
+import { cardHtml, MOST_JOBS, MOST_PARTS, partsStore, sendable, StoreUnavailable } from "./parts.mjs";
+import { homeAssistantSettings, phoneAccess, settings, shopHandler } from "./server.mjs";
 
 let dir: string, root: string;
 vi.mock("node:fs/promises", { spy: true });
@@ -198,6 +198,157 @@ describe("part cards", () => {
   });
 });
 
+const book = () => ({
+  cabinets: [
+    { cab: "I1 · Single", steps: [
+      { title: "Fix the back", text: "Nail the back on.", tags: ["1a"] },
+      { title: "Set the shelf", text: "Slide the shelf in.", tags: ["2a", "2b"] },
+      { title: "Check square", text: "Measure both diagonals.", tags: [] },
+    ], guides: ["runners"] },
+    { cab: "I2 · Double", steps: [{ title: "Hang it", text: "Hang on the wall rail.", tags: ["9"] }], guides: ["runners"] },
+  ],
+  guides: [{ id: "runners", title: "Drawer runners", what: "Side-mount runners.", tools: ["Drill"], screws: ["#8 x 3/4 in"], steps: ["Mark the height."], right: ["Drawer front is off."], source: "Maker's guide, page 4" }],
+});
+const refusal = (b: unknown) => () => sendable(job([part(1)], { book: b }));
+
+describe("assembly books", () => {
+  it("keeps a valid book exactly and drops unknown keys at every level", () => {
+    expect(sendable(job([part(1)], { book: book() })).book).toEqual(book());
+    const dirty = book() as Record<string, unknown>;
+    dirty.extra = 1;
+    (dirty.cabinets as Record<string, unknown>[])[0].extra = 1;
+    ((dirty.cabinets as { steps: Record<string, unknown>[] }[])[0].steps)[0].extra = 1;
+    (dirty.guides as Record<string, unknown>[])[0].extra = 1;
+    expect(sendable(job([part(1)], { book: dirty })).book).toEqual(book());
+  });
+
+  it("keeps a part's tag", () => {
+    expect(sendable(job([part(1, { tag: "2b" })])).parts[0].tag).toBe("2b");
+  });
+
+  it("refuses a book that cannot be shown, with one line saying what to change", () => {
+    const withCab = (f: (b: ReturnType<typeof book>) => void) => { const b = book(); f(b); return b; };
+    expect(refusal([])).toThrow(/not a book of steps/);
+    expect(refusal({ guides: [] })).toThrow(/not a book of steps/);
+    expect(refusal({ cabinets: Array.from({ length: 501 }, () => book().cabinets[0]), guides: [] })).toThrow(/Too many cabinets in the assembly \(500 at most\)/);
+    expect(refusal(withCab(b => { b.cabinets[0].cab = "I1\n·"; })), "newline").toThrow(/cabinet name/);
+    expect(refusal(withCab(b => { b.cabinets[0].steps[0].text = "x".repeat(1201); })), "long text").toThrow(/step's text/);
+    expect(refusal(withCab(b => { b.cabinets[0].steps[1].tags = ["1a b"]; })), "space tag").toThrow(/step's label is not a label/);
+    expect(refusal(withCab(b => { b.cabinets[0].steps[1].tags = ["<x>"]; })), "markup tag").toThrow(/step's label is not a label/);
+    expect(refusal(withCab(b => { b.guides[0].id = "Runners"; })), "capital id").toThrow(/id is not a short lower-case word/);
+    expect(refusal(withCab(b => { b.guides.push({ ...b.guides[0] }); })), "same id").toThrow(/Two hardware guides have the id runners/);
+    expect(refusal(withCab(b => { b.cabinets[0].guides = ["pins"]; })), "unsent guide").toThrow(/names a hardware guide that was not sent/);
+    expect(refusal(withCab(b => { b.guides[0].tools = [5] as unknown as string[]; })), "number line").toThrow(/line in a hardware guide's tools/);
+  });
+
+  it("sends without a book work, and the card has no assembly", async () => {
+    const store = partsStore(join(dir, "no-book"));
+    await store.send(job([part(1)]));
+    expect(cardHtml((await store.find(code(1)))!)).not.toContain("Assembly");
+  });
+
+  it("shows the cabinet's steps, marks the step that uses the part, and the guides", async () => {
+    const store = partsStore(join(dir, "card-2b"));
+    await store.send(job([part(1, { tag: "2b" })], { book: book() }));
+    const html = cardHtml((await store.find(code(1)))!);
+    expect(html).toContain("Assembly · I1 · Single");
+    expect(html).toContain('<li class="this" id="this"><b>Set the shelf</b>');
+    expect(html).toContain("This part goes in here.");
+    expect(html.match(/class="this"/g)).toHaveLength(1);
+    expect(html).toContain('href="#this"');
+    expect(html).toContain("<details><summary>Drawer runners</summary>");
+  });
+
+  it("keeps an old label readable without showing a clipped rectangle", async () => {
+    const store = partsStore(join(dir, "map"));
+    for (const x of [40, 81]) {
+      await store.send(job([part(1,{map: {w:100,h:100,x,y:0,pw:20,ph:50}})]));
+      const html = cardHtml((await store.find(code(1)))!);
+      expect(html.includes("<svg")).toBe(x === 40);
+      expect(html.includes("Check placement on the saved sheet")).toBe(x === 81);
+      expect(html).toContain("Rack A3");
+    }
+  });
+
+  it("leads with the send time and a hold on changed pieces, without a map or stale steps", async () => {
+    const store = partsStore(join(dir, "hold"));
+    const map = {w:100,h:100,x:0,y:0,pw:20,ph:50};
+    for(const state of ["Failed", "Check piece", "Do not cut", "Reassigned", "Unknown status"]) {
+      await store.send(job([part(1,{tag:"2b",state,map})], {book:book()}),new Date("2026-12-19T07:10:00Z"));
+      const html = cardHtml((await store.find(code(1)))!);
+      expect(html).toContain("Set this piece aside");
+      expect(html.indexOf("Set this piece aside")).toBeLessThan(html.indexOf("Rack A3"));
+      expect(html.indexOf("2026-12-19 07:10 UTC")).toBeGreaterThan(0);
+      expect(html.indexOf("2026-12-19 07:10 UTC")).toBeLessThan(html.indexOf("Rack A3"));
+      expect(html).not.toContain("<svg");
+      expect(html).not.toContain("Set the shelf");
+      expect(html).not.toContain("#hardware");
+    }
+  });
+
+  it("links each matching step on the card and keeps hardware reachable without scripts", async () => {
+    const store = partsStore(join(dir, "steps"));
+    const b = book();
+    b.cabinets[0].steps[2].tags.push("2b");
+    await store.send(job([part(1,{tag:"2b", state:"Planned"})], {book:b}));
+    const html = cardHtml((await store.find(code(1)))!);
+    expect(html).toContain('href="#this">Step 2');
+    expect(html).toContain('href="#step-3">Step 3');
+    expect(html).toContain('id="step-3"');
+    expect(html).toContain('href="#hardware"');
+    expect(html).toContain("Planned");
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain(code(1));
+  });
+
+  it("falls back to the part's cabinet when its label is in no step", async () => {
+    const store = partsStore(join(dir, "card-none"));
+    await store.send(job([part(1, { cab: "I2 · Double", tag: "7" })], { book: book() }));
+    const html = cardHtml((await store.find(code(1)))!);
+    expect(html).toContain("Assembly · I2 · Double");
+    expect(html).toContain("Hang on the wall rail.");
+    expect(html).toContain("Cabinet overview only");
+    expect(html).not.toContain('class="this"');
+    expect(html).not.toContain("#this");
+  });
+
+  it("withholds assembly for conflicting labels, ambiguous names and quarantined pieces", async () => {
+    const store = partsStore(join(dir, "conflicts"));
+    const b = book();
+    const hidden = async (extra: Record<string, unknown>) => {
+      await store.send(job([part(1, {tag: "2b", ...extra})], {book: b}));
+      expect(cardHtml((await store.find(code(1)))!)).not.toContain("Assembly ·");
+    };
+    await hidden({ cab: "I2 · Double" });
+    for (const state of ["Failed", "Check piece", "Do not cut", "Reassigned"]) await hidden({ state });
+    b.cabinets[1].steps[0].tags.push("2b");
+    await hidden({});
+    b.cabinets[1].cab = b.cabinets[0].cab;
+    await hidden({ tag: "7" });
+  });
+
+  it("escapes step text", async () => {
+    const b = book();
+    b.cabinets[0].steps[1].text = "<script>alert(1)</script>";
+    const store = partsStore(join(dir, "escape"));
+    await store.send(job([part(1, { tag: "2b" })], { book: b }));
+    const html = cardHtml((await store.find(code(1)))!);
+    expect(html).not.toContain("<script");
+    expect(html).toContain("&#60;script&#62;alert(1)&#60;/script&#62;");
+  });
+
+  it("restores the book, and refuses a stored book with a bad label", async () => {
+    const data = join(dir, "book-restore");
+    await partsStore(data).send(job([part(1, { tag: "2b" })], { book: book() }));
+    expect((await partsStore(data).find(code(1)))?.book).toEqual(book());
+    const path = join(data, "parts.json");
+    const kept = JSON.parse(readFileSync(path, "utf8"));
+    kept.jobs.Kitchen.book.cabinets[0].steps[1].tags = ["2a b"];
+    writeFileSync(path, JSON.stringify(kept));
+    await expect(partsStore(data).find(code(1))).rejects.toBeInstanceOf(StoreUnavailable);
+  });
+});
+
 describe("Home Assistant network settings", () => {
   it("ships with no published port and keeps the watchdog on ingress", () => {
     const manifest = readFileSync("home-assistant/sawpeoko/config.yaml", "utf8");
@@ -255,5 +406,135 @@ describe("Home Assistant network settings", () => {
     expect((await call(cards, "PUT", "/api/parts", body, headers)).status).toBe(404);
     expect((await call(cards, "GET", "/P/" + code(1))).status).toBe(404);
     expect((await call(cards, "GET", "/P/" + code(1), undefined, headers)).status).toBe(200);
+  });
+});
+
+describe("phone reports", () => {
+  it("requires a single-use sidebar code for this job and refuses a different origin or a revoked browser", async () => {
+    const parts = partsStore(join(dir,"pair"));
+    const phoneOrigin = "http://shop.local:8765";
+    const phones = phoneAccess();
+    const sidebar = await serve(shopHandler(root,{parts,phones,send:true,phoneOrigin}));
+    const cards = await serve(shopHandler(root,{parts,phones,direct:true,phoneOrigin}));
+    await parts.send(job([part(1,{state:"Planned"})],{phone:phoneOrigin}));
+    await parts.send(job([part(2,{state:"Confirmed"})],{job:"Bath",phone:phoneOrigin}));
+    const form = {host:"shop.local:8765",origin:phoneOrigin,"content-type":"application/x-www-form-urlencoded"};
+    const admin = (action:string) => call(sidebar,"POST","/api/bench",JSON.stringify({action,job:"Kitchen"}));
+    const path = "/P/"+code(1);
+    expect((await call(cards,"POST","/api/bench",'{}',form)).status).toBe(404);
+    expect((await call(cards,"GET",path,undefined,form)).text).not.toContain("<form");
+    expect(JSON.parse((await call(sidebar,"GET","/api/shop")).text).bench).toBe(true);
+    const recovery = await serve(shopHandler(root,{parts,send:true,phoneOrigin}));
+    expect(JSON.parse((await call(recovery,"GET","/api/shop")).text).bench).toBeUndefined();
+    const pin = JSON.parse((await admin("invite")).text).code;
+    expect(pin).toMatch(/^[0-9]{8}$/);
+    expect((await call(cards,"POST",path,"code="+pin,{...form,origin:"http://other.local"})).status).toBe(403);
+    const paired = await call(cards,"POST",path,"code="+pin,form);
+    expect(paired.status).toBe(303);
+    const cookie = paired.headers["set-cookie"]![0].split(";")[0];
+    const auth = {...form,cookie};
+    expect((await call(cards,"POST",path,"code="+pin,form)).status).toBe(403);
+    const sent = (await parts.find(code(1)))!.sent;
+    const update = new URLSearchParams({sent,state:"Broken",note:"<torn>"}).toString();
+    expect((await call(cards,"POST",path,update,form)).status).toBe(403);
+    expect((await call(cards,"POST","/P/"+code(2),update,auth)).status).toBe(403);
+    expect((await call(cards,"POST",path,update,auth)).status).toBe(303);
+    expect((await call(cards,"GET",path,undefined,auth)).text).toContain("&#60;torn&#62;");
+    expect((await call(cards,"GET",path,undefined,form)).text).not.toContain("torn");
+    expect(JSON.parse((await admin("refresh")).text).reports[code(1)].state).toBe("Broken");
+    await admin("revoke");
+    expect((await call(cards,"POST",path,update,auth)).status).toBe(403);
+  });
+
+  it("preserves exact-piece reports on resend, rejects stale forms and never transfers a report to a replacement", async () => {
+    const data = join(dir,"reports");
+    const store = partsStore(data);
+    const batch = job([part(1,{state:"Confirmed"}),part(2,{state:"Failed"})]);
+    await store.send(batch,new Date(1000));
+    const sent = new Date(1000).toISOString();
+    const mark = (n:number,state:string) => store.report("Kitchen",code(n),sent,"",state,"Edge");
+    await expect(mark(2,"Complete")).rejects.toThrow(/held/);
+    await expect(mark(1,"Cut")).rejects.toThrow(/listed/);
+    const concurrent = await Promise.allSettled([mark(1,"Needs re-pass"), mark(1,"Complete")]);
+    expect(concurrent.map(r=>r.status)).toEqual(["fulfilled","rejected"]);
+    const saved = (await partsStore(data).find(code(1)))!.report!;
+    expect(saved.state).toBe("Needs re-pass");
+    await store.send(batch,new Date(2000));
+    await expect(store.report("Kitchen",code(1),sent,saved.version,"Complete","")).rejects.toThrow(/changed/);
+    expect((await store.find(code(1)))!.report).toEqual(saved);
+    await store.send(job([part(3,{state:"Planned"})]));
+    expect(await store.reports("Kitchen")).toEqual({});
+  });
+
+  it("recalls every change after restart, replacement and eviction without sharing with another job", async () => {
+    const data = join(dir,"recall");
+    const store = partsStore(data);
+    const layout = {across:50,idFirst:true} as const;
+    await store.saveLabel("Kitchen",layout);
+    expect(await partsStore(data).label("Kitchen")).toEqual(layout);
+    const label = job([part(1,{ref:"S2 #2",tag:"2b",state:"Confirmed"})], {book:book()});
+    await store.send(label,new Date(1000));
+    const sent = new Date(1000).toISOString();
+    await store.report("Kitchen",code(1),sent,"","Broken","Corner");
+    const first = (await store.find(code(1)))!.report!;
+    const restarted = partsStore(data);
+    await Promise.all([
+      restarted.report("Kitchen",code(1),sent,first.version,"Complete","Fixed"),
+      restarted.saveLabel("Kitchen",{across:40,idFirst:false}),
+    ]);
+    const again = partsStore(data);
+    expect((await again.find(code(1)))?.book).toEqual(book());
+    expect((await again.find(code(1)))?.report?.state).toBe("Complete");
+    await again.send(job([part(2,{state:"Confirmed"})]),new Date(2000));
+    expect((await again.find(code(2)))?.report).toBeUndefined();
+    for (let i=0;i<MOST_JOBS;i++) await again.send(job([part(i+10)],{job:"Other"+i}),new Date(3000+i));
+    const archive = partsStore(data);
+    expect(await archive.find(code(2))).toBeNull();
+    expect((await archive.history("Kitchen")).entries).toMatchObject([
+      {state:"Complete",note:"Fixed",rack:"A3",ref:"S2 #2"}, {state:"Broken",note:"Corner"},
+    ]);
+    expect((await archive.history("Kitchen",1)).entries).toHaveLength(1);
+    expect((await archive.history("Bath")).entries).toEqual([]);
+    expect(await archive.label("Kitchen")).toEqual({across:40,idFirst:false});
+    expect(await archive.label("Bath")).toBeNull();
+    await archive.send(label);
+    expect((await archive.find(code(1)))?.report?.state).toBe("Complete");
+  });
+
+  it("keeps records accessible with the phone port off and protects damaged history", async () => {
+    const data = join(dir,"recall-off");
+    const parts = partsStore(data);
+    const sidebar = await serve(shopHandler(root,{parts,send:true,phoneOrigin:null}));
+    const action = (input:object) => call(sidebar,"POST","/api/bench",JSON.stringify({job:"Kitchen",...input}));
+    expect((await action({action:"invite"})).status).toBe(404);
+    expect((await action({action:"history",before:-1})).status).toBe(400);
+    expect((await action({action:"saveLabel",layout:{across:80,idFirst:false}})).status).toBe(400);
+    await parts.send(job([part(1,{state:"Confirmed"})]));
+    const sent = (await parts.find(code(1)))!.sent;
+    await parts.report("Kitchen",code(1),sent,"","Complete","OK");
+    expect(JSON.parse((await action({action:"history"})).text).entries[0].note).toBe("OK");
+    const file = join(data,"parts.json");
+    const raw = JSON.parse(readFileSync(file,"utf8"));
+    raw.archive.Kitchen.entries[0].note = {};
+    writeFileSync(file,JSON.stringify(raw));
+    await expect(partsStore(data).send(job([part(3)]))).rejects.toThrow(StoreUnavailable);
+    expect(JSON.parse(readFileSync(file,"utf8"))).toEqual(raw);
+  });
+
+  it("expires codes, limits guesses and ends grants after a shift", () => {
+    vi.useFakeTimers();
+    try {
+      const access = phoneAccess();
+      const first = access.invite("job");
+      vi.advanceTimersByTime(300001);
+      expect(access.pair("job",first)).toBeNull();
+      const second = access.invite("job");
+      for(let i=0;i<5;i++) access.pair("job","wrong");
+      expect(access.pair("job",second)).toBeNull();
+      const cookie = "sawbench="+access.pair("job",access.invite("job"));
+      expect(access.mode("job",cookie)).toBe("edit");
+      vi.advanceTimersByTime(8*3600000);
+      expect(access.mode("job",cookie)).toBe("");
+    } finally { vi.useRealTimers(); }
   });
 });

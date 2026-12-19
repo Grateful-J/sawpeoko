@@ -66,7 +66,7 @@ Enable **Room layout** and **Cabinet generator** in Kitchen → Plugins. If you 
    Guide: [Nest the parts and save the CNC files](CNC-CABINETS.md#nest-the-parts-and-save-the-cnc-files), [Or save Carbide Create files, already set up](CNC-CABINETS.md#or-save-carbide-create-files-already-set-up).
 
 8. **Build the plans.** Click **Shop > Build plans (PDF)…** (also **Build plans** beside the file buttons in Nesting).
-   You get: `Plans/Install plan.pdf`, a page per wall, `Plans/Assembly sheets.pdf`, each cabinet's parts and then its steps with a picture each, and `Plans/Parts checklist.pdf`, every piece to tick off in the order to assemble, all in the job folder.
+   You get: `Plans/Install plan.pdf`, a page per wall, `Plans/Assembly sheets.pdf`, a hardware guide (how each hinge, runner, locking device, face and pull goes in), then each cabinet's parts and its steps with a picture each, and `Plans/Parts checklist.pdf`, every piece to tick off in the order to assemble, all in the job folder.
    Guide: [Build plans: the install plan and the assembly sheets](CNC-CABINETS.md#build-plans-the-install-plan-and-the-assembly-sheets).
 
 9. **Have it reviewed.** Click **Shop > Review file (.zip)…**. It saves `Kitchen review 2026-12-03.zip`. Attach the .zip to a chat agent and say: "This is a Sawhorse review. Read the review file's `readme`, run `review-check.mjs` on it, then check my kitchen. List errors first, then doubts, then suggestions. Name each cabinet by its label and give numbers." A chat that cannot open a .zip takes the `.json` alone. Optional, with Node 18 or newer: `node review-check.mjs "Kitchen review 2026-12-03.json"`.

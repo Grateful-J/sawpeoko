@@ -10,11 +10,11 @@
 // - Any other browser, or `?io=basic`: the .zip is a download.
 import { batchCode } from "./batch";
 import { safeName } from "../nesting/cnc";
-import { download, ioBasic, isTauri, saveFile, zipFiles, type FileType } from "./files";
+import { download, hasSaveDialog, ioBasic, isTauri, saveFile, zipFiles, type FileType } from "./files";
 
 export const ZIP_TYPE: FileType = { description: "Zip", mime: "application/zip", extensions: [".zip"] };
 
-export type JobKind = "sheet" | "runSheet" | "jobSheets" | "handWork" | "plan" | "index" | "manifest";
+export type JobKind = "sheet" | "screwHoles" | "runSheet" | "jobSheets" | "handWork" | "plan" | "index" | "manifest";
 export interface JobFile {
   kind: JobKind;
   /** The file's own name (a sheet's file name); the other kinds have a fixed one. */
@@ -27,6 +27,7 @@ export interface JobFile {
 export function jobPath(f: Pick<JobFile, "kind" | "name">): string[] {
   switch (f.kind) {
     case "sheet":
+    case "screwHoles":
       return ["CNC", f.name];
     case "runSheet":
       return ["Run sheet.txt"];
@@ -61,7 +62,7 @@ export interface DirHandle {
 
 export type JobResult =
   | { ok: true; how: "folder" | "zip"; where: string; count: number; downloaded: boolean }
-  | { ok: false; cancelled: true }
+  | { ok: false; cancelled: true; folder?: true }
   | { ok: false; cancelled: false; failed: string; reason: string; written: string[]; where: string };
 
 /** What the host offers: a folder picker (none: a zip), and a way to save the zip (null: cancelled). */
@@ -74,14 +75,17 @@ export interface JobHost {
 
 const named = (e: unknown, ...names: string[]) => e instanceof DOMException && names.includes(e.name);
 
-/** The host here: the folder picker where the browser has one, the save dialog or a download for a zip. */
-export function realHost(): JobHost {
+/** The host here: the folder picker where the browser has one, the save dialog or a download for
+ * a zip. `zip`: no folder picker, the zip through the save dialog where there is one (Chrome's
+ * save dialog takes the Desktop, its folder picker does not), else a download. */
+export function realHost(o: { zip?: boolean } = {}): JobHost {
   const w = typeof window === "undefined" ? null : (window as unknown as { showDirectoryPicker?: (o: object) => Promise<DirHandle> });
-  const picker = !isTauri() && !ioBasic() && typeof w?.showDirectoryPicker === "function" ? w.showDirectoryPicker.bind(w) : null;
+  const picker = !o.zip && !isTauri() && !ioBasic() && typeof w?.showDirectoryPicker === "function" ? w.showDirectoryPicker.bind(w) : null;
+  const dialog = isTauri() || (!!o.zip && !ioBasic() && hasSaveDialog());
   return {
     pickDirectory: picker ? () => picker({ id: "sawhorse-job", mode: "readwrite", startIn: "documents" }) : undefined,
-    saveZip: async (name, bytes) => (isTauri() ? !!(await saveFile(name, bytes, ZIP_TYPE)) : (download(name, bytes, ZIP_TYPE.mime), true)),
-    downloads: !isTauri(),
+    saveZip: async (name, bytes) => (dialog ? !!(await saveFile(name, bytes, ZIP_TYPE)) : (download(name, bytes, ZIP_TYPE.mime), true)),
+    downloads: !dialog,
   };
 }
 
@@ -131,7 +135,9 @@ export async function saveJob(title: string, day: Date, files: readonly JobFile[
     try {
       parent = await host.pickDirectory();
     } catch (e) {
-      if (named(e, "AbortError")) return { ok: false, cancelled: true };
+      // Closed, or closed after Chrome refused the folder picked (Desktop, Documents, Downloads
+      // and the home folder themselves are refused: only a folder inside one is taken).
+      if (named(e, "AbortError")) return { ok: false, cancelled: true, folder: true };
       // A picker that will not open here (an iframe, a policy, a folder the browser refuses): a zip.
     }
     if (parent) return writeFolder(parent, folder, files);
@@ -141,12 +147,15 @@ export async function saveJob(title: string, day: Date, files: readonly JobFile[
   return { ok: true, how: "zip", where: `${folder}.zip`, count: files.length, downloaded: host.downloads };
 }
 
+/** Said when the folder pick ends with no folder: the likely cause, and the way round it. */
+export const FOLDER_REFUSED = "Nothing saved. Chrome will not save straight into Desktop, Documents or Downloads: pick a folder inside one (New Folder makes one), or save a .zip.";
+
 const plural = (k: number) => `${k} ${k === 1 ? "file" : "files"}`;
 
 /** One or two short sentences on how a save went. */
 export function jobSaySaved(r: JobResult): string {
   if (r.ok) return `${r.how === "folder" ? `Saved in the folder ${r.where}` : `Saved in ${r.where}${r.downloaded ? ", in your downloads" : ""}`}: ${plural(r.count)}.`;
-  if (r.cancelled) return "Nothing saved: cancelled.";
+  if (r.cancelled) return r.folder ? FOLDER_REFUSED : "Nothing saved: cancelled.";
   const done = r.written.length ? `Already written to ${r.where}: ${r.written.length <= 3 ? r.written.join(", ") : plural(r.written.length)}.` : `Nothing was written to ${r.where}.`;
   return `Stopped at ${r.failed}: ${r.reason}. ${done}`;
 }

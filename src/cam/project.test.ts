@@ -542,6 +542,16 @@ describe("orderedRunner", () => {
     expect(made("drawers", { depth }).runner!.part).toBe("563H4570B");
     expect(made("drawers", { depth, ...orderedRunner(null, false) }).error).toMatch(/533 mm .* runner needs 557 mm.*Make the cabinet deeper/);
   });
+  it("preserves a saved Automatic length across Project setup, including on a shallow drawer", () => {
+    const saved = { catalog: "us", slides: "tandem", runner: 0, depth: 20 * IN };
+    const applied = { ...saved, ...orderedRunner(saved, false) };
+    expect(applied).toEqual(saved);
+    for (const runner of [null, false, ""]) {
+      expect(orderedRunner({ runner }, false)).toEqual(orderedRunner(null, false));
+    }
+    expect(made("drawers", applied).runner?.part).toBe("563H4570B");
+    expect(made("drawers", { ...applied, depth: 10 * IN }).error).toMatch(/shortest runner needs 266 mm/i);
+  });
   it("leaves a metric document, and a runner chosen in the panel, alone", () => {
     expect(orderedRunner(null, true)).toEqual({});
     for (const k of [{ catalog: "eu" }, { slides: "movento" }, { runner: 457 }]) expect(orderedRunner(k, false)).toEqual({});
