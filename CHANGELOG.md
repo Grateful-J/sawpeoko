@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Improved (Assembly fit, 2026-12-19)
+
+- Check assembly spends less time testing blocked moves and scanning distant holes. The fit report still measures the full obstruction.
+
 ### Improved (Cut measurements, 2026-12-19)
 
 - When checking an assembly or preparing cut files, the app reads face outlines in small groups and keeps them in model order. An unreadable face still flags its part for review.
