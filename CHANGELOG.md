@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Tests (dog bone corner, 2026-12-18)
+
+- A scrap file for the open square at the front corners of a top: one corner as cut today, one with an ear in the side's groove and a dog bone in the top's notch, to hold side by side. No cabinet is cut this way. See `docs/HARDWARE-TESTS.md`.
+
 ### Tests (Home Assistant, 2026-12-18)
 
 - The container test serves a complete HTML page when checking sidebar access on ARM and x86.
