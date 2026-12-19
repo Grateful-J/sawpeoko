@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Tests (Room layout, 2026-12-19)
+
+- Room tests wait for the view to settle after activating Draw a run. This keeps the cursor on the intended wall point when checking countertop placement and undo.
+
 ### Fixed (Rectangle, 2026-12-19)
 
 - Typing dimensions immediately after a corner click starts from that corner. An earlier hover or a rounding difference can no longer flip the rectangle to the opposite side.

@@ -159,12 +159,7 @@ export async function drawRoom(page: Page, w = 42, d = 30) {
 }
 /** A base run along wall 1 from its corner end (x = 0), `length` typed: run A. Its left end, facing the wall, is x = length. */
 export async function drawRunA(page: Page, length: string) {
-  await openRoomSection(page, "runs");
-  await roomAction(page, "drawRun").click();
-  await clickPt(page, [1.5, 1, 0]);
-  await aim(page, [20, 1, 0], /^20\b/);
-  await typeKeys(page, length);
-  await expect(page.locator(`[data-panel="${roomPanel}"] [data-table="runTable"]`)).toContainText("A");
+  await drawRun(page, [1.5, 1, 0], [20, 1, 0], /^20\b/, length, "A");
 }
 /** Drop the selected cabinet on a run with the Place tool, the cursor over (x, y) in the model: the tool says "Click to put" once it has the spot. */
 export async function placeAt(page: Page, x: number, y: number) {
@@ -188,6 +183,9 @@ export async function placeAt(page: Page, x: number, y: number) {
 export async function drawRun(page: Page, from: V3, toward: V3, shows: RegExp, length: string, letter: string) {
   await openRoomSection(page, "runs");
   await roomAction(page, "drawRun").click();
+  // Activating Run can refit the room after the previous view settled.
+  // Locate the start only after that refit, before committing either point.
+  await viewStill(page);
   await clickPt(page, from);
   await aim(page, toward, shows);
   await typeKeys(page, length);
