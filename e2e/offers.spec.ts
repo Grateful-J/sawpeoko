@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { box, near, solids, type V3 } from "./helpers";
+import { answerUnsaved, box, near, solids, unsavedDialog, type V3 } from "./helpers";
 
 // Lane 64 (#94): unsaved work kept in this browser is never lost to an offer nobody answered.
 // Before, an unanswered "Restore unsaved work?" stayed the offer at every later start, the
@@ -501,4 +501,39 @@ test("the restored work is this session's autosave the moment Restore says so, b
   expect(now.meta.savedAt).toBe(savedAt);
   expect((await kept(page)).offers).toEqual({});
   await page.clock.resume();
+});
+
+test("Restore protects unsaved table settings even when the drawing has no edits", async ({ page }) => {
+  await ready(page);
+  await draw(page, "A");
+  await restart(page);
+  await expect(page.locator("#hint")).toContainText("Restore unsaved work?");
+  const table = page.getByRole("dialog", { name: "Kreg table" });
+  await page.getByRole("button", { name: "Shop", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Kreg table…" }).click();
+  await table.getByRole("button", { name: "Put it in the model" }).click();
+  await expect(table).toBeHidden();
+  await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
+  await expect(page).toHaveTitle("Untitled - Sawpeoko");
+  const vp = page.locator("main.vp");
+  const original = (await vp.getAttribute("data-hash"))!;
+  await page.getByRole("button", { name: "Shop", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Kreg table…" }).click();
+  await table.getByLabel("Layout").selectOption("Drawers only");
+  await table.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page).toHaveTitle("• Untitled - Sawpeoko");
+
+  await editRestore(page);
+  await expect(unsavedDialog(page)).toBeVisible();
+  await answerUnsaved(page, "Cancel");
+  await expect(vp).toHaveAttribute("data-hash", original);
+  await expect(page).toHaveTitle("• Untitled - Sawpeoko");
+  await expect.poll(() => offerSteps(page)).toEqual([3]);
+
+  await editRestore(page);
+  const [saved] = await Promise.all([page.waitForEvent("download"), answerUnsaved(page, "Save")]);
+  expect(await saved.failure()).toBeNull();
+  await shows(page, A);
+  await expect(page).toHaveTitle("• Untitled - Sawpeoko");
+  await expect.poll(() => offerSteps(page)).toEqual([]);
 });

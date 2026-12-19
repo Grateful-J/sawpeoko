@@ -517,14 +517,16 @@ export function App() {
   const [shared, setShared] = useState<SharedProject | null>(null);
   const sharedRef = useRef<SharedProject | null>(null);
   const documentEpoch = useRef(0);
-  const changeTarget = useCallback((p: SharedProject | null) => {
+  const surveyRevision = useRef(0);
+  const savedSurveyRevision = useRef(0);
+  const changeTarget = useCallback((p: SharedProject | null, savedRevision = surveyRevision.current) => {
+    savedSurveyRevision.current = savedRevision;
     documentEpoch.current++;
     if (!p) setAssembling(false);
     sharedRef.current = p;
     setShared(p);
   }, []);
   const fileHandle = useRef<FileHandle | undefined>(undefined);
-  const surveyRevision = useRef(0);
   const [savedLogLen, setSavedLogLen] = useState<number | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [nameRequest, setNameRequest] = useState<NameRequest | null>(null);
@@ -1030,15 +1032,24 @@ export function App() {
         // as one more offer, at the back of the list: the offer line and the Edit menu take the
         // front, so every other set comes back before this one (the next start orders by time).
         // Nothing to keep when it is as it was started, saved or opened, or holds no work.
+        // The recovery log has no plugin-data.json. Only a project save can keep
+        // surveys, Kreg settings, layout choices, cabinet records and bench marks.
+        // Ask before stopping autosave so Cancel leaves the current session intact.
+        const clean = cleanLogHash.current !== null && live.current.scene?.state.log_hash === cleanLogHash.current;
+        const doc = pluginsRef.current?.manager.doc;
+        const needsFile = cuts.dirtyNow() || surveyRevision.current !== savedSurveyRevision.current || (!clean && !!doc && !doc.empty());
+        if (needsFile && !goesAhead(await askUnsavedRef.current({ queued: true, always: true }))) {
+          setOffers([a, ...offersRef.current]);
+          return;
+        }
         // An autosave still waiting is not needed: the log below is what it would write. Were it to
         // run during the replay, it would write that same log to `current`, which the move into
         // `current` below then replaces (and a start keeps one of two exact copies).
         if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
         autosaveTimer.current = null;
         const ops = k.logTexts();
-        const clean = cleanLogHash.current !== null && live.current.scene?.state.log_hash === cleanLogHash.current;
         let kept: Offer | null = null;
-        if (!clean && logIsWorth(ops)) {
+        if (!needsFile && !clean && logIsWorth(ops)) {
           kept = await setAside(k.logJson(), { savedAt: Date.now(), solids: live.current.scene?.state.stats.objects ?? 0, steps: ops.length, worth: true });
           // Too large to keep, or storage failed: the question File > Open asks (#120: with
           // Save; asked from inside the edit queue, and whatever the unsaved mark says, since
@@ -1061,10 +1072,9 @@ export function App() {
           const others = offersRef.current.filter((o) => o.state === "ok").length;
           if (kept) setOffers([...offersRef.current, kept]);
           // An untitled model, as at start: Save never writes it over the file that was open.
-          if (docNameRef.current !== null) {
-            pluginsRef.current?.documentOpened(null);
-            setDocName(null);
-          }
+          pluginsRef.current?.documentOpened(null);
+          docNameNow.current = null;
+          setDocName(null);
           cuts.opened(null);
           layOutFewest(false);
           changeTarget(null);
@@ -1535,7 +1545,7 @@ export function App() {
             { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, serialize);
         }
         if (!res || epoch !== documentEpoch.current) return "cancelled";
-        changeTarget(destination);
+        changeTarget(destination, surveyWritten);
         const writtenLen = written?.log_len ?? null;
         const writtenHash = written?.log_hash ?? null;
         setDocName(res.name);
