@@ -267,20 +267,47 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
       await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeEnabled();
       await mode.getByRole("button", { name: "Mark interrupted" }).click();
       await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeDisabled();
-      await mode.getByRole("button", { name: /clear interruption/ }).click();
       await mode.getByRole("button", { name: "Parts & labels" }).click();
+      const b1 = mode.getByRole("button", { name: "B1 Pro…" });
+      await expect(b1).toBeDisabled();
+      await mode.getByRole("button", { name: /clear interruption/ }).click();
       const print = mode.getByRole("button", { name: /Print labels/ });
       await expect(print).toBeEnabled();
       if (!i && exportJob !== cnc) {
         const [pdf] = await Promise.all([page.waitForEvent("download"), print.click()]);
         const document = readPdf(readFileSync(await pdf.path()));
         expect(document.text.flat().join(" ")).toContain(code);
+        // No hardware access. Exercise the driver through the browser chooser dismissal.
+        await page.evaluate(() => Object.defineProperty(navigator, "serial", { configurable: true, value: {
+          requestPort: async () => { throw new DOMException("Cancelled", "NotFoundError"); },
+        }}));
+        await b1.click();
+        const preview = mode.getByAltText(/Sticker preview/);
+        await expect(preview).toBeVisible();
+        await expect(mode.getByRole("button", { name: "Print this sticker" })).toBeDisabled();
+        await mode.getByRole("button", { name: "Connect USB" }).click();
+        await expect(mode).toContainText("No printer selected.");
+        const first = await preview.getAttribute("src");
+        await mode.getByRole("button", { name: "Next", exact: true }).click();
+        await expect(preview).not.toHaveAttribute("src", first!);
+        for (const [roll, width, height] of [[40, 472, 236], [50, 560, 354]]) {
+          await mode.getByLabel("White roll").selectOption(String(roll));
+          const [file] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", {name:"Save for Niimbell"}).click()]);
+          const label = JSON.parse(readFileSync(await file.path(), "utf8"));
+          expect(label.title).toContain(code);
+          expect(label.label).toMatchObject({printDirection:"top", size:{width, height}});
+          expect(label.canvas.objects[0].src).toMatch(/^data:image\/png;base64,/);
+          await expect(preview).toHaveAttribute("src", label.canvas.objects[0].src);
+          await expect.poll(() => preview.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([width, height]);
+        }
         const part = mode.locator("details").first();
         await part.locator("summary").click();
         await part.getByLabel("Piece rack").fill("Rack A");
         await part.getByRole("button", { name: "Save location" }).first().click();
         await mode.getByLabel("Find a piece").fill("Rack A");
         await expect(mode.locator("details")).toHaveCount(1);
+        await expect(preview).toHaveAttribute("alt", "Sticker preview · " + await part.locator(".cuts-file").first().innerText());
+        await expect(mode.getByRole("button", {name:/Print all/})).toHaveCount(0);
       }
       await mode.getByRole("button", { name: "Close" }).click();
     }

@@ -211,6 +211,14 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
   await expect(mode.getByRole("status")).toContainText("each opening its card on a phone");
 
+  const b1 = mode.getByRole("button", {name:"B1 Pro…"});
+  await b1.click();
+  await expect(mode.getByAltText(/Sticker preview/)).toBeVisible();
+  await expect(mode).toContainText("QR · Phone card");
+  await expect(mode.getByRole("button", {name:"Save for Niimbell"})).toBeEnabled();
+  await expect(mode.getByRole("button", {name:"Connect Bluetooth"})).toHaveCount(0);
+  await b1.click();
+
   const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; tag: string; role: string; rack?: string }[]; book?: { cabinets: unknown[] } }> };
   expect(kept.phone).toBe(`http://${HOST}:${cards}`);
   expect(Object.values(kept.jobs).map((j) => j.book?.cabinets.length)).toEqual([1]);

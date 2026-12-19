@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, useEffect, useMemo, useState } from "react";
+import { Deferred } from "../components/Deferred";
 import { saveFile } from "../io/files";
 import { type Units } from "../nesting/format";
 import { findTickets, ticketsOf, type Ticket } from "./tickets";
@@ -6,12 +7,15 @@ import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, 
 import type { CutLog } from "./record";
 import type { Status } from "./status";
 
+const B1Printer = lazy(() => import("./B1Printer"));
+
 type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
 
 export default function Parts({log,units,status,commit,book}:Props) {
   const [query,search]=useState("");
   const [scope,select]=useState("");
   const [message,say]=useState("");
+  const [printer,showPrinter]=useState(false);
   const [busy,wait]=useState(false);
   // Served by the shop server (Home Assistant): the job's parts can go to phones.
   const [shop,setShop]=useState<Shop|null>(null);
@@ -75,17 +79,22 @@ export default function Parts({log,units,status,commit,book}:Props) {
     place(ids,String(new FormData(e.currentTarget).get("location") ?? ""));
   }}>
     <label>{name} <input name="location" maxLength={60} defaultValue={ids.length===1?log.places?.[ids[0]]:""} /></label>
-    <button className="btn">Save location</button>
+    <button className="btn" disabled={busy}>Save location</button>
   </form>;
   return <section>
     <h3>Find a piece · {rows.length} matches</h3>
-    <input type="search" aria-label="Find a piece" placeholder="Scan, ID, rack or part" maxLength={400} value={query}
+    <input type="search" disabled={busy} aria-label="Find a piece" placeholder="Scan, ID, rack or part" maxLength={400} value={query}
       onChange={e=>{search(e.target.value);say("");if(e.target.value.toUpperCase().includes("SHOP-")) select("");}}/>
-    <select aria-label="Label sheet" value={scope} onChange={e=>select(e.target.value)}>
+    <select disabled={busy} aria-label="Label sheet" value={scope} onChange={e=>select(e.target.value)}>
       <option value="">All sheets</option>
       {log.sheets.map(s=><option key={s.no} value={s.no}>#{s.no} · {s.stock}</option>)}
     </select>
-    <button className="btn primary" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Print labels ({labels.length})</button>
+    <button className="btn primary" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Print labels ({labels.length}) · PDF</button>
+    <button className="btn" disabled={busy || (!printer && !labels.length)} aria-expanded={printer}
+      onClick={()=>{showPrinter(!printer);say("");}}>B1 Pro…</button>
+    {printer && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
+      <B1Printer labels={labels} units={units} phone={linked} busy={busy} wait={wait}/>
+    </Deferred>}
     {shop?.fixed && !shop.send ? <small>Phone cards are off in Home Assistant. Labels hold the part code.</small> : shop && <div className="btnrow">
       <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} readOnly={shop.fixed} disabled={busy} onChange={e=>{setPhone(e.target.value);setSent(null);say("");}}/></label>
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
@@ -93,7 +102,7 @@ export default function Parts({log,units,status,commit,book}:Props) {
     </div>}
     {linked && labels[0] && <TestLabel address={linked} ticket={labels[0]}/>}
     <p role="status">{message || (!rows.length ? "No match. Check the project and batch." : "Scan with a keyboard scanner or paste the QR text. Scans never mark a part cut.")}</p>
-    <small>Only original indexed pieces with current layouts print. Match the batch and tag for identical parts.</small>
+    <small>{tickets.some(t=>t.scan) ? "Only original indexed pieces with current layouts print. Match the batch and tag for identical parts." : "Choose Include batch index on export to enable part labels."}</small>
     {rows.map(t=>{
       const {s,p,ref,role,key,bag}=t;
       const state=stateOf(t);
