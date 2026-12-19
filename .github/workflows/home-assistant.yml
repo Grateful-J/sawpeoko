@@ -1,0 +1,61 @@
+name: Home Assistant
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/home-assistant.yml"
+      - "home-assistant/**"
+      - "repository.yaml"
+      - "packages/shop-server/**"
+      - "scripts/ha-app.mjs"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'ha-')
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 24
+      # Before publication, use the local installer layout with a tiny page.
+      # A release builds directly from the app store folder and downloads the pinned ZIP.
+      - name: Prepare local package for pull requests
+        if: github.event_name == 'pull_request'
+        run: |
+          npm ci --ignore-scripts
+          mkdir dist
+          echo '<!doctype html><html lang="en"><head><title>Sawpeoko</title></head><body></body></html>' > dist/index.html
+          node scripts/ha-app.mjs --no-build
+      - name: Build and check sidebar access
+        run: |
+          app=home-assistant/sawpeoko
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then app=dist-ha/sawpeoko; fi
+          docker build -t sawpeoko-ha "$app"
+          mkdir -p "$RUNNER_TEMP/data"
+          echo '{"allow_direct_editor":false}' > "$RUNNER_TEMP/data/options.json"
+          docker run -d --name app -v "$RUNNER_TEMP/data:/data" -e SAWPEOKO_INGRESS_FROM=127.0.0.1 sawpeoko-ha
+          trap 'docker logs app' EXIT
+          for i in {1..30}; do
+            if docker logs app 2>&1 | grep -q 'Sawpeoko is up'; then break; fi
+            sleep 1
+          done
+          docker exec app node --input-type=module -e '
+            import assert from "node:assert/strict";
+            const page = await fetch("http://127.0.0.1:8099/");
+            assert.equal(page.status, 200);
+            assert.match(await page.text(), /<html/i);
+            await assert.rejects(fetch("http://127.0.0.1:8080/"), e => e.cause?.code === "ECONNREFUSED");
+          '

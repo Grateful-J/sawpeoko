@@ -4,6 +4,18 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Tests (Home Assistant, 2026-12-18)
+
+- The container test serves a complete HTML page when checking sidebar access on ARM and x86.
+
+### Fixed (Home Assistant startup, 2026-12-18)
+
+- The server loads the app’s network and storage settings under S6. With phone cards off, only the sidebar listener starts.
+
+### Added (Home Assistant, 2026-12-18)
+
+- [Install Sawpeoko from Home Assistant’s app store](docs/HOME-ASSISTANT.md) by adding the GitHub repository. The installer verifies the release download and keeps direct access off by default.
+
 ### Fixed (Room layout, 2026-12-18)
 
 - Adding an appliance immediately after resizing a cabinet waits for the run and countertop to update, so the appliance stays in the room.

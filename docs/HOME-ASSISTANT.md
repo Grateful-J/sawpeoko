@@ -1,30 +1,29 @@
 # Sawpeoko in Home Assistant
 
-Use the signed-in sidebar on [Home Assistant OS](https://www.home-assistant.io/apps/). **No extra port is needed.** For a fresh checkout, [prepare the browser build](../README.md#run-the-browser-build) through `npm run wasm`.
+Use [Home Assistant OS](https://www.home-assistant.io/apps/) on 64-bit ARM or x86. Home Assistant hosts the editor. You can turn your Mac off after installation.
 
-## Install from a Mac
+## Install
 
-1. In **Settings → Apps → Install app**, install **Samba share**. Set a unique password. For a dedicated share, limit `enabled_shares` to `local_apps` and `allow_hosts` to your Mac’s local IP. Save and start [Samba](https://github.com/home-assistant/addons/blob/master/samba/DOCS.md).
-2. In Finder, press **⌘K**, enter `smb://homeassistant.local`, sign in with your Samba credentials and select **local_apps**.
-3. In Terminal, from the Sawpeoko project folder, run
+1. [Add the Sawpeoko repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FGrateful-J%2Fsawpeoko). Confirm your Home Assistant address and choose **Add**.
+2. Go to **Settings → Apps → Install app**. Find **Sawpeoko** under the Sawpeoko repository and choose **Install**. The first build can take a few minutes.
+3. Keep **Protection mode** on. Leave **8080/tcp** blank, **phone_origin** empty and **allow_direct_editor** off. No router port forwarding is needed.
+4. Enable **Start on boot** and **Show in sidebar**, then choose **Start**. Open **Sawpeoko** from the sidebar over HTTPS.
 
-   ```sh
-   npm run ha:app -- --to /Volumes/local_apps
-   ```
+**Adding it manually?** Under **Install app → ⋮ → Repositories**, paste `https://github.com/Grateful-J/sawpeoko` and choose **Add**. Use **⋮ → Check for updates** and refresh if the app is missing. For a failed install, check **Settings → System → Logs → Supervisor** for `sawpeoko`.
 
-   Wait for `ha:app: copied to /Volumes/local_apps/sawpeoko`. Eject the share. If Samba is only for transfers, stop it and turn off **Start on boot**.
-4. Open **Settings → Apps → Install app → ⋮ → Check for updates**. Refresh the page. Under **Local apps**, choose **Sawpeoko → Install → Start**. Turn on **Show in sidebar**.
+## Use and update
 
-## Open and save
+- In **Kitchen**, enable **Cabinet generator** or **Room layout**. Projects stay in each browser. Choose **File → Save As** to keep a `.shz` copy, then **File → Open** on another device.
+- Optional [phone cards and QR labels](../home-assistant/sawpeoko/DOCS.md#phone-cards-optional) require a separate network port. Leave this off for sidebar use.
+- Save your projects and back up the app before choosing **Settings → Apps → Sawpeoko → Update**. Simulate CNC files in Carbide Create and test on scrap before cutting.
 
-Open **Sawpeoko** in the sidebar over HTTPS. Keep **Protection mode** on. Leave **8080/tcp** empty, **phone_origin** unset and **allow_direct_editor** off.
+## Moving from a local install
 
-Choose **Kitchen** to enable the cabinet generator. Projects stay in each browser. Use **File → Save As** to save a `.shz` file, then **File → Open** on another device.
+The repository installs a separate app. In each original browser, save your projects from the old app or address first. Stop the old app, install the new one above and open your saved files. Confirm they work before removing the old app. Send phone cards again if needed. See [old address recovery](../home-assistant/sawpeoko/DOCS.md#recover-a-project-from-the-old-address).
 
-For QR labels, open **Settings → Apps → Sawpeoko → Documentation** or read [Phone cards](../home-assistant/sawpeoko/DOCS.md#phone-cards-optional).
+<details>
+<summary>Build a local copy on a Mac</summary>
 
-## Update
+[Prepare the browser build](../README.md#run-the-browser-build) through `npm run wasm`. Install [Samba share](https://github.com/home-assistant/addons/blob/master/samba/DOCS.md) with a unique password, limited to `local_apps` and your Mac’s local IP. Start Samba, press **⌘K** in Finder and connect to `smb://homeassistant.local`. Mount **local_apps**. From the project folder run `npm run ha:app -- --to /Volumes/local_apps`. Eject the share and stop Samba if used only for transfers. Check for updates, then choose **Local apps → Sawpeoko → Install** or **Update**.
 
-Back up Sawpeoko. If you used the old port 8765, save projects there first and clear the old **8080/tcp** mapping. Never forward that port on your router. Start Samba, repeat steps 2–3, then choose **Settings → Apps → Sawpeoko → Update**.
-
-Missing app or update? [Check for updates](https://contributors.home-assistant.io/apps/first-app/) again. Check **Settings → System → Logs → Supervisor** for `sawpeoko`.
+</details>

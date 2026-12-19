@@ -6,7 +6,7 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 
 > **Check before you cut.** This is one shop's tool. Your machine, bits and sheets are different: run the test cuts first.
 
-[Set up Sawpeoko in Home Assistant](docs/HOME-ASSISTANT.md) to use the signed-in sidebar on a Mac, tablet or phone.
+[Add to Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FGrateful-J%2Fsawpeoko) · [Install, use and update Sawpeoko](docs/HOME-ASSISTANT.md)
 
 ## The shop it is built for
 

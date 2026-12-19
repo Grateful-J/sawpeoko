@@ -205,6 +205,7 @@ describe("Home Assistant network settings", () => {
     expect(manifest).toMatch(/^  allow_direct_editor: false$/m);
     expect(manifest).toContain('watchdog: "tcp://[HOST]:8099"');
     const docker = readFileSync("home-assistant/sawpeoko/Dockerfile", "utf8");
+    expect(docker).toContain('CMD [ "/command/with-contenv", "node", "/app/server.mjs" ]');
     expect(docker).toContain("ENV SAWPEOKO_PORT=0");
     expect(docker).toContain("ENV SAWPEOKO_HA_OPTIONS=/data/options.json");
   });
