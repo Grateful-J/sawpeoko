@@ -206,7 +206,12 @@ Match the printed model number or description to the box. Enter the quantity you
 
 **Unchecked** shows what to verify. **To buy** shows the remaining order after subtracting matching inventory. Shortages are calculated separately for each model and unit before extras. Suggested purchases use Shopping list pack sizes and overage. When the item description specifies a pack and no pack size is set, the tab also shows how many such packs cover the order. Set the pack size in Shopping list for pricing.
 
-A fresh inch cabinet draft starts with the 533 mm Blum TANDEM 563H5330B and its T51.1901 locking devices. A box too shallow for it stops with a message. Choose a different length or Automatic under Hardware if you have different runners. Saved drafts keep their selection. Standard full-overlay soft-close doors already use 71B3550 hinges and 173L8100 plates.
+**Drawer runners.** A fresh inch draft starts with the ordered 21-inch Blum TANDEM 563H5330B and T51.1901 locking devices. Applying Project setup or changing display units keeps the draft’s runner selection.
+
+- For a shallow box, review any proposed depth and pull position against the room and adjacent doors. The pull screw needs to clear the cabinet.
+- If you have different runners, choose **Hardware → Length**. **Automatic** picks the longest runner that fits. Check the part number before cutting.
+
+Standard full-overlay soft-close doors use 71B3550 hinges and 173L8100 plates.
 
 The shop confirmed one **4VLWCSC-1550DM-1** Value Line kit. New inventory starts with it. Existing counts stay as entered. Choose **Use order (1)** if this kit is missing from the saved inventory. The first waste preset is **Value Line 4VLWCSC-1550DM-1**. The slim **4WCSC-1550DM-1** requires a different kit.
 

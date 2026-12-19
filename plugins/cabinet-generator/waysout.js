@@ -30,7 +30,7 @@ function around(at, step, far, least) {
 const counts = (at, least, most) => [...Array.from({ length: Math.max(0, at - least) }, (_, i) => at - 1 - i), ...Array.from({ length: Math.max(0, most - at) }, (_, i) => at + 1 + i)];
 /** A length of the cabinet, in kitchen steps: 1/2 in or 10 mm, up to 24 in (600 mm) away. @param {"width" | "height" | "depth"} key @returns {Knob["tries"]} */
 const size = (key) => (s, metric) => around(s[key], metric ? 10 * MM : 0.5 * IN, metric ? 600 * MM : 24 * IN, metric ? 150 * MM : 6 * IN).map((v) => ({ [key]: v }));
-/** A small length: sixteenths, thirty-seconds or half millimetres. @param {"dadoDepth" | "backGrooveDepth" | "backInset" | "gap"} key @param {number} inch @param {number} mm @param {number} far @returns {Knob["tries"]} */
+/** A small length: sixteenths, thirty-seconds or half millimetres. @param {"dadoDepth" | "backGrooveDepth" | "backInset" | "gap" | "doorPullEnd"} key @param {number} inch @param {number} mm @param {number} far @returns {Knob["tries"]} */
 const small = (key, inch, mm, far) => (s, metric) => around(s[key], metric ? mm * MM : inch * IN, far * IN, metric ? mm * MM : inch * IN).map((v) => ({ [key]: v }));
 /** One other value, when it is not that already. @param {Partial<Sizes>} to @returns {Knob["tries"]} */
 const other = (to) => (s) => (Object.entries(to).every(([k, v]) => /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (s))[k] === v) ? [] : [to]);
@@ -80,6 +80,9 @@ const KNOBS = [
   { cost: 2, word: /single door/i, tries: other({ doors: "one" }), label: () => "A single door" },
   { cost: 2, word: /pair of doors|two doors/i, tries: other({ doors: "two" }), label: () => "A pair of doors" },
   { cost: 2, word: /grain/i, tries: other({ grainMatch: false }), label: () => "No grain matching" },
+  // Stacked doors measure from opposite ends. Try the same starting increments
+  // as the hinge offset, keeping the handle spacing and the door heights fixed.
+  { cost: 2, word: /keep the pull holes at least .* from the door's (top|bottom) edge/i, only: true, tries: small("doorPullEnd", 0.25, 5, 3), label: (s, say) => `Door pulls ${say(s.doorPullEnd)} from the chosen end` },
   { cost: 2, word: /drawer pull/i, tries: other({ drawerPull: "center" }), label: () => "Drawer pulls in the middle" },
   { cost: 2, word: /one bin/i, tries: other({ trashBins: "one" }), label: () => "One bin" },
   { cost: 2, word: /side by side in a wider/i, tries: other({ trashBins: "side" }), label: () => "Two bins side by side" },
