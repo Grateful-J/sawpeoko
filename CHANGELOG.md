@@ -12,6 +12,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Assembly sheets open with a hardware guide: a page for each kind of hardware in the job, in the order it goes in, with its tools, screws, steps and sources. Drawings show where the locking-device screws go (through the tab into the box front, never up into the bottom), the drawer-face screw holes and the rear hook holes. Each cabinet's steps name the guide page for its hardware.
 
+### Tests (dog bone corner, 2026-12-18)
+
+- A scrap file for the open square at the front corners of a top: one corner as cut today, one with an ear in the side's groove and a dog bone in the top's notch, to hold side by side. No cabinet is cut this way. See `docs/HARDWARE-TESTS.md`.
+
 ### Tests (Home Assistant, 2026-12-18)
 
 - The container test serves a complete HTML page when checking sidebar access on ARM and x86.
