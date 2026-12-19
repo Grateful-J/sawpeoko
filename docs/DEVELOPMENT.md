@@ -176,7 +176,7 @@ node scripts/capture-lane07.mjs --url http://localhost:5197 --out ../_captures
 
 ### Browser input across platforms
 
-Test typing ahead with a held kernel reply in `e2e/tool-switch.spec.ts`. Start a measurement before the queued shortcuts finish, check the text again after the tool activates, then verify the resulting volume. For a placement after a room refit, use `placeAt` in `e2e/kitchen.ts` so preview and click use the same screen point.
+Test typing ahead with a held kernel reply in `e2e/tool-switch.spec.ts`. Start a measurement before the queued shortcuts finish, check the text again after the tool activates, then verify the resulting volume. Room tools can refit the view when activated. Use `drawRun` or `drawRunA` in `e2e/kitchen.ts` to wait for the camera before locating the first point. Use `placeAt` so the cabinet preview and click share a screen point.
 
 Use Playwright’s `ControlOrMeta` for a click that toggles selection. Control-click on macOS can open a context menu. Assert each selected row before dragging. After undo or redo, a remembered point can guide a new sketch. When testing erasure, check the shape and its dimensions before the sweep. A curve ID is local to its sketch. Test selections across owners as well as within one sketch.
 
