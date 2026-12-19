@@ -4,6 +4,14 @@ Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTT
 
 - In **Kitchen**, enable **Cabinet generator** to create cabinets or **Room layout** to draw walls.
 
+## First pass after updating
+
+1. Back up the app and save your current project before updating. Open **Sawpeoko** from the sidebar and use a copy of your test project. Keep your existing cut files separate.
+2. Go to **File → Home Assistant projects…** and save the test project. Reopen it on a second device and check the project revision, sheet and rack.
+3. For an indexed job, use **Cut list → Progress → Shop Mode → Parts & labels**. With phone cards configured below, choose **Send to phones** and scan the on-screen QR. Check the part, rack and assembly step before printing.
+4. Open **B1 Pro…** and match the white roll to **40 × 20 mm** or **50 × 30 mm**. Choose **Save roll and layout**. Test one sticker first. If the browser cannot connect to the printer, use **Save for Niimbell**.
+5. Pair the phone as described below. On the test piece, save **Needs re-pass** with a note and check **Phone updates**. After inspecting the piece, use **Open** or **Complete** as appropriate. Reopen **Report history** and confirm both entries. Check that the cut record is unchanged.
+
 ## One project for the shop
 
 Use the sidebar on each device. Everyone with access to this app can read and edit shared projects. Leave the network port closed for this workflow.
