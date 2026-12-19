@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Shop Mode, 2026-12-19)
+
+- **Parts & labels → B1 Pro…** previews and prints one sticker or all matching parts over Bluetooth or USB on 40 × 20 or 50 × 30 mm white rolls. Save the displayed sticker for Niimbell when direct printing is unavailable.
+
 ### Fixed (Saving a job, 2026-12-19)
 
 - Chrome will not save straight into Desktop, Documents or Downloads, so Build plans, CNC files and Carbide Create files seemed unable to save anywhere. Now the message says so, with **Pick a folder** (pick or make a folder inside one) and **Save as .zip** (the Desktop is fine). The files are the same as before.

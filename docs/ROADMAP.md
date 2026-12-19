@@ -39,7 +39,7 @@ Ranked by value to a 4 x 4 cabinet shop.
 | 3 | **Machine time per sheet and per job** | Plan the day, and know when the track saw work fits in. Computed from the shop's own feeds, labelled an estimate. | Carbide's rapid speed for the 5 Pro is not published in a readable spec (a forum post quotes 5,000 mm/min), so it starts as a typed value. |
 | 4 | **4 x 8 sheets on the 4 x 4 bed, tiled** | Today a 4 x 8 sheet is split on the track saw and each half nested. Tiling cuts one sheet in two registered setups. Carbide Create has it only in Pro. | The registration method (pins or a fence) chosen by the owner |
 | 5 | **Toolpath order you can trust** | Holes, then dados and pockets, then outlines; small parts before big ones; a part never cut free before its last pocket. Forum consensus (opinion), and what the skin already assumes. | Nothing new |
-| 6 | **Part labels** | A label per part with cabinet, part and edge marks, on the job sheet and as printable stickers, so assembly and banding go quickly. | A label printer size from the owner |
+| 6 | **Part labels** | A label per part with cabinet, part and edge marks, on the job sheet and as printable stickers, so assembly and banding go quickly. | [Shop Mode stickers](PROGRESS.md#b1-pro-stickers) for NIIMBOT B1 Pro on 40 × 20 and 50 × 30 mm rolls. Awaiting a printer test. |
 | 7 | **Sheet out of square** | A sheet can sit up to 1/2 in out of square on the bed. The planner keeps that margin, and the job sheet says where to measure. | Built in part (edge margin); the measuring steps are next |
 | 8 | **Dogbones and T-bones** | Inside corners for joinery that the bit cannot make square, drawn for you where a part needs them. | Only for joints that need it: frameless boxes rarely do |
 | 9 | **Remnants** | The emptiest sheet of each stock is cut last, so a failed part goes in its empty area ([PROGRESS.md](PROGRESS.md)). Laying parts on loose offcuts is not built: in the owner's kitchen it would add little. | Built in part |
@@ -71,9 +71,8 @@ Carried over from the work so far. Nothing here is built until its numbers are q
 
 1. **Bit changes:** how long does one take with the spindle? Time one and type it in Project setup > Bits. The app starts at 4 minutes, a guess.
 2. **Tiling:** registration pins in the spoilboard, or a fence and a stop?
-3. **Labels:** what label printer or sticker size?
-4. **Remnants:** the smallest offcut worth keeping?
-5. The five open questions from the stock work, at the end of this page.
+3. **Remnants:** the smallest offcut worth keeping?
+4. The five open questions from the stock work, at the end of this page.
 
 ---
 

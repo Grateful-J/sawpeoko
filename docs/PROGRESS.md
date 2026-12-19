@@ -114,7 +114,17 @@ Use **Shop Mode → Parts & labels** to select a sheet or search by role, name, 
 
 An indexed export gives each assembly and its members IDs stored with the project. A surviving model link can carry them through a rename. A unique matching name can carry them through a rebuild. Duplicate names and changed links need review. The short role code (such as I1-LS) may repeat. Match the batch, sheet and tag on the label. A new export gives the physical copy a different QR even for the same design role. Its rack starts empty. Mark failed parts in Progress and set them aside.
 
-Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. The QR contains a local lookup key, with no URL, machine command or automatic progress change.
+Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. The QR contains a local lookup key. After **Send to phones**, it links to the current part card instead. Scanning never changes progress or sends a machine command.
+
+### B1 Pro stickers
+
+1. Choose **Include batch index** when exporting. In **Progress → Shop Mode → Parts & labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
+2. Open **B1 Pro…** and match the white roll to **40 × 20 mm** or **50 × 30 mm**. The first number is across the head. Check the loaded roll yourself. The printer may not report its size. The default is gap labels, with black marks supported when reported.
+3. In Chrome or Edge on HTTPS or localhost, use **Connect Bluetooth** or **Connect USB** (Web Serial). Close other apps using the printer. Choose only the B1 Pro.
+4. Use **Previous** and **Next** to find a sticker. **Print this sticker** sends one. Check alignment, batch, sheet and tag, then scan the QR. Long names may be shortened. Use the assembly drawing for edge details.
+5. **Print all** includes the test piece and every other printable match. **Stop sending** stops before the next sticker. The printer can finish stickers it has already received. Check the last printed tag before retrying.
+
+If the browser cannot reach the printer, **Save for Niimbell** saves the displayed sticker as a single image in a JSON label. In [Niimbell](https://github.com/Grateful-J/niimbell), choose the storage icon → **Import**, select the card, then **Load → Preview**. Check the roll before printing. Treat the file like a part label, including any phone link.
 
 ### Credit a finished pilot once
 
