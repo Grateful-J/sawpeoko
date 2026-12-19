@@ -1,11 +1,12 @@
 // Project setup: the few questions that used to be answered in four places, asked once at the
-// start of a project, in order. Nothing is changed until Apply; then one Apply sets the stock
+// start of a project, in order. Machine and cabinet settings wait for Apply; then one Apply sets the stock
 // library and nesting (one undo step), CNC setup and the cabinet panel (src/cam/project.ts).
 import { lazy, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChanges } from "./ProjectCnc";
 import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
-import type { KernelOp, Nesting, StockLibrary } from "../kernel/types";
+import type { Inventory } from "./ProjectHardware";
+import type { CutList, CutOptions, KernelOp, Nesting, StockLibrary } from "../kernel/types";
 import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, SPINDLE_RPM_START, startSheets, defaultBits, CHANGE_MINUTES_START, blankBit, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
 import { stockNotes } from "../cam/stockNotes";
 import { VFD_RPM } from "../cam/data";
@@ -23,6 +24,8 @@ import { Deferred } from "./Deferred";
 import type { WallData } from "./WallSurvey";
 
 const BlankPreview=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankPreview})));
+const ProjectHardware = lazy(() => import("./ProjectHardware"));
+const ProjectRoomCheck = lazy(() => import("./ProjectRoomCheck"));
 const WallSurvey = lazy(() => import("./WallSurvey"));
 
 export interface ProjectSetupDialogProps {
@@ -32,7 +35,8 @@ export interface ProjectSetupDialogProps {
   units: UnitSystem;
   rounding: Units;
   nesting: Nesting | null;
-  kernel?: { stockLibrary(): Promise<StockLibrary>; blankPreview?(op:KernelOp):Promise<Nesting> } | null;
+  inventory?: Inventory;
+  kernel?: { cutList?(options: CutOptions): Promise<CutList>; stockLibrary(): Promise<StockLibrary>; blankPreview?(op:KernelOp):Promise<Nesting> } | null;
   /** CNC setup's bits, with the project bits added. */
   tools: Tool[];
   initial: ProjectSetup;
@@ -42,7 +46,7 @@ export interface ProjectSetupDialogProps {
   onClose: () => void;
 }
 
-type Step = "hardware" | "head" | "stock" | "bits" | "cabinets" | "check";
+type Step = "hardware" | "shop" | "head" | "stock" | "bits" | "cabinets" | "check";
 
 const ORDERS = { "": "Stock order", all: "Group carcasses", lowers: "Lowers first", uppers: "Uppers first" } as const;
 
@@ -75,7 +79,7 @@ function NoGrain({ checked, onChange, field }: { checked: boolean; onChange: (v:
 
 export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const [s, setS] = useState<ProjectSetup>(p.initial);
-  const [step, showStep] = useState<Step>(p.start ?? "hardware");
+  const [step, showStep] = useState<Step>(p.start ?? "shop");
   const [walls, showWalls] = useState(false);
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLElement>(null);
@@ -92,13 +96,14 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const set = (patch: Partial<ProjectSetup>) => setS((x) => ({ ...x, ...patch }));
   // The numbers run in order, with the CNC steps (Router, Bits) or without.
   const order: [Step, string][] = [
-    ["hardware", "Hardware"],
+    ["shop", "Shop"],
     ...(s.cnc ? ([["head", "Router"]] as [Step, string][]) : []),
     ["stock", "Stock"],
     ...(s.cnc ? ([["bits", "Bits"]] as [Step, string][]) : []),
     ["cabinets", "Cabinets"],
     ["check", "Check"],
   ];
+  const inventoryOpen = step === "hardware";
   const steps: [Step, string][] = order.map(([id, name], i) => [id, `${i + 1} · ${name}`]);
   const at = Math.max(0, steps.findIndex(([id]) => id === step));
   const last = at === steps.length - 1;
@@ -189,6 +194,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const noteList = notes.length > 0 && <ul className="project-list stock-notes" aria-label="Thicknesses to look at again">
     {notes.map(n => <li key={n.field} data-note={n.field}>{n.text}{n.fix && <> <button className="linkish" type="button" onClick={() => set(n.fix!.patch)}>{n.fix.label}</button></>}</li>)}
   </ul>;
+  const checkStock = drawn.filter(r => r.status === "none" || r.status === "off").reduce((sum, r) => sum + r.count, 0);
   const measure = (label: string, thickness: number | null, key = label) => (
     <button type="button" className="btn" key={key} onClick={() => setStep("stock")}>
       <span>{label}</span>
@@ -231,7 +237,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     >
       <header>
         <b>Project setup</b>
-        <small>{p.fromFile ? "This file's sheets and heights, this computer's machine and bits" : "Set once for new cabinets and CNC jobs"}</small>
+        <small>{inventoryOpen ? "Hardware on this device" : p.fromFile ? "This file's sheets and heights, this computer's machine and bits" : "Set once for new cabinets and CNC jobs"}</small>
       </header>
       <div className="tabs cam-tabs" role="tablist" aria-label="Project setup">
         {steps.map(([id, label]) => (
@@ -239,10 +245,17 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             {label}
           </button>
         ))}
+        {p.inventory && <button type="button" role="tab" data-tab="hardware" aria-selected={inventoryOpen} onClick={() => setStep("hardware")}>Hardware</button>}
       </div>
 
-      {step === "hardware" ? (
-        <div role="tabpanel" aria-label="Hardware" className="cam-panel">
+      {inventoryOpen && p.inventory && <div role="tabpanel" aria-label="Hardware" className="cam-panel">
+        <Deferred what="Hardware" fallback={<p role="status">Loading hardware…</p>} fail={text => { showStep("shop"); setNotice(text); }}>
+          <ProjectHardware {...p.inventory} kernel={p.kernel} rounding={p.rounding} />
+        </Deferred>
+      </div>}
+
+      {step === "shop" ? (
+        <div role="tabpanel" aria-label="Shop" className="cam-panel">
           {p.wallData && <div className="cam-next">
             <button className="btn" type="button" onClick={() => showWalls(true)}>Wall measurements…</button>
             <small role="status">{notice || "Vents, outlets and microwave fit in this model"}</small>
@@ -459,6 +472,27 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
 
       {step === "check" ? (
         <div role="tabpanel" aria-label="Check" className="cam-panel">
+          <section aria-label="Before cutting">
+            <h5>Before cutting</h5>
+            <ul className="project-list">
+              <li>Check stock with calipers. {checkStock > 0 && <strong>Missing or mismatched thickness · {checkStock} parts. </strong>}
+                {notes.length > 0 && <strong>Stock notes · {notes.length}. </strong>}{edit("stock", "Review stock")}</li>
+              {!p.nesting?.pieces.length && <li>Open Nesting to check the full layout.</li>}
+              {p.nesting?.visible_only && <li>Visible parts only. Check the full layout with hidden parts included.</li>}
+              {!!p.nesting?.unplaced.length && <li>Unplaced parts · {p.nesting.unplaced.length}. Review in Nesting.</li>}
+              {p.inventory && <li>
+                <Deferred what="Hardware counts" fallback={<span>Counting hardware…</span>} fail={setNotice}>
+                  <ProjectHardware {...p.inventory} kernel={p.kernel} rounding={p.rounding} summary />
+                </Deferred>{" "}{edit("hardware", "Review hardware")}
+              </li>}
+              {p.wallData?.rooms != null && <li>
+                <Deferred what="Room checks" fallback={<span>Checking room…</span>} fail={setNotice}>
+                  <ProjectRoomCheck data={p.wallData} metric={metric} />
+                </Deferred>{" "}
+                <button type="button" className="linkish" onClick={() => showWalls(true)}>Check wall measurements</button></li>}
+              {s.cnc && <li>Confirm the installed tools and workholding. Simulate in Carbide Create before cutting.</li>}
+            </ul>
+          </section>
           {s.cnc && blank && <>
             <h5>Preferred {blank.x?"X":"Y"} · {exactU(blank.size,p.rounding)}</h5>
             {plan && !problem && p.kernel && <Deferred what="Batch preview" fallback={<p>Loading batch preview…</p>} fail={setError}>
@@ -474,7 +508,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           </div>
           {noteList}
           <p className="note">Cabinets already made keep their sizes. Those drawn for another sheet are listed in Kitchen, with one button to redraw them.</p>
-          <div className="setup-section"><h5>Cut order · {ORDERS[s.cutOrder ?? ""]}</h5>{edit("hardware", "Edit order")}</div>
+          <div className="setup-section"><h5>Cut order · {ORDERS[s.cutOrder ?? ""]}</h5>{edit("shop", "Edit order")}</div>
           {s.cnc && <>
             <div className="setup-section"><h5>{s.head === "spindle" ? "VFD spindle" : "Compact Router"}</h5>{edit("head", "Edit CNC preferences")}</div>
             <CncSummary stocks={stocks} d={cnc} metric={metric} />
@@ -573,7 +607,9 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             Back
           </button>
         ) : null}
-        {last ? (
+        {inventoryOpen ? (
+          <button type="button" className="btn" onClick={() => setStep("shop")}>Back to setup</button>
+        ) : last ? (
           <button type="button" className="btn primary" disabled={!!problem} title={problem ?? "Set the stock, nesting, CNC setup and cabinet panel to these answers"} onClick={apply} data-action="project-apply">
             Apply
           </button>
@@ -583,7 +619,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           </button>
         )}
         <button type="button" className="btn" onClick={p.onClose}>
-          Cancel
+          {inventoryOpen ? "Close without applying setup" : "Cancel"}
         </button>
       </div>
     </section>

@@ -123,6 +123,8 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 
 **In the app.** Start from a blind upper, left or right, or a spice rack with storage above. The default narrow pull-out and the door baskets model purchased organizers. The open rack cuts the shelves. Room layout includes an adjustable hood over a range and open or closed corner uppers. The L-shaped option fits unequal walls, shows gaps to windows and hoods, and mixes shelves, Lazy Susans, pull-out trays and glass rails by level.
 
+**Upper options.** [Compare four window-wall layouts](../examples/upper-cabinets/README.md) with editable upper pairs and a door swing study.
+
 **Base storage.** A pan base holds a removable rack and cookware under a shelf. Convert an end blind base without moving its accessible edge, then provide separate support over any unused corner. A [two-tier Lazy Susan](research/turntable-base.md) can be planned independently of the upper in Room layout.
 
 **Waiting on specifications.** The hood and both corner shapes in Room layout are for planning. Cutting a shroud, machining the diagonal cabinet and drilling for a purchased organizer still need maker details. What was read and what the owner needs to look up is in `docs/research/corner-suite-sources.md`, `blum-blind-corner-hinge.md`, `lazy-susan-sources.md`, `floating-shelf-sources.md`, `bottle-and-stemware-sources.md` and `feature-pieces-sources.md`.
@@ -145,15 +147,15 @@ The shop now buys 3/4 in sheets laminated on both sides and plain 3/4 in Baltic 
 
 ## 2b. The hardware on hand
 
-Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pairs of TANDEM 563H5330B 21 in runners, 18 T51.1901 locking devices each hand, and one Rev-A-Shelf 4VLWCSC-1550DM-1 waste pull-out.
+Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pairs of TANDEM 563H5330B 21 in runners, 18 T51.1901 locking devices each hand, and one Rev-A-Shelf Value Line 4VLWCSC-1550DM-1 waste pull-out (box model confirmed December 17).
 
 | Step | What you get | Status |
 |---|---|---|
 | The planner's hardware is the order's | In an inch document every door takes 71B3550 hinges on 173L8100 plates, bored for them, and every drawer on a 23 1/4 in deep base takes the 21 in 563H5330B with T51.1901 devices. Checked by running the planner on the starting cabinets. | Already so |
-| The ordered runner, not the longest that fits | Project setup's **Apply** starts new inch cabinets on the 21 in runner; a drawer cabinet too shallow for it is refused. A cabinet already made keeps its own. | Built |
-| What the kitchen needs against what was ordered | The shopping list has the order on hand and says what is short. | Built |
+| The ordered runner, not the longest that fits | The first inch draft and Project setup’s **Apply** start new inch cabinets on the 21 in runner; a drawer cabinet too shallow for it is refused. A cabinet already made keeps its own. | Built |
+| What the kitchen needs against what was ordered | Project setup → Hardware and Shopping list share the order. Verify each model and count, then filter to what is short. | Built |
 | All of it tried in scrap | Three scrap pieces with the holes for hinges, plates, pulls, pins and runner hooks, as Carbide Create files, and a log of what fitted: [HARDWARE-TESTS.md](HARDWARE-TESTS.md). | **3/4 in hardware passed 2026-12-16**, on one board with every hole. Left: the 1/2 in and 1/4 in scrap, the locking devices and the dealer's laminated sheet |
-| The bought waste pull-out | **Trash pull-out · slim, Rev-A-Shelf 4WCSC**: a plain 13 3/4 x 24 in box with one front on the unit's own brackets, refused under 12 x 22 1/8 x 23 5/8 in inside. The ordered 4VLWCSC stays under Pull-out (11 3/4 in inside). Retailers' figures (`docs/research/hardware-sources.md`): measure the unit before cutting. | Built |
+| Waste pull-out choices | **Trash pull-out · slim, Rev-A-Shelf 4WCSC**: a plain 13 3/4 x 24 in box with one front on the unit's own brackets, refused under 12 x 22 1/8 x 23 5/8 in inside. The first waste preset is the purchased 4VLWCSC (11 3/4 in inside), with [eight optional marks](research/rev-a-shelf-4vlwcsc-sources.md). Retailers' figures (`docs/research/hardware-sources.md`): measure the unit before cutting. | Built |
 
 ## 2d. Sinks and mixed cabinets
 
@@ -198,6 +200,7 @@ Ordered in December 2026: 70 Blum 71B3550 hinges and 70 173L8100 plates, 18 pair
 | Step | What you get | Status |
 |---|---|---|
 | What is cut and what is left | **Cut list > Progress**: mark sheets cut and parts failed, cut the cabinet you want first, lay out only what is left, and see what a changed measurement does to parts already cut ([PROGRESS.md](PROGRESS.md)). | Built |
+| Every device in the house | Sawpeoko in the signed-in Home Assistant sidebar, with optional read-only cards on a trusted network ([HOME-ASSISTANT.md](HOME-ASSISTANT.md)). A scanned part label opens that part's card on a phone (**Shop Mode › Parts & labels › Send to phones**). | Built 2026-12-18, not installed yet |
 
 ## 5. Review by a chat agent
 

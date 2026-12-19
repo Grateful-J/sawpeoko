@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { action, empty, fld, generate, graph, openSection, panel, pick, rows, selectCabinet, start } from "./kitchen";
 import { cutRowsM, openProjectSetup } from "./project";
 
-// Project setup > Hardware: one style, spacing and finish for upper and lower doors and drawers. Every cabinet is made with them,
+// Project setup > Shop: one style, spacing and finish for upper and lower doors and drawers. Every cabinet is made with them,
 // drawn; one cabinet may have its own; and a change of mind is one button for the rest.
 
 const HANDLE = "Cabinet pull";

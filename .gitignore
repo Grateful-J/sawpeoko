@@ -12,6 +12,10 @@ dist-e2e/
 dist-site/
 # packed plugins (npm run plugin:pack)
 dist-plugins/
+# the Home Assistant app, built (npm run ha:app)
+dist-ha/
+# parts sent to a shop server run from here (packages/shop-server, SAWPEOKO_DATA)
+packages/shop-server/data/
 .env
 src-tauri/target/
 src-tauri/gen/schemas/

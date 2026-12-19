@@ -223,17 +223,29 @@ export interface ShopPrefs {
   countLeftOut: boolean;
   /** Hardware already bought, by row key, in the row's unit. Absent: none. */
   onHand: Record<string, number>;
+  /** Model (or description) and on-hand count checked together, including zero. */
+  verified?: Record<string, number>;
 }
 
 /** The shop's order of December 2026 (the owner's parts list): what is on hand to start with. */
 export const ORDERED: Readonly<Record<string, number>> = {
+  "sku|4VLWCSC-1550DM-1|each": 1,
   "sku|71B3550|each": 70,
   "sku|173L8100|each": 70,
   "sku|563H5330B|pair": 18,
   "sku|T51.1901 R|each": 18,
   "sku|T51.1901 L|each": 18,
-  "sku|4VLWCSC-1550DM-1|each": 1,
 };
+
+/** Editing either inventory view invalidates the previous check, even if the count is later restored. */
+export function withCount(prefs: ShopPrefs, key: string, count: number): ShopPrefs {
+  const onHand = { ...prefs.onHand };
+  const verified = { ...prefs.verified };
+  delete verified[key];
+  if (count) onHand[key] = count;
+  else delete onHand[key];
+  return { ...prefs, onHand, verified };
+}
 
 /** How many of a row are on hand; null when none of it is. */
 export function haveOf(row: Pick<ShopRow, "key">, prefs: Pick<ShopPrefs, "onHand">): number | null {

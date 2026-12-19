@@ -1,0 +1,258 @@
+// @vitest-environment node
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { createServer, request, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { MOST_JOBS, MOST_PARTS, partsStore, sendable } from "./parts.mjs";
+import { homeAssistantSettings, settings, shopHandler } from "./server.mjs";
+
+let dir: string, root: string;
+vi.mock("node:fs/promises", { spy: true });
+const servers: Server[] = [];
+const code = (n: number) => "SHOP-" + n.toString(16).toUpperCase().padStart(64, "0");
+const part = (n: number, extra: Record<string, unknown> = {}) => ({ scan: code(n), role: "I1-LS", name: "Left side", cab: "I1 · Single", rack: "A3", ...extra });
+const job = (parts: unknown[], more: Record<string, unknown> = {}) => ({ v: 1, job: "Kitchen", phone: "http://homeassistant.local:8765", parts, ...more });
+
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "shop-parts-"));
+  root = join(dir, "www");
+  mkdirSync(root);
+  writeFileSync(join(root, "index.html"), "<!doctype html><title>Sawpeoko</title>");
+});
+afterAll(() => {
+  for (const s of servers) s.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function serve(handler: Parameters<typeof createServer>[1]) {
+  const s = createServer(handler);
+  servers.push(s);
+  await new Promise<void>((done) => s.listen(0, "127.0.0.1", done));
+  return (s.address() as AddressInfo).port;
+}
+function call(port: number, method: string, path: string, body?: string, headers: Record<string, string> = {}) {
+  return new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; text: string }>((done, fail) => {
+    const r = request({ host: "127.0.0.1", port, path, method, headers: body === undefined ? headers : { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)), ...headers } }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => done({ status: res.statusCode ?? 0, headers: res.headers, text: Buffer.concat(chunks).toString() }));
+    });
+    r.on("error", fail);
+    r.end(body);
+  });
+}
+function ports(data: string) {
+  const parts = partsStore(data);
+  return Promise.all([serve(shopHandler(root, { parts })), serve(shopHandler(root, { parts, send: true }))]);
+}
+
+describe("part cards", () => {
+  it("are sent from the sidebar's port and read on the network's", async () => {
+    const [lan, sidebar] = await ports(join(dir, "a"));
+    expect(JSON.parse((await call(lan, "GET", "/api/shop")).text)).toEqual({ send: false, phone: null, parts: 0 });
+    expect(JSON.parse((await call(sidebar, "GET", "/api/shop")).text)).toEqual({ send: true, phone: null, parts: 0 });
+    const refused = await call(lan, "PUT", "/api/parts", JSON.stringify(job([part(1)])));
+    expect([refused.status, refused.text.trim()]).toEqual([403, "Send from Sawpeoko in Home Assistant's sidebar."]);
+    expect((await call(lan, "GET", "/P/" + code(1))).status).toBe(404);
+    const sent = await call(sidebar, "PUT", "/api/parts", JSON.stringify(job([part(1), part(2, { name: "Right side", rack: undefined })])));
+    expect([sent.status, JSON.parse(sent.text)]).toEqual([200, { parts: 2 }]);
+    expect(JSON.parse((await call(lan, "GET", "/api/shop")).text)).toEqual({ send: false, phone: "http://homeassistant.local:8765", parts: 2 });
+    const card = await call(lan, "GET", "/P/" + code(1));
+    expect(card.status).toBe(200);
+    expect(card.headers["content-security-policy"]).toContain("default-src 'none'");
+    expect(card.text).toContain("Rack A3");
+    expect(card.text).toContain("I1-LS");
+    expect(card.text).toContain("I1 · Single");
+    // A phone camera may hand the link over in lower case.
+    expect((await call(lan, "GET", "/p/" + code(1).toLowerCase())).status).toBe(200);
+    expect((await call(lan, "GET", "/P/" + code(2))).text).toContain("No rack saved");
+    const missing = await call(lan, "GET", "/P/" + code(3));
+    expect([missing.status, missing.text.includes("Send to phones")]).toEqual([404, true]);
+    for (const path of ["/P/", "/P", "/P/SHOP-12", "/P/%3Cscript%3E"]) expect((await call(lan, "GET", path)).status).toBe(404);
+    expect((await call(lan, "POST", "/P/" + code(1))).status).toBe(405);
+  });
+
+  it("never runs what a part is named", async () => {
+    const [lan, sidebar] = await ports(join(dir, "b"));
+    const name = `<script>alert(1)</script>"'&`;
+    await call(sidebar, "PUT", "/api/parts", JSON.stringify(job([part(7, { name, rack: "<img src=x onerror=alert(1)>" })])));
+    const card = (await call(lan, "GET", "/P/" + code(7))).text;
+    expect(card).not.toContain("<script>alert");
+    expect(card).not.toContain("<img");
+    expect(card).toContain("&#60;script&#62;alert(1)&#60;/script&#62;&#34;&#39;&#38;");
+  });
+
+  it("refuses a send that cannot be kept, with one line saying what to change", async () => {
+    const [, sidebar] = await ports(join(dir, "c"));
+    const cases: [unknown, RegExp][] = [
+      [job([]), /no parts/],
+      [job([part(1)], { v: 2 }), /needs an update/],
+      [job([part(1)], { job: "" }), /no name/],
+      [job([part(1)], { phone: "http://homeassistant.local:8765/path" }), /http:\/\/name:port/],
+      [job([part(1)], { phone: "ftp://box" }), /http:\/\/name:port/],
+      [job([part(1)], { phone: "http://ho_me:8765" }), /http:\/\/name:port/],
+      [job([{ ...part(1), scan: "SHOP-abc" }]), /Include batch index/],
+      [job([part(1), part(1)]), /Two parts/],
+      [job([{ ...part(1), name: "" }]), /no name/],
+      [job([{ ...part(1), role: undefined }]), /no role/],
+      [job([{ ...part(1), cab: "x".repeat(201) }]), /cab/],
+      [job([{ ...part(1), face: "a\nb" }]), /face/],
+      [job([{ ...part(1), band: 4 }]), /band/],
+      [job([{ ...part(1), map: { w: 1, h: 1, x: -1, y: 0, pw: 1, ph: 1 } }]), /place on the sheet/],
+      [job([{ ...part(1), map: { w: 0, h: 1, x: 0, y: 0, pw: 1, ph: 1 } }]), /place on the sheet/],
+      [job(Array.from({ length: MOST_PARTS + 1 }, (_, i) => part(i))), /one batch at a time/],
+      [[], /Send a job/],
+    ];
+    for (const [input, line] of cases) {
+      const r = await call(sidebar, "PUT", "/api/parts", JSON.stringify(input));
+      expect([r.status, r.text], JSON.stringify(input).slice(0, 80)).toEqual([r.status === 413 ? 413 : 400, expect.stringMatching(line)]);
+    }
+    expect((await call(sidebar, "PUT", "/api/parts", "{nope")).status).toBe(400);
+    expect((await call(sidebar, "PUT", "/api/parts", JSON.stringify(job([part(1)])), { "content-type": "text/plain" })).status).toBe(415);
+    expect((await call(sidebar, "GET", "/api/parts")).status).toBe(405);
+    expect(JSON.parse((await call(sidebar, "GET", "/api/shop")).text).parts).toBe(0);
+  });
+
+  it("keeps only the fields it knows", () => {
+    const s = sendable(job([{ ...part(1), extra: "<b>", map: { w: 2, h: 1, x: 0, y: 0, pw: 1, ph: 1, z: 9 } }]));
+    expect(s.parts[0]).toEqual({ ...part(1), map: { w: 2, h: 1, x: 0, y: 0, pw: 1, ph: 1 } });
+  });
+
+  it("are kept on disk, a job's new send replaces its old one, and the oldest jobs go first", async () => {
+    const data = join(dir, "d");
+    const store = partsStore(data);
+    await store.send(job([part(1), part(2)]), new Date(1000));
+    await store.send(job([part(3)]), new Date(2000));
+    await store.send(job([part(4)], { job: "Bath" }), new Date(3000));
+    const again = partsStore(data);
+    expect(await again.find(code(1))).toBeNull();
+    expect(await again.find(code(3))).toMatchObject({ role: "I1-LS", sent: new Date(2000).toISOString() });
+    expect((await again.shop()).parts).toBe(2);
+    for (let i = 0; i < MOST_JOBS + 2; i++) await again.send(job([part(100 + i)], { job: "J" + i }), new Date(10_000 + i));
+    const kept = JSON.parse(readFileSync(join(data, "parts.json"), "utf8"));
+    expect(Object.keys(kept.jobs)).toHaveLength(MOST_JOBS);
+    expect(kept.jobs.Kitchen).toBeUndefined();
+    expect(await again.find(code(100 + MOST_JOBS + 1))).not.toBeNull();
+  });
+
+  it("sends wait their turn, so none is lost", async () => {
+    const store = partsStore(join(dir, "e"));
+    await Promise.all(Array.from({ length: 20 }, (_, i) => store.send(job([part(i)], { job: "J" + i }))));
+    expect((await partsStore(join(dir, "e")).shop()).parts).toBe(20);
+  });
+
+  it("shares the first read across lookups and sends", async () => {
+    const data = join(dir, "cold");
+    await partsStore(data).send(job([part(1)]));
+    const store = partsStore(data);
+    vi.mocked(readFile).mockClear();
+    await Promise.all([store.shop(), store.find(code(1)), store.send(job([part(2)], { job: "Bath" }))]);
+    expect(readFile).toHaveBeenCalledTimes(1);
+    expect((await store.shop()).parts).toBe(2);
+    expect((await partsStore(data).shop()).parts).toBe(2);
+  });
+
+  it("preserves unreadable and unsupported stores and refuses further writes", async () => {
+    const data = join(dir, "f");
+    mkdirSync(data);
+    const path = join(data, "parts.json");
+    for (const raw of ["{broken", '{"v":2,"jobs":{}}', '{"v":1,"jobs":[]}', JSON.stringify({
+      v: 1, phone: "http://shop", jobs: { Kitchen: { sent: "unknown", parts: [part(1)] } },
+    })]) {
+      writeFileSync(path, raw);
+      const [lan, sidebar] = await ports(data);
+      expect((await call(lan, "GET", "/P/" + code(1))).status).toBe(503);
+      expect((await call(sidebar, "PUT", "/api/parts", JSON.stringify(job([part(2)])))).status).toBe(503);
+      expect(readFileSync(path, "utf8")).toBe(raw);
+    }
+  });
+
+  it("refuses to put another job on a printed label, even on concurrent sends", async () => {
+    const data = join(dir, "conflict");
+    const store = partsStore(data);
+    await store.send(job([part(1)]));
+    const other = job([part(1, { rack: "B" })], { job: "Bath" });
+    await expect(store.send(other)).rejects.toThrow(/another job/);
+    expect((await partsStore(data).find(code(1)))?.rack).toBe("A3");
+    const results = await Promise.allSettled(["A", "B"].map(j => store.send(job([part(2)], { job: j }))));
+    expect(results.map(r => r.status)).toEqual(["fulfilled", "rejected"]);
+  });
+
+  it("hides ambiguous old cards while keeping unrelated labels available", async () => {
+    const data = join(dir, "legacy");
+    mkdirSync(data);
+    const sent = new Date(1000).toISOString();
+    writeFileSync(join(data, "parts.json"), JSON.stringify({
+      v: 1, phone: "http://shop", jobs: {
+        Kitchen: { sent, parts: [part(1), part(2)] }, Bath: { sent, parts: [part(1, { rack: "B" })] },
+      },
+    }));
+    const store = partsStore(data);
+    expect(await store.find(code(1))).toBeNull();
+    expect((await store.find(code(2)))?.rack).toBe("A3");
+    await store.send(job([part(2)]));
+    expect((await store.find(code(1)))?.rack).toBe("B");
+  });
+});
+
+describe("Home Assistant network settings", () => {
+  it("ships with no published port and keeps the watchdog on ingress", () => {
+    const manifest = readFileSync("home-assistant/sawpeoko/config.yaml", "utf8");
+    expect(manifest).toMatch(/^  8080\/tcp: null$/m);
+    expect(manifest).toMatch(/^  allow_direct_editor: false$/m);
+    expect(manifest).toContain('watchdog: "tcp://[HOST]:8099"');
+    const docker = readFileSync("home-assistant/sawpeoko/Dockerfile", "utf8");
+    expect(docker).toContain("ENV SAWPEOKO_PORT=0");
+    expect(docker).toContain("ENV SAWPEOKO_HA_OPTIONS=/data/options.json");
+  });
+
+  it("only an explicit valid origin enables the listener", () => {
+    const base = settings({});
+    for (const phone_origin of [undefined, null, false, 8765, "", "http://public.example:8765", "http://user@shop.local",
+      "http://shop.local:99999", "http://shop.local:0", "http://shop.local/p", "http://shop.local#part", "http://192.168.1.299"]) {
+      expect(homeAssistantSettings(base, { phone_origin })).toMatchObject({ lan: 0, ingress: 8099, phoneOrigin: null });
+    }
+    for (const phone_origin of ["https://shop.example", "http://shop.local:8765", "http://192.168.1.20:8765"]) {
+      expect(homeAssistantSettings(settings({ SAWPEOKO_PORT: "0" }), { phone_origin })).toMatchObject({ lan: 8080, phoneOrigin: phone_origin });
+    }
+  });
+
+  it("requires a separate explicit opt-in to recover work at the old address", () => {
+    const base = settings({});
+    const phone_origin = "http://shop.local:8765";
+    expect(homeAssistantSettings(base, { allow_direct_editor: true }).lan).toBe(0);
+    for (const flag of ["true", 1, undefined, false, null, true]) {
+      expect(homeAssistantSettings(base, { phone_origin, allow_direct_editor: flag }).directEditor).toBe(flag === true);
+    }
+  });
+
+  it("ignores old destinations, pins sends and serves cards only at the configured host", async () => {
+    const parts = partsStore(join(dir, "pinned"));
+    const phoneOrigin = "http://shop.local:8765";
+    const body = JSON.stringify(job([part(1)], { phone: phoneOrigin }));
+    await parts.send(job([part(1)], { phone: "https://previous.example" }));
+    const off = await serve(shopHandler(root, { parts, send: true, phoneOrigin: null }));
+    expect(JSON.parse((await call(off, "GET", "/api/shop")).text)).toMatchObject({ send: false, fixed: true, phone: null });
+    expect((await call(off, "PUT", "/api/parts", body)).status).toBe(403);
+    const sidebar = await serve(shopHandler(root, { parts, send: true, phoneOrigin }));
+    expect(JSON.parse((await call(sidebar, "GET", "/api/shop")).text)).toMatchObject({ send: true, fixed: true, phone: phoneOrigin });
+    expect((await call(sidebar, "PUT", "/api/parts", JSON.stringify(job([part(1)])))).status).toBe(400);
+    expect((await call(sidebar, "PUT", "/api/parts", body)).status).toBe(200);
+    const editor = await serve(shopHandler(root, { parts, direct: true, directEditor: true, phoneOrigin }));
+    const cards = await serve(shopHandler(root, { parts, direct: true, phoneOrigin }));
+    const headers = { host: "SHOP.LOCAL:8765" };
+    expect((await call(editor, "GET", "/", undefined, headers)).status).toBe(200);
+    expect((await call(editor, "GET", "/")).status).toBe(404);
+    expect((await call(editor, "GET", "/api/shop", undefined, headers)).status).toBe(404);
+    expect((await call(editor, "PUT", "/api/parts", body, headers)).status).toBe(404);
+    for (const path of ["/", "/index.html", "/api/shop", "/api/parts", "/P/other/more"]) {
+      expect((await call(cards, "GET", path, undefined, headers)).status).toBe(404);
+    }
+    expect((await call(cards, "PUT", "/api/parts", body, headers)).status).toBe(404);
+    expect((await call(cards, "GET", "/P/" + code(1))).status).toBe(404);
+    expect((await call(cards, "GET", "/P/" + code(1), undefined, headers)).status).toBe(200);
+  });
+});

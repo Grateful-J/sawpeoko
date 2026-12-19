@@ -346,7 +346,7 @@ export function defaultSetup(): ProjectSetup {
  * It stands every row on a ladder base (no toe kicks), and its cabinets are grain free. `defaultSetup` stays the plain start
  * everything else is measured against, and a setup kept on the device is read as it was saved. */
 export function shopSetup(): ProjectSetup {
-  return { ...defaultSetup(), trackSaw: true, base: "frame", grain: "free" };
+  return { ...switchHead(defaultSetup(), "spindle"), trackSaw: true, base: "frame", grain: "free" };
 }
 
 const len = (v: unknown, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= hi ? v : null);
@@ -584,15 +584,15 @@ function heightsProblem(h: ProjectHeights, base: "toekick" | "frame"): string | 
 }
 
 /** The largest assigned cutter, including pocket, narrow and hole operations. */
-export function blankBit(s: ProjectSetup, tools: Tool[]) {
+export function blankBit(s: ProjectSetup, tools: Tool[], minimum = 0) {
   const sizes=[s.profile,s.pocket,s.narrow,s.hole].filter(Boolean).map(id=>tools.find(t=>t.id===id)?.diameter ?? NaN);
-  return Math.max(0,...sizes);
+  return Math.max(minimum, ...sizes);
 }
 
-/** Why the answers cannot be applied yet, or null. */
-export function setupProblem(s: ProjectSetup, tools: Tool[]): string | null {
+/** Why the answers cannot be applied yet, or null. A stock repair also keeps the existing cutter reserve. */
+export function setupProblem(s: ProjectSetup, tools: Tool[], minimumBlankBit = 0): string | null {
   if (s.cnc && s.blank) {
-    const {x,size,band,error}=s.blank, bit=blankBit(s,tools);
+    const {x,size,band,error}=s.blank, bit=blankBit(s, tools, minimumBlankBit);
     if (!s.profile || !len(bit,IN)) return "Choose bits with known diameters for the edge reserve.";
     if (!len(size,4) || size>(x?s.sheet.length:s.sheet.width)) return "Set the preferred size at or below the maximum for that axis.";
     const edge = Math.max(trimMin(false), band + error + bit);
@@ -679,11 +679,11 @@ export function applyToShop(shop: Shop, s: ProjectSetup): Shop {
   };
 }
 
-/** CNC setup as a device that has none kept starts: the user's own bits on the Compact Router,
+/** CNC setup as a device that has none kept starts: the shop's own bits on the VFD spindle,
  * each on its job, with nothing to type (`applyToShop` of the starting answers). The sheets and
  * their caliper thickness are still Project setup's to ask: they are the model's. */
 export function starterShop(shop: Shop): Shop {
-  return applyToShop(shop, defaultSetup());
+  return applyToShop(shop, shopSetup());
 }
 
 const fits = (s: StockDef, size: { width: number; length: number }) => s.kind === "sheet" && ((same(s.width, size.width) && same(s.length, size.length)) || (same(s.width, size.length) && same(s.length, size.width)));
@@ -724,7 +724,7 @@ export function carcassSheets(s: ProjectSetup): { name: string; thickness: numbe
  * the same sheet, the nearest pairs first. Then the nesting: sheet goods on the CNC's sheet,
  * spaced for the profile bit, finished on the table saw or not, the track saw on or off.
  */
-export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, profileDiameter: number | null, tools: Tool[] = []): StockPlan {
+export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, profileDiameter: number | null, tools: Tool[] = [], minimumBlankBit = 0): StockPlan {
   const ops: KernelOp[] = [];
   const lines: StockPlan["lines"] = [];
   const measured: StockPlan["measured"] = [];
@@ -844,7 +844,7 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
     lines.push({ name: stock.name, from: add ? null : stock.thickness, to: stock.thickness, note: add ? "added for Base lumber" : "Base lumber comes from it" });
   }
   const patch: NestSettingsPatch = { sheetSize: { ...s.sheet }, blank: undefined };
-  if (s.cnc && s.blank) patch.blank = { ...s.blank, bit:blankBit(s,tools) };
+  if (s.cnc && s.blank) patch.blank = { ...s.blank, bit: blankBit(s, tools, minimumBlankBit) };
   if (s.cnc) {
     const trim = Math.max(lib.settings.trim, trimMin(metric));
     patch.algorithm = "maxrects";

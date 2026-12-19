@@ -262,6 +262,27 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         expect(index).toContain(`S${sheet.no}  CNC/${f.name}`);
       }
       await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);
+      await page.getByRole("button", { name: "Shop Mode" }).click();
+      const mode = page.getByRole("dialog", { name: "Shop Mode" });
+      await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeEnabled();
+      await mode.getByRole("button", { name: "Mark interrupted" }).click();
+      await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeDisabled();
+      await mode.getByRole("button", { name: /clear interruption/ }).click();
+      await mode.getByRole("button", { name: "Parts & labels" }).click();
+      const print = mode.getByRole("button", { name: /Print labels/ });
+      await expect(print).toBeEnabled();
+      if (!i && exportJob !== cnc) {
+        const [pdf] = await Promise.all([page.waitForEvent("download"), print.click()]);
+        const document = readPdf(readFileSync(await pdf.path()));
+        expect(document.text.flat().join(" ")).toContain(code);
+        const part = mode.locator("details").first();
+        await part.locator("summary").click();
+        await part.getByLabel("Piece rack").fill("Rack A");
+        await part.getByRole("button", { name: "Save location" }).first().click();
+        await mode.getByLabel("Find a piece").fill("Rack A");
+        await expect(mode.locator("details")).toHaveCount(1);
+      }
+      await mode.getByRole("button", { name: "Close" }).click();
     }
   }
 });
@@ -397,4 +418,51 @@ test("the production board checks physical work separately and travels with the 
     await expect(other.getByTestId("cuts-sum")).toHaveText(totals);
     expect(await fresh.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   } finally { await other.close(); }
+});
+
+test("a confirmed pilot replaces the uncut plan only after every piece is checked", async ({ page, browser }) => {
+  page.setDefaultTimeout(15_000);
+  test.setTimeout(120_000);
+  const section = await shop(page);
+  await page.locator('[data-jump-to="progress"]').click();
+  const n = await nest(page);
+  await section.getByLabel("Include batch index").check();
+  await save(page, n.pieces.filter(p => !p.saw && p.kind === "sheet").length + 3);
+  for (const _s of n.pieces) {
+    await page.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
+    await page.getByTestId("cuts-just").getByRole("button", { name: "All good" }).click();
+  }
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save project" }).click()]);
+  const target = await browser.newPage({baseURL:page.url()});
+  target.setDefaultTimeout(15_000);
+  try {
+    await shop(target);
+    await target.locator('[data-jump-to="progress"]').click();
+    await target.getByRole("button", {name:"Track this layout without saving files"}).click();
+    await target.getByRole("button",{name:"Shop Mode"}).click();
+    const mode=target.getByRole("dialog",{name:"Shop Mode"});
+    await mode.getByRole("button",{name:"Remnants"}).click();
+    await mode.getByLabel("ID",{exact:true}).fill("R1");
+    await mode.getByRole("combobox",{name:"Material"}).selectOption({index:1});
+    await mode.getByRole("textbox",{name:"Thickness",exact:true}).fill("0.75");
+    await mode.getByRole("textbox",{name:"Length",exact:true}).fill("21");
+    await mode.getByRole("textbox",{name:"Width",exact:true}).fill("11");
+    await mode.getByRole("combobox",{name:"Grain"}).selectOption("length");
+    await mode.getByRole("textbox",{name:"Rack",exact:true}).fill("A1");
+    await mode.getByRole("button",{name:"Add remnant"}).click();
+    await mode.getByRole("button",{name:"Mark consumed"}).click();
+    await expect(mode.getByText(/R1 · A1 · Consumed/)).toBeVisible();
+    await mode.getByRole("button",{name:"Pilot"}).click();
+    const [picker]=await Promise.all([target.waitForEvent("filechooser"),mode.getByRole("button",{name:"Choose pilot project"}).click()]);
+    await picker.setFiles({name:"pilot.shz",mimeType:"application/octet-stream",buffer:readFileSync(await file.path())});
+    const confirm=mode.getByRole("button",{name:/Import .* pieces/});
+    await expect(confirm).toBeDisabled({timeout:20_000});
+    const boxes=mode.getByRole("checkbox");
+    await expect(boxes).toHaveCount(n.pieces.reduce((count,s)=>count+s.placements.length,1));
+    for(const box of await boxes.all()) await box.check();
+    await confirm.click();
+    await expect(target.getByTestId("progress")).toContainText("Every part is cut");
+    await target.getByRole("button",{name:"Undo last mark"}).click();
+    await expect(target.getByTestId("cuts-sum")).toContainText("0 of");
+  } finally { await target.close(); }
 });

@@ -23,10 +23,11 @@ import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelv
 import { apronOn, apronPull, APRONS, SINK, SINK_DRAIN, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
 import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { savedMarks } from "./valueLine.js";
 import { stayHidden } from "./hidden.js";
-import { BUDGET, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
+import { BUDGET, cabinetSaves, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
 import { clearanceText, areaText, fitFromPicks, ladderRecord, liveLadders, partArea, pickOptions, testCut, TEST_TAG, TEST_TITLES, validLadderRecord } from "./testcuts.js";
-import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, freeName, hangRefusal, hangZ, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
+import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow, frameName, freeName, hangRefusal, hangZ, ladderPicture, nextName, rigid, sawStripDefaults, compose, cutRows, IDENTITY, invert, lineUp, lumberDefaults, normalizeBase, placeNext, planBase, reach, rightOf, rowLayout, rowOf, TOUCH, translation, unturned } from "./row.js";
 import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, standOut, trimChecks, trimEnds } from "./trim.js";
 import { PAN, cookwareFit, panRoom, replaceBlind, withoutPan } from "./panbase.js";
 import { insert, JARS, onTracks } from "./spiceinserts.js";
@@ -58,7 +59,7 @@ import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer, selectedOf, standingIn } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
-import { bareRanges, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
+import { bareRanges, doorHit, openMicrowaves, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -67,6 +68,16 @@ const MM = 0.001;
 /** @typedef {import("sawhorse").Field} Field */
 
 const metric = () => isMetric(units.system());
+
+// Offer the planned 50 qt kit first among trash bases without changing either recipe.
+const starts = [...PRESETS, PAN, ...SPECIAL_UPPERS];
+const valueKit = { id: "trash-value", label: "Trash pull-out · Value Line 4VLWCSC-1550DM-1" };
+const inchStarts = starts.slice();
+const kitIndex = inchStarts.findIndex(p => p.id === "trash-kit");
+const builtIndex = inchStarts.findIndex(p => p.id === "trash");
+if (kitIndex > builtIndex && builtIndex >= 0) inchStarts.splice(builtIndex, 0, ...inchStarts.splice(kitIndex, 1));
+starts.splice(builtIndex, 0, valueKit);
+inchStarts.splice(builtIndex, 0, valueKit);
 
 /** The project Project setup stored (docs/PROJECT-DEFAULTS.md), checked: the document's, else the app's; null when there is none.
  * Read again at each sync, as the app writes it, not the plugin. */
@@ -106,6 +117,8 @@ function toProject(/** @type {Sizes} */ s) {
   void storage.app.set("sizes", out);
   return out;
 }
+// A fit check belongs to one cabinet, never to the next project.
+delete migrated.draft.valueLineMarks;
 let draft = toProject(projectDraft(migrated.draft));
 /** A cabinet on the project's fronts, hinges, shelves and pulls, but for what is its own. @param {Sizes} s @param {import("./project.js").Project | null} p @returns {Sizes} */
 function onProject(s, p) {
@@ -312,7 +325,7 @@ async function snapshot() {
   /** The instances of each component definition. @type {Map<number, number[]>} */
   const copies = new Map();
   for (const n of nodes) if (n.kind === "instance" && n.definition != null) copies.set(n.definition, [...(copies.get(n.definition) ?? []), n.id]);
-  return {
+  const snap = {
     nodes,
     byId: new Map(nodes.map((n) => [n.id, n])),
     kids: childrenOf(nodes),
@@ -326,6 +339,41 @@ async function snapshot() {
     ladders: validLadderRecord(ladders),
     project: proj,
   };
+  await recoverKitMarks(snap, doc.hash);
+  return snap;
+}
+
+// Never write on open. The next rebuild packs the recovered setting along
+// with the cabinet. Cache by model and record so panel refreshes do no geometry work.
+let inspectedHash = "";
+/** @type {Map<string, Sizes["valueLineMarks"]>} */
+const inspectedKits = new Map();
+/** @param {Snapshot} snap @param {string} hash */
+async function recoverKitMarks(snap, hash) {
+  if (hash !== inspectedHash) {
+    inspectedKits.clear();
+    inspectedHash = hash;
+  }
+  for (const [key, entry] of Object.entries(snap.cabinets)) {
+    const raw = entry?.d ?? entry?.sizes;
+    if (raw?.trashUnit !== "rv-4vlwcsc" || raw.layout !== "trash" || raw.valueLineMarks !== undefined) continue;
+    const id = Number(key.split("/")[0].slice(1));
+    const children = snap.kids.get(id);
+    if (!children || keptFor(snap.cabinets, id, children)?.key !== key) continue;
+    const m = keptMetric(entry, metric());
+    const s = unpack(entry, m);
+    if (!s) continue;
+    const token = JSON.stringify([hash, key, entry]);
+    if (!inspectedKits.has(token)) {
+      const frame = validFrame(entry.frame);
+      const world = compose(worldOf(snap.byId, id), frame ?? IDENTITY);
+      const solids = (await model.solids()).filter(x => x.parent !== null && children.includes(x.parent));
+      const faces = await Promise.all(solids.map(x => model.faces(x.id)));
+      inspectedKits.set(token, rigid(world) ? savedMarks(s, m, world, faces.flat()) : "review");
+    }
+    const marks = inspectedKits.get(token);
+    if (marks) snap.cabinets[key] = { ...entry, ...pack({ ...s, valueLineMarks: marks }, m) };
+  }
 }
 
 /**
@@ -772,7 +820,16 @@ function details() {
     if (isKit()) {
       const k = TRASH_KITS[/** @type {keyof typeof TRASH_KITS} */ (s.trashUnit)];
       out.push(help(`Needs ${k.open.width} × ${k.open.depth} × ${k.open.height} in inside. One 50 qt bin; screws to the bottom, front on its brackets.`));
-      if (k.screws) {
+      if (s.trashUnit === "rv-4vlwcsc") {
+        const state = s.valueLineMarks;
+        /** @type {[string, string][]} */
+        const options = [["off", "Off"], ["checked", "Fit checked · 8 marks"]];
+        if (state === "saved") options.push(["saved", "Keep 8 saved marks"]);
+        if (state === "review") options.push(["review", "Review saved marks"]);
+        out.push(pick("valueLineMarks", "Kit marks", state ?? "off", options),
+          help("Check the physical kit first. Set the strap ¾ in back. Confirm the slots at 43.74 and 507.98 mm from the finished front, 171.04 mm apart.",
+            "Check the brackets at 310 mm apart, 81.88 and 233.88 mm above the cabinet floor. All eight marks are 4 mm across and 2 mm deep."));
+      } else if (k.screws) {
         out.push({ type: "checkbox", id: "hingeMarks", label: "Mark its screws", value: s.hingeMarks === true });
         if (s.hingeMarks && s.front !== "overlay") out.push(help("Not cut with an inset front: use the template in the pull-out's box."));
         else if (s.hingeMarks && frontLam(s)) out.push(help("Not cut on the front: the laminate you glue on after would cover the marks."));
@@ -1388,7 +1445,7 @@ function body() {
       id: "preset",
       label: previewOn() ? "Preview replacement" : editing === null ? "Start from" : "Replace selected",
       value: proposal?.preset ?? presetId,
-      options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...[...PRESETS, PAN, ...SPECIAL_UPPERS].map((p) => ({ value: p.id, label: p.label }))],
+      options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...(metric() ? starts : inchStarts).map((p) => ({ value: p.id, label: p.label }))],
     },
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
   );
@@ -1615,7 +1672,7 @@ const panel = await ui.registerPanel({
       sinkOpen = false;
       const p = String(values.preset ?? "");
       if (!p) return refresh();
-      const chosen = [...PRESETS, PAN, ...SPECIAL_UPPERS].some((x) => x.id === p) ? p : "";
+      const chosen = starts.some((x) => x.id === p) ? p : "";
       if (!chosen) return;
       // The pan conversion keeps the accessible edge. Offer it only for an eligible end cabinet.
       if (p === "pan" && editing !== null && kept && blindOn(kept)) {
@@ -1734,7 +1791,7 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {
@@ -1937,6 +1994,8 @@ async function explain() {
   }
   await send(panel, fields);
 }
+
+const saves = cabinetSaves();
 
 /** The sync running now, and whether another was asked for while it ran. */
 let syncing = /** @type {Promise<void> | null} */ (null);
@@ -2738,42 +2797,49 @@ async function generateNow(mode, s, target = null, force = false, extra = null, 
   const adopt = own && f0?.kept && !inside && f0.owner === own.id && own.definition != null ? (snap.copies.get(own.definition) ?? []).filter((c) => c !== own.id) : [];
   // Selected now, it is selected again once rebuilt.
   const reselect = !!own && !!cabinet && (await selectedIn(snap, own.id));
-  /** @type {import("sawhorse").BatchResult} */
-  let result;
-  try {
-    result = await batch.commit();
-  } catch (e) {
-    await ui.notify(`Could not ${own ? "update" : "make"} the cabinet: ${e instanceof Error ? e.message : String(e)}`, { kind: "error" });
+  const saved = await saves.write(async () => {
+    /** @type {import("sawhorse").BatchResult} */
+    let result;
+    try {
+      result = await batch.commit();
+    } catch (e) {
+      await ui.notify(`Could not ${own ? "update" : "make"} the cabinet: ${e instanceof Error ? e.message : String(e)}`, { kind: "error" });
+      return null;
+    }
+    const id = cabinet ? /** @type {number} */ (result.value(cabinet.node)) : /** @type {number} */ (own?.id);
+    // Selected before the panels say so: a click on empty space after the message is never
+    // undone by the selection landing after it. A rebuilt cabinet is selected again only if it
+    // was selected as it was rebuilt, and nothing else is selected since; at once, so a click
+    // elsewhere just after is not overridden (no sync runs meanwhile: it waits for this).
+    if (cabinet && (!own || (reselect && (await model.selection()).every((it) => it.kind === "instance" && it.id === own.id)))) await model.select([{ kind: "instance", id }], { ifEmpty: !!own });
+    // Open, the entry stays with the instance it is kept under (a copy opened changes the cabinet's component).
+    const holder = cabinet || !f0 ? id : f0.owner;
+    const kids = childrenOf(await model.nodes());
+    // A new component's own coordinates are the model's: its origin is where the parts went.
+    const mine = entry(made, m, frame, kids.get(holder) ?? []);
+    /** @type {[number, Kept][]} */
+    const keepList = [[holder, mine]];
+    if (f0?.kept) {
+      const { p: _p, n: _n, k: _k, ...was } = f0.kept;
+      for (const c of adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
+    }
+    if (rebuild && anchorRef) {
+      // The anchor, rebuilt with its strip: kept as the update keeps a cabinet rebuilt from outside.
+      const aid = /** @type {number} */ (result.value(anchorRef.node));
+      keepList.push([aid, entry(rebuild.sizes, rebuild.m, rebuild.frame, kids.get(aid) ?? [])]);
+      const { p: _p, n: _n, k: _k, ...was } = rebuild.f0.kept ?? /** @type {Kept} */ ({});
+      if (rebuild.f0.kept) for (const c of rebuild.adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
+      retarget(rebuild.own.id, aid);
+    }
+    await rememberOrWarn(name, keepList, [own?.id, rebuild?.own.id].flatMap((x) => x ?? []));
+    return { result, id, holder, mine };
+  });
+  if (!saved) {
     if (own) await restore(own.id);
     else await syncOnce();
     return;
   }
-  const id = cabinet ? /** @type {number} */ (result.value(cabinet.node)) : /** @type {number} */ (own?.id);
-  // Selected before the panels say so: a click on empty space after the message is never
-  // undone by the selection landing after it. A rebuilt cabinet is selected again only if it
-  // was selected as it was rebuilt, and nothing else is selected since; at once, so a click
-  // elsewhere just after is not overridden (no sync runs meanwhile: it waits for this).
-  if (cabinet && (!own || (reselect && (await model.selection()).every((it) => it.kind === "instance" && it.id === own.id)))) await model.select([{ kind: "instance", id }], { ifEmpty: !!own });
-  // Open, the entry stays with the instance it is kept under (a copy opened changes the cabinet's component).
-  const holder = cabinet || !f0 ? id : f0.owner;
-  const kids = childrenOf(await model.nodes());
-  // A new component's own coordinates are the model's: its origin is where the parts went.
-  const mine = entry(made, m, frame, kids.get(holder) ?? []);
-  /** @type {[number, Kept][]} */
-  const keepList = [[holder, mine]];
-  if (f0?.kept) {
-    const { p: _p, n: _n, k: _k, ...was } = f0.kept;
-    for (const c of adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
-  }
-  if (rebuild && anchorRef) {
-    // The anchor, rebuilt with its strip: kept as the update keeps a cabinet rebuilt from outside.
-    const aid = /** @type {number} */ (result.value(anchorRef.node));
-    keepList.push([aid, entry(rebuild.sizes, rebuild.m, rebuild.frame, kids.get(aid) ?? [])]);
-    const { p: _p, n: _n, k: _k, ...was } = rebuild.f0.kept ?? /** @type {Kept} */ ({});
-    if (rebuild.f0.kept) for (const c of rebuild.adopt) if (kids.has(c)) keepList.push([c, { ...was, ...stampOf(kids.get(c) ?? []) }]);
-    retarget(rebuild.own.id, aid);
-  }
-  await rememberOrWarn(name, keepList, [own?.id, rebuild?.own.id].flatMap((x) => x ?? []));
+  const { result, id, holder, mine } = saved;
   if (afterFrames) await afterFrames(result);
   if (own) {
     retarget(own.id, id);
@@ -3186,7 +3252,7 @@ async function ladderUnder(ids) {
   if (v.kind !== "row") return null;
   if (!v.base) return (await buildBaseNow({ kind: "make", sizes: ladderFor(baseDraft, snap.project) }))?.name ?? null;
   await fitLadderToNew(ids[0]);
-  return v.base.node.name ?? null;
+  return frameName(v.base.node);
 }
 
 // --- rows and base frames -------------------------------------------------------------------
@@ -3384,7 +3450,7 @@ const hasPieces = (row) => row.some((c) => c.ends && (c.ends.left.length || c.en
 let diffsNow = [];
 /** The doors and drawers that cannot open, per cabinet, as of the last sync (clearance.js): one line per clash or
  * warning, and the cabinet's hinge side when hinging it the other way would clear its door. */
-let clashesNow = /** @type {{ id: number, name: string, hinge: "left" | "right", lines: import("./clearance.js").Line[] }[]} */ ([]);
+let clashesNow = /** @type {{ both: boolean, id: number, name: string, hinge: "left" | "right", lines: import("./clearance.js").Line[] }[]} */ ([]);
 /** What that check left out, as of the last sync: said, since an empty list would read as a pass. */
 let uncheckedNow = /** @type {import("./clearance.js").Line[]} */ ([]);
 /** The base frames off the floor, from the last sync (follow.js offFloor). @type {ReturnType<typeof offFloor>} */
@@ -3501,12 +3567,17 @@ async function clashesOf(snap) {
     const room = snap.nodes.find((n) => n.kind === "group" && n.parent == null && (n.name === "Room" || n.label === "Room"));
     /** @type {{ name: string, min: number[], max: number[] }[]} */
     const solids = [];
+    /** @type {ReturnType<typeof openMicrowaves>} */
+    let opened = [];
     let moved = false;
     if (room) {
       const home = worldOf(snap.byId, room.id);
       moved = !unturned(home) || home.translation.some((v) => Math.abs(v) > 1e-9);
-      if (!moved)
-        for (const x of await model.solids()) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.tag === "Room walls" ? roomWall(x.name) : (x.name ?? "an appliance"), min: x.min, max: x.max });
+      if (!moved) {
+        const scene = await model.solids();
+        opened = openMicrowaves(scene);
+        for (const x of scene) if ((x.tag === "Room walls" || x.tag === "Room appliances") && x.parent === room.id) solids.push({ name: x.tag === "Room walls" ? roomWall(x.name) : (x.name ?? "an appliance"), min: x.min, max: x.max });
+      }
     }
     const say = said;
     const ranges = bareRanges(solids);
@@ -3529,7 +3600,10 @@ async function clashesOf(snap) {
       const blind = blindOn(s) ? (s.blind === "right" ? { x0: s.width - s.blindWidth, x1: s.width } : { x0: 0, x1: s.blindWidth }) : null;
       const lines = frontLines({ name: c.name, zones, travel: runner ? runner.nl * MM : 0, runner: runner ? `${runner.part}, ${runner.nl} mm` : "", blind, pulls: pullsOf(c.sizes) }, obstacles, say);
       const hinge = /** @type {"left" | "right"} */ (s.hingeSide === "left" ? "right" : "left");
-      return lines.length ? [{ id: c.id, name: c.name, hinge, lines }] : [];
+      // Conditional conflicts do not imply the door is blocked on its own or that a hinge swap is safe.
+      const both = opened.length && zones.leaves.length ? obstaclesOf(c, [], opened) : [];
+      const crosses = zones.leaves.some(leaf => doorHit(leaf, both));
+      return lines.length || crosses ? [{ id: c.id, name: c.name, hinge, lines, both: crosses }] : [];
     });
     return { clashes, unchecked: notChecked({ moved, cabinets, pulls, ranges }) };
   } catch (e) {
@@ -3543,7 +3617,7 @@ async function clashesOf(snap) {
 function clashFields() {
   /** @type {Field[]} */
   const out = [];
-  if (clashesNow.length) out.push(heading("Cannot open"));
+  if (clashesNow.some(d => d.lines.length)) out.push(heading("Cannot open"));
   let shown = 0;
   let more = 0;
   for (const d of clashesNow) {
@@ -3558,6 +3632,14 @@ function clashFields() {
     });
   }
   if (more) out.push(help(`And ${more} more.`));
+  const together = clashesNow.filter(d => d.both);
+  if (together.length) out.push(heading("Both doors open"));
+  for (const d of together.slice(0, MOST_CLASHES)) {
+    out.push({ type: "note", id: "both_" + d.id, tone: "warning",
+      text: d.name + " may hit the microwave door when it is open to 90°. Open one at a time.",
+      more: "The preview holds the microwave door at 90° and checks the cabinet swing up to 90°. Verify the actual hinge, stops and handles on site." });
+  }
+  if (together.length > MOST_CLASHES) out.push(help("And " + (together.length - MOST_CLASHES) + " more."));
   if (uncheckedNow.length) out.push(heading("Not checked"));
   uncheckedNow.slice(0, MOST_CLASHES).forEach((l, i) => out.push({ type: "note", id: `unchecked_${i}`, text: l.text, more: l.why, tone: "warning" }));
   if (uncheckedNow.length > MOST_CLASHES) out.push(help(`And ${uncheckedNow.length - MOST_CLASHES} more.`));
@@ -3655,7 +3737,7 @@ function rowsBody() {
       if (note.fit) out.push({ type: "button", id: "fitBase", label: "Fit the ladder to the row", primary: true });
       for (const j of note.join ?? []) out.push({ type: "button", id: `joinBase_${j.keep}`, label: j.label, primary: (note.join ?? []).length === 1 });
     }
-    out.push({ type: "button", id: "selectBase", label: `Select ${v.base.node.name ?? "its base frame"}` });
+    out.push({ type: "button", id: "selectBase", label: `Select ${frameName(v.base.node)}` });
     return out;
   }
   // The button and what it makes first, the sizes to change under them: the button was under fifteen fields.
@@ -3714,7 +3796,7 @@ async function explainRows() {
   if (!row.length) fields.row = { text: `No cabinets stand on ${v.kind === "base" ? (v.base.node.name ?? "this frame") : "it"} now.`, tone: "warning" };
   else {
     const lay = rowLayout(row);
-    const on = v.kind === "row" && v.base ? ` · on ${v.base.node.name ?? "a base frame"}` : "";
+    const on = v.kind === "row" && v.base ? ` · on ${frameName(v.base.node)}` : "";
     fields.row = { text: `Row of ${row.length}: ${row.map((c) => c.name).join(", ")} · ${said(lay.length)} long, ${said(lay.depth)} deep${on}`, tone: "info" };
     if (v.kind === "row" && v.base) {
       const note = ladderNote(v.ladder);
@@ -4419,7 +4501,7 @@ async function buildBaseNow(job) {
   }
   // A new frame is numbered after the frames in the model, with a name not in use.
   const frames = await placedBases(byId, snap);
-  const name = old?.node.name ?? freeName(`Base frame ${frames.length + 1}`, new Set(frames.map((x) => x.node.name ?? "")));
+  const name = old ? frameName(old.node) : freeName(`Base frame ${frames.length + 1}`, new Set(frames.map(x => frameName(x.node))));
   const frame = compose(invert(ctx), baseWorld);
   const skin = skinOf(row, b);
   const items = addParts(batch, p.parts, frame, add([...(b.stock === "lumber" ? [BASE_LUMBER] : [stockMaterial("carcass", row[0]?.sizes.stock)]), ...(skin ? [skin.of] : [])]));
@@ -4493,7 +4575,10 @@ await plugin.answer("make-on-run", (data) => makeOnRun(data));
 await plugin.answer("void-offers", async (data) => voidOffers(data, { draft, project: await projectNow(), metric: metric(), say: (m) => said(m).replace(/^~\s*/, "") }));
 await plugin.answer("make-void", (data) => makeVoid(data));
 await plugin.answer("voids", () => listVoids());
-await plugin.answer("laminated", async () => (await placed()).list.flatMap((c) => { const out = standOut(c.sizes); return out ? [[c.id, ...out]] : []; }));
+await plugin.answer("laminated", () => saves.read(async () => (await placed()).list.flatMap(c => {
+  const out = standOut(c.sizes);
+  return out ? [[c.id, ...out]] : [];
+})));
 
 await ui.registerCommand({
   id: "generate",
@@ -4652,7 +4737,7 @@ async function rebuildLadders(batch, bases_, rebuild, add, deleted = new Set()) 
   const ctx = await contextFrame();
   /** @type {{ ref: import("sawhorse").Ref, name: string, frame: Frame, b: BaseSizes, p: ReturnType<typeof planBase>, row: Placed[], was: PlacedBase | null }[]} */
   const made = [];
-  const taken = new Set(bases_.map((x) => x.node.name ?? ""));
+  const taken = new Set(bases_.map(x => frameName(x.node)));
   const replaced = new Set();
   for (const r of rebuild) {
     const row = /** @type {Placed[]} */ (r.cabs);
@@ -4682,7 +4767,7 @@ async function rebuildLadders(batch, bases_, rebuild, add, deleted = new Set()) 
     // The first frame a frame is refit to keeps its name; the rest (a split) are numbered after the frames.
     /** @type {string} */
     let name;
-    if (old && !made.some((m) => m.was?.id === old.base.id)) name = old.base.node.name ?? freeName(`Base frame ${bases_.length + 1}`, taken);
+    if (old && !made.some((m) => m.was?.id === old.base.id)) name = frameName(old.base.node);
     else name = freeName(`Base frame ${bases_.length + made.length + 1}`, taken);
     taken.add(name);
     const ref = batch.makeComponent(items, `${name} ${f(p.length)}`);

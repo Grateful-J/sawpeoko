@@ -45,7 +45,7 @@ export async function clearModel(page: Page) {
   await expect(page.locator("main.vp")).toHaveAttribute("data-objects", "0");
 }
 
-/** Fill Project setup's pulls (Hardware), Stock and Cabinets steps, go on to the end and Apply; back on the Kitchen tab. */
+/** Fill Project setup's pulls (Shop), Stock and Cabinets steps, go on to the end and Apply; back on the Kitchen tab. */
 export async function applyProject(page: Page, a: ProjectAnswers) {
   const dlg = await openProjectSetup(page);
   if (a.pulls) {

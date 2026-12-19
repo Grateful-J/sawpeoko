@@ -57,6 +57,52 @@ describe("carcass cut order", () => {
     expect(same.has("lowers")).toBe(false);
   });
 
+  it("includes the selected front last and the matching base, retaining shared sheets and file numbers", () => {
+    const n = kitchen();
+    const sample = n.pieces[1].placements[0];
+    const add = (name: string, node: number) => ({ ...sample, item: { node }, name, tag: String(node) });
+    n.pieces[0].placements = [add("Base sleeper", 5), add("Base front rail", 6)];
+    n.pieces[2].placements.push(add("A2 plain applied back", 7), add("A20 wall filler", 7));
+    const extras = ["Base frame A2", "Base frame A20", "Installation trim, applied backs and rails"];
+    const who = (item: Item) => "node" in item && item.node >= 5 ? { id: item.node, name: extras[item.node-5] } : owner(item);
+    const before = JSON.stringify(n);
+    const choices = buildChoices(n, who);
+    expect(buildOrder(n, choices, "box-2")!.pieces.slice(0, 2).map(p => p.index)).toEqual([5, 6]);
+    const o = buildOrder(n, choices, "complete-2")!;
+    expect(o.pieces.map(p => p.index)).toEqual([1, 6, 3, 5, 2, 4, 7]);
+    expect(o.first).toBe(5);
+    expect(o.last).toBe(5);
+    expect(o.beforeLast).toBe(6);
+    expect(o.target?.size).toBe(7);
+    expect(o.target?.has(n.pieces[1].placements[0])).toBe(false);
+    expect(o.target?.has(n.pieces[0].placements[1])).toBe(false);
+    expect(orderText(o)).toContain("Complete cabinet first");
+    expect(orderText(o)).toContain("Drawer front");
+    expect(orderText(o)).toContain("Base sleeper");
+    expect(JSON.stringify(n)).toBe(before);
+    expect(buildChoices({ ...n, visible_only: true }, who).has("complete-2")).toBe(false);
+    const duplicate = buildChoices(n, item => "node" in item && item.node === 1 ? { id: 1, name: "A2 · Duplicate" } : who(item));
+    expect(buildOrder(n, duplicate, "complete-2")!.target?.size).toBe(5);
+  });
+
+  it("uses both named ends of a shared frame, leaves generic frames alone and keeps the two sides together", () => {
+    const n = kitchen();
+    const part = n.pieces[1].placements[0];
+    n.pieces[0].placements = [5, 6].map(node => ({ ...part, item: { node }, name: "Base rail", tag: String(node) }));
+    n.pieces[5].placements.reverse();
+    n.pieces[3].placements.push(n.pieces[5].placements.shift()!);
+    const choices = buildChoices(n, item => "node" in item && item.node >= 5
+      ? { id: item.node, name: item.node === 5 ? "Base frame A1 to A2" : "Base frame 1" }
+      : owner(item));
+    for (const key of ["complete-1", "complete-2"]) {
+      const o = buildOrder(n, choices, key)!;
+      expect(o.target?.has(n.pieces[0].placements[0])).toBe(true);
+      expect(o.target?.has(n.pieces[0].placements[1])).toBe(false);
+    }
+    expect(buildOrder(n, choices, "complete-2")!.pieces.map(p => p.index)).toEqual([1, 6, 4, 5, 2, 3, 7]);
+    expect(buildOrder(n, choices, "complete-3")!.target?.has(n.pieces[0].placements[0])).toBe(false);
+  });
+
   it("declines partial lists and cabinets missing a side", () => {
     const n = kitchen();
     expect(buildChoices({ ...n, visible_only: true }, owner).size).toBe(0);

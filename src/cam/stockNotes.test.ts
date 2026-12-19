@@ -66,7 +66,8 @@ describe("stockNotes", () => {
         // Worked out by hand: 5 ± 0.5 mm of up-cut, in a cut 0.3 mm deeper than the sheet: 5.2 mm (0.2047 in) and thinner are refused.
         expect(refused, `${head} ${back}`).toBe(back * 25.4 + 0.3 <= 5.5);
       }
-    expect(notes(typed(0.78, 0.47, 0.2))[0].text).toContain("too thin for the Sharpro 1/4 in compression: its tip");
+    expect(notes(typed(0.78, 0.47, 0.2))[0].text).toContain("too thin for the Carbide 3D #214 8 mm compression: its tip");
+    expect(notes(switchHead(typed(0.78, 0.47, 0.2), "router"))[0].text).toContain("too thin for the Sharpro 1/4 in compression: its tip");
     // Not with no CNC, with the outlines cut on the saw, or with a down-cut on the outlines.
     expect(notes(typed(0.78, 0.47, 0.2, { cnc: false }))).toEqual([]);
     expect(notes(typed(0.78, 0.47, 0.2, { tableSaw: true, finishOnSaw: true }))).toEqual([]);

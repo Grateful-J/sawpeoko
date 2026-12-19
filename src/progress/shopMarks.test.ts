@@ -1,7 +1,8 @@
 // @vitest-environment node
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import worker from "../../shop-sync/worker";
 import { blank, confirmSheet, endpoint, heads, identity, readBook, receive, tick, value } from "./shopMarks";
 import { markBad, markCut, type CutLog } from "./record";
@@ -73,5 +74,24 @@ describe("shop marks", () => {
       expect(await (await post({ ...data, cursor: 1 })).json()).toMatchObject({ marks: [] });
       expect(await (await post({ job: "c".repeat(64), cursor: 0, marks: [] })).json()).toMatchObject({ marks: [] });
     } finally { db.close(); }
+  });
+});
+
+describe("shop marks over plain http", () => {
+  // Worked out a second time without shopMarks.ts.
+  const job = createHash("sha256").update(JSON.stringify(["unload-v1", log.id])).digest("hex");
+
+  it("name the job as before", async () => {
+    expect((await identity(log)).job).toBe(job);
+  });
+
+  it("name it the same where the browser has no Web Crypto", async () => {
+    const before = await identity(log);
+    vi.stubGlobal("crypto", { getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto), randomUUID: () => "x" });
+    try {
+      expect(await identity(log)).toEqual(before);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

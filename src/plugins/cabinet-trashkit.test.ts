@@ -158,6 +158,37 @@ describe("the 4WCSC's screw marks", () => {
     return out.sort((a, b) => a.x - b.x || a.k - b.k);
   };
 
+  for (const m of [false, true]) it(`Value Line requires a separate fit check, ${m ? "metric" : "inch"}`, () => {
+    const plain = applyPreset(sized({}, m), "trash-value", m);
+    expect(plain.trashUnit).toBe("rv-4vlwcsc");
+    expect(holes(part(plan(plain, m), "Bottom"), 2)).toHaveLength(0);
+    const s = normalize({ ...plain, hingeMarks: false, valueLineMarks: "checked" }, m);
+    const p = plan(s, m);
+    expect(p.error).toBeNull();
+    const bottom = holes(part(p, "Bottom"), 2);
+    const front = holes(part(p, "Drawer front"), 1).filter(h => h.deep < 3);
+    expect(bottom).toHaveLength(4);
+    expect(front).toHaveLength(4);
+    for (let i = 0; i < 4; i++) {
+      const sign = i < 2 ? -1 : 1;
+      expect(bottom[i].x).toBeCloseTo(500 * s.width + sign * 85.52, 4);
+      expect(bottom[i].k).toBeCloseTo(i % 2 ? 507.98 : 43.74, 4);
+      expect(front[i].x).toBeCloseTo(500 * s.width + sign * 155, 4);
+      expect(front[i].k).toBeCloseTo((s.toeKick + s.thickness) * 1000 + (i % 2 ? 233.88 : 81.88), 4);
+      for (const h of [front[i], bottom[i]]) {
+        expect(h.dia).toBeCloseTo(4, 4);
+        expect(h.deep).toBeCloseTo(2, 4);
+      }
+    }
+    expect(applyPreset(s, "trash-value", m).valueLineMarks).toBeUndefined();
+    expect(normalize({ ...s, trashUnit: "rv-4wcsc" }, m).valueLineMarks).toBeUndefined();
+    for (const over of [{ hardware: false }, { front: "inset" }, { valueLineMarks: "review" }, { valueLineMarks: "yes" }]) {
+      const bad = plan(normalize({ ...s, ...over } as Record<string, unknown>, m), m);
+      expect(bad.error).toMatch(/Value Line/);
+      expect(bad.parts).toHaveLength(0);
+    }
+  });
+
   for (const m of [false, true]) it(`eight in the bottom's inside face, where the makers draw them, ${m ? "metric" : "inch"}`, () => {
     const s = sized({}, m);
     const p = plan(s, m);

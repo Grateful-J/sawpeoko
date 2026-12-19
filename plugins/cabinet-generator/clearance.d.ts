@@ -55,6 +55,7 @@ export interface Line {
   fix?: "hinge";
 }
 
+export function openMicrowaves(solids: { parent: number | null; name: string | null; visible: boolean; min: number[]; max: number[] }[]): { name: string; min: number[]; max: number[] }[];
 export function obstaclesOf(own: Cab, others: (Cab & { sizes?: Sizes })[], solids: { name: string; min: number[]; max: number[] }[]): Obstacle[];
 export function drawerHit(front: Front, travel: number, obstacles: Obstacle[], pull?: number): { ob: Obstacle; at: number } | null;
 export function doorHit(leaf: Leaf, obstacles: Obstacle[]): { ob: Obstacle; dist: number; radius: number } | null;

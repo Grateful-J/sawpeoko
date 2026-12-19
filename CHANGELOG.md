@@ -4,6 +4,81 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Room layout, 2026-12-18)
+
+- Adding an appliance immediately after resizing a cabinet waits for the run and countertop to update, so the appliance stays in the room.
+
+### Fixed (Home Assistant, 2026-12-18)
+
+- The [setup guide](docs/HOME-ASSISTANT.md) covers installation and updates on a Mac. The app’s Documentation tab covers daily use, optional QR cards and project recovery.
+- Home Assistant starts with direct access off. Save work at the old address before updating and use the sidebar for the editor. To keep printed links, enable read-only cards at the original address in [app settings](docs/HOME-ASSISTANT.md). Only the job just sent prints linked labels. A separate opt-in allows recovery from the old browser.
+- Sent cards survive overlapping reads at startup. The box protects damaged stores from replacement and refuses to assign a printed label to two jobs.
+
+### Added (Part cards on phones, 2026-12-18)
+
+- The shop server keeps the parts sent from Home Assistant's sidebar and shows a part's card on a phone at `/P/<label code>`: the rack first, then what the part is. The network port only reads.
+- **Shop Mode › Parts & labels › Send to phones**, when Sawpeoko is opened from Home Assistant: the job's parts go to the box, and labels printed after that hold a link a phone camera opens. A keyboard scanner reading that link finds the piece as before. Labels printed anywhere else are unchanged.
+
+### Added (Home Assistant, 2026-12-18)
+
+- Use the signed-in sidebar over HTTPS for projects and CNC exports. A temporary recovery option can open the old network editor.
+- The shop server serves the editor through the Home Assistant sidebar. Optional phone access is read-only.
+- Sawpeoko installs as a Home Assistant app: `npm run ha:app -- --to /Volumes/local_apps`, then install it under Local apps. Open it from the sidebar on any device ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md)).
+
+### Added (Shop Mode, 2026-12-18)
+
+- Check a separately built pilot against the current kitchen before nesting the remainder. Record measured remnants and find possible recuts.
+
+- Find kit and part IDs, save rack and hardware bag locations, and print offline QR labels with a sheet map and face information.
+
+- Follow saved run steps, compare original CNC files with the project, check blank size from the front-left locator and flag interrupted sheets in Progress.
+
+### Fixed (Base frame refits, 2026-12-17)
+
+- A frame named by its component keeps that name when a cabinet is resized. Lumber defaults include the board stock setting so new frames built with those defaults stay on boards.
+
+### Fixed (Value Line waste pull-out, 2026-12-17)
+
+- The cabinet panel offers the 4VLWCSC-1550DM-1 first among waste kits, recovers eight matching starter marks on rebuild and offers them on new cabinets after a fit check.
+
+### Fixed (Finished width, 2026-12-17)
+
+- Room layout waits for the laminate settings when the cabinet panel rebuilds a cabinet. This prevents a slow save from shortening the run to the width of the bare wood.
+
+### Added (Window-wall uppers, 2026-12-17)
+
+- Four editable upper-cabinet examples and an offline comparison show how cabinet and microwave doors share the corner.
+
+### Added (Shop checks, 2026-12-17)
+
+- Project setup’s Check tab brings room warnings, layout issues and hardware counts together before a cut. Hardware can show just the models with fewer than three spares.
+
+### Added (Project hardware, 2026-12-17)
+
+- **Project setup → Hardware** compares each model in the design with the shop’s counts. Check off the boxes you have verified or show just what to buy. Shopping list shares the counts. The first setup step is now **Shop**.
+- New hardware inventories include the confirmed Rev-A-Shelf 4VLWCSC-1550DM-1. Existing inventories keep their counts.
+
+### Added (Complete cabinet, 2026-12-17)
+
+- **Nesting → Cut order → Complete cabinet first** highlights the selected cabinet’s nested parts and lists their whole sheets and boards, including fronts and explicitly matched frames. The job keeps its file numbers.
+
+### Tests (Ladder bases, 2026-12-17)
+
+- The two-row cabinet test allows the room to finish fitting the rows before checking the final layout.
+
+### Added (Door clearance, 2026-12-17)
+
+- **Rows and base frames** flags a cabinet door that may hit a microwave door held open at 90°. Check the real hinge and handles before building.
+
+### Changed (Shop hardware, 2026-12-17)
+
+- The first inch drawer now starts on the ordered 21 in Blum TANDEM 563H before Project setup. The first trash option in inches is the planned 50 qt 4WCSC. The smaller bin on hand no longer counts as a 50 qt kit.
+- New CNC setups start with the Shapeoko 5 Pro 4 × 4, VFD spindle and the shop’s five bits. Saved setups and cabinets keep their settings. The machine label and start card show the spindle after you apply the defaults.
+
+### Fixed (Sheet repair, 2026-12-17)
+
+- **Use my Project setup sheets** keeps the open file’s shorter blank limits and hold-down space. It leaves the shop’s settings alone and asks about unconfirmed sheet thicknesses on the next CNC export.
+
 ### Fixed (Thin 1/4 in sheets, 2026-12-16)
 
 - **A 0.210 in sheet is cut with the 1/4 in compression bit.** Backs and drawer bottoms on it were refused: the bit's up-cut part (5 mm, 0.5 either way) was held against the sheet's thickness, though the outline is cut 0.3 mm or more past it. A sheet of 0.204 in or less is still refused.

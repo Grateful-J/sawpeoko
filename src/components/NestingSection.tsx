@@ -82,9 +82,9 @@ export interface NestingSectionProps {
   onSvg?: (piece: StockPiece | null) => void;
   onDxf?: (flavour: "lwpolyline" | "r12") => void;
   /** One DXF per sheet for a CNC router: the sheet's corner at the origin, a layer per cut. */
-  onCnc?: (order?: string, indexed?: boolean) => void;
+  onCnc?: (order?: string, indexed?: boolean, sequence?: number[]) => void;
   /** One Carbide Create project per router sheet with its toolpaths already set up, and the run sheet. */
-  onC2d?: (order?: string, indexed?: boolean) => void;
+  onC2d?: (order?: string, indexed?: boolean, sequence?: number[]) => void;
   /** The sheets' numbers in the cut order picked here ("3,1,2"), or "" for file order: the bits are
    * picked for it when bit changes are counted. */
   onSequence?: (order: string) => void;
@@ -605,8 +605,8 @@ function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, f
       }
       return hits.size > before;
     });
-    return { pieces, hits };
-  }, [matches, index, focus, active, search]);
+    return { pieces, hits: !focus && !terms.length && order?.target ? order.target : hits };
+  }, [matches, index, focus, active, search, order]);
   const pos = Math.max(0, Math.min(at, pieces.length - 1));
   if (focus && waiting) return { nav: null, order, long, hits, names: index.names, shown: [] };
   const nav = nesting && (nesting.pieces.length || focus) ? (
@@ -621,13 +621,29 @@ function useDiagrams({ nesting, defaultOrder, assemblyOf, ownerOf, instanceOf, f
             setLinked(undefined);
           }}>
             <option value="">Stock order</option>
-            {[...choices].filter(([key]) => !key.startsWith("box-")).map(([key, choice]) => <option key={key} value={key}>{choice.label} ({choice.boxes.length})</option>)}
+            {[...choices].filter(([key, choice]) => !key.startsWith("box-") && !choice.complete).map(([key, choice]) => <option key={key} value={key}>{choice.label} ({choice.boxes.length})</option>)}
             <optgroup label="One cabinet first">
               {[...choices].filter(([key]) => key.startsWith("box-")).map(([key, choice]) => <option key={key} value={key}>{choice.label}</option>)}
             </optgroup>
+            <optgroup label="Complete cabinet first">
+              {[...choices].filter(([, choice]) => choice.complete).map(([key, choice]) => <option key={key} value={key}>{choice.label} · with fronts</option>)}
+            </optgroup>
           </select>
         </label>
-        {order ? <>
+        {order?.target ? <>
+          <p className="note" role="status">
+            <b>{order.label} · {order.target.size} nested parts</b>
+            <br />First {order.last} of {order.pieces.length} sheets and boards · {order.pieces.slice(0, order.last).map(p => "#" + p.index).join(", ")}
+          </p>
+          <details>
+            <summary>Parts for this cabinet</summary>
+            {order.pieces.slice(0, order.last).map((piece, i) =>
+              <p key={piece.index} className="note">Step {i + 1} · #{piece.index} · {piece.placements.filter(q => order.target!.has(q)).map(q => q.tag + " " + q.name).join(", ")}</p>)}
+          </details>
+          <details><summary>Why?</summary>
+            <p className="note">Includes nested fronts, drawers and trays. Check separate frames and trim against the list. Only explicit, unique cabinet positions link those parts. Mixed sheets stay together. Files cover the full job. Changing order can change bit choices and time.</p>
+          </details>
+        </> : order ? <>
           <p className="note" role="status">
             <b>First carcass at step {order.first}</b> (was {order.beforeFirst})
             {order.count > 1 ? <> · All {order.count} at {order.last} (was {order.beforeLast})</> : null}
@@ -1127,7 +1143,7 @@ export function NestingSection(p: NestingSectionProps) {
               type="button"
               className="btn"
               disabled={off || !n || !n.pieces.length}
-              onClick={() => p.onCnc?.(browse.order ? orderText(browse.order) : undefined, indexed)}
+              onClick={() => p.onCnc?.(browse.order ? orderText(browse.order) : undefined, indexed, browse.order?.pieces.map(piece => piece.index))}
               title={why("One DXF per sheet, origin at the sheet's lower-left corner. Layers: PROFILE_THRU (outlines), POCKET_<depth> (dados, grooves), DRILL_<size>_<depth> (holes), CUTOUT_THRU (openings).")}
             >
               CNC files
@@ -1138,7 +1154,7 @@ export function NestingSection(p: NestingSectionProps) {
               type="button"
               className="btn primary"
               disabled={off || !n || !n.pieces.length}
-              onClick={() => p.onC2d?.(browse.order ? orderText(browse.order) : undefined, indexed)}
+              onClick={() => p.onC2d?.(browse.order ? orderText(browse.order) : undefined, indexed, browse.order?.pieces.map(piece => piece.index))}
               data-action="c2d-files"
               title={why("One Carbide Create file (.c2d) per router sheet with every toolpath already set up from CNC setup: the bit, depth, feeds and cut order. Open it, watch the simulation, save it there and cut. With a job sheet to follow at the machine.")}
             >

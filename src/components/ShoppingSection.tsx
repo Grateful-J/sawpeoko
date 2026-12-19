@@ -6,7 +6,7 @@
 // pane is 360 px wide to begin with.
 import { useEffect, useMemo, useState } from "react";
 import type { CutList, Nesting } from "../kernel/types";
-import { amountText, BANDING_OVERAGE_NOTE, BANDING_PLACEHOLDER, boughtText, checkText, DEFAULT_OVERAGE, knownUnit, LAMINATE_OVERAGE_NOTE, MAX_OVERAGE, moneyText, priceList, ROUNDING_NOTE, SHEET_OVERAGE_NOTE, SHOP_CATEGORIES, shoppingList, shortOf, UNKNOWN_UNIT_NOTE, validCurrency, type PricedRow, type ShopCategory, type ShoppingOptions, type ShopPrefs } from "../cutlist/shopping";
+import { amountText, BANDING_OVERAGE_NOTE, BANDING_PLACEHOLDER, boughtText, checkText, DEFAULT_OVERAGE, knownUnit, LAMINATE_OVERAGE_NOTE, MAX_OVERAGE, moneyText, priceList, ROUNDING_NOTE, SHEET_OVERAGE_NOTE, SHOP_CATEGORIES, shoppingList, shortOf, withCount, UNKNOWN_UNIT_NOTE, validCurrency, type PricedRow, type ShopCategory, type ShoppingOptions, type ShopPrefs } from "../cutlist/shopping";
 import { MAX_PRICE } from "../cutlist/shop-store";
 import { FoldedNote } from "./FoldedNote";
 
@@ -167,10 +167,7 @@ export function ShoppingSection(p: ShoppingSectionProps) {
     set({ packs });
   };
   const setHave = (key: string, v: number | null) => {
-    const onHand = { ...prefs.onHand };
-    if (v === null || v === 0) delete onHand[key];
-    else onHand[key] = v;
-    set({ onHand });
+    p.onPrefs(withCount(prefs, key, v ?? 0));
   };
   const [currency, setCurrency] = useState(prefs.currency ?? "");
   useEffect(() => setCurrency(prefs.currency ?? ""), [prefs.currency]);

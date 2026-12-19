@@ -58,6 +58,50 @@ export function pullsOf(s) {
 
 const lap = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ b0, /** @type {number} */ b1) => Math.min(a1, b1) - Math.max(a0, b0);
 
+/**
+ * Room layout's wall-aligned microwave (appmodels.js), including a standalone preview.
+ * Rotate the panel about the front edge opposite the controls. The case behind
+ * it tells us which way is out. Skip incomplete, duplicated or oblique sets.
+ * @typedef {{ parent: number | null, name: string | null, visible: boolean, min: number[], max: number[] }} PreviewSolid
+ * @param {PreviewSolid[]} solids
+ */
+export function openMicrowaves(solids) {
+  /** @type {Map<string, PreviewSolid | null>} */
+  const parts = new Map();
+  for (const s of solids) {
+    if (!s.visible || !s.name || !/\bmicrowave(?:, (?:door|controls))?$/i.test(s.name)) continue;
+    const key = s.parent + "/" + s.name;
+    parts.set(key, parts.has(key) ? null : s);
+  }
+  /** @type {{ name: string, min: number[], max: number[] }[]} */
+  const out = [];
+  const near = (/** @type {number} */ x, /** @type {number} */ y) => Math.abs(x - y) <= TOUCH;
+  for (const [key, body] of parts) {
+    const door = parts.get(key + ", door");
+    const pad = parts.get(key + ", controls");
+    if (!body || !door || !pad) continue;
+    if (![body, door, pad].every(s => [0, 1, 2].every(i => Number.isFinite(s.min[i]) && Number.isFinite(s.max[i]) && s.max[i] > s.min[i])
+      && near(s.min[2], body.min[2]) && near(s.max[2], body.max[2]))) continue;
+    const x = door.max[0] - door.min[0] > door.max[1] - door.min[1] ? 0 : 1;
+    const y = 1 - x;
+    if (!near(door.min[y], pad.min[y]) || !near(door.max[y], pad.max[y])) continue;
+    const outward = near(door.min[y], body.max[y]) ? 1 : near(door.max[y], body.min[y]) ? -1 : 0;
+    const across = near(door.max[x], pad.min[x]) ? 1 : near(door.min[x], pad.max[x]) ? -1 : 0;
+    if (!outward || !across || !near(body.min[x], Math.min(door.min[x], pad.min[x])) || !near(body.max[x], Math.max(door.max[x], pad.max[x]))) continue;
+    const hinge = across > 0 ? door.min[x] : door.max[x];
+    const front = outward > 0 ? door.max[y] : door.min[y];
+    const back = hinge + across * (door.max[y] - door.min[y]);
+    const end = front + outward * (door.max[x] - door.min[x]);
+    const min = [...door.min], max = [...door.max];
+    min[x] = Math.min(hinge, back);
+    max[x] = Math.max(hinge, back);
+    min[y] = Math.min(front, end);
+    max[y] = Math.max(front, end);
+    out.push({ name: body.name ?? "Microwave", min, max });
+  }
+  return out;
+}
+
 /** The parts a drawn appliance has past its own box (room-layout's appmodels.js): pulls, knobs and grates, which no check counts.
  * A range's "front handle" is not one of them: it is measured. */
 const PAST_BOX = /, (door pull|knob \d+|dial|handle|window|oven window|burner \d+|grates(?: \d+)?)$/;

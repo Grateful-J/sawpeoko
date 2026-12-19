@@ -4,6 +4,8 @@ A sample Sawhorse plugin (plugin API 1). Draw a kitchen on the floor (its walls,
 
 ## Use it
 
+**Adding after resizing.** Add waits for the cabinet run and countertop to update. If the space you picked has changed, choose it again.
+
 **Edit what is already in the room.** Press Space for Select and click an appliance, its handle or its hood. Kitchen opens **Appliances** with the existing item selected. Change dimensions, clearances and details, or press **Move** and click a valid position along a wall. Escape cancels the move. The room stays locked. If a part is hidden, use **Appliances → Edit appliance** and choose by name and run. Choosing **Add another appliance** returns to the new appliance controls.
 
 **Samsung defaults.** New appliances start with the white glass ME19CB704112AA microwave, RF24BB620012 French door refrigerator and DW80BB707012AA dishwasher. The range stays a white gas example until its model is known. Existing rooms retain their dimensions. For a different size, **Use Samsung** in the appliance editor applies the default dimensions and clearances at the opening’s left edge. Extra dishwasher trim stays outside the opening. Undo reverses the change.

@@ -384,9 +384,16 @@ describe("review fixes", () => {
 describe("what is on hand", () => {
   it("starts at what was ordered, by the keys the planner's own hardware has", () => {
     const keys = new Set<string>();
-    for (const id of ["base", "drawers", "trash-kit"]) for (const p of plan(normalize({ ...applyPreset(defaults(false), id, false) }, false), false).parts) for (const b of p.bom ?? []) keys.add(itemKey(b));
-    // The 4VLWCSC that was ordered, as the owner's trash cabinet has it (the preset is now the 4WCSC).
-    for (const p of plan(normalize({ ...applyPreset(defaults(false), "trash-kit", false), trashUnit: "rv-4vlwcsc", width: 15 * 0.0254 }, false), false).parts) for (const b of p.bom ?? []) keys.add(itemKey(b));
+    const preset = (id: string) => applyPreset(defaults(false), id, false);
+    const kit = preset("trash-kit");
+    for (const draft of [preset("base"), preset("drawers"), kit, { ...kit, trashUnit: "rv-4vlwcsc" as const }]) {
+      for (const part of plan(normalize({ ...draft }, false), false).parts) {
+        for (const item of part.bom ?? []) keys.add(itemKey(item));
+      }
+    }
+    // The box label confirms the Value Line kit only.
+    expect(defaultShopPrefs().onHand["sku|4VLWCSC-1550DM-1|each"]).toBe(1);
+    expect(defaultShopPrefs().onHand["sku|4WCSC-1550DM-1|each"]).toBeUndefined();
     for (const k of Object.keys(ORDERED)) expect([...keys], k).toContain(k);
   });
   it("says how many are short, none when there are enough, and nothing for what is not on hand", () => {

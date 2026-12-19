@@ -18,7 +18,7 @@ import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonT
 import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
 import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, HELD_BY_SKIN, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
-import { onSetupSheets, setSheetsLabel } from "./nesting/sheetFixes";
+import { onSetupSheets, repairSheets, setSheetsLabel } from "./nesting/sheetFixes";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withFileProject, withProjectBits, type ProjectSetup } from "./cam/project";
@@ -454,13 +454,13 @@ function dimLabelSize(text: string): [number, number] {
 }
 
 // Only index the original checked files. Capture the graph before any async work on the export.
-async function addIndex(graph: ReturnType<typeof graphOf>, title: string, all: Nesting, files: JobFile[], tracked: SavedSheets) {
-  const { batchIndex } = await import("./io/batchIndex").catch(() => {
+async function addIndex(graph: ReturnType<typeof graphOf>, title: string, all: Nesting, files: JobFile[], tracked: SavedSheets, sheets: JobSheet[], sequence?: number[], runs?: RunSheet[]) {
+  const { batchIndex, captureRun } = await import("./io/batchIndex").catch(() => {
     throw new Error("The batch index could not load. Retry the export or uncheck Include batch index.");
   });
   const id = crypto.randomUUID();
   files.push(...batchIndex(id, title, all, files, tracked, assemblyIndex(graph)));
-  return id;
+  return { id, run: captureRun(all, files, tracked, sheets, sequence, runs) };
 }
 
 export function App() {
@@ -595,7 +595,7 @@ export function App() {
   const [shopPrefs, setShopPrefsState] = useState<ShopPrefs>(() => loadShopPrefs(currencyForLocale(LOCALE)));
   const setShopPrefs = useCallback((p: ShopPrefs) => {
     setShopPrefsState(p);
-    saveShopPrefs(p);
+    return saveShopPrefs(p);
   }, []);
   const [nesting, setNesting] = useState<Nesting | null>(null);
   /** #56: the scene `nesting` was worked out for, so the cut list's glue-up notes come only
@@ -3613,11 +3613,14 @@ export function App() {
           const lib = shownNest?.library;
           const set = lib && drawn.length ? setSheetsLabel(lib, drawn, nestUnits) : null;
           if (kept && lib && onSetupSheets(lib, drawn, kept)) {
-            // Project setup puts in the spacing and the bits as well: the one button.
+            // Only a stock edit. Applying the whole project would confirm thicknesses from the file.
             fixes.push({
               label: "Use my Project setup sheets",
-              title: "Set this file's sheets, spacing and bits to your Project setup answers.",
-              run: () => applyProject(kept),
+              title: "Use the project's stock and space parts for the current bit. Keep this file's hold-down settings.",
+              run: () => void applyFromStock(
+                (library) => repairSheets(library, kept, loadShop(), units === "mm" || units === "cm" || units === "m"),
+                () => "Project sheets and spacing updated. Save again to check the sheet thicknesses.",
+              ),
             });
             return setProblemRequest({ what, problems, onSave: proceed, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes });
           }
@@ -3662,7 +3665,7 @@ export function App() {
         save,
       }).catch((e) => setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true }));
     },
-    [shownNest, nestUnits, renest, bitButtons, applyFromStock, applyProject, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
+    [shownNest, nestUnits, renest, bitButtons, applyFromStock, units, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {
@@ -3791,7 +3794,7 @@ export function App() {
   );
   const { prepare: prepareCuts } = cuts;
   const saveNestCnc = useCallback(
-    async (all: Nesting, prepared: NestCuts, order?: string, indexed?: boolean) => {
+    async (all: Nesting, prepared: NestCuts, order?: string, indexed?: boolean, sequence?: number[]) => {
       const graph = indexed ? graphOf(live.current.scene?.state) : null;
       // The router's sheets only: the track saw's are cut from their diagrams, by hand.
       const n = routerShare(all);
@@ -3821,7 +3824,8 @@ export function App() {
         if (hand && items.length) toSave.push({ kind: "handWork", name: "", bytes: enc(handWorkText(cutTitle, items, nestUnits)) });
         if (files.length) toSave.push({ kind: "jobSheets", name: "", bytes: enc(sheetsText) });
         const tracked: SavedSheets = new Map(n.pieces.map((p, i) => [p.index, { file: files[i].name }]));
-        const batch = graph ? await addIndex(graph, cutTitle, all, toSave, tracked) : undefined;
+        const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence) : undefined;
+        const batch = index?.id;
         const job = toSave.length ? await saveJob(cutTitle, new Date(), toSave, undefined, batch) : null;
         const notes = cncNotes(all, features, nestUnits, shopToolById(prepared.shop, prepared.shop.jobs.tools.pocket)?.diameter ?? null);
         if (job && !job.ok) {
@@ -3832,7 +3836,7 @@ export function App() {
           const rest = written ? cncSaveMessage({ saved: written, total: files.length, stoppedAt: job.failed, hand, sawSheets, jobSheets: null }, notes) : null;
           return setMessage({ text: [jobSaySaved(job), rest].filter(Boolean).join(" "), error: true });
         }
-        track(tracked, batch);
+        track(tracked, batch, index?.run);
         if (hand) hand.saved = items.length > 0;
         const jobs = files.length ? { name: "Job sheets.txt", saved: true, sheets: sheets.length } : null;
         // A save the questions were answered for is not an error: what the files get wrong is
@@ -3850,7 +3854,7 @@ export function App() {
    * the run sheet. Every file is made and checked before the first save dialog; one sheet that
    * cannot be set up completely, or fails a check, and nothing is saved. */
   const saveNestC2d = useCallback(
-    async (all: Nesting, prepared: NestCuts, order?: string, indexed?: boolean) => {
+    async (all: Nesting, prepared: NestCuts, order?: string, indexed?: boolean, sequence?: number[]) => {
       const graph = indexed ? graphOf(live.current.scene?.state) : null;
       const n = routerShare(all);
       const features = prepared.cuts;
@@ -3874,10 +3878,11 @@ export function App() {
         const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
         const track = await prepareCuts(all);
         const tracked: SavedSheets = new Map(runs.map((r) => [r.piece.index, { file: r.c2d.name, min: r.c2d.time.total }]));
-        const batch = graph ? await addIndex(graph, cutTitle, all, toSave, tracked) : undefined;
+        const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;
+        const batch = index?.id;
         const job = await saveJob(cutTitle, new Date(), toSave, undefined, batch);
         if (!job.ok) return setMessage({ text: jobSaySaved(job), error: !job.cancelled });
-        track(tracked, batch);
+        track(tracked, batch, index?.run);
         const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
         const sawSheets = all.pieces.filter((p) => p.saw).length;
         if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
@@ -4685,9 +4690,12 @@ export function App() {
             nesting={nesting}
             tools={withProjectBits(loadShop().tools)}
             initial={projectAnswers()}
+            inventory={{ prefs: shopPrefs, save: setShopPrefs, revision: scene?.state }}
             fromFile={!!fileProject()}
             wallData={{
               nodes: st?.graph.nodes ?? [],
+              definitions: st?.graph.definitions,
+              cabinets: pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "cabinets"),
               rooms: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "rooms"),
               project: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "project"),
               raw: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "wallSurvey"),
@@ -4925,8 +4933,8 @@ export function App() {
               onGrain={grainPlacement}
               onSvg={(piece) => void saveNestSvg(piece)}
               onDxf={(f) => guardNest("the DXF", "dxf", (n, m) => void saveNestDxf(f, n, m?.cuts ?? null, profileBit(m?.shop)))}
-              onCnc={(order, indexed) => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order, indexed))}
-              onC2d={(order, indexed) => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order, indexed))}
+              onCnc={(order, indexed, sequence) => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order, indexed, sequence))}
+              onC2d={(order, indexed, sequence) => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order, indexed, sequence))}
               onSequence={setCutSeq}
               onPdf={() => guardNest("the PDF", "plain", (n) => void saveNestPdf(n))}
               lit={nestLit}

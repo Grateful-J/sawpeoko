@@ -1,6 +1,6 @@
 // Schedule whole stock pieces after packing. A shared sheet counts once for every
 // cabinet on it. Keep the original objects, global file numbers and stock sequences.
-import type { Item, Nesting, StockPiece } from "../kernel/types";
+import type { Item, Nesting, Placement, StockPiece } from "../kernel/types";
 import type { Assembly } from "../lib/assembly";
 
 interface Box {
@@ -12,6 +12,7 @@ interface Box {
 interface Choice {
   label: string;
   boxes: Box[];
+  complete?: () => { pieces: StockPiece[]; target: Set<Placement> };
 }
 
 // Generator row names, not individual copy names ("Drawer 1 left", etc.).
@@ -20,7 +21,34 @@ interface Choice {
 const separate = /^(?:Left door|Right door|Door|Drawer front|Drawer side|Drawer back|Drawer sub-front|Drawer bottom|Tray side|Tray back|Tray bottom|Tray front|Bin frame)$/;
 const lower = /^(?:(?:Drawer |Blind |Sink |Pan )?base|Trash|Lower)(?: \d+)?$/i;
 const upper = /^(?:Wall|Upper|Spice rack|Corner upper (?:left|right))(?: \d+)?$/i;
-const position = /^([A-Z]{1,2})\d{1,3} · /;
+const position = /^(([A-Z]{1,2})\d{1,3}) · /;
+
+// Separate frames and trim can only be linked by an explicit, unique run position.
+// Never guess which cabinet owns a numbered frame like "Base frame 1".
+function completeParts(n: Nesting, assemblyOf: (item: Item) => Assembly | null, id: number, code?: string) {
+  const target = new Set<Placement>();
+  const boards: StockPiece[] = [], left: StockPiece[] = [], right: StockPiece[] = [], body: StockPiece[] = [], fronts: StockPiece[] = [];
+  for (const p of n.pieces) {
+    const parts = p.placements.filter(q => {
+      const a = assemblyOf(q.item);
+      if (!a) return false;
+      if (a.id === id) return true;
+      if (!code) return false;
+      const frame = /^Base frame ([A-Z]{1,2}\d{1,3})(?: to ([A-Z]{1,2}\d{1,3}))?$/.exec(a.name);
+      if (frame) return frame[1] === code || frame[2] === code;
+      return /^(?:Installation trim|Filler and applied backs)\b/.test(a.name) && q.name.startsWith(code + " ");
+    });
+    if (!parts.length) continue;
+    for (const q of parts) target.add(q);
+    // A mixed sheet stays intact. Leave finished fronts until the rest is ready.
+    if (parts.some(q => /^(?:(?:Left |Right )?door|Drawer front)$/i.test(q.name))) fronts.push(p);
+    else if (p.kind === "board") boards.push(p);
+    else if (parts.some(q => q.name === "Left side")) left.push(p);
+    else if (parts.some(q => q.name === "Right side")) right.push(p);
+    else body.push(p);
+  }
+  return { pieces: [...boards, ...left, ...right, ...body, ...fronts], target };
+}
 
 export function buildChoices(n: Nesting, assemblyOf: (item: Item) => Assembly | null): Map<string, Choice> {
   const groups = new Map<number, Box>();
@@ -61,10 +89,22 @@ export function buildChoices(n: Nesting, assemblyOf: (item: Item) => Assembly | 
     if (upper.test(name)) add("uppers", "Uppers first", box);
   }
   for (const [, box] of boxes) {
-    const run = box.name.match(position)?.[1];
+    const run = box.name.match(position)?.[2];
     if (run) add("run-" + run, "Run " + run + " first", box);
   }
-  for (const [id, box] of boxes) add("box-" + id, box.name, box);
+  const codes = new Map<string, number>();
+  for (const [, box] of groups) {
+    const code = box.name.match(position)?.[1];
+    if (code) codes.set(code, (codes.get(code) ?? 0) + 1);
+  }
+  for (const [id, box] of boxes) {
+    add("box-" + id, box.name, box);
+    const code = box.name.match(position)?.[1];
+    choices.set("complete-" + id, {
+      label: box.name, boxes: [box],
+      complete: () => completeParts(n, assemblyOf, id, code && codes.get(code) === 1 ? code : undefined),
+    });
+  }
   return choices;
 }
 
@@ -77,6 +117,7 @@ export interface BuildOrder {
   beforeFirst: number;
   beforeLast: number;
   count: number;
+  target?: Set<Placement>;
 }
 
 export function buildOrder(n: Nesting, choices: Map<string, Choice>, key: string): BuildOrder | undefined {
@@ -114,9 +155,11 @@ export function buildOrder(n: Nesting, choices: Map<string, Choice>, key: string
       }
     }
   }
-  schedule(choice.boxes);
+  const complete = choice.complete?.();
+  if (complete) for (const p of complete.pieces) ordered.add(p);
+  else schedule(choice.boxes);
   const last = ordered.size;
-  if (key !== "all") schedule(all);
+  if (!complete && key !== "all") schedule(all);
   for (const p of n.pieces) ordered.add(p);
   const pieces = [...ordered];
   const steps: BuildOrder["steps"] = new Map(pieces.map((p, i) => [p, { number: i + 1, finishes: [] }]));
@@ -124,6 +167,10 @@ export function buildOrder(n: Nesting, choices: Map<string, Choice>, key: string
     let end = 0;
     for (const p of b.pieces) end = Math.max(end, steps.get(p)!.number);
     steps.get(pieces[end - 1])!.finishes.push(b.name);
+  }
+  if (complete) {
+    const before = complete.pieces.reduce((end, p) => Math.max(end, p.index), 0);
+    return { label: choice.label, pieces, steps, first: last, last, beforeFirst: before, beforeLast: before, count: 1, target: complete.target };
   }
   let first = Infinity;
   let beforeFirst = Infinity;
@@ -141,7 +188,7 @@ export function buildOrder(n: Nesting, choices: Map<string, Choice>, key: string
 // The numbered files still match the diagrams, PDF and part labels.
 export function orderText(order: BuildOrder): string {
   const lines = [
-    "CUT ORDER · " + order.label,
+    "CUT ORDER · " + (order.target ? "Complete cabinet first · " : "") + order.label,
     "Match # to the original job number. Each step uses one whole sheet or board.",
     "Carcass milestones count nested parts only, including backs and shelves.",
   ];
@@ -150,6 +197,9 @@ export function orderText(order: BuildOrder): string {
     const stock = [p.stock, p.material].filter(Boolean).join(" · ");
     const route = p.kind === "board" ? "Board" : p.saw ? "Track saw" : "Sheet";
     lines.push(`[ ] Step ${step.number} · #${p.index} · ${route} ${p.seq} of ${p.count} · ${stock}`);
+    if (order.target && step.number <= order.last) {
+      lines.push("    " + p.placements.filter(q => order.target!.has(q)).map(q => "#" + q.tag + " " + q.name).join(", "));
+    }
     if (step.finishes.length) lines.push("    Last carcass parts for " + step.finishes.join(", "));
   }
   return lines.map(line => line.replace(/[\r\n\f\u2028\u2029]/g, " ")).join("\n");

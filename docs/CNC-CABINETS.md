@@ -176,7 +176,7 @@ It keeps everything else you have set: the thicknesses and the grain, the joiner
 | Sink base · 2 doors, open top | Two doors, stretchers, no shelf |
 | Base · drawer over 2 doors | A drawer front 6 in (150 mm) tall over a pair of doors |
 | Trash pull-out · built here, Blum runners | A full-height pull-out with a bin frame cut for one Rev-A-Shelf 50 qt bin |
-| Trash pull-out · slim, Rev-A-Shelf 4WCSC | A plain 13 3/4 x 24 in box with one front, for the bought 4WCSC-1550DM-1 |
+| Trash pull-out · slim, Rev-A-Shelf 4WCSC | A plain 13 3/4 x 24 in box with one front, for the slim 4WCSC-1550DM-1 |
 | Wall cabinet · doors, nailers | Doors, shelves and rear nailers to screw it to the wall |
 | Tall pantry · needs sheets over 4 ft | Doors and shelves, 84 in tall: its sides, its door and its back need a sheet over 4 ft (see the track saw) |
 | Open shelves · no doors | No doors |
@@ -708,6 +708,10 @@ It works on the CNC's sheets with the **Tightest (CNC)** layout. Boards, track s
 
 In **Cut list → Nesting → Cut order**, choose **Lowers first**, **Uppers first**, a run or one cabinet. **Group carcasses** gives every cabinet equal priority. **Stock order** restores the original sequence. The choice lasts while Nesting is open. It leaves the model and the layout of every sheet alone.
 
+For a test build, pick the cabinet under **Complete cabinet first**. Open **Parts for this cabinet** to check each part tag against the highlighted diagrams. It groups the assembly’s nested parts, including drawer boxes, trays and fronts. Boards come first, then left and right sides, remaining parts and finally sheets carrying finished fronts. Mixed sheets stay whole. The other sheets keep their relative order. Files cover the entire job. Check the estimated time and bits again after changing order.
+
+Separate frames and installation trim need explicit labels. A unique **I1 ·** cabinet picks up **Base frame I1** and parts beginning with **I1** followed by a space in the installation trim assembly. Both named ends of **Base frame C1 to C2** can use the frame. Verify unlabelled frames, shared runs, excluded parts and hardware separately.
+
 Read **Step** as the order to work in. Each step is one sheet or board. **#** is the original job number, the one on the file and PDF. For example, if a lower needs sheets #4 and #9 and an upper shares #4, both cabinets get their parts from #4 at step 1. After #9 at step 2 you have the lower’s listed carcass parts. The diagrams show these milestones, and the CNC job sheets and Carbide Create run sheet include a checklist for the whole job.
 
 The next selected cabinet is the one needing the fewest remaining stock pieces. Ties favour sheets shared with other selected cabinets, then cabinet name. The first selected carcass takes as few steps as the smallest set of sheets. The last takes exactly the number of distinct sheets and boards used across the selection. Intermediate completion times can vary. A change of stock or a long router program can make one step take longer than another.
@@ -722,6 +726,7 @@ Blocking:
 - **No profile bit**: "Choose the bit that cuts the outlines." **Choose bit…** opens the Bits tab.
 - **Parts too close for the bit**: **Re-nest for my bit** ([Space the parts for the bit](#4-space-the-parts-for-the-bit)). The check reads your **Profile bit** (not the cabinet panel's **Bit diameter**, which sizes the joints): Kerf must be at least the bit plus 1/16 in.
 - **A part drawn at a thickness its sheet is not** (more than 0.1 mm apart), when the file holds machined cuts: **Use my Project setup sheets** when the parts are drawn for those and the file has others; else **Set sheets to 0.78 in and 0.21 in** (the drawn thicknesses, only if your calipers say so), or open **Stock…**. Joints and depths are sized to the drawing, so they will not fit that sheet.
+  **Use my Project setup sheets** updates the open file’s stock and spacing for the current bit. It keeps the shorter blank’s maximum dimensions, preferred size, hold-down band and placement allowance. It leaves the device’s defaults and caliper records alone. Save the CNC files again and confirm any unverified thicknesses with calipers.
 - **Measured with calipers?** Each router sheet is listed once as "Cut from: 3/4 sheet = 0.719 in". Nominal 3/4 in plywood is often 23/32 in; every dado is cut to this number. **Yes, cut** saves; **Edit stock…** fixes it. It is asked again only for a stock or thickness not confirmed before (kept on this device).
 - **Check your bits**: a bit that is not ticked as yours, not measured, too short, or an up-cut on a finished face. The button, such as **Use Sharpro 1/4 in compression**, puts in a bit you have and have measured that does those jobs; it is offered only after the same check passes with it. A wider outline bit asks for **Re-nest for my bit** next. Project setup does not take a bit with no flute length or shank.
 - **A file failed its check**: after each sheet's DXF is written, and before any save dialog, an independent checker reads it back (units, sheet size, closed outlines, parts on the sheet, a gap that fits the bit, cuts that stay in their part). Any problem and nothing is saved; one line per kind of problem per sheet. A spacing problem offers **Re-nest for my bit**.

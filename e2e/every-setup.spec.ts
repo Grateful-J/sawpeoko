@@ -176,7 +176,7 @@ for (let shard = 0; shard < SHARDS; shard++)
     await visit(async (_, dlg) => {
       mine = (await everyPick(dlg)).filter((_, i) => i % SHARDS === shard);
       before = new Map();
-      for (const tab of ["hardware", "head", "stock", "bits", "cabinets"]) before.set(tab, new Set((await keysOf(dlg, tab)).map((c) => c.key)));
+      for (const tab of ["shop", "head", "stock", "bits", "cabinets"]) before.set(tab, new Set((await keysOf(dlg, tab)).map((c) => c.key)));
     });
     for (let n = 0; n < mine.length; n++) {
       const picks = mine[n];

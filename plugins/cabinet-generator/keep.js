@@ -150,11 +150,38 @@ export const DRAFT_VERSION = 2;
  * @param {number} version its stamp (0 when it has none) @param {boolean} metric
  * @returns {{ draft: Sizes, version: number, changed: boolean }} */
 export function migrateDraft(raw, version, metric) {
-  const draft = normalize(/** @type {Partial<Sizes> | null} */ (raw && typeof raw === "object" ? raw : null), metric);
+  // Match Project setup's orderedRunner even before the first Apply. A saved zero means Automatic.
+  const start = !metric && raw == null ? { runner: 533 } : null;
+  const draft = normalize(/** @type {Partial<Sizes> | null} */ (raw && typeof raw === "object" ? raw : start), metric);
   if (version >= DRAFT_VERSION) return { draft, version, changed: false };
   const said = raw && typeof raw === "object" && typeof (/** @type {{ fit?: unknown }} */ (raw).fit) === "number" ? /** @type {{ fit: number }} */ (raw).fit : null;
   // Either unit system's old default (a draft may have been kept in the other units).
   const olds = [0.2 * 0.001, 0.008 * 0.0254];
   if (said === null || !olds.some((old) => Math.abs(said - old) <= 1e-12)) return { draft, version: DRAFT_VERSION, changed: false };
   return { draft: { ...draft, fit: defaults(metric).fit }, version: DRAFT_VERSION, changed: true };
+}
+
+// A replacement's geometry and its saved finish become visible in two steps.
+// Room layout must read the pair together. Never hold a write while calling
+// back into Room layout (for example, when checking an appliance opening).
+export function cabinetSaves() {
+  let saved = Promise.resolve();
+  return {
+    /** @template T @param {() => Promise<T>} commitAndRemember */
+    write(commitAndRemember) {
+      const result = saved.then(commitAndRemember);
+      // Propagate an error to the editor, but let later reads and writes proceed.
+      saved = result.then(() => {}, () => {});
+      return result;
+    },
+    /** @template T @param {() => Promise<T>} measure */
+    async read(measure) {
+      for (;;) {
+        const before = saved;
+        await before;
+        const value = await measure();
+        if (before === saved) return value;
+      }
+    },
+  };
 }
