@@ -2,7 +2,8 @@
 // label printed after that carries a link a phone camera opens. Only when the app itself is
 // served by the shop server: anywhere else there is no box to send to and labels are as before.
 import { exactU, type Units } from "../nesting/format";
-import { metres } from "./shape";
+import type { Want } from "./status";
+import { metres, sameShape } from "./shape";
 import type { BookTags, PhoneBook } from "../plans/phoneBook";
 import type { CutLog } from "./record";
 import type { Ticket } from "./tickets";
@@ -70,18 +71,35 @@ export function phonePart(t: Ticket, log: CutLog, units: Units, state: string) {
   };
 }
 
-/**
- * Whether the assembly book was made from the nest these labels were printed from: every labelled part the book has a label
- * for is that piece of that cabinet, and no part of a cabinet in the book is missing from it. Else the nest changed since the
- * batch and the steps would point at the wrong pieces: they are not sent.
- */
-export function bookFits(rows: readonly Ticket[], book: PhoneBook, tags: BookTags): boolean {
+/** A matching name and tag can survive a change of size, material or drilling. */
+export function matchesTicket({ p }: Ticket, want: Want | undefined): boolean {
+  return !!want && !p.bad && !p.was && p.tag === want.tag && p.name === want.name &&
+    p.cab === want.cab && p.material === want.material && sameShape(p.shape, want.shape);
+}
+
+/** Check in both directions, including newly added parts of a labelled cabinet. */
+export function bookFits(rows: readonly Ticket[], book: PhoneBook, tags: BookTags, wants?: readonly Want[]): boolean {
   const cabs = new Set(book.cabinets.map((c) => c.cab));
-  return rows.filter((t) => t.scan && !t.p.was).every(({ p }) => {
+  if (cabs.size !== book.cabinets.length) return false;
+  const byTag = wants && new Map(wants.map(w => [w.tag, w]));
+  if (byTag && byTag.size !== wants?.length) return false;
+  const seen = new Set<string>();
+  const included = new Set<string>();
+  for (const t of rows) {
+    const { p } = t;
+    if (!t.scan || p.was || p.bad) continue;
     const got = tags.get(p.tag);
-    if (!got) return !p.cab || !cabs.has(p.cab);
-    return got.cab === p.cab && (p.name === got.name || p.name.startsWith(`${got.name}, strip `));
-  });
+    if (!got) {
+      if (p.cab && cabs.has(p.cab)) return false;
+      continue;
+    }
+    if (seen.has(p.tag) || got.cab !== p.cab || !(p.name === got.name || p.name.startsWith(`${got.name}, strip `))) return false;
+    if (byTag && !matchesTicket(t, byTag.get(p.tag))) return false;
+    seen.add(p.tag);
+    included.add(got.cab);
+  }
+  for (const [tag, part] of tags) if (included.has(part.cab) && !seen.has(tag)) return false;
+  return true;
 }
 
 /** Sends the job's labelled parts to the box, with the assembly `book` when given. Resolves to how many it kept; a refusal is its one line. */

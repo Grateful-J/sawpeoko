@@ -297,15 +297,18 @@ const page = (title, body) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 
 /**
- * The cabinet a part's card shows: the first with a step that carries the part's label, else the first named for its cabinet.
+ * The cabinet a part's card shows: require one unambiguous cabinet and no contradictory label.
  * @param {Part & { book?: Book }} p
  * @returns {Cabinet | undefined}
  */
 function cabinetFor(p) {
   const book = p.book;
-  if (!book) return undefined;
+  if (!book || (p.state && !["Planned", "Confirmed"].includes(p.state))) return undefined;
+  const named = book.cabinets.filter(c => c.cab === p.cab);
+  if (named.length !== 1) return undefined;
   const tag = p.tag;
-  return (tag ? book.cabinets.find(c => c.steps.some(s => s.tags.includes(tag))) : undefined) ?? book.cabinets.find(c => c.cab === p.cab);
+  if (tag && book.cabinets.some(c => c !== named[0] && c.steps.some(s => s.tags.includes(tag)))) return undefined;
+  return named[0];
 }
 
 /** @param {string} name @param {string[]} items @param {"ul" | "ol"} list */

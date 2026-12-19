@@ -87,7 +87,10 @@ export function TableDialog({ saved, sheets, stock, onSave, onPut, onClose }: Ta
   const [picked, setPicked] = useState<GearId>("estop"), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const d = useMemo(() => fitted(wish), [wish]), r = useMemo(() => review(d), [d]);
-  const change = (over: Partial<Design>) => setWish((w) => ({ ...w, ...over }));
+  const change = (over: Partial<Design>) => setWish((w) => {
+    const dimensions = over.facts || over.sheets || over.side != null || over.top != null || over.depth != null || over.hand != null;
+    return { ...w, ...over, ...(dimensions ? { taped: false } : {}) };
+  });
 
   // Kept on this computer a moment after the last change, and when the dialog goes.
   const last = useRef({ wish, kept: wish, onSave });

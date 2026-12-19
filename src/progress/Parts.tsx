@@ -29,9 +29,9 @@ export default function Parts({log,units,status,commit,book}:Props) {
   const tickets=useMemo(()=>ticketsOf(log.sheets),[log.sheets]);
   const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>!scope || String(t.s.no)===scope),[log,query,tickets,scope]);
   const stale=new Set(status.stale.map(r=>r.sheet.no));
-  const printable=(t:Ticket)=>!!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !status.questions.some(q=>q.part.id===t.p.id);
+  const printable=(t:Ticket)=>!log.interrupted && !!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !status.questions.some(q=>q.part.id===t.p.id);
   const labels=rows.filter(printable);
-  const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":s.cut?"Confirmed":stale.has(s.no)?"Do not cut":"Planned";
+  const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":log.interrupted || stale.has(s.no)?"Do not cut":s.cut?"Confirmed":"Planned";
   // A saved server address does not mean this revision was sent.
   const linked=sent?.log===log && sent.address===phoneAddress(phone) ? sent.address : null;
   async function print(selected:Ticket[]) {
@@ -52,11 +52,12 @@ export default function Parts({log,units,status,commit,book}:Props) {
     try {
       // The steps go only when they were made from the nest these labels came from (bookFits).
       const made=book ? await book().catch(()=>null) : null;
-      const fits=!!made && !stale.size && bookFits(tickets,made.book,made.tags);
+      const fits=!!made?.book.cabinets.length && !log.interrupted && !stale.size && !status.questions.length && !status.failed.length &&
+        bookFits(tickets,made.book,made.tags,[...status.done,...status.left.map(l=>l.want)]);
       const n=await sendToPhones(phone,log,tickets,units,stateOf,document.baseURI,fits ? made!.book : undefined);
       const address=phoneAddress(phone);
       if(address) setSent({log,address});
-      const why=!book || fits ? "" : !made ? " Steps not sent: open the project these parts came from." : " Steps not sent: the cabinets changed since this batch. Export the batch again to send them.";
+      const why=!book || fits ? "" : !made ? " Steps not sent: open the original project and place every part." : " Steps not sent: check the batch for changed, failed or missing pieces before sending again.";
       say("Sent "+n+" parts"+(fits ? " with their assembly steps" : "")+". Labels printed now open on a phone."+why);
     } catch(e) { say(e instanceof Error ? e.message : "Could not send the parts."); }
     finally { wait(false); }

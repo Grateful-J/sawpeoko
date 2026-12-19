@@ -60,30 +60,27 @@ export function facePairs(cabinets: readonly Assembly[]): { box: number; face: n
   const out: { box: number; face: number }[] = [];
   for (const a of cabinets) {
     if (a.error) continue;
-    const thin = (name: string) => a.parts.filter((p) => p.name === name).map((p) => Math.min(...p.blank));
+    const thin = (name: string) => (a.fact.plan?.parts ?? []).filter((p) => p.name === name).map((p) => (p.finished ?? p.blank)[1]);
     const box = thin("Drawer sub-front");
     const face = thin("Drawer front");
-    if (box.length && face.length) out.push({ box: Math.min(...box), face: Math.min(...face) });
+    for (const b of new Set(box)) for (const f of new Set(face)) out.push({ box: b, face: f });
   }
   return out;
 }
 
 /** The face screws' length for these drawers: the QuikDrawers rule worked out on each box front and face. */
 export function faceScrewText(pairs: readonly { box: number; face: number }[], L: Lengths): string {
-  const windows = pairs.map(({ box, face }) => {
-    const t = (box + face) / IN;
-    return [t - SHORT_OF_FACE[0], t - SHORT_OF_FACE[1]] as const;
-  });
-  const fits = FRONT_SCREWS.filter((len) => windows.every(([lo, hi]) => len >= lo - 1e-6 && len <= hi + 1e-6));
-  if (fits.length) {
-    const len = fits[fits.length - 1];
-    return L.short === "in" ? `#8 x ${inches(len)} in washer-head drawer-front screws` : `#8 washer-head drawer-front screws, ${Math.round(len * 25.4)} mm (${inches(len)} in)`;
-  }
-  const lo = Math.max(...windows.map((w) => w[0]));
-  const hi = Math.min(...windows.map((w) => w[1]));
-  const say = (v: number) => `${L.len(v * IN)} ${L.short}`;
-  if (lo <= hi) return `#8 washer-head drawer-front screws, between ${say(lo)} and ${say(hi)} long`;
-  return `#8 washer-head drawer-front screws: no one length fits every drawer. For each, the box front plus the face, less 1/8 to 1/4 in`;
+  if (!pairs.length || pairs.some(({ box, face }) => !Number.isFinite(box + face) || box <= 0 || face <= 0))
+    return "Measure each box front and finished face before choosing screws";
+  const lo = Math.max(...pairs.map(({box, face}) => box + face - SHORT_OF_FACE[0] * IN));
+  const hi = Math.min(...pairs.map(({box, face}) => box + face - SHORT_OF_FACE[1] * IN));
+  const box = Math.max(...pairs.map(p => p.box));
+  // Same tie break as Drawer screw test. A whole-mm approximation can pierce the safety margin.
+  const len = FRONT_SCREWS.find(n => n * IN > box && n * IN >= lo - 1e-9 && n * IN <= hi + 1e-9);
+  if (len) return L.short === "in" ? `#8 x ${inches(len)} in washer-head drawer-front screws` : `#8 washer-head drawer-front screws, ${+(len * 25.4).toFixed(3)} mm (${inches(len)} in)`;
+  const min = Math.ceil(lo * 1e6) / 1000, max = Math.floor(hi * 1e6) / 1000;
+  if (min <= max && min > box * 1000) return `#8 washer-head drawer-front screws, between ${min} and ${max} mm long`;
+  return "Check each drawer separately. The screw must enter the face and stop 1/8 to 1/4 in short of the show side";
 }
 
 interface Found {
@@ -139,18 +136,17 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
     });
 
   if (has(f, /mounting plate/i)) {
-    const unbored = has(f, /fixing to suit the holes you drill|for an inset door/i);
     out.push({
       id: "plates",
       title: "Hinge plates onto the sides",
-      what: "Blum CLIP mounting plates, 0 mm (173L8100). Their own screws go in the two 5 mm holes the machine drilled, 37 mm from the front, 32 mm apart.",
+      what: "For pre-bored overlay sides, check the 0 mm plate (173L8100) against both 5 mm holes, 37 mm from the finished front, 32 mm apart.",
       tools: ["#2 POZI driver (Blum: the tool that gets its screws fully tight)"],
-      screws: ["On the plate already: two Blum system screws, #7 x 14.5 mm (668.1450.EH)"],
+      screws: ["For 173L8100 only: two Blum system screws, #7 x 14.5 mm (668.1450.EH)"],
       steps: [
+        "No holes or inset door? Use the template, setback and fixings for your exact hinge and plate before proceeding.",
         "Turn the plate so the arrow on its top points to the cabinet's opening.",
         "Set its two screws in the two drilled holes.",
         "Drive them home with the POZI driver.",
-        ...(unbored ? ["A plate with no holes drilled (an inset door, or holes turned off): mark 37 mm from the front edge, 16 mm above and 16 mm below the hinge's centre line. Pre-drill 1/8 in (3 mm), less than 5/8 in deep, and use #6 x 5/8 in wood screws."] : []),
       ],
       right: ["The plate lies flat on the side.", "Both screws are tight."],
       source: `${BLUM_HINGES}, pp. 48 and 86; ${BLUM_HINGE_KIT}, step 6.`,
@@ -187,7 +183,7 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
     out.push({
       id: "cups",
       title: "Hinges into the doors",
-      what: "Blum CLIP top screw-on hinges: the cup goes in the 35 mm hole the machine bored in the back of the door.",
+      what: "Blum CLIP top screw-on hinges: check for a 35 mm cup bore on the back. If missing, use the exact hinge template and verify depth on scrap first.",
       tools: ["Drill with a 1/8 in (3 mm) bit", "#2 Phillips or #2 POZI driver", "A square"],
       screws: ["#6 x 5/8 in deep-thread wood screws (Blum 606N or 606P), two a hinge"],
       steps: [
@@ -225,15 +221,15 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
       id: "faces",
       title: "Faces onto the drawer boxes",
       what: "Screws from inside the box, through the box front, into the back of the face. Oversized holes in the box front let the face move a little before you tighten.",
-      tools: ["A 1/4 in brad-point bit (3/16 to 5/16 in works) and a scrap to drill against", "A #8 pilot bit", "Shims as thick as the gaps between fronts, or double-sided tape"],
+      tools: ["A 1/4 in brad-point bit and a scrap to drill against", "A #8 pilot bit", "Shims as thick as the gaps between fronts, or double-sided tape"],
       screws: [`${faceScrewText(f.pairs, L)}: two at each end, more on a wide drawer`],
       steps: [
-        "From inside, drill the box front, scrap behind it: two holes at each end, one high and one low, 1 1/2 in from the side's inside face. Keep the low ones above the bottom's groove. Add holes so none is over 12 in from the next.",
+        "Measure the finished stack and actual screw under the head. Check head coverage at full adjustment. Verify any existing holes first.",
+        "For an undrilled box front, drill from inside with scrap behind it: two holes at each end, one high and one low, 1 1/2 in from the side's inside face. Keep the low ones above the bottom's groove. Add holes so none is over 12 in from the next.",
         "Drawer in. Set the face in its place with even gaps, on shims, or held by tape on its back.",
         "Push the same bit through each hole from inside and twist it, to mark the face.",
         "Face off. Drill #8 pilots on the marks, no deeper than the screw reaches.",
-        "Screw the face on. The holes let it move about 1/16 in each way: loosen, shift, tighten.",
-        "A tall face: add screws angled up from the bottom of the box front.",
+        "Screw the face on. Loosen to adjust within the holes. Check head coverage and tighten.",
       ],
       right: ["Each screw tip stops 1/8 to 1/4 in short of the face's show side.", "The gaps are even all round."],
       source: "Popular Woodworking, \"How to Install a Cabinet Drawer\" (2026); QuikDrawers' drawer-front screw page, for the hole and the length; the Architectural Woodwork Standards (2nd ed.), for two screws at each end and 12 in apart at most.",
@@ -288,7 +284,7 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
     out.push({
       id: "pulls",
       title: "Pulls and knobs",
-      what: "Screws from behind, through the holes the machine drilled in the front.",
+      what: "Through-bolt pulls only. Check the front for through holes. Skip this guide for Goldenwarm edge pulls.",
       tools: ["#2 Phillips driver", "A drill bit the size of the screw's shank, for a drawer"],
       screws: ["The screws in the pull's box. A drawer's go through the face and the box front: check they reach the pull's thread"],
       steps: [
@@ -306,10 +302,10 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
     out.push({
       id: "edgepull",
       title: "Edge pulls (Goldenwarm)",
-      what: "The pull sits on the top edge of the front. Two screws go through its back flange into the pilots the machine drilled in the back of the front.",
+      what: "Two blind pilots per pull in the back of the finished front. Never through-drill for this pull.",
       tools: ["#2 Phillips driver"],
-      screws: ["The two screws in the pull's box. Goldenwarm lists M4 screws, 1 in and 1.57 in: a screw longer than the front is thick comes through it"],
-      steps: ["Set the pull on the front's top edge, its holes on the two pilots.", "Hold each screw beside the front's edge first: it must stop inside the front.", "Drive the screws snug."],
+      screws: ["Check the actual screws through the flange. Both tips must stop inside the front."],
+      steps: ["Match the flange to both rear pilots. Drawers use the top edge. Doors can use the top, bottom or opening edge.", "If pilots are missing, confirm the layout and depth on scrap first.", "Fit the pull. Clamp a drawer face in place and check both screw heads and the flange clear the box."],
       right: ["The pull sits tight on the edge.", "No screw tip shows on the face."],
       source: "Goldenwarm's product page; the pilot's place, size and depth are your own measurements, in Project setup.",
       drawing: null,
@@ -357,19 +353,23 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
     out.push({
       id: "trash",
       title: "Trash pull-out (Rev-A-Shelf)",
-      what: "A wood frame on Blum slides, screwed to the cabinet floor, with brackets that screw to the back of the door.",
-      tools: ["Drill", "#2 POZI or Phillips driver", "Blum's floor template, in the kit"],
+      what: "A wood frame on slides fixed to the cabinet floor, with brackets on the back of the front. Check the kit number before drilling.",
+      tools: ["Drill", "#2 POZI or Phillips driver", "The template for this kit"],
       screws: ["The screws in the kit"],
       steps: full
         ? [
-            "Fit the slides to the floor by the kit's Blum template, steps 1 to 6. The machine marked the floor's screws 37, 67, 499 and 529 mm back from the front edge, 282.8 mm apart.",
+            "Fit the slides to the floor by the kit's Blum template, steps 1 to 6. If present, check the floor marks 37, 67, 499 and 529 mm back from the front edge, 282.8 mm apart.",
             "Set the frame on the slides as the sheet shows.",
-            "Screw the door to the frame's brackets with the kit's screws. The machine marked the back of the door 72.4 mm and 301 mm up from the cabinet's floor.",
+            "Screw the door to the frame's brackets with the kit's screws. If present, check marks on the back of the door 72.4 mm and 301 mm up from the cabinet's floor.",
             "Drop the bin in.",
           ]
-        : ["Follow the installation sheet in the box. No sheet for this model was read here, so nothing is marked for it.", "Drop the bin in."],
+        : [
+            "Use the sheet for the exact kit. The 4VLWCSC and 4WCSC have different screw positions.",
+            "On the 4VLWCSC check any starter marks against all four floor slots with the strap in place, then all four bracket holes on the front. Stop on a mismatch.",
+            "Use the kit instructions for unmarked parts. Fit slides, frame and front before the bin.",
+          ],
       right: ["The door closes flush.", "The bin slides out clear of the sides."],
-      source: full ? "Rev-A-Shelf's instruction sheet I-4WCD-0511 and its drawing of the 4WCSC-1550DM-1; Blum's floor template for the slides." : "Rev-A-Shelf's sheet in the box.",
+      source: full ? "Rev-A-Shelf's instruction sheet I-4WCD-0511 and its drawing of the 4WCSC-1550DM-1; Blum's floor template for the slides." : "Rev-A-Shelf I-4VLWCSC-0926, pp. 1 and 2 for Value Line. Use the matching kit sheet for other models.",
       drawing: null,
     });
   }

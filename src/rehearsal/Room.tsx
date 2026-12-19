@@ -107,7 +107,7 @@ function stage(canvas: HTMLCanvasElement, scene: SceneData, steps: Step[]) {
     const s = steps[i];
     const box = new T.Box3();
     objects.forEach((obj, k) => {
-      const inScope = s.cabinet ? steps[k].cabinet === s.cabinet : k === i;
+      const inScope = s.cabinetId != null ? steps[k].cabinetId === s.cabinetId : k === i;
       obj.visible = k <= i && (!alone || inScope);
       if (inScope) box.union(obj.geometry.boundingBox!);
       obj.material = k === 0 ? wall : k === i ? current : steps[k].group === "Counters" ? stone : wood;

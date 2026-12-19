@@ -67,8 +67,10 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
     if (a.error) continue;
     const mine = placed.get(fact.id) ?? [];
     const cab = plain(mine.find((q) => q.owner)?.owner?.name ?? fact.title, SHORT);
+    const match = input.nesting ? matchPieces(a.parts, mine) : undefined;
+    if (match && (match.leftover.length || match.copies.some(group => group.some(copy => !copy.length)))) continue;
     for (const q of mine) tags.set(q.p.tag, { cab, name: q.p.name });
-    const pieces = input.nesting ? matchPieces(a.parts, mine).copies : undefined;
+    const pieces = match?.copies;
     const ids = idsOf(a.parts, pieces);
     const label = new Map(a.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name, ids[i][k]] as const)));
     const tagsOf = new Map(a.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name, (pieces?.[i]?.[k] ?? []).map((q) => q.p.tag)] as const)));
@@ -80,7 +82,7 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
       return {
         title,
         // The box refuses an empty line, and a refusal would keep every part off the phones.
-        text: plain([...s.text, named && `Pieces: ${named}.`].filter(Boolean).join(" "), LONG) || title,
+        text: plain([...s.text.map(t => t.replace(/By hand on this cabinet's first page/g, "By hand in Assembly sheets.pdf for this cabinet")), named && `Pieces: ${named}.`].filter(Boolean).join(" "), LONG) || title,
         tags: [...new Set(ps.flatMap((p) => tagsOf.get(p.name) ?? []))].slice(0, MOST_TAGS),
       };
     });

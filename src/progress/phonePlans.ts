@@ -9,6 +9,7 @@ import { lengths } from "../plans/units";
 import type { ReviewInput } from "../review/packet";
 import type { Row } from "./bench";
 import type { Status } from "./status";
+import { matchesTicket } from "./phones";
 import { ticketsOf } from "./tickets";
 import type { BenchSource } from "./useCuts";
 
@@ -38,17 +39,23 @@ export async function instructions(review: Review, row: Row, source: BenchSource
   const build = buildSteps(a, lengths(input));
   if (build.error || !build.steps.length) return null;
   const tickets = ticketsOf(log.sheets);
-  const pieces = row.parts.map(part => {
+  const current = source.wants.filter(w => w.cab === row.name);
+  const byTag = new Map(current.map(w => [w.tag, w]));
+  if (byTag.size !== current.length || current.length !== row.parts.length) return null;
+  const pieces: string[] = [];
+  for (const part of row.parts) {
     const t = tickets.find(({ p, s }) => p.cab === row.name && !p.bad && p.tag === part.tag &&
       (s.kind === "sheet" ? "S" : "B") + s.no === part.label);
-    const rack = t?.key && log.places?.[t.key];
-    return [part.name, t?.ref, rack && "Rack " + rack].filter(Boolean).join(" · ");
-  });
+    if (!t || !matchesTicket(t, byTag.get(part.tag))) return null;
+    const rack = t.key && log.places?.[t.key];
+    pieces.push([part.name, t.ref, rack && "Rack " + rack].filter(Boolean).join(" · "));
+  }
   return {
     pieces,
     steps: build.steps.map(s => ({
       title: s.stage + " · " + s.title,
-      lines: s.square ? ["Diagonal · " + s.square.reads, ...s.text] : s.text,
+      lines: [...(s.square ? ["Diagonal · " + s.square.reads] : []), ...s.text.map(t =>
+        t.replace(/see By hand on this cabinet's first page/gi, "See the hand work and checks below"))],
     })),
     checks: a.hand.map(h => [h.kind, h.about, h.text].filter(Boolean).join(" · ")),
   };

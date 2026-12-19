@@ -4,6 +4,13 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (shop checks, 2026-12-19)
+
+- The hardware guide uses finished thickness and exact screw lengths, distinguishes rear pilots from through holes and checks the right trash kit. Assembly sheets include latch work.
+- Phone cards withhold steps for conflicting or incomplete labels and changed machining. Finishing a local save after switching projects preserves the new project’s destination.
+- Check assembly flags changed grooves and modified ladder stock, recognizes saved Value Line marks and repeats the kerf warning on planning sheets.
+- The Kreg planner clears the measurement check when sizes change or fall back to defaults and rejects an opening that leaves no room for the legs.
+
 ### Added (Kreg table, 2026-12-18)
 
 - **Shop › Kreg table…** plans the 64 x 64 in Kreg bench a 4 x 4 Shapeoko stands on. Drag the spindle box, the controller, the E-stop and the laptop about and see whether each shipped cable still reaches: along the frame, only cutting across, or not at all. An E-stop at the front left corner is refused. Type your own cable's length to use it instead.

@@ -88,6 +88,16 @@ describe("phoneBook", () => {
     expect(bookable(JSON.parse(JSON.stringify(book)))).toEqual(book);
   });
 
+  it("withholds the steps of a cabinet missing a nested part", () => {
+    const single = nestedKitchen();
+    const owner = cabinets[0].fact.id;
+    const missing = nestPieces(single).byOwner.get(owner)![0];
+    for (const sheet of single.nesting!.pieces) sheet.placements = sheet.placements.filter(p=>p.tag !== missing.p.tag);
+    const updated = phoneBook(single);
+    expect(updated.book.cabinets.map(c=>c.cab)).not.toContain(book.cabinets[0].cab);
+    expect(updated.tags.has(missing.p.tag)).toBe(false);
+  });
+
   it("without a nest the steps are there and carry no labels", () => {
     const plain = phoneBook(lKitchen());
     expect(plain.book.cabinets.length).toBeGreaterThan(0);

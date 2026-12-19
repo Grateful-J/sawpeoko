@@ -6,7 +6,7 @@ import type { V3 } from "../kernel/types";
 import type { ReviewInput } from "../review/packet";
 import { checkBores } from "./bores";
 import { ladderPdf } from "./ladderPdf";
-import { crosscuts, laddersOf } from "./ladders";
+import { crosscuts, laddersOf, sawKerf } from "./ladders";
 import { pullFit } from "./review";
 
 function frame() {
@@ -40,7 +40,12 @@ function frame() {
     backInset: 0,
     ends: "none",
   };
-  return { nodes, stock, sizes, read: () => laddersOf(input, { n8: { sizes, frame: IDENTITY, p: 0, n: 4 } }) };
+  return {
+    nodes,
+    stock,
+    sizes,
+    read: (measure?: Parameters<typeof laddersOf>[3]) => laddersOf(input, { n8: { sizes, frame: IDENTITY, p: 0, n: 4 } }, undefined, measure),
+  };
 }
 it("prints the actual board in cut order and a matching top view, reserving both trims and every cut", () => {
   const l = frame().read();
@@ -96,4 +101,24 @@ it("checks rear Goldenwarm pilots separately from return clearance", () => {
   const top = face.copies[0].at[2] + h;
   box.copies[0].at[2] = top - 0.005 - box.blank[2];
   expect(pullFit([face, box], s)[0].text).toContain("5 mm");
+});
+
+it("keeps an unknown kerf visible and rejects impossible entries", () => {
+  expect(sawKerf("3,175")).toBeCloseTo(0.003175);
+  expect(sawKerf(" ")).toBeNull();
+  const l = frame().read();
+  for (const k of ["0", "1e-12", "0x03", "3.0008"]) expect(() => crosscuts(l, sawKerf(k))).toThrow();
+  const many = { ...l, sticks: Array(5).fill(l.sticks[0]) };
+  const pdf = readPdf(ladderPdf(many, null, "Frame"));
+  const cuts = pdf.text.map((p) => p.join(" ")).filter((p) => p.includes("Crosscuts"));
+  expect(cuts.length).toBeGreaterThan(1);
+  for (const page of cuts) expect(page).toContain("PLANNING ONLY");
+});
+it("rejects an unmeasured solid and a replacement sleeper even at the same size", () => {
+  const a = frame();
+  const m = { solids: new Map(), features: new Map(), axes: new Map() } as unknown as Parameters<typeof laddersOf>[3];
+  expect(() => crosscuts(a.read(m), 0.003)).toThrow(/rectangular/);
+  a.nodes[2].id = 11;
+  a.stock.placements[2].item.node = 11;
+  expect(() => crosscuts(a.read(), 0.003)).toThrow(/saved frame/);
 });

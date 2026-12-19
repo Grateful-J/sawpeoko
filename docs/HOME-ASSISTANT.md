@@ -27,6 +27,8 @@ Reopen the latest revision on each device. Save updates the whole shared project
 
 The app keeps the latest shared version in its data folder (up to 100 projects, 32 MiB each, 512 MiB total). Back up the app and keep periodic local copies. Existing browser projects stay local until you share them.
 
+**QR cards are snapshots.** After a change, reopen the current project, resolve any failed or changed pieces and use **Shop Mode → Parts & labels → Send to phones** again. Check one label against its cabinet and rack. If a label or part no longer matches, the card can show the part without assembly steps. Use the signed-in project to record progress.
+
 ## Moving from a local install
 
 The repository installs a separate app. In each original browser, save your projects from the old app or address first. Stop the old app, install the new one above and open your saved files. Confirm they work before removing the old app. Send phone cards again if needed. See [old address recovery](../home-assistant/sawpeoko/DOCS.md#recover-a-project-from-the-old-address).

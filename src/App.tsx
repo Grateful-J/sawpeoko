@@ -1510,11 +1510,13 @@ export function App() {
           const png = (await engineRef.current?.snapshotThumbnail(512)) ?? new Uint8Array();
           // Plugins' document-scoped stores ride along as plugin-data.json (lane 11), written by
           // the kernel's own writer (lane 16).
+          if (epoch !== documentEpoch.current) throw new Error("The open document changed. Save the current project again.");
           surveyWritten = surveyRevision.current;
           // The cut record goes beside them (src/progress/record.ts).
           const data = cuts.toFile(pluginsRef.current?.manager.doc.json() ?? null);
           cutsSaved = data.saved;
           const bytes = await k.saveShz(live.current.units, png, data.text);
+          if (epoch !== documentEpoch.current) throw new Error("The open document changed. Save the current project again.");
           written = live.current.scene?.state;
           size = bytes.length;
           return bytes;
@@ -1532,7 +1534,7 @@ export function App() {
           res = await saveFileLate(name, SHZ, as ? undefined : fileHandle.current,
             { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, serialize);
         }
-        if (!res) return "cancelled";
+        if (!res || epoch !== documentEpoch.current) return "cancelled";
         changeTarget(destination);
         const writtenLen = written?.log_len ?? null;
         const writtenHash = written?.log_hash ?? null;
@@ -2371,7 +2373,7 @@ export function App() {
    * the plans, when first sent (AGENTS.md, Performance). */
   const phoneBook = useCallback(async () => {
     const input = await gatherReview();
-    if (!input) return null;
+    if (!input?.nesting || input.nesting.unplaced.length || !input.cutList) return null;
     const { phoneBook: make } = await import("./plans/phoneBook");
     return make(input);
   }, [gatherReview]);
@@ -4740,12 +4742,12 @@ export function App() {
       {problemRequest ? <Deferred what="The problem dialog" fail={(text) => { setProblemRequest(null); setMessage({ text, error: true }); }}><NestProblemDialog req={problemRequest} onClose={() => setProblemRequest(null)} /></Deferred> : null}
       {checkingBuild && <Deferred what="Assembly check" fallback={<p>Opening assembly check…</p>} fail={text=>{setCheckingBuild(false);setMessage({text,error:true});}}>
         <BuildCheck close={()=>setCheckingBuild(false)} blocked={!shownNest || cuts.layout!=="job" || cutVisibleOnly || !!nestBlocked(shownNest)}
-          load={async()=>{
-            const n=shownNest, scene=live.current.scene;
-            if(!n || !scene || nestBlocked(n))throw Error("Nest the whole job first.");
+          load={async(measure)=>{
+            const n=shownNest, scene=live.current.scene, kernel=kernelRef.current;
+            if(!n || !scene || !kernel || nestBlocked(n))throw Error("Nest the whole job first.");
             const bases=pluginsRef.current?.manager.doc.get(CABINET_PLUGIN,"bases");
             const data=await gatherReview();
-            const measured=await measureNesting(n);
+            const measured=await measure(kernel,scene.state.graph.objects,n);
             const first=n.pieces.find(s=>s.kind==="sheet" && !s.saw);
             const r=first?await routerSheets(first):null;
             const router=r?{...r,options:loadOptions(),units:nestUnits,edges:await edgesOf(r.measured)}:null;

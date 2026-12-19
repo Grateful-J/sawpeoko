@@ -187,6 +187,7 @@ export function review(d: Design): Review {
   const say: Say = (level, text, fix) => checks.push({ level, text, ...(fix ? { fix } : {}) });
   const then: Then = (step, text) => checks.push({ level: "todo", step, text });
   let wood = 0, runners = 0;
+  if (f.clear >= f.outer) say("stop", "The opening between the legs must be narrower than the outside span.", "Measure both widths again.");
   if (L.opening < 12) say("warn", `Only ${frac(L.opening)} under the rail. Check the rail's height.`);
   for (const id of BAYS) {
     const c = cabinet(d, id, L), b = d.bays[id];

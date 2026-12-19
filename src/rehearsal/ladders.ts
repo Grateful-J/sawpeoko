@@ -1,5 +1,7 @@
-import { describes, validFrame } from "../../plugins/cabinet-generator/keep.js";
+import { madeWith, validFrame } from "../../plugins/cabinet-generator/keep.js";
 import { compose, invert, rigid, planBase, type Cab, type BaseSizes } from "../../plugins/cabinet-generator/row.js";
+import { partMesh } from "../../plugins/cabinet-generator/mesh.js";
+import { agreesWithPlan, type MeasuredJob } from "./solids";
 import type { StockPiece } from "../kernel/types";
 import { boxUnder } from "../review/cabinets";
 import type { ReviewInput } from "../review/packet";
@@ -24,7 +26,7 @@ const record = (v: unknown): Record<string, unknown> => (v && typeof v === "obje
 
 // Reconstruct the drawn members in the frame's axes, including turned rows. Never
 // use the outside extent of a row as a substitute for a sleeper or rail length.
-export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number, Cab[]>): Ladders {
+export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number, Cab[]>, measured?: MeasuredJob): Ladders {
   const result: Ladders = { ladders: [], sticks: [], errors: [], ids: [] };
   const stock = input.nesting?.pieces ?? [];
   const members = new Map<number, Member>();
@@ -42,10 +44,7 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
       !rigid(saved) ||
       !rigid(frame.xform) ||
       !children.length ||
-      !describes(
-        kept,
-        children.map((n) => n.id),
-      ) ||
+      (typeof kept.p === "number" && children.some((n) => !madeWith(kept, n.id))) ||
       ![b.setback, b.backInset].every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0) ||
       !["none", "left", "right", "both"].includes(b.ends ?? "") ||
       !["none", "carcass", "doors", "back", "facing"].includes(b.skin ?? "") ||
@@ -86,6 +85,15 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
         continue;
       }
       const [{ s, p }] = hits;
+      if (
+        measured &&
+        (Math.min(w, d, h) <= 0 ||
+          !Number.isFinite(w + d + h) ||
+          !measured.axes?.has(p.tag) ||
+          measured.features.has(p.tag) ||
+          !agreesWithPlan(partMesh(label, [w, d, h]), compose(frame.xform, child.xform), measured.solids.get(child.id)))
+      )
+        fail(label + " · verify the solid. A crosscut sheet requires a plain rectangular member.");
       if ((b.stock === "lumber") !== (s.kind === "board")) byName.add("Saved " + b.stock + " disagrees with " + s.stock + ". Refit and nest again.");
       if (s.kind !== "board") byName.add("Sheet frames need a separate rip and joinery plan.");
       if (!near(s.thickness, t) || !near(p.size[0], t) || !near(p.size[1], h) || !near(p.size[2], length))
@@ -152,12 +160,18 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
   return result;
 }
 
+export function sawKerf(text: string): number | null {
+  const v = text.trim().replace(",", ".");
+  if (!v) return null;
+  return /^(?:[0-9]+(?:[.][0-9]{0,3})?|[.][0-9]{1,3})$/.test(v) ? Number(v) / 1000 : NaN;
+}
+
 // Start from a squared end, measure each kept piece afresh. Reserve a full
 // blade width after every cut, including the last. Never use CNC spacing as kerf.
 export function crosscuts(plan: Ladders, kerf: number | null) {
   if (plan.errors.length) throw new Error(plan.errors[0]);
   if (!plan.sticks.length) throw new Error("No full-width ladder boards in this layout.");
-  if (kerf !== null && (!Number.isFinite(kerf) || kerf <= 0)) throw new Error("Enter the measured saw kerf.");
+  if (kerf !== null && (!Number.isFinite(kerf) || kerf <= 0)) throw new Error("Enter a positive saw kerf in mm with up to three decimal places.");
   return plan.sticks.map(({ stock, cuts }) => {
     let cursor = stock.trim;
     const parts = cuts.map((m) => {
