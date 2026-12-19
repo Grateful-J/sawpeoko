@@ -8,6 +8,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Project setup > Router > Screw holes in the waste**: each Carbide Create sheet gets a second file to run first, with holes for #8 screws over the MDF, clear of the T-tracks and every cut. Measure two T-tracks once to turn it on. The run sheet gives the screw's length, marks each hole with an S, and names the corners no screw can reach. The sheets' own files do not change. Not cut yet.
 
+### Released (Home Assistant, 2026-12-19)
+
+- Sawpeoko 2026.12.19 brings shared projects, assembly checks, B1 Pro labels and paired phone reports to the existing Home Assistant app. The app documentation includes a first-pass checklist.
+
 ### Added (Home Assistant, 2026-12-19)
 
 - Recall the complete phone report history and saved B1 Pro roll and layout by job, even after a restart or replacement label.
