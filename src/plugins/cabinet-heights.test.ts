@@ -3,14 +3,14 @@
 // the preset test follows its handler step by step with the same pure helpers it calls.
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize, plan, PRESETS, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
-import { differences } from "../../plugins/cabinet-generator/differ.js";
-import { heightKind, heightsOf, ladderStart, projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
+import { differences, sayBoth } from "../../plugins/cabinet-generator/differ.js";
+import { heightKind, heightsOf, ladderFor, ladderSheet, ladderStart, projectHeight, readProject, withoutKick } from "../../plugins/cabinet-generator/project.js";
 import { lumberDefaults, normalizeBase } from "../../plugins/cabinet-generator/row.js";
 
 const IN = 0.0254;
 const MM = 0.001;
 const heights = { ceiling: 96 * IN, ceilingGap: 3 * IN, counter: 36 * IN, counterThickness: 30 * MM, ladder: 3.5 * IN, ladderStock: "plywood", upperBottom: 54 * IN };
-const make = (base: "toekick" | "frame", h: unknown = heights) => readProject({ v: 1, stocks: [], base, facing: null, box: null, back: null, heights: h })!;
+const make = (base: "toekick" | "frame", h: unknown = heights) => readProject({ v: 1, stocks: [], base, facing: null, box: null, back: null, heights: h, shared: { hingeMarks: false } })!;
 const say = (m: number) => `${Math.round((m / IN) * 100) / 100} in`;
 
 /** What picking a preset does in main.js, with the project. */
@@ -59,7 +59,7 @@ describe("heightsOf", () => {
 
 describe("a preset's starting height", () => {
   const frame = make("frame");
-  const kinds: Record<string, "base" | "wall" | "tall"> = { base: "base", blind: "base", drawers: "base", sink: "base", farmhouse: "base", pantry: "tall", mixed: "base", trash: "base", "trash-kit": "base", wall: "wall", tall: "tall", open: "base" };
+  const kinds: Record<string, "base" | "wall" | "tall"> = { base: "base", blind: "base", drawers: "base", sink: "base", farmhouse: "base", pantry: "tall", microwave: "tall", mixed: "base", trash: "base", "trash-kit": "base", wall: "wall", tall: "tall", open: "base" };
   const want = { base: 31.3189, wall: 39, tall: 89.5 };
 
   it("tells each preset's kind from its own fields", () => {
@@ -106,9 +106,29 @@ describe("not the project's heights", () => {
   const frame = make("frame");
   const base = (h: number) => ({ ...started("base", frame), height: h });
 
+  it("heights that print the same are written to the thousandth, so the line shows the difference", () => {
+    // Shown to 1/16 in, as a document with fractions does, the two print the same (31 5/16 in); a box 0.02 in over the project's
+    // height is still listed, and its line says the thousandth of each, the difference it is.
+    const shown = (m: number) => `${Math.round((m / IN) * 16) / 16} in`;
+    const want = projectHeight(frame, "base")!;
+    const box = want + 0.02 * IN;
+    const [d] = differences({ ...started("base", frame), height: box }, frame, shown, shown, false);
+    expect(d.text).toBe(`${(box / IN).toFixed(3)} in tall, the project's base boxes are ${(want / IN).toFixed(3)} in`);
+    expect(d.label).toBe(`Make it ${(want / IN).toFixed(3)} in tall`);
+    expect(d.kind).toBe("base");
+    expect(d.want).toBe(want);
+    // A height that prints differently keeps the document's own writing.
+    const far = differences({ ...started("base", frame), height: want + 0.5 * IN }, frame, shown, shown, false)[0];
+    expect(far.text).toContain("tall, the project's base boxes are");
+    expect(far.text).not.toContain("0.001");
+    // Millimetres: one decimal more than the whole millimetre, and more only when that does not tell them apart.
+    expect(sayBoth(800.4 * 0.001, 800 * 0.001, true)).toEqual(["800.4 mm", "800.0 mm"]);
+    expect(sayBoth(31.819 * IN, 31.8125 * IN, false)).toEqual(["31.819 in", "31.813 in"]);
+  });
+
   it("lists a cabinet of the wrong height for its kind, with the fix", () => {
     const d = differences(base(30.5 * IN), frame, say, say);
-    expect(d).toEqual([{ text: "30.5 in tall, the project's base boxes are 31.32 in", fix: "height", label: "Make it 31.32 in tall" }]);
+    expect(d).toEqual([{ text: "30.5 in tall, the project's base boxes are 31.32 in", fix: "height", label: "Make it 31.32 in tall", kind: "base", want: expect.any(Number) }]);
     expect(differences(started("wall", frame), frame, say)).toEqual([]);
     expect(differences({ ...started("wall", frame), height: 30 * IN }, frame, say)[0].text).toContain("wall cabinets are 39 in");
     expect(differences({ ...started("tall", frame), height: 84 * IN }, frame, say)[0].text).toContain("tall boxes are 89.5 in");
@@ -118,7 +138,7 @@ describe("not the project's heights", () => {
     expect(differences(base(31.3189 * IN), frame, say)).toEqual([]);
     expect(differences(base(31.3189 * IN + 0.0004), frame, say)).toEqual([]);
     expect(differences(base(30.5 * IN), make("frame", null), say)).toEqual([]);
-    expect(differences(base(30.5 * IN), readProject({ v: 1, base: "frame" }), say)).toEqual([]);
+    expect(differences(base(30.5 * IN), readProject({ v: 1, base: "frame", shared: { hingeMarks: false } }), say)).toEqual([]);
     expect(differences(base(30.5 * IN), null, say)).toEqual([]);
   });
 
@@ -142,9 +162,37 @@ describe("the base frame's start", () => {
     expect(ladderStart(make("frame"), null, lumber)).toEqual({ height: 3.5 * IN });
     const l = make("frame", { ...heights, ladderStock: "lumber" });
     const start = ladderStart(l, null, lumber);
-    expect(start).toEqual({ height: 3.5 * IN, stock: "lumber", ...lumber });
+    expect(start).toEqual({ height: 3.5 * IN, ...lumber });
     const n = normalizeBase({ ...normalizeBase(null, false), ...start }, false);
     expect(n).toMatchObject({ height: 3.5 * IN, stock: "lumber", thickness: 1.5 * IN, maxLength: 96 * IN, joints: "butt" });
+  });
+  it("a ladder made for the project is the project's height whatever the draft kept, and the draft's own without heights or a ladder base", () => {
+    const draft = normalizeBase({ height: 4 * IN }, false);
+    expect(ladderFor(draft, make("frame"))).toEqual({ ...draft, height: 3.5 * IN });
+    const same = normalizeBase({ height: 3.5 * IN }, false);
+    expect(ladderFor(same, make("frame"))).toBe(same);
+    expect(ladderFor(draft, make("toekick"))).toBe(draft);
+    expect(ladderFor(draft, make("frame", null))).toBe(draft);
+    expect(ladderFor(draft, null)).toBe(draft);
+  });
+  it("a plywood ladder is drawn at its row's carcass sheet: the starting thickness, or another project's, is no sheet it has", () => {
+    const start = normalizeBase(null, false).thickness;
+    const p = readProject({ v: 1, stocks: [{ name: "Birch", thickness: 0.78 * IN }, { name: "Walnut", thickness: 0.709 * IN }], base: "frame", facing: null, box: 0.5 * IN, back: null, heights })!;
+    const at = (thickness: number, more = {}) => normalizeBase({ height: 3.5 * IN, thickness, ...more }, false);
+    const on = (b: ReturnType<typeof at>, carcass: number, project: typeof p | null = p) => ladderSheet(b, project, carcass * IN, start).thickness / IN;
+    expect(on(at(start), 0.78)).toBeCloseTo(0.78, 9);
+    // The sheet it is named for, not the project's main one.
+    expect(on(at(start), 0.709)).toBeCloseTo(0.709, 9);
+    expect(on(at(0.78 * IN), 0.709)).toBeCloseTo(0.709, 9);
+    expect(on(at(0.7 * IN, { stock: "saw" }), 0.78)).toBeCloseTo(0.78, 9);
+    // Typed for the drawer box sheet; lumber; and no project: what was typed stays, the starting one follows the cabinet.
+    expect(on(at(0.5 * IN), 0.78)).toBeCloseTo(0.5, 9);
+    expect(on(at(1.5 * IN, { stock: "lumber" }), 0.78)).toBeCloseTo(1.5, 9);
+    expect(on(at(0.6 * IN), 0.75, null)).toBeCloseTo(0.6, 9);
+    expect(on(at(start), 0.75, null)).toBeCloseTo(0.75, 9);
+    const same = at(start);
+    expect(ladderSheet(same, p, start, start)).toBe(same);
+    expect(ladderSheet(same, p, undefined, start)).toBe(same);
   });
   it("leaves a field the draft already held, and everything without heights or a ladder base", () => {
     expect(ladderStart(make("frame"), { height: 0.1 }, lumber)).toEqual({});

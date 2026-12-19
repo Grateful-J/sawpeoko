@@ -1,0 +1,34 @@
+{
+  "about": "The hardware on hand and the holes it needs, in mm. Typed from the makers' documents and the owner's calipers, never from the planner, so a test can hold the planner's cut files against it. What was tried and how it went is in docs/HARDWARE-TESTS.md.",
+  "hinge": {
+    "part": "Blum 71B3550",
+    "onHand": 70,
+    "measured": { "cup": 34.75, "on": "2026-12-15", "how": "owner, calipers" },
+    "hole": { "cup": 35, "deep": 13, "centreFromEdge": 22.5, "screwsApart": 45, "screwsFromEdge": 32 },
+    "from": "Blum Inc., Concealed hinges, (c) 2025, p. 2: 35 cup; boring distance 5 puts the centre at 22.5; screws 45 apart and 9.5 past the centre. Depth 13: CLIP top 110 technical sheet."
+  },
+  "plate": {
+    "part": "Blum 173L8100",
+    "onHand": 70,
+    "hole": { "across": 5, "deep": 11.5, "fromFront": 37, "apart": 32 },
+    "from": "Blum Inc., Concealed hinges, (c) 2025, p. 48"
+  },
+  "runner": {
+    "part": "Blum 563H5330B",
+    "onHand": 18,
+    "hole": { "across": 5, "deep": 13, "fromFront": [37, 261, 517] },
+    "hook": { "across": 6, "deep": 10, "fromEnd": 7, "aboveRecess": 11 },
+    "recess": 13,
+    "from": "Blum Inc., TANDEM plus BLUMOTION 563H, (c) 2021, pp. 11 to 15"
+  },
+  "pull": {
+    "part": "Goldenwarm edge pull, 5 in",
+    "hole": { "across": 4, "deep": 4, "fromEdge": 8, "apart": 128 },
+    "from": "The owner's Project setup, 2026-12-15; 128 is the maker's. The 8 is in no maker's drawing or listing read (docs/research/pulls-sources.md). The pull fitted holes at 8 and 128 on the owner's hardware board, 2026-12-16; whether 8, 4 and 4 were measured is not known."
+  },
+  "pin": {
+    "part": "Any 5 mm shelf pin",
+    "hole": { "across": 5, "deep": 10, "fromFront": [37, 69] },
+    "from": "The planner's shelf pin rows on System 32"
+  }
+}

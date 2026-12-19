@@ -35,9 +35,12 @@ async function sayYes(page: Page) {
 
 const row = (page: Page, id: string) => page.locator(`.plugin-row[data-plugin="${id}"]`);
 
+/** The Cabinet generator asks to work with the Room layout (it answers its requests) as well. */
+const CABINET_PERMS = ["model.read", "model.write", "ui", "storage", "plugins"];
+
 /** Enable a sample from the Plugins pane, through the permission dialog. */
 async function enable(page: Page, id: string, name: string, permissions: string[]) {
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await expect(row(page, id)).toHaveAttribute("data-status", "disabled");
   await row(page, id).locator('[data-do="enable"]').click();
   const dialog = page.getByRole("dialog", { name: `Enable ${name}` });
@@ -74,9 +77,9 @@ async function field(page: Page, panel: string, id: string, value: string) {
 
 test("the samples are listed, disabled, with their permissions", async ({ page }) => {
   await start(page);
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   for (const [id, perms] of [
-    [CABINET, ["model.read", "model.write", "ui", "storage"]],
+    [CABINET, CABINET_PERMS],
     [PINS, ["model.read", "model.write", "ui", "storage"]],
     [REPORT, ["model.read", "ui", "file", "storage"]],
   ] as const) {
@@ -93,14 +96,14 @@ test("the samples are listed, disabled, with their permissions", async ({ page }
 
 test("cabinet generator: a 30 x 72 x 12 in cabinet with 3 shelves; the Outliner names the parts and the Cut list lists them", async ({ page }) => {
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
-  await expect(page.locator(`[data-panel="${panel}"] summary`)).toContainText("Cabinet generator");
+  await expect(page.locator(`[data-panel="${panel}"] > summary`)).toContainText("Cabinet generator");
   await field(page, panel, "width", "30");
   await field(page, panel, "height", "72");
   await field(page, panel, "depth", "12");
   await field(page, panel, "shelves", "3");
-  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Adds Cabinet 1: 30 × 72 × 12, open, 3 adjustable shelves");
+  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Adds Cabinet 1: 30 × 72 × 12 in, open, 3 adjustable shelves");
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText("Made Cabinet 1: Left side, Right side, Top, Bottom, Shelf x 3, Back, Toe kick");
 
@@ -111,7 +114,7 @@ test("cabinet generator: a 30 x 72 x 12 in cabinet with 3 shelves; the Outliner 
   const hi = [0, 1, 2].map((k) => Math.max(...s.map((x) => x.max[k])));
   expect(hi.map((h, k) => h - lo[k]).map((d) => Math.round(d * 1e6) / 1e6)).toEqual([30, 12, 72]);
   // It is selected, so the panel edits it (changes apply as they are made); the button adds another.
-  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Editing Cabinet 1");
+  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Cabinet 1 is selected");
   await expect(page.locator(`[data-panel="${panel}"] [data-action="generate"]`)).toHaveText("Add another like this");
 
   // The Outliner: the cabinet, unfolded, shows its named parts.
@@ -146,7 +149,7 @@ test("cabinet generator: a 30 x 72 x 12 in cabinet with 3 shelves; the Outliner 
 
 test("cabinet generator: a drawer cabinet and a door cabinet", async ({ page }) => {
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   await choose(page, panel, "layout", "drawers");
   await field(page, panel, "drawers", "2");
@@ -160,7 +163,7 @@ test("cabinet generator: a drawer cabinet and a door cabinet", async ({ page }) 
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await solids(page)).length).toBe(0);
 
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await choose(page, panel, "layout", "doors");
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText(/Made Cabinet \d: Door/);
@@ -173,7 +176,7 @@ test("cabinet generator: a drawer cabinet and a door cabinet", async ({ page }) 
 
 test("cabinet generator: the selected cabinet changes as its settings do, in place, one undo step each; empty space starts a new one", async ({ page }) => {
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   const status = page.locator(`[data-panel="${panel}"] [data-note="status"]`);
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
@@ -186,7 +189,7 @@ test("cabinet generator: the selected cabinet changes as its settings do, in pla
   // Same place: the same overall box.
   const box = (ss: typeof first) => [0, 1, 2].map((k) => [Math.min(...ss.map((x) => x.min[k])), Math.max(...ss.map((x) => x.max[k]))].map((v) => Math.round(v * 1e6) / 1e6));
   expect(box(second)).toEqual(box(first));
-  await expect(status).toContainText("Editing Cabinet 1");
+  await expect(status).toContainText("Cabinet 1 is selected");
   // Empty space: a new cabinet, numbered on, beside the first.
   const vp = (await page.locator("main.vp").boundingBox())!;
   await page.keyboard.press("Escape");
@@ -197,14 +200,14 @@ test("cabinet generator: the selected cabinet changes as its settings do, in pla
   // Clicking the first cabinet again shows its own settings: two shelves.
   await page.getByRole("tab", { name: "Outliner" }).click();
   await page.locator('.outline li[data-kind="instance"]', { hasText: "Cabinet 1" }).first().locator(".label").first().click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
-  await expect(status).toContainText("Editing Cabinet 1");
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await expect(status).toContainText("Cabinet 1 is selected");
   await expect(page.locator(`[data-panel="${panel}"] [data-field="shelves"]`)).toHaveValue("2");
 });
 
 test("cabinet generator: new cabinets stand in a row; the row goes on a base frame with its own cut list, toe kicks off", async ({ page }) => {
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   const rows = `${CABINET}/rows`;
   const vp = (await page.locator("main.vp").boundingBox())!;
@@ -232,20 +235,20 @@ test("cabinet generator: new cabinets stand in a row; the row goes on a base fra
   // The middle cabinet selected: the rows panel names its row and plans its frame.
   await page.getByRole("tab", { name: "Outliner" }).click();
   await page.locator('.outline li[data-kind="instance"]', { hasText: "Cabinet 2" }).first().locator(".label").first().click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
-  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText("Row of 3: Cabinet 1, Cabinet 2, Cabinet 3 · 78 long");
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText("Row of 3: Cabinet 1, Cabinet 2, Cabinet 3 · 78 in long");
   await expect(page.locator(`[data-panel="${rows}"] [data-note="baseStatus"]`)).toContainText("2 ladders");
   await expect(page.locator(`[data-panel="${rows}"] [data-note="baseStatus"]`)).toContainText("toe kicks come off");
-  await expect(page.locator(`[data-panel="${rows}"] [data-note="baseStatus"]`)).toContainText("Tops at 34 1/2 above the floor");
+  await expect(page.locator(`[data-panel="${rows}"] [data-note="baseStatus"]`)).toContainText("Tops at 34 1/2 in above the floor");
   // Ladders break at the joint between the 18 and the 36: 42 and 36 in, each inside a 4 x 4 sheet.
   const cuts = page.locator(`[data-panel="${rows}"] [data-table="baseCuts"] tbody tr`);
   await expect(cuts.first()).toContainText("Base back rail");
   const table = await cuts.evaluateAll((trs) => trs.map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => (td.textContent ?? "").trim())));
   expect(table.slice(0, 4).map((r) => [r[0], r[1], r[2], r[3]])).toEqual([
-    ["Base back rail", "1", "42", "4"],
-    ["Base front rail", "1", "42", "4"],
-    ["Base back rail", "1", "36", "4"],
-    ["Base front rail", "1", "36", "4"],
+    ["Base back rail", "1", "42 in", "4 in"],
+    ["Base front rail", "1", "42 in", "4 in"],
+    ["Base back rail", "1", "36 in", "4 in"],
+    ["Base front rail", "1", "36 in", "4 in"],
   ]);
   expect(table[4][0]).toBe("Base sleeper");
 
@@ -278,7 +281,7 @@ async function downloads(page: Page, count: number, click: () => Promise<void>):
 test("mixed CNC and track saw: a pantry too tall for a 4 x 4 goes to the saw, the CNC files are the router's, its dados are hand work", async ({ page }) => {
   test.setTimeout(120_000);
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("tall");
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
@@ -333,11 +336,11 @@ test("mixed CNC and track saw: a pantry too tall for a 4 x 4 goes to the saw, th
 /** A cabinet from a starting point, then the Cut list's Nesting section on 4 x 4 plywood. */
 async function nestedOnFourByFour(page: Page, presets: string[], before?: (panel: string) => Promise<void>) {
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   if (before) await before(panel);
   for (const preset of presets) {
-    await page.getByRole("tab", { name: "Plugins" }).click();
+    await page.getByRole("tab", { name: "Kitchen" }).click();
     await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption(preset);
     await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
     await expect(page.locator("#hint")).toContainText("Made ");
@@ -438,7 +441,7 @@ test("CNC files are not saved from a nesting the model has moved on from: an und
   // A second cabinet, made last, so one undo takes it (and nothing else) away again.
   const panel = `${CABINET}/cabinet`;
   const vp = (await page.locator("main.vp").boundingBox())!;
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await page.keyboard.press("Escape");
   await page.mouse.click(vp.x + 40, vp.y + vp.height - 60);
   await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Adds ");
@@ -492,7 +495,7 @@ test("CNC files are not saved from a nesting the model has moved on from: an und
   expect(got).toHaveLength(1);
 });
 
-test("a cabinet drawn at a thickness its sheets are not blocks every CNC file until the sheets are set as drawn; a material keeps its own stock and the status says so", async ({ page }) => {
+test("a cabinet drawn at a thickness its sheets are not blocks every CNC file until the sheets are set to it; a material keeps its own stock and the status says so", async ({ page }) => {
   test.setTimeout(120_000);
   // Drawn at 3/4 in: the 4 x 4 plywood the button adds is 23/32.
   const section = await nestedOnFourByFour(page, ["base"], async (panel) => {
@@ -521,17 +524,17 @@ test("a cabinet drawn at a thickness its sheets are not blocks every CNC file un
   await expect(ask).toBeVisible();
   await expect(ask).toContainText("3/4 in parts");
   await expect(ask).toContainText("4 x 4 sheet, 3/4 is 23/32 in, 1/32 in thinner. Joints will be loose.");
-  await expect(ask.getByRole("button", { name: "My sheets are as drawn" })).toBeVisible();
+  await expect(ask.getByRole("button", { name: "Set the sheet to 3/4 in" })).toBeVisible();
   expect(got).toHaveLength(0);
   // Blocking: no Save anyway.
   await expect(ask.getByRole("button", { name: /anyway/ })).toHaveCount(0);
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(ask).toHaveCount(0);
   expect(got).toHaveLength(0);
-  // The sheets as drawn, then the files are written.
+  // The sheets set, then the files are written.
   await section.getByRole("button", { name: "CNC files" }).click();
-  await ask.getByRole("button", { name: "My sheets are as drawn" }).click();
-  await expect(page.locator("#hint")).toContainText("as drawn");
+  await ask.getByRole("button", { name: "Set the sheet to 3/4 in" }).click();
+  await expect(page.locator("#hint")).toContainText("Sheets set to 3/4 in.");
   await nestingSettled(page);
   const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: unknown[] };
   const files = await downloads(page, n.pieces.length + 1, async () => {
@@ -547,7 +550,7 @@ test("a cabinet drawn at a thickness its sheets are not blocks every CNC file un
 test("base frame: drawn dimensioned in the panel and in the model before it is made, a click makes it, the Cut list groups it, long rails on the track saw", async ({ page }) => {
   test.setTimeout(120_000);
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   const rows = `${CABINET}/rows`;
   const vp = (await page.locator("main.vp").boundingBox())!;
@@ -589,7 +592,7 @@ test("base frame: drawn dimensioned in the panel and in the model before it is m
   const frameRows = page.locator('.cutlist tbody tr.group[data-group="Base frame 1"] ~ tr[data-part^="Base "]');
   await expect(frameRows.first()).toBeVisible();
   // Long rails on the track saw: one 78 in ladder, and the panel says where the rails go.
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await page.locator(`[data-panel="${rows}"] [data-field="stock"]`).selectOption("saw");
   await expect(page.locator(`[data-panel="${rows}"] [data-table="ladderLayout"] tbody tr`)).toHaveCount(1);
   await expect(page.locator(`[data-panel="${rows}"] [data-note="baseStatus"]`)).toContainText("Changes apply as you make them");
@@ -598,7 +601,7 @@ test("base frame: drawn dimensioned in the panel and in the model before it is m
 
 test("cabinet generator: a wider cabinet moves its row along; Line up butts cabinets together; a cabinet turns the corner", async ({ page }) => {
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   const rows = `${CABINET}/rows`;
   const vp = (await page.locator("main.vp").boundingBox())!;
@@ -624,8 +627,8 @@ test("cabinet generator: a wider cabinet moves its row along; Line up butts cabi
   // Cabinet 1 made 6 in wider: Cabinet 2 moves along with its side.
   await page.getByRole("tab", { name: "Outliner" }).click();
   await outline("Cabinet 1").click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
-  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Editing Cabinet 1");
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Cabinet 1 is selected");
   await field(page, panel, "width", "30");
   await expect.poll(async () => (await extent())[0]).toBe(48);
   // Made shallower, it keeps its back on the wall: still in the row with Cabinet 2.
@@ -634,7 +637,7 @@ test("cabinet generator: a wider cabinet moves its row along; Line up butts cabi
   await page.waitForTimeout(800);
   expect((await extent())[1]).toBe(23.25);
   await field(page, panel, "depth", "23 1/4");
-  await expect(page.locator(`[data-panel="${CABINET}/rows"] [data-note="row"]`)).toContainText("23 1/4 deep");
+  await expect(page.locator(`[data-panel="${CABINET}/rows"] [data-note="row"]`)).toContainText("23 1/4 in deep");
   await page.waitForTimeout(800);
   // One apart, 2 in off the end; then lined up against the row.
   await empty();
@@ -644,11 +647,11 @@ test("cabinet generator: a wider cabinet moves its row along; Line up butts cabi
   await page.getByRole("tab", { name: "Outliner" }).click();
   await outline("Cabinet 2").click();
   await outline("Cabinet 3").click({ modifiers: ["Shift"] });
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await page.locator(`[data-panel="${rows}"] [data-action="lineUp"]`).click();
   await expect(page.locator("#hint")).toContainText("Lined up 2 cabinets");
   await expect.poll(async () => (await extent())[0]).toBe(63);
-  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText("Row of 3: Cabinet 1, Cabinet 2, Cabinet 3 · 63 long");
+  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText("Row of 3: Cabinet 1, Cabinet 2, Cabinet 3 · 63 in long");
   // Around the corner at the right end: its back on the next wall, 3 in in front of the row's carcass.
   await empty();
   await choose(page, panel, "place", "cornerRight");
@@ -680,7 +683,7 @@ async function saveAndReopen(page: Page) {
 
 test("cabinet generator: a cabinet updated in place saves and opens as the same model, and Update still finds it (#34)", async ({ page }) => {
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   const generate = page.locator(`[data-panel="${panel}"] [data-action="generate"]`);
   await generate.click();
@@ -693,8 +696,8 @@ test("cabinet generator: a cabinet updated in place saves and opens as the same 
   // shows its settings and edits it.
   await page.getByRole("tab", { name: "Outliner" }).click();
   await page.locator('.outline li[data-kind="instance"]', { hasText: "Cabinet" }).first().locator(".label").first().click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
-  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Editing Cabinet 1");
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await expect(page.locator(`[data-panel="${panel}"] [data-note="status"]`)).toContainText("Cabinet 1 is selected");
   await field(page, panel, "shelves", "3");
   await expect.poll(async () => (await solids(page)).length).toBe(9);
   // And the model saves again.
@@ -703,7 +706,7 @@ test("cabinet generator: a cabinet updated in place saves and opens as the same 
 
 test("cabinet generator: a cabinet exploded and its parts grouped saves and opens as the same model (#21)", async ({ page }) => {
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   await page.locator(`[data-panel="${CABINET}/cabinet"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText("Made Cabinet 1");
   // The new cabinet is selected: Ctrl+Shift+G explodes it into its parts.
@@ -750,7 +753,7 @@ test("shelf pin holes: hover a face, see the column, click to drill it; one undo
 test("model report: live counts that match the model, and an export as Markdown and CSV", async ({ page }) => {
   await start(page);
   await enable(page, REPORT, "Model report", ["model.read", "ui", "file", "storage"]);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const report = page.locator(`[data-panel="${REPORT}/report"]`);
   const counts = async () => Object.fromEntries(await report.locator('table[data-table="counts"] tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.children[0].textContent, Number(tr.children[1].textContent)])));
   await expect.poll(counts).toMatchObject({ Solids: 0, Faces: 0 });
@@ -834,7 +837,7 @@ test("a plugin claiming an enabled sample's id does not run on the sample's gran
 test("cabinet generator: 45 changes in a row keep the cabinet editable; a row on its base frame saves and opens as one", async ({ page }) => {
   test.setTimeout(180_000);
   await start(page);
-  await enable(page, CABINET, "Cabinet generator", ["model.read", "model.write", "ui", "storage"]);
+  await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   const rows = `${CABINET}/rows`;
   const status = page.locator(`[data-panel="${panel}"] [data-note="status"]`);
@@ -849,7 +852,7 @@ test("cabinet generator: 45 changes in a row keep the cabinet editable; a row on
     await expect(page.locator(`[data-panel="${panel}"] [data-field="width"]`)).toHaveValue(w);
     await page.waitForTimeout(250);
   }
-  await expect(status).toContainText("Editing Cabinet 1");
+  await expect(status).toContainText("Cabinet 1 is selected");
   await expect(page.locator("#hint")).not.toContainText("could not be kept");
   // A second cabinet beside it, the row on a base frame.
   await page.keyboard.press("Escape");
@@ -864,22 +867,21 @@ test("cabinet generator: 45 changes in a row keep the cabinet editable; a row on
   // Opened again: the frame is ours (its settings, live), and the cabinets a row on it.
   await page.getByRole("tab", { name: "Outliner" }).click();
   await page.locator('.outline li[data-kind="instance"]', { hasText: "Base frame 1" }).first().locator(".label").first().click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText("Row of 2: Cabinet 1, Cabinet 2");
   await expect(page.locator(`[data-panel="${rows}"] [data-note="baseStatus"]`)).toContainText("Changes apply as you make them");
   await expect(page.locator(`[data-panel="${rows}"] [data-action="refit"]`)).toBeDisabled();
-  // Cabinet 2 made wider: the frame says the row has changed, and Fit to the row again fits it.
+  // Cabinet 2 made wider: its existing ladder grows in the same edit.
   await page.getByRole("tab", { name: "Outliner" }).click();
   await page.locator('.outline li[data-kind="instance"]', { hasText: "Cabinet 2" }).first().locator(".label").first().click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
-  await expect(status).toContainText("Editing Cabinet 2");
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await expect(status).toContainText("Cabinet 2 is selected");
   await field(page, panel, "width", "30");
-  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText(/Row of 2: .* · 54 long, .* · on Base frame 1/);
+  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText(/Row of 2: .* · 54 in long, .* · on Base frame 1/);
   await page.getByRole("tab", { name: "Outliner" }).click();
   await page.locator('.outline li[data-kind="instance"]', { hasText: "Base frame 1" }).first().locator(".label").first().click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
-  await expect(page.locator(`[data-panel="${rows}"] [data-note="baseStatus"]`)).toContainText("The row has changed");
-  await page.locator(`[data-panel="${rows}"] [data-action="refit"]`).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await expect(page.locator(`[data-panel="${rows}"] [data-action="refit"]`)).toBeDisabled();
   await expect(page.locator(`[data-panel="${rows}"] [data-note="baseStatus"]`)).toContainText("Changes apply as you make them");
-  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText(/ 54 long/);
+  await expect(page.locator(`[data-panel="${rows}"] [data-note="row"]`)).toContainText(/ 54 in long/);
 });

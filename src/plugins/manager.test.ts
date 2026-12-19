@@ -15,6 +15,7 @@ import { batchCounts, batchRefusedWithoutRead, MAX_BATCH_OPS, permissionLines, P
 import { isLimitRefusal, MODEL_LIMITS } from "../kernel/limits";
 import { grantCovers, grantMatches, loadGrants, packageDigest, trimGrant } from "./store";
 import { checkToolView } from "./toolView";
+import { clickedFace, viewClick } from "./viewLines";
 
 const flush = async () => {
   for (let i = 0; i < 6; i++) await Promise.resolve();
@@ -158,6 +159,19 @@ describe("model requests", () => {
     expect(b.ok && b.value).toEqual({ min: [0, 0, 0], max: [0.1, 0.1, 0.1] });
   });
 
+  it("protects a later click when a plugin restores selection after a rebuild", async () => {
+    const { c, req, bridge } = await running({ permissions: ["model.read"] });
+    const items = [{ kind: "solid", id: 7 }];
+    expect(await req(c, "model.select", { items, ifEmpty: "yes" })).toMatchObject({ ok: false, code: "invalid" });
+    expect(await req(c, "model.select", { items, ifEmpty: true })).toMatchObject({ ok: true });
+    expect(bridge.select).not.toHaveBeenCalled();
+    await req(c, "model.select", { items });
+    expect(bridge.select).toHaveBeenCalledTimes(1);
+    bridge.selection = () => [];
+    await req(c, "model.select", { items, ifEmpty: true });
+    expect(bridge.select).toHaveBeenCalledTimes(2);
+  });
+
   it("checks a batch before the kernel sees it", async () => {
     const { c, req, bridge } = await running({ permissions: ["model.write"] });
     expect(await req(c, "model.batch", { name: "x", ops: [{ op: "undo" }] })).toMatchObject({ ok: false, code: "invalid" });
@@ -201,6 +215,41 @@ describe("contributions", () => {
     expect(call).toMatchObject({ fn: "panel.change", args: ["p", "w", { w: 0.75 }] });
   });
 
+  it("waits for the bundled cabinet editor and propagates its save refusal", async () => {
+    const { m, channels, req } = setup();
+    const { id } = await m.add(files({ permissions: ["ui"], contributes: { panels: [{ id: "cabinet", title: "Cabinet" }] } }), "bundled");
+    await m.enable(id);
+    const c = channels[0];
+    await req(c, "ui.registerPanel", { id: "cabinet", body: [] });
+    const calls = () => c.posted.filter(p => p.t === "call");
+    const before = m.doc.json();
+    const saved = vi.fn();
+    const save = m.finishCabinetEdits(id, false).then(saved);
+    await flush();
+    expect(saved).not.toHaveBeenCalled();
+    const call = calls().pop()!;
+    expect(call).toMatchObject({ fn: "panel.action", args: ["cabinet", "prepareSave", { queued: false }] });
+    c.fromPlugin({ t: "done", id: call.id, ok: true, value: null });
+    await save;
+    expect(saved).toHaveBeenCalledOnce();
+    expect(m.doc.json()).toBe(before);
+
+    const inside = m.finishCabinetEdits(id, true);
+    const check = calls().pop()!;
+    expect(check.args[2]).toEqual({ queued: true });
+    c.fromPlugin({ t: "done", id: check.id, ok: false, error: "Finish the cabinet edit" });
+    await expect(inside).rejects.toThrow("Finish the cabinet edit");
+  });
+
+  it("skips a replacement cabinet panel and never changes unrelated saved data", async () => {
+    const { m, c, id, req } = await running({ permissions: ["ui"], contributes: { panels: [{ id: "cabinet", title: "Cabinet" }] } });
+    await req(c, "ui.registerPanel", { id: "cabinet", body: [] });
+    const before = m.doc.json();
+    await m.finishCabinetEdits(id, false);
+    expect(c.posted.filter(p => p.t === "call")).toHaveLength(0);
+    expect(m.doc.json()).toBe(before);
+  });
+
   it("a plugin's contributions go when it stops", async () => {
     const { m, c, req, id } = await running(ui);
     await req(c, "ui.registerTool", { id: "t" });
@@ -210,6 +259,107 @@ describe("contributions", () => {
     expect(m.tools.size + m.commands.size).toBe(0);
     expect(c.terminated).toBe(true);
     expect(m.get(id)!.status).toBe("disabled");
+  });
+});
+
+describe("lines in the 3D view's right-click menu (ADR-0016)", () => {
+  const lined = (permissions = ["ui", "model.read"]) => ({
+    permissions,
+    contributes: {
+      commands: [{ id: "snap", title: "Snap to face" }, { id: "size", title: "Show size" }, { id: "plain", title: "Plain" }],
+      menus: [{ command: "snap", where: "view", on: "face" }, { command: "size", where: "view" }, { command: "plain", group: "Make" }],
+    },
+  });
+  const register = async (r: Awaited<ReturnType<typeof running>>, ids = ["snap", "size", "plain"]) => {
+    for (const id of ids) expect(await r.req(r.c, "ui.registerCommand", { id })).toMatchObject({ ok: true });
+  };
+  const calls = (c: FakeChannel) => c.posted.filter((p) => p.t === "call") as Extract<HostMessage, { t: "call" }>[];
+  // A right-click on solid 7's face 3, as the app resolves it.
+  const surface = { at: { kind: "face" as const, object: 7, face: 3 }, frame: { origin: [0, 0, 0.1], normal: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] }, point: [0.1, 0.05, 0.1], t: 1 };
+  const click = {
+    ray: { origin: [1, -5, 2], dir: [0, 1, 0] },
+    snap: { point: [0.1, 0.05, 0.1], kind: "on-face", tip: "On Face", surface, entity: { kind: "face", object: 7, face: 3 }, lines: [] },
+    picked: { entity: { kind: "object", object: 7 }, point: [0.1, 0.05, 0.1], surface },
+  };
+
+  it("are worked out from the manifest for what was clicked, in manifest order, and name the plugin", async () => {
+    const r = await running(lined());
+    await register(r);
+    expect(r.m.viewLines(true).map((l) => l.label)).toEqual(["Snap to face (Test)", "Show size (Test)"]);
+    expect(r.m.viewLines(false).map((l) => l.label)).toEqual(["Show size (Test)"]);
+    // Nothing was sent to the plugin to work them out.
+    expect(calls(r.c)).toHaveLength(0);
+    // The line in the Plugins menu is where it was, with its group.
+    expect([...r.m.commands.values()].find((c) => c.id === "plain")).toMatchObject({ group: "Make" });
+  });
+
+  it("a command the plugin has not registered, or a plugin that stopped, adds none", async () => {
+    const r = await running(lined());
+    await register(r, ["size"]);
+    expect(r.m.viewLines(true).map((l) => l.label)).toEqual(["Show size (Test)"]);
+    r.m.disable(r.id);
+    expect(r.m.viewLines(true)).toEqual([]);
+  });
+
+  it("a plugin with no view line adds none, and its command from the Plugins menu gets no argument", async () => {
+    const r = await running({ permissions: ["ui", "model.read"], contributes: { commands: [{ id: "go", title: "Go" }], menus: [{ command: "go" }] } });
+    await register(r, ["go"]);
+    expect(r.m.viewLines(true)).toEqual([]);
+    void r.m.runCommand("org.example.test/go");
+    await flush();
+    expect(calls(r.c).pop()).toMatchObject({ fn: "command", args: ["go"] });
+    expect(calls(r.c).pop()!.args).toHaveLength(1);
+  });
+
+  it("a line run from the view's menu calls the command with what was clicked and what was selected before; the Plugins menu still gives none", async () => {
+    const r = await running(lined());
+    await register(r);
+    const [line] = r.m.viewLines(true);
+    const at = viewClick(click as never, [{ kind: "object", object: 7 }], state);
+    void r.m.runViewLine(line, at);
+    await flush();
+    const call = calls(r.c).pop()!;
+    expect(call).toMatchObject({ fn: "command", args: ["snap", { ray: click.ray, snap: { kind: "on-face", surface: { at: { kind: "face", solid: 7, face: 3 } } }, picked: { entity: { kind: "solid", id: 7 } }, selection: [{ kind: "solid", id: 7 }] }] });
+    r.c.fromPlugin({ t: "done", id: call.id, ok: true, value: null });
+    await flush();
+    void r.m.runCommand("org.example.test/snap");
+    await flush();
+    expect(calls(r.c).pop()!.args).toEqual(["snap"]);
+  });
+
+  it("the view path builds the point as a plugin tool's click event does", async () => {
+    const r = await running({ permissions: ["ui", "model.read"], contributes: { commands: [{ id: "go", title: "Go" }], tools: [{ id: "t", title: "Tool" }] } });
+    await r.req(r.c, "ui.registerTool", { id: "t" });
+    const tool = new PluginTool(fakeHost(), r.m, "plugin:org.example.test/t");
+    tool.onEvent({ type: "click", x: 1, y: 2, shift: false, ctrl: false, alt: false, ...click } as never);
+    await flush();
+    const sent = (calls(r.c).find((p) => p.fn === "tool.event")!.args[1]) as Record<string, unknown>;
+    const at = viewClick(click as never, [], null) as Record<string, unknown>;
+    expect({ ray: at.ray, snap: at.snap, picked: at.picked }).toEqual({ ray: sent.ray, snap: sent.snap, picked: sent.picked });
+    expect(at.selection).toEqual([]);
+    expect(clickedFace(click.snap as never)).toBe(true);
+    expect(clickedFace({ surface: { ...surface, at: { kind: "region", sketch: 1, region: 2 } } } as never)).toBe(false);
+    expect(clickedFace({ surface: null })).toBe(false);
+    expect(clickedFace(null)).toBe(false);
+    tool.dispose();
+  });
+
+  it("a plugin that stopped after the menu opened: the status line says it is not running, and nothing is sent", async () => {
+    const r = await running(lined());
+    await register(r);
+    const [line] = r.m.viewLines(true);
+    r.m.disable(r.id);
+    await r.m.runViewLine(line, viewClick(click as never, [], state));
+    expect(r.statuses.at(-1)).toMatchObject({ text: "Test is not running.", kind: "warning" });
+    expect(calls(r.c)).toHaveLength(0);
+  });
+
+  it("a plugin whose manifest asks for a view line without model.read is refused, never run", async () => {
+    const t = setup();
+    const e = await t.m.loadSession(files(lined(["ui"])));
+    expect(e.status).toBe("invalid");
+    expect(e.errors.join()).toContain('"permissions" must include "model.read"');
+    expect(t.m.viewLines(true)).toEqual([]);
   });
 });
 
@@ -371,7 +521,7 @@ describe("loading and grants", () => {
     t.m.dispose();
   });
 
-  it("a bundled sample keeps its grant when the app updates it; an unpacked folder keeps its grant while it is edited", () => {
+  it("a bundled sample keeps its grant when the app updates it; an unpacked folder keeps its grant while it is edited", async () => {
     const digest = "a".repeat(64);
     // Same files: always.
     expect(grantMatches({ version: "1", permissions: [], digest, source: "installed" }, { digest, source: "installed" })).toBe(true);
@@ -389,7 +539,7 @@ describe("loading and grants", () => {
     expect(grantMatches(undefined, { digest, source: "bundled" })).toBe(false);
   });
 
-  it("the digest covers every file, its path and its contents", () => {
+  it("the digest covers every file, its path and its contents", async () => {
     const base = { "plugin.json": "{}", "main.js": "export {};", "README.md": "# Hi" };
     const d = packageDigest(base);
     expect(packageDigest({ ...base })).toBe(d);
@@ -584,10 +734,10 @@ describe("the browser's file paths (lane 17, F2)", () => {
       expect(await saveFile("a.md", new Uint8Array(3), type, undefined, { confirmDownload: ask })).toBeNull();
       expect(ask).toHaveBeenCalledOnce();
       expect(created).toEqual([]);
-      expect(await saveFile("a.md", new Uint8Array(3), type, undefined, { confirmDownload: async () => true })).toEqual({ name: "a.md" });
+      expect(await saveFile("a.md", new Uint8Array(3), type, undefined, { confirmDownload: async () => true })).toEqual({ name: "a.md", downloaded: true });
       expect(created.length).toBe(1);
       // The app's own saves (no confirmDownload) download as before.
-      expect(await saveFile("b.md", new Uint8Array(3), type)).toEqual({ name: "b.md" });
+      expect(await saveFile("b.md", new Uint8Array(3), type)).toEqual({ name: "b.md", downloaded: true });
       expect(created.length).toBe(2);
       // Downloads go a moment apart (a row of them is dropped by a real browser).
       await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(2));
@@ -632,7 +782,7 @@ describe("the network allowlist is by origin (lane 17, F3)", () => {
   });
 
   it("the enable dialog says what each entry reaches, \"any port on localhost\" among them", () => {
-    const m = { ...JSON.parse(manifest({ permissions: ["net"], net: ["localhost", "*.example.org", "https://api.example.com:8443"] })), contributes: { commands: [], panels: [], tools: [], menus: [], shortcuts: [] }, entry: "main.js" };
+    const m = { ...JSON.parse(manifest({ permissions: ["net"], net: ["localhost", "*.example.org", "https://api.example.com:8443"] })), contributes: { commands: [], panels: [], tools: [], menus: [], shortcuts: [], requests: [] }, asks: [], entry: "main.js" };
     const net = permissionLines(m).find((l) => l.permission === "net")!;
     expect(net.detail).toBe("only the sites listed here: any port on localhost (http or https), https://*.example.org (any subdomain of example.org), https://api.example.com:8443");
   });
@@ -720,25 +870,61 @@ describe("consent, attribution and grants (lane 17, F4 to F9)", () => {
 
   it("F8: a grant shrinks to what the files ask for, so a permission dropped and asked for again needs the person again", async () => {
     const t = setup();
-    const e = t.m.add(files({ permissions: ["model.read", "ui", "net"], net: ["api.example.com"] }), "bundled");
+    const e = await t.m.add(files({ permissions: ["model.read", "ui", "net"], net: ["api.example.com"] }), "bundled");
     await t.m.enable(e.id);
     expect(loadGrants()[e.id]).toMatchObject({ permissions: ["model.read", "ui", "net"], net: ["api.example.com"] });
     // The sample (it keeps its grant across updates) drops model.read and the network ...
-    t.m.add(files({ permissions: ["ui"] }), "bundled");
+    await t.m.add(files({ permissions: ["ui"] }), "bundled");
     expect(loadGrants()[e.id]).toMatchObject({ permissions: ["ui"], net: [] });
     expect(t.m.get(e.id)!.enabled).toBe(true);
     // ... and asks for them again: off until the person says yes.
-    const back = t.m.add(files({ permissions: ["model.read", "ui", "net"], net: ["api.example.com"] }), "bundled");
+    const back = await t.m.add(files({ permissions: ["model.read", "ui", "net"], net: ["api.example.com"] }), "bundled");
     expect(back.enabled).toBe(false);
     expect(back.lastError).toContain("asks for more (model.read, net, net api.example.com)");
     t.m.dispose();
   });
 
+  it("a plugin that was on and now asks for more is listed to be asked about again, with what is new", async () => {
+    const t = setup();
+    const e = await t.m.add(files({ permissions: ["ui"] }), "bundled");
+    expect(t.m.askingMore()).toEqual([]);
+    await t.m.enable(e.id);
+    // The same plugin, updated: one more permission, and an ask under it.
+    const ask = { plugin: "com.example.other", request: "make" };
+    const more = await t.m.add(files({ permissions: ["ui", "plugins"], asks: [ask] }), "bundled");
+    expect(more.enabled).toBe(false);
+    expect(more.more).toEqual({ text: ["plugins", "Ask com.example.other: make"], permissions: ["plugins"] });
+    expect(t.m.askingMore().map((x) => x.id)).toEqual([e.id]);
+    // Saying yes grants it and it is asked about no more.
+    await t.m.enable(e.id);
+    expect(t.m.get(e.id)!.more).toBeUndefined();
+    expect(t.m.askingMore()).toEqual([]);
+    // A new ask under a permission already granted marks that permission.
+    const next = await t.m.add(files({ permissions: ["ui", "plugins"], asks: [ask, { plugin: "com.example.other", request: "again" }] }), "bundled");
+    expect(next.more).toEqual({ text: ["Ask com.example.other: again"], permissions: ["plugins"] });
+    t.m.dispose();
+  });
+
+  it("other files with an enabled plugin's id are never asked about at start, and a plugin never enabled is not either", async () => {
+    const { m, id } = await running({ permissions: ["ui"] });
+    const again = setup();
+    // Not the files that were enabled, and asking for more: off, with the Plugins pane's full dialog only.
+    const other = await again.m.loadSession({ ...files({ permissions: ["ui", "model.write"] }), "extra.js": "export {};" });
+    expect(other.id).toBe(id);
+    expect(other.enabled).toBe(false);
+    expect(other.more).toBeUndefined();
+    const fresh = await again.m.add(files({ id: "com.example.fresh", permissions: ["ui", "model.read"] }), "bundled");
+    expect(fresh.more).toBeUndefined();
+    expect(again.m.askingMore()).toEqual([]);
+    m.dispose();
+    again.m.dispose();
+  });
+
   it("F8: a new net entry is a new grant too, even with the same permissions", async () => {
     const t = setup();
-    const e = t.m.add(files({ permissions: ["net"], net: ["api.example.com"] }), "bundled");
+    const e = await t.m.add(files({ permissions: ["net"], net: ["api.example.com"] }), "bundled");
     await t.m.enable(e.id);
-    const more = t.m.add(files({ permissions: ["net"], net: ["api.example.com", "localhost"] }), "bundled");
+    const more = await t.m.add(files({ permissions: ["net"], net: ["api.example.com", "localhost"] }), "bundled");
     expect(more.enabled).toBe(false);
     expect(more.lastError).toContain("asks for more (net localhost)");
     expect(grantCovers({ version: "1", permissions: ["net"] }, ["net"], ["api.example.com"])).toBe(false);
@@ -768,7 +954,7 @@ describe("consent, attribution and grants (lane 17, F4 to F9)", () => {
 });
 
 describe("one batch limit for the plugin and the app (lane 17)", () => {
-  it("the runtime stops adding ops where the app would refuse the batch", () => {
+  it("the runtime stops adding ops where the app would refuse the batch", async () => {
     expect(BATCH_MAX_OPS).toBe(MAX_BATCH_OPS);
   });
 });
@@ -802,7 +988,7 @@ describe("the model's count limits hold for a plugin's batch (lane 16b)", () => 
     expect(await req(c, "model.batch", { name: "Hide", ops: [hiding] })).toMatchObject({ ok: false, code: "too_large" });
   });
 
-  it("the counts a batch adds: each named thing once, and nothing the model already holds", () => {
+  it("the counts a batch adds: each named thing once, and nothing the model already holds", async () => {
     const c = batchCounts(
       [add, add, { op: "add_dimension" }, { op: "create_tag", name: "Shelves" }, { op: "tag_items", tag: "Shelves" }, { op: "set_tag", tag: "Legs" }, { op: "define_material", name: "Oak" }, { op: "define_material", name: "Ash" }, { op: "add_section" }, { op: "add_sheet" }, { op: "import", materials: [{ name: "Ash" }, { name: "Elm" }], scenes: [{ name: "Top" }], hidden_tags: ["Legs", "Rails"] }],
       state,
@@ -821,5 +1007,184 @@ describe("the model's count limits hold for a plugin's batch (lane 16b)", () => 
     expect(isLimitRefusal("the file holds more than 50000 guides; a model holds at most 50000")).toBe(true);
     expect(isLimitRefusal("faces: 2000000 is more than the 1500000 one import may bring in")).toBe(true);
     expect(isLimitRefusal('op 1 (push_pull): no face #12 on object 7 "at most 3"')).toBe(false);
+  });
+});
+
+describe("transforms a plugin follows (model.followTransforms)", () => {
+  const writer = { permissions: ["model.read", "model.write"] };
+  const X = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0.5, 0, 0] };
+
+  it("no follower: nothing is planned and nothing is asked", async () => {
+    const { m, c } = await running(writer);
+    expect(m.hasFollowers()).toBe(false);
+    expect(await m.planTransform({ nodes: [4], transform: X })).toBeNull();
+    expect(c.posted.some((p) => p.t === "call")).toBe(false);
+  });
+
+  it("only editor deletions notify delete followers, including all nodes in a mixed selection", async () => {
+    const { m, c, req } = await running(writer);
+    expect(m.hasDeleteFollowers()).toBe(false);
+    expect(await req(c, "model.followDeletes")).toMatchObject({ ok: true });
+    expect(m.hasDeleteFollowers()).toBe(true);
+    expect(await m.planBatch([{ op: "delete_node", node: 4 }], "other-plugin")).toBeNull();
+    expect(c.posted.some((p) => p.t === "call")).toBe(false);
+    const promise = m.planDelete([4, 6]);
+    await flush();
+    const ask = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    expect(ask).toMatchObject({ fn: "delete.plan", args: [[4, 6]] });
+    const drop = { op: "delete_node", node: 9 };
+    const make = { op: "import", items: [] };
+    const name = (index: number) => ({ op: "rename", item: { node: { $ref: index, path: "groups.0" } } });
+    c.fromPlugin({ t: "done", id: ask.id, ok: true, value: { id: 1, ops: [drop, make, name(1)] } });
+    const plan = await promise;
+    expect(plan?.ops).toEqual([make, name(0), drop]);
+    const done = plan!.after(["made", "named", "gone", "user"]);
+    await flush();
+    const hear = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    expect(hear).toMatchObject({ fn: "transform.after", args: [1, ["gone", "made", "named"]] });
+    c.fromPlugin({ t: "done", id: hear.id, ok: true, value: null });
+    await done;
+  });
+
+  it("a follower's ops come after the transform, with their placeholders moved along, and hear the outcomes", async () => {
+    const { m, c, req } = await running(writer);
+    expect(await req(c, "model.followTransforms")).toMatchObject({ ok: true });
+    expect(m.hasFollowers()).toBe(true);
+    const planned = m.planTransform({ nodes: [4], transform: X });
+    await flush();
+    const ask = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    expect(ask).toMatchObject({ fn: "transform.plan", args: [{ nodes: [4], transform: X }] });
+    c.fromPlugin({
+      t: "done",
+      id: ask.id,
+      ok: true,
+      value: { id: 7, ops: [{ op: "transform", objects: [], nodes: [9], xform: X }, { op: "make_component", items: [{ object: { $ref: 0, path: "object" } }] }] },
+    });
+    await flush();
+    const plan = await planned;
+    expect(plan!.ops).toEqual([
+      { op: "transform", objects: [], nodes: [9], xform: X },
+      { op: "make_component", items: [{ object: { $ref: 1, path: "object" } }] },
+    ]);
+    const done = plan!.after([{ kind: "transformed" }, { kind: "created", object: 12 }]);
+    await flush();
+    const hear = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    expect(hear).toMatchObject({ fn: "transform.after", args: [7, [{ kind: "created", object: 12 }]] });
+    c.fromPlugin({ t: "done", id: hear.id, ok: true, value: null });
+    await done;
+  });
+
+  it("a follower that refuses refuses the transform", async () => {
+    const { m, c, req } = await running(writer);
+    await req(c, "model.followTransforms");
+    const planned = m.planTransform({ nodes: [4], transform: X });
+    await flush();
+    const ask = c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }>;
+    c.fromPlugin({ t: "done", id: ask.id, ok: false, error: "no base frame" });
+    await flush();
+    await expect(planned).rejects.toThrow("no base frame");
+  });
+});
+
+describe("a plugin's own batch that moves instances is followed by the other plugins", () => {
+  const X = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0.5, 0, 0] };
+  const MOVE = { op: "transform", objects: [], nodes: [4], xform: X };
+  const FOLLOW = [{ op: "transform", objects: [], nodes: [9], xform: X }, { op: "make_component", items: [{ object: { $ref: 0, path: "object" } }] }];
+
+  /** Two plugins in one host: `follower` follows transforms, `mover` commits a batch. */
+  async function two(moverPermissions = ["model.read", "model.write"]) {
+    const t = setup();
+    const a = await t.m.loadSession(files({ id: "org.example.follower", name: "Follower", permissions: ["model.read", "model.write"] }));
+    await t.m.enable(a.id);
+    await flush();
+    const follower = t.channels[t.channels.length - 1];
+    const b = await t.m.loadSession(files({ id: "org.example.mover", name: "Mover", permissions: moverPermissions }));
+    await t.m.enable(b.id);
+    await flush();
+    const mover = t.channels[t.channels.length - 1];
+    expect(t.m.get(a.id)?.status).toBe("running");
+    expect(t.m.get(b.id)?.status).toBe("running");
+    await t.req(follower, "model.followTransforms");
+    return { ...t, follower, mover };
+  }
+  const lastCall = (c: FakeChannel) => c.posted.filter((p) => p.t === "call").pop() as Extract<HostMessage, { t: "call" }> | undefined;
+  /** Send a batch as the mover; the answer comes once the follower has been heard. */
+  async function batch(mover: FakeChannel, ops: unknown[], id = 501) {
+    mover.fromPlugin({ t: "req", id, method: "model.batch", params: { name: "Place", ops } });
+    await flush();
+    await flush();
+    return () => mover.answer(id) as Extract<HostMessage, { t: "res" }> | undefined;
+  }
+
+  it("the follower's ops ride in the mover's batch, one undo step, and the mover hears only its own outcomes", async () => {
+    const { bridge, follower, mover } = await two();
+    const answer = await batch(mover, [MOVE]);
+    const ask = lastCall(follower);
+    expect(ask).toMatchObject({ fn: "transform.plan", args: [{ nodes: [4], transform: X }] });
+    follower.fromPlugin({ t: "done", id: ask!.id, ok: true, value: { id: 3, ops: FOLLOW } });
+    for (let i = 0; i < 4; i++) await flush();
+    expect(bridge.applyBatch).toHaveBeenCalledTimes(1);
+    expect(bridge.applyBatch).toHaveBeenCalledWith(
+      "Place",
+      [MOVE, { op: "transform", objects: [], nodes: [9], xform: X }, { op: "make_component", items: [{ object: { $ref: 1, path: "object" } }] }],
+      "Mover",
+      expect.any(AbortSignal),
+    );
+    // The follower hears the outcomes of its own ops (the fake bridge answers "renamed" for each op).
+    const hear = lastCall(follower);
+    expect(hear).toMatchObject({ fn: "transform.after", args: [3, [{ kind: "renamed" }, { kind: "renamed" }]] });
+    follower.fromPlugin({ t: "done", id: hear!.id, ok: true, value: null });
+    for (let i = 0; i < 4; i++) await flush();
+    const r = answer();
+    expect(r).toMatchObject({ ok: true });
+    expect(r!.ok === true && r!.value).toEqual([{ kind: "renamed" }]);
+  });
+
+  it("a follower that refuses refuses the mover's batch, with its reason, and nothing is sent", async () => {
+    const { bridge, follower, mover } = await two();
+    const answer = await batch(mover, [MOVE]);
+    const ask = lastCall(follower);
+    follower.fromPlugin({ t: "done", id: ask!.id, ok: false, error: "Base 1 has a toe kick: its base frame cannot be made again around it." });
+    for (let i = 0; i < 4; i++) await flush();
+    const r = answer();
+    expect(r).toMatchObject({ ok: false, code: "refused" });
+    expect(r!.ok === false && r!.error).toBe("not moved: Base 1 has a toe kick: its base frame cannot be made again around it.");
+    expect(bridge.applyBatch).not.toHaveBeenCalled();
+  });
+
+  it("a mover that may not read the model hears that a follower refused, not the model's words", async () => {
+    const { follower, mover } = await two(["model.write"]);
+    const answer = await batch(mover, [MOVE]);
+    const ask = lastCall(follower);
+    follower.fromPlugin({ t: "done", id: ask!.id, ok: false, error: "Base 1 has a toe kick" });
+    for (let i = 0; i < 4; i++) await flush();
+    const r = answer();
+    expect(r).toMatchObject({ ok: false, code: "refused", error: "not moved: a plugin that follows the move refused it" });
+  });
+
+  it("a follower's own batch is not followed by itself, and goes as it was", async () => {
+    const { bridge, follower, req } = await two();
+    const r = await req(follower, "model.batch", { name: "Line up", ops: [MOVE] });
+    expect(r).toMatchObject({ ok: true });
+    expect(follower.posted.some((p) => p.t === "call" && p.fn === "transform.plan")).toBe(false);
+    expect(bridge.applyBatch).toHaveBeenCalledWith("Line up", [MOVE], "Follower", expect.any(AbortSignal));
+  });
+
+  it("a batch that moves nothing is sent as it was, and no follower is asked", async () => {
+    const { bridge, follower, mover, req } = await two();
+    const ops = [{ op: "rename", item: { object: 7 }, name: "Leg" }];
+    const r = await req(mover, "model.batch", { name: "Rename", ops });
+    expect(r).toMatchObject({ ok: true });
+    expect(follower.posted.some((p) => p.t === "call" && p.fn === "transform.plan")).toBe(false);
+    expect(bridge.applyBatch).toHaveBeenCalledWith("Rename", ops, "Mover", expect.any(AbortSignal));
+  });
+
+  it("two transforms in one batch are not followed (no tool builds one), as the app's Move does", async () => {
+    const { bridge, follower, mover, req } = await two();
+    const ops = [MOVE, { ...MOVE, nodes: [5] }];
+    const r = await req(mover, "model.batch", { name: "Two", ops });
+    expect(r).toMatchObject({ ok: true });
+    expect(follower.posted.some((p) => p.t === "call" && p.fn === "transform.plan")).toBe(false);
+    expect(bridge.applyBatch).toHaveBeenCalledWith("Two", ops, "Mover", expect.any(AbortSignal));
   });
 });

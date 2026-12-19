@@ -21,9 +21,9 @@ export function framed(title: string, heading: string, sub: string, now: Date): 
 }
 
 /** The footer on every page of a document: the units, and "page k of n". */
-export function footers(pages: Page[], L: Lengths): void {
+export function footers(pages: Page[], L: Lengths, warning?: string | null): void {
   pages.forEach((p, i) => {
-    p.shapes.push(text(MARGIN, PAGE[1] - 22, `Sizes in ${L.unit}; ~ marks a size rounded for printing. The model's sizes are exact.`, { size: 7, rgb: GRAY, tag: "footer" }));
+    p.shapes.push(text(MARGIN, PAGE[1] - 22, warning ?? `Sizes in ${L.unit === "in" ? "inches" : L.unit}; ~ marks a size rounded for printing. The model's sizes are exact.`, { size: 7, rgb: GRAY, tag: "footer" }));
     p.shapes.push(text(PAGE[0] - MARGIN, PAGE[1] - 22, `${i + 1} of ${pages.length}`, { size: 7, align: "right", rgb: GRAY, tag: "page" }));
   });
 }

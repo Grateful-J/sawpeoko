@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect } from "vitest";
 import { applyPreset, defaults, importOp, MATERIALS, plan } from "../../plugins/cabinet-generator/cabinet.js";
 import { cncSettings } from "../components/NestingSection";
-import type { DocState, FaceInfo, Nesting, NestSettings, V3 } from "../kernel/types";
+import type { DocState, FaceInfo, Nesting, NestSettings, StockDef, V3 } from "../kernel/types";
 import { routerShare } from "./cnc";
 import { measureNest, type MeasuredNest } from "./measure";
 import { sheetSetOps } from "./sheetset";
@@ -20,16 +20,26 @@ export async function newDoc(): Promise<any> {
   return mod.document_new();
 }
 
+/** The Trim a metric document saved before the owner's 1/2 in rule (13 mm) holds: 12 mm. Its files are
+ * pinned by the snapshots, so they are nested with it, not with today's CNC spacing. */
+export const SAVED_METRIC_TRIM = 0.012;
+
 /** A preset's router sheets: `all` is the whole nesting, `n` its router share, measured. */
 export async function cabinetNest(id: string, metric: boolean, extra: Partial<NestSettings> = {}): Promise<{ all: Nesting; n: Nesting; measured: MeasuredNest }> {
-  const d = await newDoc();
   const s = applyPreset(defaults(metric), id, metric);
   const p = plan(s, metric);
   expect(p.error, `${id}: the preset does not build`).toBeNull();
-  d.apply_named_batch(JSON.stringify({ name: "Generate cabinet", ops: [importOp(p.parts, [0, 0, 0], s.name, s.name, Object.values(MATERIALS))] }));
+  return partsNest(id, importOp(p.parts, [0, 0, 0], s.name, s.name, Object.values(MATERIALS)), metric, extra);
+}
+
+/** The router sheets of what an import op makes, nested and measured as above; on one piece of `scrap` when given. */
+export async function partsNest(id: string, op: object, metric: boolean, extra: Partial<NestSettings> = {}, scrap?: StockDef): Promise<{ all: Nesting; n: Nesting; measured: MeasuredNest }> {
+  const d = await newDoc();
+  d.apply_named_batch(JSON.stringify({ name: "Generate cabinet", ops: [op] }));
   const nest = () => JSON.parse(d.nest("{}")) as Nesting;
-  d.apply_op(JSON.stringify(sheetSetOps(nest().library, 48 * 0.0254, 48 * 0.0254, metric).op));
-  d.apply_op(JSON.stringify({ op: "set_nest_settings", settings: { ...nest().library.settings, ...cncSettings(metric), ...extra } }));
+  if (scrap) d.apply_op(JSON.stringify({ op: "define_stock", stock: scrap, replace: null }));
+  else d.apply_op(JSON.stringify(sheetSetOps(nest().library, 48 * 0.0254, 48 * 0.0254, metric).op));
+  d.apply_op(JSON.stringify({ op: "set_nest_settings", settings: { ...nest().library.settings, ...cncSettings(metric), ...(metric ? { trim: SAVED_METRIC_TRIM } : {}), ...(scrap ? { sheetSize: { width: scrap.width, length: scrap.length } } : {}), ...extra } }));
   const all = nest();
   const n = routerShare(all);
   const st = JSON.parse(d.state_json()) as DocState;

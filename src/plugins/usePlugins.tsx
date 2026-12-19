@@ -3,10 +3,10 @@
 // group, the Plugins menu, the Plugins pane's props, the dialogs (permissions before
 // enabling, a plugin's prompt and confirm), plugin shortcuts, and the events plugins listen
 // to (selection, document, tool, units).
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { Data } from "../../packages/plugin-api/src/rpc.ts";
 import type { MenuItem } from "../components/TopBar";
-import { PluginDialog, type PluginDialogState } from "../components/PluginDialog";
+import { PluginDialog } from "../components/PluginDialog";
 import type { PluginsPaneProps } from "../components/PluginsPane";
 import type { Entity, SceneData } from "../kernel/types";
 import { pickFile } from "../io/files";
@@ -14,9 +14,11 @@ import { setPluginTools, type PluginToolId, type ToolDef, type ToolId } from "..
 import type { UnitSystem } from "../lib/units";
 import { PluginTool } from "../tools/plugin";
 import type { Tool, ToolHost } from "../tools/tool";
-import { PluginManager, permissionLines, type AppBridge, type DialogRequest } from "./manager";
+import { PluginManager, permissionLines, type AppBridge } from "./manager";
 import { selectionOf } from "./model";
+import { dropOldRecords } from "./oldRecords";
 import { pluginPlatform } from "./platform";
+import { useDialogs } from "./useDialogs";
 
 export interface UsePluginsArgs {
   bridge: Omit<AppBridge, "dialog">;
@@ -29,26 +31,10 @@ export interface UsePluginsArgs {
   showPane: () => void;
 }
 
-const ZIP = { description: "Sawhorse plugin (.zip)", mime: "application/zip", extensions: [".zip"] };
+const ZIP = { description: "Plugin (.zip)", mime: "application/zip", extensions: [".zip"] };
 
 export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, showPane }: UsePluginsArgs) {
-  const [dialog, setDialog] = useState<PluginDialogState | null>(null);
-  const dialogQueue = useRef<PluginDialogState[]>([]);
-  const openDialog = useCallback((d: PluginDialogState) => {
-    setDialog((cur) => {
-      if (cur) {
-        dialogQueue.current.push(d);
-        return cur;
-      }
-      return d;
-    });
-  }, []);
-  const closeDialog = useCallback(() => setDialog(dialogQueue.current.shift() ?? null), []);
-  /** Take a dialog away, shown or queued (its plugin stopped). */
-  const dropDialog = useCallback((d: PluginDialogState) => {
-    dialogQueue.current = dialogQueue.current.filter((x) => x !== d);
-    setDialog((cur) => (cur === d ? (dialogQueue.current.shift() ?? null) : cur));
-  }, []);
+  const { dialog, openDialog, closeDialog, ask, documentChanged } = useDialogs();
 
   const managerRef = useRef<PluginManager | null>(null);
   if (!managerRef.current) {
@@ -56,20 +42,7 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
       {
         ...bridge,
         // Lane 16: a plugin that stops takes its dialog with it (shown or still queued).
-        dialog: (req: DialogRequest, signal?: AbortSignal) =>
-          new Promise((resolve) => {
-            if (signal?.aborted) return resolve(null);
-            const d: PluginDialogState = { kind: "plugin", req, resolve };
-            openDialog(d);
-            signal?.addEventListener(
-              "abort",
-              () => {
-                dropDialog(d);
-                resolve(null);
-              },
-              { once: true },
-            );
-          }),
+        dialog: ask,
       },
       pluginPlatform(),
     );
@@ -77,8 +50,18 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
   const manager = managerRef.current;
   const version = useSyncExternalStore(manager.subscribe, manager.version);
 
+  // A plugin that was on and is off because an update asks for more is asked about once, at
+  // start, with its dialog: without this its panels were gone and nothing said why.
+  const askAgain = useRef<(id: string) => void>(() => undefined);
+  const asked = useRef(new Set<string>());
   useEffect(() => {
-    void manager.init();
+    void manager.init().then(() => {
+      for (const e of manager.askingMore()) {
+        if (asked.current.has(e.id)) continue;
+        asked.current.add(e.id);
+        askAgain.current(e.id);
+      }
+    });
     // Developer and test hooks (read the state, load a plugin's files for this session, enable
     // one without the dialog). Lane 17: `enable` grants a whole manifest with no consent, so
     // any script in the page could have used it; the hooks exist only in the dev server, the
@@ -149,19 +132,24 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
   /** New or opened: document-scoped stores reset (or come from the file's plugin-data.json,
    * which the kernel read, lane 16), plugins hear it. */
   const documentOpened = useCallback(
-    (name: string | null, pluginData?: string | null) => {
-      if (typeof pluginData === "string") manager.doc.loadJson(pluginData);
-      else manager.doc.clear();
+    (name: string | null, pluginData?: string | null, nodes: readonly { id: number; parent: number | null }[] = []) => {
+      if (typeof pluginData === "string") {
+        manager.doc.loadJson(pluginData);
+        dropOldRecords(manager.doc, nodes);
+      } else manager.doc.clear();
+      documentChanged();
       manager.emit("documentOpened", { name });
     },
-    [manager],
+    [manager, documentChanged],
   );
 
   // ---- installing -------------------------------------------------------------------------------
   const installZip = useCallback(
     async (session: boolean) => {
       try {
-        const f = await pickFile([ZIP]);
+        // #134: installing a plugin is not work on a model. The dialog starts where Open
+        // starts, and the zip's folder (often Downloads) is not kept for the next Open or Save.
+        const f = await pickFile([ZIP], { keepFolder: false });
         if (!f) return;
         const e = await manager.installZip(f.bytes, { session });
         bridge.status(`${e.name} ${e.version} ${session ? "loaded for this session" : "installed"}${e.enabled ? "" : ": enable it in the Plugins pane (its permissions are shown first)"}.`, "info");
@@ -194,15 +182,19 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
         version: m.version,
         author: m.author,
         description: m.description,
+        ...(e.source === "bundled" ? { bundled: true } : {}),
         ...(e.replaces ? { replaces: e.replaces } : {}),
+        ...(e.more ? { more: e.more.permissions } : {}),
         lines: permissionLines(m),
         resolve: (ok) => {
           if (ok) void manager.enable(id).catch((err) => bridge.status(`Could not enable ${m.name}: ${err instanceof Error ? err.message : String(err)}`, "error"));
+          else if (e.more) bridge.status(`${m.name} stays off. Enable it in the Plugins pane.`, "warning");
         },
       });
     },
     [manager, openDialog, bridge],
   );
+  askAgain.current = askEnable;
 
   // ---- the Plugins menu and shortcuts -------------------------------------------------------------
   const menu = useMemo<MenuItem[]>(() => {
@@ -257,6 +249,8 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
     desktop: manager.isDesktop(),
     canLoadFolder: manager.canInstallFolders(),
     onEnable: askEnable,
+    toolId,
+    onTool: bridge.activateTool,
     onInstall: (session) => void installZip(session),
     onLoadFolder: () => void loadFolder(),
     onStatus: bridge.status,

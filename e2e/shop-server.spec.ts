@@ -1,0 +1,249 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, request, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { expect, test, type Page } from "@playwright/test";
+import { start } from "../packages/shop-server/server.mjs";
+import { savedFiles } from "./saved-files";
+
+// The app from the shop server (packages/shop-server, docs/HOME-ASSISTANT.md) as a phone or the
+// shop computer opens it: a plain-http address that is not this computer, so the browser treats
+// the page as not secure (no crypto.randomUUID, no Web Crypto). Then through a stand-in for Home
+// Assistant's sidebar, which serves the app under a path of its own.
+//
+// It serves the build the other specs run against: dist-e2e, or PW_DIST for a private build.
+
+const HOST = "sawpeoko.lan";
+const TOKEN = "Xs3VtestToken";
+const CABINET = "com.sawhorse3d.cabinet-generator";
+const requireKernel = !!process.env.REQUIRE_KERNEL;
+const root = path.resolve(process.env.PW_DIST || "dist-e2e");
+
+test.use({ launchOptions: { args: [`--host-resolver-rules=MAP ${HOST} 127.0.0.1`] } });
+
+const servers: Server[] = [];
+const data = mkdtempSync(path.join(tmpdir(), "shop-data-"));
+let lan = 0;
+let cards = 0;
+let ingress = 0;
+let sidebar = 0;
+
+async function freePort() {
+  const s = createServer().listen(0, "127.0.0.1");
+  await new Promise((done) => s.once("listening", done));
+  const port = (s.address() as AddressInfo).port;
+  await new Promise((done) => s.close(done));
+  return port;
+}
+
+test.beforeAll(async () => {
+  lan = await freePort();
+  // The general standalone server still exercises the plain HTTP client.
+  servers.push(...(await start({ root, lan, ingress: 0, from: [], data })));
+  cards = await freePort();
+  ingress = await freePort();
+  // The sidebar's port answers the stand-in below, as the real one answers the Supervisor.
+  servers.push(...(await start({ root, lan: cards, ingress, from: ["127.0.0.1"], data, phoneOrigin: `http://${HOST}:${cards}` })));
+  // Home Assistant's ingress, as its guide describes it: the browser asks for
+  // /api/hassio_ingress/<token>/..., the app gets the rest of the path.
+  const prefix = `/api/hassio_ingress/${TOKEN}`;
+  const proxy = createServer((req, res) => {
+    if (!req.url?.startsWith(prefix + "/")) return void res.writeHead(404).end();
+    const up = request({ host: "127.0.0.1", port: ingress, path: req.url.slice(prefix.length), method: req.method, headers: { ...req.headers, "x-forwarded-prefix": prefix } }, (r) => {
+      res.writeHead(r.statusCode ?? 502, r.headers);
+      r.pipe(res);
+    });
+    up.on("error", () => res.writeHead(502).end());
+    req.pipe(up);
+  });
+  await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
+  sidebar = (proxy.address() as AddressInfo).port;
+  servers.push(proxy);
+});
+
+test.afterAll(() => {
+  for (const s of servers) s.close();
+  rmSync(data, { recursive: true, force: true });
+});
+
+async function open(page: Page, url: string) {
+  await page.goto(url);
+  const vp = page.locator("main.vp");
+  await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
+  if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
+  await expect(vp).toHaveAttribute("data-kernel", "ready");
+}
+
+test("on the network over plain http: the app opens and saves Carbide Create files", async ({ page }) => {
+  test.setTimeout(120_000);
+  const failures: string[] = [];
+  page.on("pageerror", (e) => failures.push(e.message));
+  // io=basic: saves become downloads Playwright can read.
+  await open(page, `http://${HOST}:${lan}/?autosave=0&io=basic`);
+  const browser = await page.evaluate(() => ({ secure: isSecureContext, subtle: typeof crypto.subtle, id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "none" }));
+  expect.soft(browser.secure).toBe(false);
+  expect.soft(browser.subtle).toBe("undefined");
+  expect.soft(browser.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  const plugin = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
+  await plugin.locator('[data-do="enable"]').click();
+  await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
+  await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
+  const panel = `${CABINET}/cabinet`;
+  await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("base");
+  await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
+  await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await page.getByRole("button", { name: "Nesting ›" }).click();
+  const section = page.getByTestId("nesting");
+  await section.getByRole("button", { name: "Stock…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Stock" });
+  await dlg.getByRole("button", { name: /Use 4 × 4 plywood/ }).click();
+  await dlg.getByRole("button", { name: "Done" }).click();
+  await section.getByRole("button", { name: "CNC spacing" }).click();
+  // The setting is kept in the model: the box is ticked once the kernel has taken it.
+  const finish = section.locator('[data-field="finish-saw"]');
+  await finish.click();
+  await expect(finish).toBeChecked({ timeout: 10_000 });
+  await section.locator('[data-action="cnc-setup"]').click();
+  const setup = page.getByRole("dialog", { name: "CNC setup" });
+  await setup.getByRole("tab", { name: "Bits" }).click();
+  await setup.getByRole("combobox", { name: "Outlines" }).selectOption("seed-downcut");
+  await setup.getByRole("button", { name: "Done" }).click();
+  const row = page.locator('[data-testid="nesting"] > .btnrow');
+  await expect(row).not.toHaveAttribute("data-blocked", "true");
+  const button = row.getByRole("button", { name: "Carbide Create files" });
+  await expect(button).toBeEnabled();
+
+  const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: { saw?: boolean }[] };
+  const sheets = n.pieces.filter((p) => !p.saw).length;
+  expect(sheets).toBeGreaterThan(0);
+  const files = await savedFiles(page, sheets + 1, async () => {
+    await button.click();
+    // The sheets' thickness is asked once, with the bit warnings: "Yes, cut" saves.
+    await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: "Yes, cut" }).click();
+  });
+  const c2ds = files.filter((f) => f.name.endsWith(".c2d"));
+  expect(c2ds.length).toBe(sheets);
+  const dir = mkdtempSync(path.join(tmpdir(), "shop-server-e2e-"));
+  try {
+    for (const [i, f] of c2ds.entries()) {
+      const file = path.join(dir, `${i}.c2d`);
+      writeFileSync(file, f.bytes);
+      const db = new DatabaseSync(file);
+      expect(String(db.prepare("PRAGMA integrity_check").get()!.integrity_check), f.name).toBe("ok");
+      expect(Number(db.prepare("SELECT count(*) AS n FROM items WHERE type = 'toolpath'").get()!.n), f.name).toBeGreaterThan(0);
+      db.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  expect(failures).toEqual([]);
+});
+
+test("in Home Assistant's sidebar: the app opens under the path Home Assistant gives it", async ({ page }) => {
+  const outside: string[] = [];
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.port === String(sidebar) && !u.pathname.startsWith(`/api/hassio_ingress/${TOKEN}/`)) outside.push(u.pathname);
+  });
+  await open(page, `http://${HOST}:${sidebar}/api/hassio_ingress/${TOKEN}/?autosave=0`);
+  await expect(page.getByRole("tab", { name: "Kitchen" })).toBeVisible();
+  expect(outside).toEqual([]);
+});
+
+test("from the sidebar, a job's parts go to phones, and a scanned label opens that part's card", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  await open(page, `http://${HOST}:${sidebar}/api/hassio_ingress/${TOKEN}/?autosave=0&io=basic`);
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  const plugin = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
+  await plugin.locator('[data-do="enable"]').click();
+  await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
+  await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
+  await page.locator(`[data-panel="${CABINET}/cabinet"] [data-field="preset"]`).selectOption("base");
+  await page.locator(`[data-panel="${CABINET}/cabinet"] [data-action="generate"]`).click();
+  await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await page.getByRole("button", { name: "Nesting ›" }).click();
+  const section = page.getByTestId("nesting");
+  await section.getByRole("button", { name: "Stock…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Stock" });
+  await dlg.getByRole("button", { name: /Use 4 × 4 plywood/ }).click();
+  await dlg.getByRole("button", { name: "Done" }).click();
+  await section.getByRole("button", { name: "CNC spacing" }).click();
+  await section.locator('[data-field="finish-saw"]').click();
+  await expect(section.locator('[data-field="finish-saw"]')).toBeChecked({ timeout: 10_000 });
+  await section.locator('[data-action="cnc-setup"]').click();
+  const setup = page.getByRole("dialog", { name: "CNC setup" });
+  await setup.getByRole("tab", { name: "Bits" }).click();
+  await setup.getByRole("combobox", { name: "Outlines" }).selectOption("seed-downcut");
+  await setup.getByRole("button", { name: "Done" }).click();
+  await page.locator('[data-jump-to="progress"]').click();
+  const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: { saw?: boolean; kind: string }[] };
+  await section.getByLabel("Include batch index").check();
+  await savedFiles(page, n.pieces.filter((p) => !p.saw && p.kind === "sheet").length + 3, async () => {
+    await page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" }).click();
+    await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: /^(Yes, cut|Save the Carbide Create files anyway)$/ }).first().click();
+  });
+
+  await page.getByRole("button", { name: "Shop Mode" }).click();
+  const mode = page.getByRole("dialog", { name: "Shop Mode" });
+  await mode.getByRole("button", { name: "Parts & labels" }).click();
+  // A rack saved here is the first thing the phone shows.
+  const first = mode.locator("details").first();
+  await first.locator("summary").click();
+  await first.getByLabel("Piece rack").fill("A3");
+  await first.getByRole("button", { name: "Save location" }).first().click();
+  const address = mode.getByLabel("Phone address");
+  await expect(address).toHaveValue(`http://${HOST}:${cards}`);
+  await expect(address).not.toBeEditable();
+  await expect(mode).toContainText("Send, then print");
+  await mode.getByRole("button", { name: "Send to phones" }).click();
+  await expect(mode.getByRole("status")).toContainText(/^Sent \d+ parts\./);
+  await expect(mode).toContainText(`Labels open on a phone at http://${HOST}:${cards}.`);
+  const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Print labels/ }).click()]);
+  expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
+  await expect(mode.getByRole("status")).toContainText("each opening its card on a phone");
+
+  const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; role: string; rack?: string }[] }> };
+  expect(kept.phone).toBe(`http://${HOST}:${cards}`);
+  const parts = Object.values(kept.jobs).flatMap((j) => j.parts);
+  const racked = parts.find((p) => p.rack === "A3")!;
+  expect(racked).toBeTruthy();
+
+  // What the QR holds: a keyboard scanner types it into Find a piece.
+  const link = `HTTP://${HOST.toUpperCase()}:${cards}/P/${racked.scan}`;
+  await mode.getByLabel("Find a piece").fill(link);
+  await expect(mode.locator("details")).toHaveCount(1);
+  await expect(mode.locator("details summary").first()).toContainText(racked.role);
+
+  // A phone camera opens it on the network port.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const card = await phone.newPage();
+    expect((await card.goto(`http://${HOST}:${cards}/`))?.status()).toBe(404);
+    expect((await card.goto(`http://${HOST}:${cards}/api/shop`))?.status()).toBe(404);
+    const r = await card.goto(link);
+    expect(r?.status()).toBe(200);
+    await expect(card.locator(".where")).toHaveText("Rack A3");
+    await expect(card.locator("h1")).toHaveText(racked.role);
+    const other = parts.find((p) => p.scan !== racked.scan && !p.rack)!;
+    await card.goto(`http://${HOST}:${cards}/P/${other.scan}`);
+    await expect(card.locator(".where")).toHaveText("No rack saved");
+    expect((await card.goto(`http://${HOST}:${cards}/P/SHOP-${"0".repeat(64)}`))?.status()).toBe(404);
+    await expect(card.locator("body")).toContainText("Send to phones");
+  } finally {
+    await phone.close();
+  }
+});
+
+test("on the network port, Shop Mode says to send from the sidebar", async ({ page }) => {
+  await open(page, `http://${HOST}:${lan}/?autosave=0`);
+  const shop = await page.evaluate(async () => (await fetch("api/shop")).json());
+  expect(shop).toMatchObject({ send: false });
+  const refused = await page.evaluate(async () => (await fetch("api/parts", { method: "PUT", headers: { "Content-Type": "application/json" }, body: "{}" })).status);
+  expect(refused).toBe(403);
+});

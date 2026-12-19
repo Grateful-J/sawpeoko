@@ -20,6 +20,7 @@ export interface Walls {
 }
 export type WallKey = number | string;
 export interface Half {
+  bar?: { side: "a" | "b", past: number, raised?: number };
   id: number;
   a: V2;
   b: V2;
@@ -32,6 +33,7 @@ export interface Top {
   overhang: number;
 }
 export interface Run {
+  edge?: { front: number, left: number, right: number };
   id: string;
   wall: WallKey;
   from: number;
@@ -42,6 +44,8 @@ export interface Run {
   bottom: number;
   /** The appliance (its id) this wall run is made over: absent on any other run. */
   over?: number;
+  /** A cleared run keeps its dimensions for a refill without a bare countertop. */
+  cleared?: boolean;
 }
 export interface Opening {
   id: number;
@@ -52,7 +56,17 @@ export interface Opening {
   sill: number;
   head: number;
 }
+export type CornerLevel = "shelf" | "susan" | "tray" | "glasses";
+export function hoodSwing(room: Room, c: Corner): {wall:number, degrees:number, microwave?:boolean} | null;
+export function cornerGaps(room: Room, c: Corner): {wall: number, name: string, gap: number}[];
+export type Corner = { wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, divider?: true, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean };
+export function cornerAt(walls: Walls, wall: number, right: boolean): { other: number, limit: number, point: (u:number, v:number) => V2 } | null;
+export function cornerBox(walls: Walls, c: Corner): { spans: {wall: number, from: number, to: number}[], poly: V2[], zones: V2[][], point: (u:number,v:number)=>V2, z0: number, z1: number, limit: number } | null;
+export function cornerIssue(walls: Walls, c: Corner): string;
+export function cornerProblem(room: Room, c: Corner, cabs: Cab[]): string;
+export function hitsCorner(room: Room, poly: V2[], bottom: number, top: number, skip?: Corner): boolean;
 export interface Room {
+  corners?: Corner[];
   v: 1;
   /** True while the walls are not raised: flat marks on the floor only. */
   sketch?: true;
@@ -74,18 +88,39 @@ export interface Seg {
   t: number;
 }
 export interface Cab {
+  sideDepth?: number;
   id: number;
   name: string;
   min: V3;
   max: V3;
   world: Frame;
+  /** Its box without the laminate glued on it, when it has some (`min`, `max` are with it on). */
+  wood?: { min: V3; max: V3 };
+  /** The laminate under it, in metres; with none, absent or 0. */
+  under?: number;
   /** A farmhouse sink drawn in it, in the model. */
   sink?: { min: V3; max: V3 };
+  /** That sink is an undermount one: the countertop has a hole over its bowl, and not a notch from the front. */
+  sinkUnder?: boolean;
+  /** The kind of run it goes on, said and not read from its box (an appliance carried by Place). */
+  kind?: RunKind;
 }
+/** A base frame (ladder) standing in the model: its box in its own axes and where it stands. */
+export interface FrameBox {
+  id: number;
+  name: string;
+  min: V3;
+  max: V3;
+  world: Frame;
+}
+export type Spot = { cabs?:number[]; runs?:string[]; half?:number; openings?:number[]; appliance?:number; zone?:V2[][]; against?:V2[][], elevation?:{cab:[number,number,number,number], hole:[number,number,number,number]} };
 export interface Finding {
+  spot?: Spot;
   tone: "error" | "warning" | "info";
   text: string;
-  fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops"; run?: string; half?: number; to?: number; cab?: number; what?: string };
+  fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void" | "hang" | "turn"; run?: string; half?: number; to?: number; cab?: number; what?: string; wall?: WallKey; cabs?: number[] };
+  /** Free space on a run a cabinet could stand in: from `a` to `b` from the run's left end, and where that is in words ("at its right end"). */
+  fill?: { run: string; a: number; b: number; where: string };
 }
 type Sizes = { depth: number; height: number; bottom: number };
 type Hole = { width: number; sill: number; head: number };
@@ -114,6 +149,7 @@ export function halfOf(room: Room, key: WallKey): { half: Half; side: "a" | "b" 
 export function face(room: Room, key: WallKey): Seg;
 export function faces(room: Room): Seg[];
 export function wallName(key: WallKey): string;
+export function wallLabel(key: WallKey): string;
 export function backOf(key: WallKey): string | null;
 export function at(g: Seg, s: number, d?: number): V2;
 export function project(g: Seg, p: V2): { s: number; d: number };
@@ -121,54 +157,86 @@ export function nearestWall(room: Room, p: V2, reach: number, roomOnly?: boolean
 export function outsidePts(w: Walls): V2[];
 export function spansLeft(len: number, cut: [number, number][]): [number, number][];
 export function prism(poly: V2[], z0: number, z1: number): { positions: V3[]; faces: number[][][] };
-export function wallPieces(room: Room): { wall: number; poly: V2[]; z0: number; z1: number }[];
+export function wallPieces(room: Room, height?: number): { wall: number; poly: V2[]; z0: number; z1: number }[];
 export function isLine(h: Half): boolean;
 export function lineOf(room: Room, key: WallKey): Half | null;
 export function halfLines(room: Room): { half: number; poly: V2[]; z0: number; z1: number }[];
 export function freeAt(length: number, taken: [number, number][], block: [number, number][], w: number): number | null;
 export function runTakes(r: Run, c: Cab): boolean;
+export const KIND_WORD: Record<Run["kind"], string>;
+export function wrongKind(r: Run, c: Cab): string;
 export function isPlain(w: Frame): boolean;
 export function whyNot(room: Room, r: Run, moved: Cab, others: Cab[]): string;
-export function addSpot(room: Room, r: Run, c: Cab, cabs: Cab[]): { t: number; frame: Frame } | null;
+export function addSpot(room: Room, r: Run, c: Cab, cabs: Cab[], frames?: FrameBox[]): { t: number; frame: Frame } | null;
+export const ON_FRAME: number;
+/** The base frame a cabinet stands on now, or null. */
+export function frameUnder(c: Cab, frames: FrameBox[]): FrameBox | null;
+export function floorFor(c: Cab, frames: FrameBox[], target?: Frame | null): number;
+export function floorMoves(c: Cab, frames: FrameBox[]): { id: number; dz: number }[];
 export function frontLine(room: Room, r: Run, cabs: Cab[]): number;
-export function halfPieces(room: Room): { half: number; poly: V2[]; z0: number; z1: number }[];
+export function halvesAcross(room: Room, r: Run): { half: number; from: number; to: number }[];
+export function halfPieces(room: Room, height?: number): { half: number; poly: V2[]; z0: number; z1: number }[];
 export function runRect(room: Room, r: Run): V2[];
 export function runMark(room: Room, r: Run): { poly: V2[]; z0: number; z1: number };
+export function sSpan(room: Room, r: Run, t0: number, t1: number): [number, number];
 export function runEnds(room: Room, r: Run): { g: Seg; left: V2; length: number; forward: boolean };
 export function apply(m: Frame, p: V3): V3;
 export function compose(a: Frame, b: Frame): Frame;
 export function invert(m: Frame): Frame;
 export function frameOnRun(room: Room, r: Run, box: { min: V3; max: V3 }, t: number, z0: number, back?: number): Frame;
 export function moveTo(parent: Frame, now: Frame, target: Frame): Frame;
+/** A box in the model's axes once its cabinet has gone from `now` to `target`: the hull of its corners, moved with it. */
+export function movedBox(box: { min: V3; max: V3 }, now: Frame, target: Frame): { min: V3; max: V3 };
 export function frameFromParts(left: { min: V3; max: V3 }, right: { min: V3; max: V3 }, all: { min: V3; max: V3 }[]): { world: Frame; min: V3; max: V3 } | null;
 export function cabinetFrame(world: Frame, box: { min: V3; max: V3 }, parts?: { left?: { min: V3; max: V3 }; right?: { min: V3; max: V3 }; all: { min: V3; max: V3 }[]; shown?: boolean } | null): { world: Frame; min: V3; max: V3 };
 export function footprint(c: Cab): { corners: V2[]; z0: number; z1: number };
 export function overlaps(p: V2[], q: V2[], tol?: number): boolean;
 export function kindOf(c: Cab): RunKind;
+export function kindFromParts(names: string[], height: number): RunKind | null;
+export function kindByPlace(c: Cab, kind: RunKind | null): RunKind | null;
+export function hangBlocked(room: Room, c: Cab, cabs: Cab[], to: number): string;
+export function fixedIn(room: Room, c: { min: V3; max: V3; world: Frame }, wall: WallKey): string;
 export function alongRun(room: Room, r: Run, c: Cab): { t0: number; t1: number; back: number; front: number; z0: number; z1: number };
 export function runOf(room: Room, c: Cab, fronts?: Map<string, number>): { run: Run; t0: number; t1: number } | null;
 export function membership<C extends Cab>(room: Room, cabs: C[]): { byRun: Map<string, { cab: C; t0: number; t1: number; label: string }[]>; loose: C[] };
 export function bareName(name: string): string;
+export function sayName(name: string): string;
 export function labelled(label: string, name: string): string;
 export function pack(length: number, widths: number[]): { t: number[]; left: number };
 export function obstacleCabs(room: Room, r: Run, cabs: Cab[], mine: Cab[]): { cab: Cab; span: [number, number] }[];
 export function obstacles(room: Room, r: Run, cabs: Cab[], mine: Cab[]): [number, number][];
 export function applianceRunSpans(room: Room, r: Run): [number, number][];
+export function wallsAt(room: Room, r: Run, a: number, b: number): { left: boolean; right: boolean };
+export function spaceAt(a: number, b: number, length: number, list: { t0: number; t1: number; label: string }[], block: [number, number][], named?: { t0: number; t1: number; label: string }[]): string;
+export function appliancesNamed(room: Room, r: Run): { t0: number; t1: number; label: string }[];
+export function runLeft(room: Room, r: Run, list: { t0: number; t1: number }[]): number;
 export function applianceBox(room: Room, a: Appliance): { box: { poly: V2[]; z0: number; z1: number }; space: { poly: V2[]; z0: number; z1: number }; opens: Appliance["opens"] } | null;
+export function hoodBox(room: Room, a: Appliance): { poly: V2[]; z0: number; z1: number; wall: WallKey; from: number; to: number; t: number } | null;
+export function upperSpans(room: Room, wall: WallKey, bottom: number, top: number): [number, number][];
+export function applianceRect(room: Room, a: Appliance, t0: number, t1: number, d0: number, d1: number, z0: number, z1: number): { poly: V2[]; z0: number; z1: number } | null;
 export function cutTop(s0: number, s1: number, stop: [number, number][], over: [number, number][]): [number, number][];
 export function overLinked(room: Room, a: Run, b: Run): boolean;
 export function heldIds(room: Room, cabs: Cab[], byRun: Map<string, { cab: Cab }[]>): Set<number>;
 export function packHeld(length: number, items: { w: number; t0: number; held: boolean }[], blocked: [number, number][]): { t: number[]; fits: boolean; short: number; moves: boolean; anyHeld: boolean; left: number };
-export function packPlan(room: Room, r: Run, cabs: Cab[], byRun: Map<string, { cab: Cab; t0: number; t1: number; label: string }[]>, held?: Set<number>): { list: { cab: Cab; t0: number; t1: number; label: string }[]; block: [number, number][]; held: Set<number>; t: number[]; fits: boolean; short: number; moves: boolean; anyHeld: boolean; left: number };
+export function packPlan(room: Room, r: Run, cabs: Cab[], byRun: Map<string, { cab: Cab; t0: number; t1: number; label: string }[]>, held?: Set<number>): { list: { cab: Cab; t0: number; t1: number; label: string }[]; block: [number, number][]; held: Set<number>; t: number[]; fits: boolean; short: number; moves: boolean; anyHeld: boolean; left: number; into?: string };
 export function packAround(length: number, widths: number[], blocked: [number, number][]): { t: number[]; end: number; left: number; fits: boolean };
 export function onStep(p: V2, from: V2 | null, step: number): V2;
-export function snapAlong(want: number, w: number, length: number, taken: [number, number][], grid: number, near: number): { t: number; kind: "end" | "neighbour" | "grid" };
-export function snapOnWall(room: Room, wall: WallKey, s: number, grid: number, near: number, kind?: string): { s: number; snapped: boolean };
+export type Caught = { kind: "wall" | "cabinet" | "inLine" | "runEnd" | "grid" | "free"; name?: string };
+export function snapAlong(want: number, w: number, length: number, taken: [number, number, string?][], grid: number, near: number, runId?: string, more?: { t: number; caught: Caught }[]): { t: number; kind: "end" | "neighbour" | "grid"; caught: Caught };
+export function snapOnWall(room: Room, wall: WallKey, s: number, grid: number, near: number, kind?: string, halfEnds?: boolean, more?: { s: number; caught: Caught }[]): { s: number; snapped: boolean; caught: Caught };
+export function startOn(room: Room, c: Cab, p: V2, reach: number, grid: number, near: number, opt?: { cabs?: Cab[]; hangAt?: number }): { wall: WallKey; run: Run; t: number; joins: boolean; why: string; caught: Caught } | null;
+export type Stood = { s0: number; s1: number; z0: number; z1: number; name: string; cab?: number };
+export function standingOn(room: Room, wall: WallKey, cabs: Cab[]): Stood[];
+export function sideCatches(stood: Stood[], z0: number, z1: number): { low: { s: number; caught: Caught }[]; high: { s: number; caught: Caught }[] };
+export function withRun(room: Room, run: Run): Room;
+export function looseRuns(room: Room, loose: Cab[], fmt: (m: number) => string): { room: Room; made: Run[]; on: number[]; left: { cab: number; text: string }[] };
 export function nextRunId(runs: Run[]): string;
 export function clearOfDoors(room: Room, r: Run, keep: number): Run | null;
 export function uppersOver(room: Room, under: Run[], sz: Sizes): Run[];
-export function tops(room: Room, cabs?: Cab[]): { name: string; poly: V2[]; z0: number; z1: number; shape?: V2[]; solid?: string }[];
-export function check(room: Room, cabs: Cab[], fmt: (m: number) => string, project?: unknown): Finding[];
+export function tops(room: Room, cabs?: Cab[]): { name: string; poly: V2[]; z0: number; z1: number; shape?: V2[]; solid?: string; holes?: V2[][] }[];
+export function noRun(room: Room, loose: Cab[]): { wall: WallKey; up: boolean; cabs: Cab[] }[];
+export function runFor(room: Room, wall: WallKey, cabs: Cab[]): { run: Run } | { error: string };
+export function check(room: Room, cabs: Cab[], fmt: (m: number) => string, project?: unknown, frames?: FrameBox[]): Finding[];
 export interface Heights {
   ceiling: number;
   ceilingGap: number;
@@ -180,10 +248,17 @@ export interface Heights {
   cabinetTop: number;
   upperTop: number;
   upperHeight: number;
+  tallTop: number;
+  grid: number;
 }
+export function heightGrid(metric: boolean): number;
+export function withGrid(raw: unknown, metric: boolean): unknown;
+export function downTo(h: { grid: number }, m: number): number;
 export function readHeights(raw: unknown): Heights | null;
 export function withProject<D extends ReturnType<typeof defaults>>(d: D, project: unknown): D;
 export function runWants(r: Run, h: Heights): { height?: number; bottom?: number };
 export function runsOff(room: Room, h: Heights | null): Run[];
 export function topOff(room: Room, h: Heights | null): boolean;
 export function snapRuns(room: Room, h: Heights): Room;
+export const LEVELS: Record<CornerLevel, string>;
+export function isLevel(v: unknown): v is CornerLevel;

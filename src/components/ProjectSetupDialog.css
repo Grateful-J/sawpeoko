@@ -1,0 +1,38 @@
+.project-dialog .cam-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.project-dialog .cam-tabs:has(:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.project-dialog .setup-section, .project-dialog .setup-line {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between;
+}
+.project-dialog .setup-section { padding: 10px 0 7px; border-top: 1px solid var(--line); margin-top: 8px; }
+.project-dialog .setup-section:first-child { padding-top: 3px; margin: 0; border: 0; }
+.project-dialog .setup-section h5 { margin: 0; font-size: 15px; color: var(--fg); }
+.project-dialog .setup-section button { min-height: 24px; font-size: 12px; }
+.project-dialog .setup-line { font-size: 12px; margin: 5px 0; }
+.project-dialog .setup-stock, .project-dialog .setup-measures, .project-dialog .setup-facts {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 6px 0;
+}
+.project-dialog .setup-measures .btn {
+  display: flex; align-items: center; justify-content: space-between; min-width: 0;
+  text-align: left; padding: 9px 11px; gap: 10px; white-space: normal;
+}
+.project-dialog .setup-measures span, .setup-facts dt { font-size: 12px; color: var(--muted); }
+.project-dialog .setup-measures b { font: 600 18px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.project-dialog .setup-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.setup-facts dd { margin: 2px 0; font-weight: 600; }
+.project-dialog .cam-measure { border-left: 3px solid currentColor; padding: 4px 10px; line-height: 1.45; }
+.project-dialog .project-list { padding-left: 18px; margin: 0; font-size: 12px; line-height: 1.6; }
+.project-dialog .stock-notes { color: var(--warn, var(--fg)); margin: 6px 0; }
+.project-dialog .setup-extra { align-items: end; margin: 6px 0; }
+.project-dialog .setup-extra button { justify-self: start; }
+.project-dialog .setup-edges { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; }
+.project-dialog .setup-edges label { margin: 0; }
+.project-dialog .note { font-size: 12px; margin: 6px 0; }
+.project-dialog .cam-tabs:has(:nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.project-dialog .cam-tabs:has(:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 680px) {
+  .project-dialog .cam-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .project-dialog .cam-tabs:has(:nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+  .project-dialog .cam-tabs:has(:nth-child(7)), .project-dialog .cam-tabs:has(:nth-child(5):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .project-dialog .setup-measures, .project-dialog .setup-stock { grid-template-columns: 1fr; }
+  .project-dialog .setup-facts { grid-template-columns: 1fr 1fr; }
+}

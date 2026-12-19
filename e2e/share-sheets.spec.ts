@@ -16,7 +16,7 @@ async function start(page: Page) {
   await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
   if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
   await expect(vp).toHaveAttribute("data-kernel", "ready");
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   const row = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
   await row.locator('[data-do="enable"]').click();
   await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
@@ -40,7 +40,7 @@ test("share sheets: off, the doors and the drawer front are apart; on, they shar
   await start(page);
   await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("mixed");
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
-  await expect(page.locator("#hint")).toContainText("Made Base");
+  await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
   await page.getByRole("tab", { name: "Cut list" }).click();
   await page.getByRole("button", { name: "Nesting ›" }).click();
   const section = page.getByTestId("nesting");
@@ -77,4 +77,40 @@ test("share sheets: off, the doors and the drawer front are apart; on, they shar
   await box.click();
   await expect(box).not.toBeChecked();
   await expect.poll(async () => (await nest(page)).pieces.length).toBe(apart.pieces.length);
+});
+
+test("cut order groups a base before its fronts and keeps the kernel layout intact", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page);
+  await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("mixed");
+  await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
+  await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await page.getByRole("button", { name: "Nesting ›" }).click();
+  const section = page.getByTestId("nesting");
+  const order = section.getByLabel("Cut order", { exact: true });
+  await expect(order).toHaveValue("");
+  const before = await nest(page);
+  const ids = () => section.locator("figure.nest-piece").evaluateAll(figs => figs.map(f => Number(f.getAttribute("data-piece"))));
+  const original = before.pieces.map(p => p.index);
+  await expect.poll(ids).toEqual(original);
+  const complete = order.locator('optgroup[label="Complete cabinet first"] option').first();
+  await order.selectOption((await complete.getAttribute("value"))!);
+  const fronts = [...sheetsOf(before, DOOR), ...sheetsOf(before, FRONT)];
+  await expect(section.getByText(/nested parts$/, { exact: true }).first()).toBeVisible();
+  await section.getByText("Parts for this cabinet").click();
+  const list = section.locator("details").filter({ hasText: "Parts for this cabinet" });
+  await expect(list).toContainText("Drawer front");
+  await expect(list).toContainText("Left side");
+  for (const i of fronts) await expect(list).toContainText("#" + i + " ·");
+  expect(await nest(page)).toEqual(before);
+  await order.selectOption("lowers");
+  const body = sheetsOf(before, /^(?:Left side|Right side|Back|Bottom|Front stretcher|Rear stretcher|Shelf|Toe kick)$/);
+  await expect(section.getByText(`First carcass at step ${body.length}`)).toBeVisible();
+  const reordered = await ids();
+  expect(reordered.slice(0, body.length)).toEqual(body);
+  expect(reordered.slice().sort((a, b) => a - b)).toEqual(original);
+  expect(await nest(page)).toEqual(before);
+  await order.selectOption("");
+  await expect.poll(ids).toEqual(original);
 });

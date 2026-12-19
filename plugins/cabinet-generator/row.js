@@ -7,13 +7,16 @@
 // frame maps those into the model. A row is cabinets standing side by side: turned the same
 // way, each against the last one's right side, backs in line (on the wall), on one floor.
 import { MATERIALS } from "./cabinet.js";
+import { pieceItem } from "./laminate.js";
 import { partMesh } from "./mesh.js";
+import { heightKind } from "./project.js";
 
 const IN = 0.0254;
 const MM = 0.001;
 /** Closer than this, two cabinets touch and their backs are in line. */
 export const TOUCH = 0.5 * MM;
-/** A sleeper's tongue is this much shorter than its dado, so the shoulders close (as the cabinet's rails). */
+/** A sleeper's tongue is this much shorter than its dado, so the shoulders close (as the cabinet's rails).
+ * A starting value: no maker's or standard's figure was found (audit 2026-12-05). */
 const TONGUE_SHORT = 0.5 * MM;
 
 /** @typedef {[number, number, number]} V3 */
@@ -86,18 +89,29 @@ export function rigid(m) {
   return det > 0;
 }
 
+/** The run label the room plugin writes in front of a cabinet's name ("A1 · Pantry 29": run A, first cabinet). The same pattern as LABEL in plugins/room-layout/room.js. */
+export const RUN_LABEL = /^[A-Z]{1,2}\d{1,3} · /;
+/** A cabinet's name without its run label. @param {string} name */
+export const bareName = (name) => name.replace(RUN_LABEL, "");
+
 /** The name after this one that is not in use: "Base 1" -> "Base 2" (or "Base 3" when there is a
  * Base 2); a name without a number at its end stays, unless it is in use ("Sink base" ->
- * "Sink base 2"). @param {string} name @param {Set<string>} [taken] */
+ * "Sink base 2"). Run labels are left out: "A1 · Pantry 29" -> "Pantry 30". @param {string} name @param {Set<string>} [taken] */
 export function nextName(name, taken = new Set()) {
   const up = (/** @type {string} */ t) => t.replace(/(\d+)$/, (d) => String(BigInt(d) + 1n));
-  let n = up(name);
-  if (n === name && taken.has(n)) n = `${name} 2`;
-  while (taken.has(n)) n = up(n);
+  const base = bareName(name);
+  const used = new Set([...taken].map(bareName));
+  let n = up(base);
+  if (n === base && used.has(n)) n = `${base} 2`;
+  while (used.has(n)) n = up(n);
   return n;
 }
-/** This name, or the next one not in use. @param {string} name @param {Set<string>} taken */
-export const freeName = (name, taken) => (taken.has(name) ? nextName(name, taken) : name);
+/** This name without its run label, or the next one not in use (a cabinet of another run may have the same bare name).
+ * @param {string} name @param {Set<string>} taken */
+export function freeName(name, taken) {
+  const base = bareName(name);
+  return [...taken].some((t) => bareName(t) === base) ? nextName(name, taken) : base;
+}
 
 /** How far a cabinet's row reaches past its side: the end panel, filler and opening beside it.
  * @param {{ ends?: Cab["ends"] }} c @param {"left" | "right"} side */
@@ -137,6 +151,23 @@ export function rowOf(cabs, id) {
   return row;
 }
 
+/**
+ * The cabinets of a row that a ladder base can run under: the cabinet `id` and its neighbours in the
+ * row, left and right, as far as the first upper (a wall cabinet: it hangs on the wall and never gets
+ * a base). Empty when `id` is itself an upper, or is not in the row. The order is the row's.
+ * @template {{ id: number, sizes: { top: string, nailers: string, height: number } }} T
+ * @param {T[]} row as rowOf gives it, left to right @param {number} id @returns {T[]}
+ */
+export function floorRow(row, id) {
+  const at = row.findIndex((c) => c.id === id);
+  if (at < 0 || heightKind(row[at].sizes) === "wall") return [];
+  let from = at;
+  while (from > 0 && heightKind(row[from - 1].sizes) !== "wall") from -= 1;
+  let to = at;
+  while (to < row.length - 1 && heightKind(row[to + 1].sizes) !== "wall") to += 1;
+  return row.slice(from, to + 1);
+}
+
 /** The cabinets right of this one in its row, nearest first (they move when it grows).
  * @template {Cab} C @param {C[]} cabs @param {number} id @returns {C[]} */
 export function rightOf(cabs, id) {
@@ -164,6 +195,27 @@ export function placeNext(anchor, size, where, filler = 0) {
   else if (where === "cornerRight") local = { linear: TURN_RIGHT, translation: [anchor.width + reach(anchor, "right") - d, -filler - reach(size, "left"), 0] };
   else local = { linear: TURN_LEFT, translation: [d - reach(anchor, "left"), -filler - w - reach(size, "right"), 0] };
   return compose(anchor.world, local);
+}
+
+/**
+ * The height (the world's z, metres) a new cabinet of `kind` stands at beside its row's end of `endKind`, or null for where
+ * placeNext put it (a cabinet beside one of its own kind, or no end kind to go by). An upper beside a base (or a tall one)
+ * hangs at the project's upper bottom; a base or tall beside an upper stands on the floor: the ladder's top under a ladder
+ * base, else 0.
+ * @param {"base" | "wall" | "tall"} kind @param {"base" | "wall" | "tall" | null} endKind
+ * @param {{ base: string, heights?: { upperBottom: number, ladder: number } | null } | null} project @returns {number | null}
+ */
+export function hangZ(kind, endKind, project) {
+  if (endKind === null) return null;
+  if (kind === "wall" && endKind !== "wall") return project?.heights ? project.heights.upperBottom : null;
+  if (kind !== "wall" && endKind === "wall") return project?.base === "frame" && project.heights ? project.heights.ladder : 0;
+  return null;
+}
+
+/** The line that refuses a new upper beside a base when the project has no heights (the upper has no height to hang at), or null.
+ * @param {"base" | "wall" | "tall"} kind @param {"base" | "wall" | "tall" | null} endKind @param {{ heights?: unknown } | null} project */
+export function hangRefusal(kind, endKind, project) {
+  return kind === "wall" && endKind !== null && endKind !== "wall" && !project?.heights ? "How high your uppers hang is not set yet. Set it once for the kitchen: Shop > Project setup > Cabinets > Set the heights." : null;
 }
 
 /**
@@ -222,18 +274,29 @@ export function lineUp(cabs, all = cabs) {
  * or "facing": the project's laminate on the front rails, no part made (planBase's `facing`).
  */
 
-/** @param {boolean} metric @returns {BaseSizes} */
+/** @param {boolean} metric @returns {BaseSizes} The figures are starting values: no maker's or standard's
+ * figure was found (audit 2026-12-05). */
 export function baseDefaults(metric) {
   return metric
     ? // 100 mm plinth, 75 mm toe space: the cabinet's own toe kick. A 1220 x 1220 sheet less a
-      // 12 mm trim each side is 1196: rails up to 1190 nest on a 4 x 4 bed.
+      // 13 mm trim each side (the owner's rule: never under 1/2 in, 12.7 mm) is 1194: rails up to 1190 nest on a 4 x 4 bed.
       { height: 100 * MM, setback: 75 * MM, backInset: 0, ends: "none", stock: "plywood", thickness: 18 * MM, joints: "dado", dadoDepth: 6 * MM, fit: 0.2 * MM, spacing: 400 * MM, maxLength: 1190 * MM, skin: "none" }
     : // 4 x 3 in, as the toe kick; a 48 in sheet less the CNC preset's 1/2 in trim each side is 47.
       { height: 4 * IN, setback: 3 * IN, backInset: 0, ends: "none", stock: "plywood", thickness: (23 / 32) * IN, joints: "dado", dadoDepth: 0.25 * IN, fit: 0.008 * IN, spacing: 16 * IN, maxLength: 47 * IN, skin: "none" };
 }
 
 /** What lumber starts at: a 2x4 (1 1/2 in, 38 mm), 8 ft (2400 mm) long. @param {boolean} metric */
-export const lumberDefaults = (metric) => (metric ? { thickness: 38 * MM, maxLength: 2400 * MM, joints: /** @type {const} */ ("butt") } : { thickness: 1.5 * IN, maxLength: 96 * IN, joints: /** @type {const} */ ("butt") });
+export const lumberDefaults = (metric) => ({
+  stock: /** @type {const} */ ("lumber"),
+  thickness: metric ? 38 * MM : 1.5 * IN,
+  maxLength: metric ? 2400 * MM : 96 * IN,
+  joints: /** @type {const} */ ("butt"),
+});
+
+/** Imported frames can have a component label but no instance name. Keep
+ * the name that identifies the frame on the cut list through refits.
+ * @param {{ name: string | null, label: string }} node */
+export const frameName = node => node.name ?? node.label;
 
 /** Plywood strips with the long rails ripped on the track saw from a 4 x 8: rails up to 95 in
  * (2420 mm), what a 4 x 8 takes inside the saw's 1/4 in (6 mm) trim, and butted sleepers (a
@@ -381,15 +444,33 @@ export function sections(x0, x1, joints, max) {
   return out;
 }
 
+/** The least wood kept between two sleepers' dados: 3 mm, as between any two cuts (cabinet.js WEB, a starting value). */
+const SLEEPER_WEB = 3 * MM;
+
 /**
  * The sleepers of one ladder (their left edges): one at each end, one centred under each
  * joint between cabinets inside it, and more between so none are further apart than the
- * spacing, centre to centre.
+ * spacing, centre to centre. Two joints nearer than a sleeper is thick (a filler narrower than the stock
+ * between two cabinets) would put two sleepers in one place: they stand outside the pair instead, each wholly under
+ * its own cabinet's side, or are one sleeper under both when the joints are nearly one.
  * @param {number} a @param {number} b @param {number[]} joints @param {number} T @param {number} spacing
  */
 export function sleepers(a, b, joints, T, spacing) {
-  const xs = [a, b - T];
-  for (const j of joints) if (j - T / 2 >= a + T + TOUCH && j + T / 2 <= b - T - TOUCH) xs.push(j - T / 2);
+  const clear = (/** @type {number} */ x) => x >= a + T + TOUCH && x + T <= b - T - TOUCH;
+  /** Joints one sleeper, or one pair, stands under: the first and the last of them, with the left edges of the sleepers. */
+  const under = (/** @type {number} */ first, /** @type {number} */ last) => ({ first, last, at: last - first < SLEEPER_WEB ? [(first + last) / 2 - T / 2] : [first - T, last] });
+  /** @type {ReturnType<typeof under>[]} */
+  const groups = [];
+  for (const j of joints.filter((x) => clear(x - T / 2)).sort((p, q) => p - q)) {
+    let g = under(j, j);
+    // The last sleeper before it reaches into this one: the two joints share, and may then reach the ones before.
+    for (let last = groups[groups.length - 1]; last && last.at[last.at.length - 1] + T - g.at[0] > TOUCH; last = groups[groups.length - 1]) {
+      g = under(last.first, g.last);
+      groups.pop();
+    }
+    groups.push(g);
+  }
+  const xs = [a, b - T, ...groups.flatMap((g) => g.at).filter(clear)];
   xs.sort((p, q) => p - q);
   const out = [xs[0]];
   for (let i = 1; i < xs.length; i++) {
@@ -411,9 +492,10 @@ export function sleepers(a, b, joints, T, spacing) {
  * none is given).
  * With `b.skin` "facing" no skin part is made: the front rails take the project's laminate (`facing`: its
  * thickness and name, and `say` to write a length, `thick` a thickness; millimetres when not given), a note
- * says so and each front rail's shopping list has the laminate by the metre.
+ * says so and each front rail's shopping list has the laminate by the metre, or, when it comes in sheets
+ * (`facing.sheets`), the piece to cut, and one for each end that shows.
  * @param {Cab[]} row @param {BaseSizes} b @param {string} [carcassMaterial] @param {{ thickness: number, material: string }} [skinStock]
- * @param {{ thickness: number, name: string, say?: (m: number) => string, thick?: (m: number) => string } | null} [facing]
+ * @param {{ thickness: number, name: string, sheets?: unknown, say?: (m: number) => string, thick?: (m: number) => string } | null} [facing]
  */
 export function planBase(row, b, carcassMaterial = MATERIALS.carcass.name, skinStock, facing = null) {
   const { length, depth, depths, items } = rowLayout(row);
@@ -467,13 +549,16 @@ export function planBase(row, b, carcassMaterial = MATERIALS.carcass.name, skinS
     const tag = letter(i);
     for (const [which, y, inner] of /** @type {const} */ ([["Front", yf, T - dd], ["Back", yb - T, 0]])) {
       const name = `Base ${which.toLowerCase()} rail`;
-      const key = `${name}|${len.toFixed(6)}|${cuts.map((q) => q.map((v) => v.toFixed(6)).join(",")).join(";")}`;
+      // The ends of the row that show are faced with the front, when the laminate is cut from sheets.
+      const shows = faced && facing?.sheets && which === "Front" ? Number(i === 0 && (b.ends === "left" || b.ends === "both")) + Number(i === ladders.length - 1 && (b.ends === "right" || b.ends === "both")) : 0;
+      const key = `${name}|${len.toFixed(6)}|${cuts.map((q) => q.map((v) => v.toFixed(6)).join(",")).join(";")}${shows ? `|${shows}` : ""}`;
       let part = rails.get(key);
       if (!part) {
         const prisms = cuts.map(([p, q]) => ({ min: /** @type {V3} */ ([p, inner, 0]), max: /** @type {V3} */ ([q, inner + dd, H]) }));
         part = { name, material, blank: [len, T, H], copies: [], mesh: partMesh(name, [len, T, H], prisms), grain: "none" };
-        // A faced front rail's shopping list: its laminate by the metre (counted once per copy).
-        if (faced && facing && which === "Front") part.bom = [{ item: `Edge banding, ${Math.round((facing.thickness / MM) * 100) / 100} mm, ${facing.name}`, qty: Math.ceil(len * 1000 - 1e-6) / 1000, unit: "m" }];
+        // A faced front rail's shopping list: its laminate by the metre (counted once per copy), or the pieces to cut from a sheet.
+        if (faced && facing?.sheets && which === "Front") part.bom = [pieceItem(facing, "toe kick face", len, H), ...(shows ? [pieceItem(facing, "toe kick end", yb - yf, H, shows)] : [])];
+        else if (faced && facing && which === "Front") part.bom = [{ item: `Edge banding, ${Math.round((facing.thickness / MM) * 100) / 100} mm, ${facing.name}`, qty: Math.ceil(len * 1000 - 1e-6) / 1000, unit: "m" }];
         rails.set(key, part);
       }
       part.copies.push({ at: [a, y, 0], name: `${which} rail ${tag}` });
@@ -503,7 +588,7 @@ export function planBase(row, b, carcassMaterial = MATERIALS.carcass.name, skinS
   if (runs.length > 1) notes.push(["Openings", "The frame stops at each appliance opening: each side of one is its own ladder, its end flush with the opening"]);
   if (faced && facing) {
     const total = ladders.reduce((n, [a, c]) => n + (c - a), 0);
-    notes.push(["Facing", `Face each front rail with ${/laminate/i.test(facing.name) ? facing.name : `${facing.name} laminate`}, ${facing.thick ? facing.thick(facing.thickness) : `${Math.round((facing.thickness / MM) * 100) / 100} mm`}: ${(facing.say ?? ((m) => `${Math.round(m / MM)} mm`))(total)} x ${(facing.say ?? ((m) => `${Math.round(m / MM)} mm`))(H)}. Glue it to the rail's front face; no plywood part is cut`]);
+    notes.push(["Facing", `Face each front rail with ${/laminate/i.test(facing.name) ? facing.name : `${facing.name} laminate`}, ${facing.thick ? facing.thick(facing.thickness) : `${Math.round((facing.thickness / MM) * 100) / 100} mm`}: ${(facing.say ?? ((m) => `${Math.round(m / MM)} mm`))(total)} x ${(facing.say ?? ((m) => `${Math.round(m / MM)} mm`))(H)}. Glue it to the rail's front face; no plywood part is cut${facing.sheets && b.ends !== "none" ? ". Each end that shows takes a piece too" : ""}`]);
   }
   if (skin) notes.push(["Skin", "A strip of the skin stock in front of each front rail, as long and as tall: glue and pin or screw it to the rail from behind. Scribe it to the floor as needed"]);
   return { error: null, parts, length, depth, depths, at: /** @type {V3} */ ([0, row[0].depth - depth, 0]), ladders: ladders.length, sleepers: sleeperCopies.length, notes, layout };

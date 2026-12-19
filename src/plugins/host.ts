@@ -44,6 +44,8 @@ export const METHODS: Record<string, Permission | null> = {
   "model.materials": "model.read",
   "model.cutList": "model.read",
   "model.batch": "model.write",
+  "model.followTransforms": "model.write",
+  "model.followDeletes": "model.write",
   "ui.registerCommand": "ui",
   "ui.registerPanel": "ui",
   "ui.updatePanel": "ui",
@@ -62,6 +64,8 @@ export const METHODS: Record<string, Permission | null> = {
   "file.save": "file",
   "file.open": "file",
   "net.fetch": "net",
+  "plugins.ask": "plugins",
+  "plugins.answer": "plugins",
 };
 
 /** The events a plugin may listen to, and what each needs. */
@@ -75,7 +79,7 @@ export const EVENTS: Record<string, Permission | null> = {
 };
 
 /** Why a request was refused, for the plugin (`error.code`). */
-export type RefusalCode = "permission" | "unknown" | "invalid" | "refused" | "busy" | "stopped" | "too_large" | "timeout" | "user_activation";
+export type RefusalCode = "permission" | "unknown" | "invalid" | "refused" | "busy" | "stopped" | "too_large" | "timeout" | "user_activation" | "not_found";
 
 export class PluginRefusal extends Error {
   readonly code: RefusalCode;
@@ -182,6 +186,8 @@ export const IN_FLIGHT: Record<string, number> = {
   "net.fetch": 4,
   "file.save": 1,
   "file.open": 1,
+  // Also bounds two plugins that ask each other in a circle: the fifth ask of either is refused.
+  "plugins.ask": 4,
   // One dialog at a time per plugin (prompt and confirm share it).
   dialog: 1,
 };
@@ -191,13 +197,15 @@ export const IN_FLIGHT: Record<string, number> = {
  * never answer: a file input opened without a click never settles). Each is given up after
  * `waitMs`: answered with code "timeout", its work aborted, the slot free again. Batches and
  * fetches are not: a batch may already be applying (giving it up would tell the plugin it
- * failed when it did not), and a fetch has its own 30 s.
+ * failed when it did not), and a fetch has its own 30 s. An ask of another plugin waits on
+ * that plugin, which may be waiting on the person (a dialog of its own): it is given up the
+ * same way, and the plugin asked is not told (it may still finish what it was doing).
  */
-export const WAIT_LIMITED = new Set(["file.save", "file.open", "dialog"]);
+export const WAIT_LIMITED = new Set(["file.save", "file.open", "dialog", "plugins.ask"]);
 
 /** Longest line kept in a plugin's console, and longest error the Plugins pane shows. */
 export const LOG_TEXT_MAX = 2000;
-const clip = (t: string, max = LOG_TEXT_MAX) => (t.length > max ? `${t.slice(0, max)}… (${t.length - max} more characters)` : t);
+export const clip = (t: string, max = LOG_TEXT_MAX) => (t.length > max ? `${t.slice(0, max)}… (${t.length - max} more characters)` : t);
 
 interface PendingCall {
   fn: string;
@@ -437,7 +445,7 @@ export class PluginHost {
     const head = peekFrame(raw);
     if (head && head.kind !== "pong" && head.kind !== "done" && !this.take()) {
       if (this.flooding()) return;
-      if (head.kind === "req") this.post({ t: "res", id: head.id, ok: false, error: `too many requests: at most ${this.opts.ratePerSec} a second`, code: "busy", method: head.name });
+      if (head.kind === "req") this.post({ t: "res", id: head.id, ok: false, error: `too many requests: at most ${this.opts.ratePerSec} a second`, code: "busy", method: head.name, wait: Math.ceil((this.opts.burst * 500) / this.opts.ratePerSec) });
       else if (head.kind === "log") this.logWindow.dropped++;
       return;
     }
@@ -537,7 +545,8 @@ export class PluginHost {
           const given = new Promise<never>((_, reject) => {
             timer = setTimeout(() => {
               ctl.abort();
-              reject(new PluginRefusal(`${method}: no answer after ${Math.round(limit / 1000)} s, so the request was given up (nothing was saved or read)`, "timeout"));
+              // An ask is given up, not undone: the answering plugin may still finish what it was doing.
+              reject(new PluginRefusal(`${method}: no answer after ${Math.round(limit / 1000)} s, so the request was given up (${method === "plugins.ask" ? "the plugin asked may still finish what it was doing" : "nothing was saved or read"})`, "timeout"));
             }, limit);
           });
           work.catch(() => undefined);

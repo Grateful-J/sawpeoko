@@ -15,7 +15,7 @@ async function start(page: Page) {
   await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
   if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
   await expect(vp).toHaveAttribute("data-kernel", "ready");
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   const row = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
   await row.locator('[data-do="enable"]').click();
   await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
@@ -37,11 +37,11 @@ async function openSection(page: Page, id: string) {
 type GNode = { id: number; kind: string; name: string | null; label: string; parent: number | null; tag: string | null };
 const graph = (page: Page) => page.evaluate(() => (window as unknown as { __sawhorse: { graph(): { context: number | null; nodes: GNode[] } } }).__sawhorse.graph());
 const tops = async (page: Page) => (await graph(page)).nodes.filter((n) => n.parent === null);
-/** Select a top-level node from the Outliner, back on the Plugins tab after. */
+/** Select a top-level node from the Outliner, back on the Kitchen tab after. */
 async function outline(page: Page, name: string) {
   await page.getByRole("tab", { name: "Outliner" }).click();
   await page.locator('.outline li[data-kind="instance"]', { hasText: name }).first().locator(".label").first().click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
 }
 
 test("a test goes beside the model on the tag Test cuts, one undo step, and the ladders' pick sets Joint clearance", async ({ page }) => {
@@ -85,7 +85,7 @@ test("a test goes beside the model on the tag Test cuts, one undo step, and the 
   // A cabinet, edited: a mini drawer from its settings goes beside it and the panel stays on it.
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
   await expect(hint(page)).toContainText("Made Cabinet 1");
-  await expect(note(page, "status")).toContainText("Editing Cabinet 1");
+  await expect(note(page, "status")).toContainText("Cabinet 1 is selected");
   // The pick set while it is edited: Cabinet 1 rebuilt with it, one undo step.
   await expect(section(page, "secCnc")).toContainText("0.023 in joint clearance");
   await fld(page, "fit_dado").selectOption("5");
@@ -97,15 +97,15 @@ test("a test goes beside the model on the tag Test cuts, one undo step, and the 
   await page.keyboard.press("Control+z");
   // An Undo of a rebuild leaves nothing selected (as for any edit): select it again.
   await outline(page, "Cabinet 1");
-  await expect(note(page, "status")).toContainText("Editing Cabinet 1");
+  await expect(note(page, "status")).toContainText("Cabinet 1 is selected");
   await expect(section(page, "secCnc")).toContainText("0.023 in joint clearance");
   await fld(page, "testKind").selectOption("drawer");
-  await expect(note(page, "testArea")).toContainText("Test cuts · Mini drawer (10 × 4 3/4 × 23 1/4)");
+  await expect(note(page, "testArea")).toContainText("Test cuts · Mini drawer (10 × 4 3/4 × 23 1/4 in)");
   await action(page, "makeTest").dblclick();
   await expect(hint(page)).toContainText("Added Test cuts · Mini drawer");
   await page.waitForTimeout(800);
   expect((await tops(page)).map((n) => n.name)).toEqual(["Test cuts · Joint ladders", "Cabinet 1", "Test cuts · Mini drawer"]);
-  await expect(note(page, "status")).toContainText("Editing Cabinet 1");
+  await expect(note(page, "status")).toContainText("Cabinet 1 is selected");
   // One undo step takes it away; the cabinet stays.
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await tops(page)).map((n) => n.name)).toEqual(["Test cuts · Joint ladders", "Cabinet 1"]);
@@ -163,7 +163,7 @@ test("a pick after the stock is retyped is the width that fit less the stock now
   await typeIn(page, "secBuild", "backInset", "0.13");
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
   await expect(hint(page)).toContainText("Made Cabinet 1");
-  await expect(note(page, "status")).toContainText("Editing Cabinet 1");
+  await expect(note(page, "status")).toContainText("Cabinet 1 is selected");
   await fld(page, "fit_dado").selectOption("5");
   await expect(action(page, "applyFit")).toHaveText("Set Joint clearance to 0.027 in (Cabinet 1)");
   await action(page, "applyFit").click();

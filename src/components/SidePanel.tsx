@@ -3,9 +3,10 @@ import { CutListPane, type CutListPaneProps } from "./CutListPane";
 import type { CreditsHandle } from "../credits/useCredits";
 import type { RenderPasses } from "../render/passes";
 import { MaterialsPane, type MaterialsPaneProps } from "./MaterialsPane";
+import type { PlanStep, PlanStepId } from "../lib/kitchenPlan";
 import { Outliner, type OutlinerProps } from "./Outliner";
-import { PluginsPane, type PluginsPaneProps } from "./PluginsPane";
-import { PLUGIN_GLYPH } from "./glyphs";
+import { PlanStrip } from "./PlanStrip";
+import { DRAW_RUN, PluginsPane, type PluginsPaneProps } from "./PluginsPane";
 import { RenderPane } from "./RenderPane";
 import { StylesPane, type StylesPaneProps } from "./StylesPane";
 import { TagsPane, type TagsPaneProps } from "./TagsPane";
@@ -60,16 +61,39 @@ function saveSideWidth(w: number): void {
 
 const windowWidth = () => (typeof window === "undefined" ? 1440 : window.innerWidth);
 
-// Plugins (lane 11) is a glyph tab at the end, so the named tabs keep the mock's widths.
-const TABS: { id: PaneId; label: string; glyph?: boolean }[] = [
-  { id: "outliner", label: "Outliner" },
-  { id: "tags", label: "Tags" },
+// In the order of the shop's work: the Kitchen tab (Room layout and Cabinet panels, and the plugin
+// list), then the Cut list it makes; the model's own panes after.
+const TABS: { id: PaneId; label: string }[] = [
+  { id: "plugins", label: "Kitchen" },
   { id: "cutlist", label: "Cut list" },
+  { id: "outliner", label: "Outliner" },
   { id: "materials", label: "Materials" },
+  { id: "tags", label: "Tags" },
   { id: "styles", label: "Styles" },
   { id: "render", label: "Render" },
-  { id: "plugins", label: "Plugins", glyph: true },
 ];
+
+/** Where the last tab picked is kept (this browser or this desktop app only). */
+export const SIDE_PANE_KEY = "sawhorse.sidePane";
+
+/** The tab picked last, if it is one of the tabs; the Outliner otherwise. */
+export function storedPane(): PaneId {
+  try {
+    const v = localStorage.getItem(SIDE_PANE_KEY);
+    const tab = TABS.find((t) => t.id === v);
+    return tab ? tab.id : "outliner";
+  } catch {
+    return "outliner";
+  }
+}
+
+function savePane(pane: PaneId): void {
+  try {
+    localStorage.setItem(SIDE_PANE_KEY, pane);
+  } catch {
+    /* storage blocked: the tab is the Outliner at the next start */
+  }
+}
 
 export interface SidePanelProps {
   credits: CreditsHandle;
@@ -91,12 +115,39 @@ export interface SidePanelProps {
   plugins: PluginsPaneProps;
   /** Bumped to bring the Plugins pane forward (the Plugins menu's Manage, an install). */
   focusPlugins?: number;
+  /** Where the kitchen stands (null: the model is not one), and what its Setup and Plans steps do. */
+  plan?: { steps: PlanStep[] | null; onSetup: () => void; onPlans: () => void };
   /** The pane shown changed (the viewport draws grain arrows while the Cut list is open). */
   onPane?: (pane: PaneId) => void;
 }
 
-export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, outliner, tags, focusTags = 0, cutlist, materials, styles, focusMaterials = 0, plugins, focusPlugins = 0, onPane }: SidePanelProps) {
-  const [pane, setPane] = useState<PaneId>("outliner");
+export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, outliner, tags, focusTags = 0, cutlist, materials, styles, focusMaterials = 0, plugins, focusPlugins = 0, plan, onPane }: SidePanelProps) {
+  const [pane, setPane] = useState<PaneId>(storedPane);
+  const [kitchenRequest, setKitchenRequest] = useState<PluginsPaneProps["request"]>();
+  useEffect(() => {
+    if (!plugins.pick) return;
+    setKitchenRequest(plugins.pick);
+    setPane("plugins");
+  }, [plugins.pick]);
+  const fromStart: OutlinerProps["goPane"] = (destination) => {
+    if (destination === "cutlist") return setPane("cutlist");
+    setKitchenRequest({ destination });
+    setPane("plugins");
+  };
+  const [bring, setBring] = useState<CutListPaneProps["bring"]>();
+  const goStep = (step: PlanStepId) => {
+    if (step === "setup") return plan?.onSetup();
+    if (step === "plans") return plan?.onPlans();
+    if (step === "room" || step === "cabinet") return fromStart(step);
+    setPane("cutlist");
+    setBring({ section: step === "cut" ? "progress" : "nesting" });
+  };
+  useEffect(() => {
+    if (plugins.toolId === DRAW_RUN) {
+      setKitchenRequest({ destination: "room" });
+      setPane("plugins");
+    }
+  }, [plugins.toolId]);
   // Lane 20: the panel's width, dragged on its left edge or set by the Cut list's Wide.
   const [width, setWidthState] = useState(() => clampSideWidth(storedSideWidth(), windowWidth()));
   const setWidth = useCallback((w: number) => {
@@ -146,6 +197,10 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
   useEffect(() => {
     onPane?.(pane);
   }, [pane, onPane]);
+  // The sample plugins load when their pane opens (they are not needed to start).
+  useEffect(() => {
+    if (pane === "plugins") plugins.manager.loadSamples();
+  }, [pane, plugins.manager]);
   useEffect(() => {
     if (focusRender > 0 && renderOn) setPane("render");
   }, [focusRender, renderOn]);
@@ -215,27 +270,23 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
             aria-selected={pane === t.id}
             aria-controls={`pane-${t.id}`}
             data-pane={t.id}
-            className={t.glyph ? "glyph-tab" : undefined}
-            aria-label={t.glyph ? t.label : undefined}
-            title={t.glyph ? t.label : undefined}
-            onClick={() => setPane(t.id)}
+            onClick={() => {
+              setPane(t.id);
+              savePane(t.id);
+            }}
           >
-            {t.glyph ? (
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                {PLUGIN_GLYPH}
-              </svg>
-            ) : (
-              t.label
-            )}
+            {t.label}
           </button>
         ))}
       </div>
+
+      {plan?.steps && (pane === "plugins" || pane === "cutlist" || pane === "outliner") ? <PlanStrip steps={plan.steps} go={goStep} /> : null}
 
       <section className="pane" id="pane-outliner" role="tabpanel" aria-labelledby="tab-outliner" hidden={pane !== "outliner"}>
         <h3>
           Outliner <small>groups and components</small>
         </h3>
-        <Outliner {...outliner} goPane={setPane} />
+        <Outliner {...outliner} goPane={fromStart} />
         <p className="note">Double-click in the model to edit in place (Esc leaves). Double-click a name to rename. Right-click for Make Group, Make Component, Make Unique, Explode, Lock.</p>
       </section>
 
@@ -246,10 +297,8 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
       </section>
 
       <section className="pane" id="pane-cutlist" role="tabpanel" aria-labelledby="tab-cutlist" hidden={pane !== "cutlist"}>
-        <h3>
-          Cut list <small>from components</small>
-        </h3>
-        <CutListPane {...cutlist} wide={wide} panelWidth={width} onWide={wideWidth > SIDE_WIDTH ? (w) => setWidth(w ? wideWidth : SIDE_WIDTH) : undefined} />
+        <h3>Cut list</h3>
+        <CutListPane {...cutlist} bring={bring} wide={wide} panelWidth={width} onWide={wideWidth > SIDE_WIDTH ? (w) => setWidth(w ? wideWidth : SIDE_WIDTH) : undefined} />
       </section>
 
       <section className="pane" id="pane-materials" role="tabpanel" aria-labelledby="tab-materials" hidden={pane !== "materials"}>
@@ -273,10 +322,7 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
       ) : null}
 
       <section className="pane" id="pane-plugins" role="tabpanel" aria-labelledby="tab-plugins" hidden={pane !== "plugins"}>
-        <h3>
-          Plugins <small>sandboxed, with permissions</small>
-        </h3>
-        <PluginsPane {...plugins} />
+        <PluginsPane {...plugins} request={kitchenRequest} focusManage={focusPlugins} shown={pane === "plugins"} />
       </section>
     </aside>
   );

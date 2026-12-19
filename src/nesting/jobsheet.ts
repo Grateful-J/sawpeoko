@@ -4,7 +4,7 @@
 // - the sheet as its DXF file name and its label inside the file name it, its stock, the
 //   thickness to type (measured, never the stock's number), the XY datum and Z zero;
 // - a tick box for every layer in the file (exactly the DXF's layers, `dxfLayers`), with the
-//   toolpath, the depth, the bit (CNC setup > Job sheet), whether that bit fits the narrowest
+//   toolpath, the depth, the bit (CNC setup > Bits > Which bit cuts what), whether that bit fits the narrowest
 //   shape on the layer in this sheet (measured from the parts), and the dial, RPM, feed, ramp
 //   and depth per pass from `feedsForLayer`, each with its confidence, and every warning;
 // - the cut order and the tool changes: drills and pockets, then cutouts, then profiles
@@ -24,6 +24,7 @@ import { labelJobSheet } from "./tool-layers";
 import { SOURCES, type Confidence, type Source, type SourceId } from "../cam/sources";
 import { feedsForLayer, machineOf, profileTool, routerOf, tableOf, toolById, type Shop } from "../cam/shop";
 import { pastUpcut, seedField, type Tool } from "../cam/tools";
+import { THROUGH_MIN } from "../c2d/options";
 import { MATERIALS, type BitType } from "../cam/chipload";
 import { dxfLayers, featureLayers, overcutLoop, pieceLabel, pilotKey, pocketKey, pocketOvercut, reachesEdge, scoreLayer, SMALL } from "./dxf";
 import { finishOn, notchLoops, SAW_OPTIONAL, SAW_ORDER_NOTE, scoreDepthOf, scoreLimit } from "./sawFinish";
@@ -269,6 +270,8 @@ export interface JobSheet {
   order: CutStep[];
   /** Bit changes in the order, counting each layer with no bit as a bit of its own. */
   changes: number;
+  /** The sheet cut before this one (`index`) leaves this one's first bit in: no change to start. */
+  keeps?: number;
   parts: JobPart[];
   holdDown: string;
   flip: string[];
@@ -310,6 +313,8 @@ export interface JobSheetInput {
   /** Edge banding for a part: the bands it carries (the cut list's `bom`, `bandingByItem`), or
    * null for a line to write on. */
   banding?: (q: Placement) => string | null;
+  /** The bits picked for this sheet (bitPlan.ts). Absent: the bits as set. */
+  bits?: SheetBits | null;
 }
 
 const src = (id: SourceId) => SOURCES[id] as Source;
@@ -439,6 +444,15 @@ export function tooShallowFor(t: Tool, depth: number): boolean {
   return t.type === "compression" && (t.upcut === null || depth <= t.upcut + (t.upcutTol ?? 0) + 1e-9);
 }
 
+/** The least an outline goes past the bottom of its sheet (m): what **Cut through by** can be set to at the lowest (c2d/options.ts). */
+const THROUGH_LEAST = THROUGH_MIN / 1000;
+
+/** Whether a compression bit's up-cut part reaches the top face in an outline through a sheet this thick. The cut is deeper than the
+ * sheet: a 0.210 in (5.33 mm) back is cut 5.63 mm deep or more, past an up-cut part of 5 ± 0.5 mm. */
+export function outlineTooShallow(t: Tool, thickness: number): boolean {
+  return tooShallowFor(t, thickness + THROUGH_LEAST);
+}
+
 /** Whether the dado bit can cut this pocket: narrower than it, squaring its end at the part's
  * edge, and (a compression bit) deeper than its up-cut part. */
 export function dadoBitCuts(t: Tool, s: LayerShape, depth: number): boolean {
@@ -529,17 +543,70 @@ export const HAND_DRILL = "Drill through by hand";
 function bitFor(shop: Shop, kind: LayerKind): { tool: Tool | null; why: string } {
   if (kind === "profile") {
     const t = profileTool(shop);
-    return { tool: t, why: t ? "the profile bit (CNC setup > Tools)" : "no profile bit is chosen (CNC setup > Tools > Profile bit)" };
+    return { tool: t, why: t ? "the profile bit (CNC setup > Bits)" : "no profile bit is chosen (CNC setup > Bits > Outlines)" };
   }
   const id = shop.jobs.tools[kind];
   if (kind === "cutout" && id === null) {
     const t = profileTool(shop);
-    return { tool: t, why: t ? "the profile bit, as CNC setup > Job sheet sets cutouts" : "cutouts take the profile bit, and none is chosen (CNC setup > Tools > Profile bit)" };
+    return { tool: t, why: t ? "the profile bit, as CNC setup > Bits > Which bit cuts what sets cutouts" : "cutouts take the profile bit, and none is chosen (CNC setup > Bits > Outlines)" };
   }
   const t = toolById(shop, id);
   if (kind === "narrow") return { tool: t, why: t ? "the small pocket bit: the dado bit cannot cut these (CNC setup > Bits)" : "no small pocket bit is set (CNC setup > Bits)" };
   const label = JOB_KINDS.find((k) => k.id === kind)!.label.replace(/ \(.*\)$/, "").toLowerCase();
-  return { tool: t, why: t ? `the bit for ${label} (CNC setup > Job sheet)` : `no bit is set for ${label} (CNC setup > Job sheet)` };
+  return { tool: t, why: t ? `the bit for ${label} (CNC setup > Bits > Which bit cuts what)` : `no bit is set for ${label} (CNC setup > Bits > Which bit cuts what)` };
+}
+
+/**
+ * The outline bit for one sheet: the profile bit, unless it is a compression bit whose up-cut
+ * part reaches through the sheet. It would cut the whole edge as an up-cut bit and chip the top
+ * face (an 8 mm one with a 3/8 in up-cut part, in a 1/4 in back). Then the widest of the job's
+ * other compression bits that does cut it, no wider than the profile bit: the gap is sized for that.
+ */
+function outlineFor(shop: Shop, piece: Pick<StockPiece, "thickness">, want: string | null = null): { tool: Tool | null; why: string } {
+  const pick = bitFor(shop, "profile");
+  const t = pick.tool;
+  if (!t || t.type !== "compression" || t.upcut === null || t.diameter === null) return pick;
+  const other = otherOutline(shop, piece, t);
+  if (outlineTooShallow(t, piece.thickness)) {
+    const thin = other ?? thinOutline(shop.tools, piece.thickness, t);
+    if (thin) return { tool: thin, why: `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${thin.name} cuts it` };
+  }
+  return other && other.id === want ? { tool: other, why: "picked for this sheet to save a bit change (Project setup > Bits > Minutes for a bit change)" } : pick;
+}
+
+/** Whether `b` cuts the outlines of a sheet as well as the compression bit `t` would: no wider (the gap is sized for that),
+ * past its up-cut part, and long enough. */
+const outlines = (b: Tool, thickness: number, t: Tool): boolean =>
+  b.type === "compression" && b.id !== t.id && b.upcut !== null && b.diameter !== null && b.diameter <= t.diameter! + 1e-9 && !outlineTooShallow(b, thickness) && b.cuttingLength !== null && b.cuttingLength >= thickness + THROUGH_EXTRA - 1e-9;
+
+const widest = (bits: Tool[]): Tool | null => bits.sort((a, b) => b.diameter! - a.diameter!)[0] ?? null;
+
+/** The widest of the job's other compression bits that cuts this sheet's outlines. */
+function otherOutline(shop: Shop, piece: Pick<StockPiece, "thickness">, t: Tool): Tool | null {
+  return widest([bitFor(shop, "pocket").tool, bitFor(shop, "narrow").tool].filter((b): b is Tool => !!b && outlines(b, piece.thickness, t)));
+}
+
+/** For a sheet too thin for the outline bit `t` and for every bit on the job: the widest compression bit you say you have
+ * (`confirmedOwned`) that cuts it, on a job or not. Without it the sheet has no file at all. */
+export function thinOutline(tools: readonly Tool[], thickness: number, t: Tool): Tool | null {
+  return widest(tools.filter((b) => b.confirmedOwned === true && b.shank !== null && outlines(b, thickness, t)));
+}
+
+/** The bits that may cut one sheet's outlines, the one it gets with nothing picked first (bitPlan.ts). */
+export function outlineBits(shop: Shop, piece: Pick<StockPiece, "thickness">): Tool[] {
+  const first = outlineFor(shop, piece).tool;
+  const t = bitFor(shop, "profile").tool;
+  if (!first || !t || first !== t || t.type !== "compression" || t.upcut === null || t.diameter === null) return first ? [first] : [];
+  const other = otherOutline(shop, piece, t);
+  return other ? [first, other] : [first];
+}
+
+/** What one sheet is cut with when bit changes are counted (bitPlan.ts): its outline bit, and the
+ * bit still in the spindle from the sheet cut before it (`after`, that sheet's index). */
+export interface SheetBits {
+  outline: string | null;
+  loaded: string | null;
+  after: number | null;
 }
 
 const fitsIn = (t: Tool | null, w: number) => (t && t.diameter !== null ? t.diameter < w - 1e-9 : null);
@@ -581,7 +648,7 @@ function suggestion(shop: Shop, w: number, reach: number, prefer: BitType[], met
     const t = deep[0];
     return `Largest bit in your library that fits${width ? ` (narrower than ${width})` : ""} and reaches ${d} deep: ${bitName(t, metric)}${prefer.includes(t.type) ? "" : `, though not ${typeWord(prefer[0])}`}.`;
   }
-  const would = unknown.length ? ` ${unknown.map((t) => bitName(t, metric)).join(", ")} would fit if ${unknown.length === 1 ? "its" : "their"} flutes reach ${d}: type ${unknown.length === 1 ? "its" : "their"} cutting length in CNC setup > Tools.` : " Add one in CNC setup > Tools.";
+  const would = unknown.length ? ` ${unknown.map((t) => bitName(t, metric)).join(", ")} would fit if ${unknown.length === 1 ? "its" : "their"} flutes reach ${d}: type ${unknown.length === 1 ? "its" : "their"} cutting length in CNC setup > Bits.` : " Add one in CNC setup > Bits.";
   return `No bit in your library is narrower than ${width ?? "the shapes here"} with flutes at least ${d} long.${would}`;
 }
 
@@ -618,7 +685,7 @@ function feedLines(res: FeedsResult, tool: Tool, shop: Shop, metric: boolean): F
       label: "First pass",
       value: `deeper than ${bothUnits(res.firstPass.deeperThan, metric, 4)}${res.firstPass.feedIpm !== null ? `, at ${ipm(res.firstPass.feedIpm)}` : ""}`,
       conf: seed ? confidenceOf(seed) : null,
-      from: seed ? `the bit's up-cut length and tolerance (${fromText(seed)})` : "the bit's up-cut length as typed in CNC setup > Tools",
+      from: seed ? `the bit's up-cut length and tolerance (${fromText(seed)})` : "the bit's up-cut length as typed in CNC setup > Bits",
     });
   }
   if (res.depth.recommended !== null) {
@@ -636,8 +703,10 @@ function feedLines(res: FeedsResult, tool: Tool, shop: Shop, metric: boolean): F
 /** The cut order: drills and pockets, then cutouts, then profiles, then the FLIP_ layers in a
  * second setup; within each, the layers that share a bit together, the bits ordered so the
  * fewest changes are made (each phase's order tried; few bits, so it is quick). Every cut layer
- * is in it: a layer with no bit is a step of its own, to choose a bit for, counted as a bit. */
-function cutOrder(layers: JobLayer[], finish = false): { order: CutStep[]; changes: number } {
+ * is in it: a layer with no bit is a step of its own, to choose a bit for, counted as a bit.
+ * `loaded`: the bit already in. The order that starts with it wins, where that saves a change;
+ * `changes` is still those on this sheet, and `swap` is the one before its first step. */
+export function cutOrder(layers: readonly JobLayer[], finish = false, loaded: string | null = null): { order: CutStep[]; changes: number; swap: boolean } {
   // Finish on the saw: NOTCH_THRU after the other pockets, the score before the profile, which is
   // then optional. The same three phases as ever otherwise.
   const notch = (l: JobLayer) => finish && l.name === "NOTCH_THRU";
@@ -668,7 +737,7 @@ function cutOrder(layers: JobLayer[], finish = false): { order: CutStep[]; chang
   });
   const perms = <T,>(xs: T[]): T[][] => (xs.length <= 1 || xs.length > 6 ? [xs] : xs.flatMap((x, i) => perms([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r])));
   // Best (fewest changes) per last bit after each phase.
-  let states: { last: string | null; cost: number; seq: Group[][] }[] = [{ last: null, cost: 0, seq: [] }];
+  let states: { last: string | null; cost: number; seq: Group[][] }[] = [{ last: loaded, cost: 0, seq: [] }];
   for (const gs of groups) {
     if (!gs.length) {
       states = states.map((s) => ({ ...s, seq: [...s.seq, []] }));
@@ -697,7 +766,9 @@ function cutOrder(layers: JobLayer[], finish = false): { order: CutStep[]; chang
       prev = g.key;
     }
   });
-  return { order, changes: best.cost };
+  const first = best.seq.find((gs) => gs.length)?.[0].key ?? null;
+  const swap = loaded !== null && first !== null && first !== loaded;
+  return { order, changes: best.cost - (swap ? 1 : 0), swap };
 }
 
 /** Which face is up on the router, from the part's measured cuts (src/nesting/machine.ts
@@ -726,7 +797,7 @@ export function faceUp(f: BlankFeatures | undefined, measured: boolean): string 
  * the saw, where the score is as deep as it is and a notch is a pocket through the sheet. */
 export function layerFeeds(name: string, tool: Tool, piece: Pick<StockPiece, "thickness" | "stock">, shop: Shop, metric: boolean, finish: boolean): FeedsResult | null {
   const job = layerJob(name);
-  const own = finish && name.startsWith("SCORE_") ? { thickness: job?.depth ?? piece.thickness } : name === "NOTCH_THRU" && finish ? { cutDepth: piece.thickness + THROUGH_EXTRA } : {};
+  const own = finish && name.startsWith("SCORE_") ? { thickness: job?.depth ?? piece.thickness } : name === "NOTCH_THRU" && finish ? { cutDepth: piece.thickness + THROUGH_EXTRA } : job?.op === "profile" ? { cutDepth: piece.thickness + THROUGH_LEAST } : {};
   return feedsForLayer(tool, materialFor(shop.jobs, piece.stock), name, { thickness: piece.thickness, metric, ...own }, shop);
 }
 
@@ -774,6 +845,8 @@ export function jobSheet(input: JobSheetInput): JobSheet {
   const routerOnly = finish ? routerOnlyNote(piece, features) : null;
   if (routerOnly) notes.push(routerOnly);
 
+  const sheetOutline = outlineFor(shop, piece, input.bits?.outline);
+  const outline = (kind: LayerKind) => (sheetOutline.tool === profileTool(shop) ? bitFor(shop, kind) : sheetOutline);
   const layers: JobLayer[] = names.map((name) => {
     const { toolpath, kind, cut } = toolpathOf(name, metric, finish);
     const job = layerJob(name);
@@ -786,7 +859,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     if (!cut || !kind) return layer;
     const reach = job && job.depth !== null ? job.depth : piece.thickness + THROUGH_EXTRA;
     const prefer = preferred(kind, material.faced);
-    let pick = bitFor(shop, kind);
+    let pick = kind === "profile" || (kind === "cutout" && shop.jobs.tools.cutout === null) ? outline(kind) : bitFor(shop, kind);
     // A shallow score with a compression bit cuts only with its up-cut tip, which lifts a laminate
     // face: score with the down-cut pocket bit when it is no wider (the gap is sized for the wider).
     // With a compression bit on the dados too, that is the small pocket bit.
@@ -801,7 +874,10 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     // one a compression dado bit would cut with its up-cut part, or its flutes do not reach.
     if (kind === "hole" && job?.hole) {
       const dado = bitFor(shop, "pocket").tool;
-      if (dadoBores(dado, pick.tool, job.hole.diameter, reach)) pick = { tool: dado, why: "the dado bit: the hole is at least twice as wide as it, so it clears it in fewer passes (CNC setup > Bits)" };
+      // The outline bit, when it is wider still and goes in for the outlines anyway: no more bit changes.
+      const wider = finish ? null : sheetOutline.tool;
+      if (wider && wider.diameter !== null && (dado?.diameter == null || wider.diameter > dado.diameter + 1e-9) && dadoBores(wider, pick.tool, job.hole.diameter, reach)) pick = { tool: wider, why: "the outline bit: the hole is at least twice as wide as it, and it goes in for the outlines anyway" };
+      else if (dadoBores(dado, pick.tool, job.hole.diameter, reach)) pick = { tool: dado, why: "the dado bit: the hole is at least twice as wide as it, so it clears it in fewer passes (CNC setup > Bits)" };
     }
     const w = narrowest?.width ?? Infinity;
     const where = narrowest ? shapeWhere(narrowest) : "";
@@ -809,7 +885,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     const pocketBit = bitFor(shop, "pocket").tool;
     if (kind === "narrow" && pocketBit && narrowest && job?.depth != null && name.endsWith(SMALL)) pick = { tool: pick.tool, why: `the small pocket bit: ${smallPocketWhy(pocketBit, narrowest, job.depth, metric)} (CNC setup > Bits)` };
     // Holes narrower than the pocket bit: the small bit is the only one that makes them.
-    if (kind === "hole" && pick.tool && pocketBit?.diameter != null && narrowest && narrowest.width < pocketBit.diameter - 1e-9) pick = { tool: pick.tool, why: `the bit for holes: ${bothUnits(narrowest.width, metric, 3)} across, narrower than the pocket bit's ${bothUnits(pocketBit.diameter, metric, 3)} (CNC setup > Job sheet)` };
+    if (kind === "hole" && pick.tool && pocketBit?.diameter != null && narrowest && narrowest.width < pocketBit.diameter - 1e-9) pick = { tool: pick.tool, why: `the bit for holes: ${bothUnits(narrowest.width, metric, 3)} across, narrower than the pocket bit's ${bothUnits(pocketBit.diameter, metric, 3)} (CNC setup > Bits > Which bit cuts what)` };
     const shallowFor = (t: Tool) => !!job && job.op === "pocket" && job.depth !== null && /^(FLIP_)?POCKET_/.test(name) && tooShallowFor(t, job.depth);
     const shallowNote = (t: Tool) => `${bitName(t, metric)} is a compression bit and this pocket (${depthText(job!.depth!, metric)}) is ${t.upcut === null ? "of a depth its up-cut part, not measured, may reach" : "no deeper than its up-cut part"}: it would cut as an up-cut bit and chip the top face. ${t.upcut === null ? "Measure its up-cut length (CNC setup > Bits), or use" : "Use"} a down-cut bit for these.`;
     const square = (t: Tool) => squaresEnds(t, list);
@@ -824,7 +900,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
       layer.tooWide = pick.tool;
       layer.fitNotes.push(fitsIn(pick.tool, w) === false ? `The pocket bit, ${wide(pick.tool)}` : !square(pick.tool) ? round(pick.tool) : shallowNote(pick.tool));
       if (narrow.tool && fitsIn(narrow.tool, w) && square(narrow.tool) && !shallowFor(narrow.tool)) {
-        layer.fitNotes.push(`Cut this layer with the narrow-groove bit, ${bitName(narrow.tool, metric)} (CNC setup > Job sheet).`);
+        layer.fitNotes.push(`Cut this layer with the narrow-groove bit, ${bitName(narrow.tool, metric)} (CNC setup > Bits > Which bit cuts what).`);
         layer.kind = "narrow";
         pick = narrow;
       }
@@ -853,9 +929,9 @@ export function jobSheet(input: JobSheetInput): JobSheet {
       // A larger bit that fits takes fewer passes: say so (never in place of the bit set).
       const own = pick.tool;
       const bigger = fitting(shop, w, prefer, own).find((t) => t.diameter! > own.diameter! + 1e-9 && square(t) && !(job && job.op === "pocket" && job.depth !== null && tooShallowFor(t, job.depth)) && (t.cuttingLength === null || t.cuttingLength >= reach - 1e-9));
-      if (bigger) layer.fitNotes.push(`${bitName(bigger, metric)} is larger and also fits${bigger.cuttingLength === null ? `, if its flutes reach ${reachText(reach, metric)}` : ""}: fewer passes. Set it in CNC setup > Job sheet to use it.`);
+      if (bigger) layer.fitNotes.push(`${bitName(bigger, metric)} is larger and also fits${bigger.cuttingLength === null ? `, if its flutes reach ${reachText(reach, metric)}` : ""}: fewer passes. Set it in CNC setup > Bits > Which bit cuts what to use it.`);
     }
-    if (pick.tool && pick.tool.diameter === null) layer.fitNotes.push(`Type ${pick.tool.name}'s cutting diameter (CNC setup > Tools): Sawhorse cannot check it fits.`);
+    if (pick.tool && pick.tool.diameter === null) layer.fitNotes.push(`Type ${pick.tool.name}'s cutting diameter (CNC setup > Bits): Sawhorse cannot check it fits.`);
     if (kind === "profile" && pick.tool && pick.tool.diameter !== null && piece.placements.length > 1 && piece.kerf < spacingNeeded(pick.tool.diameter) - 1e-9 && layer.fits !== false) {
       layer.fitNotes.push(`The parts are ${fineU(piece.kerf, units)} apart; the spacing check wants the bit plus 1/16 in, ${fineU(spacingNeeded(pick.tool.diameter), units)}: the CAM program may cut around neighbouring parts as one.`);
     }
@@ -872,7 +948,8 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     return layer;
   });
 
-  const { order, changes } = cutOrder(layers, finish);
+  const { order, changes, swap } = cutOrder(layers, finish, input.bits?.loaded ?? null);
+  const kept = input.bits?.loaded && input.bits.after !== null && !swap && order.length ? input.bits.after : null;
   const threshold = holdDownOf(shop.jobs, metric);
   const parts: JobPart[] = piece.placements
     .map((q) => {
@@ -911,7 +988,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
   let compression: string | null = null;
   if (comp?.tool) {
     const t = comp.tool;
-    const deeper = t.upcut !== null ? ` For ${t.name}: deeper than ${bothUnits(t.upcut + (t.upcutTol ?? 0), metric, 4)}, its up-cut length${t.upcutTol ? " and its tolerance" : ""}.` : ` Type ${t.name}'s up-cut length in CNC setup > Tools: Sawhorse cannot say how deep its first pass must be.`;
+    const deeper = t.upcut !== null ? ` For ${t.name}: deeper than ${bothUnits(t.upcut + (t.upcutTol ?? 0), metric, 4)}, its up-cut length${t.upcutTol ? " and its tolerance" : ""}.` : ` Type ${t.name}'s up-cut length in CNC setup > Bits: Sawhorse cannot say how deep its first pass must be.`;
     const on = layers.filter((l) => l.tool?.type === "compression").map((l) => l.name);
     compression = `The compression bit (${on.join(", ")}): its first pass must be deeper than its up-cut section, or the top face chips. A bit reseller's guide, quoted in Sawhorse's feeds research: "Compression bits fail when the first pass is too shallow … take the first pass deeper than the upcut tip (usually about one bit diameter)".${deeper}`;
   }
@@ -923,17 +1000,18 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     file,
     label: pieceLabel(piece),
     number: `${piece.index}. ${pieceNumber(piece)}`,
-    stock: `${piece.stock}${piece.material ? ` · ${piece.material}` : ""}: ${len(piece.width, units)} × ${len(piece.length, units)} ${sizeUnit(units)}`,
+    stock: n.settings.blank ? `Blank X ${exactU(piece.length,units)} × Y ${exactU(piece.width,units)} · ${piece.stock}${piece.material ? ` · ${piece.material}` : ""}` : `${piece.stock}${piece.material ? ` · ${piece.material}` : ""}: ${len(piece.width, units)} × ${len(piece.length, units)} ${sizeUnit(units)}`,
     thickness: `Measure this sheet with calipers and type what you measure as the job's thickness. ${thick} is only what was entered for the stock, not a measurement.`,
     datum: `The sheet's lower-left corner is 0,0: set the job's X and Y zero at that corner of the real sheet, square to the machine. The outer rectangle on STOCK is the sheet, ${Number((piece.length * 1000).toFixed(2))} x ${Number((piece.width * 1000).toFixed(2))} mm (X by Y): measure it after the import. The file is in millimetres.`,
     zZero: "On the top of the sheet. Pocket and hole depths are measured down from the face that is up.",
     setup: `Feeds for the material above, on the ${machine.name}, ${router ? `${router.name}${router.tables.length > 1 && table ? ` (${table.label})` : ""}` : `your router at ${shop.rpm ? `${num(shop.rpm)} RPM` : "an RPM not typed yet"}`}. Every value is a starting point: the scrap test in CNC setup > Feeds finds yours.`,
-    material: `${material.label}${shop.jobs.materials[piece.stock] ? `, set for ${piece.stock}` : ", the shop's material"} (CNC setup > Job sheet)`,
+    material: `${material.label}${shop.jobs.materials[piece.stock] ? `, set for ${piece.stock}` : ", the shop's material"} (CNC setup > Files and labels)`,
     layers,
     order,
     changes,
+    ...(kept !== null ? { keeps: kept } : {}),
     parts,
-    holdDown: `Flagged: ${fineU(threshold, units)} wide or narrower, the hold-down width in CNC setup > Job sheet${shop.jobs.holdDown === null ? " (Sawhorse's default, not a standard: none was found)" : ""}. The last pass of a profile frees each part: give every profile tabs or a skin, or hold every part with a vacuum table. Put screws and clamps only where nothing is cut.`,
+    holdDown: `Flagged: ${fineU(threshold, units)} wide or narrower, the hold-down width in CNC setup > Files and labels${shop.jobs.holdDown === null ? " (Sawhorse's default, not a standard: none was found)" : ""}. The last pass of a profile frees each part: give every profile tabs or a skin, or hold every part with a vacuum table. Put screws and clamps only where nothing is cut.`,
     flip,
     saw,
     ...(finish ? { finish: SAW_ORDER_NOTE } : {}),
@@ -1000,7 +1078,7 @@ export function feedText(f: FeedLine): string {
 export function orderSummary(js: JobSheet): string {
   const keys = new Set(js.order.map((s) => (s.tool ? s.tool.id : `none:${s.layers.join()}`)));
   const open = js.order.filter((s) => !s.tool).length;
-  return `${plural(keys.size, "bit")}${open ? ` (${open} still to choose)` : ""}, ${plural(js.changes, "tool change")}${open ? ", counting each layer with no bit as a bit of its own" : ""}`;
+  return `${plural(keys.size, "bit")}${open ? ` (${open} still to choose)` : ""}, ${plural(js.changes, "tool change")}${open ? ", counting each layer with no bit as a bit of its own" : ""}${js.keeps ? `, starting with the bit sheet #${js.keeps} leaves in` : ""}`;
 }
 
 /** What the job sheet says about the layer the DXF's layer table always has. */
@@ -1081,7 +1159,7 @@ export function jobSheetText(js: JobSheet, title: string): string {
 
 /** Every router sheet's job sheet in one text file, each named by the name CNC files gives
  * its DXF, which the file says it assumes. */
-export function jobSheetsText(sheets: JobSheet[], title: string): string {
+export function jobSheetsText(sheets: JobSheet[], title: string, order?: string): string {
   const head = [
     `${title}: job sheets for ${plural(sheets.length, "router sheet")}`,
     "",
@@ -1091,14 +1169,15 @@ export function jobSheetsText(sheets: JobSheet[], title: string): string {
     "",
   ];
   // A page break (form feed) before each sheet, so each prints on pages of its own.
-  return [head.join("\n"), ...sheets.map((js) => jobSheetText(js, title))].join("\n\f\n");
+  return [head.join("\n"), ...(order ? [order] : []), ...sheets.map((js) => jobSheetText(js, title))].join("\n\f\n");
 }
 
 /** Every router sheet's job sheet, each named for the DXF that CNC files writes for it.
  * `all` is the whole nesting; `measured`, its router share's cuts (null: not measured). The
  * title is no longer part of a file's name (the job's folder carries it): `_title` stays so
- * the callers do not change. */
-export function jobSheets(all: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, _title: string, ownerOf: (q: Placement) => string | null, banding?: (q: Placement) => string | null): JobSheet[] {
+ * the callers do not change. `bits`: what each sheet is cut with when bit changes are counted
+ * (bitPlan.ts), in the router share's order. */
+export function jobSheets(all: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, _title: string, ownerOf: (q: Placement) => string | null, banding?: (q: Placement) => string | null, bits?: readonly SheetBits[] | null): JobSheet[] {
   const n = routerShare(all);
-  return n.pieces.map((_, i) => labelJobSheet(jobSheet({ n, index: i, measured, shop, units, file: cncFileName(n, i), ownerOf, all, banding }), shop));
+  return n.pieces.map((_, i) => labelJobSheet(jobSheet({ n, index: i, measured, shop, units, file: cncFileName(n, i), ownerOf, all, banding, bits: bits?.[i] }), shop));
 }

@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+import { action, empty, fld, generate, openSection, panel, solidsNow, start } from "./kitchen";
+import { cutRowsM, generateAny, openProjectSetup } from "./project";
+
+test("project hardware changes a selected cabinet on request and the next one at creation", async ({page})=>{
+  test.setTimeout(100_000);
+  await start(page);
+  await fld(page,panel,"preset").selectOption("base");
+  await generate(page,"Base 1");
+  await empty(page);
+  await generateAny(page);
+  const pulls = async () => (await solidsNow(page)).filter(s => [150,40,20].every((mm,k)=>Math.abs((s.max[k]-s.min[k])*25.4-mm)<.01)).length;
+  expect(await pulls()).toBe(0);
+  const dlg = await openProjectSetup(page);
+  await dlg.locator('[data-field="pulls-on"]').check();
+  await dlg.locator('[data-field="pull-upperDoor"]').selectOption("edge");
+  await dlg.locator('[data-action="pull-same"]').click();
+  for(const [field,value] of [["edgeSetback","9 mm"],["edgeDiameter","2.5 mm"],["edgeDepth","11 mm"],["t-carcass","0.752"]]){
+    if(field==="t-carcass") await dlg.getByRole("tab",{name:/Stock/}).click();
+    const input=dlg.locator(`[data-field="${field}"]`);
+    await input.fill(value);
+    await input.press("Enter");
+  }
+  await dlg.getByRole("tab",{name:/Check/}).click();
+  await dlg.locator('[data-action="project-apply"]').click();
+  await page.getByRole("tab",{name:"Kitchen"}).click();
+  await expect(action(page,panel,"projectEdge")).toBeVisible();
+  expect(await pulls()).toBe(0);
+  await action(page,panel,"edgeAll").click();
+  await expect.poll(pulls).toBe(2);
+  await expect(page.locator("#hint")).toContainText("Undo restores");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(pulls).toBe(0);
+  await action(page,panel,"edgeAll").click();
+  await expect.poll(pulls).toBe(2);
+  await expect(page.locator("#hint")).toContainText("Undo restores");
+  await page.getByRole("tab",{name:"Outliner"}).click();
+  await page.locator('.outline li[data-kind="instance"]',{hasText:"Base 1"}).first().locator(".label").first().click();
+  await page.getByRole("tab",{name:"Kitchen"}).click();
+  await openSection(page,"secFronts");
+  await fld(page,panel,"pullsFrom").selectOption("own");
+  await fld(page,panel,"doorPull").selectOption("none");
+  await expect.poll(pulls).toBe(1);
+  await fld(page,panel,"pullsFrom").selectOption("project");
+  await expect.poll(pulls).toBe(2);
+  await empty(page);
+  await fld(page,panel,"preset").selectOption("mixed");
+  await openSection(page,"secCuts");
+  await expect(page.locator(`[data-panel="${panel}"] [data-table="holes"]`)).toContainText("11 mm blind");
+  await generateAny(page);
+  await expect.poll(pulls).toBe(5);
+  expect((await cutRowsM(page)).some(r=>r.name.includes("Goldenwarm"))).toBe(false);
+  await empty(page);
+  await page.getByRole("button",{name:"Iso",exact:true}).click();
+  await page.keyboard.press("Shift+Z");
+  await page.waitForTimeout(350);
+  await page.locator("#cv").screenshot({path:test.info().outputPath("front.png")});
+});

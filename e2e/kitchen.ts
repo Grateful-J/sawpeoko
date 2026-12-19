@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { at, floorShown, IN, point, solids, type as typeKeys, type Solid, type V3 } from "./helpers";
+import { at, floorShown, IN, point, solids, type as typeKeys, viewStill, type Solid, type V3 } from "./helpers";
 
 // Shared by the corner, run-fill and review specs: start the app with the cabinet generator (and
 // the Room layout), drive the cabinet panel as a person does, and read cabinets back from the
@@ -19,7 +19,7 @@ const SECTION_OF: Record<string, string> = {
 };
 
 export async function enable(page: Page, id: string, name: string) {
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   const row = page.locator(`.plugin-row[data-plugin="${id}"]`);
   await row.locator('[data-do="enable"]').click();
   await page.getByRole("dialog", { name: `Enable ${name}` }).getByRole("button", { name: "Enable" }).click();
@@ -71,11 +71,11 @@ export async function empty(page: Page) {
   await page.mouse.click(vp.x + 40, vp.y + vp.height - 60);
   await expect(note(page, panel, "status")).toContainText("Adds");
 }
-/** Select a top-level cabinet by its Outliner row, and come back to the Plugins tab. */
+/** Select a top-level cabinet by its Outliner row, and come back to the Kitchen tab. */
 export async function selectCabinet(page: Page, name: string) {
   await page.getByRole("tab", { name: "Outliner" }).click();
   await page.locator('.outline li[data-kind="instance"]', { hasText: name }).first().locator(".label").first().click();
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
 }
 
 export type Xform = { linear: V3[]; translation: V3 };
@@ -139,7 +139,7 @@ export async function openRoomSection(page: Page, id: string) {
 }
 /** The Room layout's walls, `w` x `d` in from the origin, typed, closed: wall 1 runs along y = 0, wall 2 along x = w. */
 export async function drawRoom(page: Page, w = 42, d = 30) {
-  await roomAction(page, "drawWalls").click();
+  await roomAction(page, "paint_wall").click();
   await floorShown(page);
   await clickPt(page, [0, 0, 0]);
   await aim(page, [w / 2, 0, 0], new RegExp(`^${w / 2}\\b`));
@@ -150,8 +150,12 @@ export async function drawRoom(page: Page, w = 42, d = 30) {
   await typeKeys(page, String(w));
   await clickPt(page, [0, 0, 0]);
   await expect.poll(async () => (await graph(page)).nodes.filter((n) => n.parent === null).map((n) => n.name ?? n.label)).toContain("Room");
+  // Raised, as Draw walls made them before the painter: the specs here build on solid walls.
+  await roomAction(page, "raise").click();
+  await expect(roomAction(page, "unraise")).toBeVisible();
   // A room this small: closer, so the aims below are not a few pixels from its midpoints.
   await page.keyboard.press("Shift+Z");
+  await viewStill(page);
 }
 /** A base run along wall 1 from its corner end (x = 0), `length` typed: run A. Its left end, facing the wall, is x = length. */
 export async function drawRunA(page: Page, length: string) {

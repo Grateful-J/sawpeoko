@@ -23,7 +23,8 @@ function cabinet(): CutList {
   return list;
 }
 
-const prefs = (p: Partial<ShopPrefs> = {}): ShopPrefs => ({ ...defaultShopPrefs("USD"), ...p });
+/** Nothing on hand unless a test says so: the prices are of everything the list needs. */
+const prefs = (p: Partial<ShopPrefs> = {}): ShopPrefs => ({ ...defaultShopPrefs("USD"), onHand: {}, ...p });
 
 describe("the shopping list", () => {
   it("hardware is what each part carries times its quantity, added up by part number or by name", () => {
@@ -94,7 +95,7 @@ describe("the shopping list", () => {
       ["tools", 2],
     ]);
     // Tools never take overage.
-    const p = priceList(both, prefs({ overage: { sheet: 0, lumber: 0, banding: 0, hardware: 50, tools: 50 } }));
+    const p = priceList(both, prefs({ overage: { sheet: 0, lumber: 0, laminate: 10, banding: 0, hardware: 50, tools: 50 } }));
     expect(p.rows.find((r) => r.category === "tools")!.buyOver.count).toBe(2);
     expect(p.rows.find((r) => r.category === "tools")!.overage).toBe(0);
     expect(p.rows.find((r) => r.category === "hardware" && r.sku === "T65.1600.01")!.buyOver.count).toBe(3);
@@ -212,7 +213,7 @@ describe("prices", () => {
       prefs({
         prices: { "sheet|4 x 8 sheet, 1/4|": 40, "lumber|4/4 x 12 x 96|Oak": 7.5, [itemKey(RUNNERS)]: 30, [itemKey(HINGE)]: 4, [itemKey(PINS)]: 9 },
         packs: { [itemKey(PINS)]: 50 },
-        overage: { sheet: 10, lumber: 20, banding: 15, hardware: 0, tools: 0 },
+        overage: { sheet: 10, lumber: 20, laminate: 10, banding: 15, hardware: 0, tools: 0 },
       }),
     );
     const at = (name: string) => p.rows.find((r) => r.name === name)!;
@@ -246,11 +247,11 @@ describe("prices", () => {
 
   it("an overage out of range is clamped; a pack of pairs is whole", () => {
     const shop = shoppingList(cabinet(), null);
-    const p = priceList(shop, prefs({ overage: { sheet: 10, lumber: 20, banding: 15, hardware: -5, tools: 0 }, packs: { [itemKey(RUNNERS)]: 2.5 } }));
+    const p = priceList(shop, prefs({ overage: { sheet: 10, lumber: 20, laminate: 10, banding: 15, hardware: -5, tools: 0 }, packs: { [itemKey(RUNNERS)]: 2.5 } }));
     const r = p.rows.find((x) => x.sku === "563H5330B")!;
     expect(r.overage).toBe(0);
     expect(r.pack).toBeNull();
-    expect(priceList(shop, prefs({ overage: { sheet: 10, lumber: 20, banding: 15, hardware: 9999, tools: 0 } })).rows[0].overage).toBe(500);
+    expect(priceList(shop, prefs({ overage: { sheet: 10, lumber: 20, laminate: 10, banding: 15, hardware: 9999, tools: 0 } })).rows[0].overage).toBe(500);
   });
 
   it("labour saved is hours times the rate, only when both are set", () => {
@@ -276,7 +277,7 @@ describe("money and the shop's prefs", () => {
     const p = readShopPrefs({ prices: { a: 12.5, b: -1, c: "9", __proto__: 3 }, packs: { a: 0, b: 100 }, overage: { sheet: 12, lumber: "x" }, currency: "XYZ!", labour: { hours: 3, rate: Infinity } }, "CAD");
     expect(p.prices).toEqual({ a: 12.5 });
     expect(p.packs).toEqual({ b: 100 });
-    expect(p.overage).toEqual({ sheet: 12, lumber: 20, banding: 5, hardware: 0, tools: 0 });
+    expect(p.overage).toEqual({ sheet: 12, lumber: 20, laminate: 10, banding: 5, hardware: 0, tools: 0 });
     expect(p.currency).toBe("CAD");
     expect(p.labour).toEqual({ hours: 3, rate: null });
     expect(readShopPrefs("junk", null)).toEqual(defaultShopPrefs(null));
@@ -383,7 +384,16 @@ describe("review fixes", () => {
 describe("what is on hand", () => {
   it("starts at what was ordered, by the keys the planner's own hardware has", () => {
     const keys = new Set<string>();
-    for (const id of ["base", "drawers", "trash-kit"]) for (const p of plan(normalize({ ...applyPreset(defaults(false), id, false) }, false), false).parts) for (const b of p.bom ?? []) keys.add(itemKey(b));
+    const preset = (id: string) => applyPreset(defaults(false), id, false);
+    const kit = preset("trash-kit");
+    for (const draft of [preset("base"), preset("drawers"), kit, { ...kit, trashUnit: "rv-4vlwcsc" as const }]) {
+      for (const part of plan(normalize({ ...draft }, false), false).parts) {
+        for (const item of part.bom ?? []) keys.add(itemKey(item));
+      }
+    }
+    // The box label confirms the Value Line kit only.
+    expect(defaultShopPrefs().onHand["sku|4VLWCSC-1550DM-1|each"]).toBe(1);
+    expect(defaultShopPrefs().onHand["sku|4WCSC-1550DM-1|each"]).toBeUndefined();
     for (const k of Object.keys(ORDERED)) expect([...keys], k).toContain(k);
   });
   it("says how many are short, none when there are enough, and nothing for what is not on hand", () => {
@@ -395,6 +405,24 @@ describe("what is on hand", () => {
     expect(shortOf(runners(18), defaultShopPrefs())).toBe(0);
     expect(shortOf(runners(20), defaultShopPrefs())).toBe(2);
     expect(shortOf(runners(20), { onHand: {} })).toBeNull();
+  });
+  it("is taken off what to buy, and so off the cost, in the list and in the file", () => {
+    const shop = shoppingList(cabinet(), null);
+    const key = itemKey(HINGE);
+    const need = shop.rows.find((r) => r.key === key)!.need;
+    const at = (onHand: Record<string, number>, over = 0) => {
+      const p = prefs({ prices: { [key]: 4 }, onHand, overage: { ...defaultShopPrefs().overage, hardware: over } });
+      const list = priceList(shop, p);
+      const r = list.rows.find((x) => x.key === key)!;
+      return { buy: r.buy.count, over: r.buyOver.count, cost: r.cost, total: list.total, csv: shoppingCsv(list, p) };
+    };
+    expect(at({})).toMatchObject({ buy: need, over: need, cost: need * 4, total: need * 4 });
+    expect(at({ [key]: 1 })).toMatchObject({ buy: need - 1, over: need - 1, cost: (need - 1) * 4, total: (need - 1) * 4 });
+    expect(at({ [key]: need + 50 })).toMatchObject({ buy: 0, over: 0, cost: 0, total: 0 });
+    // Spares are counted on the need, then what is on hand comes off: none to buy for the need, the spares still to buy.
+    expect(at({ [key]: need }, 100)).toMatchObject({ buy: 0, over: need });
+    expect(at({ [key]: 1 }).csv).toContain("1 on hand, taken off");
+    expect(at({}).csv).not.toContain("on hand, taken off");
   });
   it("is kept, and an older store starts at what was ordered", () => {
     expect(readShopPrefs({}, null).onHand).toEqual(ORDERED);

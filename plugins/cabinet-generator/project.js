@@ -1,7 +1,11 @@
 // @ts-check
+import { readPilot } from "./edgepilot.js";
+import { readStyle } from "./pullstyle.js";
+import { readShared, withMarks } from "./shared.js";
+import { LAM_KEYS, withoutLaminate } from "./laminate.js";
 // The project Project setup stores for this plugin (docs/PROJECT-DEFAULTS.md): the carcass sheets,
 // the base, the laminate facing. A document can come from anyone, so nothing read is used before it
-// is checked here. Pure; no imports (cabinet.js reads `cleanName`).
+// is checked here. Also read by cabinet.js.
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -25,6 +29,35 @@ export function cleanName(v) {
 /** @param {unknown} v @param {number} lo @param {number} hi @returns {number | null} */
 const within = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) && v >= lo - 1e-9 && v <= hi + 1e-9 ? v : null);
 
+/** A laminate sheet's sides: 12 in to 4 m. What a piece is cut larger by: 0 to 2 in (more is a typing slip). */
+const LAM_SHEET_MIN = 12 * IN;
+const LAM_SHEET_MAX = 4;
+const LAM_EXTRA_MAX = 2 * IN;
+
+/**
+ * The laminate facing's sheets as stored (docs/LAMINATE.md): undefined when there are none (the facing is a roll, by the metre),
+ * null when they make no sense, and then the facing is not used at all. @param {unknown} raw @returns {import("./project.js").LaminateSheets | null | undefined}
+ */
+export function readSheets(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = /** @type {Record<string, unknown>} */ (raw);
+  const width = within(o.width, LAM_SHEET_MIN, LAM_SHEET_MAX), length = within(o.length, LAM_SHEET_MIN, LAM_SHEET_MAX), extra = within(o.extra, 0, LAM_EXTRA_MAX);
+  if (width === null || length === null || extra === null) return null;
+  const under = o.under === "same" || o.under === "other" ? o.under : "none";
+  const underName = cleanName(o.underName), underThickness = within(o.underThickness, FACING_MIN, FACING_MAX);
+  if (under === "other" && (!underName || underThickness === null)) return null;
+  return {
+    width,
+    length,
+    extra,
+    noGrain: o.noGrain === true,
+    fronts: o.fronts === true,
+    under,
+    ...(under === "other" ? { underName: /** @type {string} */ (underName), underThickness: /** @type {number} */ (underThickness) } : {}),
+  };
+}
+
 /** The shortest base box a project's heights may give: 12 in (305 mm). */
 const BASE_MIN = 12 * IN;
 
@@ -35,11 +68,17 @@ const BASE_MIN = 12 * IN;
  * takes its height off each box, a toe-kick cabinet's height includes its kick. Pure.
  * @param {Heights} h @param {"toekick" | "frame"} base
  */
-export function heightsOf(h, base) {
-  const cabinetTop = h.counter - h.counterThickness;
+export function heightsOf(h, base, grid = 0) {
   const upperTop = h.ceiling - h.ceilingGap;
-  return { cabinetTop, baseBox: base === "frame" ? cabinetTop - h.ladder : cabinetTop, upperTop, upperHeight: upperTop - h.upperBottom, tallBox: base === "frame" ? upperTop - h.ladder : upperTop };
+  const lift = base === "frame" ? h.ladder : 0;
+  // Each box rounded down to the grid (none when 0): a height a person can measure, shimmed up to the line, never over it.
+  const down = (/** @type {number} */ m) => (grid > 0 ? Math.floor(m / grid + 1e-6) * grid : m);
+  const baseBox = down(h.counter - h.counterThickness - lift);
+  return { cabinetTop: lift + baseBox, baseBox, upperTop, upperHeight: down(upperTop - h.upperBottom), tallBox: down(upperTop - lift) };
 }
+
+/** The step a project's heights are rounded down to: 1/16 in, or 1 mm in a metric document. A starting value (docs/research/shop-tolerance-sources.md). @param {boolean} metric */
+export const heightGrid = (metric) => (metric ? MM : IN / 16);
 
 /** The heights as the app stored them, or null when any of it makes no sense (all of it is ignored, never half used).
  * @param {unknown} raw @param {"toekick" | "frame"} base @returns {Heights | null} */
@@ -61,7 +100,7 @@ function readHeights(raw, base) {
 const PULL_HOLE_MAX = 12 * MM;
 /** @typedef {{ type: "vertical" | "horizontal" | "none", spacing: number, end: number, edge: number }} DoorPull */
 /** @typedef {{ type: "center" | "top" | "none", spacing: number, fromTop: number, twoAt: number }} DrawerPull */
-/** @typedef {{ hole: number, base: DoorPull, wall: DoorPull, tall: DoorPull, drawer: DrawerPull, saved: { name: string, spacing: number }[] }} ProjectPulls */
+/** @typedef {{ goldenwarm?: import("./edgepilot.js").EdgePilot, hole: number, base: DoorPull, wall: DoorPull, tall: DoorPull, drawer: DrawerPull, upperDrawer?: DrawerPull, style?: import("./pullstyle.js").PullStyle, saved: { name: string, spacing: number }[] }} ProjectPulls */
 
 /** A length from 0 up to under 10 m, or null. @param {unknown} v */
 const dist = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 10 ? v : null);
@@ -104,7 +143,24 @@ export function readPulls(raw) {
       if (name && sp !== null && !saved.some((k) => k.name === name)) saved.push({ name, spacing: sp });
     }
   }
-  return { hole, base, wall, tall, drawer, saved };
+  /** @type {ProjectPulls} */
+  const out = { hole, base, wall, tall, drawer, saved };
+  if ("goldenwarm" in o) {
+    const goldenwarm = readPilot(o.goldenwarm);
+    if (!goldenwarm) return null;
+    out.goldenwarm = goldenwarm;
+  }
+  if ("upperDrawer" in o) {
+    const upperDrawer = readDrawerPull(o.upperDrawer);
+    if (!upperDrawer) return null;
+    out.upperDrawer = upperDrawer;
+  }
+  if ("style" in o) {
+    const style = readStyle(o.style, !!out.goldenwarm);
+    if (!style) return null;
+    out.style = style;
+  }
+  return out;
 }
 
 /**
@@ -113,10 +169,10 @@ export function readPulls(raw) {
  * a second sheet of a name already taken, a fifth sheet, a facing with a bad thickness or name,
  * a drawer box or back thickness out of range. Any base but "frame" is "toekick". `heights` is
  * there only when the stored project has some: all of them good, or null (ignored whole).
- * @param {unknown} raw
- * @returns {{ v: 1, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: { thickness: number, name: string } | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls } | null}
+ * @param {unknown} raw @param {boolean} [metric] the document's units: when given, `grid` is the step its heights are rounded down to
+ * @returns {{ v: 1, dealerFronts?:true, edgeBand?:false | {name:string, thickness:number}, stocks: { name: string, thickness: number }[], base: "toekick" | "frame", facing: import("./project.js").ProjectFacing | null, box: number | null, back: number | null, heights?: Heights | null, pulls?: ProjectPulls, shared?: import("./shared.js").Shared, grid?: number, shopStep?: number } | null}
  */
-export function readProject(raw) {
+export function readProject(raw, metric) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const o = /** @type {Record<string, unknown>} */ (raw);
   if (o.v !== 1) return null;
@@ -133,21 +189,36 @@ export function readProject(raw) {
     }
   }
   const f = o.facing && typeof o.facing === "object" ? /** @type {Record<string, unknown>} */ (o.facing) : null;
+  const band = !f && o.edgeBand && typeof o.edgeBand === "object" ? /** @type {Record<string, unknown>} */ (o.edgeBand) : null;
+  const bt = band ? within(band.thickness, FACING_MIN, FACING_MAX) : null;
+  const bn = band ? cleanName(band.name) : null;
   const ft = f ? within(f.thickness, FACING_MIN, FACING_MAX) : null;
   const fn = f ? cleanName(f.name) : null;
+  const sheets = f ? readSheets(f.sheets) : undefined;
   const base = o.base === "frame" ? "frame" : "toekick";
   const pulls = readPulls(o.pulls);
+  const shared = withMarks(readShared(o.shared));
   return {
     v: 1,
     stocks,
+    ...(o.dealerFronts===true && stocks[0]?.name && stocks[1]?.name==="Double-faced" && !sheets?.fronts ? {dealerFronts:/** @type {const} */ (true)} : {}),
     base,
-    facing: ft !== null && fn ? { thickness: ft, name: fn } : null,
+    ...(!f && o.edgeBand === false ? { edgeBand: /** @type {const} */ (false) } : bt !== null && bn ? { edgeBand: { name: bn, thickness: bt } } : {}),
+    facing: ft !== null && fn && sheets !== null ? { thickness: ft, name: fn, ...(sheets ? { sheets } : {}) } : null,
     box: (() => { const b = within(o.box, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
     back: (() => { const b = within(o.back, 0, SHEET_MAX); return b !== null && b > 0 ? b : null; })(),
     ...(o.heights === undefined || o.heights === null ? {} : { heights: readHeights(o.heights, base) }),
     ...(pulls ? { pulls } : {}),
+    shared,
+    // The document's units give the step its heights are rounded down to; read without them, none.
+    ...(typeof metric === "boolean" ? { grid: heightGrid(metric) } : {}),
+    // New cabinets on Shop sizes' step (cabinet.js shopStepStart: 1/32 in, 1 mm), when the project says so and the units are known.
+    ...(o.shop === true && typeof metric === "boolean" ? { shopStep: metric ? MM : IN / 32 } : {}),
   };
 }
+
+/** What a new cabinet takes from the project's Shop sizes: its step, or nothing. @param {{ shopStep?: number } | null} project */
+export const shopPatch = (project) => (project?.shopStep ? { shopStep: project.shopStep } : {});
 
 /**
  * A cabinet with no toe kick and its box the kick shorter: how a ladder base takes a cabinet
@@ -177,6 +248,70 @@ export function inFinish(list, finishes) {
 export const facingPatch = (facing) => ({ band: true, bandCount: 1, band1Size: "custom", band1Thick: facing.thickness, band1Name: facing.name, bandFronts: "1", bandCarcass: "1", bandShelves: "1" });
 
 /**
+ * The laminate a cabinet takes from the project's sheets (laminate.js): strips on its edges, both faces of its fronts, and the
+ * underside of a wall cabinet. A cabinet over a microwave has its bottom covered by it. {} when the facing is a roll.
+ * @param {import("./project.js").ProjectFacing} facing @param {{ top: string, nailers: string, height: number, base: string, otr?: boolean }} s
+ * @returns {import("./laminate.js").LamSizes & { bandPremill?: number }}
+ */
+export function sheetPatch(facing, s) {
+  const h = facing.sheets;
+  if (!h) return {};
+  const under = heightKind(s) === "wall" && s.base === "none" && !s.otr ? h.under : "none";
+  return {
+    lamName: facing.name,
+    lamThick: facing.thickness,
+    lamEdges: true,
+    ...(h.fronts ? { lamFronts: /** @type {const} */ (true) } : {}),
+    ...(under === "same" ? { lamUnder: under } : under === "other" ? { lamUnder: under, lamUnderName: h.underName, lamUnderThick: h.underThickness } : {}),
+    // A strip is glued on by hand: no edgebander takes anything off first.
+    bandPremill: 0,
+  };
+}
+
+/** A cabinet with the project's laminate facing, whatever laminate it had before.
+ * @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").ProjectFacing} facing @returns {S} */
+export const withFacing = (s, facing) => ({ ...withoutLaminate(s), ...facingPatch(facing), ...sheetPatch(facing, s) });
+
+/** Only new drafts take this choice. A roll of edge banding never becomes a ladder skin.
+ * @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} project @returns {S} */
+export function withEdgeBand(s, project) {
+  const band = project?.edgeBand;
+  if (band === undefined) return s;
+  return { ...withoutLaminate(s), ...(band ? facingPatch(band) : { band: false }) };
+}
+
+/** The same, for a cabinet just started as another kind (what goes under it depends on the kind), and only when the project's laminate is
+ * sheets: with a roll a cabinet keeps the banding it has. @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} project @returns {S} */
+export const withSheets = (s, project) => dealerStock(project?.facing?.sheets ? withFacing(s, project.facing) : withEdgeBand(s, project), project);
+
+/** The project's two measured sheets. The finished width is unchanged.
+ * @template {import("./cabinet.js").Sizes} S @param {S} s @param {import("./project.js").Project | null} p @returns {S} */
+export function dealerStock(s,p) {
+  if (!p?.dealerFronts || !p.stocks[1]) {
+    if (!s.dealerFronts) return s;
+    const {dealerFronts:_, ...rest} = s;
+    return /** @type {S} */ ({...rest, doorStock:"", doorThickness:0, frontThickness:s.thickness});
+  }
+  const [box,face]=p.stocks;
+  const {lamFronts:_,...bare}=s;
+  return /** @type {S} */ ({...bare, dealerFronts:true, stock:box.name, thickness:box.thickness, doorStock:face.name, doorThickness:face.thickness,
+    frontThickness:face.thickness, endStock:"carcass", ...(s.kickSkin==="doors" ? {kickSkin:"carcass"} : {})});
+}
+
+/** Whether a cabinet's laminate is the project's: its settings the same, a thickness within 0.1 mm. Its underside may be left bare on purpose
+ * (`lamUnder` "none"). @param {import("./cabinet.js").Sizes} s @param {import("./project.js").ProjectFacing} facing */
+export function sheetsMatch(s, facing) {
+  const want = /** @type {Record<string, unknown>} */ (sheetPatch(facing, s));
+  const have = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (s));
+  const bare = s.lamUnder === "none";
+  return LAM_KEYS.every((k) => {
+    if (bare && k.startsWith("lamUnder")) return true;
+    const a = want[k], b = have[k];
+    return typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 1e-4 : a === b;
+  });
+}
+
+/**
  * Which of the project's three heights a cabinet's height is: "wall", "tall" or "base", from its
  * own settings (a preset's fields or a built cabinet's; the same rule for both). A cabinet whose
  * top is two stretchers is a base; nailers on its top or a height of 1.5 m or more is a tall one;
@@ -189,11 +324,11 @@ export function heightKind(s) {
   return s.nailers === "both" ? "wall" : "base";
 }
 
-/** The height the project gives a cabinet of this kind, or null when it has no heights.
- * @param {{ heights?: Heights | null, base: "toekick" | "frame" } | null} project @param {"base" | "wall" | "tall"} kind @returns {number | null} */
+/** The height the project gives a cabinet of this kind, rounded down to its grid, or null when it has no heights.
+ * @param {{ heights?: Heights | null, base: "toekick" | "frame", grid?: number } | null} project @param {"base" | "wall" | "tall"} kind @returns {number | null} */
 export function projectHeight(project, kind) {
   if (!project?.heights) return null;
-  const r = heightsOf(project.heights, project.base);
+  const r = heightsOf(project.heights, project.base, project.grid ?? 0);
   return kind === "wall" ? r.upperHeight : kind === "tall" ? r.tallBox : r.baseBox;
 }
 
@@ -210,4 +345,32 @@ export function ladderStart(project, kept, lumber) {
   const had = kept && typeof kept === "object" ? kept : {};
   const want = { height: project.heights.ladder, ...(project.heights.ladderStock === "lumber" ? { stock: "lumber", ...lumber } : {}) };
   return Object.fromEntries(Object.entries(want).filter(([k]) => !(k in had)));
+}
+
+/**
+ * The settings of a ladder made for the project without the person pressing for it (Generate on a ladder project, a run the Room
+ * layout fills): the frame draft, at the project's ladder height when the project has heights. The project's cabinets are sized
+ * to stand on that ladder, so a draft kept from before the project was opened would leave their tops off its height.
+ * Without a frame base or heights, the draft as it is.
+ * @template {{ height: number }} T
+ * @param {T} draft @param {{ heights?: Heights | null, base: "toekick" | "frame" } | null} project @returns {T}
+ */
+export function ladderFor(draft, project) {
+  const h = project?.base === "frame" ? project.heights?.ladder : undefined;
+  return typeof h === "number" && Number.isFinite(h) && h > 0 && h !== draft.height ? { ...draft, height: h } : draft;
+}
+
+/**
+ * A new frame on the sheet it is cut from. A plywood ladder takes the name of the row's first cabinet's carcass sheet, so it is
+ * drawn at that sheet's thickness: at the starting 23/32 in, or at what another project measured, it had no sheet to be cut from.
+ * A thickness typed for another sheet stays: the project's drawer box sheet's or, with no project sheets, any but the starting one.
+ * Lumber is not a sheet.
+ * @template {{ thickness: number, stock: string }} T
+ * @param {T} draft @param {{ stocks?: unknown[], box?: number | null } | null} project @param {number | undefined} carcass the row's first cabinet's @param {number} start the thickness a frame starts at @returns {T}
+ */
+export function ladderSheet(draft, project, carcass, start) {
+  const is = (/** @type {number} */ t) => Math.abs(t - draft.thickness) < 1e-6;
+  if (draft.stock === "lumber" || !carcass || is(carcass)) return draft;
+  const typed = project?.stocks?.length ? !!project.box && is(project.box) : !is(start);
+  return typed ? draft : { ...draft, thickness: carcass };
 }

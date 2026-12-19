@@ -87,6 +87,19 @@ export async function point(page: Page, p: V3) {
   await page.mouse.move(x, y, { steps: 4 });
 }
 
+/** Wait for the view to stand still (a zoom or a refit moves it over some frames): a point read while it moves is clicked somewhere else. */
+export async function viewStill(page: Page) {
+  let was = "";
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify([await at(page, [0, 0, 0]), await at(page, [100, 100, 0])].flat().map((v) => v.toFixed(1)));
+      const same = now === was;
+      was = now;
+      return same;
+    }, { intervals: [150] })
+    .toBe(true);
+}
+
 /** Whether a point (inches) is inside the canvas. */
 export async function onScreen(page: Page, p: V3) {
   const box = (await page.locator("#cv").boundingBox())!;
@@ -123,3 +136,36 @@ export async function box(page: Page, size = "12,12", h = "6") {
   await expect(page.locator("#hint")).toContainText("Extruded");
 }
 
+
+/** The question over unsaved changes (#120): the app's own dialog, in both builds. */
+export function unsavedDialog(page: Page) {
+  return page.locator("dialog.unsaved-dialog");
+}
+
+export type UnsavedAnswer = "Save" | "Discard Changes" | "Cancel";
+
+/** Wait for the question over unsaved changes, with its three answers, and press one. */
+export async function answerUnsaved(page: Page, answer: UnsavedAnswer) {
+  const d = unsavedDialog(page);
+  await expect(d.getByRole("button")).toHaveText(["Save", "Discard Changes", "Cancel"]);
+  await d.getByRole("button", { name: answer, exact: true }).click();
+}
+
+/**
+ * For a spec that is not about the question: Discard Changes is pressed, in the page itself,
+ * as soon as the question comes up, on this page load and every later one (what the specs
+ * did with `page.on("dialog", (d) => d.accept())` when the question was the browser's own).
+ */
+export async function discardWhenAsked(page: Page) {
+  const install = () => {
+    const press = () => {
+      document.querySelectorAll<HTMLButtonElement>("dialog.unsaved-dialog button").forEach((b) => {
+        if (b.textContent?.trim() === "Discard Changes") b.click();
+      });
+    };
+    new MutationObserver(press).observe(document, { childList: true, subtree: true });
+    press();
+  };
+  await page.addInitScript(install);
+  await page.evaluate(install);
+}

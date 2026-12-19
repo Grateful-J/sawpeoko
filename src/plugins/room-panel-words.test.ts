@@ -21,7 +21,7 @@ vi.mock("sawhorse", () => {
           }
         : any(),
   });
-  return { events: any(), model: any(), storage: { app: store, document: store }, ui, units: { system: () => "frac-in", format: (m: number) => `${(m / 0.0254).toFixed(3)} in` } };
+  return { plugin: any(), events: any(), model: any(), storage: { app: store, document: store }, ui, units: { system: () => "frac-in", format: (m: number) => `${(m / 0.0254).toFixed(3)} in` } };
 });
 
 async function drive() {
@@ -36,11 +36,19 @@ async function drive() {
 }
 
 describe("room panel words", () => {
+  it("one name for one thing: Uppers for the kind, Depth of new runs", async () => {
+    const { group } = await drive();
+    await group("runs");
+    const kind = seen.body.find((f) => f.id === "runKind") as unknown as { options: { value: string; label: string }[] };
+    expect(kind.options.map((o) => o.label)).toEqual(["Base", "Uppers", "Tall"]);
+    expect((seen.body.find((f) => f.id === "runDepth") as unknown as { label: string }).label).toBe("Depth of new runs");
+  });
+
   it("every help line in each group is at most 110 characters, one short sentence, reasons folded", async () => {
     const { group } = await drive();
     const shown: Record<string, Raw[]> = {};
     for (const id of ["room", "runs", "openings", "cabinets"]) shown[id] = await group(id);
-    expect(shown.room.map((n) => n.id)).toContain("halfNote");
+    expect(shown.room.map((n) => n.id)).toContain("paintNote");
     expect(shown.cabinets.map((n) => n.id)).toContain("nestNote");
     for (const [name, list] of Object.entries(shown)) {
       for (const n of list) {
@@ -48,24 +56,22 @@ describe("room panel words", () => {
         expect(() => checkField({ ...n, type: "note" }, name)).not.toThrow();
       }
     }
-    const half = shown.room.find((n) => n.id === "halfNote")!;
-    expect(half.text).toBe("Half wall: a peninsula's spine. Put base runs on both faces.");
-    expect(half.text!.split(/\s+/).length).toBeLessThanOrEqual(14);
-    // Nothing the note said is lost: it is one click away.
-    const all = `${half.text} ${half.more}`;
-    expect(half.more).toContain("One top covers them.");
-    expect(half.more).toContain("An invisible wall has no thickness");
-    expect(half.more).toContain("the runs' backs meet on it.");
-    expect(all).toBe("Half wall: a peninsula's spine. Put base runs on both faces. One top covers them. An invisible wall has no thickness: the runs' backs meet on it.");
+    // The painter's note: what to do first; the half wall's and invisible wall's reasons one click away.
+    const paint = shown.room.find((n) => n.id === "paintNote")!;
+    expect(paint.text).toBe("Pick a kind, then click corners on the floor.");
+    expect(paint.text!.split(/\s+/).length).toBeLessThanOrEqual(14);
+    expect(paint.more).toContain("Straight unless you hold Alt.");
+    expect(paint.more).toContain("Half wall: a peninsula's spine, base runs on both faces under one top.");
+    expect(paint.more).toContain("An invisible wall has no thickness: the runs' backs meet on it.");
     // A short note stays as it was, with nothing folded.
-    expect(shown.cabinets.find((n) => n.id === "nestNote")).toMatchObject({ text: "The room is left out of the cut list: Nesting cuts every cabinet here at once." });
+    expect(shown.cabinets.find((n) => n.id === "nestNote")).toMatchObject({ text: "The walls are not cut. Every cabinet is." });
     expect(shown.cabinets.find((n) => n.id === "nestNote")!.more).toBeUndefined();
   });
 
   it("the status line and the check's findings are untouched", async () => {
     const { group } = await drive();
     await group("room");
-    expect(seen.body.find((f) => f.id === "status")).toMatchObject({ text: "Start with Sketch the room: click the room's inside corners on the floor.", tone: "info" });
+    expect(seen.body.find((f) => f.id === "status")).toMatchObject({ text: "Click Wall, then click the room's inside corners.", tone: "info" });
     // The check (pure): its findings are read verbatim.
     const IN = 0.0254;
     const fmt = (m: number) => `${Math.round((m / IN) * 1000) / 1000}`;

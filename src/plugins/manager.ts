@@ -3,6 +3,7 @@
 // PluginHost per running plugin, what each has added (commands, panels, tools), and the
 // answers to their requests (the model, the window, storage, files, the network). React
 // reads it through `subscribe` / `version` (usePlugins.ts); the app gives it an AppBridge.
+import { askKey, describeAsk, pluginsItems } from "../../packages/plugin-api/src/asks.ts";
 import { describeNetEntry, originAllowed, PERMISSION_TEXT, type Manifest, type Permission, type ToolContribution } from "../../packages/plugin-api/src/manifest.ts";
 import type { Data } from "../../packages/plugin-api/src/rpc.ts";
 import type { KernelClient } from "../kernel/client";
@@ -16,14 +17,50 @@ import { DEFAULT_HOST_OPTIONS, PluginHost, PluginRefusal, workerChannel, type Ch
 import { preparePackage, type Prepared } from "./checker";
 import { loadPackage, type PluginPackage, type PluginSource } from "./loader";
 import { boundsOf, cutListOf, definitionsOf, entitiesOfTargets, nodesOf, selectionOf, solidOf, solidsOf, statsOf, treeOf } from "./model";
+import { Answers, ask } from "./asking";
 import { checkBody, isInput, patchFields, valuesOf, type FieldValue, type PanelField } from "./panel";
 import type { PluginPlatform } from "./platform";
-import { AppStore, DocStore, grantCovers, grantMatches, loadGrants, packageDigest, saveGrants, trimGrant, type Grant } from "./store";
+import { AppStore, DocStore, grantCovers, grantMatches, loadGrants, saveGrants, trimGrant, type Grant } from "./store";
 import { redactToolEvent } from "./toolEvent";
+import { viewLinesOf, type ViewLine } from "./viewLines";
 import { checkToolView, type PluginToolView } from "./toolView";
 import { readPluginZip } from "./zip";
 
 /** Ops a plugin batch may not hold: history, nesting batches, navigation, whole-document replacement. */
+/** What the followers add to a transform (PluginManager.planTransform). */
+export interface PlannedFollow {
+  /** The ops following a transform or preceding a deletion in one batch. */
+  ops: unknown[];
+  /** Called with the batch's outcomes (null when the batch was refused). */
+  after(outcomes: unknown[] | null): Promise<void>;
+}
+
+/**
+ * The one transform of instances in a batch's ops, the move the followers are asked about: the
+ * plain Move, or the transform in a batch with sections or sketch geometry along. Null when the
+ * ops hold none, or two or more (no tool builds such a batch today: xform.ts makes one; those are not followed).
+ */
+export function movingIn(ops: unknown[]): { nodes: number[]; transform: unknown } | null {
+  const moves = ops.filter((o) => isObj(o) && o.op === "transform" && Array.isArray(o.nodes) && o.nodes.length > 0);
+  if (moves.length !== 1) return null;
+  const m = moves[0] as { nodes: number[]; xform: unknown };
+  return { nodes: m.nodes, transform: m.xform };
+}
+
+/** Each placeholder in a follower's op, moved along by `by` (its ops come after the transform in one batch). */
+export function shiftRefs(v: unknown, by: number): unknown {
+  return remapRefs(v, (i) => i + by);
+}
+
+function remapRefs(v: unknown, index: (i: number) => number): unknown {
+  if (Array.isArray(v)) return v.map((x) => remapRefs(x, index));
+  if (!isObj(v)) return v;
+  if (typeof v.$ref === "number" && typeof v.path === "string" && Object.keys(v).length === 2) return { $ref: index(v.$ref), path: v.path };
+  const out: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v)) out[k] = remapRefs(x, index);
+  return out;
+}
+
 export const FORBIDDEN_OPS = new Set(["undo", "redo", "batch", "set_context", "leave_context", "restore"]);
 /** Most ops one batch may hold (crates/kernel/src/refbatch.rs MAX_OPS; lane 16: was 10,000). */
 export const MAX_BATCH_OPS = 2_000;
@@ -139,6 +176,9 @@ export interface PluginEntry {
   digest: string;
   /** The bundled sample this plugin takes the place of (same id), by name. */
   replaces?: string;
+  /** It was enabled, and these files ask for more than was granted: what is new (as `lastError`
+   * lists it) and the permissions that is under. The app asks the person once, at start. */
+  more?: { text: string[]; permissions: Permission[] };
   /** Why the package cannot be used. */
   errors: string[];
   location?: string;
@@ -265,10 +305,12 @@ export function batchCounts(ops: unknown[], state: DocState | null | undefined, 
 }
 
 /** What the permission dialog lists for a manifest. */
-export function permissionLines(m: Manifest): { permission: Permission; title: string; detail: string }[] {
+export function permissionLines(m: Manifest): { permission: Permission; title: string; detail: string; items?: string[] }[] {
   // Lane 17: each net entry as what it reaches ("https://api.example.com", "any port on
-  // localhost (http or https)"), not as written.
-  return m.permissions.map((p) => ({ permission: p, ...PERMISSION_TEXT[p], detail: p === "net" ? `${PERMISSION_TEXT.net.detail}: ${m.net.map(describeNetEntry).join(", ")}` : PERMISSION_TEXT[p].detail }));
+  // localhost (http or https)"), not as written. "Work with other plugins" lists each ask
+  // ("Ask <plugin id>: <request id>") and each answer ("Answer: <title>") on a line of its own:
+  // titles are the plugin's own words, so they are not run together with the app's.
+  return m.permissions.map((p) => ({ permission: p, ...PERMISSION_TEXT[p], detail: p === "net" ? `${PERMISSION_TEXT.net.detail}: ${m.net.map(describeNetEntry).join(", ")}` : PERMISSION_TEXT[p].detail, ...(p === "plugins" ? { items: pluginsItems(m) } : {}) }));
 }
 
 export class PluginManager {
@@ -276,7 +318,15 @@ export class PluginManager {
   /** Bytes each plugin downloaded in the current minute (net.fetch). */
   private netUsage = new Map<string, { start: number; bytes: number }>();
   private hosts = new Map<string, PluginHost>();
+  /** Registered followers by plugin ID. */
+  private deleteFollowers = new Set<string>();
+  private followers = new Set<string>();
+  /** The requests each running plugin has registered an answer for (plugin.answer). */
+  private answers = new Answers();
   private grants: Record<string, Grant> = loadGrants();
+  /** The sample plugins: loading them (bundled.ts) and whether they are listed yet. */
+  private samples: Promise<void> | null = null;
+  private samplesListed = false;
   readonly doc = new DocStore();
   readonly commands = new Map<string, CommandState>();
   readonly panels = new Map<string, PanelState>();
@@ -357,23 +407,49 @@ export class PluginManager {
       return;
     }
     this.inited = true;
-    for (const files of Object.values(bundledPlugins())) this.add(files, "bundled");
+    // The samples come before installed plugins, so an installed copy of one of them says what it replaces.
     if (this.platform) {
       try {
-        for (const f of await this.platform.list()) this.addPrepared(await preparePackage(f.files, "installed", f.location), "installed", f.location);
+        const found = await this.platform.list();
+        if (found.length || Object.keys(this.grants).length) await this.loadSamples();
+        for (const f of found) this.addPrepared(await preparePackage(f.files, "installed", f.location), "installed", f.location);
       } catch (e) {
         this.bridge.status(`Plugins: could not read the installed plugins: ${e instanceof Error ? e.message : String(e)}`, "warning");
       }
-    }
+    } else if (Object.keys(this.grants).length) await this.loadSamples();
     this.changed();
     await Promise.all(this.list().filter((e) => e.enabled).map((e) => this.start(e.id)));
   }
 
+  /** List the sample plugins (once; they load on first need). Samples are listed before any other plugin is added. */
+  loadSamples(): Promise<void> {
+    if (!this.samples) {
+      this.samples = bundledPlugins().then(
+        async (all) => {
+          for (const files of Object.values(all)) await this.add(files, "bundled");
+          this.samplesListed = true;
+          this.changed();
+        },
+        (err: unknown) => {
+          this.samples = null;
+          this.bridge.status(`Plugins: the sample plugins could not be loaded (${err instanceof Error ? err.message : String(err)}). Reload the page to try again.`, "warning");
+          this.changed();
+        },
+      );
+      this.changed();
+    }
+    return this.samples;
+  }
+
+  /** True while the sample plugins are on their way (the Plugins pane says so). */
+  samplesPending(): boolean {
+    return !this.samplesListed && this.samples !== null;
+  }
+
   /** Add (or replace) a plugin from its files, checked here (the bundled samples: small).
    * Returns the entry. */
-  add(files: Record<string, string>, source: PluginSource, location?: string): PluginEntry {
-    const result = loadPackage(files, source, location);
-    return this.addPrepared({ result, digest: result.ok ? packageDigest(result.pkg.files) : "" }, source, location);
+  async add(files: Record<string, string>, source: PluginSource, location?: string): Promise<PluginEntry> {
+    return this.addPrepared(await preparePackage(files, source, location), source, location);
   }
 
   /** Add (or replace) a plugin already checked (lane 16: large packages are checked in a
@@ -393,13 +469,13 @@ export class PluginManager {
     // Lane 17: a grant that holds for these files shrinks to what they ask for, so a
     // permission (or a net entry) dropped and asked for again later needs the person again.
     if (r.ok && grant && matches) {
-      const trimmed = trimGrant(grant, r.pkg.manifest.permissions, r.pkg.manifest.net);
+      const trimmed = trimGrant(grant, r.pkg.manifest.permissions, r.pkg.manifest.net, r.pkg.manifest.asks);
       if (trimmed !== grant) {
         this.grants[id] = grant = trimmed;
         saveGrants(this.grants);
       }
     }
-    const covers = r.ok && grantCovers(grant, r.pkg.manifest.permissions, r.pkg.manifest.net);
+    const covers = r.ok && grantCovers(grant, r.pkg.manifest.permissions, r.pkg.manifest.net, r.pkg.manifest.asks);
     const entry: PluginEntry = r.ok
       ? { id, name: r.pkg.manifest.name, version: r.pkg.manifest.version, source, pkg: r.pkg, digest, errors: [], location, enabled: covers && matches, status: "disabled", lastError: null, logs: prev?.logs ?? [] }
       : { id, name: r.name, version: "", source, pkg: null, digest, errors: r.errors, location, enabled: false, status: "invalid", lastError: r.errors[0] ?? null, logs: prev?.logs ?? [] };
@@ -407,8 +483,15 @@ export class PluginManager {
     // Asking for more than was granted turns it off until granted again.
     if (r.ok && grant && !covers) {
       const g = grant;
-      const more = [...r.pkg.manifest.permissions.filter((p) => !g.permissions.includes(p)), ...r.pkg.manifest.net.filter((n) => !(g.net ?? []).includes(n)).map((n) => `net ${n}`)];
+      const more = [...r.pkg.manifest.permissions.filter((p) => !g.permissions.includes(p)), ...r.pkg.manifest.net.filter((n) => !(g.net ?? []).includes(n)).map((n) => `net ${n}`), ...r.pkg.manifest.asks.filter((a) => !(g.asks ?? []).includes(askKey(a))).map(describeAsk)];
       entry.lastError = `This version asks for more (${more.join(", ")}): enable it again to allow that.`;
+      // Only for the files the grant was for (a bundled plugin's update): other files with the
+      // same id get the full dialog from the Plugins pane, never a prompt at start.
+      if (matches) {
+        const newNet = r.pkg.manifest.net.some((n) => !(g.net ?? []).includes(n));
+        const newAsk = r.pkg.manifest.asks.some((a) => !(g.asks ?? []).includes(askKey(a)));
+        entry.more = { text: more, permissions: r.pkg.manifest.permissions.filter((p) => !g.permissions.includes(p) || (p === "net" && newNet) || (p === "plugins" && newAsk)) };
+      }
     }
     // A grant is for the package the person enabled, not for its id: other files with the
     // same id (a replacement zip, an update, a zip claiming a bundled sample's id) wait for
@@ -420,6 +503,7 @@ export class PluginManager {
 
   /** Install (or load for this session) a plugin from a .zip. */
   async installZip(bytes: Uint8Array, opts: { session: boolean }): Promise<PluginEntry> {
+    await this.loadSamples();
     const { files } = readPluginZip(bytes);
     const source = opts.session ? "session" : "installed";
     const p = await preparePackage(files, source);
@@ -442,6 +526,7 @@ export class PluginManager {
   /** Desktop: load a plugin folder (read again on Reload). */
   async loadFolder(): Promise<PluginEntry | null> {
     if (!this.platform?.pickFolder) throw new Error("folders can be loaded in the desktop app");
+    await this.loadSamples();
     const f = await this.platform.pickFolder();
     if (!f) return null;
     const p = await preparePackage(f.files, "unpacked", f.location);
@@ -455,6 +540,7 @@ export class PluginManager {
 
   /** Load a plugin from files for this session (tests, developer hooks). */
   async loadSession(files: Record<string, string>): Promise<PluginEntry> {
+    await this.loadSamples();
     const p = await preparePackage(files, "session");
     const r = p.result;
     if (r.ok && this.hosts.has(r.pkg.manifest.id)) this.stop(r.pkg.manifest.id, null);
@@ -468,14 +554,21 @@ export class PluginManager {
 
   /** Enable (the person approved the permissions the dialog showed) and start. */
   async enable(id: string): Promise<void> {
+    if (!this.entries.has(id)) await this.loadSamples();
     const e = this.entries.get(id);
     if (!e?.pkg) throw new Error(e ? e.errors.join("; ") : `no plugin ${id}`);
-    this.grants[id] = { version: e.pkg.manifest.version, permissions: [...e.pkg.manifest.permissions], ...(e.pkg.manifest.net.length ? { net: [...e.pkg.manifest.net] } : {}), digest: e.digest, source: e.source, ...(e.location ? { location: e.location } : {}) };
+    this.grants[id] = { version: e.pkg.manifest.version, permissions: [...e.pkg.manifest.permissions], ...(e.pkg.manifest.net.length ? { net: [...e.pkg.manifest.net] } : {}), ...(e.pkg.manifest.asks.length ? { asks: e.pkg.manifest.asks.map(askKey) } : {}), digest: e.digest, source: e.source, ...(e.location ? { location: e.location } : {}) };
     saveGrants(this.grants);
     e.enabled = true;
     e.lastError = null;
+    delete e.more;
     this.changed();
     await this.start(id);
+  }
+
+  /** The plugins that were on and are off because their files now ask for more (PluginEntry.more). */
+  askingMore(): PluginEntry[] {
+    return this.list().filter((e) => e.pkg && !e.enabled && e.more);
   }
 
   disable(id: string): void {
@@ -515,8 +608,13 @@ export class PluginManager {
     new AppStore(id).clear();
     this.entries.delete(id);
     // A bundled sample of the same id comes back.
-    const bundled = Object.values(bundledPlugins()).find((f) => loadPackage(f, "bundled").ok && (loadPackage(f, "bundled") as { pkg: PluginPackage }).pkg.manifest.id === id);
-    if (bundled) this.add(bundled, "bundled");
+    for (const files of Object.values(await bundledPlugins())) {
+      const r = await loadPackage(files, "bundled");
+      if (r.ok && r.pkg.manifest.id === id) {
+        await this.add(files, "bundled");
+        break;
+      }
+    }
     this.changed();
   }
 
@@ -552,6 +650,9 @@ export class PluginManager {
   }
 
   private stop(id: string, reason: string | null, status: HostStatus = "stopped"): void {
+    this.deleteFollowers.delete(id);
+    this.followers.delete(id);
+    this.answers.drop(id);
     const host = this.hosts.get(id);
     if (host) {
       host.stop(reason, status);
@@ -562,6 +663,7 @@ export class PluginManager {
   }
 
   private dropContributions(id: string): void {
+    this.answers.drop(id);
     for (const m of [this.commands, this.panels, this.tools] as Map<string, { plugin: string }>[]) for (const [k, v] of m) if (v.plugin === id) m.delete(k);
     const active = this.bridge.activeTool();
     if (active.startsWith(`plugin:${id}/`)) this.bridge.activateTool("select");
@@ -600,6 +702,37 @@ export class PluginManager {
     }
   }
 
+  /** The lines running plugins add to the 3D view's right-click menu for a right-click (worked out from the manifests; no plugin is called). */
+  viewLines(onFace: boolean): ViewLine[] {
+    const running = [...this.hosts.values()].filter((h) => h.alive && h.has("model.read")).map((h) => h.pkg.manifest);
+    return viewLinesOf(running, this.commands, onFace);
+  }
+
+  /** Run a plugin's command from its line in the view's menu, told what was clicked (`at`, from `viewClick`). */
+  async runViewLine(line: ViewLine, at: Data): Promise<void> {
+    const c = this.commands.get(line.key);
+    const host = c ? this.hosts.get(c.plugin) : undefined;
+    // The plugin stopped since the menu opened (its commands went with it), or is not allowed what `at` tells.
+    if (!c || !host || !host.alive || !host.has("model.read")) {
+      this.bridge.status(`${line.plugin} is not running.`, "warning");
+      return;
+    }
+    try {
+      await host.call("command", [c.id, at], c.title);
+    } catch (e) {
+      this.bridge.status(`${c.pluginName}: "${c.title}" failed: ${e instanceof Error ? e.message : String(e)}`, "error");
+    }
+  }
+
+  /** Ask only our bundled cabinet editor to finish its live edits before serializing.
+   * Unlike an ordinary panel click, a refusal has to reach the file writer. */
+  async finishCabinetEdits(plugin: string, queued: boolean): Promise<void> {
+    if (this.entries.get(plugin)?.source !== "bundled" || !this.panels.has(`${plugin}/cabinet`)) return;
+    const host = this.hosts.get(plugin);
+    if (!host) throw new Error("The cabinet editor stopped. Check the last edit and save again.");
+    await host.call("panel.action", ["cabinet", "prepareSave", { queued }], "Finish cabinet edits");
+  }
+
   /** A panel field changed (by the person) or a button was pressed. */
   async panelEvent(key: string, kind: "change" | "action", fieldId: string, value?: FieldValue): Promise<void> {
     const p = this.panels.get(key);
@@ -613,6 +746,87 @@ export class PluginManager {
     } catch (e) {
       this.bridge.status(`${p.pluginName}: ${e instanceof Error ? e.message : String(e)}`, "error");
     }
+  }
+
+  /** Whether any plugin follows transforms (so a transform is checked for their ops first); `except`: a plugin's own batches are not followed by itself. */
+  hasFollowers(except?: string): boolean {
+    for (const id of this.followers) if (id !== except) return true;
+    return false;
+  }
+
+  /**
+   * What the followers add to a batch of ops that moves instances (`movingIn`): the plan for its
+   * one transform, with the followers' ops after all of `ops`. Null when the batch moves nothing a
+   * follower adds to. The app's Move and a plugin's own batch both go through here, so the two
+   * cannot drift. `except`: the plugin whose batch it is; it does not follow itself.
+   */
+  planBatch(ops: unknown[], except?: string): Promise<PlannedFollow | null> {
+    const moving = movingIn(ops);
+    if (!moving || !this.hasFollowers(except)) return Promise.resolve(null);
+    return this.planTransform(moving, ops.length, except);
+  }
+
+  /**
+   * The ops the followers add to a transform the person is committing (model.followTransforms),
+   * for one batch with the transform as op 0: `ops` are after it, with their placeholders moved
+   * along; `after` hears the outcomes of that batch (null when it was refused). Null when no
+   * follower adds anything. A follower that refuses (or stops) refuses the transform: it throws.
+   * `base`: how many ops come before them in the batch (the transform, or the ops it is in).
+   * `except`: a plugin that is not asked (its own batch).
+   */
+  async planTransform(move: { nodes: number[]; transform: unknown }, base = 1, except?: string): Promise<PlannedFollow | null> {
+    return this.planFollow(this.followers, "transform.plan", move as Data, base, except);
+  }
+
+  hasDeleteFollowers(): boolean {
+    return this.deleteFollowers.size > 0;
+  }
+
+  /** Only the editor calls this. A plugin replacing a component also deletes the old node. */
+  async planDelete(nodes: number[]): Promise<PlannedFollow | null> {
+    const plan = await this.planFollow(this.deleteFollowers, "delete.plan", nodes, 0);
+    if (!plan) return null;
+    // Create replacements before freeing any IDs. Otherwise the kernel can allocate different
+    // component IDs in its validation pass and the committed batch. Keep callback order intact.
+    const create: number[] = [], remove: number[] = [];
+    plan.ops.forEach((op, i) => (isObj(op) && op.op === "delete_node" ? remove : create).push(i));
+    if (!remove.length || !create.length) return plan;
+    const order = [...create, ...remove];
+    const index: number[] = [];
+    order.forEach((i, j) => { index[i] = j; });
+    return {
+      ops: order.map((i) => remapRefs(plan.ops[i], (j) => index[j])),
+      after: (outcomes) => plan.after(outcomes && index.map((j) => outcomes[j])),
+    };
+  }
+
+  private async planFollow(followers: Set<string>, method: string, payload: Data, base: number, except?: string): Promise<PlannedFollow | null> {
+    const hosts = [...followers].filter((id) => id !== except).map((id) => this.hosts.get(id)).filter((h): h is PluginHost => !!h && h.alive);
+    // The plugins read the model as the edits already on their way leave it (as their reads do).
+    if (hosts.length) await this.bridge.settled();
+    const ops: unknown[] = [];
+    const parts: { host: PluginHost; plan: number; from: number; count: number }[] = [];
+    for (const host of hosts) {
+      const name = this.entries.get(host.id)?.name ?? host.id;
+      const got = (await host.call(method, [payload], `${name}: follow`)) as { id: number; ops: unknown[] } | null;
+      if (!got || !Array.isArray(got.ops) || !got.ops.length) continue;
+      const from = base + ops.length;
+      ops.push(...got.ops.map((op) => shiftRefs(op, from)));
+      parts.push({ host, plan: got.id, from, count: got.ops.length });
+    }
+    if (!parts.length) return null;
+    return {
+      ops,
+      after: async (outcomes) => {
+        for (const p of parts) {
+          try {
+            await p.host.call("transform.after", [p.plan, outcomes ? outcomes.slice(p.from, p.from + p.count) : null] as Data[]);
+          } catch (e) {
+            this.bridge.status(`${this.entries.get(p.host.id)?.name ?? p.host.id}: ${e instanceof Error ? e.message : String(e)}`, "error");
+          }
+        }
+      },
+    };
   }
 
   /** Whether a plugin tool's events may carry the model (its plugin has `model.read`). */
@@ -646,7 +860,7 @@ export class PluginManager {
     const m = host.pkg.manifest;
     const b = this.bridge;
     const state = () => b.scene()?.state ?? null;
-    const declared = (kind: "commands" | "panels" | "tools", id: unknown) => {
+    const declared = (kind: "commands" | "panels" | "tools" | "requests", id: unknown) => {
       const found = typeof id === "string" ? (m.contributes[kind] as { id: string }[]).find((c) => c.id === id) : undefined;
       if (!found) throw new PluginRefusal(`plugin.json declares no ${kind.slice(0, -1)} ${JSON.stringify(id)} under contributes.${kind}`, "invalid");
       return found;
@@ -696,6 +910,9 @@ export class PluginManager {
         } catch (e) {
           throw new PluginRefusal(e instanceof Error ? e.message : String(e), "invalid");
         }
+        // Check here, with no worker round trip between the check and selection.
+        if (p.ifEmpty !== undefined && typeof p.ifEmpty !== "boolean") throw new PluginRefusal("ifEmpty must be a boolean", "invalid");
+        if (p.ifEmpty && b.selection().length) return null;
         const seen = new Set<string>();
         b.select(
           es.flatMap((e) => {
@@ -728,6 +945,15 @@ export class PluginManager {
         const c: CutList = await k.cutList({ rounding, visible_only: !!p.visibleOnly });
         return cutListOf(c) as unknown as Data;
       }
+      case "model.followDeletes": {
+        if (!host.has("model.read")) throw new PluginRefusal("Following deletes requires model.read", "permission");
+        this.deleteFollowers.add(host.id);
+        return null;
+      }
+      case "model.followTransforms": {
+        this.followers.add(host.id);
+        return null;
+      }
       case "model.batch": {
         const name = p.name;
         if (typeof name !== "string" || !name.trim() || name.length > 80) throw new PluginRefusal("a batch needs a name of 1 to 80 characters", "invalid");
@@ -737,16 +963,32 @@ export class PluginManager {
           if (!isObj(op) || typeof op.op !== "string") throw new PluginRefusal(`op ${i} is not an op (an object with "op")`, "invalid");
           if (FORBIDDEN_OPS.has(op.op)) throw new PluginRefusal(`op ${i}: "${op.op}" cannot be part of a plugin batch (history and navigation belong to the person)`, "invalid");
         });
+        // A batch that moves instances is followed by the other plugins' followers (a base
+        // frame goes with the cabinet the room's Place moves), as the app's own Move is: their
+        // ops ride in the same batch, one undo step. A follower that refuses refuses the batch.
+        let planned: PlannedFollow | null = null;
+        try {
+          planned = await this.planBatch(p.ops, host.id);
+        } catch (e) {
+          const reason = e instanceof Error ? e.message : String(e);
+          if (host.signal.aborted) throw new PluginRefusal(reason, "stopped");
+          throw new PluginRefusal(`not moved: ${host.has("model.read") ? reason : "a plugin that follows the move refused it"}`, "refused");
+        }
+        const ops = planned ? [...p.ops, ...planned.ops] : p.ops;
         // Lane 16b: the model's count limits, before anything is sent.
         try {
-          checkCounts(batchCounts(p.ops, b.scene()?.state, b.scene()));
+          checkCounts(batchCounts(ops, b.scene()?.state, b.scene()));
         } catch (e) {
           if (e instanceof ModelLimitError) throw new PluginRefusal(`${e.message}: split the work, or remove some first`, "too_large");
           throw e;
         }
         try {
-          return (await b.applyBatch(name.trim(), p.ops, host.name, host.signal)) as unknown as Data;
+          const outcomes = await b.applyBatch(name.trim(), ops, host.name, host.signal);
+          await planned?.after(outcomes);
+          // The plugin hears the outcomes of its own ops, in its own order: the followers' are theirs.
+          return (planned ? outcomes.slice(0, p.ops.length) : outcomes) as unknown as Data;
         } catch (e) {
+          await planned?.after(null);
           const reason = e instanceof Error ? e.message : String(e);
           if (host.signal.aborted) throw new PluginRefusal(reason, "stopped");
           // Lane 17: the kernel's reason names the model ("no face #12 on object 7", a
@@ -759,13 +1001,22 @@ export class PluginManager {
         }
       }
 
+      // -- other plugins (asking.ts)
+      case "plugins.answer": {
+        const r = declared("requests", p.id) as { id: string };
+        this.answers.add(m.id, r.id);
+        return null;
+      }
+      case "plugins.ask":
+        return ask(host, p, (id) => this.hosts.get(id), this.answers);
+
       // -- the window
       case "ui.registerCommand": {
         const c = declared("commands", p.id) as { id: string; title: string };
         const key = `${m.id}/${c.id}`;
         // Registering the same command again changes nothing (and redraws nothing).
         if (this.commands.has(key)) return null;
-        this.commands.set(key, { key, plugin: m.id, pluginName: m.name, id: c.id, title: c.title, group: m.contributes.menus.find((x) => x.command === c.id)?.group, shortcut: shortcutFor("command", c.id) });
+        this.commands.set(key, { key, plugin: m.id, pluginName: m.name, id: c.id, title: c.title, group: m.contributes.menus.find((x) => x.command === c.id && x.where !== "view")?.group, shortcut: shortcutFor("command", c.id) });
         this.changed();
         return null;
       }

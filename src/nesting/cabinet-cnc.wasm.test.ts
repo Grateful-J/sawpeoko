@@ -47,6 +47,44 @@ async function doc(): Promise<Doc> {
 }
 
 run("a cabinet to the CNC router", () => {
+  it("nests the edge pull pilots on the back and exports the blind depth on banded and unbanded fronts", async () => {
+    const d = await doc();
+    for (const band of [false,true]) {
+      const s = applyPreset(defaults(false), "mixed", false);
+      const p = plan({...s, band, bandFronts:band ? "1" : "none", doorPull:"goldenwarm", drawerPull:"goldenwarm",
+        edgeSetback:.009, edgeDiameter:.0025, edgeDepth:.011},false);
+      expect(p.error).toBeNull();
+      const op = importOp(p.parts, [band?1:0,0,0], s.name, s.name, Object.values(MATERIALS));
+      d.apply_named_batch(JSON.stringify({ name:"Generate cabinet", ops:[op] }));
+    }
+    const lib = (JSON.parse(d.nest("{}")) as Nesting).library;
+    d.apply_op(JSON.stringify(sheetSetOps(lib,48*.0254,48*.0254).op));
+    d.apply_op(JSON.stringify({op:"set_nest_settings",settings:{...lib.settings,...cncSettings(false)}}));
+    const n = JSON.parse(d.nest("{}")) as Nesting;
+    expect(n.unplaced).toEqual([]);
+    const st = JSON.parse(d.state_json()) as DocState;
+    const measured = await measureNest({
+      faces: async o=>JSON.parse(d.faces_json(o)) as FaceInfo[],
+      outline: async (_k,owner,index)=>JSON.parse(d.outline("face",owner,index)) as V3[][],
+    },st.graph.objects,n);
+    expect(measured.skipped).toEqual([]);
+    const fronts = n.pieces.flatMap(p=>p.placements).filter(q=>/door|Drawer front/.test(q.name));
+    expect(fronts).toHaveLength(6);
+    for (const front of fronts) {
+      const f = measured.features.get(front.tag)!;
+      const pilots = f.drills.filter(h=>Math.abs(h.diameter-.0025)<1e-6);
+      expect(pilots).toHaveLength(2);
+      const [a,b] = pilots.map(h=>h.center);
+      expect(Math.hypot(b[0]-a[0], b[1]-a[1])).toBeCloseTo(.128,6);
+      expect(pilots.every(h=>!h.through && Math.abs(h.depth-.011)<1e-6)).toBe(true);
+      expect(f.flip.drills).toEqual([]);
+      if (/door/.test(front.name)) expect(f.drills.some(h=>Math.abs(h.diameter-.035)<1e-6)).toBe(true);
+    }
+    const dxf = n.pieces.map((_,piece)=>nestingDxf(n,"lwpolyline",measured.features,{piece})).join("\n");
+    expect(dxf).toContain("DRILL_D2.5MM_11MM");
+    expect(dxf).not.toContain("DRILL_D2.5MM_THRU");
+  }, 60_000);
+
   it("drawer-over-door base and drawer base: every hole a circle at its Blum size, nothing left out", async () => {
     const d = await doc();
     let x = 0;

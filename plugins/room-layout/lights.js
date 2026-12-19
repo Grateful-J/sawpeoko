@@ -89,6 +89,9 @@ export function driverWatts(volts) {
   return volts > 20 && volts <= 30 ? Math.min(cap, 4 * volts) : cap;
 }
 
+/** The reason Class 2 outputs are not tied together, with its code citation: shown folded under "Why?", never in the line itself. */
+export const TIED_WHY = "Class 2 outputs may not be tied together (NEC 725.121(B)).";
+
 /**
  * A strip: its voltage, watts per metre at full output, cut interval and width (mm), the longest
  * run one feed takes (m), its reel (m), and whether it is addressable (a data wire from a controller).
@@ -243,13 +246,14 @@ function sOf(room, r, t) {
 
 /**
  * The lit lengths: each wall run's cabinets that touch (within JOIN) with their bottoms level
- * (within JOIN), left to right, less those left out. Runs on half walls take none (uppers hang
+ * (within JOIN), left to right, less those left out. Their boxes have any laminate under them on (laminated.js), so
+ * `z0` is the face the channel is fixed to; `laminated` says one of them has some. Runs on half walls take none (uppers hang
  * on room walls).
  * @param {Room} room @param {Map<string, Member[]>} byRun @param {Set<string>} [skip] labels left out
- * @returns {{ run: Run, labels: string[], t0: number, t1: number, z0: number, z1: number }[]}
+ * @returns {{ run: Run, labels: string[], t0: number, t1: number, z0: number, z1: number, laminated: boolean }[]}
  */
 export function litLengths(room, byRun, skip = new Set()) {
-  /** @type {{ run: Run, labels: string[], t0: number, t1: number, z0: number, z1: number }[]} */
+  /** @type {{ run: Run, labels: string[], t0: number, t1: number, z0: number, z1: number, laminated: boolean }[]} */
   const out = [];
   for (const r of room.runs) {
     if (r.kind !== "wall" || typeof r.wall !== "number") continue;
@@ -260,7 +264,7 @@ export function litLengths(room, byRun, skip = new Set()) {
       .filter((m) => !skip.has(m.label))
       .filter((m) => !all.some((o) => o !== m && Math.min(o.t1, m.t1) - Math.max(o.t0, m.t0) > JOIN && zOf(o)[1] <= zOf(m)[0] + JOIN))
       .sort((a, b) => a.t0 - b.t0);
-    /** @type {{ run: Run, labels: string[], t0: number, t1: number, z0: number, z1: number } | null} */
+    /** @type {{ run: Run, labels: string[], t0: number, t1: number, z0: number, z1: number, laminated: boolean } | null} */
     let cur = null;
     let lastZ = 0;
     for (const m of list) {
@@ -272,8 +276,9 @@ export function litLengths(room, byRun, skip = new Set()) {
         cur.t1 = Math.max(cur.t1, m.t1);
         cur.z0 = Math.min(cur.z0, z0);
         cur.z1 = Math.max(cur.z1, z1);
+        cur.laminated ||= !!m.cab.under;
       } else {
-        cur = { run: r, labels: [m.label], t0: m.t0, t1: m.t1, z0, z1 };
+        cur = { run: r, labels: [m.label], t0: m.t0, t1: m.t1, z0, z1, laminated: !!m.cab.under };
         out.push(cur);
       }
     }
@@ -310,7 +315,7 @@ const fewest = (pieces, most) => Math.max(1, Math.ceil(pieces / Math.max(1, most
  * @typedef {{ piece: number, end: "left" | "right", from: number, length: number, watts: number, amps: number, wire: number, gauge: { awg: number, drop: number, pct: number } | null, driver: number }} Section
  * @typedef {{ id: string, run: string, labels: string[], span: number, strip: number, pieces: number, watts: number, amps: number,
  *   feedEnd: "left" | "right" | "both", parts: number, sections: Section[], data: number | null, overCounter: number | null, underCeiling: number,
- *   error: string | null, warnings: string[] }} Lit
+ *   error: string | null, warnings: string[], laminated: boolean }} Lit
  * @typedef {{ watts: number, load: number, sections: string[] }} Driver
  */
 
@@ -382,7 +387,7 @@ export function planLights(room, byRun, opts) {
     const watts = stripLen * strip.wPerM;
     const counter = counterUnder(L.run, L.t0, L.t1);
     /** @type {Lit} */
-    const one = { id, run: L.run.id, labels: L.labels, span, strip: stripLen, pieces, watts, amps: watts / V, feedEnd: "left", parts: 0, sections: [], data: null, overCounter: counter == null ? null : L.z0 - counter, underCeiling: room.walls.height - L.z1, error: null, warnings: [] };
+    const one = { id, run: L.run.id, labels: L.labels, span, strip: stripLen, pieces, watts, amps: watts / V, feedEnd: "left", parts: 0, sections: [], data: null, overCounter: counter == null ? null : L.z0 - counter, underCeiling: room.walls.height - L.z1, error: null, warnings: [], laminated: L.laminated };
     lit.push(one);
     if (!pieces) {
       one.error = `${L.labels.join(", ")}: too short for one ${strip.cutMm} mm segment.`;
@@ -397,7 +402,7 @@ export function planLights(room, byRun, opts) {
       continue;
     }
     one.parts = parts.length;
-    if (parts.length > 1) one.warnings.push(`${id} draws ${watts.toFixed(0)} W, more than one ${rating} W Class 2 driver at ${MARGIN * 100}%: it is ${parts.length} pieces, each on its own driver${strip.data ? " and controller" : ""}. Cut the + and − between them${strip.data ? "; the data too, each piece wired to its own controller" : ""}: Class 2 outputs may not be tied together (NEC 725.121(B)).`);
+    if (parts.length > 1) one.warnings.push(`${id} draws ${watts.toFixed(0)} W, more than one ${rating} W Class 2 driver at ${MARGIN * 100}%: it is ${parts.length} pieces, each on its own driver${strip.data ? " and controller" : ""}. Cut the + and − between them${strip.data ? "; the data too, each piece wired to its own controller" : ""}.`);
     // Each piece fed from whichever of its own ends has the shorter wire (a piece's feeds may not
     // come out of the wall over a window: its other end may). Its sections then run from there.
     const wall = /** @type {number} */ (L.run.wall);

@@ -3,7 +3,7 @@
 // A person draws a room from a tape: typed lengths that do not add up leave the last wall short of
 // the first corner, or two opposite walls of a "square" room a few inches apart. This says so, and
 // can correct a length (the points after the wall move with it) or close the last gap. Pure.
-import { chainAt, chainsOf, ownCount, roomSide, seg, TOL, wallCount } from "./room.js";
+import { chainAt, chainsOf, halfOf, ownCount, roomSide, seg, signedArea, TOL, wallCount } from "./room.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").V2} V2 */
@@ -29,6 +29,52 @@ export function closure(room) {
   const near = (/** @type {V2} */ p, /** @type {V2} */ q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 0.025;
   const h = room.halves.find((x) => (near(x.a, a) && near(x.b, b)) || (near(x.a, b) && near(x.b, a)));
   return { closed: !!h, gap, by: h ? h.id : null };
+}
+
+const DEG = Math.PI / 180;
+/** An L has its room in the corner, not round the back of it: a chain that turns by about a right angle says where its room is. */
+const BEND = 80 * DEG;
+/** A chain that turns right back (a U or more) goes round its room. Two right angles, less a little for a room not quite square. */
+const WRAP = 170 * DEG;
+/** Less floor than this inside the chain is a column or a chimney boxed in, with the room rightly round it: 2 m2 (a starting value). */
+const FLOOR = 2;
+
+/** How far a chain of points turns in all, from its first wall to its last: more than 0 to the left. @param {V2[]} pts */
+function turnOf(pts) {
+  let sum = 0;
+  for (let i = 1; i + 1 < pts.length; i++) {
+    const p = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]];
+    const q = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]];
+    sum += Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]);
+  }
+  return sum;
+}
+
+/** The side an open chain of walls bends round: 1 its left, -1 its right, 0 when it does not say (a straight wall, a jog, or
+ * one that turns one way and encloses the other). @param {V2[]} pts @param {number} [least] the least it has to turn */
+export function bendSide(pts, least = BEND) {
+  const turn = turnOf(pts);
+  const side = Math.sign(turn);
+  return Math.abs(turn) >= least && side === Math.sign(signedArea(pts)) ? side : 0;
+}
+
+/** The first wall of each open chain that goes round a room and has the room on its outside: every run on it, and every
+ * cabinet, would stand outside the house. @param {Room} room @returns {number[]} */
+export function insideOut(room) {
+  /** @type {number[]} */
+  const out = [];
+  let i = 0;
+  for (const c of chainsOf(room.walls)) {
+    const side = c.closed ? 0 : bendSide(c.pts, WRAP);
+    if (side && side !== roomSide(c) && Math.abs(signedArea(c.pts)) / 2 >= FLOOR) out.push(i);
+    i += ownCount(c);
+  }
+  return out;
+}
+
+/** What the check says of walls with the room on their outside, with the button that turns them. @param {Room} room @returns {import("./room.js").Finding[]} */
+export function insideFindings(room) {
+  return insideOut(room).map((wall) => ({ tone: "error", text: "The room is set to the outside of these walls: cabinets would stand outside the house.", fix: { kind: "turn", wall } }));
 }
 
 /** The opposite walls of a closed four-wall room whose corners are square (within 2 degrees) that differ in length by more
@@ -69,6 +115,26 @@ export function setWallLength(room, i, len) {
   return { ...room, walls: c ? { ...w, more: w.more?.map((x, j) => (j === c - 1 ? { ...x, pts } : x)) } : { ...w, pts } };
 }
 
+/** A wall's length changed, as the panel's Length field and the Pick tool's typed length both do. A room wall keeps its
+ * direction and the corners after it move (setWallLength). A half wall keeps its direction and its start, and is refused
+ * when its runs reach past the new end. Refused with why, never a guess. @param {Room} room
+ * @param {{ wall: number } | { half: number }} p @param {number} metres @param {(m: number) => string} fmt
+ * @returns {{ room: Room, title: string } | { error: string }} */
+export function lengthChange(room, p, metres, fmt) {
+  if ("wall" in p) {
+    const next = setWallLength(room, p.wall, metres);
+    return next ? { room: next, title: `Wall ${p.wall + 1} ${fmt(metres)} long` } : { error: "That wall cannot be that length." };
+  }
+  const h = room.halves.find((x) => x.id === p.half);
+  if (!h) return { error: "That half wall is gone." };
+  const l = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]) || 1;
+  /** @type {V2} */
+  const b = [h.a[0] + ((h.b[0] - h.a[0]) / l) * metres, h.a[1] + ((h.b[1] - h.a[1]) / l) * metres];
+  const longest = Math.max(0, ...room.runs.filter((r) => halfOf(room, r.wall)?.half.id === h.id).map((r) => r.to));
+  if (longest > metres + TOL) return { error: `H${h.id}'s runs reach ${fmt(longest)} along it: shorten them first.` };
+  return { room: { ...room, halves: room.halves.map((x) => (x.id === h.id ? { ...x, b } : x)) }, title: `Change half wall H${h.id}` };
+}
+
 /** The room with its walls joined: the last point to the first by a wall of the gap's length. Refused (with why) when
  * the room would then be on the other side of the walls (runs and openings are on the side it is now), or there is no gap.
  * @param {Room} room @returns {{ room: Room } | { error: string }} */
@@ -78,7 +144,7 @@ export function closeGap(room) {
   const next = { ...room, walls: { ...w, closed: true } };
   const before = roomSide(w);
   const after = roomSide(next.walls);
-  if (before !== after && (room.runs.length || room.openings.length)) return { error: "Closing would put the room on the other side of the walls: use Walls on the other side first." };
+  if (before !== after && (room.runs.length || room.openings.length)) return { error: "Closing would put the room on the other side of the walls: click Room on the other side of the walls first." };
   return { room: next };
 }
 
@@ -90,9 +156,9 @@ export function sketchFindings(room, fmt) {
   /** @type {import("./room.js").Finding[]} */
   const out = [];
   const c = closure(room);
-  if (room.walls.more?.length) out.push({ tone: "info", text: `The walls are in ${chainsOf(room.walls).length} pieces. Start a wall on an open end to join them.` });
+  if (room.walls.more?.length) out.push({ tone: "info", text: `The walls are ${chainsOf(room.walls).length} separate stretches. Start a wall on an open end to join them.` });
   else if (c.closed) out.push({ tone: "info", text: c.by != null ? `The walls close, with H${c.by} across the gap.` : "The walls close." });
   else out.push({ tone: "info", text: `The walls do not close: the last corner is ${fmt(c.gap ?? 0)} from the first.`, fix: { kind: "close" } });
-  for (const d of disagree(room)) out.push({ tone: "warning", text: `Walls ${d.a} and ${d.b} should match but are ${fmt(d.la)} and ${fmt(d.lb)}.` });
+  for (const d of disagree(room)) out.push({ tone: "warning", text: `Walls ${d.a} and ${d.b} are meant to be the same length: ${fmt(d.la)} and ${fmt(d.lb)}. Change one with Pick.` });
   return out;
 }

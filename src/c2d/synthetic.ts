@@ -23,7 +23,7 @@ export function circle(layer: string, cx: number, cy: number, r: number, id = `$
 
 export function toolpath(id: number, layers: string[], o: Partial<C2dToolpath> = {}): C2dToolpath {
   return { id, name: `Toolpath ${id}`, type: "pocket_toolpath", enabled: true, groupOff: false, layers: layers.map(key), shapes: [], depth: 6.35, startDepth: 0, stockToLeave: 0, toolDiameter: 6.35,
-    offsetDir: null, flipped: false, ignoreTabs: false, tabHeight: null, breakThrough: null, passDepth: 1.5, stepover: 1, feed: 1905, plunge: 381, rpm: 18000, toolNumber: "201", toolVendor: "Carbide 3D", toolType: 0, toolAngle: 0, toolCorner: 0, ...o };
+    offsetDir: null, flipped: false, ignoreTabs: false, tabHeight: null, breakThrough: null, passDepth: 1.5, stepover: 1, feed: 1905, plunge: 381, rpm: 18000, toolNumber: "201", toolName: "", toolVendor: "Carbide 3D", toolType: 0, toolAngle: 0, toolCorner: 0, ...o };
 }
 
 export const POCKET = "POCKET_6.35MM__POCKET_WITH_1_4_IN_END_MILL_D6P35MM";

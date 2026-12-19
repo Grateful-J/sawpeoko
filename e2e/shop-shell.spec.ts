@@ -46,7 +46,7 @@ test("machine chip: 'Set up the project' with no setup, a click opens Project se
   await chip.click();
   await expect(page.getByRole("dialog", { name: "Project setup" })).toBeVisible();
   await applyDefaults(page);
-  await expect(chip).toHaveText("Shapeoko 5 Pro · 4 x 4 · track saw");
+  await expect(chip).toHaveText("Shapeoko 5 Pro · 4 × 4 ft · spindle · track saw");
 });
 
 /** A room with a base run and two cabinets on it: what plans-export.spec.ts builds. */
@@ -66,17 +66,21 @@ async function kitchen(page: Page) {
   await expect.poll(async () => await topNames(page)).toEqual(["A1 · Base 1", "A2 · Base 2"]);
 }
 
-test("Shop menu: its five entries; Build plans gives the job .zip with both PDFs, Review file the review .zip; Nesting's Build plans button gives the same", async ({ page }) => {
+test("Shop menu: its six entries, Stock opening the sheets; Build plans gives the job .zip with both PDFs, Review file the review .zip; Nesting's Build plans button gives the same", async ({ page }) => {
   test.setTimeout(240_000);
   await kitchen(page);
   const shop = bar(page).getByRole("button", { name: "Shop", exact: true });
   await shop.click();
   const menu = page.getByRole("menu", { name: "Shop" });
-  await expect(menu.locator(":scope > button")).toHaveText(["Project setup…", "CNC setup…", "Finishes…", "Build plans (PDF)…", "Review file (.zip)…"]);
-  await page.keyboard.press("Escape");
+  await expect(menu.locator(":scope > button")).toHaveText(["Project setup…", "Stock…", "CNC setup…", "Finishes…", "Build plans (PDF)…", "Review file (.zip)…"]);
+  // Stock opens from here too (it was only under Cut list > Nesting).
+  await menu.getByRole("menuitem", { name: "Stock…", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Stock" }).getByRole("table", { name: "Stock library" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Stock" }).getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog", { name: "Stock" })).toHaveCount(0);
 
   const folder = `Untitled ${today()}`;
-  const plans = [`${folder}/Plans/Install plan.pdf`, `${folder}/Plans/Assembly sheets.pdf`];
+  const plans = [`${folder}/Plans/Install plan.pdf`, `${folder}/Plans/Assembly sheets.pdf`, `${folder}/Plans/Parts checklist.pdf`];
   const a = await download(page, () => shopEntry(page, "Build plans (PDF)…"));
   expect(a.zip).toBe(`${folder}.zip`);
   expect(Object.keys(a.files)).toEqual(plans);
@@ -102,7 +106,7 @@ test("Shop menu: its five entries; Build plans gives the job .zip with both PDFs
 
 const card = (page: Page) => page.getByTestId("start-card");
 
-test("start card: on an empty model under the empty text; its buttons go to the Plugins and Cut list tabs; the setup shows a tick; Hide stays hidden after a reload", async ({ page }) => {
+test("start card: on an empty model under the empty text; its buttons go to the Kitchen and Cut list tabs; the setup shows a tick; Hide stays hidden after a reload", async ({ page }) => {
   await ready(page);
   await page.getByRole("tab", { name: "Outliner" }).click();
   const outliner = page.getByTestId("outliner");
@@ -115,7 +119,7 @@ test("start card: on an empty model under the empty text; its buttons go to the 
   await expect(page.getByTestId("start-setup")).toHaveCount(0);
 
   await card(page).getByRole("button", { name: "Make cabinets" }).click();
-  await expect(page.getByRole("tab", { name: "Plugins" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Kitchen" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Outliner" }).click();
   await card(page).getByRole("button", { name: "Nest and save files" }).click();
   await expect(page.getByRole("tab", { name: "Cut list" })).toHaveAttribute("aria-selected", "true");
@@ -124,7 +128,7 @@ test("start card: on an empty model under the empty text; its buttons go to the 
   // A saved setup: step 1 shows a tick and the machine line.
   await card(page).getByRole("button", { name: "Project setup", exact: true }).click();
   await applyDefaults(page);
-  await expect(page.getByTestId("start-setup")).toHaveText("✓ Shapeoko 5 Pro · 4 x 4 · track saw");
+  await expect(page.getByTestId("start-setup")).toHaveText("✓ Shapeoko 5 Pro · 4 × 4 ft · spindle · track saw");
 
   // Hide removes it, for good.
   await card(page).getByRole("button", { name: "Hide" }).click();

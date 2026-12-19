@@ -11,8 +11,10 @@
 // - CUTOUT_THRU (openings): a Contour, Inside / Left, through;
 // - PROFILE_THRU (outlines): a Cutout through the sheet, last. On a sheet finished on the saw it is
 //   written switched off (the score marks the parts, the saw frees them), and left out when it
-//   could not be set up safely. Otherwise it is on; parts held by tabs or a skin are refused,
-//   because the file would need tabs drawn or a skin's thickness, which Sawhorse does not have.
+//   could not be set up safely. Otherwise it is on. Parts held by tabs get them (sheetTabs.ts), and
+//   their outline is a Contour, Outside / Right, through: a Cutout may go round twice and wider, into
+//   the next part (docs/research/holding-tabs-sources.md). Parts held by a skin are refused,
+//   because the file would need its thickness, which Sawhorse does not have.
 // A through cut goes the check's "cut through by" past the sheet (src/c2d/options.ts).
 //
 // Fails closed. A sheet Sawhorse cannot set up completely is refused with the reasons: a layer
@@ -22,14 +24,20 @@
 import { checkC2d, problemLine, type C2dResult } from "../c2d/check";
 import type { CheckOptions } from "../c2d/options";
 import { CannotWriteError, writeC2d, type WriteJob, type WriteLayer, type WriteShape, type WriteTool, type WriteToolpath } from "../c2d/write";
+import { describeLayer } from "../c2d/layers";
 import { depthFactor } from "../cam/feeds";
 import { layerJob } from "../cam/layers";
+import { tipOnRecord } from "../cam/project";
 import type { Shop } from "../cam/store";
 import { pastUpcut, type Tool } from "../cam/tools";
-import type { Nesting } from "../kernel/types";
+import type { Nesting, Placement } from "../kernel/types";
 import { parseDxfEntities } from "./dxfVerify";
 import { layerFeeds, type JobLayer, type JobSheet } from "./jobsheet";
+import { HELD_BY_SKIN } from "./cnc";
 import { finishOn } from "./sawFinish";
+import { tabSheet, tabWood, type SheetTabs } from "./sheetTabs";
+import { TAB_WIDTH } from "./tabs";
+import type { EdgeUses } from "./tabEdges";
 import { toolpathMinutes } from "./cutTime";
 
 /** One toolpath of the file, in cut order: what the run sheet prints and the person ticks off. */
@@ -60,6 +68,9 @@ export interface C2dStep {
   plunge: number;
   rpm: number;
   passDepth: number;
+  /** A compression bit's pass, made deep enough to get past its up-cut tip: that depth in mm. Null:
+   * the pass is not set by the bit's tip, or the tip's length is one somebody typed (`tipOnRecord`). */
+  pastTip: number | null;
   /** The router's dial for that speed (null: an RPM typed in CNC setup). */
   dial: number | null;
   /** About how long it cuts (cutTime.ts): Sawhorse's estimate, not Carbide Create's. */
@@ -80,6 +91,8 @@ export interface SheetC2d {
   check: C2dResult;
   /** About how long the router cuts this sheet (`SheetTime`). */
   time: SheetTime;
+  /** The tabs that hold its parts, when they are held by tabs. */
+  tabs?: SheetTabs;
 }
 
 /** About how long a sheet cuts: every toolpath switched on, and what the outlines alone take. */
@@ -106,6 +119,8 @@ export interface SheetC2dInput {
   shop: Shop;
   /** The person's check settings: how the parts are held, and how far a through cut goes. */
   options: CheckOptions;
+  /** What each edge of a part is for (tabEdges.ts), so its tabs go where they do not show. */
+  edges?: (q: Placement) => EdgeUses;
 }
 
 /** A bit this near a hole's size drills it (mm): the check's own slack. */
@@ -161,8 +176,7 @@ export const OFF_FOR_SAW = "finish on the saw instead";
 /** Why the router cannot be given the outlines of parts held this way (null: it can). */
 function holdRefusal(hold: CheckOptions["hold"]): string | null {
   const instead = "Turn on Nesting > Finish on the saw, or use the DXF for this sheet";
-  if (hold === "tabs") return `PROFILE_THRU: you hold the parts with tabs, and Sawhorse does not draw tabs. ${instead}.`;
-  if (hold === "skin") return `PROFILE_THRU: you hold the parts with a skin, and Sawhorse does not know how thick. ${instead}.`;
+  if (hold === "skin") return `PROFILE_THRU: ${HELD_BY_SKIN}, and Sawhorse does not know how thick. ${instead}.`;
   return null;
 }
 
@@ -185,7 +199,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   if (l.flip) return [`${l.name}: cuts in the other face need a second setup, which Sawhorse does not write yet. Use the DXF for this sheet.`];
   if (!job || !l.kind) return [`${l.name}: not a layer Sawhorse can set up.`];
   const tool = l.tool;
-  if (!tool || tool.diameter === null) return [`${l.name}: ${tool ? `type ${tool.name}'s cutting diameter (CNC setup > Tools)` : l.toolWhy}.`];
+  if (!tool || tool.diameter === null) return [`${l.name}: ${tool ? `type ${tool.name}'s cutting diameter (CNC setup > Bits)` : l.toolWhy}.`];
   const d = tool.diameter * 1000;
   const hole = job.hole ? job.hole.diameter * 1000 : null;
   const drills = hole !== null && Math.abs(d - hole) <= HOLE_SLACK;
@@ -194,11 +208,12 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   // A compression bit's every pass is written at one depth, so the first must be deeper than its
   // up-cut part (or the top face chips): an up-cut length nobody measured cannot be trusted.
   if (tool.type === "compression" && tool.upcut === null && !drills) why.push(`${l.name}: measure ${tool.name}'s up-cut length, from the tip to where the flutes change direction (CNC setup > Bits): its first pass must be deeper than that.`);
-  if (tool.flutes === null) why.push(`${l.name}: count ${tool.name}'s flutes (CNC setup > Tools).`);
+  if (tool.flutes === null) why.push(`${l.name}: count ${tool.name}'s flutes (CNC setup > Bits).`);
   const feeds = layerFeeds(l.name, tool, piece, input.shop, input.sheet.metric, finish);
   // A drilled hole's "the end mill must be smaller than the hole" is about pocketing it.
   const stops = (feeds?.warnings ?? []).filter((w) => w.level === "stop" && !(drills && w.id === "hole-size"));
-  for (const w of stops) why.push(`${l.name}: ${w.text}`);
+  // The spindle's speed is wrong for every layer alike: said once for the sheet, not once a layer.
+  for (const w of stops) why.push(w.id === "rpm-range" ? w.text : `${l.name}: ${w.text}`);
   const rpm = feeds?.dial?.rpm.value ?? feeds?.rpm ?? null;
   const pass = feeds?.depth.recommended ?? null;
   if (!feeds || feeds.feedMmMin === null || feeds.rampIpm === null || rpm === null || pass === null) why.push(`${l.name}: feeds for ${tool.name} could not be worked out (CNC setup > Feeds).`);
@@ -208,6 +223,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   // at that depth's feed.
   let passMm = Math.min(pass! * 1000, d);
   let feedMm = feeds!.feedMmMin!;
+  let pastTip: number | null = null;
   if (tool.type === "compression" && tool.upcut !== null && !drills) {
     const past = Number((pastUpcut(tool)! * 1000).toFixed(2));
     if (past > passMm) {
@@ -216,6 +232,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
       if (!was || !now) return [`${l.name}: ${tool.name}'s first pass must be deeper than its up-cut part, ${mm(past)} mm, more than 3 times its diameter.`];
       feedMm = (feedMm * now) / was;
       passMm = past;
+      if (tipOnRecord(tool)) pastTip = past;
     }
   }
   const feed = Number(feedMm.toFixed(1));
@@ -228,7 +245,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   const bit: WriteTool = { number: toolNumber(input.shop, tool), name: tool.name, diameter: d, flutes: tool.flutes!, cuttingLength: Number(((tool.cuttingLength ?? tool.diameter * FLUTE_DIAMETERS) * 1000).toFixed(3)) };
   const named = job.depth === null ? null : Number((job.depth * 1000).toFixed(3));
   const shared = { layer: name, tool: bit, feed, plunge, rpm: Math.round(rpm!), passDepth: wholePasses(passMm, named ?? through, d) };
-  const step = { layer: name, shapes: count, bit: tool.name, toolNumber: bit.number, enabled: true, off: null, feed: shared.feed, plunge: shared.plunge, rpm: shared.rpm, passDepth: shared.passDepth, dial: feeds!.dial?.dial ?? null, push: feeds!.push?.used ?? 1 };
+  const step = { layer: name, shapes: count, bit: tool.name, toolNumber: bit.number, enabled: true, off: null, feed: shared.feed, plunge: shared.plunge, rpm: shared.rpm, passDepth: shared.passDepth, pastTip, dial: feeds!.dial?.dial ?? null, push: feeds!.push?.used ?? 1 };
   if (hole !== null) {
     const depth = named ?? through;
     const deep = named === null ? `through, ${mm(through)} mm` : `${mm(named)} mm deep`;
@@ -240,6 +257,11 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   if (b === "CUTOUT_THRU") return { tool, step: { ...step, what: "Openings", how: `inside, through ${mm(through)} mm` }, path: { ...shared, kind: "contour", side: "inside", depth: through, enabled: true } };
   if (b === "PROFILE_THRU") {
     const off = finish ? OFF_FOR_SAW : null;
+    if (!finish && input.options.hold === "tabs") {
+      const size = tabWood(t, tool);
+      if ("why" in size) return [size.why];
+      return { tool, step: { ...step, what: "Outlines", how: `outside, through ${mm(through)} mm, tabs ${mm(size.wood)} mm thick` }, path: { ...shared, kind: "contour", side: "outside", depth: through, enabled: true } };
+    }
     return { tool, step: { ...step, what: "Outlines", how: `outside, through ${mm(through)} mm`, enabled: off === null, off }, path: { ...shared, kind: "cutout", depth: through, breakThrough: input.options.through, enabled: off === null } };
   }
   return [`${l.name}: not a layer Sawhorse can set up.`];
@@ -259,6 +281,7 @@ function shapesOf(dxf: string, why: string[]): WriteShape[] {
 }
 
 interface SheetPlan {
+  tabs?: SheetTabs;
   planned: Planned[];
   why: string[];
   shapes: WriteShape[];
@@ -266,9 +289,12 @@ interface SheetPlan {
 }
 
 /** Each cut layer's toolpath in cut order, and the reasons any cannot be set up. */
-function planSheet(input: SheetC2dInput): SheetPlan {
+function planSheet(input: SheetC2dInput, place = true): SheetPlan {
   const { sheet } = input;
   const why: string[] = [];
+  const blank=input.n.settings.blank;
+  if (blank && sheet.layers.some(l=>l.cut && !(l.tool?.diameter && l.tool.diameter<=blank.bit+1e-9)))
+    why.push("Reapply Project setup to reserve room for every cutter.");
   const shapes = shapesOf(input.dxf, why);
   const count = new Map<string, number>();
   for (const s of shapes) count.set(s.layer, (count.get(s.layer) ?? 0) + 1);
@@ -290,7 +316,29 @@ function planSheet(input: SheetC2dInput): SheetPlan {
   }
   for (const [name, l] of byName) if (l.cut && count.get(name) && !seen.has(name)) why.push(`${l.name}: not in the cut order.`);
   if (!planned.length && !why.length) why.push("Nothing on this sheet is cut.");
-  return { planned, why: [...new Set(why)], shapes, count };
+  const plan: SheetPlan = { planned, why: [...new Set(why)], shapes, count };
+  const outline = planned.findIndex((p) => base(p.path.layer) === "PROFILE_THRU" && p.path.enabled);
+  if (!place || plan.why.length || input.options.hold !== "tabs" || outline < 0) return plan;
+  const held = tabSheet(input.n.pieces[input.index], shapes, planned[outline].tool, input.options.through, input.edges);
+  if (!held.ok) return { ...plan, why: held.why };
+  planned[outline] = { ...planned[outline], path: { ...planned[outline].path, tabs: held.held.size } };
+  return { ...plan, shapes: held.held.shapes, tabs: held.held };
+}
+
+/** Tabs a part, before they are placed: every part gets 4 or more, 4.1 on average in a kitchen. */
+const ABOUT_TABS = 4;
+
+/** The plan with each outline's tabs counted, not placed: for the time only, never for a file. */
+function withAboutTabs(plan: SheetPlan, input: SheetC2dInput): Pick<SheetPlan, "planned" | "shapes"> {
+  const layers = new Set<string>();
+  const planned = plan.planned.map((p) => {
+    const size = base(p.path.layer) === "PROFILE_THRU" && p.path.enabled ? tabWood(input.n.pieces[input.index].thickness * 1000, p.tool) : null;
+    if (!size || "why" in size) return p;
+    layers.add(p.path.layer);
+    return { ...p, path: { ...p.path, tabs: { width: TAB_WIDTH, height: size.wood + input.options.through } } };
+  });
+  const shapes = plan.shapes.map((s) => (s.kind === "poly" && layers.has(s.layer) ? { ...s, tabs: Array.from({ length: ABOUT_TABS }, () => s.points[0]) } : s));
+  return { planned, shapes };
 }
 
 const minutesOf = (p: Planned, shapes: readonly WriteShape[]): number => toolpathMinutes(p.path, shapes.filter((s) => s.layer === p.path.layer));
@@ -308,7 +356,7 @@ function timeOf(planned: readonly Planned[], shapes: readonly WriteShape[], fini
     const shallow = p.tool.type === "compression" && (p.tool.upcut === null || scoreDepth <= (p.tool.upcut + (p.tool.upcutTol ?? 0)) * 1000);
     const down = shallow ? planned.find((q) => q.tool.type === "downcut" && q.path.tool.diameter <= p.path.tool.diameter + 1e-6) : undefined;
     const by = down ?? p;
-    const score = { ...by.path, kind: "contour" as const, side: "outside" as const, depth: scoreDepth, passDepth: wholePasses(by.path.passDepth, scoreDepth, by.path.tool.diameter) };
+    const score = { ...by.path, tabs: undefined, kind: "contour" as const, side: "outside" as const, depth: scoreDepth, passDepth: wholePasses(by.path.passDepth, scoreDepth, by.path.tool.diameter) };
     const pockets = notches.map((points): WriteShape => ({ layer: "NOTCH_THRU", kind: "poly", points: points.map(([x, y]): [number, number] => [x, y]) }));
     return t + toolpathMinutes(score, shapes.filter((s) => s.layer === p.path.layer)) + toolpathMinutes({ ...p.path, kind: "pocket" }, pockets);
   }, 0);
@@ -319,13 +367,17 @@ function timeOf(planned: readonly Planned[], shapes: readonly WriteShape[], fini
 const scoreMm = (input: SheetC2dInput): number => Number((input.sheet.scoreDepth * 1000).toFixed(2));
 
 /** About how long the router cuts a sheet, from the toolpaths its Carbide Create file would have,
- * without writing the file; or why it cannot be worked out. */
-export function sheetTime(input: SheetC2dInput): { ok: true; time: SheetTime } | { ok: false; why: string[] } {
+ * without writing the file; or why it cannot be worked out. Tabs are not placed here, which
+ * takes 20 to 60 ms a sheet and would hold the screen up on a big job: they are counted as `ABOUT_TABS`
+ * a part. The file's own time counts the ones it has. `tabs` false: their second or so each is left
+ * out (to compare one bit with another). */
+export function sheetTime(input: SheetC2dInput, tabs = true): { ok: true; time: SheetTime } | { ok: false; why: string[] } {
   const piece = input.n.pieces[input.index];
   if (!piece || piece.saw) return { ok: false, why: ["This sheet is cut on the track saw."] };
-  const plan = planSheet(input);
+  const plan = planSheet(input, false);
   if (plan.why.length) return { ok: false, why: plan.why };
-  return { ok: true, time: timeOf(plan.planned, plan.shapes, finishOn(input.n), scoreMm(input), input.sheet.sawNotches) };
+  const { planned, shapes } = tabs && input.options.hold === "tabs" ? withAboutTabs(plan, input) : plan;
+  return { ok: true, time: timeOf(planned, shapes, finishOn(input.n), scoreMm(input), input.sheet.sawNotches) };
 }
 
 /** The sheet's Carbide Create file, or why there is none. */
@@ -333,7 +385,7 @@ export function sheetC2d(input: SheetC2dInput): SheetC2dResult {
   const { n, index, options } = input;
   const piece = n.pieces[index];
   if (!piece || piece.saw) return { ok: false, why: ["This sheet is cut on the track saw: it has no CNC file."] };
-  const { planned, why, shapes, count } = planSheet(input);
+  const { planned, why, shapes, count, tabs } = planSheet(input);
   if (why.length) return { ok: false, why };
 
   // A group for each run of toolpaths with one bit, and a last one for what is switched off.
@@ -365,5 +417,10 @@ export function sheetC2d(input: SheetC2dInput): SheetC2dResult {
   }
   const check = checkC2d(file, options);
   if (!check.ready) return { ok: false, why: check.problems.map(problemLine) };
-  return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check, time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };
+  // The file does not say how long a compression bit's up-cut tip is, so the check cannot tell a
+  // pass that has to be deep from a mistake. This plan knows, when that length is on record: the run
+  // sheet says to leave it. A length somebody typed may be the mistake, so its warning stays.
+  const other = new Set(steps.filter((s) => s.enabled && s.pastTip === null).map((s) => describeLayer(s.layer).short));
+  const warnings = check.warnings.filter((w) => w.rule !== "deep-pass" || w.layer === null || other.has(w.layer));
+  return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check: { ...check, warnings }, ...(tabs ? { tabs } : {}), time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };
 }

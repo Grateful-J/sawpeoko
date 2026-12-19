@@ -8,12 +8,13 @@ import { jobSheets, jobSheetsText } from "../jobsheet";
 import type { BlankFeatures } from "../machine";
 import type { MeasuredNest } from "../measure";
 import { toolLayerNames } from "../tool-layers";
-import { cncToolProblems } from "../tool-preflight";
+import { bitFixes, cncToolProblems, withBit } from "../tool-preflight";
 
 const mm = 0.001;
 function setup() {
   const n = smallNesting();
-  n.pieces = [n.pieces[0]];
+  // The router cuts sheets only (a board is crosscut by hand): the fixture's piece is made a sheet.
+  n.pieces = [{ ...n.pieces[0], kind: "sheet" }];
   n.pieces[0].placements = [n.pieces[0].placements[0]];
   const f: BlankFeatures = {
     profile: null, cutouts: [], skipped: false,
@@ -46,7 +47,7 @@ describe("export checks the assigned shop tools", () => {
     const { n, m, shop } = setup();
     shop.profileTool = null;
     const p = cncToolProblems(n, m, shop, "half_mm").find((x) => x.name === "PROFILE_THRU")!;
-    expect(p.tag).toBe("Board 1 of 1");
+    expect(p.tag).toBe("Sheet 1 of 1");
     expect(p.text).toBe("no bit chosen: choose a bit in CNC setup. Try My 1/8 inch end mill.");
     expect(p.bit).toEqual({ kind: "profile", id: "fit", name: "My 1/8 inch end mill" });
   });
@@ -64,24 +65,42 @@ describe("export checks the assigned shop tools", () => {
     const { n, m, shop } = setup();
     Object.assign(shop.tools[0], { cuttingLength: 5 * mm, shank: null, confirmedOwned: false });
     expect(cncToolProblems(n, m, shop, "half_mm")).toEqual([
-      { kind: "toolfit", tag: "", name: "My 1/8 inch end mill", text: "confirm you own My 1/8 inch end mill; needs a cutting length of 19.55 mm or more (PROFILE_THRU); confirm its shank and collet.", detail: "In CNC setup > Tools. It cuts PROFILE_THRU, DRILL_D4.76MM_4MM, POCKET_7.94MM on 1 sheet." },
+      { kind: "toolfit", tag: "", name: "My 1/8 inch end mill", text: "confirm you own My 1/8 inch end mill; needs a cutting length of 19.55 mm or more (PROFILE_THRU); confirm its shank and collet.", detail: "In CNC setup > Bits. It cuts PROFILE_THRU, DRILL_D4.76MM_4MM, POCKET_7.94MM on 1 sheet." },
     ]);
     // Long enough for the pocket, not for the through cuts: the same one line, and no line for the pocket.
     shop.tools[0].cuttingLength = 10 * mm;
     const again = cncToolProblems(n, m, shop, "half_mm");
     expect(again).toHaveLength(1);
     // The through hole it cannot reach is bored 1 mm short of its flutes, on a layer named for that.
-    expect(again[0].detail).toBe("In CNC setup > Tools. It cuts PROFILE_THRU, DRILL_D4.76MM_9MM, POCKET_7.94MM on 1 sheet.");
+    expect(again[0].detail).toBe("In CNC setup > Bits. It cuts PROFILE_THRU, DRILL_D4.76MM_9MM, POCKET_7.94MM on 1 sheet.");
     // Everything typed: only the layers it cannot reach are named.
     Object.assign(shop.tools[0], { shank: 3.175 * mm, confirmedOwned: true });
     expect(cncToolProblems(n, m, shop, "half_mm")).toEqual([
-      { kind: "toolfit", tag: "", name: "My 1/8 inch end mill", text: "needs a cutting length of 19.55 mm or more (PROFILE_THRU).", detail: "In CNC setup > Tools. It cuts PROFILE_THRU on 1 sheet." },
+      { kind: "toolfit", tag: "", name: "My 1/8 inch end mill", text: "needs a cutting length of 19.55 mm or more (PROFILE_THRU).", detail: "In CNC setup > Bits. It cuts PROFILE_THRU on 1 sheet." },
     ]);
   });
   it.each([undefined, [], [6.35 * mm], [NaN]])("requires a confirmed compatible collet: %s", (collets) => {
     const { n, m, shop } = setup();
     shop.collets = collets;
     expect(cncToolProblems(n, m, shop, "half_mm").length).toBeGreaterThan(0);
+  });
+  it("a bit nobody measured: the measured bits that do its jobs go in together, as one button, and the check is then clear", () => {
+    const { n, m, shop } = setup();
+    const plain = { ...shop.tools[0], id: "plain", name: "1/8 in down-cut", shank: null, cuttingLength: null };
+    const wide = { ...shop.tools[0], id: "wide", name: "Too wide", diameter: 8 * mm };
+    const spare = { ...shop.tools[0], id: "spare", name: "Not mine", confirmedOwned: false };
+    shop.tools = [plain, wide, spare, shop.tools[0]];
+    shop.profileTool = "plain";
+    shop.jobs.tools = { pocket: "plain", narrow: "plain", hole: "plain", cutout: "plain" };
+    const problems = cncToolProblems(n, m, shop, "half_mm");
+    const [fix, ...more] = bitFixes(problems);
+    expect(more).toEqual([]);
+    expect(fix.names).toBe("My 1/8 inch end mill");
+    expect(fix.set.map((x) => x.kind).sort()).toEqual(["hole", "pocket", "profile"]);
+    expect(cncToolProblems(n, m, fix.set.reduce((s, x) => withBit(s, x.kind, x.id), shop), "half_mm")).toEqual([]);
+    // With no measured bit that does the jobs there is no button: none is made up.
+    shop.tools = [plain, wide, spare];
+    expect(bitFixes(cncToolProblems(n, m, shop, "half_mm"))).toEqual([]);
   });
   it("checks reverse-face features and names their operation", () => {
     const { n, m, shop, f } = setup();

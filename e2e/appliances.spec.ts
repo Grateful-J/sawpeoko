@@ -21,7 +21,7 @@ async function start(page: Page) {
   await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
   if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
   await expect(vp).toHaveAttribute("data-kernel", "ready");
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await enable(page, ROOM, "Room layout");
 }
 
@@ -48,7 +48,7 @@ async function clickPt(page: Page, p: V3) {
 
 /** Walls 42 x 30 in, typed, closed (as the room-layout spec draws it). */
 async function drawRoom(page: Page) {
-  await action(page, panel, "drawWalls").click();
+  await action(page, panel, "paint_wall").click();
   await clickPt(page, [0, 0, 0]);
   await aim(page, [20, 0, 0], /^20\b/);
   await type(page, "42");
@@ -58,13 +58,16 @@ async function drawRoom(page: Page) {
   await type(page, "42");
   await clickPt(page, [0, 0, 0]);
   await expect.poll(() => tops(page)).toContain("Room");
+  // Raised, as Draw walls made them before the painter: the specs here build on solid walls.
+  await action(page, panel, "raise").click();
+  await expect(action(page, panel, "unraise")).toBeVisible();
 }
 
 test("a refrigerator on a tall run is a placeholder box, never cut", async ({ page }) => {
   await start(page);
   await drawRoom(page);
 
-  // A tall run, 40 in along wall 1 from 1 1/2 in in: the run the fridge goes on (a 36 in fridge and 1/2 in either side).
+  // A tall run, 40 in along wall 1 from 1 1/2 in in: the run the fridge goes on (a 36 in fridge and 3/8 in either side).
   await openSection(page, "runs");
   await page.locator(`[data-panel="${panel}"] [data-field="runKind"]`).selectOption("tall");
   await action(page, panel, "drawRun").click();
@@ -79,8 +82,8 @@ test("a refrigerator on a tall run is a placeholder box, never cut", async ({ pa
   const status = page.locator(`[data-panel="${panel}"] [data-section="appliances"]`);
   await expect(status).toContainText("Refrigerator");
 
-  // Its box in the model (inches): 36 wide, 70 high, inside the room's 42 in wall and not a cabinet.
-  const fridge = (await solids(page)).find((s) => Math.abs(s.max[0] - s.min[0] - 36) < 0.01 && Math.abs(s.max[2] - 70) < 0.01);
+  // Its box in the model (inches): 36 wide, 70 1/4 high, inside the room's 42 in wall and not a cabinet.
+  const fridge = (await solids(page)).find((s) => Math.abs(s.max[0] - s.min[0] - 36) < 0.01 && Math.abs(s.max[2] - 70.25) < 0.01);
   expect(fridge, "the refrigerator's box").toBeTruthy();
   expect(fridge!.min[0]).toBeGreaterThan(0);
   expect(fridge!.max[0]).toBeLessThan(42);
@@ -89,4 +92,70 @@ test("a refrigerator on a tall run is a placeholder box, never cut", async ({ pa
   const list = await page.evaluate(async () => (await (window as unknown as { __sawhorse: { cutList(): Promise<{ rows: { name: string; included: boolean }[] }> } }).__sawhorse.cutList()).rows);
   expect(list.find((r) => r.name === "Room")?.included).toBe(false);
   expect(list.some((r) => /refrigerator/i.test(r.name))).toBe(false);
+});
+
+test("a refrigerator's style sets its doors, and the panel says the gap fits", async ({ page }) => {
+  await start(page);
+  await drawRoom(page);
+  await openSection(page, "runs");
+  await page.locator(`[data-panel="${panel}"] [data-field="runKind"]`).selectOption("tall");
+  await action(page, panel, "drawRun").click();
+  await clickPt(page, [1.5, 1, 0]);
+  await aim(page, [30, 1, 0], /\d/);
+  await type(page, "40");
+
+  await openSection(page, "appliances");
+  await page.locator(`[data-panel="${panel}"] [data-field="appKind"]`).selectOption("refrigerator");
+  await page.locator(`[data-panel="${panel}"] [data-field="appRun"]`).selectOption("A");
+  // The gap on the run: 40 in, and a 36 in fridge with 3/8 in either side (36.75 in) fits.
+  await expect(page.locator(`[data-panel="${panel}"]`)).toContainText("Gap 40 in: fits a refrigerator (36 3/4 in with its sides).");
+  await action(page, panel, "appAdd").click();
+
+  // Its style starts as French door; a single door is one door across its width (36 in less the 1/8 in gaps).
+  await expect(page.locator(`[data-panel="${panel}"] [data-field="appStyle"]`)).toHaveValue("french");
+  if (process.env.SKETCH_SHOTS) {
+    await page.getByRole("button", { name: "Iso", exact: true }).click();
+    await page.keyboard.press("Shift+Z");
+    const [x, y] = await at(page, [20, 15, 35]);
+    await page.mouse.move(x, y);
+    for (let k = 0; k < 3; k++) await page.mouse.wheel(0, -240);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${process.env.SKETCH_SHOTS}/fridge-french.png` });
+    await page.getByRole("button", { name: "Top", exact: true }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${process.env.SKETCH_SHOTS}/fridge-top.png` });
+  }
+  await page.locator(`[data-panel="${panel}"] [data-field="appStyle"]`).selectOption("single");
+  const singles = async () => (await solids(page)).filter((s) => Math.abs(s.max[0] - s.min[0] - 35.875) < 0.01 && s.min[2] > 1 && Math.abs(s.max[2] - 70.25) < 0.1);
+  await expect.poll(async () => (await singles()).length).toBe(1);
+});
+
+test("a refrigerator's details change its drawing, and a value that cannot be is refused", async ({ page }) => {
+  await start(page);
+  await drawRoom(page);
+  await openSection(page, "runs");
+  await page.locator(`[data-panel="${panel}"] [data-field="runKind"]`).selectOption("tall");
+  await action(page, panel, "drawRun").click();
+  await clickPt(page, [1.5, 1, 0]);
+  await aim(page, [30, 1, 0], /\d/);
+  await type(page, "40");
+  await openSection(page, "appliances");
+  await page.locator(`[data-panel="${panel}"] [data-field="appKind"]`).selectOption("refrigerator");
+  await page.locator(`[data-panel="${panel}"] [data-field="appRun"]`).selectOption("A");
+  await action(page, panel, "appAdd").click();
+
+  // A side-by-side: its freezer door a quarter of the width (9 in) less the 1/8 in gap, its other door the rest less the gap.
+  await page.locator(`[data-panel="${panel}"] [data-field="appStyle"]`).selectOption("side");
+  const freezer = page.locator(`[data-panel="${panel}"] [data-field="appFSideFreezer"]`);
+  await freezer.fill("25");
+  await freezer.press("Enter");
+  const has = async (w: number) => (await solids(page)).some((s) => Math.abs(s.max[0] - s.min[0] - w) < 0.01 && Math.abs(s.max[2] - 70.1875) < 0.01);
+  await expect.poll(() => has(8.875)).toBe(true);
+  expect(await has(26.875)).toBe(true);
+
+  // Zero is refused: the room keeps its doors, and the field goes back to the 25 saved.
+  await freezer.fill("0");
+  await freezer.press("Enter");
+  await expect(freezer).toHaveValue("25");
+  expect(await has(8.875)).toBe(true);
 });

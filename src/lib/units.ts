@@ -101,6 +101,8 @@ function normalise(text: string): string {
     // Two single quotes typed for inches (1 1/2''), and "inch"/"inches" for "in".
     .replace(/''/g, '"')
     .replace(/\binch(?:es)?$/, "in")
+    // "6 ft 2 in", "6ft" and "6 feet" are 6' 2" and 6'.
+    .replace(/(?<=[\d.\s])(?:feet|foot|ft)(?![a-z])/, "'")
     .replace(/\s+/g, " ");
 }
 
@@ -214,7 +216,8 @@ export function formatLength(metres: number, system: UnitSystem): string {
         inText = "0";
       }
       text = feet > 0 ? `${feet}' ${inText}"` : `${inText}"`;
-      if (neg && abs > 0) text = `-${text}`;
+      // A hair under zero that shows as nothing is "0", not "-0".
+      if (neg && /[1-9]/.test(text)) text = `-${text}`;
       approx = a;
       break;
     }

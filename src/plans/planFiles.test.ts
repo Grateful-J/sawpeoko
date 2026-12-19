@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
@@ -5,13 +6,15 @@ import { emptyRoom } from "../../plugins/room-layout/room.js";
 import { readPdf } from "../cutlist/pdf";
 import { saveJob, type JobHost } from "../io/jobFolder";
 import { base, IN, kitchen, run, room12x10 } from "../review/kitchen.testkit";
-import { ASSEMBLY_NAME, INSTALL_NAME, planFiles, planPages } from "./planFiles";
+import { ASSEMBLY_NAME, CHECKLIST_NAME, INSTALL_NAME, planFiles, planPages } from "./planFiles";
 import { stretches } from "./installPages";
 import { MIN_PT, type Shape } from "./shapes";
 import { lKitchen } from "./sample.testkit";
 import { installPlan } from "./walls";
 import { factsOf } from "./facts";
 
+/** A file's bytes as one short string: a PDF of pictures is slow to compare byte by byte. */
+const print = (f: { bytes: Uint8Array }) => createHash("sha256").update(f.bytes).digest("hex");
 const head = (b: Uint8Array) => String.fromCharCode(...b.subarray(0, 5));
 const texts = (pages: { shapes: Shape[] }[]) => pages.flatMap((p) => p.shapes.filter((s): s is Extract<Shape, { k: "text" }> => s.k === "text").map((s) => s.s));
 
@@ -19,18 +22,24 @@ describe("planFiles", () => {
   const input = lKitchen();
   const files = planFiles(input);
 
-  it("returns the two PDFs, named and kinded for the job folder", () => {
-    expect(files.map((f) => [f.kind, f.name])).toEqual([["plan", INSTALL_NAME], ["plan", ASSEMBLY_NAME]]);
+  it("returns the three PDFs, named and kinded for the job folder", () => {
+    expect(files.map((f) => [f.kind, f.name])).toEqual([["plan", INSTALL_NAME], ["plan", ASSEMBLY_NAME], ["plan", CHECKLIST_NAME]]);
     expect(INSTALL_NAME).toBe("Install plan.pdf");
     expect(ASSEMBLY_NAME).toBe("Assembly sheets.pdf");
+    expect(CHECKLIST_NAME).toBe("Parts checklist.pdf");
     for (const f of files) expect(head(f.bytes)).toBe("%PDF-");
   });
 
-  it("makes one install page per wall with cabinets, and one assembly page per cabinet, each with its label", () => {
+  it("makes one install page per wall with cabinets, and for each cabinet its sheet and then its steps, each with its label", () => {
     const install = readPdf(files[0].bytes);
     const asm = readPdf(files[1].bytes);
     expect(install.pages).toBe(2);
-    expect(asm.pages).toBe(6);
+    // Each cabinet's own pages together: its sheet, then one page for every six steps.
+    const titles = asm.text.map((page) => page.join(" "));
+    const firsts = titles.flatMap((t, i) => (t.includes("From the front. Square when") ? [i] : []));
+    expect(firsts).toHaveLength(6);
+    for (const i of firsts) expect(titles[i + 1]).toContain("put it together");
+    expect(titles.filter((t) => t.includes("put it together")).length).toBe(asm.pages - 6);
     const every = (doc: ReturnType<typeof readPdf>) => doc.text.flat().join(" ");
     for (const label of ["A1", "A2", "A3", "B1", "C1", "C2"]) expect(every(asm)).toContain(label);
     for (const label of ["A1", "A2", "A3", "B1", "C1", "C2"]) expect(every(install)).toContain(label);
@@ -41,7 +50,7 @@ describe("planFiles", () => {
   });
 
   it("is the same bytes twice, and writes no text under 7 pt", () => {
-    expect(planFiles(input).map((f) => f.bytes)).toEqual(files.map((f) => f.bytes));
+    expect(planFiles(input).map(print)).toEqual(files.map(print));
     const p = planPages(input);
     for (const s of [...p.install, ...p.assembly].flatMap((pg) => pg.shapes)) if (s.k === "text") expect(s.size).toBeGreaterThanOrEqual(MIN_PT);
   });
@@ -51,7 +60,7 @@ describe("planFiles", () => {
     const host: JobHost = { saveZip: async (_n, bytes) => ((zip = bytes), true), downloads: false };
     const r = await saveJob("Kitchen", new Date(2026, 11, 3), files, host);
     expect(r.ok).toBe(true);
-    expect(Object.keys(unzipSync(zip!)).sort()).toEqual(["Kitchen 2026-12-03/Plans/Assembly sheets.pdf", "Kitchen 2026-12-03/Plans/Install plan.pdf"]);
+    expect(Object.keys(unzipSync(zip!)).sort()).toEqual(["Kitchen 2026-12-03/Plans/Assembly sheets.pdf", "Kitchen 2026-12-03/Plans/Install plan.pdf", "Kitchen 2026-12-03/Plans/Parts checklist.pdf"]);
   });
 
   it("writes the sample PDFs where SAWHORSE_PLANS_OUT says (for looking at them)", () => {
@@ -62,6 +71,18 @@ describe("planFiles", () => {
   });
 });
 
+describe("the parts checklist", () => {
+  it("is the third PDF: a page of the parts to tick, with its title, and the pieces counted on page 1", () => {
+    const files = planFiles(lKitchen());
+    const doc = readPdf(files[2].bytes);
+    const every = doc.text.flat().join(" ");
+    expect(every).toContain("Kitchen · Parts checklist");
+    expect(every).toContain("Nest the parts first to get their labels and sheets.");
+    expect(every).toContain("Blind base 1");
+    expect(every).toContain("Wall 1, run A");
+  });
+});
+
 describe("what is not on a wall", () => {
   it("no room at all: one page that says the Room layout plugin draws the room", () => {
     const f = planFiles(kitchen(null, [{ sizes: base({ name: "Base 1" }), run: undefined as never, t: 0, world: { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] } }]));
@@ -69,7 +90,8 @@ describe("what is not on a wall", () => {
     expect(doc.pages).toBe(1);
     expect(doc.text.flat().join(" ")).toContain("The Room layout plugin draws the room this plan needs");
     expect(doc.text.flat().join(" ")).toContain("Base 1");
-    expect(readPdf(f[1].bytes).pages).toBe(1);
+    expect(readPdf(f[1].bytes).text.map((page) => page.join(" ").includes("put it together"))).toEqual([false, true, true]);
+    expect(readPdf(f[2].bytes).pages).toBe(1);
   });
 
   it("a cabinet on no run is listed on a last page, not dropped", () => {
@@ -82,7 +104,7 @@ describe("what is not on a wall", () => {
     expect(last).toContain("Not on a run");
     expect(last).toContain("Base 9");
     expect(texts([p.install[0]]).join(" ")).not.toContain("Base 9");
-    expect(p.assembly).toHaveLength(2);
+    expect(p.assembly.filter((pg) => texts([pg]).some((t) => t.startsWith("From the front.")))).toHaveLength(2);
   });
 
   it("a room with no walls lists every cabinet", () => {

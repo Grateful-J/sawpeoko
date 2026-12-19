@@ -80,8 +80,14 @@ describe("Cut list pane", () => {
     expect(rows[4].textContent).toContain("sheet");
     expect(screen.getByTestId("tile-board-feet").textContent).toBe("25.33board feet, Oak");
     expect(screen.getByTestId("tile-sheets").textContent).toBe("1sheet 4×8 1/4 birch ply, 1/4");
-    expect((screen.getByRole("button", { name: /Nesting/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /^Nesting/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId("cutlist-note").textContent).toMatch(/Edge banding is not included; the sheet count here is a rough area estimate \(Nesting lays/);
+    // The first sentence is what shows; the rest is under Why?, word for word.
+    const note = screen.getByTestId("cutlist-note");
+    expect(note.querySelector(":scope > p")?.textContent).toMatch(/^Finished sizes, rounded to the nearest .+\. Sizes in .+\.$/);
+    expect(note.querySelector("details")?.open).toBe(false);
+    expect(note.querySelector("details summary")?.textContent).toBe("Why?");
+    expect(note.querySelector("details p")?.textContent).toMatch(/^Grain runs along L unless noted\. Board feet are counted/);
   });
 
   it("clicks select a row's pieces; right-click sets the grain, the stock, sheet or lumber", () => {
@@ -96,8 +102,8 @@ describe("Cut list pane", () => {
     expect(names(p.onSelectRows)).toEqual([]);
     fireEvent.contextMenu(screen.getByText("Top").closest("tr")!);
     const menu = screen.getByRole("menu", { name: "Cut list: Top" });
-    expect(within(menu).getByRole("menuitemradio", { name: /across/ }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(menu).getByRole("menuitemradio", { name: /along the length/ }));
+    expect(within(menu).getByRole("menuitemradio", { name: /across the width/i }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(menu).getByRole("menuitemradio", { name: /along the length/i }));
     expect(p.onGrain).toHaveBeenLastCalledWith([expect.objectContaining({ name: "Top" })], "length");
     // Stock: a dialog with the name and how it is counted.
     fireEvent.contextMenu(screen.getByText("Back panel").closest("tr")!);
@@ -188,6 +194,52 @@ describe("Cut list pane", () => {
     expect((screen.getByRole("button", { name: "CSV" }) as HTMLButtonElement).disabled).toBe(true);
     rerender(<CutListPane {...props({ list: { ...empty, visible_only: true, totals: { ...empty.totals, hidden: 3 } }, visibleOnly: true })} />);
     expect(screen.getByTestId("cutlist-empty").textContent).toMatch(/Untick Visible only/);
+  });
+});
+
+describe("Cut list jump bar", () => {
+  it("Parts, Nesting, Shopping list: a closed section's chip opens it and brings it up once drawn; Nesting › does too", () => {
+    const scrolled: string[] = [];
+    const was = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset.jump ?? "");
+    };
+    try {
+      const onNest = vi.fn();
+      const onShop = vi.fn();
+      const p = props({ onNest, onShop, nestOpen: false, shopOpen: false });
+      const { rerender } = render(<CutListPane {...p} />);
+      const chips = screen.getByRole("navigation", { name: "Go to" }).querySelectorAll("button");
+      expect([...chips].map((c) => c.textContent)).toEqual(["Parts", "Nesting", "Shopping"]);
+      fireEvent.click(screen.getByRole("button", { name: "Go to Nesting" }));
+      expect(onNest).toHaveBeenCalledTimes(1);
+      expect(scrolled).toEqual([]);
+      // The app opens it: drawn, then brought up, once.
+      rerender(<CutListPane {...p} nestOpen nesting={<p>nest</p>} />);
+      expect(scrolled).toEqual(["nesting"]);
+      rerender(<CutListPane {...p} nestOpen nesting={<p>nest again</p>} />);
+      expect(scrolled).toEqual(["nesting"]);
+      // Open already: the chip only brings it up.
+      fireEvent.click(screen.getByRole("button", { name: "Go to Nesting" }));
+      expect(onNest).toHaveBeenCalledTimes(1);
+      expect(scrolled).toEqual(["nesting", "nesting"]);
+      // Shopping list › opens it and brings it up too.
+      fireEvent.click(screen.getByRole("button", { name: "Shopping list ›" }));
+      expect(onShop).toHaveBeenCalledTimes(1);
+      rerender(<CutListPane {...p} nestOpen nesting={<p>nest</p>} shopOpen shopping={<p>shop</p>} />);
+      expect(scrolled).toEqual(["nesting", "nesting", "shopping"]);
+      fireEvent.click(screen.getByRole("button", { name: "Go to Parts" }));
+      expect(scrolled.at(-1)).toBe("parts");
+    } finally {
+      HTMLElement.prototype.scrollIntoView = was;
+    }
+  });
+
+  it("Nesting and Shopping list wait for parts, as their buttons do", () => {
+    render(<CutListPane {...props({ list: { ...bookshelf(), rows: [] }, onNest: vi.fn(), onShop: vi.fn() })} />);
+    expect((screen.getByRole("button", { name: "Go to Nesting" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Go to Shopping list" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Go to Parts" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

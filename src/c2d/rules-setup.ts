@@ -55,8 +55,20 @@ function sideRules(k: Link, add: Add): void {
   }
 }
 
-/** Does the file hold this shape for the cut: it has tabs and the toolpath keeps them? */
-const tabbed = (c: Cut, s: C2dShape) => s.tabs > 0 && !c.toolpath.ignoreTabs && (c.toolpath.tabHeight === null || c.toolpath.tabHeight > 0);
+/** Less wood than this in a tab is none (mm): Carbide Create takes no tab under 0.010 in
+ * (docs/research/holding-tabs-sources.md). */
+const MIN_WOOD = 0.25;
+
+/** How far past the sheet a contour goes (mm): what its tabs lose, because Carbide Create measures a
+ * Contour's tab height from the bottom of the cut. A Cutout's is measured from the bottom of the
+ * sheet, so it loses nothing (same document). */
+const tabLoss = (c: Cut, thickness: number | null): number => (c.toolpath.type === "contour" && c.toolpath.depth !== null && thickness !== null ? Math.max(0, c.toolpath.depth - thickness) : 0);
+
+/** The toolpath keeps tabs, and the cut goes so far past the sheet that no wood is left in them. */
+const cutAway = (c: Cut, thickness: number | null) => !c.toolpath.ignoreTabs && c.toolpath.tabHeight !== null && c.toolpath.tabHeight > 0 && tabLoss(c, thickness) > 0 && c.toolpath.tabHeight - tabLoss(c, thickness) < MIN_WOOD;
+
+/** Does the file hold this shape for the cut: it has tabs, and the toolpath keeps them? */
+const tabbed = (c: Cut, s: C2dShape, thickness: number | null) => s.tabs > 0 && !c.toolpath.ignoreTabs && (c.toolpath.tabHeight === null || c.toolpath.tabHeight > 0) && !cutAway(c, thickness);
 
 /** The tabs check: a warning when the hold is not said, a problem when it is tabs, nothing when it is a skin, tape, screws or vacuum. */
 function holdRules(m: C2dModel, k: Link, hold: CheckOptions["hold"], add: Add, warn: Add): void {
@@ -67,8 +79,15 @@ function holdRules(m: C2dModel, k: Link, hold: CheckOptions["hold"], add: Add, w
   }
   for (const cuts of layers.values()) {
     const parts = new Set(cuts.flatMap((c) => c.shapes));
-    const loose = [...parts].filter((s) => !cuts.some((c) => c.shapes.includes(s) && (tabbed(c, s) || leavesSkin(c, m.thickness))));
+    const loose = [...parts].filter((s) => !cuts.some((c) => c.shapes.includes(s) && (tabbed(c, s, m.thickness) || leavesSkin(c, m.thickness))));
     if (!loose.length) continue;
+    const away = cuts.find((c) => cutAway(c, m.thickness) && loose.some((s) => s.tabs > 0 && c.shapes.includes(s)));
+    if (away) {
+      const past = tabLoss(away, m.thickness);
+      const say = `the tabs are ${mm(away.toolpath.tabHeight!)} mm high from the bottom of the cut, which goes ${mm(past)} mm past the sheet, so no wood is left in them`;
+      (hold === "tabs" ? add : warn)(away, say, `Set Tab Height to the wood you want plus ${mm(past)} mm`);
+      continue;
+    }
     const who = loose.length === parts.size ? "no part has tabs" : `${loose.length} of ${parts.size} parts have no tabs`;
     const text = `${who}, so nothing in the file holds them when the last pass frees them`;
     if (hold === "tabs") add(cuts[0], text, "Add tabs to every part");

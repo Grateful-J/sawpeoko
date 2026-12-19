@@ -7,28 +7,39 @@
   "description": "Sketch a kitchen before its walls are up (solid, dotted and dashed lines on the floor), then raise them. Add cabinet runs (base, uppers, tall), doors, windows, walkways and half walls for a peninsula under one top. Then place cabinets on the runs: each snaps to the wall or its neighbour and is named by its place (A1, A2 ...). A check stops for a cabinet past its run, in another, in a doorway or over a window. The room is left out of the cut list.",
   "author": "Sawhorse",
   "license": "MIT",
-  "permissions": ["model.read", "model.write", "ui", "storage"],
+  "permissions": ["model.read", "model.write", "ui", "storage", "plugins"],
+  "asks": [
+    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "run-offers" },
+    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "make-on-run" },
+    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "void-offers" },
+    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "make-void" },
+    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "voids" },
+    { "plugin": "com.sawhorse3d.cabinet-generator", "request": "laminated" }
+  ],
   "contributes": {
+    "requests": [{ "id": "openings", "title": "Read appliance openings and clearances" }],
     "panels": [{ "id": "room", "title": "Room layout" }],
+    "commands": [{ "id": "against-face", "title": "Put the cabinet against this face" }],
+    "menus": [{ "command": "against-face", "where": "view", "on": "face" }],
     "tools": [
       {
         "id": "walls",
         "title": "Walls",
-        "hint": "Click the room's inside corners on the floor; type a length for an exact wall. Click the first corner to close the room, double-click to stop at an open end.",
+        "hint": "Click the room's inside corners; type a length for an exact wall. Straight unless you hold Alt. Pick another kind in the panel as you go. Click the first corner to close, Esc to stop.",
         "vcb": "Length",
         "icon": "M3 3h18v18H3z M6 6h12v12H6z"
       },
       {
         "id": "sketch",
         "title": "Sketch",
-        "hint": "Click the room's inside corners on the floor (type a length for an exact wall). Flat marks: walls solid, half walls dotted, invisible walls dashed. Raise the walls from the panel.",
+        "hint": "Click the room's inside corners (type a length for an exact wall). Flat marks: walls solid, half walls dotted, invisible dashed. Pick another kind in the panel as you go.",
         "vcb": "Length",
         "icon": "M3 20h18 M3 20V4 M3 4h6 M13 4h8 M21 8v1 M21 12v1 M21 16v1"
       },
       {
         "id": "run",
         "title": "Run",
-        "hint": "Click on a wall where a run of cabinets starts, then where it ends (or type its length). Base, wall or tall: Room layout › Runs.",
+        "hint": "Click on a wall where a run of cabinets starts, then where it ends (or type its length). Base, uppers or tall: Room layout › Runs.",
         "vcb": "Length",
         "icon": "M3 4h18v2H3z M4 9h5v10H4z M10 9h5v10h-5z M16 9h4v10h-4z"
       },
@@ -42,21 +53,34 @@
       {
         "id": "half",
         "title": "Half wall",
-        "hint": "Click where a half wall starts, then where it ends (or type its length). Base runs on both faces make a peninsula under one top.",
+        "hint": "Click where a half wall starts, then its next corners (or type a length); Esc ends. Base runs on both faces make a peninsula under one top.",
         "vcb": "Length",
         "icon": "M3 20h18 M10 20V10h4v10 M4 9h16"
       },
       {
         "id": "line",
         "title": "Invisible wall",
-        "hint": "Click where an invisible wall starts, then where it ends (or type its length). It has no thickness: base runs back to back on its two faces share it.",
+        "hint": "Click where an invisible wall starts, then its next corners (or type a length); Esc ends. It has no thickness: base runs back to back on its two faces share it.",
         "vcb": "Length",
         "icon": "M3 20h18 M3 12h18 M7 8h10 M7 16h10"
       },
       {
+        "id": "pick",
+        "title": "Pick",
+        "hint": "Click a wall, half wall or invisible wall to pick it, then type its new length and press Enter. Esc clears the pick.",
+        "vcb": "Length",
+        "icon": "M4 4l6 16 2.5-6.5L19 11z"
+      },
+      {
+        "id": "void",
+        "title": "Void",
+        "hint": "Click an odd space between two cabinets or runs (a bay, an angled corner, behind a corner): it lights up as the shape a cabinet is cut to. Then Make it, in the panel.",
+        "icon": "M3 21V9l6-6h12v6h-8l-4 4v8z"
+      },
+      {
         "id": "place",
         "title": "Place",
-        "hint": "Click a cabinet, then a run: its back goes on the wall, against its neighbour or on the grid, and it is named by its place.",
+        "hint": "Click a cabinet, then move it over a run or against a wall: a wall with no run starts one. Its back goes on the wall, and it is named by its place.",
         "icon": "M4 14h16v6H4z M9 3v8 M6 8l3 3l3-3 M15 3v8 M12 8l3 3l3-3"
       }
     ]

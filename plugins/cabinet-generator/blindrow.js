@@ -11,6 +11,11 @@ const IN = 0.0254;
 const MM = 0.001;
 const E = 1e-6;
 
+/**
+ * The widest corner filler a read source names: JLC, "Setting Kitchen Cabinets": fillers come "in 3-inch and 6-inch widths". A starting value for how far a neighbour may stand off the fronts and still be round the corner, not a standard.
+ */
+export const CORNER_REACH = 6 * IN;
+
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./trim.js").Checked} Checked */
 /** @typedef {import("./row.js").Place} Place */
@@ -66,8 +71,12 @@ const quarter = (r) => {
  * quarter, in front of its carcass, over its width and height) when that one is not blind at that
  * end, or its blind width is less than the neighbour's depth plus how far the neighbour's fronts
  * stand out. `c` is the one in front of which it stands, `o` the one that stands there, `side` the
- * end of `c`, `need` the least blind width, `give` the width to make it: the neighbour's depth plus
- * the gap between them (the corner filler), and not less than the least.
+ * end of `c`, `need` the least blind width, `give` the width to make it. The neighbour's box clears the
+ * door from where it stands: its near edge across `c` (c.width - lo[0] at the right end, hi[0] at the
+ * left), plus the corner filler (the gap in front of `c`) for `give`. `need` adds how far the neighbour's
+ * fronts stand out (they are what the door must clear), and `give` is not less than the least.
+ * A cabinet blind at one end is there for a corner. With nothing round the corner at that end, and a cabinet in front of its
+ * door nearer than the door is wide, it is blind at the wrong end: that cabinet is told of too, past the corner's reach.
  * @param {Checked[]} row the row, left to right @param {Checked[]} all every cabinet of ours
  * @returns {{ c: Checked, o: Checked, side: "left" | "right", need: number, give: number }[]}
  */
@@ -77,6 +86,8 @@ function blindGaps(row, all) {
   for (const c of row) {
     if (c.sizes.layout === "shelves") continue;
     const inv = invert(c.world);
+    /** @type {{ o: Checked, side: "left" | "right", box: number, off: number }[]} */
+    const round = [];
     for (const o of all) {
       if (o === c || row.includes(o)) continue;
       const r = compose(inv, o.world);
@@ -88,10 +99,19 @@ function blindGaps(row, all) {
       const hi = [0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k])));
       const inFront = hi[1] <= TOUCH && Math.min(hi[0], c.width) - Math.max(lo[0], 0) > TOUCH && Math.min(hi[2], c.height) - Math.max(lo[2], 0) > TOUCH;
       if (!inFront) continue;
-      const side = (lo[0] + hi[0]) / 2 > c.width / 2 ? "right" : "left";
-      const need = o.depth + frontProud(o.sizes);
-      if (c.sizes.blind === side && c.sizes.blindWidth >= need - E) continue;
-      out.push({ c, o, side, need, give: Math.max(o.depth - hi[1], need) });
+      // The end is the one the neighbour's back points to: its depth axis (y) in c's axes, column 1 of r.
+      const side = r.linear[0][1] > 0 ? "right" : "left";
+      // The box's edge across c, from the end the blind width starts at; the fronts stand proud of the box toward c's door.
+      round.push({ o, side, box: side === "right" ? c.width - lo[0] : hi[0], off: Math.max(0, -hi[1]) });
+    }
+    const blind = c.sizes.blind === "left" || c.sizes.blind === "right" ? c.sizes.blind : null;
+    const wrongEnd = blind !== null && !round.some((x) => x.side === blind && x.off <= CORNER_REACH + E);
+    for (const { o, side, box, off } of round) {
+      // A cabinet standing further off than the corner's reach is across the room, not round the corner.
+      if (off > CORNER_REACH + E && !(wrongEnd && side !== blind && off < c.width - c.sizes.blindWidth - E)) continue;
+      const need = box + frontProud(o.sizes);
+      if (blind === side && c.sizes.blindWidth >= need - E) continue;
+      out.push({ c, o, side, need, give: Math.max(box + Math.min(off, CORNER_REACH), need) });
     }
   }
   return out;

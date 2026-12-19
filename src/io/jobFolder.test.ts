@@ -141,3 +141,16 @@ describe("a job saved as one .zip", () => {
     expect(cancelled).toEqual({ ok: false, cancelled: true });
   });
 });
+
+it("keeps the batch suffix on disk and reports a partial save if the index fails", async () => {
+  const id = "0102abcd-3444-4123-8333-abcdef123456";
+  const parent = new Fake("Part index.txt");
+  const files: JobFile[] = [...FILES, { kind: "index", name: "", bytes: enc("index") }, { kind: "manifest", name: "", bytes: enc("{}") }];
+  const result = await saveJob("台所".repeat(200), DAY, files, host(parent), id);
+  const folder = [...parent.dirs.keys()][0];
+  expect(enc(folder).length).toBeLessThanOrEqual(120);
+  expect(folder.endsWith(" 2026-12-03 0102ABCD")).toBe(true);
+  expect(result).toMatchObject({ ok: false, failed: "Part index.txt", where: folder, written: FILES.map((f) => jobPath(f).join("/")) });
+  expect(Object.keys(parent.tree())).toHaveLength(FILES.length);
+  expect(() => jobFolderName("Kitchen", DAY, "../bad")).toThrow(/Invalid batch/);
+});

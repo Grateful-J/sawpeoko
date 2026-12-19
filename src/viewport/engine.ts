@@ -19,11 +19,14 @@ import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import type { GraphSection, MaterialInfo, MeshData, SectionView, Shadows, Style, TextureBlob, TextureInfo } from "../kernel/types";
-import { ownerEdgeCount, ownerSegments } from "../lib/meshIndex";
+import { linedSegments, ownerEdgeCount, ownerSegments } from "../lib/meshIndex";
 import { clippedEdges, partClipPlanes, pickSection, sectionArrows, sectionCorners } from "../lib/sections";
 import { fullStyle, sunDirection, type FullStyle } from "../lib/looks";
 import { TextureCache, edgeInk, edgeSets, gridTones, endpointSegments, extendedSegments, faceMode, makeBackdrop, profileSegments, rgbCss, setBackdrop, toneWeights, type EdgeSets } from "./looks";
 import type { UnitSystem } from "../lib/units";
+import type { CornerShade } from "./cornershade";
+import { fadeFarGrid, type GridView } from "./gridfade";
+import { onlyProfiles } from "./softprofile";
 import { CameraController, type NavMode } from "./controls";
 import {
   AXIS_COLORS,
@@ -53,6 +56,16 @@ export const GRID_DEPTH_OFFSET = -5e-5;
  * edge this close (lane 21). */
 export const NAV_VERTEX_PX = 6;
 export const NAV_EDGE_PX = 4;
+
+/** The camera rests this long before the corner shading is worked out (cornershade.ts). */
+const CORNER_REST_MS = 140;
+
+/** A triangle's three corners share one normal, along an axis. */
+function squareFace(n: Float32Array, a: number, b: number, c: number): boolean {
+  const [x, y, z] = [n[3 * a], n[3 * a + 1], n[3 * a + 2]];
+  if (x !== 1 && x !== -1 && y !== 1 && y !== -1 && z !== 1 && z !== -1) return false;
+  return n[3 * b] === x && n[3 * b + 1] === y && n[3 * b + 2] === z && n[3 * c] === x && n[3 * c + 1] === y && n[3 * c + 2] === z;
+}
 
 /** The default back-face colour: the inner sides of imported meshes that are not closed. */
 export const BACK_FACE_COLOUR = "#7f93ad";
@@ -234,6 +247,8 @@ export class ViewportEngine {
   private controls: CameraController;
   /** Lane 30: what a left press does to the view (set by the app), null: the tool's. */
   private leftButton: ((mods: { alt: boolean; shift: boolean; macControl?: boolean }) => "orbit" | "pan" | null) | null = null;
+  /** #107: a right-click (no pan) at canvas pixel (x, y), set by the app. */
+  private contextClick: ((x: number, y: number, e: PointerEvent) => void) | null = null;
   private gridMinor: THREE.LineSegments | null = null;
   private gridMajor: THREE.LineSegments | null = null;
   private axes = new THREE.Group();
@@ -277,6 +292,9 @@ export class ViewportEngine {
   private previewParts = new Set<number>();
   /** Profiles and endpoints (fat lines), rebuilt when the camera moves. */
   private styledEdges = new THREE.Group();
+  private softLines: LineSegments2 | null = null;
+  private softKey = "";
+  private softOf: EdgeSets | null = null;
   private styledEdgesKey = "";
   /** The mesh's edges by how they are drawn (lane 15: soft and hidden edges apart). */
   private edgeSet: EdgeSets | null = null;
@@ -288,6 +306,16 @@ export class ViewportEngine {
   private sectionView: SectionView | null = null;
   private sectionPlanes: GraphSection[] = [];
   private sectionGroup = new THREE.Group();
+  private gridView: GridView = { uGridEye: { value: new THREE.Vector3() }, uGridPx: { value: new THREE.Vector2(1, -1) } };
+  /** Corner shading (cornershade.ts): loaded the first time the camera rests; null where the
+   * machine cannot, or draws without a graphics chip. */
+  private corner: CornerShade | null | undefined = undefined;
+  private cornerOn = true;
+  private cornerForce = false;
+  private cornerKey = "";
+  private cornerTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Goes up when what is drawn changes shape: the shading is worked out again. */
+  private shapeSeq = 0;
   private sectionKey = "";
   // Lane 16b: highlight state on the GPU. The faces' shader tints a part by its byte in
   // `partState`; `ownerLines` draws the edges of solids whose byte in `ownerState` is set
@@ -345,6 +373,7 @@ export class ViewportEngine {
       size: () => this.size,
       navigating: () => this.requestRender(),
       leftButton: (mods) => this.leftButton?.(mods) ?? null,
+      contextClick: (x, y, e) => this.contextClick?.(x, y, e),
     });
     this.controls.onChange(() => {
       // Any orbit leaves the standard view; a pure zoom or pan keeps the direction.
@@ -385,10 +414,10 @@ export class ViewportEngine {
     const box = this.contentBox();
     const r = box.getBoundingSphere(new THREE.Sphere()).radius + box.getCenter(new THREE.Vector3()).length();
     this.gridHalf = Math.max(gridHalfExtent(this.spec, r), this.gridSeen);
-    const mk = (pts: Float32Array, color: string, order: number) => {
+    const mk = (pts: Float32Array, color: string, order: number, spacing: number) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(pts, 3));
-      const mat = new THREE.LineBasicMaterial({ color, transparent: true, depthWrite: false });
+      const mat = fadeFarGrid(new THREE.LineBasicMaterial({ color, transparent: true, depthWrite: false }), spacing, this.gridView);
       const l = new THREE.LineSegments(g, mat);
       l.renderOrder = order;
       l.position.z = GRID_DEPTH_OFFSET;
@@ -396,8 +425,8 @@ export class ViewportEngine {
       return l;
     };
     const tones = gridTones(this.style.background, this.theme);
-    this.gridMinor = mk(gridLines(this.spec.minor, this.gridHalf, this.spec.ratio), tones.minor, -2);
-    this.gridMajor = mk(gridLines(this.spec.major, this.gridHalf), tones.major, -1);
+    this.gridMinor = mk(gridLines(this.spec.minor, this.gridHalf, this.spec.ratio), tones.minor, -2, this.spec.minor);
+    this.gridMajor = mk(gridLines(this.spec.major, this.gridHalf), tones.major, -1, this.spec.major);
     (this.gridMajor.material as THREE.LineBasicMaterial).opacity = 0.55;
     this.scene.add(this.gridMinor, this.gridMajor);
     this.updateGridVisibility();
@@ -570,7 +599,9 @@ export class ViewportEngine {
       }
       // Imported geometry that is not a solid reads amber-tinted: it cannot be pushed or printed.
       if (info?.kind === "mesh" && !mode.paper) col = col.clone().lerp(warn, 0.3);
-      if (!smooth || lit || mode.paper) {
+      // Square to the axes with a normal of its own (nearly every face of a cabinet): the blend below would give this same tone.
+      const square = smooth && squareFace(vn!, ia, ib, ic);
+      if (!smooth || lit || mode.paper || square) {
         for (const i of [ia, ib, ic]) col.toArray(colors, i * 3);
         continue;
       }
@@ -712,6 +743,7 @@ export class ViewportEngine {
   /** (Re)build the faces, the textured overlays, the inner sides of open meshes and the
    * edges from the mesh, the materials and the style. */
   private buildFaces(): void {
+    this.shapeSeq++;
     disposeObject(this.faces);
     disposeObject(this.backs);
     disposeObject(this.edges);
@@ -729,10 +761,9 @@ export class ViewportEngine {
       if (mesh.uvs && mesh.uvs.length === (mesh.positions.length / 3) * 2) g.setAttribute("uv", new THREE.BufferAttribute(mesh.uvs.slice(), 2));
       // Lane 15: across smooth edges the kernel sends shared normals; otherwise flat.
       const smooth = !!mesh.normals && mesh.normals.length === mesh.positions.length && mesh.normals.length > 0;
-      if (lit) {
-        if (smooth) g.setAttribute("normal", new THREE.BufferAttribute(mesh.normals!.slice(), 3));
-        else g.computeVertexNormals();
-      }
+      // Unlit, only the corner shading reads them, and only where there are rounds.
+      if (smooth) g.setAttribute("normal", new THREE.BufferAttribute(mesh.normals!.slice(), 3));
+      else if (lit) g.computeVertexNormals();
       this.colourFaces(g);
       g.setAttribute("aPart", new THREE.BufferAttribute(partOfVertex(mesh, g.getAttribute("position").count), 1));
       g.computeBoundingSphere();
@@ -920,6 +951,24 @@ export class ViewportEngine {
     (this.groundShadow.material as THREE.ShadowMaterial).opacity = 0.18 + (1 - s.dark / 100) * 0.3;
   }
 
+  /** Lane 15: the silhouette of a smoothed surface, drawn as a plain line (heavier with profiles on), so a softened cylinder still
+   * has its outline. Built once; which of them show is decided as they are drawn (softprofile.ts). */
+  private updateSoftProfiles(): void {
+    const e = this.style.edges;
+    const sets = this.edgeSet;
+    const key = sets?.soft.length ? `${this.size.w}x${this.size.h}|${this.ink()}|${e.edges}|${e.profiles}|${this.style.face}` : "";
+    if (key === this.softKey && sets === this.softOf) return;
+    this.softKey = key;
+    this.softOf = sets;
+    disposeObject(this.softLines);
+    this.softLines = null;
+    if (!e.edges || !sets?.soft.length || sets.softNormals.length !== sets.soft.length) return;
+    const l = onlyProfiles(this.fatLinesFlat(sets.soft, this.ink(), e.profiles ? 2.6 : 1.2, false, !faceMode(this.style).hiddenEdges), sets.softNormals);
+    l.renderOrder = 3.5;
+    this.softLines = l;
+    this.scene.add(l);
+  }
+
   /** Profile, extension and endpoint lines depend on the camera: rebuilt when it moves. */
   private updateStyledEdges(): void {
     const e = this.style.edges;
@@ -927,9 +976,7 @@ export class ViewportEngine {
     const sets = this.edgeSet;
     const hard = sets?.hard ?? mesh?.edges;
     const showSoft = !!e.soft && !!sets && (sets.soft.length > 0 || sets.hidden.length > 0);
-    // Soft edges turn into profiles where a smoothed surface turns away (lane 15).
-    const softProfiles = !!sets && sets.soft.length > 0;
-    const need = !!mesh && e.edges && (e.profiles || e.extensions || e.endpoints || showSoft || softProfiles);
+    const need = !!mesh && e.edges && (e.profiles || e.extensions || e.endpoints || showSoft);
     const cam = this.camera;
     const key = need ? `${cam.position.toArray().join()}|${(cam as THREE.OrthographicCamera).zoom}|${this.size.w}x${this.size.h}|${mesh?.edges.length}|${this.sectionKey}` : "";
     if (key === this.styledEdgesKey) return;
@@ -955,16 +1002,6 @@ export class ViewportEngine {
       const segs = profileSegments(hard ?? mesh.edges, sets ? sets.hardNormals : mesh.normals, this.camera);
       if (segs.length) {
         const l = this.fatLines(pairs(segs), this.ink(), 2.6, false, !mode.hiddenEdges);
-        l.renderOrder = 3.5;
-        this.styledEdges.add(l);
-      }
-    }
-    // Lane 15: the silhouette of a smoothed surface, drawn as a plain line (heavier with
-    // profiles on), so a softened cylinder still has its outline.
-    if (softProfiles && sets) {
-      const segs = profileSegments(sets.soft, sets.softNormals, this.camera);
-      if (segs.length) {
-        const l = this.fatLines(pairs(segs), this.ink(), e.profiles ? 2.6 : 1.2, false, !mode.hiddenEdges);
         l.renderOrder = 3.5;
         this.styledEdges.add(l);
       }
@@ -1096,7 +1133,7 @@ ${STATE_FETCH}`,
     return m;
   }
 
-  /** Every edge of the mesh as one thin-line draw, each segment shown only while its solid's
+  /** Every edge of the mesh that is a line as one thin-line draw, each segment shown only while its solid's
    * byte in the owner state texture is set (in the selection colour, or the hover colour). */
   private ensureOwnerLines(): void {
     const mesh = this.meshData;
@@ -1104,11 +1141,9 @@ ${STATE_FETCH}`,
     this.ownerState = new StateTexture(mesh.edgeOwners.length, this.renderer.capabilities.maxTextureSize);
     this.ownerUniforms.uOwnerState.value = this.ownerState.texture;
     this.ownerUniforms.uOwnerW.value = this.ownerState.width;
-    const n = mesh.edgeOwner.length;
-    const owner = new Float32Array(2 * n);
-    for (let i = 0; i < n; i++) owner[2 * i] = owner[2 * i + 1] = mesh.edgeOwner[i];
+    const { edges, owner } = linedSegments(mesh);
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(mesh.edges, 3));
+    g.setAttribute("position", new THREE.BufferAttribute(edges, 3));
     g.setAttribute("aOwner", new THREE.BufferAttribute(owner, 1));
     // The renderer sorts by bounding sphere: the faces' (the edges lie on them), not a pass
     // over a million segments to compute one.
@@ -1268,6 +1303,7 @@ varying float vOwnerState;`,
   /** The planes (rectangles, the arrows at their corners and the reverse control at their
    * centre), and each active cut's fill and outline. */
   private rebuildSections(): void {
+    this.shapeSeq++;
     for (const c of [...this.sectionGroup.children]) disposeObject(c);
     const st = this.style;
     const h = this.highlight.sections;
@@ -1318,6 +1354,7 @@ varying float vOwnerState;`,
             new THREE.MeshBasicMaterial({ color: new THREE.Color(colour), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, transparent: mode.xray, opacity: mode.xray ? 0.5 : 1 }),
           );
           cap.renderOrder = 2.7;
+          cap.userData.cap = true;
           this.sectionGroup.add(cap);
         }
         if (cut.outline.length) {
@@ -1663,8 +1700,7 @@ varying float vOwnerState;`,
    * browser cannot write WebP), at most `max` pixels on its long side and at most `limit`
    * bytes, stepping the quality and then the size down until it fits; empty if it cannot. */
   async snapshotThumbnail(max = 512, limit = 100 * 1024): Promise<Uint8Array> {
-    this.beforeRender();
-    this.renderer.render(this.scene, this.camera);
+    this.drawFrame();
     const src = this.renderer.domElement;
     for (const side of [max, Math.round(max * 0.75), Math.round(max / 2), Math.round(max / 4)]) {
       const k = Math.min(1, side / Math.max(src.width, src.height));
@@ -1720,10 +1756,80 @@ varying float vOwnerState;`,
     requestAnimationFrame(() => {
       this.queued = false;
       if (this.disposed) return;
-      this.beforeRender();
-      this.renderer.render(this.scene, this.camera);
+      this.drawFrame();
       for (const cb of this.listeners) cb();
     });
+  }
+
+  /** One frame, with the corner shading over it while it is still of this view. */
+  private drawFrame(): void {
+    this.beforeRender();
+    this.renderer.render(this.scene, this.camera);
+    const key = this.cornerWanted() ? this.cornerKeyNow() : "";
+    if (key && key === this.cornerKey) this.corner?.draw();
+    if (key && (key !== this.cornerKey || (this.corner && !this.corner.finished))) this.shadeSoon();
+  }
+
+  /** Corner shading on or off (View > Corner shading). `force`: also without a graphics chip. */
+  setCornerShading(on: boolean, force = false): void {
+    if (force && this.corner === null) this.corner = undefined;
+    this.cornerForce = force;
+    this.cornerOn = on;
+    this.cornerKey = "";
+    this.requestRender();
+  }
+
+  /** What the corner shading has done: a test and capture hook. */
+  cornerShading(): { on: boolean; passes: number; finished: boolean } {
+    const now = !!this.corner && this.cornerWanted() && this.cornerKey === this.cornerKeyNow();
+    return { on: this.cornerWanted(), passes: now ? this.corner!.passes : 0, finished: now && this.corner!.finished };
+  }
+
+  /** Drawn solid, in tones: paper, see-through and wire views have no inside to shade. */
+  private cornerWanted(): boolean {
+    const mode = faceMode(this.style);
+    return this.cornerOn && this.corner !== null && !!this.faces && mode.faces && !mode.paper && !mode.xray;
+  }
+
+  private cornerKeyNow(): string {
+    const c = this.camera;
+    return `${this.shapeSeq}|${this.size.w}x${this.size.h}@${this.renderer.getPixelRatio()}|${c.matrixWorld.elements.join()}|${c.projectionMatrix.elements.join()}`;
+  }
+
+  /** Work the shading out once the camera has rested. */
+  private shadeSoon(): void {
+    if (this.cornerTimer !== null) clearTimeout(this.cornerTimer);
+    this.cornerTimer = setTimeout(() => {
+      this.cornerTimer = null;
+      void this.shadeCorners();
+    }, CORNER_REST_MS);
+  }
+
+  private async shadeCorners(): Promise<void> {
+    if (this.corner === undefined) {
+      const m = await import("./cornershade").catch(() => null);
+      if (this.disposed || this.corner !== undefined) return;
+      const r = this.renderer;
+      this.corner = m && m.CornerShade.able(r) && (this.cornerForce || !m.softwareDrawn(r.getContext())) ? new m.CornerShade(r) : null;
+    }
+    const shade = this.corner;
+    if (!shade || this.disposed || !this.cornerWanted() || !this.faces) return;
+    const key = this.cornerKeyNow();
+    if (key !== this.cornerKey) {
+      const caps = this.sectionGroup.children.filter((c): c is THREE.Mesh => !!c.userData.cap);
+      shade.start([this.faces, ...caps]);
+      this.cornerKey = key;
+    }
+    // A few passes a frame: a drag that starts meanwhile is not held up.
+    const step = () => {
+      if (this.disposed || this.cornerTimer !== null || !this.cornerWanted() || this.cornerKey !== this.cornerKeyNow() || shade.finished) return;
+      for (let i = 0; i < 4; i++) shade.pass(this.camera);
+      this.beforeRender();
+      this.renderer.render(this.scene, this.camera);
+      shade.draw();
+      requestAnimationFrame(step);
+    };
+    step();
   }
 
   /** Average milliseconds per frame over `n` full renders, turning the camera a little each
@@ -1751,9 +1857,13 @@ varying float vOwnerState;`,
 
   /** What follows the camera: the backdrop's horizon and the profile / extension lines. */
   private beforeRender(): void {
+    const px = this.pixelScale();
+    this.gridView.uGridEye.value.set(...px.eye);
+    this.gridView.uGridPx.value.set(px.scale, px.ortho ? Math.abs(px.forward[2]) : -1);
     setBackdrop(this.backdrop, this.style, this.theme.vp, this.camera, this.controls.target);
     this.renderer.setClearColor(new THREE.Color(this.style.background ? rgbCss(this.style.background) : this.theme.vp), 1);
     this.updateStyledEdges();
+    this.updateSoftProfiles();
   }
 
   /** Project a world point to canvas CSS pixels. */
@@ -1919,6 +2029,11 @@ varying float vOwnerState;`,
     this.leftButton = fn;
   }
 
+  /** #107: what a right-click in the view does (the app opens its menu). */
+  setContextClick(fn: ((x: number, y: number, e: PointerEvent) => void) | null): void {
+    this.contextClick = fn;
+  }
+
   /** What navigation is doing (lane 21): the gesture, and the pivot while orbiting (the
    * marker the viewport draws). */
   navState(): { mode: NavMode | null; pivot: Vec3 | null } {
@@ -1965,6 +2080,8 @@ varying float vOwnerState;`,
 
   dispose(): void {
     this.disposed = true;
+    if (this.cornerTimer !== null) clearTimeout(this.cornerTimer);
+    this.corner?.dispose();
     this.setOverlay([]);
     this.setMesh(null);
     this.listeners.clear();
@@ -1976,6 +2093,7 @@ varying float vOwnerState;`,
     disposeObject(this.gridMinor);
     disposeObject(this.gridMajor);
     disposeObject(this.axes);
+    disposeObject(this.softLines);
     this.renderer.dispose();
   }
 }

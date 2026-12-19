@@ -42,8 +42,6 @@ export interface Assembly {
   hand: { kind: "Hand" | "Check"; about: string; text: string }[];
   /** Each of the carcass's two diagonals, outside corner to outside corner across its back. */
   diagonal: number;
-  /** The planner's own sentence about the diagonals, when a Hand or Check row has one. */
-  diagonalSentence: string | null;
 }
 
 /** A, B, C ... then AA, AB ...; no I and no O, which read as 1 and 0. */
@@ -62,16 +60,10 @@ export const kindOf = (name: string): PartKind => {
 
 const place = (p: Part, c: Part["copies"][number]): Placed => ({ name: c.name ?? p.name, x0: c.at[0], x1: c.at[0] + p.blank[0], z0: c.at[2], z1: c.at[2] + p.blank[2] });
 
-/** The sentence of a Hand or Check row that speaks of the diagonals, as the planner wrote it. */
-export function sentenceAbout(rows: { text: string }[]): string | null {
-  for (const r of rows) for (const s of r.text.split(/(?<=\.)\s+(?=[A-Z])/)) if (/diagonals/i.test(s)) return s.trim().replace(/\.$/, "") + ".";
-  return null;
-}
-
 /** The sheet's data for a cabinet. A cabinet the planner refuses (or without settings) has an error and nothing else. */
 export function assembly(fact: Fact): Assembly {
   const s = fact.sizes;
-  const empty = { parts: [], doors: [], hardware: [], hand: [], diagonal: 0, diagonalSentence: null };
+  const empty = { parts: [], doors: [], hardware: [], hand: [], diagonal: 0 };
   if (!s || !fact.plan) return { fact, error: fact.entry.note ?? "No settings were kept for this cabinet, so it cannot be planned.", width: 0, height: 0, depth: 0, ...empty };
   if (fact.plan.error) return { fact, error: fact.plan.error, width: s.width, height: s.height, depth: s.depth, ...empty };
   const sum = planSummary(s, fact.metric);
@@ -84,7 +76,13 @@ export function assembly(fact: Fact): Assembly {
         if (d) doors.push({ ...c, hinge: d.hinge, hinges: d.hinges, letter: part.letter });
       }
   const hand = fact.plan.rows.filter((r) => r[4] === "Hand" || r[4] === "Check").map((r) => ({ kind: r[4] as "Hand" | "Check", about: r[0], text: r[1] }));
-  return { fact, error: null, width: s.width, height: s.height, depth: s.depth, parts, doors, hardware: sum.hardware, hand, diagonal: Math.hypot(s.width, s.height), diagonalSentence: sentenceAbout(hand) };
+  return { fact, error: null, width: s.width, height: s.height, depth: s.depth, parts, doors, hardware: sum.hardware, hand, diagonal: Math.hypot(s.width, s.height) };
+}
+
+/** The letter each part of a cabinet's sheet has, by part name. A name two parts share keeps the later part's letter
+ * (a drawer base has four "Drawer side" parts): read the parts themselves when names can repeat (the checklist does). */
+export function partLetters(fact: Fact): Map<string, string> {
+  return new Map(assembly(fact).parts.map((p) => [p.name, p.letter]));
 }
 
 /** Label order (run letter, then place along it), then name; cabinets on no run last. */

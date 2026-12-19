@@ -19,7 +19,9 @@ vi.mock("sawhorse", () => {
           }
         : any(),
   });
-  return { events: any(), model: any(), storage: { app: store, document: store }, ui, units: { system: () => "frac-in", format: (m: number) => `${(m / 0.0254).toFixed(3)} in` } };
+  // A room without appliances.
+  const plugin = { answer: async () => {}, ask: async () => [] };
+  return { plugin, events: any(), model: any(), storage: { app: store, document: store }, ui, units: { system: () => "frac-in", format: (m: number) => `${(m / 0.0254).toFixed(3)} in` } };
 });
 
 const INPUTS = ["text", "number", "select", "checkbox", "section"];

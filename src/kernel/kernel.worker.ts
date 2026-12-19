@@ -12,7 +12,7 @@
 // this worker's kernel unusable) is answered with `fatal`, so the app replaces the worker
 // instead of showing every later request refused.
 import type { SheetRow } from "./sheetTypes";
-import type { DocState, Inference, KernelOp, LibraryEntry, MeshData, OpOutcome, Picked, SceneData, SceneGraph, SectionView, TextureBlob, WasmDoc, WasmModule, WorkerRequest, WorkerResponse } from "./types";
+import type { DocState, Inference, KernelOp, LibraryEntry, MeshData, Nesting, OpOutcome, Picked, SceneData, SceneGraph, SectionView, TextureBlob, WasmDoc, WasmModule, WorkerRequest, WorkerResponse } from "./types";
 
 // import.meta.glob tolerates a missing package: the browser build still works
 // (with a "kernel not built" HUD) on a machine that has not run `npm run wasm`.
@@ -92,6 +92,11 @@ function scene(d: WasmDoc): SceneData {
   }
 }
 
+/** A nesting as the kernel made it, or on fewer sheets where that was asked for and found. */
+async function laidOut(n: Nesting, fewest?: boolean): Promise<Nesting> {
+  return fewest ? (await import("../nesting/fewer/fewer")).fewerSheets(n) : n;
+}
+
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 /** The document's log compactions when the app's copy of the log was last brought up to
  * date (lane 16). */
@@ -129,8 +134,10 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         break;
       }
       case "replay": {
-        // Build first, swap after: a refused log leaves the current document alone.
-        const next = mod.document_replay(req.json ?? JSON.stringify(req.ops ?? []));
+        // Build first, swap after: a refused log leaves the current document alone. #149: a
+        // log an older build wrote is replayed guarded (refused where this build differs).
+        const json = req.json ?? JSON.stringify(req.ops ?? []);
+        const next = req.guarded ? mod.document_replay_guarded(json) : mod.document_replay(json);
         replaced = true;
         doc?.free();
         doc = next;
@@ -142,6 +149,8 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         break;
       case "apply": {
         const d = document(mod);
+        // Tests (#144): a long edit, the worker busy as the kernel would be.
+        if (req.stallForTest) for (const end = Date.now() + req.stallForTest; Date.now() < end; );
         const outcome = JSON.parse(d.apply_op(JSON.stringify(req.op)));
         res = { id: req.id, ok: true, outcome, scene: scene(d) };
         break;
@@ -173,6 +182,8 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         break;
       case "importFile": {
         const d = document(mod);
+        // Tests (#162): a long import, the worker busy until a Cancel or the deadline replaces it.
+        if (req.failForTest === "hang") for (;;);
         if (req.failForTest) d.fail_for_test(req.failForTest);
         const r = JSON.parse(d.import_file(req.name, req.bytes, JSON.stringify(req.options ?? {}))) as { outcome: OpOutcome; notes: string[] };
         res = { id: req.id, ok: true, outcome: r.outcome, notes: r.notes, scene: scene(d) };
@@ -220,9 +231,47 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       case "cutList":
         res = { id: req.id, ok: true, cutList: JSON.parse(document(mod).cut_list(JSON.stringify(req.options))) };
         break;
-      case "nest":
-        res = { id: req.id, ok: true, nesting: JSON.parse(document(mod).nest(JSON.stringify(req.options))) };
+      case "blankPreview": {
+        const copy = mod.document_new();
+        try {
+          copy.open_shz(document(mod).save_shz("frac-in", new Uint8Array(), ""));
+          copy.apply_op(JSON.stringify(req.op));
+          res = { id:req.id, ok:true, nesting:JSON.parse(copy.nest("{}")) };
+        } finally { copy.free(); }
         break;
+      }
+      case "sheetOrder": {
+        // Never assign purchasing stock in the working model or its undo log.
+        const bytes = document(mod).save_shz("frac-in", new Uint8Array(), "");
+        const { orderSheets } = await import("../nesting/sheetOrder");
+        const copy = mod.document_new();
+        try {
+          copy.open_shz(bytes);
+          res = { id: req.id, ok: true, nesting: orderSheets(copy, req.rotateFronts) };
+        } finally {
+          copy.free();
+        }
+        break;
+      }
+      case "nestLeft": {
+        // What is still to cut, on a copy: nothing in the working model is hidden or logged for it.
+        const bytes = document(mod).save_shz("frac-in", new Uint8Array(), "");
+        const { nestLeft } = await import("../progress/nestLeft");
+        const copy = mod.document_new();
+        try {
+          copy.open_shz(bytes);
+          const { fewest, ...options } = req.options;
+          res = { id: req.id, ok: true, nesting: await laidOut(nestLeft(copy, options, req.items), fewest) };
+        } finally {
+          copy.free();
+        }
+        break;
+      }
+      case "nest": {
+        const { fewest, ...options } = req.options;
+        res = { id: req.id, ok: true, nesting: await laidOut(JSON.parse(document(mod).nest(JSON.stringify(options))), fewest) };
+        break;
+      }
       case "stockLibrary":
         res = { id: req.id, ok: true, stockLibrary: JSON.parse(document(mod).stock_library()) };
         break;

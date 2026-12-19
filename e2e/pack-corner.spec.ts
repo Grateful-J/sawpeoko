@@ -63,7 +63,7 @@ test("Pack run at a corner: the run starts past the corner cabinet's box, the co
   // Pack run B: B1 ends up against the corner cabinet's box (y from 23 31/32), not at the run's start (y = 0).
   const before = await shape(page);
   await pack(page, "B").click();
-  await expect(hint(page)).toContainText("Run B packed: 4 left at its right end.");
+  await expect(hint(page)).toContainText("Run B packed: 4 in left at its right end.");
   await expect(pack(page, "B")).toHaveCount(0);
   const cab = (await solidsNow(page)).filter((s) => s.min[0] >= -0.001 && s.max[0] <= 23.26 && s.min[1] > 20 && s.max[2] > 1 && s.max[2] < 35 && s.min[1] < 40);
   expect(boxed(await solidsNow(page), [0, FACE, 0, 23.25, FACE + T, 34.5]).length).toBe(1);
@@ -97,7 +97,13 @@ test("Pack run at a corner: the run starts past the corner cabinet's box, the co
   await pack(page, "A").click();
   await expect(pack(page, "A")).toHaveCount(0);
   await expect(room(page)).toContainText(/Run A: 6( in)? left over at its left end/);
-  const da = diff(beforeA, await shape(page));
+  const all = diff(beforeA, await shape(page));
+  // The countertop over run A follows its cabinets in the same step (its solids start at the run's 34 1/2 in), so the room has
+  // nothing to say about it. The rest of what changed is cabinet parts.
+  const part = (s: number[]) => s[2] < 34.49;
+  const da = { lost: all.lost.filter(part), added: all.added.filter(part) };
+  expect(all.lost.some((s) => !part(s))).toBe(true);
+  await expect(room(page)).not.toContainText("The countertops do not match");
   // Base 3 moved 6 in toward the corner cabinet (x from 36 to 48); every part of the corner cabinet and of B1 stayed.
   expect(da.lost.length).toBe(da.added.length);
   expect(da.lost.length).toBeGreaterThan(8);

@@ -2,7 +2,8 @@
 // toolpaths in the file's order with each bit change, where to stop, the map of the sheet, the
 // parts to label, and every part by cabinet.
 import { describe, expect, it } from "vitest";
-import { defaultShop } from "../cam/store";
+import { PROJECT_BITS, applyToShop, defaultBits, defaultSetup } from "../cam/project";
+import { defaultShop, type Shop } from "../cam/store";
 import type { Nesting, Placement, StockPiece } from "../kernel/types";
 import { sheetC2d } from "./c2dJob";
 import { THICKNESS_TOLERANCE } from "./cnc";
@@ -36,16 +37,15 @@ const circle = (u: number, v: number, d: number): [number, number][] => Array.fr
 const SIDE: BlankFeatures = { profile: null, cutouts: [], pockets: [{ loop: [[0.1, 0.05], [0.1184, 0.05], [0.1184, 0.3], [0.1, 0.3]], depth: 6 * MM }], drills: [{ loop: circle(0.3, 0.1, 5 * MM), depth: 13 * MM, center: [0.3, 0.1], diameter: 5 * MM, through: false }], flip: { pockets: [], drills: [] }, skipped: false };
 const owner = (q: Placement) => (q.tag === "3" ? "Wall 2" : "Base 1");
 
-function made(finish: boolean) {
+function made(finish: boolean, hold?: "tabs", shop: Shop = { ...defaultShop(), profileTool: "seed-downcut" }) {
   const sheet = piece([part("1", "Left side", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.02, 0.45, 0.1, 0.6), part("3", "Shelf", 0.74, 0.02, 0.4, 0.4)]);
   const saw = piece([part("4", "Tall side", 0, 0, 0.5, 2.2)], { index: 2, saw: true, length: 2.44 });
   const all = nesting([sheet, saw], finish);
-  const shop = { ...defaultShop(), profileTool: "seed-downcut" };
   const measured: MeasuredNest = { features: new Map([["1", SIDE]]), skipped: [], flipped: [] };
   const sheets = jobSheets(all, measured, shop, "half_mm", "Kitchen", owner, (q) => (q.tag === "3" ? "front: Band 1" : null));
   const n = { ...all, pieces: [sheet] };
   const dxf = nestingDxf(n, "lwpolyline", measured.features, { piece: 0, overcut: true, ...cncDxfOptions(sheets[0]) });
-  const res = sheetC2d({ n, index: 0, sheet: sheets[0], dxf, shop, options: { hold: finish ? "skin" : "other", through: 0.5, chips: true } });
+  const res = sheetC2d({ n, index: 0, sheet: sheets[0], dxf, shop, edges: (q) => (q.name === "Left side" ? { left: "end", right: "end", top: "hidden", bottom: "seen" } : { left: "shows", right: "shows", top: "shows", bottom: "shows" }), options: { hold: hold ?? (finish ? "skin" : "other"), through: 0.5, chips: true } });
   if (!res.ok) throw new Error(res.why.join(" | "));
   const run: RunSheet = { piece: sheet, job: sheets[0], c2d: res.sheet };
   return { all, run };
@@ -101,6 +101,67 @@ describe("a sheet's page, finished on the saw", () => {
   });
 });
 
+describe("a sheet's page with holding tabs", () => {
+  const { all, run } = made(false, "tabs");
+  const lines = runSheetText(run, all, "half_mm");
+  const text = lines.map((l) => l.trim()).join(" ");
+  const tabs = run.c2d.tabs!.tabs;
+
+  it("says how many and how big, what to clamp, and how to take them off flush", () => {
+    expect(text).toContain(`TABS: ${tabs.length}, each 12 mm wide and 3 mm thick at the bottom of the sheet (T on the map)`);
+    expect(text).toContain("[ ] Screw or clamp the wide waste too, not only the thin strip along the sheet's edge.");
+    expect(text).toContain("turn the part over, tabs up, the router's base flat on it");
+    expect(text).toContain("! Doors and fronts show all round, and the tabs are on the front, the face that was down: tape it along the edge before you saw and trim. 2 Rail, 3 Shelf.");
+    expect(lines.filter((l) => l.length > 80 && !l.startsWith("File: "))).toEqual([]);
+  });
+
+  it("marks each on the map where it is on the sheet", () => {
+    const map = sheetMap(run.piece, tabs);
+    const rows = map.length - 2;
+    for (const { at: [x, y] } of tabs) expect(map[Math.round(((1220 - y) / 1220) * rows)][2 + Math.round((x / 1220) * 48)]).toBe("T");
+    expect(sheetMap(run.piece).join("")).not.toContain("T");
+  });
+
+  it("says nothing of tabs when the parts are held another way", () => {
+    expect(runSheetText(made(false).run, made(false).all, "half_mm").join("\n")).not.toMatch(/tab/i);
+  });
+});
+
+describe("a pass deeper than the bit is wide", () => {
+  const spindle = applyToShop(defaultShop(), { ...defaultSetup(), head: "spindle", spindleRpm: 18000, ...defaultBits("spindle"), owned: PROJECT_BITS.map((b) => b.id) });
+  it("the 8 mm compression bit's is to be left as it is, said once under the bit, and no line says to lower it", () => {
+    const { all, run } = made(false, undefined, spindle);
+    const lines = runSheetText(run, all, "half_mm");
+    const at = lines.findIndex((l) => /#214 8 mm compression/.test(l));
+    expect(lines.slice(at + 1, at + 4)).toEqual([
+      expect.stringMatching(/^ {8}feed 2,126 mm\/min, plunge \S+, 10\.58 mm a pass$/),
+      "        Leave the 10.58 mm a pass: it has to reach past this bit's up-cut tip,",
+      "        or the top face chips.",
+    ]);
+    const text = lines.join("\n");
+    expect(text.split("Leave the ").length).toBe(2);
+    expect(text).not.toMatch(/Set depth per pass|snap the bit/);
+    expect(run.c2d.check.ready).toBe(true);
+  });
+  it("a tip length somebody typed is not vouched for: no line says to leave the pass, and the warning stays", () => {
+    // 12 mm typed for the #214's 3/8 in, or its own 3/8 in with a wider tolerance: the pass is as deep as that says.
+    for (const typed of [{ upcut: 12 * MM }, { upcutTol: 3 * MM }]) {
+      const shop = { ...spindle, tools: spindle.tools.map((t) => (t.id === "c3d-214-compression-8" ? { ...t, ...typed } : t)) };
+      const { all, run } = made(false, undefined, shop);
+      const pass = run.c2d.steps.find((s) => /#214/.test(s.bit))!.passDepth;
+      expect(pass).toBeGreaterThan(10.58);
+      const text = runSheetText(run, all, "half_mm").join(" ").replace(/\s+/g, " ");
+      expect(text).not.toContain("Leave the");
+      expect(text).toContain("deeper can snap the bit");
+      expect(run.c2d.check.warnings.filter((w) => w.rule === "deep-pass")).toHaveLength(1);
+    }
+  });
+  it("a bit whose pass is no deeper than it is wide has no such line", () => {
+    const { all, run } = made(false);
+    expect(runSheetText(run, all, "half_mm").join("\n")).not.toContain("Leave the");
+  });
+});
+
 describe("the thickness line and the first-sheet reminders", () => {
   const { all, run } = made(true);
   const tolMm = `${Number((THICKNESS_TOLERANCE * 1000).toFixed(2))} mm`;
@@ -125,6 +186,8 @@ describe("the thickness line and the first-sheet reminders", () => {
       "      (Cabinet panel, 9 · Test cuts).",
       "  [ ] New or resharpened bit: cut the machine check first; its slot is the bit's",
       "      real width (9 · Test cuts).",
+      "  [ ] Print the part labels, one per part with its number and cabinet: Nesting's",
+      "      PDF, the last pages.",
     ];
     for (const count of [1, 2]) {
       const sheets = Array.from({ length: count }, () => run);
@@ -154,7 +217,7 @@ describe("the thickness line and the first-sheet reminders", () => {
       "labours.", "",
       "Sheet 2 is cut on the track saw: no file. See the PDF and the hand work list.", "",
     ]);
-    expect(lines.slice(at + 5)).toEqual(["", `  1. Sheet 1 of 1: ${run.c2d.name}`, `  1. Sheet 1 of 1: ${run.c2d.name}`]);
+    expect(lines.slice(at + 7)).toEqual(["", `  1. Sheet 1 of 1: ${run.c2d.name}`, `  1. Sheet 1 of 1: ${run.c2d.name}`]);
     // Each page is the sheet's own text, and its checklist below the thickness line is as before.
     expect(pages[0].split("\n")).toEqual(runSheetText(run, all, "half_mm"));
     expect(pages[1].split("\n")).toEqual(runSheetText(run, all, "half_mm"));

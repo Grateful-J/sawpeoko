@@ -7,6 +7,8 @@ import { StockDialog, type StockDialogProps } from "./StockDialog";
 import { CutListPane, type CutListPaneProps } from "./CutListPane";
 import { bookshelf } from "../cutlist/fixture";
 import { defaultShop } from "../cam/store";
+import { DEFAULT_OPTIONS } from "../c2d/options";
+import { saveOptions } from "../c2d/options-store";
 import { jobSheet } from "../nesting/jobsheet";
 import type { Nesting, StockPiece } from "../kernel/types";
 import { parseLength } from "../lib/units";
@@ -41,6 +43,65 @@ function props(over: Partial<NestingSectionProps> = {}): NestingSectionProps {
 }
 
 describe("Nesting section", () => {
+  it("a sheet's time is worked out again when how the parts are held changes", async () => {
+    let total = 10;
+    const sheetTimeOf = vi.fn(async () => ({ ok: true as const, time: { total, outlines: 4, sawSaves: null } }));
+    render(<NestingSection {...props({ sheetTimeOf })} />);
+    expect((await screen.findByTestId("sheet-time")).textContent).toContain("about 10 min");
+    total = 12;
+    act(() => void saveOptions({ ...DEFAULT_OPTIONS, hold: "tabs" }));
+    expect(await screen.findByText("about 12 min")).toBeTruthy();
+    localStorage.clear();
+  });
+
+  it("asks once what a sheet measures when its parts are drawn at another thickness, and says each reason once", () => {
+    const n = smallNesting();
+    const size = { width: 48 * IN, length: 48 * IN };
+    n.settings = { ...n.settings, sheetSize: size };
+    n.library = { ...n.library, stocks: [{ ...n.library.stocks[0], name: "4 x 4 sheet, 1/2", kind: "sheet", thickness: 0.45 * IN, ...size }] };
+    const part = (tag: string, name: string): Nesting["unplaced"][number] => ({ ...n.unplaced[0], tag, name, sheet: true, reason: "no_stock", stock: null, asked: [size.width, size.length], size: [0.52 * IN, 4 * IN, 20 * IN] });
+    n.unplaced = [part("90a", "Tray side"), part("90b", "Tray side"), part("91", "Tray back"), part("92", "Tray front"), ...n.unplaced];
+    const onMeasured = vi.fn();
+    const onMeasuredOther = vi.fn();
+    render(<NestingSection {...props({ nesting: n, onMeasured, onMeasuredOther, onOverflow: vi.fn() })} />);
+    const box = screen.getByTestId("nest-unplaced");
+    expect(within(box).getByTestId("missing-sheet").textContent).toContain("4 parts are drawn 0.52 in thick. Your 4 x 4 sheet, 1/2 is set to 0.45 in. What does it measure?");
+    fireEvent.click(within(box).getByRole("button", { name: "0.52 in" }));
+    expect(onMeasured).toHaveBeenCalledWith(expect.objectContaining({ stock: "4 x 4 sheet, 1/2", drawn: 0.52 * IN }));
+    fireEvent.click(within(box).getByRole("button", { name: "Something else…" }));
+    expect(onMeasuredOther).toHaveBeenCalled();
+    expect(box.textContent!.match(/no 48 × 48 in sheet is 0\.52 in thick/g)).toHaveLength(1);
+    expect(box.textContent).toContain("Tray side × 2: 90a, 90b");
+    // The track saw would not help them.
+    expect(within(box).queryByRole("button", { name: /track saw/ })).toBeNull();
+  });
+
+  it("tries for fewer sheets when asked, says what it found, and goes back", () => {
+    const set = vi.fn();
+    const one = smallNesting();
+    const sheet = one.pieces.find((p) => p.kind === "sheet")!;
+    /** The small job with its sheet twice over, in the CNC's layout. */
+    const cnc = (over: Partial<Nesting> = {}): Nesting => ({ ...one, algorithm: "maxrects", pieces: [...one.pieces, { ...sheet, index: 3, seq: 2 }], totals: { ...one.totals, sheets: 2 }, ...over });
+    const { rerender } = render(<NestingSection {...props({ nesting: cnc(), fewer: { on: false, set } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try for fewer sheets" }));
+    expect(set).toHaveBeenLastCalledWith(true);
+    const said = (n: Nesting) => {
+      rerender(<NestingSection {...props({ nesting: n, fewer: { on: true, set } })} />);
+      return screen.getByTestId("nest-fewer").textContent;
+    };
+    expect(said(cnc())).toBe("Looking for fewer sheets… Stop looking");
+    expect(said(cnc({ fewer: { was: 3, least: 1 } }))).toBe("2 sheets, not 3. Go back");
+    expect(said(cnc({ fewer: { was: 2, least: 2 } }))).toBe("2 is the fewest these parts can take. Stop looking");
+    expect(said(cnc({ fewer: { was: 2, least: 1 } }))).toBe("No layout with fewer sheets was found. Stop looking");
+    fireEvent.click(screen.getByRole("button", { name: "Stop looking" }));
+    expect(set).toHaveBeenLastCalledWith(false);
+    // One sheet, or straight cuts for the table saw: nothing to try.
+    for (const n of [{ ...one, algorithm: "maxrects" as const }, cnc({ algorithm: "guillotine" })]) {
+      rerender(<NestingSection {...props({ nesting: n, fewer: { on: false, set } })} />);
+      expect(screen.queryByTestId("nest-fewer")).toBeNull();
+    }
+  });
+
   it("shows the tiles, the parts no stock takes, and a diagram per piece", () => {
     render(<NestingSection {...props()} />);
     expect(screen.getByTestId("tile-nest-sheets").textContent).toContain("1");
@@ -59,6 +120,31 @@ describe("Nesting section", () => {
     expect(screen.getByTestId("nest-note").textContent).toContain("Kerf 1/8 in");
   });
 
+  it("browses a big job without changing any placements, tags, warnings or exports", () => {
+    const nesting = smallNesting();
+    const [board, sheet] = nesting.pieces;
+    nesting.pieces = [board, sheet, ...Array.from({ length: 12 }, (_, i) => ({ ...sheet, index: i + 3, saw: true, placements: [{ ...sheet.placements[0], tag: String(i + 3) }] }))];
+    const before = JSON.stringify(nesting);
+    const p = props({ nesting, ownerOf: () => "F1 · Drawer base 34", instanceOf: () => "Drawer 2 left" });
+    render(<NestingSection {...p} />);
+    const diagrams = () => [...document.querySelectorAll("figure")].map((el) => el.dataset.piece);
+    expect(diagrams()).toEqual(["1"]);
+    fireEvent.click(screen.getByLabelText("Next diagram"));
+    expect(diagrams()).toEqual(["2"]);
+    fireEvent.click(screen.getByText("Track saw 12"));
+    expect(diagrams()).toEqual(["3"]);
+    fireEvent.change(screen.getByLabelText("Find diagrams"), { target: { value: "F1 Drawer #14" } });
+    expect(diagrams()).toEqual(["14"]);
+    expect(document.querySelector("g.part.on title")?.textContent).toContain("14 F1 · Drawer base · Drawer 2 left");
+    expect(screen.getByTestId("nest-unplaced").textContent).toContain("Top");
+    fireEvent.click(screen.getByText("DXF"));
+    expect(p.onDxf).toHaveBeenCalledWith("lwpolyline");
+    fireEvent.click(screen.getByText("Clear"));
+    fireEvent.click(screen.getByText("Show all"));
+    expect(diagrams()).toHaveLength(14);
+    expect(JSON.stringify(nesting)).toBe(before);
+  });
+
   it("hovering a part lights it in the model, clicking selects it, and the model lights it back", () => {
     const p = props();
     const { rerender } = render(<NestingSection {...p} />);
@@ -74,7 +160,7 @@ describe("Nesting section", () => {
     expect(document.querySelector('g.part[data-tag="2"]')!.getAttribute("class")).toContain("on");
   });
 
-  it("a part clicked in a diagram shows its grain, and picking Free to turn sets it (every copy)", () => {
+  it("a part clicked in a diagram shows its grain, and picking No grain sets it (every copy)", () => {
     const onGrain = vi.fn();
     render(<NestingSection {...props({ onGrain })} />);
     expect(screen.queryByTestId("nest-pick")).toBeNull();
@@ -83,7 +169,7 @@ describe("Nesting section", () => {
     expect(bar.textContent).toContain("1b");
     const select = bar.querySelector("select")!;
     expect(select.value).toBe("length");
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Along its length", "Across its width", "Free to turn"]);
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Along the length", "Across the width", "No grain (free to turn)"]);
     fireEvent.change(select, { target: { value: "none" } });
     expect(onGrain).toHaveBeenCalledWith(expect.objectContaining({ tag: "1b" }), "none");
     // Without the handler there is no bar.
@@ -831,8 +917,8 @@ describe("Nesting section", () => {
     render(<NestingSection {...p} />);
     expect(screen.getByTestId("nest-glued").textContent).toContain("1a Shelf: glued up from 2 strips of 4/4 x 12 x 96, 12 + 3 1/8 in");
     const parts = within(screen.getAllByRole("figure")[0]).getAllByRole("listitem").map((li) => li.textContent);
-    expect(parts).toContain("1a.1 Shelf, strip 1 of 2 12 × 34 1/2");
-    expect(parts).toContain("1a.2 Shelf, strip 2 of 2 3 1/8 × 34 1/2");
+    expect(parts).toContain("1a.1 Shelf, strip 1 of 2 12 × 34 1/2 in");
+    expect(parts).toContain("1a.2 Shelf, strip 2 of 2 3 1/8 × 34 1/2 in");
     // The model's part lights both strips, and not the other shelf.
     const lit = [...document.querySelectorAll(".nest-diagram .part.on")].map((g) => g.getAttribute("data-tag"));
     expect(lit.sort()).toEqual(["1a.1", "1a.2"]);
@@ -995,6 +1081,8 @@ describe("Stock dialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save stock" }));
     expect(p.onDefine).toHaveBeenLastCalledWith(expect.objectContaining({ name: "4/4 x 12 x 96", kind: "board", length: 120 * IN, nominal: "4/4" }), "4/4 x 12 x 96");
     // Nest sheet goods on a footprint already in the library. A preset only fills the form.
+    // Each size says its unit once, after the pair.
+    expect(Array.from((screen.getByLabelText("Nest sheet goods on") as HTMLSelectElement).options).map((o) => o.textContent)).toContain("48 × 96 in");
     fireEvent.change(screen.getByLabelText("Nest sheet goods on"), { target: { value: "0" } });
     expect(p.onSheetSize).toHaveBeenLastCalledWith({ width: 48 * IN, length: 96 * IN });
     const defines = (p.onDefine as ReturnType<typeof vi.fn>).mock.calls.length;
@@ -1255,9 +1343,10 @@ describe("Nesting section: the track saw for what the CNC cannot take", () => {
     expect(box.checked).toBe(false);
     fireEvent.click(box);
     expect(onOverflow).toHaveBeenLastCalledWith(true);
-    // No saw yet: no saw kerf, no badges.
+    // No saw yet: no saw kerf, no track-saw badge. The board is always Miter saw, never CNC.
     expect(screen.queryByLabelText("Saw kerf")).toBeNull();
-    expect(document.querySelector(".via")).toBeNull();
+    expect(document.querySelector(".via.saw")).toBeNull();
+    expect(document.querySelector(".via")?.textContent).toBe("Miter saw");
   });
 
   it("with the saw on: its kerf and trim, a badge on every sheet, and the switch turns it off", () => {
@@ -1271,7 +1360,8 @@ describe("Nesting section: the track saw for what the CNC cannot take", () => {
     render(<NestingSection {...props({ nesting: n, onOverflow, onSettings })} />);
     expect(screen.queryByRole("button", { name: /on the track saw/ })).toBeNull();
     const figs = document.querySelectorAll("figure.nest-piece");
-    expect(figs[0].querySelector(".via")?.textContent).toBe("CNC");
+    // The board (figs[0]) is crosscut on the miter saw, never the CNC.
+    expect(figs[0].querySelector(".via")?.textContent).toBe("Miter saw");
     expect(figs[1].querySelector(".via.saw")?.textContent).toBe("Track saw");
     expect(figs[1].getAttribute("data-saw")).toBe("true");
     const kerf = screen.getByLabelText("Saw kerf") as HTMLInputElement;
@@ -1377,9 +1467,9 @@ describe("the spacing line above the diagrams", () => {
     const onCncSetup = vi.fn();
     render(<NestingSection {...props({ bit: null, onCncSetup })} />);
     const line = screen.getByTestId("nest-spacing");
-    expect(line.textContent).toBe("Choose the bit that cuts the outlines. CNC setup…");
-    fireEvent.click(within(line).getByRole("button", { name: "CNC setup…" }));
-    expect(onCncSetup).toHaveBeenCalledTimes(1);
+    expect(line.textContent).toBe("Choose the bit that cuts the outlines. Choose bit…");
+    fireEvent.click(within(line).getByRole("button", { name: "Choose bit…" }));
+    expect(onCncSetup).toHaveBeenCalledWith("tools");
   });
 
   it("says nothing when the gap is enough, or when the parent does not pass a bit", () => {
@@ -1422,7 +1512,7 @@ describe("Finish on the saw", () => {
     const m = props({ units: "mm", rounding: "half_mm" });
     render(<NestingSection {...m} />);
     fireEvent.click(screen.getByLabelText("Finish on the saw"));
-    expect(m.onSettings).toHaveBeenLastCalledWith(expect.objectContaining({ finishSaw: true, scoreDepth: 0.0015, trim: 0.012 }), { finishSaw: true, scoreDepth: 0.0015, trim: 0.012 });
+    expect(m.onSettings).toHaveBeenLastCalledWith(expect.objectContaining({ finishSaw: true, scoreDepth: 0.0015, trim: 0.013 }), { finishSaw: true, scoreDepth: 0.0015, trim: 0.013 });
   });
 
   it("ticking it leaves a Trim that is already wide enough as it is", () => {
@@ -1471,6 +1561,19 @@ describe("Nesting section: share sheets", () => {
     expect((screen.getByLabelText("Share sheets") as HTMLInputElement).checked).toBe(true);
     expect(screen.getByTestId("nest-share").textContent).toBe("Sheets shared across materials. Grain kept.");
   });
+  it("the shared line says what the sheets did with the grain, not that it was always kept", () => {
+    const n = smallNesting();
+    const shown = (grains: ("length" | "none")[]) => {
+      const pieces = grains.map((grain, i) => ({ ...n.pieces[0], index: i + 1, kind: "sheet" as const, grain }));
+      const { unmount } = render(<NestingSection {...props({ nesting: { ...n, pieces, settings: { ...n.settings, share: true } } })} />);
+      const text = screen.getByTestId("nest-share").textContent;
+      unmount();
+      return text;
+    };
+    expect(shown(["none", "none"])).toBe("Sheets shared across materials. No grain: parts turn to fit.");
+    expect(shown(["length", "none"])).toBe("Sheets shared across materials. Grain kept, except on sheets with no grain.");
+    expect(shown(["length", "length"])).toBe("Sheets shared across materials. Grain kept.");
+  });
   it("Carbide Create files is the one primary file button, and Build plans ends the row", () => {
     const onPlans = vi.fn();
     render(<NestingSection {...props({ onC2d: vi.fn(), onPlans })} />);
@@ -1481,5 +1584,65 @@ describe("Nesting section: share sheets", () => {
     expect(last.textContent).toBe("Build plans");
     fireEvent.click(last);
     expect(onPlans).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Base lumber in the Nesting section", () => {
+  /** The fixture's board, as a ladder's 2x4 ripped from a 6 in board: Base lumber, its parts 3 1/2 in. */
+  function rippedLadder(): Nesting {
+    const n = smallNesting();
+    n.unplaced = [];
+    n.glue_ups = [];
+    const board = n.pieces.find((p) => p.kind === "board")!;
+    board.material = "Base lumber";
+    for (const q of board.placements) q.size = [1.5 * IN, 3.5 * IN, 24 * IN];
+    board.width = 6 * IN;
+    return n;
+  }
+
+  it("says the cut order picked, sheet by sheet, so the bits are picked for it; stock order is no order", () => {
+    const nesting = smallNesting();
+    const sheet = nesting.pieces.find((q) => q.kind === "sheet")!;
+    const parts = (index: number, ...names: string[]): StockPiece => ({ ...sheet, index, placements: names.map((name, i) => ({ ...sheet.placements[0], item: { node: index === 2 ? 1 : 2 }, name, tag: `${index}-${i}` })) });
+    nesting.pieces = [parts(1, "Left side", "Right side", "Bottom"), parts(2, "Left side", "Right side", "Bottom")];
+    nesting.unplaced = [];
+    const owner = (item: { node?: number }) => ({ id: item.node!, name: item.node === 1 ? "A1 · Sink base 1" : "A2 · Wall 1" });
+    const onSequence = vi.fn();
+    const p = props({ nesting, assemblyOf: owner as unknown as NestingSectionProps["assemblyOf"], onSequence });
+    render(<NestingSection {...p} />);
+    expect(onSequence).toHaveBeenLastCalledWith("");
+    fireEvent.change(screen.getByLabelText("Cut order"), { target: { value: "lowers" } });
+    expect(onSequence).toHaveBeenLastCalledWith("2,1");
+    fireEvent.change(screen.getByLabelText("Cut order"), { target: { value: "complete-1" } });
+    expect(onSequence).toHaveBeenLastCalledWith("2,1");
+    expect(screen.getByText("Parts for this cabinet").parentElement!.textContent).toContain("2-0 Left side");
+    expect(screen.getByText("Parts for this cabinet").parentElement!.textContent).not.toContain("1-0 Left side");
+    fireEvent.change(screen.getByLabelText("Cut order"), { target: { value: "" } });
+    expect(onSequence).toHaveBeenLastCalledWith("");
+  });
+
+  it("a ripped Base lumber board shows the lumber alert with Use 2x4s, which runs onLumber", () => {
+    const onLumber = vi.fn();
+    render(<NestingSection {...props({ nesting: rippedLadder(), onLumber })} />);
+    const alert = screen.getByTestId("nest-lumber");
+    expect(alert.textContent).toContain("Base lumber is ripped from");
+    fireEvent.click(within(alert).getByText("Use 2x4s"));
+    expect(onLumber).toHaveBeenCalledTimes(1);
+  });
+
+  it("no lumber alert for a board the parts fill, or without the fix to offer", () => {
+    const fills = rippedLadder();
+    fills.pieces.find((p) => p.kind === "board")!.width = 3.5 * IN;
+    render(<NestingSection {...props({ nesting: fills, onLumber: vi.fn() })} />);
+    expect(screen.queryByTestId("nest-lumber")).toBeNull();
+  });
+
+  it("a board's tag is Miter saw, never CNC, with the track saw off", () => {
+    render(<NestingSection {...props({ nesting: smallNesting() })} />);
+    const board = document.querySelector('figure.nest-piece[data-kind="board"]') as HTMLElement;
+    expect(board.querySelector("figcaption")!.textContent).toContain("Miter saw");
+    expect(board.querySelector("figcaption")!.textContent).not.toContain("CNC");
+    const sheet = document.querySelector('figure.nest-piece[data-kind="sheet"]') as HTMLElement;
+    expect(sheet.querySelector("figcaption")!.textContent).not.toContain("Miter saw");
   });
 });

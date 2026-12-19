@@ -1,11 +1,12 @@
+import { reserveTrim, returnGap } from "../../plugins/room-layout/spacing.js";
 import { describe, expect, it } from "vitest";
-import { addAppliance, applianceAction, applianceFindings, applianceState, changeAppliance, overAppliance, removeAppliance, startSize } from "../../plugins/room-layout/appliances.js";
-import { KINDS } from "../../plugins/room-layout/appliancekinds.js";
+import { addAppliance, applianceAction, applianceChange, applianceFindings, applianceSection, applianceState, changeAppliance, gapsFor, overAppliance, PICK_RUN, removeAppliance, runFor, startSize } from "../../plugins/room-layout/appliances.js";
+import { aKind, KINDS } from "../../plugins/room-layout/appliancekinds.js";
 import { applianceBox, check, cutTop, emptyRoom, footprint, frameOnRun, membership, readHeights, readRoom, tops, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
 import { roomItems } from "../../plugins/room-layout/items.js";
 
-// The fridge wall (the owner's): a tall pantry 25 in wide off the wall, room for a 36 in refrigerator with 1/2 in
-// either side and 1 in above it, a second 25 in pantry, and a 24 in deep cabinet over the fridge from above its
+// The fridge wall (the owner's): a tall pantry 25 in wide off the wall, room for a 36 in refrigerator with 3/8 in
+// either side and 3/8 in above it, a second 25 in pantry, and a 24 in deep cabinet over the fridge from above its
 // clearance up to the project's upper top. The room is 12 ft long on wall 0 and 8 ft high; the project has heights
 // (ceiling 96 in, 1 1/2 in ceiling gap: upper top 94 1/2 in).
 
@@ -80,9 +81,9 @@ describe("the fridge wall", () => {
   it("places the fridge in the gap beside the first pantry, with its clearance", () => {
     const { room, fridge } = fridgeWall();
     expect(fridge.name).toBe("Refrigerator");
-    expect(fridge.at / IN).toBeCloseTo(25.5, 6);
+    expect(fridge.at / IN).toBeCloseTo(25.375, 6);
     expect(fridge.width / IN).toBeCloseTo(36, 6);
-    expect(fridge.height / IN).toBeCloseTo(70, 6);
+    expect(fridge.height / IN).toBeCloseTo(70.25, 6);
     expect(room.appliances).toHaveLength(1);
   });
 
@@ -104,9 +105,9 @@ describe("the fridge wall", () => {
     const over = x.run;
     expect(over.kind).toBe("wall");
     expect(over.over).toBe(fridge.id);
-    expect(inch(over.from)).toBeCloseTo(25, 6);
+    expect(inch(over.from)).toBeCloseTo(25.25, 6);
     expect(inch(over.to)).toBeCloseTo(62, 6);
-    expect(inch(over.bottom)).toBeCloseTo(71, 6);
+    expect(inch(over.bottom)).toBeCloseTo(70.625, 6);
     expect(inch(over.bottom + over.height)).toBeCloseTo(94.5, 6);
     expect(inch(over.depth)).toBe(24);
   });
@@ -119,7 +120,7 @@ describe("the fridge wall", () => {
     const over = x.run;
     const p1 = cab(room, A, 1, "Pantry 1", 25, 23, 94.5, 0);
     const p2 = cab(room, A, 2, "Pantry 2", 25, 23, 94.5, 62);
-    const top = cab(room, over, 3, "Over fridge", 37, 24, 23.5, 0, 71);
+    const top = cab(room, over, 3, "Over fridge", 36.75, 24, 23.875, 0, 70.625);
     expect(top.name).toBe("Over fridge");
     const findings = check(room, [p1, p2, top], fmt, project).filter((f) => f.tone === "error");
     expect(findings).toEqual([]);
@@ -128,7 +129,7 @@ describe("the fridge wall", () => {
   it("says a cabinet in the fridge is in the fridge, and one in its clearance is in the space", () => {
     const { room, A } = fridgeWall();
     const inFridge = cab(room, A, 4, "Stray", 10, 20, 20, 30, 10);
-    const inSpace = cab(room, A, 5, "Edge", 0.6, 20, 20, 24.8, 10);
+    const inSpace = cab(room, A, 5, "Edge", 0.5, 20, 20, 24.8, 10);
     const f = applianceFindings(room, [inFridge, inSpace], fmt);
     expect(f.find((x) => x.text.startsWith("Stray"))?.tone).toBe("error");
     expect(f.find((x) => x.text.startsWith("Edge"))?.tone).toBe("warning");
@@ -160,11 +161,19 @@ describe("placing an appliance", () => {
     expect("error" in x && x.error).toContain("tall run");
   });
 
+  it("says another appliance, not a other appliance, when the kind is other", () => {
+    const room = wall(20);
+    room.runs = [run("A", 0, 20, "base", 24, 34.5)];
+    const x = addAppliance(room, [], "other", "A");
+    expect("error" in x && x.error).toBe("Run A's widest gap is 20 in; another appliance with its sides needs 24 in: move a cabinet, or add it on another run.");
+    expect("error" in x && x.error).not.toContain("a other");
+  });
+
   it("refuses when there is no room with its clearance", () => {
     const room = wall(30);
     room.runs = [run("A", 0, 30, "tall", 24, 94.5)];
     const x = addAppliance(room, [], "refrigerator", "A");
-    expect("error" in x && x.error).toContain("No room on run A");
+    expect("error" in x && x.error).toBe("Run A's widest gap is 30 in; a refrigerator with its sides needs 36.75 in: move a cabinet, or add it on another run.");
   });
 
   it("puts a microwave in the uppers, at the run's bottom, and refuses it on a base run", () => {
@@ -173,7 +182,7 @@ describe("placing an appliance", () => {
     const x = addAppliance(room, [], "microwave", "W");
     if (!("appliance" in x)) throw new Error(x.error);
     expect(inch(x.appliance.bottom)).toBeCloseTo(54, 6);
-    expect(inch(x.appliance.height)).toBeCloseTo(17, 6);
+    expect(inch(x.appliance.height)).toBeCloseTo(17.0625, 6);
     const base = wall(144);
     base.runs = [run("A", 0, 96, "base", 24, 34.5)];
     expect("error" in addAppliance(base, [], "microwave", "A")).toBe(true);
@@ -185,7 +194,7 @@ describe("placing an appliance", () => {
     const c = cab(room, room.runs[0], 1, "Base 1", 24, 23, 34.5, 0);
     const x = addAppliance(room, [c], "dishwasher", "A");
     if (!("appliance" in x)) throw new Error(x.error);
-    expect(inch(x.appliance.at)).toBeCloseTo(24, 6);
+    expect(inch(x.appliance.at)).toBeCloseTo(24.0625, 6);
   });
 
   it("changing a size that would run into a cabinet is refused, and says so", () => {
@@ -193,6 +202,15 @@ describe("placing an appliance", () => {
     const p1 = cab(room, A, 1, "Pantry 1", 25, 23, 94.5, 0);
     const x = changeAppliance(room, [p1], fridge.id, { at: 20 * IN });
     expect("error" in x && x.error).toContain("would stand in a cabinet");
+  });
+});
+
+describe("a kind's name in a sentence", () => {
+  it("has its article, and a capital at a sentence's start", () => {
+    expect(aKind("refrigerator")).toBe("a refrigerator");
+    expect(aKind("refrigerator", true)).toBe("A refrigerator");
+    expect(aKind("other")).toBe("another appliance");
+    expect(aKind("other", true)).toBe("Another appliance");
   });
 });
 
@@ -226,10 +244,10 @@ describe("the box and the space it needs", () => {
   it("is the box along its run, the space its clearance wider, and up to the space above", () => {
     const { room, fridge } = fridgeWall();
     const b = applianceBox(room, fridge)!;
-    expect(b.box.poly.map((p) => [inch(p[0]), inch(p[1])])).toEqual([[25.5, 0], [61.5, 0], [61.5, 29], [25.5, 29]]);
-    expect(inch(b.box.z1)).toBeCloseTo(70, 6);
-    expect(inch(b.space.z1)).toBeCloseTo(71, 6);
-    expect(inch(b.space.poly[0][0])).toBeCloseTo(25, 6);
+    expect(b.box.poly.map((p) => [inch(p[0]), inch(p[1])])).toEqual([[25.625, 2], [61.625, 2], [61.625, 30.75], [25.625, 30.75]]);
+    expect(inch(b.box.z1)).toBeCloseTo(70.25, 6);
+    expect(inch(b.space.z1)).toBeCloseTo(70.625, 6);
+    expect(inch(b.space.poly[0][0])).toBeCloseTo(25.25, 6);
     expect(inch(b.space.poly[1][0])).toBeCloseTo(62, 6);
     expect(b.opens).toBe("front");
   });
@@ -267,8 +285,99 @@ describe("countertops against an appliance", () => {
   });
 });
 
+describe("a run with more than one space that holds the appliance", () => {
+  type Field = { id: string; type: string; label?: string; text?: string; disabled?: boolean };
+  const state = (kind: "range" | "refrigerator", runId = "") => Object.assign(applianceState, { kind, run: runId, edit: 0 });
+  const buttons = (room: Room, cabs: Cab[]) => (applianceSection(room, true, cabs, heights) as Field[]).filter((f) => f.type === "button" && f.id !== "appPlace").map((f) => [f.id, f.label]);
+  const inches = (gs: { a: number; b: number; where: string }[]) => gs.map((g) => [inch(g.a), inch(g.b), g.where]);
+  /** A 144 in base run with 24 in base cabinets standing at each of `at` (in from its left end). */
+  function baseRun(...at: number[]) {
+    const room = wall(144);
+    const A = run("A", 0, 144, "base", 24, 34.5);
+    room.runs = [A];
+    return { room, A, cabs: at.map((t, k) => cab(room, A, k + 1, `Base ${k + 1}`, 24, 23, 34.5, t)) };
+  }
+
+  it("asks which: a button for each space, its place and width on it, and the note says what the range needs", () => {
+    // One cabinet from 60 to 84 in: 60 in free on each side, and a range takes 30.
+    const { room, cabs } = baseRun(60);
+    state("range");
+    expect(inches(gapsFor(room, cabs, "range", "A"))).toEqual([[0, 60, "at its left end"], [84, 144, "at its right end"]]);
+    expect(buttons(room, cabs)).toEqual([["appAdd_0", "Add range at its left end (60 in)"], ["appAdd_1", "Add range at its right end (60 in)"]]);
+    const fields = applianceSection(room, true, cabs, heights) as Field[];
+    expect(fields.find((f) => f.id === "appGap")?.text).toBe("A range needs 30 in with its sides.");
+  });
+
+  it("the button pressed puts it in that space, at the space's left; the first space is no longer taken for the person", () => {
+    const { room, cabs } = baseRun(60);
+    state("range");
+    const right = applianceAction(room, cabs, "appAdd_1", heights) as { room: Room; title: string };
+    expect(right.title).toBe("Add Range");
+    expect(right.room.appliances!.map((a) => [a.run, inch(a.at), inch(a.width)])).toEqual([["A", 84, 30]]);
+    state("range");
+    const left = applianceAction(room, cabs, "appAdd_0", heights) as { room: Room };
+    expect(left.room.appliances!.map((a) => inch(a.at))).toEqual([0]);
+    applianceState.edit = 0;
+  });
+
+  it("a refrigerator stands its side clearance in from the space's edge", () => {
+    // Tall run, 144 in; a 25 in pantry from 50 to 75 in. A refrigerator with its sides takes 36.75 in: both spaces hold it.
+    const room = wall(144);
+    const A = run("A", 0, 144, "tall", 24, 94.5);
+    room.runs = [A];
+    const cabs = [cab(room, A, 1, "Pantry 1", 25, 23, 94.5, 50)];
+    state("refrigerator");
+    expect(buttons(room, cabs).slice(0, 2)).toEqual([["appAdd_0", "Add refrigerator at its left end (50 in)"], ["appAdd_1", "Add refrigerator at its right end (69 in)"]]);
+    const x = applianceAction(room, cabs, "appAdd_1", heights) as { room: Room };
+    expect(x.room.appliances!.map((a) => inch(a.at))).toEqual([75.375]);
+    applianceState.edit = 0;
+  });
+
+  it("a space between two cabinets is named by them, and one too narrow is not offered", () => {
+    // Cabinets at 40 to 64 and 100 to 124 in: 40 in at the left end, 36 in between them, 20 in at the right end (under a range's 30).
+    const { room, cabs } = baseRun(40, 100);
+    state("range");
+    const gs = gapsFor(room, cabs, "range", "A");
+    expect(inches(gs).map(([a, b]) => [a, b])).toEqual([[0, 40], [64, 100]]);
+    expect(gs.map((g) => g.where)).toEqual(["at its left end", "between A1 and A2"]);
+    expect(buttons(room, cabs)).toEqual([["appAdd_0", "Add range at its left end (40 in)"], ["appAdd_1", "Add range between A1 and A2 (36 in)"]]);
+  });
+
+  it("with one space that holds it, or an empty run, the one Add button is what it was", () => {
+    // 20 in at the left end is under a range's 30: only the right holds it.
+    const one = baseRun(20);
+    state("range");
+    expect(buttons(one.room, one.cabs)).toEqual([["appAdd", "Add range"]]);
+    const x = applianceAction(one.room, one.cabs, "appAdd", heights) as { room: Room };
+    expect(x.room.appliances!.map((a) => inch(a.at))).toEqual([44]);
+    const none = baseRun();
+    state("range");
+    expect(buttons(none.room, none.cabs)).toEqual([["appAdd", "Add range"]]);
+    expect((applianceSection(none.room, true, none.cabs, heights) as Field[]).some((f) => f.id === "appGap")).toBe(false);
+    applianceState.edit = 0;
+  });
+
+  it("a space that is gone when the button is pressed is refused, and a run that does not take the kind has none", () => {
+    const { room, cabs } = baseRun(60);
+    state("range");
+    expect(applianceAction(room, cabs, "appAdd_2", heights)).toEqual({ error: "That space is not free any more: pick again." });
+    expect(gapsFor(room, cabs, "refrigerator", "A")).toEqual([]);
+    expect(gapsFor(room, cabs, "range", "Z")).toEqual([]);
+  });
+
+  it("an appliance already on the run is not a space, and the space beside it is named by it", () => {
+    const { room, cabs } = baseRun(60);
+    state("range");
+    const first = applianceAction(room, cabs, "appAdd_0", heights) as { room: Room };
+    applianceState.edit = 0;
+    // The range stands 0 to 30 in: 30 in between it and the cabinet, 60 in at the right end.
+    expect(inches(gapsFor(first.room, cabs, "range", "A")).map(([a, b]) => [a, b])).toEqual([[30, 60], [84, 144]]);
+    expect(gapsFor(first.room, cabs, "range", "A").map((g) => g.where)).toEqual(["between Range and A1", "at its right end"]);
+  });
+});
+
 describe("the app's actions", () => {
-  it("adds a fridge on the first tall run and makes its cabinet run over it", () => {
+  it("adds a fridge on the only tall run (nothing to pick) and makes its cabinet run over it", () => {
     const room = wall(144);
     room.runs = [run("A", 0, 144, "tall", 24, 94.5)];
     applianceState.kind = "refrigerator";
@@ -280,6 +389,38 @@ describe("the app's actions", () => {
     applianceState.edit = id;
     const o = applianceAction((a as { room: Room }).room, [], "appOver", heights);
     expect("room" in o && o.room?.runs.length).toBe(2);
+  });
+
+  it("with two tall runs and none picked, Add refuses and the panel says to pick; the picked run is used", () => {
+    const room = wall(144);
+    room.runs = [run("A", 0, 60, "tall", 24, 94.5), run("B", 84, 144, "tall", 24, 94.5)];
+    applianceState.kind = "refrigerator";
+    applianceState.run = "";
+    applianceState.edit = 0;
+    expect(applianceAction(room, [], "appAdd", heights)).toEqual({ error: PICK_RUN });
+    expect(runFor(room, "refrigerator", "")).toBeNull();
+    expect(runFor(room, "refrigerator", "B")).toBe("B");
+    expect(runFor(room, "refrigerator", "Z")).toBeNull();
+    const fields = applianceSection(room, true, [], heights) as { id: string; text?: string; disabled?: boolean; value?: unknown }[];
+    expect(fields.find((f) => f.id === "appAdd")?.disabled).toBe(true);
+    expect(fields.find((f) => f.id === "appPick")?.text).toBe(PICK_RUN);
+    applianceState.run = "B";
+    const a = applianceAction(room, [], "appAdd", heights);
+    expect("room" in a && a.room?.appliances?.[0].run).toBe("B");
+    applianceState.run = "";
+  });
+
+  it("with no tall run, Add says to draw one; a base run does not count for a fridge", () => {
+    const room = wall(144);
+    room.runs = [run("A", 0, 144, "base", 24, 34.5)];
+    applianceState.kind = "refrigerator";
+    applianceState.run = "A";
+    expect(applianceAction(room, [], "appAdd", heights)).toEqual({ error: "Draw a tall run first: a refrigerator goes on one." });
+    const fields = applianceSection(room, true, [], heights) as { id: string; text?: string }[];
+    // The note points at Place, which needs no run: it makes one where the refrigerator is put.
+    expect(fields.find((f) => f.id === "appNoRun")?.text).toBe("No tall run yet: Place makes one where you put it.");
+    expect(fields.find((f) => f.id === "appPlace")).toMatchObject({ type: "button", label: "Place a refrigerator", primary: true });
+    applianceState.run = "";
   });
 
   it("refuses an over-run with no project heights, and says what to set", () => {
@@ -317,5 +458,117 @@ describe("a cabinet run over an appliance that has moved", () => {
     const f = applianceFindings(moved, [], fmt);
     expect(f.map((g) => g.text).join(" ")).toContain("no longer spans the space");
     expect(applianceFindings(x.room, [], fmt).some((g) => g.text.includes("no longer spans"))).toBe(false);
+  });
+});
+
+describe("dishwasher trim outside the installation opening", () => {
+  function row(width: number) {
+    const r = wall(114);
+    const g = run("G", 0, 114, "base", 24, 34.5);
+    r.runs = [g];
+    const a = addAppliance(r, [], "dishwasher", "G");
+    if ("error" in a) throw new Error(a.error);
+    const boxes = [cab(r, g, 1, "Sink", 40, 24, 34.5, 24), cab(r, g, 2, "Blind", width, 24, 34.5, 64)];
+    return { room: a.room, id: a.appliance.id, boxes, g };
+  }
+  it("reports the shortage before moving anything and accepts a narrower blind", () => {
+    const { room, id, boxes } = row(50);
+    const before = JSON.stringify(roomItems(room, boxes));
+    expect(reserveTrim(room, boxes, id, IN, IN, fmt)).toEqual({target: 2, error: expect.stringContaining("Blind to 48 in")});
+    expect(JSON.stringify(roomItems(readRoom(room)!, boxes))).toBe(before);
+    expect(reserveTrim(room, boxes, id, -IN, IN, fmt)).toHaveProperty("error");
+  });
+  it("keeps one inch each side, follows the row, covers the full opening and reverses", () => {
+    const { room, id, boxes, g } = row(48);
+    const frame = cab(room, g, 8, "Frame", 88, 22, 3.5, 24, -3.5);
+    const p = reserveTrim(room, boxes, id, IN, IN, fmt, [frame]);
+    if ("error" in p) throw new Error(p.error);
+    expect(p.supports).toEqual([8]);
+    expect(p.ids).toEqual([1,2]);
+    expect(p.translation.map(x => inch(x) || 0)).toEqual([-2,0,0]);
+    const r = readRoom(p.room)!;
+    expect(r.appliances![0].at).toBeCloseTo(1.0625*IN,9);
+    expect(r.appliances![0].trim).toEqual({left:IN, right:IN});
+    expect(membership(r,p.after).byRun.get("G")!.map(m => [inch(m.t0),inch(m.t1)])).toEqual([[26,66],[66,114]]);
+    expect(tops(r,p.after)[0].poly.map(([x])=>inch(x))).toEqual([0,114,114,0]);
+    const items = roomItems(r,p.after).filter(i=>i.tag === "appliances");
+    // The dishwasher's own parts stay in its 24 in; the strips stand outside them.
+    const low = (i: (typeof items)[number]) => inch(Math.min(...i.positions.map(p=>p[0])));
+    const strips = items.filter(i=>i.name.includes("trim allowance"));
+    expect(strips.map(low)).toEqual([113,88]);
+    expect(low(items[0])).toBe(89.0625);
+    for (const i of items) if (!strips.includes(i)) for (const p of i.positions) { expect(inch(p[0])).toBeGreaterThanOrEqual(89); expect(inch(p[0])).toBeLessThanOrEqual(113); }
+    const back = reserveTrim(r,p.after,id,0,0,fmt);
+    if ("error" in back) throw new Error(back.error);
+    expect(inch(back.delta)).toBe(-2);
+    expect(back.room.appliances![0].trim).toBeUndefined();
+  });
+  it("accounts for the return countertop consuming the inch next to the door", () => {
+    const {room, id, boxes} = row(48);
+    room.halves = [{id:1, a:[138*IN,0], b:[138*IN,70*IN], height:34.5*IN, thickness:0}];
+    room.runs.push({...run("F",0,70,"base",24,34.5),wall:"h1a"});
+    const p = reserveTrim(room, boxes, id, IN, IN, fmt);
+    if ("error" in p) throw new Error(p.error);
+    expect(returnGap(p.room,p.after,id)).toBeCloseTo(0);
+    p.room.top.overhang = 0;
+    expect(returnGap(p.room,p.after,id)).toBeCloseTo(IN);
+  });
+  it("takes existing space first and preserves the required clearance", () => {
+    const {room, id, boxes, g} = row(46);
+    const a = room.appliances![0];
+    a.clear.right = IN;
+    boxes[0] = cab(room,g,1,"Sink",38,24,34.5,26);
+    const p = reserveTrim(room,boxes,id,IN,0,fmt);
+    if ("error" in p) throw new Error(p.error);
+    expect(p.ids).toEqual([]);
+    expect(p.room.appliances![0].clear.right).toBe(IN);
+    expect(readRoom({...room,appliances:[{...a,trim:{left:IN,right:-1}}]})!.appliances![0].trim).toBeUndefined();
+  });
+});
+
+describe("the shop's white glass appliances", () => {
+  it("keeps the clear opening separate from each actual body", () => {
+    for (const [kind,model,w,h,d,opening,top] of [
+      ["microwave","ME19CB704112AA",29+7/8,17+1/16,16.5,30,17+1/16],
+      ["dishwasher","DW80BB707012AA",23+7/8,33+7/8,25,24,34+1/8],
+      ["refrigerator","RF24BB620012",36,70+1/4,28+3/4,36.75,70+5/8],
+    ] as const) {
+      const x=startSize(kind);
+      expect(KINDS[kind].model).toBe(model);
+      expect([x.width,x.height,x.depth].map(inch)).toEqual([w,h,d]);
+      expect(inch(x.width+x.clear.left+x.clear.right)).toBe(opening);
+      expect(inch(x.height+x.clear.above)).toBe(top);
+    }
+    expect(KINDS.range.model).toBeUndefined();
+  });
+
+  it("preserves old fridge geometry until the owner applies the preset and keeps the opening anchored", () => {
+    const {room,fridge}=fridgeWall();
+    const old={...fridge,width:36*IN,depth:29*IN,at:25.5*IN,look:{},clear:{left:.5*IN,right:.5*IN,above:IN}};
+    delete old.finish;
+    delete old.recessed;
+    const saved={...room,appliances:[old]};
+    const before=JSON.stringify(roomItems(saved));
+    const restored=readRoom(JSON.parse(JSON.stringify(saved)))!;
+    expect(JSON.stringify(roomItems(restored))).toBe(before);
+    expect(before).toContain("Refrigerator, handle");
+    const prev=applianceState.edit;
+    try {
+      applianceState.edit=old.id;
+      const update=applianceAction(restored,[],"appSamsung",null).room!;
+      const reloaded=readRoom(JSON.parse(JSON.stringify(update)))!;
+      const a=reloaded.appliances![0];
+      expect(inch(a.at-a.clear.left)).toBe(25);
+      expect(a).toMatchObject({recessed:true,finish:"white",style:"french",clear:{rear:2*IN}});
+      const pieces=roomItems(reloaded).filter(p=>p.tag==="appliances");
+      expect(pieces.filter(p=>p.mat==="appliance_white")).toHaveLength(3);
+      expect(pieces.some(p=>p.name.includes("handle"))).toBe(false);
+      const ys=pieces.flatMap(p=>p.positions.map(v=>inch(v[1])));
+      expect([Math.min(...ys),Math.max(...ys)]).toEqual([2,30.75]);
+      const changed=applianceChange(reloaded,[],"appRear",IN,IN).room!;
+      expect(inch(changed.appliances![0].clear.rear!)).toBe(1);
+      expect(applianceChange(reloaded,[],"appRear",-1,-1)).toHaveProperty("error");
+      expect(JSON.stringify(roomItems(restored))).toBe(before);
+    } finally { applianceState.edit=prev; }
   });
 });

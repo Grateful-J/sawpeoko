@@ -171,3 +171,13 @@ Confidence:
 8. **Blum SPACE CORNER**: Blum's planning PDF from blum.com/planning, the SPACE CORNER drawer-base dimensions.
 9. **Diagonal and wall corner**: Hampton Bay / Home Decorators / Diamond NOW sheets are retailer; the maker sheets are not found. Owner should check KraftMaid's 2016 spec book page-250 (angled front) and the maker's own sheet for a diagonal base.
 10. **NKBA**: Kitchen Planning Guidelines (kb.nkba.org/uploads/2022/05/Kitchen-Planning-Guidelines.pdf, 403) and the 2023 DC guidelines (https://kb.nkba.org/uploads/2023/05/2023-DC-Guidelines-1.pdf, not read) for corner clearance and door-swing text.
+
+## Diagonal wall cabinet preview
+
+An editable starting reach of 24 in (600 mm) along each wall and two shelves illustrate the size. Depth, height and bottom start at the project’s upper run settings. These are layout starting values. The thin display panels show the shape only. The face spans the hypotenuse of a right triangle with each leg equal to reach minus side depth. At 24 in reach and 12 in depth this is about 16.97 in. Door overlay, hardware, joinery and installation still need a construction drawing. No parts from this preview enter a cut file.
+
+## L-shaped wall cabinet preview
+
+Both lengths start at the existing diagonal reach and may be edited separately. Depth includes the front. In plan, two rectangles share a square of side equal to that depth. Each front spans its wall length less the depth. Gaps use the hood and opening edges in the room at the cabinet's height, without trim allowances.
+
+The skins, splits, shelf spacing, three-quarter tray, paired pull-outs and hanging rails are illustrations. All proportions in wrap.js are display starting values. The tray is shown at rest. No moving clearance, mounting pattern, hinge selection, sheet thickness or safe load is inferred from this model. It produces no cut parts.

@@ -13,18 +13,30 @@ const HELVETICA = [
   500, 500, 334, 260, 334, 584,
 ];
 
-/** WinAnsi codes for the few non-ASCII characters the cut list writes. */
-const WIN_ANSI: Record<string, number> = { "×": 0xd7, "·": 0xb7, "—": 0x97, "–": 0x96, "²": 0xb2, "½": 0xbd, "¼": 0xbc, "¾": 0xbe, "°": 0xb0, "’": 0x92, "“": 0x93, "”": 0x94, "é": 0xe9, "è": 0xe8, "ü": 0xfc, "ö": 0xf6, "ä": 0xe4, "Ø": 0xd8, "€": 0x80, "£": 0xa3, "¥": 0xa5, "…": 0x85, "÷": 0xf7, "±": 0xb1 };
-const WIDE: Record<number, number> = { 0xd7: 584, 0xb7: 278, 0x97: 1000, 0x96: 556, 0xb2: 333, 0xbd: 834, 0xbc: 834, 0xbe: 834, 0xb0: 400, 0x92: 222, 0x93: 333, 0x94: 333, 0xd8: 778, 0x80: 556, 0xa3: 556, 0xa5: 556, 0x85: 1000, 0xf7: 584, 0xb1: 584 };
+/** The WinAnsi codes that are not a character's own number (0x80 to 0x9f), and the few marks written another way that a person
+ * means by one it has: a minus sign, and feet and inch marks. Every letter of Western Europe (0xa0 to 0xff) has its own number. */
+const WIN_ANSI: Record<string, number> = {
+  "€": 0x80, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "ˆ": 0x88, "‰": 0x89, "Š": 0x8a, "‹": 0x8b, "Œ": 0x8c, "Ž": 0x8e,
+  "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97, "˜": 0x98, "™": 0x99, "š": 0x9a, "›": 0x9b, "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f,
+  "−": 0x2d, "′": 0x27, "″": 0x22,
+};
+/** Helvetica's widths (Adobe's core font metrics), from 0xa0. */
+const LATIN = [
+  278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611,
+  667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611,
+  556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500,
+];
+/** The same for 0x80 to 0x9f (those that are a character). */
+const WIDE: Record<number, number> = { 0x80: 556, 0x82: 222, 0x83: 556, 0x84: 333, 0x85: 1000, 0x86: 556, 0x87: 556, 0x88: 333, 0x89: 1000, 0x8a: 667, 0x8b: 333, 0x8c: 1000, 0x8e: 611, 0x91: 222, 0x92: 222, 0x93: 333, 0x94: 333, 0x95: 350, 0x96: 556, 0x97: 1000, 0x98: 333, 0x99: 1000, 0x9a: 500, 0x9b: 333, 0x9c: 944, 0x9e: 500, 0x9f: 667 };
 
-/** A string as WinAnsi codes (unknown characters become "?"). */
+/** A string as WinAnsi codes: what the PDF's font can draw. A letter typed as two (an e and its accent, as macOS writes file names)
+ * is one. A character it has none for becomes "?". */
 export function winAnsi(s: string): number[] {
   const out: number[] = [];
-  for (const ch of s) {
+  for (const ch of s.normalize("NFC")) {
     const c = ch.codePointAt(0)!;
-    if (c >= 32 && c <= 126) out.push(c);
-    else if (WIN_ANSI[ch] !== undefined) out.push(WIN_ANSI[ch]);
-    else out.push(63);
+    if ((c >= 32 && c <= 126) || (c >= 0xa0 && c <= 0xff)) out.push(c);
+    else out.push(WIN_ANSI[ch] ?? 63);
   }
   return out;
 }
@@ -32,7 +44,7 @@ export function winAnsi(s: string): number[] {
 /** Width of `s` in points at `size` (Helvetica; bold runs about 5% wider). */
 export function textWidth(s: string, size: number, bold = false): number {
   let w = 0;
-  for (const c of winAnsi(s)) w += c >= 32 && c <= 126 ? HELVETICA[c - 32] : (WIDE[c] ?? 556);
+  for (const c of winAnsi(s)) w += c >= 32 && c <= 126 ? HELVETICA[c - 32] : c >= 0xa0 ? LATIN[c - 0xa0] : (WIDE[c] ?? 556);
   return (w * size * (bold ? 1.05 : 1)) / 1000;
 }
 
@@ -105,6 +117,17 @@ export class PdfPage {
       .map((r) => `${r.map((p, i) => `${num(p[0])} ${num(p[1])} ${i ? "l" : "m"}`).join(" ")} h`)
       .join(" ");
     if (path) this.ops.push(`q ${col(rgb)} rg ${path} f* Q`);
+    return this;
+  }
+
+  /** Closed rings filled even-odd and stroked, as one path. */
+  polyRGB(rings: [number, number][][], o: { stroke?: RGB; fill?: RGB; width?: number }): this {
+    if (!o.stroke) return o.fill ? this.fillRings(rings, o.fill) : this;
+    const path = rings
+      .filter((r) => r.length >= 3)
+      .map((r) => `${r.map((p, i) => `${num(p[0])} ${num(p[1])} ${i ? "l" : "m"}`).join(" ")} h`)
+      .join(" ");
+    if (path) this.ops.push(`q ${o.fill ? `${col(o.fill)} rg ` : ""}${col(o.stroke)} RG ${num(o.width ?? 0.5)} w 1 j ${path} ${o.fill ? "B*" : "S"} Q`);
     return this;
   }
 

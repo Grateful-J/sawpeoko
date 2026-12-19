@@ -13,6 +13,7 @@ export const HEADER: number;
 export const SILL: number;
 export const BOTTOM_PLATE: number;
 export const TOP_PLATES: number;
+export const TIED_WHY: string;
 export function class2Watts(volts: number): number;
 export function driverWatts(volts: number): number;
 export interface Strip {
@@ -36,7 +37,7 @@ export interface Member {
 }
 export function wallDistance(room: Room, a: number, b: number): number;
 export function wirePath(room: Room, a: number, za: number, b: number, zb: number, rise?: number): number;
-export function litLengths(room: Room, byRun: Map<string, Member[]>, skip?: Set<string>): { run: Run; labels: string[]; t0: number; t1: number; z0: number; z1: number }[];
+export function litLengths(room: Room, byRun: Map<string, Member[]>, skip?: Set<string>): { run: Run; labels: string[]; t0: number; t1: number; z0: number; z1: number; laminated: boolean }[];
 export function gaugeFor(metres: number, amps: number, volts: number): { awg: number; drop: number; pct: number } | null;
 export interface Section {
   piece: number;
@@ -66,6 +67,8 @@ export interface Lit {
   underCeiling: number;
   error: string | null;
   warnings: string[];
+  /** One of its cabinets has laminate under it: the channel is fixed to that. */
+  laminated: boolean;
 }
 export interface Driver {
   watts: number;

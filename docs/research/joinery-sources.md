@@ -11,6 +11,8 @@ Researched 2026-11-14. Every row below comes from a document opened during that 
 
 "NOT FOUND" means it was looked for and no source was found.
 
+**Added 2026-12-13:** the spacing and edge distance for Confirmat screws, and tested layouts for both joints, are now found: [tested-joinery-sources.md](tested-joinery-sources.md).
+
 **Documents**
 
 | Key | Document | URL |

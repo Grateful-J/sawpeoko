@@ -47,14 +47,19 @@ export function applyVector(m: Frame, v: V3): V3;
 export function translation(t: V3): Frame;
 export function invert(m: Frame): Frame;
 export function rigid(m: Frame): boolean;
+export const RUN_LABEL: RegExp;
+export function bareName(name: string): string;
 export function nextName(name: string, taken?: Set<string>): string;
 export function freeName(name: string, taken: Set<string>): string;
 export function reach(c: { ends?: Cab["ends"] }, side: "left" | "right"): number;
 export function touchesRight(a: Cab, b: Cab): boolean;
 export function rowOf<C extends Cab>(cabs: C[], id: number): C[];
+export function floorRow<T extends { id: number; sizes: { top: string; nailers: string; height: number } }>(row: T[], id: number): T[];
 export function rightOf<C extends Cab>(cabs: C[], id: number): C[];
 export function placeNext(anchor: Cab, size: { width: number; depth: number; ends?: Cab["ends"] }, where: Place, filler?: number): Frame;
 export function lineUp(cabs: Cab[], all?: Cab[]): Map<number, Frame>;
+export function hangZ(kind: "base" | "wall" | "tall", endKind: "base" | "wall" | "tall" | null, project: { base: string; heights?: { upperBottom: number; ladder: number } | null } | null): number | null;
+export function hangRefusal(kind: "base" | "wall" | "tall", endKind: "base" | "wall" | "tall" | null, project: { heights?: unknown } | null): string | null;
 export interface BaseSizes {
   height: number;
   setback: number;
@@ -71,7 +76,8 @@ export interface BaseSizes {
   skin: "none" | "carcass" | "doors" | "back" | "facing";
 }
 export function baseDefaults(metric: boolean): BaseSizes;
-export function lumberDefaults(metric: boolean): { thickness: number; maxLength: number; joints: "butt" };
+export function frameName(node: { name: string | null; label: string }): string;
+export function lumberDefaults(metric: boolean): { stock: "lumber"; thickness: number; maxLength: number; joints: "butt" };
 export function normalizeBase(saved: Partial<BaseSizes> | null | undefined, metric: boolean): BaseSizes;
 export const BASE_LUMBER: { name: string; color: [number, number, number, number] };
 export function rowLayout(row: Cab[]): { starts: number[]; length: number; depth: number; depths: number; items: RowItem[] };
@@ -94,7 +100,8 @@ export function planBase(
   b: BaseSizes,
   carcassMaterial?: string,
   skinStock?: { thickness: number; material: string },
-  facing?: { thickness: number; name: string; say?: (m: number) => string; thick?: (m: number) => string } | null,
+  /** With `sheets` (the project's facing from sheets) each piece to cut is listed, not metres. */
+  facing?: { thickness: number; name: string; sheets?: unknown; say?: (m: number) => string; thick?: (m: number) => string } | null,
 ): { error: string | null; parts: Part[]; length: number; depth: number; depths: number; at: V3; ladders: number; sleepers: number; notes: string[][]; layout: Layout };
 export function sawStripDefaults(metric: boolean): { maxLength: number; joints: "butt" };
 export function cncLength(metric: boolean): number;

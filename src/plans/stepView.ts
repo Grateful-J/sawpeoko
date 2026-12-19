@@ -1,0 +1,190 @@
+// The picture of one step: the pieces already there in grey, the new ones in colour and pulled back the way they came, with
+// an arrow. Drawn from the parts' own shapes, seen from the front, the right and above, as filled faces from the back
+// forward. A picture to read, not a measurement: nothing is cut from it.
+import type { Way } from "../fit/order";
+import { pieceBounds, type Piece } from "../fit/pieces";
+import { GRAY, INK, MIN_PT, line, poly, rect, text, type RGB, type Shape } from "./shapes";
+import { textWidth } from "../cutlist/pdf";
+import type { Box } from "./labels";
+import type { BuildStep } from "./steps";
+
+type V3 = [number, number, number];
+type P2 = [number, number];
+
+/** Display values, not cut sizes: how far a new piece stands off (of its own size that way, at least, at most), and the smallest hole drawn. */
+const OFF = 0.35;
+const OFF_MIN = 0.09;
+const OFF_MAX = 0.3;
+const HOLE_MIN = 0.02;
+
+const COS = Math.cos(Math.PI / 6);
+const SIN = 0.5;
+/** Grey for what is there, amber for what goes in: the top, the front and the side of each. */
+const THERE: [RGB, RGB, RGB] = [[248, 248, 246], [232, 232, 229], [214, 214, 210]];
+const NEW: [RGB, RGB, RGB] = [[255, 226, 170], [250, 205, 130], [236, 182, 98]];
+const ARROW: RGB = [190, 55, 35];
+
+/** The cabinet's axes as the eye has them: across (to the right and toward the eye), back (away), up. Lying on its left
+ * side the cabinet's across is up, and its top points to the left. */
+const pose = (lying: boolean) => (p: V3): V3 => (lying ? [-p[2], p[1], p[0]] : p);
+/** On the page, y down. Seen from the right, the front and above. */
+const flat = ([x, y, z]: V3): P2 => [(x + y) * COS, (x - y) * SIN - z];
+
+interface Solid {
+  lo: V3;
+  hi: V3;
+  /** Faces toward the eye, deepest in the part first: the axis they face and their rings. */
+  faces: { axis: 0 | 1 | 2; deep: number; rings: V3[][] }[];
+  added: boolean;
+}
+
+/** A piece's wood as the eye sees it: only the faces toward it, square to the cabinet's axes. */
+export function solidOf(p: Piece, lying: boolean, shift: V3, added: boolean): Solid {
+  const to = pose(lying);
+  const { mesh, at } = p.solids[0];
+  const pts = mesh.positions.map((q) => to([q[0] + at[0] + shift[0], q[1] + at[1] + shift[1], q[2] + at[2] + shift[2]]));
+  const lo = [0, 1, 2].map((k) => Math.min(...pts.map((q) => q[k]))) as V3;
+  const hi = [0, 1, 2].map((k) => Math.max(...pts.map((q) => q[k]))) as V3;
+  const faces: Solid["faces"] = [];
+  for (const f of mesh.faces) {
+    const rings = f.map((r) => r.map((i) => pts[i]));
+    const axis = ([0, 1, 2] as const).find((k) => rings[0].every((q) => Math.abs(q[k] - rings[0][0][k]) < 1e-7));
+    if (axis === undefined) continue;
+    // Newell's normal: which way along its axis the face looks.
+    const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
+    const area = rings[0].reduce((n, q, i) => { const r = rings[0][(i + 1) % rings[0].length]; return n + q[u] * r[v] - r[u] * q[v]; }, 0);
+    // Toward the eye: the right (+), the front (-), the top (+).
+    const toward = axis === 1 ? area < 0 : area > 0;
+    if (!toward) continue;
+    const c = rings[0][0][axis];
+    const big = (r: V3[]) => [u, v].some((k) => Math.max(...r.map((q) => q[k])) - Math.min(...r.map((q) => q[k])) >= HOLE_MIN);
+    // A pin hole's floor is as small as the hole: neither is drawn. (A small square face is a corner's, and is.)
+    if (rings[0].length > 8 && !big(rings[0])) continue;
+    faces.push({ axis, deep: axis === 1 ? c - lo[1] : hi[axis] - c, rings: rings.filter((r, i) => i === 0 || big(r)) });
+  }
+  faces.sort((a, b) => b.deep - a.deep);
+  return { lo, hi, faces, added };
+}
+
+/** Whether `a` can hide part of `b` (1), `b` part of `a` (-1), or neither (0): from the axis they are apart on. A tongue in its
+ * dado is in both boxes: the axis it goes least far in on is the one they are apart on. */
+function nearer(a: Solid, b: Solid): number {
+  const axes = ([0, 1, 2] as const).map((k) => {
+    const high = a.lo[k] + a.hi[k] > b.lo[k] + b.hi[k];
+    return { share: Math.min(a.hi[k], b.hi[k]) - Math.max(a.lo[k], b.lo[k]), front: k === 1 ? !high : high };
+  });
+  const apart = axes.filter((x) => x.share <= 1e-6);
+  if (!apart.length) return axes.reduce((m, x) => (x.share < m.share ? x : m)).front ? 1 : -1;
+  // Apart on two axes, the near one on one and the far one on the other: neither hides the other.
+  return apart.every((x) => x.front) ? 1 : apart.some((x) => x.front) ? 0 : -1;
+}
+
+const spanOf = (s: Solid) => {
+  const c = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => flat([i & 1 ? s.hi[0] : s.lo[0], i & 2 ? s.hi[1] : s.lo[1], i & 4 ? s.hi[2] : s.lo[2]]));
+  return { x0: Math.min(...c.map((p) => p[0])), x1: Math.max(...c.map((p) => p[0])), y0: Math.min(...c.map((p) => p[1])), y1: Math.max(...c.map((p) => p[1])) };
+};
+
+/** The solids from the back forward: each after every one it can hide. Where that goes round in a ring, the farther middle first. */
+export function backToFront(solids: Solid[]): Solid[] {
+  const spans = solids.map(spanOf);
+  const far = (s: Solid) => s.lo[0] + s.hi[0] - s.lo[1] - s.hi[1] + s.lo[2] + s.hi[2];
+  const under = solids.map(() => new Set<number>());
+  for (let i = 0; i < solids.length; i++)
+    for (let j = i + 1; j < solids.length; j++) {
+      const [p, q] = [spans[i], spans[j]];
+      if (p.x1 <= q.x0 || q.x1 <= p.x0 || p.y1 <= q.y0 || q.y1 <= p.y0) continue;
+      const n = nearer(solids[i], solids[j]);
+      if (n > 0) under[i].add(j);
+      else if (n < 0) under[j].add(i);
+    }
+  const left = new Set(solids.map((_, i) => i));
+  const out: Solid[] = [];
+  while (left.size) {
+    const ready = [...left].filter((i) => [...under[i]].every((j) => !left.has(j)));
+    const pick = (ready.length ? ready : [...left]).sort((a, b) => far(solids[a]) - far(solids[b]) || a - b)[0];
+    left.delete(pick);
+    out.push(solids[pick]);
+  }
+  return out;
+}
+
+/** The way a piece moves in, as a direction on the page. */
+function arrowOf(way: Way, lying: boolean): P2 {
+  const v: V3 = [0, 0, 0];
+  v[way.axis] = -way.sign;
+  const [x, y] = flat(pose(lying)(v));
+  const l = Math.hypot(x, y) || 1;
+  return [x / l, y / l];
+}
+
+/** The back of the box with its two diagonals and what both read. */
+function squareView(q: NonNullable<BuildStep["square"]>, box: Box): Shape[] {
+  const pad = 14;
+  const k = Math.min((box.w - 2 * pad) / q.width, (box.h - 2 * pad) / q.height);
+  const [w, h] = [q.width * k, q.height * k];
+  const [x, y] = [box.x + (box.w - w) / 2, box.y + (box.h - h) / 2];
+  const tw = textWidth(q.reads, 10, true) + 10;
+  return [
+    rect(x, y, w, h, { fill: THERE[1], stroke: GRAY, width: 0.8 }),
+    line(x, y, x + w, y + h, { width: 1.4, rgb: ARROW, tag: "diagonal" }),
+    line(x + w, y, x, y + h, { width: 1.4, rgb: ARROW, tag: "diagonal" }),
+    rect(x + w / 2 - tw / 2, y + h / 2 - 8, tw, 16, { fill: [255, 255, 255], stroke: ARROW, width: 0.8 }),
+    text(x + w / 2, y + h / 2 + 3.5, q.reads, { size: 10, bold: true, align: "center", tag: "square" }),
+  ];
+}
+
+/** The step drawn inside `box`; `idOf` gives what is written on a piece. */
+export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string): Shape[] {
+  if (step.square) return squareView(step.square, box);
+  const way = step.way;
+  const shift: V3 = [0, 0, 0];
+  if (way) {
+    const ext = Math.max(...step.added.map((p) => { const b = pieceBounds(p); return b.hi[way.axis] - b.lo[way.axis]; }));
+    shift[way.axis] = way.sign * Math.min(OFF_MAX, Math.max(OFF_MIN, OFF * ext));
+  }
+  const solids = [...step.there.map((p) => solidOf(p, step.lying, [0, 0, 0], false)), ...step.added.map((p) => solidOf(p, step.lying, shift, true))];
+  if (!solids.length) return [];
+  const all = solids.map(spanOf);
+  const [x0, x1, y0, y1] = [Math.min(...all.map((s) => s.x0)), Math.max(...all.map((s) => s.x1)), Math.min(...all.map((s) => s.y0)), Math.max(...all.map((s) => s.y1))];
+  const pad = 12;
+  const k = Math.min((box.w - 2 * pad) / (x1 - x0), (box.h - 2 * pad) / (y1 - y0));
+  const X = box.x + (box.w - (x1 - x0) * k) / 2 - x0 * k;
+  const Y = box.y + (box.h - (y1 - y0) * k) / 2 - y0 * k;
+  const at = (p: V3): P2 => { const [x, y] = flat(p); return [X + x * k, Y + y * k]; };
+  const shapes: Shape[] = [];
+  for (const s of backToFront(solids)) {
+    const tone = s.added ? NEW : THERE;
+    const rgb = { 2: tone[0], 1: tone[1], 0: tone[2] };
+    const edge = s.added ? INK : GRAY;
+    // The outline filled first, so a pocket's slanted wall never shows what is behind the part.
+    for (const f of s.faces) if (f.rings.length > 1) shapes.push(poly([f.rings[0].map(at)], { fill: tone[2] }));
+    for (const f of s.faces) shapes.push(poly(f.rings.map((r) => r.map(at)), { fill: rgb[f.axis], stroke: edge, width: s.added ? 0.5 : 0.3, tag: s.added ? "new" : "there" }));
+  }
+  if (way) {
+    // One arrow, from the new piece toward where it goes.
+    const b = step.added.map(pieceBounds);
+    const mid = [0, 1, 2].map((n) => (Math.min(...b.map((q) => q.lo[n])) + Math.max(...b.map((q) => q.hi[n]))) / 2) as V3;
+    const to = pose(step.lying);
+    const from = at(to(mid.map((v, n) => v + shift[n]) as V3));
+    const end = at(to(mid.map((v, n) => v + shift[n] * 0.25) as V3));
+    const len = Math.hypot(end[0] - from[0], end[1] - from[1]) || 1;
+    const [ux, uy] = [(end[0] - from[0]) / len, (end[1] - from[1]) / len];
+    shapes.push(line(from[0], from[1], end[0], end[1], { width: 1.6, rgb: ARROW, tag: "arrow" }));
+    shapes.push(poly([[[end[0] + ux * 5, end[1] + uy * 5], [end[0] - uy * 3.4, end[1] + ux * 3.4], [end[0] + uy * 3.4, end[1] - ux * 3.4]]], { fill: ARROW, tag: "arrow" }));
+  }
+  // What is written on each new piece, on it; on what goes in whole, its name once. Drawers built alike are drawn once and named in words.
+  const taken: Box[] = [];
+  const [ax, ay] = way ? arrowOf(way, step.lying) : [0, 0];
+  for (const { piece, mark } of step.each ? [] : (step.whole ?? step.added.map((p) => ({ piece: p, mark: idOf(p) })))) {
+    const s = solidOf(piece, step.lying, shift, true);
+    const c = at([0, 1, 2].map((n) => (s.lo[n] + s.hi[n]) / 2) as V3);
+    const id = mark;
+    const w = Math.max(11, textWidth(id, MIN_PT + 1, true) + 5);
+    // Behind the arrow's tail, so neither covers the other.
+    const b = { x: c[0] - w / 2 - ax * (w / 2 + 4), y: c[1] - 5.5 - ay * 9, w, h: 11 };
+    while (taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h)) b.y -= 12;
+    taken.push(b);
+    shapes.push(rect(b.x, b.y, b.w, b.h, { fill: [255, 255, 255], stroke: INK, width: 0.6, tag: `badge:${id}` }), text(b.x + b.w / 2, b.y + 8.2, id, { size: MIN_PT + 1, bold: true, align: "center", tag: `id:${id}` }));
+  }
+  return shapes;
+}

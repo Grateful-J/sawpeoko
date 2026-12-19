@@ -64,6 +64,8 @@ export interface Spindle {
   table: DialTable | null;
   /** Your router's RPM, when it is not a built-in one. */
   rpm: number | null;
+  /** The speeds the spindle runs, when they are known (the VFD spindle): an RPM outside is a Stop. */
+  range?: { low: Sourced; high: Sourced };
 }
 
 export interface FeedsOptions {
@@ -73,7 +75,7 @@ export interface FeedsOptions {
   depth?: number | null;
   /** A compression bit's first pass (metres). */
   firstPass?: number | null;
-  /** How deep the cut goes in all: a pocket's depth (metres). */
+  /** How deep the cut goes in all (metres): a pocket's depth, or an outline's with what it goes past the bottom of the sheet. */
   cutDepth?: number | null;
   /** The sheet's measured thickness (metres). */
   thickness?: number | null;
@@ -88,7 +90,7 @@ export interface FeedsOptions {
   metric?: boolean;
 }
 
-export type WarningId = "compression-first-pass" | "compression-upcut-unknown" | "compression-depth-unknown" | "downcut-underside" | "feed" | "chipload-low" | "rubbing" | "chipload-high" | "collet" | "shank-unknown" | "hinge-bit" | "hole-size" | "hole-depth" | "upcut-face" | "too-deep" | "no-rpm" | "no-flutes" | "no-figure";
+export type WarningId = "compression-first-pass" | "compression-upcut-unknown" | "compression-depth-unknown" | "downcut-underside" | "feed" | "chipload-low" | "rubbing" | "chipload-high" | "collet" | "shank-unknown" | "hinge-bit" | "hole-size" | "hole-depth" | "upcut-face" | "too-deep" | "no-rpm" | "rpm-range" | "no-flutes" | "no-figure";
 
 export interface Warning {
   id: WarningId;
@@ -249,7 +251,7 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
   const floor = COMMUNITY.rubbingFloor.value;
   let start: FeedsResult["start"] = null;
   if (row) {
-    start = { chipload: row.chipload.value, from: row.chipload, row, why: `The research's starting value for this job (§8a: ${row.job}).` };
+    start = { chipload: row.chipload.value, from: row.chipload, row, why: row.src === "report8a" ? `The research's starting value for this job (§8a: ${row.job}).` : `A starting value: ${row.chipload.note}.` };
   } else if (makerFigures.length) {
     const lowOf = (fs: ChartFigure[]) => fs.reduce((a, b) => (clMin(b) < clMin(a) ? b : a));
     const dialWhy = near ? ` It runs at the dial §8a uses for its nearest row ("${near.job}", ${rpmText(near.rpm.value)} RPM on Carbide's shop-page table).` : ` It runs near ${rpmText(CHART_DEPTH.rpm.value)} RPM, the charts' speed (§8b).`;
@@ -300,6 +302,8 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
   }
   if (tool.type === "oflute") {
     warnings.push({ id: "no-figure", level: "caution", text: "No bit maker's chipload for an O-flute in wood, MDF or laminate was found (Amana's O-flute charts are for aluminum and plastic). Sawhorse does not know a starting value: ask the bit's maker.", src: ["amana-a1"] });
+  } else if (!figures.length && row) {
+    warnings.push({ id: "no-figure", level: "caution", text: `No bit maker's chart here has a row for a ${fmtIn(D!, 4)} ${tool.type} bit. It starts at a smaller bit's figure: cut scrap first.`, src: [row.chipload.src] });
   } else if (!figures.length) {
     warnings.push({
       id: "no-figure",
@@ -349,6 +353,8 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
     }
   } else if (spindle.rpm !== null && spindle.rpm > 0) {
     rpm = spindle.rpm;
+    const range = spindle.range;
+    if (range && (rpm < range.low.value || rpm > range.high.value)) warnings.push({ id: "rpm-range", level: "stop", text: `The spindle runs ${rpmText(range.low.value)} to ${rpmText(range.high.value)} RPM, not ${rpmText(rpm)}. Review the speed in CNC setup > Machine.`, src: [range.low.src] });
   } else {
     warnings.push({ id: "no-rpm", level: "caution", text: "Type your router's RPM in Machine.", src: [] });
   }
@@ -415,7 +421,7 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
   // A compression bit: the first pass must be deeper than the up-cut part.
   let firstPass: FeedsResult["firstPass"] = null;
   if (tool.type === "compression") {
-    const cut = op === "hole" ? (opts.hole?.depth ?? opts.thickness ?? null) : op === "pocket" ? (opts.cutDepth ?? null) : (opts.thickness ?? null);
+    const cut = op === "hole" ? (opts.hole?.depth ?? opts.thickness ?? null) : op === "pocket" ? (opts.cutDepth ?? null) : (opts.cutDepth ?? opts.thickness ?? null);
     if (tool.upcut === null) {
       warnings.push({ id: "compression-upcut-unknown", level: "caution", text: "Type this compression bit's up-cut length (from its maker's drawing, or measured from the tip to where the flutes change direction): its first pass must be deeper than that, or the top face chips.", src: ["crs-melamine"] });
     } else {

@@ -23,7 +23,7 @@ async function start(page: Page) {
   await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
   if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
   await expect(vp).toHaveAttribute("data-kernel", "ready");
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await enable(page, ROOM, "Room layout");
 }
 
@@ -60,7 +60,7 @@ async function field(page: Page, id: string, value: string) {
 
 /** Walls 42 x 30 in (small enough for the empty model's view), typed, closed. */
 async function drawRoom(page: Page) {
-  await action(page, panel, "drawWalls").click();
+  await action(page, panel, "paint_wall").click();
   await floorShown(page);
   await clickPt(page, [0, 0, 0]);
   await aim(page, [20, 0, 0], /^20\b/);
@@ -71,6 +71,9 @@ async function drawRoom(page: Page) {
   await type(page, "42");
   await clickPt(page, [0, 0, 0]);
   await expect.poll(() => tops(page)).toContain("Room");
+  // Raised, as Draw walls made them before the painter: the specs here build on solid walls.
+  await action(page, panel, "raise").click();
+  await expect(action(page, panel, "unraise")).toBeVisible();
   // A room this small: closer, so the aims below are not a few pixels from its midpoints.
   await page.keyboard.press("Shift+Z");
 }
@@ -124,9 +127,8 @@ test("draw a room, a run on it, and place a cabinet on the run, labelled", async
 
   // Hide the walls: the cabinet shows inside the room.
   await page.keyboard.press("Escape");
-  await openSection(page, "room");
-  await action(page, panel, "toggleWalls").click();
-  await expect(action(page, panel, "toggleWalls")).toHaveText("Show walls");
+  await page.locator(`[data-panel="${panel}"] [data-field="walls"]`).selectOption("hidden");
+  await expect(page.locator(`[data-panel="${panel}"] [data-field="walls"]`)).toHaveValue("hidden");
 
   // 4. A door on the same wall, 24 to 34 in along it: the cabinet (12 to 36) stands in it, and
   // the check stops. (Clicked through the cabinet: the floor behind it is where the tool looks.)
@@ -146,8 +148,7 @@ test("draw a room, a run on it, and place a cabinet on the run, labelled", async
   await page.keyboard.press("Control+z");
   await expect(status).toContainText("1 cabinet on 1 run");
   await page.keyboard.press("Control+z");
-  await openSection(page, "room");
-  await expect(action(page, panel, "toggleWalls")).toHaveText("Hide walls");
+  await expect(page.locator(`[data-panel="${panel}"] [data-field="walls"]`)).toHaveValue("full");
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await tops(page)).some((n) => n.startsWith("A1 · "))).toBe(false);
 });
@@ -159,11 +160,13 @@ test("a peninsula: a half wall, base runs back to back under one top, and uppers
   const near = (v: number, want: number) => Math.abs(v - want) < 0.05;
 
   // A half wall 42 in high, 30 in long from the left wall's face, halfway across the room.
+  await action(page, panel, "paint_half").click();
   await field(page, "halfHeight", "42");
-  await action(page, panel, "drawHalf").click();
   await clickPt(page, [0.5, 15, 0]);
   await aim(page, [20, 15, 0], /^(19|20)\b/);
   await type(page, "30");
+  // The painter goes on until Escape: then the half wall is made.
+  await page.keyboard.press("Escape");
   const half = async () => (await solids(page)).find((s) => near(s.min[0], 0) && near(s.max[0], 30) && near(s.min[1], 12.75) && near(s.max[1], 17.25));
   await expect.poll(async () => (await half())?.max[2]).toBeCloseTo(42, 2);
 
@@ -190,7 +193,7 @@ test("a peninsula: a half wall, base runs back to back under one top, and uppers
   expect([t.min[0], t.max[0]].map((v) => Math.round(v * 100) / 100)).toEqual([0, 24]);
 
   // The half wall sticks up through it: one click lowers it to the cabinets.
-  await expect(page.locator(`[data-panel="${panel}"]`)).toContainText(/H1 is 7(\.5| 1\/2)"? higher than its base cabinets/);
+  await expect(page.locator(`[data-panel="${panel}"]`)).toContainText(/H1 is 7(\.5| 1\/2) in higher than its base cabinets/);
   await action(page, panel, "fix0").click();
   await expect.poll(async () => (await half())?.max[2]).toBeCloseTo(34.5, 2);
   await expect(status).not.toContainText("problem");
@@ -202,8 +205,10 @@ test("a peninsula: a half wall, base runs back to back under one top, and uppers
   await expect(runs).toContainText("C");
   await page.keyboard.press("Escape");
   await action(page, panel, "addUppers").click();
+  // It says what it made and with which sizes (the uppers' own, not on screen while Base is the kind picked).
+  await expect(page.locator("#hint")).toContainText("Uppers D 12 in: 12 in deep, 30 in high, bottoms 54 in above the floor. Fill it from the top of the Room panel, or leave it empty.");
   await expect(runs).toContainText("D");
-  await expect(runs).toContainText("Wall");
+  await expect(runs).toContainText("Uppers");
   await expect(action(page, panel, "addUppers")).toHaveCount(0);
 });
 

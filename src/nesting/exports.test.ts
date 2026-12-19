@@ -33,8 +33,9 @@ describe("nesting in shop words", () => {
     expect(cutText({ ...n.pieces[0].cuts[0], trim: true, size: 0.5 * IN }, "sixteenth")).toBe("Trim an end (1/2 in off)");
     expect(reasonText(n.unplaced[0])).toBe("fits 4/4 x 12 x 96 only with its grain across; turn its grain or pick other stock");
     expect(reasonText({ ...n.unplaced[0], reason: "too_large" })).toContain("larger than 4/4 x 12 x 96");
-    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true })).toContain("no sheet in the stock library is this thickness");
-    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true, asked: [48 * IN, 48 * IN] })).toBe("no 48 × 48 in sheet of this thickness; add one (Stock…), or choose Automatic");
+    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true })).toContain("no sheet in the stock library is 3/4 in thick");
+    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true, asked: [48 * IN, 48 * IN] })).toBe("no 48 × 48 in sheet is 3/4 in thick; add one (Stock…), or choose Automatic");
+    expect(reasonText({ ...n.unplaced[0], reason: "no_stock", sheet: true, asked: [1.22, 1.22], size: [0.0125, 0.1, 0.1] }, "half_mm")).toBe("no 1220 × 1220 mm sheet is 12.5 mm thick; add one (Stock…), or choose Automatic");
     // Kept together (grain-matched fronts): the block, and the part's place in it.
     const kept = { ...n.unplaced[0], sheet: true, stock: "4 x 4 sheet, 3/4", together: { key: "Grain-matched fronts", index: 0, n: 1, of: 4, stack: "along" as const } };
     expect(reasonText({ ...kept, reason: "together_too_large" })).toBe(
@@ -48,7 +49,7 @@ describe("nesting in shop words", () => {
     expect(s.yieldText).toBe(pct(n.totals.efficiency));
     expect(s.yieldLabel).toContain("3 of 4 parts placed");
     expect(settingsText(n, "sixteenth")).toBe("Kerf 1/8 in · trim none · table saw");
-    expect(pieceTitle(n.pieces[0])).toBe("Board 1 of 1 · 4/4 x 12 x 96 · Oak");
+    expect(pieceTitle(n.pieces[0])).toBe("Board 1 of 1 · 4/4 x 12 x 96 · Oak · miter saw");
     expect(pieceFileName("Bookshelf", n.pieces[1])).toBe("Bookshelf 02 sheet 1 of 1, 4 x 8 sheet, 1-4.svg");
   });
 
@@ -154,4 +155,12 @@ describe("nesting in shop words", () => {
   it("the SVG of each piece holds every part where the kernel put it", () => checkSvg(smallNesting(), "Bookshelf"));
   it("the DXF holds a polyline per part on its piece's layer, in both flavours", () => checkDxf(smallNesting()));
   it("the PDF booklet has a summary and a page per piece with every part and cut", () => checkPdf(smallNesting(), "Bookshelf"));
+});
+
+describe("dimsU", () => {
+  it("writes the unit once after a pair of lengths", async () => {
+    const { dimsU } = await import("./format");
+    expect(dimsU(11.25 * 0.0254, 34.5 * 0.0254, "sixteenth")).toBe("11 1/4 × 34 1/2 in");
+    expect(dimsU(1.22, 1.22, "half_mm")).toBe("1220 × 1220 mm");
+  });
 });

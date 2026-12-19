@@ -19,6 +19,14 @@ export { PluginApiError };
 
 /** Taken when the runtime loads, before plugin code runs (a plugin may replace the global one). */
 const isArray = Array.isArray;
+const later = globalThis.setTimeout.bind(globalThis);
+
+/** Requests the app refused for coming too fast go again this many at a time, the app's wait between them (half its burst: the
+ * other half is for what the plugin sends meanwhile), for this long; then the call rejects with "busy". */
+const AGAIN = 50;
+const AGAIN_FOR_MS = 20_000;
+/** A larger frame is not kept for sending again (a file): its call rejects with "busy" at once. */
+const AGAIN_BYTES = 4 * 1024 * 1024;
 
 /** Lane 15: a call refused before it is sent rejects (never throws) with a typed error. */
 const refuse = (e: unknown, code = "invalid"): Promise<never> =>
@@ -211,10 +219,18 @@ export class Batch {
   private done = false;
   readonly name: string;
   private commitFn: (name: string, ops: unknown[]) => Promise<unknown[]>;
+  /** The ops as plain data, kept only for a batch that is planned, not committed (see followTransforms). */
+  private raw: unknown[] | null;
 
-  constructor(name: string, commitFn: (name: string, ops: unknown[]) => Promise<unknown[]>) {
+  constructor(name: string, commitFn: (name: string, ops: unknown[]) => Promise<unknown[]>, keep = false) {
     this.name = name;
     this.commitFn = commitFn;
+    this.raw = keep ? [] : null;
+  }
+
+  /** The ops as plain data, in the order they were added (a planned batch only). */
+  planned(): unknown[] {
+    return this.raw ? [...this.raw] : [];
   }
 
   get length(): number {
@@ -235,6 +251,7 @@ export class Batch {
     const enc = encodeValue(op, `op ${this.ops.length}`, Math.max(0, FRAME_BUDGET.default - this.bytes));
     this.bytes += enc.bytes.byteLength;
     this.ops.push(enc);
+    this.raw?.push(plain(op));
     return new Ref(this.ops.length - 1, kind);
   }
 
@@ -340,12 +357,24 @@ function sendError(method: string, e: unknown): PluginApiError {
 
 export function createRuntime(opts: RuntimeOptions): Runtime {
   let nextId = 1;
-  const pending = new Map<number, { resolve: (v: Data) => void; reject: (e: Error) => void }>();
+  /** `frame`: the request as it was sent (posting takes the buffer itself away), to send again when the app was too busy to look at it. */
+  interface Waiting { resolve: (v: Data) => void; reject: (e: Error) => void; method: string; frame: ArrayBuffer | null; since: number }
+  const pending = new Map<number, Waiting>();
+  /** The requests held back while the app catches up, by id, and whether it is being waited for. */
+  let held: number[] = [];
+  let holding = false;
   let units = opts.units;
   const commands = new Map<string, Handler>();
   const panels = new Map<string, { onAction?: Handler; onChange?: Handler }>();
   const tools = new Map<string, { handlers: ToolHandlers; handle: unknown }>();
   const listeners = new Map<string, Set<Handler>>();
+  /** The transform follower the plugin registered (model.followTransforms), and the after-steps of the plans it made. */
+  let deleteFollower: ((nodes: unknown, batch: Batch) => unknown) | null = null;
+  let follower: ((move: unknown, batch: Batch) => unknown) | null = null;
+  const afters = new Map<number, (result: unknown) => unknown>();
+  let planSeq = 0;
+  /** What this plugin answers when another plugin asks (plugin.answer), by request id. */
+  const answers = new Map<string, (data: unknown, from: unknown) => unknown>();
 
   /** Serialize and post; throws what serializing or posting threw. */
   const send = (msg: PluginMessage) => opts.post(encodePluginMessage(msg));
@@ -362,14 +391,38 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
       return Promise.reject(sendError(method, e));
     }
     return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
-      try {
-        opts.post(frame);
-      } catch (e) {
-        pending.delete(id);
-        reject(sendError(method, e));
-      }
+      pending.set(id, { resolve, reject, method, frame: frame.byteLength <= AGAIN_BYTES ? frame : null, since: Date.now() });
+      // After what is held already: the app gets them in the order they were asked.
+      if (holding && frame.byteLength <= AGAIN_BYTES) held.push(id);
+      else post(id, frame);
     });
+  };
+  const post = (id: number, frame: ArrayBuffer) => {
+    const p = pending.get(id)!;
+    try {
+      opts.post(p.frame ? frame.slice(0) : frame);
+    } catch (e) {
+      pending.delete(id);
+      p.reject(sendError(p.method, e));
+    }
+  };
+  /** Keep a request the app refused for coming too fast, and send it again when the app has room. */
+  const again = (id: number, wait: number) => {
+    held.push(id);
+    if (holding) return;
+    holding = true;
+    const next = () => {
+      held.sort((a, b) => a - b);
+      const now = held.slice(0, AGAIN);
+      held = held.slice(AGAIN);
+      for (const x of now) {
+        const p = pending.get(x);
+        if (p?.frame) post(x, p.frame);
+      }
+      if (now.length) later(next, wait);
+      else holding = false;
+    };
+    later(next, wait);
   };
 
   const log = (level: LogLevel, args: unknown[]) => {
@@ -398,7 +451,7 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
     definitions: () => request("model.definitions"),
     tree: () => request("model.tree"),
     selection: () => request("model.selection"),
-    select: (items: unknown[]) => request("model.select", { items }),
+    select: (items: unknown[], options?: { ifEmpty?: boolean }) => request("model.select", options?.ifEmpty ? { items, ifEmpty: true } : { items }),
     bounds: (items?: unknown[]) => request("model.bounds", { items: items ?? null }),
     materials: () => request("model.materials"),
     cutList: (options?: { rounding?: string; visibleOnly?: boolean }) => request("model.cutList", options ?? {}),
@@ -407,6 +460,16 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
       // plugin's code at that line: it throws (apply() rejects on anything the host refuses).
       if (typeof name !== "string" || !name.trim() || name.length > 80) throw new TypeError("a batch needs a name of 1 to 80 characters (it names the undo step)");
       return new Batch(name, async (n, ops) => (await request("model.batch", { name: n, ops: ops as unknown as Data[] })) as unknown[]);
+    },
+    followDeletes: (handler: (nodes: unknown, batch: Batch) => unknown) => {
+      if (typeof handler !== "function") throw new TypeError("followDeletes takes a function");
+      deleteFollower = handler;
+      return request("model.followDeletes");
+    },
+    followTransforms: (handler: (move: unknown, batch: Batch) => unknown) => {
+      if (typeof handler !== "function") throw new TypeError("followTransforms takes a function: (move, batch) => ...");
+      follower = handler;
+      return request("model.followTransforms");
     },
   };
 
@@ -515,9 +578,32 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
     },
   };
 
+  // One plugin asking another, through the app (needs "plugins"; the app checks both lists).
+  const pluginCalls = {
+    /** Ask `pluginId` for `requestId` with `data` (plain data); resolves to its answer (null when it gives none). */
+    ask: (pluginId: string, requestId: string, data?: unknown): Promise<Data> => {
+      if (typeof pluginId !== "string" || typeof requestId !== "string") return refuse(new TypeError("plugin.ask needs (pluginId, requestId, data?)"));
+      return request("plugins.ask", { plugin: pluginId, request: requestId, data: (data === undefined ? null : data) as Data });
+    },
+    /** Answer `requestId` (declared under contributes.requests) with `handler(data, from)`; registering again replaces the handler. */
+    answer: (requestId: string, handler: (data: unknown, from: unknown) => unknown): Promise<void> => {
+      if (typeof requestId !== "string" || typeof handler !== "function") return refuse(new TypeError("plugin.answer needs (requestId, handler)"));
+      const before = answers.get(requestId);
+      answers.set(requestId, handler);
+      return request("plugins.answer", { id: requestId }).then(
+        () => undefined,
+        (e) => {
+          // Refused (no permission, not declared): the handler is not kept.
+          if (answers.get(requestId) === handler) before ? answers.set(requestId, before) : answers.delete(requestId);
+          throw e;
+        },
+      );
+    },
+  };
+
   const api = Object.freeze({
     apiVersion: 1,
-    plugin: Object.freeze({ ...opts.plugin, permissions: Object.freeze([...opts.plugin.permissions]) }),
+    plugin: Object.freeze({ ...opts.plugin, permissions: Object.freeze([...opts.plugin.permissions]), ask: pluginCalls.ask, answer: pluginCalls.answer }),
     log: (...args: unknown[]) => log("log", args),
     model: Object.freeze(model),
     ui: Object.freeze(ui),
@@ -535,7 +621,8 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
       case "command": {
         const h = commands.get(String(args[0]));
         if (!h) throw new Error(`no command "${String(args[0])}" is registered`);
-        return (h as () => unknown)();
+        // From the view's right-click menu the host adds what was clicked; every other path calls it with nothing.
+        return args.length > 1 ? (h as (at: unknown) => unknown)(args[1]) : (h as () => unknown)();
       }
       case "panel.action":
       case "panel.change": {
@@ -558,6 +645,36 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
         if (fn === "tool.value") return h.onValue?.(String(args[1]), t.handle);
         return h.onCancel?.(t.handle);
       }
+      // A transform the person is making (Move, Rotate ...) is about to be committed: the
+      // follower adds its ops to it, so it is one undo step. Its after-step gets the outcomes.
+      case "delete.plan":
+      case "transform.plan": {
+        const handler = fn === "delete.plan" ? deleteFollower : follower;
+        if (!handler) return null;
+        const batch = new Batch("follow", async () => {
+          throw new Error("a follow batch is applied with its transform, not committed");
+        }, true);
+        const after = await handler(args[0], batch);
+        if (!batch.length) return null;
+        const id = ++planSeq;
+        if (typeof after === "function") afters.set(id, after as (result: unknown) => unknown);
+        return { id, ops: batch.planned() as Data[] };
+      }
+      // Another plugin asked this one (the app checked that it may): run the handler with the
+      // data and who asked, as the app knows them. Its answer, or the reason it threw, goes back.
+      case "request": {
+        const h = answers.get(String(args[0]));
+        if (!h) throw new Error(`no answer is registered for "${String(args[0])}"`);
+        return ((await h(args[1], args[2])) ?? null) as Data;
+      }
+      case "transform.after": {
+        const id = Number(args[0]);
+        const after = afters.get(id);
+        afters.delete(id);
+        const outcomes = args[1];
+        if (!after || !Array.isArray(outcomes)) return null;
+        return ((await after({ name: "follow", outcomes, value: (p: { $ref: number; path: string }) => outcomeValue(outcomes[p.$ref], p.path) })) ?? null) as Data;
+      }
       default:
         throw new Error(`unknown call ${fn}`);
     }
@@ -568,6 +685,7 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
       case "res": {
         const p = pending.get(msg.id);
         if (!p) return;
+        if (!msg.ok && msg.wait !== undefined && p.frame && Date.now() - p.since < AGAIN_FOR_MS) return again(msg.id, msg.wait);
         pending.delete(msg.id);
         if (msg.ok) p.resolve(msg.value);
         else p.reject(new PluginApiError(msg.error, msg.code ?? "error"));
@@ -596,11 +714,13 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
           .then(() => run(msg.fn, msg.args))
           .then(
             (value) => {
-              // A result that cannot cross (not plain data, too large) is answered as null.
+              // A result that cannot cross (not plain data, too large) is answered as null, except
+              // an answer to another plugin's ask: null would pass for an answer, so it is refused.
               try {
                 send({ t: "done", id, ok: true, value: (value === undefined ? null : value) as Data });
-              } catch {
-                done({ t: "done", id, ok: true, value: null });
+              } catch (e) {
+                if (msg.fn === "request") done({ t: "done", id, ok: false, error: `its answer could not be sent: ${e instanceof Error ? e.message : String(e)}`.slice(0, 10_000) });
+                else done({ t: "done", id, ok: true, value: null });
               }
             },
             (e) => {

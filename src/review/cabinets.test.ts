@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyPreset, defaults, normalize } from "../../plugins/cabinet-generator/cabinet.js";
 import { SINK } from "../../plugins/cabinet-generator/sinkbase.js";
+import { BOWL } from "../../plugins/cabinet-generator/undermount.js";
 import { frontProud } from "../../plugins/cabinet-generator/trim.js";
 import { pack } from "../../plugins/cabinet-generator/keep.js";
 import { IDENTITY } from "../../plugins/cabinet-generator/row.js";
@@ -138,7 +139,31 @@ describe("roomCabsOf for a cabinet the generator built turned, under an identity
     const { made } = cabinetsOf(nodes, defs, { n10: entry() }, false);
     const [c] = roomCabsOf(nodes, defs, null, made);
     expect(c).toMatchObject({ min: [0, -0.01, 0], max: [0.6, 0.56, 0.87], world: move(1, 2) });
-    expect(roomCabsOf(nodes, defs, null)[0]).toEqual(c);
+    // The kind is the generator's own (its settings), so a cabinet with no kept entry has none and is read from its box.
+    const { kind, ...plain } = c;
+    expect(kind).toMatch(/^(base|wall|tall)$/);
+    expect(roomCabsOf(nodes, defs, null)[0]).toEqual(plain);
+  });
+});
+
+describe("a cabinet laminated by hand", () => {
+  it("is measured with its laminate on, built straight or turned, with a pull in front of its doors or none", () => {
+    const L = 0.9e-3;
+    const U = 1.2e-3;
+    for (const pulls of [{}, { doorPull: "goldenwarm" }] as Partial<ReturnType<typeof base>>[]) {
+      const s = normalize({ ...applyPreset(defaults(false), "wall", false), ...pulls, endLeft: "laminate", endRight: "laminate", lamName: "Test blue", lamThick: L, lamFronts: true, lamUnder: "other", lamUnderName: "Test oak", lamUnderThick: U }, false);
+      // The wood as the model holds it: a layer in from each side, up from the bottom and back from the doors' faces; a pull further out.
+      const wood = { min: [L, pulls.doorPull ? -2 * IN : L - frontProud(s), U] as [number, number, number], max: [s.width - L, s.depth, s.height] as [number, number, number] };
+      for (const T of [IDENTITY, { linear: [[0, -1, 0], [1, 0, 0], [0, 0, 1]], translation: [1, 2, 1.4] } as typeof IDENTITY]) {
+        const box = boxUnder(T, wood.min, wood.max);
+        const { made } = cabinetsOf([node(10)], [{ id: 10, name: "Wall", ...box }], { n10: { ...pack(s, false), frame: T } }, false);
+        const [c] = roomCabsOf([node(10)], [{ id: 10, name: "Wall", ...box }], null, made);
+        const want = [0, -frontProud(s), 0, s.width, s.depth, s.height];
+        // A turned one is read in its kept frame, a straight one in the model's.
+        [...c.min, ...c.max].forEach((v, i) => expect(v, `${i}`).toBeCloseTo(want[i], 9));
+        expect(c.under).toBe(U);
+      }
+    }
   });
 });
 
@@ -163,7 +188,9 @@ describe("a farmhouse sink drawn in its cabinet", () => {
     }
   });
 
-  it("has the name the room plugin leaves out", () => {
-    expect(readFileSync("plugins/room-layout/main.js", "utf8")).toContain(`x.name !== "${SINK.name}"`);
+  it("has the names the room plugin leaves out", () => {
+    const leaves = /every\.filter\(\(x\) => !\/(.+?)\/\.test\(x\.name/.exec(readFileSync("plugins/room-layout/main.js", "utf8"));
+    for (const n of [SINK.name, BOWL, `${BOWL} drain`, "Goldenwarm edge pull"]) expect(n).toMatch(new RegExp(leaves![1]));
+    for (const n of ["Left sink rail", "Left side", "Sink base"]) expect(n).not.toMatch(new RegExp(leaves![1]));
   });
 });

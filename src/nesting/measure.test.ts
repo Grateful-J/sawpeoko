@@ -65,3 +65,22 @@ describe("measuring a nesting against the model", () => {
     expect(m.skipped).toEqual([...new Set(tags.map((t) => t.name))]);
   });
 });
+
+describe("which way each blank lies", () => {
+  const n: Nesting = smallNesting();
+  const shelf: [number, number, number] = [0.75 * IN, 11 * IN, 34.5 * IN];
+
+  it("is told for a plain rectangle too, along the part's width and length; not for one that is gone", async () => {
+    const placed = n.pieces.flatMap((p) => p.placements).filter((q) => "node" in q.item && q.item.node === 3);
+    const m = await measureNest(model({ 100: shelf }), [{ id: 100, parent: 3 }], n);
+    expect(placed.length).toBeGreaterThan(0);
+    for (const q of placed) {
+      const a = m.axes!.get(q.tag)!;
+      // The fixture's box is thick along x, wide along y and long along z.
+      const [along, across] = q.turned ? [a.v, a.u] : [a.u, a.v];
+      expect(along.map(Math.abs)).toEqual([0, 0, 1]);
+      expect(across.map(Math.abs)).toEqual([0, 1, 0]);
+    }
+    expect([...m.axes!.keys()].sort()).toEqual(placed.map((q) => q.tag).sort());
+  });
+});

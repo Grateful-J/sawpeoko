@@ -11,6 +11,7 @@
 //   rows and a finite translation, or cannot be inverted, is not used.
 import { BASELINE } from "./baseline.js";
 import { defaults, normalize } from "./cabinet.js";
+import { describes } from "./records.js";
 
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./row.js").Frame} Frame */
@@ -62,72 +63,37 @@ export function validFrame(f) {
 }
 
 /**
- * Drop the oldest entries not in `live` until the record's JSON is at most `budget`
- * characters. Entries in `live` are never dropped. Keys keep their order (oldest first, as
- * they were added). Returns the record.
- * @template T @param {Record<string, T>} all @param {Set<string>} live @param {number} budget
+ * Drop entries not in `live` until the record's JSON is at most `budget` characters: the ones
+ * longest out of the model first, whenever they were made. What Undo brings back is what was
+ * taken out last, and a cabinet or a frame made first is often the one changed now. So every
+ * call puts the live entries after the dead: one that dies later stands behind those that died
+ * before it. `gone`: the keys this change replaced, the newest dead of all (a record last kept by
+ * a version that did not sort them so says nothing of when they died). Entries in `live` are
+ * never dropped. Returns the record.
+ * @template T @param {Record<string, T>} all @param {Set<string>} live @param {number} budget @param {string[]} [gone]
  */
-export function prune(all, live, budget) {
+export function prune(all, live, budget, gone = []) {
+  const dead = Object.keys(all).filter((k) => !live.has(k));
+  const last = gone.filter((k) => dead.includes(k));
+  const inOrder = [...dead.filter((k) => !last.includes(k)), ...last, ...Object.keys(all).filter((k) => live.has(k))];
+  for (const k of inOrder) {
+    const v = all[k];
+    delete all[k];
+    all[k] = v;
+  }
   let size = JSON.stringify(all).length;
-  // Oldest first, an earlier state of a cabinet edited in place ("n12/40") like any other:
-  // Undo needs the newest first, whichever kind it is.
-  for (const k of Object.keys(all)) {
-    if (size <= budget) break;
-    if (live.has(k)) continue;
+  // An earlier state of a cabinet edited in place ("n12/40") is one of the dead like any other:
+  // Undo needs the newest, whichever kind it is.
+  for (const k of inOrder) {
+    if (size <= budget || live.has(k)) break;
     size -= JSON.stringify({ [k]: all[k] }).length - 1;
     delete all[k];
   }
   return all;
 }
 
-// --- which parts an entry describes ------------------------------------------------------------
-//
-// The document's store is not part of Undo, and the kernel hands ids out again after an Undo:
-// an entry kept by instance id alone could describe parts that are no longer there (an edit
-// made inside an open cabinet, undone), or a node that is not a cabinet at all. So each entry
-// says which parts it was made with, and is taken only for an instance holding them. A
-// cabinet rebuilt in place (the same instance, new parts) moves its earlier entry to
-// "n<id>/<its first part>", so an Undo finds it again.
-
-/** What to keep of the children an instance was made with. @param {number[]} kids @returns {Stamp} */
-export function stampOf(kids) {
-  const ids = [...kids].sort((a, b) => a - b);
-  if (!ids.length) return {};
-  return ids.every((v, i) => v === ids[0] + i) ? { p: ids[0], n: ids.length } : { p: ids[0], k: ids };
-}
-
-/** Whether `id` is one of the parts an entry was made with. @param {Stamp} kept @param {number} id */
-export const madeWith = (kept, id) => (Array.isArray(kept.k) ? kept.k.includes(id) : typeof kept.p === "number" && typeof kept.n === "number" && id >= kept.p && id < kept.p + kept.n);
-
-/** Whether an entry describes an instance with these children: any of the parts it was made
- * with still in it (one deleted by hand does not make it a stranger). An entry that does not
- * say (an older file) does. @param {Stamp | null | undefined} kept @param {number[]} kids */
-export function describes(kept, kids) {
-  if (!kept || typeof kept !== "object") return false;
-  if (typeof kept.p !== "number") return true;
-  return kids.some((c) => madeWith(kept, c));
-}
-
-/** The children this plugin did not make (added by hand); none when the entry does not say.
- * @param {Stamp} kept @param {number[]} kids */
-export const strangers = (kept, kids) => (typeof kept.p === "number" ? kids.filter((c) => !madeWith(kept, c)) : []);
-
-/**
- * The entry for an instance: its own when it describes the instance's children, else the
- * earlier one of the same instance that does (an edit in place, undone). Null when none does.
- * @template {Stamp} T @param {Record<string, T>} all @param {number} id @param {number[]} kids
- * @returns {{ key: string, kept: T } | null}
- */
-export function keptFor(all, id, kids) {
-  const own = all[`n${id}`];
-  if (own && typeof own === "object" && describes(own, kids)) return { key: `n${id}`, kept: own };
-  if (!own || typeof own !== "object") return null;
-  for (const c of kids) {
-    const h = all[`n${id}/${c}`];
-    if (h && typeof h === "object" && describes(h, kids)) return { key: `n${id}/${c}`, kept: h };
-  }
-  return null;
-}
+// Which parts an entry describes: records.js, a small file of its own, since the app reads it when a document opens.
+export { describes, keptFor, madeWith, onlyStanding, stampOf, strangers } from "./records.js";
 
 /**
  * Keep an entry for an instance. An entry it replaces that was made with other parts (a
@@ -170,8 +136,9 @@ export function liveKeysOf(all, nodes) {
 export const keptMetric = (kept, fallback) => (kept.d && typeof kept.d === "object" ? kept.m === 1 : fallback);
 
 /** Of the plugin's 64 KB: the cabinets (with their earlier states), and the base frames. The
- * rest is left for the other keys (the last cabinet, the legacy one) and the JSON around them. */
-export const BUDGET = { cabinets: 52 * 1024, bases: 10 * 1024 };
+ * rest is left for the other keys (the last cabinet, the legacy one) and the JSON around them.
+ * The void fillers' undone states are kept up to `voids`, out of the cabinets' share (main.js). */
+export const BUDGET = { cabinets: 52 * 1024, bases: 10 * 1024, voids: 6 * 1024 };
 
 /** The version of the panel's remembered draft (the new-cabinet settings). 2: the joint clearance
  * starts at 0.015 in (0.4 mm). A draft kept without a stamp, or with an older one, whose clearance is
@@ -183,11 +150,38 @@ export const DRAFT_VERSION = 2;
  * @param {number} version its stamp (0 when it has none) @param {boolean} metric
  * @returns {{ draft: Sizes, version: number, changed: boolean }} */
 export function migrateDraft(raw, version, metric) {
-  const draft = normalize(/** @type {Partial<Sizes> | null} */ (raw && typeof raw === "object" ? raw : null), metric);
+  // Match Project setup's orderedRunner even before the first Apply. A saved zero means Automatic.
+  const start = !metric && raw == null ? { runner: 533 } : null;
+  const draft = normalize(/** @type {Partial<Sizes> | null} */ (raw && typeof raw === "object" ? raw : start), metric);
   if (version >= DRAFT_VERSION) return { draft, version, changed: false };
   const said = raw && typeof raw === "object" && typeof (/** @type {{ fit?: unknown }} */ (raw).fit) === "number" ? /** @type {{ fit: number }} */ (raw).fit : null;
   // Either unit system's old default (a draft may have been kept in the other units).
   const olds = [0.2 * 0.001, 0.008 * 0.0254];
   if (said === null || !olds.some((old) => Math.abs(said - old) <= 1e-12)) return { draft, version: DRAFT_VERSION, changed: false };
   return { draft: { ...draft, fit: defaults(metric).fit }, version: DRAFT_VERSION, changed: true };
+}
+
+// A replacement's geometry and its saved finish become visible in two steps.
+// Room layout must read the pair together. Never hold a write while calling
+// back into Room layout (for example, when checking an appliance opening).
+export function cabinetSaves() {
+  let saved = Promise.resolve();
+  return {
+    /** @template T @param {() => Promise<T>} commitAndRemember */
+    write(commitAndRemember) {
+      const result = saved.then(commitAndRemember);
+      // Propagate an error to the editor, but let later reads and writes proceed.
+      saved = result.then(() => {}, () => {});
+      return result;
+    },
+    /** @template T @param {() => Promise<T>} measure */
+    async read(measure) {
+      for (;;) {
+        const before = saved;
+        await before;
+        const value = await measure();
+        if (before === saved) return value;
+      }
+    },
+  };
 }

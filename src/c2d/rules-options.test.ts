@@ -38,6 +38,9 @@ describe("hold: tabs", () => {
     expect(run(noTabs, o)).toEqual({ problems: [`PROFILE_THRU: ${none}. Add tabs to every part.`], warnings: [], ready: false });
     expect(run((m) => (m.shapes[1].tabs = 0), o).problems).toEqual([`PROFILE_THRU: ${onlySome}. Add tabs to every part.`]);
   });
+  it("tabs cut away by a contour that goes as deep as they are high are a problem", () => {
+    expect(run(set(3, { type: "contour", offsetDir: 1, depth: 19.575, breakThrough: null, tabHeight: 0.5 }), o)).toMatchObject({ ready: false, problems: [expect.stringContaining("no wood is left in them")] });
+  });
   it("tabs the toolpath keeps are quiet; tabs the toolpath ignores are a problem", () => {
     expect(run(() => {}, o)).toEqual(quiet);
     expect(run(set(3, { ignoreTabs: true }), o).problems).toEqual([`PROFILE_THRU: ${none}. Add tabs to every part.`]);

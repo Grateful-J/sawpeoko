@@ -5,6 +5,8 @@ export interface Prism {
   /** What makes this cut, and the setting that removes it (the shop sheet's outline list). */
   why?: string;
   fix?: string;
+  /** A cut that runs out of an edge under a band: the band goes on over it and is routed out after. */
+  trimOut?: boolean;
 }
 export interface Hole {
   axis: 0 | 1 | 2;
@@ -22,6 +24,8 @@ export interface Mesh {
   positions: V3[];
   faces: number[][][];
   merge_coplanar: boolean;
+  /** Edges not drawn as lines, as [point, point, 1 soft + 2 smooth + 4 hidden]: only on what is drawn and never cut (drawn.js). */
+  edge_flags?: [number, number, number][];
 }
 export function partMesh(name: string, size: V3, prisms?: Prism[], holes?: Hole[]): Mesh;
 export function audit(mesh: Mesh): { problems: string[]; volume: number; lo: V3; hi: V3 };

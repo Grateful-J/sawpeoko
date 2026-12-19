@@ -32,13 +32,45 @@ declare module "sawhorse" {
     normal: Vec3;
   }
 
-  export type Permission = "model.read" | "model.write" | "ui" | "storage" | "file" | "net";
+  export type Permission = "model.read" | "model.write" | "ui" | "storage" | "file" | "net" | "plugins";
 
   /** The API version this module speaks. */
   export const apiVersion: 1;
 
-  /** This plugin, as its manifest declares it. */
-  export const plugin: { readonly id: string; readonly name: string; readonly version: string; readonly permissions: readonly Permission[] };
+  /** Who asked: the asking plugin's id and name, as the app knows them (not as the plugin says). */
+  export interface Asker {
+    readonly id: string;
+    readonly name: string;
+  }
+
+  /** This plugin, as its manifest declares it, and the calls between plugins. */
+  export const plugin: {
+    readonly id: string;
+    readonly name: string;
+    readonly version: string;
+    readonly permissions: readonly Permission[];
+    /**
+     * plugins. Ask another plugin to do what it offers. `pluginId` and `requestId` must be one of
+     * the pairs in this plugin's manifest `asks`, and the other plugin must be running, declare the
+     * request under `contributes.requests` and have registered an answer for it. `data` is plain
+     * data (at most 4 MB); the answer is plain data too, or null when the handler returned nothing.
+     * The answering plugin acts under its own permissions, as its own undo step; this plugin gets
+     * none of them and the app adds nothing to `data` or to the answer. Rejects with a
+     * PluginApiError: "permission" (the pair is not in `asks`), "not_found" (not running, does not
+     * declare the request, or has not registered an answer: the message says which), "refused"
+     * (the handler threw: the message is its error, with the plugin's name first), "stopped" (the
+     * answering plugin stopped while this waited), "timeout" (no answer in 5 minutes; the answering
+     * plugin may still finish what it was doing), "too_large", "invalid", "busy" (4 asks at once).
+     */
+    ask(pluginId: string, requestId: string, data?: unknown): Promise<unknown>;
+    /**
+     * plugins. Answer `requestId`, declared in contributes.requests, when another plugin asks. The
+     * handler gets the asker's data and who asked, and returns the answer (plain data) or a promise
+     * of it; a handler that throws refuses the ask with its message. Registering the same id again
+     * replaces the handler. Call it at the top level, as registerCommand.
+     */
+    answer(requestId: string, handler: (data: unknown, from: Asker) => unknown): Promise<void>;
+  };
 
   /** A line in the plugin's developer console (Plugins pane). `console.log` goes there too. No permission. */
   export function log(...args: unknown[]): void;
@@ -323,6 +355,18 @@ declare module "sawhorse" {
     commit(): Promise<BatchResult>;
   }
 
+  /** What a follower hears: the instances a transform moves, and the transform (see model.followTransforms). */
+  export interface TransformMove {
+    nodes: number[];
+    transform: Transform;
+  }
+
+  /** A batch a follower adds to: the ops of Batch, without commit (the transform commits it). */
+  export type FollowBatch = Omit<Batch, "commit">;
+
+  /** Called before a transform is committed; may return the function that hears its outcome. */
+  export type TransformFollower = (move: TransformMove, batch: FollowBatch) => unknown;
+
   export const model: {
     /** model.read */
     document(): Promise<DocumentInfo>;
@@ -343,7 +387,7 @@ declare module "sawhorse" {
     /** model.read */
     selection(): Promise<SelectionItem[]>;
     /** model.read. Replace the selection (what is not in the open context selects what holds it). */
-    select(items: SelectTarget[]): Promise<void>;
+    select(items: SelectTarget[], options?: { /** Skip the change if something is selected when the request arrives. */ ifEmpty?: boolean }): Promise<void>;
     /** model.read. The box round these items (solids, groups, instances), or round everything; null when empty. */
     bounds(items?: SelectTarget[]): Promise<Bounds | null>;
     /** model.read. The materials the model defines (more fields when the app has them). */
@@ -352,6 +396,20 @@ declare module "sawhorse" {
     cutList(options?: { rounding?: "sixteenth" | "thirty_second" | "half_mm"; visibleOnly?: boolean }): Promise<CutList>;
     /** Start a batch of changes named `name` (the undo step's name). Committing needs model.write. */
     batch(name: string): Batch;
+    /**
+     * model.write. Hear every transform the person commits (Move, Rotate, and any tool that
+     * moves nodes the same way) before it is applied: `move.nodes` are the instances it moves,
+     * `move.transform` what it does to each (in its parent's axes, as the `transform` op takes
+     * it). The follower adds its own ops to `batch` (the same kinds `batch()` takes, placeholders
+     * included), and they are applied in the SAME undo step as the transform. Return a function
+     * to hear the outcome once the step is applied (`result.value(p)` reads a placeholder of
+     * the follower's own ops); it is not called when the step was refused. Adding nothing is
+     * fine: the transform goes on alone. A follower that throws or stops refuses the transform,
+     * with the reason in the status line. Copies (Ctrl) and sketch geometry do not call it.
+     */
+    followTransforms(handler: TransformFollower): Promise<void>;
+    /** model.read + model.write. Join an editor deletion in the same undo step. Plugin rebuilds are excluded. */
+    followDeletes(handler: (nodes: number[], batch: FollowBatch) => unknown): Promise<void>;
   };
 
   // ---- the window ------------------------------------------------------------------------
@@ -421,6 +479,20 @@ declare module "sawhorse" {
     picked: { entity: SelectionItem | null; point: Vec3; surface: SurfaceHit | null } | null;
   }
 
+  /**
+   * What a command is told when it was chosen from the 3D view's right-click menu (a `menus` entry
+   * with `"where": "view"`): `undefined` from the Plugins menu or a shortcut. `ray`, `snap` and
+   * `picked` are what a tool's click event carries for that point; `selection` is what was
+   * selected before the right-click (a right-click on something outside the selection selects it
+   * first, so `model.selection()` is no longer that).
+   */
+  export interface ViewClick {
+    ray: { origin: Vec3; dir: Vec3 };
+    snap: ToolEvent["snap"];
+    picked: ToolEvent["picked"];
+    selection: SelectionItem[];
+  }
+
   /** A face (or sketch region) under the cursor with its plane frame. */
   export interface SurfaceHit {
     at: { kind: "face"; solid: number; face: number } | { kind: "region"; sketch: number; region: number };
@@ -464,7 +536,7 @@ declare module "sawhorse" {
 
   export const ui: {
     /** ui. Declared in contributes.commands; shown in the Plugins menu. */
-    registerCommand(spec: { id: string; run(): unknown }): Promise<void>;
+    registerCommand(spec: { id: string; run(at?: ViewClick): unknown }): Promise<void>;
     /** ui. Declared in contributes.panels; shown in the Plugins pane under the plugin's name. */
     registerPanel(spec: PanelSpec): Promise<Panel>;
     /** ui. Declared in contributes.tools; shown in the rail's plugin group. */
@@ -571,7 +643,7 @@ declare module "sawhorse" {
    * reject. `code`: "permission" (plugin.json does not ask for it), "invalid" (a parameter
    * the app cannot use), "too_large" (the call or its answer is over the message budget,
    * lane 16: 4 MB a message, more for files and the network), "not_found", "busy" (too many
-   * calls at once or too fast), "stopped" (the plugin stopped while the call waited),
+   * calls at once, or still too fast after 20 s of trying again), "stopped" (the plugin stopped while the call waited),
    * "timeout" (a save, open or dialog nobody answered for 5 minutes), "user_activation"
    * (file.open without the person's click, in the browser), "unknown" (no such call), "send_failed" (the message could not be sent), "refused"
    * (anything else the app said no to). */

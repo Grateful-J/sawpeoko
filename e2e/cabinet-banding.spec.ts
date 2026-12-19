@@ -17,7 +17,7 @@ async function start(page: Page) {
   await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
   if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
   await expect(vp).toHaveAttribute("data-kernel", "ready");
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   const row = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
   await row.locator('[data-do="enable"]').click();
   await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
@@ -53,7 +53,7 @@ test("edge banding: off to start; on, each banded part finished and cut; a cup t
   await expect(fld(page, "band")).toBeChecked();
   await expect(fld(page, "bandFronts")).toHaveValue("1");
   await expect(fld(page, "bandFronts").locator("option").nth(1)).toHaveText("Band 1 · 1 mm x 15/16 in");
-  await expect(section(page, "secBand")).toContainText("fronts 1 mm · carcass edges 1 mm · shelves 1 mm");
+  await expect(section(page, "secBand")).toContainText("fronts 0.039 in · carcass edges 0.039 in · shelves 0.039 in");
   const door = table(page, "bandRows").filter({ hasText: /^Door/ });
   await expect(door).toContainText("all four");
   // 23 7/8 x 30 3/8 in finished; a millimetre less on each edge cut.
@@ -72,14 +72,16 @@ test("edge banding: off to start; on, each banded part finished and cut; a cup t
 
   await action(page, "generate").click();
   await expect.poll(() => tops(page)).toBe(1);
-  await expect(note(page, "status")).toContainText("Editing Base 1");
+  await expect(note(page, "status")).toContainText("Base 1 is selected");
 
   // The cut list: the banded parts say so, and the note says what their sizes are.
   await page.getByRole("tab", { name: "Cut list" }).click();
   const list = page.getByTestId("cutlist");
   await expect(list.locator('tr[data-part="Door"]')).toContainText("edge banding 1 mm x 15/16 in, 2.858 m a piece");
   await expect(list.locator('tr[data-part="Back"]')).not.toContainText("edge banding");
-  await expect(page.getByTestId("cutlist-note")).toContainText("Sizes as drawn, rounded to the nearest 1/16 in. A part noted \"edge banding\" is drawn at its cut size");
+  // The first sentence shows; the rest of the note is under Why?.
+  await expect(page.getByTestId("cutlist-note").locator(":scope > p")).toContainText("Sizes as drawn, rounded to the nearest 1/16 in.");
+  await expect(page.getByTestId("cutlist-note").locator("details")).toContainText("A part noted \"edge banding\" is drawn at its cut size");
 
   // The shopping list: the band by the metre, for the whole cabinet.
   await page.locator(".cutlist .btnrow").getByRole("button", { name: "Shopping list ›" }).click();
@@ -88,7 +90,7 @@ test("edge banding: off to start; on, each banded part finished and cut; a cup t
   await expect(band).toContainText(/Needs \d+\.\d+ m/);
 
   // Off on the cabinet: rebuilt unbanded; the band leaves both lists.
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await openSection(page, "secBand");
   await fld(page, "band").click();
   await expect(fld(page, "band")).not.toBeChecked();
@@ -96,5 +98,5 @@ test("edge banding: off to start; on, each banded part finished and cut; a cup t
   await expect(band).toHaveCount(0);
   await expect(page.locator('[data-testid=shopping] [data-category="banding"]')).toContainText("No part carries edge banding.");
   await expect(list.locator('tr[data-part="Door"]')).not.toContainText("edge banding");
-  await expect(page.getByTestId("cutlist-note")).toContainText("Edge banding is not included");
+  await expect(page.getByTestId("cutlist-note").locator("details")).toContainText("Edge banding is not included");
 });

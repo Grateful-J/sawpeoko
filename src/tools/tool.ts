@@ -83,6 +83,9 @@ export interface InferContext {
   grid?: boolean;
   /** Lane 15: with Ctrl+Shift held, soft and hidden edges can be picked (the Eraser). */
   pickSoftWithCtrlShift?: boolean;
+  /** #129: a dimension's number and extension lines are picked as well as its line (Select
+   * and the Eraser, the tools that take a dimension). */
+  pickDimensions?: boolean;
 }
 
 /** What tools may use from the app. */
@@ -105,6 +108,8 @@ export interface ToolHost {
   showValue(text: string): void;
   selection(): Entity[];
   setSelection(es: Entity[]): void;
+  /** A plain Select click inside a closed node. An editor can take the click and return a status line. */
+  inspectPart?(node: number, part: number): string | void;
   hover(e: Entity | null): void;
   /** Request a re-render of `view()`. */
   changed(): void;
@@ -153,7 +158,8 @@ export abstract class Tool {
   /** Forget the current gesture. */
   reset(): void {}
   /** The model changed other than by this tool's own step (Undo, Redo, another model in this
-   * one's place, or Delete, #85): drop what was worked out from the model as it was (#76).
+   * one's place, Delete, #85, or an edit from outside the tool that removed or hid something
+   * or changed what is selected, #111): drop what was worked out from the model as it was (#76).
    * Called after `reset`, with the host already answering for the model and the selection as
    * they are now. */
   modelChanged(): void {}

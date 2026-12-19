@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { KernelOp, Nesting, StockDef, StockLibrary } from "../kernel/types";
 import { applyPreset, bandList, defaults, issue, normalize, plan } from "../../plugins/cabinet-generator/cabinet.js";
-import { readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, withProjectBits, type ProjectSetup } from "./project";
+import { BASE_LUMBER_MATERIAL, readPulls, startPulls, shopSetup, applyToShop, cabinetDraft, cabinetProject, defaultBits, defaultSetup, drawnCheck, heightsOf, orderedRunner, readSetup, startHeights, setupProblem, starterShop, stockPlan, switchHead, withFileProject, withProjectBits, type ProjectSetup } from "./project";
+import { lumberOps, lumberStock } from "../nesting/cnc";
+import { sheetScoreDepth } from "../nesting/jobsheet";
+import { readJobs } from "./jobs";
 import { pastUpcut } from "./tools";
 import { COMPACT_ROUTER, SHAPEOKO_5_PRO_4X4 } from "./data";
 import { CUSTOM_ROUTER, defaultShop } from "./store";
@@ -14,9 +17,60 @@ const lib = (): StockLibrary => ({
   settings: { kerf: IN / 8, trim: 0, algorithm: "guillotine" },
 });
 const measured = (patch: Partial<ProjectSetup> = {}): ProjectSetup => ({ ...defaultSetup(), thickness: { carcass: 0.752 * IN, box: null, back: null }, ...patch });
+const settingsOf = (op: KernelOp) => opsOf(op).flatMap((o) => (o.op === "set_nest_settings" ? [o.settings] : []))[0];
 const opsOf = (op: KernelOp) => (op as { op: "batch"; ops: KernelOp[] }).ops;
 
+describe("a bit nobody measured", () => {
+  it("is refused in Project setup, where another can be picked, and not first at the cut file", () => {
+    const tools = withProjectBits(defaultShop().tools);
+    const ok = { ...shopSetup(), thickness: { carcass: 0.78 * IN, box: 0.5 * IN, back: 0.22 * IN } };
+    expect(setupProblem(ok, tools)).toBeNull();
+    expect(setupProblem({ ...ok, pocket: "seed-downcut", owned: [...ok.owned, "seed-downcut"] }, tools)).toBe(
+      "Under Bits, pick another bit than the 1/4 in down-cut, or measure its flute length and shank and type them in CNC setup > Bits.",
+    );
+    const typed = tools.map((t) => (t.id === "seed-downcut" ? { ...t, cuttingLength: 0.022, shank: IN / 4 } : t));
+    expect(setupProblem({ ...ok, pocket: "seed-downcut", owned: [...ok.owned, "seed-downcut"] }, typed)).toBeNull();
+  });
+});
+
 describe("stockPlan", () => {
+  it("keeps both 3/4 inch finishes distinct for cases, doors and drawer fronts", () => {
+    for (const t of [0.75, 0.752]) {
+      const s = measured({ carcassName: "Laminated carcass", thickness: { carcass: t * IN, box: 0.5 * IN, back: 0.25 * IN },
+        moreCarcass: [{ name: "Unlaminated carcass", thickness: 0.75 * IN }], grain: "free", trackSaw: true });
+      const p = stockPlan(lib(), s, false, IN / 4);
+      const bindings = opsOf(p.op).filter(o => o.op === "set_material_stock");
+      expect(bindings).toHaveLength(6);
+      for (const name of ["Laminated carcass", "Unlaminated carcass"]) {
+        for (const kind of ["Cabinet", "Door", "Drawer front"]) {
+          expect(bindings).toContainEqual({ op: "set_material_stock", material: `${kind} plywood · ${name}`, stock: `4 x 4 sheet, 3/4 (${name})` });
+        }
+      }
+    }
+  });
+  it("separates equal thickness birch and factory fronts, sharing only the two front materials",()=>{
+    const s=measured({carcassName:"Baltic birch",dealer:{thickness:.752*IN,noGrain:true}});
+    const plan=stockPlan(lib(),s,false,IN/4);
+    const [box,face]=plan.measured;
+    expect(box.stock).toContain("Baltic birch");
+    expect(face.stock).toContain("Double-faced");
+    expect(opsOf(plan.op).filter(o=>o.op==="set_material_stock")).toEqual([
+      {op:"set_material_stock",material:"Cabinet plywood · Baltic birch",stock:box.stock},
+      {op:"set_material_stock",material:"Door plywood · Double-faced",stock:face.stock},
+      {op:"set_material_stock",material:"Drawer front plywood · Double-faced",stock:face.stock}
+    ]);
+  });
+  it("a sheet still at its starting thickness is the one measured now, however far off; one measured before is not", () => {
+    // 0.780 in is 1.55 mm from 23/32, past the 1.5 mm a measured sheet is matched within.
+    const s = measured({ thickness: { carcass: 0.78 * IN, box: null, back: 0.29 * IN } });
+    const p = stockPlan(lib(), s, false, IN / 4);
+    const defined = opsOf(p.op).flatMap((o) => (o.op === "define_stock" ? [[o.replace, o.stock.name, Number((o.stock.thickness / IN).toFixed(3))]] : []));
+    expect(defined).toEqual([["4 x 4 sheet, 3/4", "4 x 4 sheet, 3/4", 0.78], ["4 x 4 sheet, 1/4", "4 x 4 sheet, 1/4", 0.29]]);
+    expect(p.measured.map((m) => m.stock)).toEqual(["4 x 4 sheet, 3/4", "4 x 4 sheet, 1/4"]);
+    const l = lib();
+    l.stocks[0].thickness = 0.715 * IN;
+    expect(stockPlan(l, s, false, IN / 4).measured[0].stock).toBe("4 x 4 sheet, 3/4 (2)");
+  });
   it("sets the 23/32 sheet to the caliper thickness, keeps its name, and spaces for the 1/4 in bit", () => {
     const plan = stockPlan(lib(), measured(), false, IN / 4);
     const ops = opsOf(plan.op);
@@ -33,6 +87,21 @@ describe("stockPlan", () => {
     expect(last.settings.finishSaw).toBeUndefined();
     // The 4 x 8 is not touched without the track saw.
     expect(ops.filter((o) => o.op === "define_stock")).toHaveLength(1);
+  });
+
+  it("sets a metric document's Trim to 13 mm at least (never under 1/2 in), keeps a wider one, and leaves an inch one at 1/2 in", () => {
+    const withTrim = (trim: number): StockLibrary => ({ ...lib(), settings: { ...lib().settings, trim } });
+    const trimOf = (l: StockLibrary, metric: boolean) => {
+      const last = opsOf(stockPlan(l, measured(), metric, metric ? 0.006 : IN / 4).op).at(-1);
+      if (!last || last.op !== "set_nest_settings") throw new Error("no settings");
+      return last.settings.trim;
+    };
+    expect(trimOf(withTrim(0), true)).toBe(0.013);
+    expect(trimOf(withTrim(0.012), true)).toBe(0.013);
+    expect(trimOf(withTrim(0.02), true)).toBe(0.02);
+    expect(0.013).toBeGreaterThanOrEqual(IN / 2);
+    expect(trimOf(withTrim(0), false)).toBe(IN / 2);
+    expect(trimOf(withTrim(IN), false)).toBe(IN);
   });
 
   it("adds a sheet when none of the footprint is near the thickness", () => {
@@ -88,7 +157,12 @@ describe("applyToShop", () => {
 describe("cabinetDraft", () => {
   it("gives new cabinets the measured thicknesses and the dado bit", () => {
     const s = measured({ thickness: { carcass: 0.752 * IN, box: 0.5 * IN, back: 0.236 * IN } });
-    expect(cabinetDraft(s, withProjectBits([]))).toEqual({ thickness: 0.752 * IN, frontThickness: 0.752 * IN, drawerThickness: 0.5 * IN, backThickness: 0.236 * IN, bit: IN / 4 });
+    expect(cabinetDraft(s, withProjectBits([]))).toEqual({ thickness: 0.752 * IN, frontThickness: 0.752 * IN, drawerThickness: 0.5 * IN, backThickness: 0.236 * IN, bit: IN / 4, hingeMarks: true, ownShared: false });
+  });
+  it("names the main sheet on the materials when it has a name, and not otherwise", () => {
+    const named = measured({ thickness: { carcass: 0.752 * IN, box: null, back: null }, carcassName: "Laminated birch" });
+    expect(cabinetDraft(named, withProjectBits([]))).toMatchObject({ thickness: 0.752 * IN, stock: "Laminated birch" });
+    expect(cabinetDraft(measured({ thickness: { carcass: 0.752 * IN, box: null, back: null } }), withProjectBits([]))).not.toHaveProperty("stock");
   });
 });
 
@@ -115,7 +189,7 @@ describe("drawnCheck", () => {
     expect(out.map((d) => [d.parts, d.status])).toEqual([
       [["Door"], "ok"],
       [["Side"], "off"],
-      [["Back"], "none"],
+      [["Back"], "unplaced"],
     ]);
   });
 });
@@ -141,14 +215,16 @@ describe("the bits as measured", () => {
     expect(pastUpcut(tool("sharpro-downcut-18"))).toBeNull();
   });
 
-  it("the spindle bits have Carbide Create's sizes, and the #214's up-cut length is still asked for", () => {
+  it("the spindle bits have Carbide Create's sizes, and the #214's up-cut length is the owner's 3/8 in, 1 mm allowed", () => {
     for (const [id, flutes] of [["c3d-213-rougher-8", 3], ["c3d-214-compression-8", 2]] as const) {
       expect(tool(id).flutes).toBe(flutes);
       expect(tool(id).shank).toBeCloseTo(0.008, 9);
       expect(tool(id).cuttingLength).toBeCloseTo(0.026, 9);
     }
-    expect(tool("c3d-214-compression-8").upcut).toBeNull();
-    expect(pastUpcut(tool("c3d-214-compression-8"))).toBeNull();
+    expect(tool("c3d-214-compression-8")).toMatchObject({ upcut: expect.closeTo(0.009525, 9), upcutTol: 0.001 });
+    expect(pastUpcut(tool("c3d-214-compression-8"))).toBeCloseTo(0.01058, 9);
+    // Two passes through a 1/2 in and a 3/4 in sheet, with 0.5 mm of allowance or with 1.
+    for (const sheet of [13.208, 19.1008]) for (const tol of [0.5, 1]) expect(Math.ceil((sheet + 0.5) / (9.525 + tol))).toBe(2);
   });
 
   it("a bit kept from before gains what is measured and keeps what was typed", () => {
@@ -161,19 +237,65 @@ describe("the bits as measured", () => {
 describe("starterShop: a device with no CNC setup kept", () => {
   const s = starterShop(defaultShop());
 
-  it("has the Sharpro bits in hand and on their jobs, the router's collets, and the score on the outline bit", () => {
-    expect(s.router).toBe(COMPACT_ROUTER.id);
-    expect(s.profileTool).toBe("sharpro-compression-14");
+  it("starts on the 4×4 Shapeoko with the VFD spindle and the purchased tools", () => {
+    expect(s.machine).toBe(SHAPEOKO_5_PRO_4X4.id);
+    expect(s.router).toBe(CUSTOM_ROUTER);
+    expect(s.rpm).toBe(18000);
+    expect(s.profileTool).toBe("c3d-214-compression-8");
     expect(s.jobs.tools).toEqual({ cutout: null, pocket: "sharpro-compression-14", narrow: "sharpro-downcut-18", hole: "sharpro-downcut-18" });
-    expect(s.tools.filter((t) => t.confirmedOwned).map((t) => t.id).sort()).toEqual(["c3d-201-endmill-14", "sharpro-compression-14", "sharpro-downcut-18"]);
-    expect(s.collets).toEqual([IN / 8, IN / 4]);
+    expect(s.tools.filter((t) => t.confirmedOwned).map((t) => t.id).sort()).toEqual(["c3d-201-endmill-14", "c3d-213-rougher-8", "c3d-214-compression-8", "sharpro-compression-14", "sharpro-downcut-18"]);
+    expect(s.collets).toEqual([IN / 8, IN / 4, 3 * IN / 8, 0.008]);
     expect(s.jobs.scoreWithProfile).toBe(true);
   });
 
-  it("the spindle has its ER-16 collets and the 8 mm one, and no score with a #214 whose up-cut length is not measured", () => {
+  it("a spindle setup kept with the #214 on the dados comes back with the 1/4 in on them; one picked otherwise stays", () => {
+    const kept = { ...measured({ head: "spindle", spindleRpm: 18000 }), ...defaultBits("spindle"), pocket: "c3d-214-compression-8" };
+    expect(readSetup(JSON.parse(JSON.stringify(kept))).pocket).toBe("sharpro-compression-14");
+    expect(readSetup(JSON.parse(JSON.stringify({ ...kept, narrow: "c3d-201-endmill-14" }))).pocket).toBe("c3d-214-compression-8");
+    expect(defaultBits("spindle")).toMatchObject({ profile: "c3d-214-compression-8", pocket: "sharpro-compression-14", narrow: "sharpro-downcut-18", hole: "sharpro-downcut-18" });
+    // The router's are what they were.
+    expect(defaultBits("router")).toEqual({ owned: ["sharpro-compression-14", "sharpro-downcut-18", "c3d-201-endmill-14"], profile: "sharpro-compression-14", pocket: "sharpro-compression-14", narrow: "sharpro-downcut-18", hole: "sharpro-downcut-18" });
+  });
+
+  it("picking the spindle puts the 8 mm on the outlines, and going back puts the router's bits back; a hand-picked one stays", () => {
+    const router = measured({});
+    const sp = switchHead(router, "spindle");
+    expect(sp).toMatchObject({ head: "spindle", spindleRpm: 18000, ...{ ...defaultBits("spindle"), owned: sp.owned } });
+    expect(sp.owned).toEqual(expect.arrayContaining(defaultBits("spindle").owned));
+    const back = switchHead(sp, "router");
+    expect(back).toMatchObject({ head: "router", ...defaultBits("router"), owned: back.owned });
+    expect(back.owned).not.toContain("c3d-214-compression-8");
+    expect(switchHead({ ...router, pocket: "c3d-201-endmill-14" }, "spindle").pocket).toBe("c3d-201-endmill-14");
+    expect(switchHead({ ...sp, spindleRpm: 16000 }, "spindle").spindleRpm).toBe(16000);
+  });
+
+  it("minutes for a bit change: 4 to start on the spindle, blank stays blank, and a router setup is untouched", () => {
+    const router = measured({});
+    expect("changeMinutes" in readSetup(JSON.parse(JSON.stringify(router)))).toBe(false);
+    expect("changeMinutes" in applyToShop(defaultShop(), router).jobs).toBe(false);
+    const sp = switchHead(router, "spindle");
+    expect(sp.changeMinutes).toBe(4);
+    expect(applyToShop(defaultShop(), sp).jobs.changeMinutes).toBe(4);
+    const kept = (v: object) => readSetup(JSON.parse(JSON.stringify({ ...sp, ...v }))).changeMinutes;
+    expect(kept({ changeMinutes: 3.5 })).toBe(3.5);
+    expect(kept({ changeMinutes: null })).toBeNull();
+    // Blanked after it was on: CNC setup forgets it.
+    expect("changeMinutes" in applyToShop(applyToShop(defaultShop(), sp), { ...sp, changeMinutes: null }).jobs).toBe(false);
+    expect(switchHead({ ...sp, changeMinutes: null }, "spindle").changeMinutes).toBeNull();
+    expect(setupProblem({ ...sp, changeMinutes: 61 }, withProjectBits(defaultShop().tools))).toContain("60 minutes");
+    expect(setupProblem({ ...sp, changeMinutes: null }, withProjectBits(defaultShop().tools))).toBeNull();
+    expect(readJobs({ ...defaultShop().jobs, changeMinutes: 4 }, defaultShop().tools).changeMinutes).toBe(4);
+    for (const bad of ["4", 0, -1, 1e9]) expect("changeMinutes" in readJobs({ ...defaultShop().jobs, changeMinutes: bad }, defaultShop().tools)).toBe(false);
+  });
+
+  it("the spindle has its ER-16 collets and the 8 mm one", () => {
     const sp = applyToShop(defaultShop(), measured({ head: "spindle", spindleRpm: 18000, ...defaultBits("spindle") }));
     expect(sp.collets!.map((c) => Number((c * 1000).toFixed(3)))).toEqual([3.175, 6.35, 9.525, 8]);
-    expect(sp.jobs.scoreWithProfile).toBe(false);
+    // The #214's up-cut is measured, so it may score, but only a sheet twice its 10.58 mm first pass: never a 3/4 in one.
+    expect(sp.jobs.scoreWithProfile).toBe(true);
+    const n = { settings: { scoreDepth: 0.0016 } } as never;
+    expect(sheetScoreDepth(n, { thickness: 0.0191 }, sp)).toBe(0.0016);
+    expect(sheetScoreDepth(n, { thickness: 0.0254 }, sp)).toBeCloseTo(0.01058, 9);
   });
 });
 
@@ -292,9 +414,9 @@ describe("project answers: reading and refusing", () => {
 describe("cabinetProject", () => {
   const MM = 0.001;
   it("is empty of sheets until the carcass is typed, and carries what the plugin reads", () => {
-    expect(cabinetProject(defaultSetup())).toEqual({ v: 1, stocks: [], base: "toekick", facing: null, box: null, back: null, heights: null, pulls: null });
+    expect(cabinetProject(defaultSetup())).toEqual({ v: 1, stocks: [], base: "toekick", facing: null, box: null, back: null, heights: null, pulls: null, shared: { hingeMarks: true }, shop: true });
     const s = measured({ thickness: { carcass: 19.8 * MM, box: 12 * MM, back: 6 * MM }, carcassName: "Laminated birch", moreCarcass: [{ name: "Baltic birch", thickness: 18 * MM }], base: "frame", facing: { thickness: 0.9 * MM, name: "Laminate" } });
-    expect(cabinetProject(s)).toEqual({ v: 1, stocks: [{ name: "Laminated birch", thickness: 19.8 * MM }, { name: "Baltic birch", thickness: 18 * MM }], base: "frame", facing: { thickness: 0.9 * MM, name: "Laminate" }, box: 12 * MM, back: 6 * MM, heights: null, pulls: null });
+    expect(cabinetProject(s)).toEqual({ v: 1, stocks: [{ name: "Laminated birch", thickness: 19.8 * MM }, { name: "Baltic birch", thickness: 18 * MM }], base: "frame", facing: { thickness: 0.9 * MM, name: "Laminate" }, box: 12 * MM, back: 6 * MM, heights: null, pulls: null, shared: { hingeMarks: true }, shop: true });
     expect(JSON.parse(JSON.stringify(cabinetProject(s)))).toEqual(cabinetProject(s));
   });
   it("leaves out a facing not yet measured and a sheet with no name or thickness; an unnamed main sheet has name \"\"", () => {
@@ -334,10 +456,30 @@ describe("cabinetDraft with a laminate facing, through the plugin's own normaliz
 });
 
 describe("the fork's own starting answers", () => {
-  it("are the plain start with the track saw on: a Shapeoko 5 Pro on 4 x 4 sheets, the saw for what does not fit", () => {
-    expect(shopSetup()).toEqual({ ...defaultSetup(), trackSaw: true });
+  it("are the plain start with the track saw on and a ladder base: a Shapeoko 5 Pro on 4 x 4 sheets, the saw for what does not fit, no toe kicks", () => {
+    expect(shopSetup()).toEqual({ ...switchHead(defaultSetup(), "spindle"), trackSaw: true, base: "frame", grain: "free" });
+    expect(shopSetup().base).toBe("frame");
+    expect(shopSetup().heights).toBeNull();
     expect(shopSetup().cnc).toBe(true);
     expect(shopSetup().sheet).toEqual({ width: 48 * 0.0254, length: 48 * 0.0254 });
+  });
+});
+
+describe("the fork's start leaves what is kept alone", () => {
+  it("keeps the plain start on toe kicks, as upstream", () => {
+    expect(defaultSetup().base).toBe("toekick");
+  });
+  it("reads a kept toe-kick setup back as it was saved, whatever the shop starts from", () => {
+    const kept = { ...defaultSetup(), base: "toekick" as const, trackSaw: true };
+    const raw = JSON.stringify(kept);
+    expect(JSON.stringify(readSetup(JSON.parse(raw)))).toBe(raw);
+    expect(readSetup(JSON.parse(raw)).base).toBe("toekick");
+    expect(readSetup(JSON.parse(raw))).toEqual(kept);
+    expect(readSetup({ ...kept, base: "frame" }).base).toBe("frame");
+  });
+  it("reads a setup saved with no base as toe kicks, not as the shop's frame", () => {
+    const { base: _b, ...old } = defaultSetup();
+    expect(readSetup(old).base).toBe("toekick");
   });
 });
 
@@ -462,5 +604,196 @@ describe("cabinetDraft with pulls", () => {
     const d = cabinetDraft(measured({ pulls }), withProjectBits([]));
     expect(d).toMatchObject({ pullHole: 5 * MM, doorPull: "vertical", doorPullFrom: "top", doorPullEnd: 64 * MM, doorPullEdge: 38 * MM, doorPullSpacing: 96 * MM, drawerPull: "center", drawerPullFromTop: 38 * MM, pullSpacing: 96 * MM, drawerTwoAt: 0 });
     for (const k of ["pullHole", "doorPull", "drawerPull", "drawerTwoAt"]) expect(cabinetDraft(measured(), withProjectBits([]))).not.toHaveProperty(k);
+  });
+});
+
+describe("a carcass sheet with no grain (laminate both sides)", () => {
+  const MM = 0.001;
+  const defines = (ops: KernelOp[]) => ops.filter((o): o is Extract<KernelOp, { op: "define_stock" }> => o.op === "define_stock");
+
+  it("a ticked main sheet that exists is set to no grain, and the summary says so", () => {
+    const plan = stockPlan(lib(), measured({ carcassNoGrain: true }), false, IN / 4);
+    expect(defines(opsOf(plan.op))).toEqual([{ op: "define_stock", stock: { ...lib().stocks[0], thickness: 0.752 * IN, grain: "none" }, replace: "4 x 4 sheet, 3/4" }]);
+    expect(plan.lines).toEqual([{ name: "4 x 4 sheet, 3/4", from: (23 / 32) * IN, to: 0.752 * IN, grain: "none" }]);
+  });
+
+  it("a ticked sheet added new has no grain; one not ticked is added along its length, as before", () => {
+    const empty: StockLibrary = { stocks: [], defaults: {}, settings: { kerf: IN / 8, trim: 0, algorithm: "guillotine" } };
+    const ticked = stockPlan(empty, measured({ carcassNoGrain: true }), false, IN / 4);
+    expect(defines(opsOf(ticked.op))[0].stock.grain).toBe("none");
+    expect(ticked.lines).toEqual([{ name: "4 x 4 sheet, 3/4", from: null, to: 0.752 * IN, grain: "none" }]);
+    const plain = stockPlan(empty, measured(), false, IN / 4);
+    expect(defines(opsOf(plain.op))[0].stock.grain).toBe("length");
+    expect(plain.lines).toEqual([{ name: "4 x 4 sheet, 3/4", from: null, to: 0.752 * IN }]);
+  });
+
+  it("an extra sheet ticked is set to no grain, and one not ticked keeps the grain it has", () => {
+    const s = (noGrain: boolean | undefined): ProjectSetup => ({ ...measured({ carcassName: "Laminated birch", moreCarcass: [{ name: "Baltic birch", thickness: 18 * MM, noGrain }] }), thickness: { carcass: 19.8 * MM, box: null, back: null } });
+    const baltic = sheet("4 x 4 sheet, 3/4 (Baltic birch)", 48, 48, 18.3 * MM, "3/4");
+    const on = defines(opsOf(stockPlan(lib2(baltic), s(true), false, IN / 4).op));
+    expect(on.map((o) => [o.stock.name, o.stock.grain])).toEqual([
+      ["4 x 4 sheet, 3/4 (Laminated birch)", "length"],
+      ["4 x 4 sheet, 3/4 (Baltic birch)", "none"],
+    ]);
+    const off = defines(opsOf(stockPlan(lib2(baltic), s(undefined), false, IN / 4).op));
+    expect(off.map((o) => o.stock.grain)).toEqual(["length", "length"]);
+  });
+
+  it("a sheet set to no grain by hand in the Stock dialog stays so when the box is not ticked", () => {
+    const byHand = { ...sheet("4 x 4 sheet, 3/4", 48, 48, 0.752 * IN, "3/4"), grain: "none" as const };
+    const plan = stockPlan({ stocks: [byHand], defaults: {}, settings: { kerf: IN / 8, trim: 0, algorithm: "guillotine" } }, measured(), false, IN / 4);
+    expect(defines(opsOf(plan.op))).toEqual([]);
+    expect(plan.lines).toEqual([]);
+  });
+
+  it("one answer for the project: every sheet in Stock has no grain, box and back too, and materials share sheets", () => {
+    const plan = stockPlan(lib(), measured({ grain: "free" }), false, IN / 4);
+    const after = new Map(lib().stocks.map((x) => [x.name, x]));
+    for (const { stock, replace } of defines(opsOf(plan.op))) { if (replace) after.delete(replace); after.set(stock.name, stock); }
+    expect([...after.values()].filter((x) => x.kind === "sheet").map((x) => x.grain)).toEqual(lib().stocks.filter((x) => x.kind === "sheet").map(() => "none"));
+    // Boards keep theirs, and no sheet changes its size for it.
+    expect([...after.values()].filter((x) => x.kind !== "sheet")).toEqual(lib().stocks.filter((x) => x.kind !== "sheet"));
+    for (const x of lib().stocks.filter((y) => !plan.measured.some((m) => m.stock === y.name))) expect(after.get(x.name)).toEqual(x.kind === "sheet" ? { ...x, grain: "none" } : x);
+    expect(settingsOf(plan.op).share).toBe(true);
+    expect(plan.grain).toMatchObject({ to: "none", share: true });
+  });
+
+  it("keeping the grain puts it back on every sheet, whatever the boxes say, and leaves sharing as it is", () => {
+    const free = lib();
+    free.stocks = free.stocks.map((x) => (x.kind === "sheet" ? { ...x, grain: "none" as const } : x));
+    const plan = stockPlan(free, measured({ grain: "length", carcassNoGrain: true }), false, IN / 4);
+    const set = new Map(defines(opsOf(plan.op)).map((o) => [o.stock.name, o.stock.grain]));
+    for (const x of free.stocks.filter((y) => y.kind === "sheet")) expect(set.get(x.name)).toBe("length");
+    expect(settingsOf(plan.op).share).toBeUndefined();
+  });
+
+  it("a kept setup with no such answer plans exactly what it did; a bad one is no answer", () => {
+    for (const grain of ["none", 1, null, "FREE"]) expect(readSetup({ version: 1, grain })).not.toHaveProperty("grain");
+    expect(readSetup({ version: 1, grain: "free" }).grain).toBe("free");
+    const plan = stockPlan(lib(), measured({ trackSaw: true }), false, IN / 4);
+    expect(plan).not.toHaveProperty("grain");
+    expect(defines(opsOf(plan.op)).every((o) => o.stock.grain === "length")).toBe(true);
+    expect(settingsOf(plan.op).share).toBeUndefined();
+  });
+
+  it("with the track saw, the no-grain sheet is set on both footprints", () => {
+    const plan = stockPlan(lib(), measured({ carcassNoGrain: true, trackSaw: true }), false, IN / 4);
+    const grains = defines(opsOf(plan.op)).map((o) => [o.stock.name, o.stock.grain]);
+    expect(grains).toEqual([
+      ["4 x 4 sheet, 3/4", "none"],
+      ["4 x 8 sheet, 3/4", "none"],
+    ]);
+  });
+
+  it("a project that does not tick it: the same ops, lines and sheets as the setup from before it existed", () => {
+    const before = { version: 1, sheet: { width: 48 * IN, length: 48 * IN }, thickness: { carcass: 0.752 * IN, box: null, back: null }, cnc: true, tableSaw: false, trackSaw: true, head: "router", moreCarcass: [{ name: "", thickness: null }] };
+    const stored = readSetup(before);
+    expect(stored.carcassNoGrain).toBe(false);
+    expect(JSON.stringify(stockPlan(lib(), stored, false, IN / 4))).toBe(JSON.stringify(stockPlan(lib(), { ...stored, carcassNoGrain: false }, false, IN / 4)));
+    expect(cabinetProject(readSetup(before)).stocks).toEqual([{ name: "", thickness: 0.752 * IN }]);
+  });
+
+  it("the cabinet plugin's stocks carry no grain, and the answers read back: a bad flag is off", () => {
+    const s = measured({ carcassNoGrain: true, moreCarcass: [{ name: "Baltic birch", thickness: 18 * MM, noGrain: true }] });
+    expect(cabinetProject(s).stocks).toEqual([{ name: "", thickness: 0.752 * IN }, { name: "Baltic birch", thickness: 18 * MM }]);
+    const back = readSetup(JSON.parse(JSON.stringify({ version: 1, carcassNoGrain: true, moreCarcass: [{ name: "Plain", thickness: 0.018, noGrain: true }, { name: "Other", thickness: 0.018, noGrain: "yes" }] })));
+    expect(back.carcassNoGrain).toBe(true);
+    expect(back.moreCarcass).toEqual([{ name: "Plain", thickness: 0.018, noGrain: true }, { name: "Other", thickness: 0.018 }]);
+    expect(readSetup({ version: 1, carcassNoGrain: "yes" }).carcassNoGrain).toBe(false);
+  });
+});
+
+/** A library of the three sheets from `lib()` plus `extra`. */
+function lib2(extra: StockDef): StockLibrary {
+  return { ...lib(), stocks: [...lib().stocks, extra] };
+}
+
+describe("the ladder base's 2x4 stick", () => {
+  const withLumber = (metric: boolean, ladderStock: "plywood" | "lumber" | null = "lumber") => {
+    const heights = ladderStock === null ? null : { ...startHeights(metric), ladderStock };
+    return measured({ heights });
+  };
+
+  it("heights off, or a plywood ladder: no 2x4 op at all, the ops are what they were", () => {
+    const off = opsOf(stockPlan(lib(), withLumber(false, null), false, IN / 4).op);
+    const ply = opsOf(stockPlan(lib(), withLumber(false, "plywood"), false, IN / 4).op);
+    expect(off.some((o) => o.op === "set_material_stock" || (o.op === "define_stock" && o.stock.kind === "board"))).toBe(false);
+    expect(ply).toEqual(off);
+    expect(stockPlan(lib(), withLumber(false, "plywood"), false, IN / 4).lines).toEqual(stockPlan(lib(), withLumber(false, null), false, IN / 4).lines);
+  });
+
+  it("a lumber ladder with no 2x4 in the library: the stick is added and Base lumber is set to it", () => {
+    const plan = stockPlan(lib(), withLumber(false), false, IN / 4);
+    const ops = opsOf(plan.op);
+    const added = ops.find((o) => o.op === "define_stock" && o.stock.kind === "board");
+    expect(added).toEqual({ op: "define_stock", stock: { name: "2x4 x 96", kind: "board", thickness: 1.5 * IN, width: 3.5 * IN, length: 96 * IN, nominal: null, grain: "length" }, replace: null });
+    expect(ops).toContainEqual({ op: "set_material_stock", material: BASE_LUMBER_MATERIAL, stock: "2x4 x 96" });
+    expect(plan.lines).toContainEqual({ name: "2x4 x 96", from: null, to: 1.5 * IN, note: "added for Base lumber" });
+    // The stick comes before the settings, which stay last.
+    expect(ops[ops.length - 1].op).toBe("set_nest_settings");
+  });
+
+  it("a 2x4 stock already there is not added or changed, whatever its sizes; Base lumber is still set to it", () => {
+    const typed = { name: "2x4 x 96", kind: "board" as const, thickness: 1.4 * IN, width: 3.4 * IN, length: 96 * IN, nominal: null, grain: "length" as const };
+    const l = { ...lib(), stocks: [...lib().stocks, typed] };
+    const plan = stockPlan(l, withLumber(false), false, IN / 4);
+    expect(opsOf(plan.op).some((o) => o.op === "define_stock" && o.stock.name === "2x4 x 96")).toBe(false);
+    expect(opsOf(plan.op)).toContainEqual({ op: "set_material_stock", material: "Base lumber", stock: "2x4 x 96" });
+    expect(plan.lines).toContainEqual({ name: "2x4 x 96", from: 1.4 * IN, to: 1.4 * IN, note: "Base lumber comes from it" });
+    const first = opsOf(stockPlan(lib(), withLumber(false), false, IN / 4).op).find((o) => o.op === "define_stock" && o.stock.name === "2x4 x 96") as Extract<KernelOp, { op: "define_stock" }>;
+    const again = stockPlan({ ...lib(), stocks: [...lib().stocks, first.stock] }, withLumber(false), false, IN / 4);
+    expect(opsOf(again.op).some((o) => o.op === "define_stock" && o.stock.name === "2x4 x 96")).toBe(false);
+    expect(opsOf(again.op).some((o) => o.op === "define_stock" && o.stock.name === "2x4 x 96")).toBe(false);
+  });
+
+  it("metric: the stick is 38 x 89 x 2400 mm", () => {
+    const plan = stockPlan({ ...lib(), defaults: {} }, withLumber(true), true, 0.00635);
+    const added = opsOf(plan.op).find((o) => o.op === "define_stock" && o.stock.name === "38 x 89 x 2400");
+    expect(added).toEqual({ op: "define_stock", stock: { name: "38 x 89 x 2400", kind: "board", thickness: 0.038, width: 0.089, length: 2.4, nominal: null, grain: "length" }, replace: null });
+    expect(opsOf(plan.op)).toContainEqual({ op: "set_material_stock", material: "Base lumber", stock: "38 x 89 x 2400" });
+  });
+
+  it("lumberStock and lumberOps: one helper for both the setup and the fix", () => {
+    const empty: StockLibrary = { stocks: [], defaults: {}, settings: lib().settings };
+    expect(lumberStock(empty, false).add).toBe(true);
+    expect(lumberOps(empty, false).map((o) => o.op)).toEqual(["define_stock", "set_material_stock"]);
+    const have = { ...empty, stocks: [{ name: "2x4 x 96", kind: "board" as const, thickness: IN, width: IN, length: IN, nominal: null, grain: "length" as const }] };
+    expect(lumberOps(have, false)).toEqual([{ op: "set_material_stock", material: "Base lumber", stock: "2x4 x 96" }]);
+  });
+});
+
+describe("withFileProject: Project setup opened over a file that has its own project", () => {
+  const file: ProjectSetup = {
+    ...shopSetup(),
+    thickness: { carcass: 0.78 * IN, box: 0.45 * IN, back: 0.21 * IN }, carcassName: "Laminated carcass", moreCarcass: [{ name: "Unlaminated carcass", thickness: 0.72 * IN }],
+    heights: startHeights(false), facing: { thickness: 0.0009, name: "Laminate", sheets: { width: 48 * IN, length: 120 * IN, extra: 0.5 * IN, noGrain: true, fronts: true, under: "same", underName: "", underThickness: null } },
+    pulls: startPulls(false), shared: { gap: 0.003, hingeMarks: false },
+  };
+  const here: ProjectSetup = { ...shopSetup(), head: "spindle", spindleRpm: 18000, cutOrder: "uppers", trackSaw: false, thickness: { carcass: 0.5 * IN, box: null, back: null }, carcassName: "Somebody's", moreCarcass: [{ name: "Unlaminated carcass", thickness: 0.7 * IN, noGrain: true }], edgeBand: false, base: "toekick", shopSizes: false };
+  const stored = JSON.parse(JSON.stringify(cabinetProject(file)));
+  it("shows the file's sheets, heights, laminate, pulls and base, so Apply writes back what the file had", () => {
+    expect(JSON.parse(JSON.stringify(cabinetProject(withFileProject(here, stored))))).toEqual(stored);
+    // On a computer that never ran Project setup too.
+    expect(JSON.parse(JSON.stringify(cabinetProject(withFileProject(shopSetup(), stored))))).toEqual(stored);
+  });
+  it("keeps this computer's machine, head, bits and cut order, and the grain it knows for a sheet of that name", () => {
+    const s = withFileProject(here, stored);
+    for (const k of ["cnc", "head", "spindleRpm", "trackSaw", "cutOrder", "owned", "profile", "pocket", "narrow", "hole", "grain"] as const) expect(s[k], k).toEqual(here[k]);
+    expect(s.moreCarcass).toEqual([{ name: "Unlaminated carcass", thickness: 0.72 * IN, noGrain: true }]);
+    expect(s.carcassNoGrain).toBe(false);
+  });
+  it("each way a file can say its edges, and its double-faced fronts, comes back", () => {
+    const { facing: _, ...bare } = file;
+    for (const s of [{ ...bare, facing: null }, { ...bare, facing: null, edgeBand: false as const }, { ...bare, facing: null, edgeBand: { thickness: 0.001, name: "Oak" } }, { ...bare, facing: { thickness: 0.0009, name: "Roll" } }, { ...bare, facing: null, shared: { hingeMarks: true }, heights: null, pulls: null, moreCarcass: [], carcassName: "Birch", dealer: { thickness: 0.8 * IN, noGrain: false } }] as ProjectSetup[]) {
+      const p = JSON.parse(JSON.stringify(cabinetProject(s)));
+      expect(JSON.parse(JSON.stringify(cabinetProject(withFileProject(here, p))))).toEqual(p);
+    }
+  });
+  it("a file with none, or with junk in its place, leaves this computer's answers; bad numbers in one are not used", () => {
+    for (const junk of [null, undefined, 4, "x", [], {}, { v: 2, stocks: [] }]) expect(withFileProject(here, junk)).toBe(here);
+    const bad = withFileProject(here, { v: 1, stocks: [{ name: 5, thickness: -1 }, null, { name: "A", thickness: 99 }], box: "x", back: 9, base: "q", heights: { ceiling: 1 }, facing: 3, pulls: "x" });
+    expect(bad).toMatchObject({ thickness: { carcass: null, box: null, back: null }, carcassName: "", moreCarcass: [{ name: "A", thickness: null }], base: "toekick", heights: null, facing: null, pulls: null });
+    // A file from before heights and pulls were kept says nothing of them.
+    expect(withFileProject({ ...here, heights: startHeights(false), pulls: startPulls(false) }, { v: 1, stocks: [], base: "frame", facing: null, box: null, back: null })).toMatchObject({ heights: startHeights(false), pulls: startPulls(false) });
   });
 });

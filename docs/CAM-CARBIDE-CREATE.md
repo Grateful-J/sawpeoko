@@ -75,12 +75,12 @@ What is in each file:
 | `NOTCH_THRU` | Pocket | Through |
 | `SCORE_…` | Contour, Outside / Right | The depth in the name |
 | `CUTOUT_THRU` | Contour, Inside / Left: the opening comes out the size drawn | Through |
-| `PROFILE_THRU` | Cutout, last | Through |
+| `PROFILE_THRU` | Cutout, last. With parts held by tabs: Contour, Outside / Right, with its tabs | Through |
 
 - **Through** is the thickness plus **Cut through by** in the [check settings](#check-the-file-before-you-cut) (0.5 mm to start).
 - **The bits** are CNC setup's, by name, each with a tool number: its place in CNC setup's tool list, the same on every sheet. They are not Carbide 3D catalogue bits, so Carbide Create shows them as generic end mills of that diameter. Feed, RPM and depth per pass are the job sheet's starting points; the plunge rate is the lesser of the ramp feed and a fifth of the feed (Carbide Create's own ratio for its 1/4 in end mill). They are not tested on your machine: watch the first cuts.
 - **The groups** in the toolpath list are one per bit, in order: `1 - 1/8 in end mill`, `2 - CHANGE BIT - 1/4 in down-cut`.
-- **The outline.** With [Finish on the saw](CNC-CABINETS.md#finish-on-the-saw) the `PROFILE_THRU` toolpath is in the file switched off, in a last group `SWITCHED OFF - finish on the saw instead`: stop after the score. Without it the outline is on and last, for parts held by tape, screws or vacuum. Parts held by tabs or a skin are refused: Sawhorse does not draw tabs, and does not know how thick your skin is.
+- **The outline.** With [Finish on the saw](CNC-CABINETS.md#finish-on-the-saw) the `PROFILE_THRU` toolpath is in the file switched off, in a last group `SWITCHED OFF - finish on the saw instead`: stop after the score. Without it the outline is on and last. Parts held by **Tabs** get their tabs in the file ([Holding tabs](HOLDING-TABS.md)). Parts held by a skin are refused: Sawhorse does not know how thick your skin is.
 
 **Nothing is saved unless every sheet is complete.** A sheet is refused, with the layer and the reason, when a layer has no bit, the bit does not fit, the feeds could not be worked out or carry a "stop" (an up-cut bit on a laminate face, flutes shorter than the hole), or the part has cuts in its other face (`FLIP_`: use the DXF). Each file is then read by the same check as [Check the file before you cut](#check-the-file-before-you-cut), and one problem stops the save.
 
@@ -90,7 +90,7 @@ What is in each file:
 
 ## Templates and layer names: the safety rule
 
-**CNC tool labels:** CNC files now append the assigned cutter's name and diameter to each cutting layer. For example, `DRILL_D4.76MM_THRU__POCKET_WITH_MY_1_8_INCH_END_MILL_D3P175MM` still requests a 4.76 mm through-hole, pocketed with the named 3.175 mm end mill. The tables below show the operation prefixes; select the complete imported names when making toolpaths or templates. `TOOL_UNSET` and `OWNERSHIP_UNCONFIRMED` need attention in **CNC setup** before CAM. A change of cutter name, diameter or ownership confirmation changes the complete layer name. For existing exact-name templates, turn off **CNC setup > Job sheet > Tool details in CNC layer names**. Combined DXF and R12 exports retain their original names.
+**CNC tool labels:** CNC files now append the assigned cutter's name and diameter to each cutting layer. For example, `DRILL_D4.76MM_THRU__POCKET_WITH_MY_1_8_INCH_END_MILL_D3P175MM` still requests a 4.76 mm through-hole, pocketed with the named 3.175 mm end mill. The tables below show the operation prefixes; select the complete imported names when making toolpaths or templates. `TOOL_UNSET` and `OWNERSHIP_UNCONFIRMED` need attention in **CNC setup** before CAM. A change of cutter name, diameter or ownership confirmation changes the complete layer name. For existing exact-name templates, turn off **CNC setup > Files and labels > Tool details in CNC layer names**. Combined DXF and R12 exports retain their original names.
 
 Sawhorse puts the depth of every pocket and hole in its layer's name: `POCKET_6.35MM` is a pocket 6.35 mm deep, `DRILL_D5MM_10MM` a 5 mm hole 10 mm deep. A template's toolpath is linked to one layer name, so a template knows only the layers it was built with.
 
@@ -220,7 +220,7 @@ It warns, without stopping you, when:
 A depth typed as a sum in the thickness (`t`, `t+0.5`) is worked out from the job's thickness.
 
 **Check settings**, under the button, are kept on this device:
-- **Parts held by.** *Not said*: parts with no tabs are a warning. *Tabs*: they stop you. *Onion skin*: an outline that cuts through stops you, and one that leaves a skin is fine. *Tape, screws or vacuum*: tabs are not asked for.
+- **Parts held by.** *Tabs* (the start): parts with no tabs stop you. *Not said*: they are a warning. *Onion skin*: an outline that cuts through stops you, and one that leaves a skin is fine. *Tape, screws or vacuum*: tabs are not asked for.
 - **Cut through by** (0.3 to 3 mm, 0.5 at first): how far past the bottom a through cut should go. The fix lines and the fixed copy use it.
 - **Sheet chips easily (melamine, laminate):** every cut with one of Carbide's up-cut end mills (#102, #112, #122, #201, #274Z, #278Z, #282Z) is a warning. Other bits are not judged.
 
@@ -237,13 +237,13 @@ Whatever the settings, a layer that Sawhorse planned for a down-cut or compressi
 
 It leaves the rest to you and says how many are left: a layer with no enabled toolpath (it does not switch one on), a bit that does not fit or reach, a different bit, shapes off the sheet, speeds of 0, and tabs. The copy is checked again before it is offered: if it would have a problem the first file did not, nothing is saved. The copy holds no G-code (the first file's was made from the old settings): **open the copy in Carbide Create, look at the simulation, and save it there before you cut.** Carbide Create build 876 opened such a copy with every change in place and the cuts in its simulation (the shop's test, 2026-11-19).
 
-**What it does not check.** It reads the toolpaths' settings, not the paths Carbide Create works out from them: the G-code kept in the file is not readable. So it does not see the order of cuts inside a toolpath, ramps, or where the tabs sit. It does not read Z zero, tiling, the bit's cutting length, or whether the shapes are this sheet's. It cannot tell which side an opening's contour cuts unless it is set to Outside / Right (which it stops), so look at the openings in the simulation. It takes **Outside / Right** to be the value every one of the shop's nine files holds (`ofset_dir` 1); those contours were set to Outside / Right, by their owner's account. It reads files saved by build 876; it was written from nine of the shop's files, not from Carbide's documentation (§ 7). **Ready to cut** means it found none of the above, not that the job is right: still [cut one small part first](CNC-CABINETS.md#7-cut-one-small-part-first).
+**What it does not check.** It reads the toolpaths' settings, not the paths Carbide Create works out from them: the G-code kept in the file is not readable. So it does not see the order of cuts inside a toolpath or ramps, and it does not judge where you put tabs by hand. It does not read Z zero, tiling, the bit's cutting length, or whether the shapes are this sheet's. It cannot tell which side an opening's contour cuts unless it is set to Outside / Right (which it stops), so look at the openings in the simulation. It takes **Outside / Right** to be the value every one of the shop's nine files holds (`ofset_dir` 1); those contours were set to Outside / Right, by their owner's account. It reads files saved by build 876; it was written from nine of the shop's files, not from Carbide's documentation (§ 7). **Ready to cut** means it found none of the above, not that the job is right: still [cut one small part first](CNC-CABINETS.md#7-cut-one-small-part-first).
 
 **Outlines left for the saw.** A file with no enabled toolpath on `PROFILE_THRU` is ready, with a warning that says so, when every outline has its score line cut: a shape on a `SCORE_…` layer with the outline's own bounds, cut by an enabled Contour. One part with no score, or a score that no toolpath cuts, and the outline is "cut won't be made" as before.
 
 ## Hold the parts down
 
-**DXF parts arrive without tabs.** Since V7, "Tabs are now a part of the vectors, not contour toolpaths... If you copy the vector, you copy the tabs too" (§ 4). A DXF's shapes have none, so nothing holds a part once the profile's last pass frees it. Pick one of these for every sheet. [Hold the parts down](CNC-CABINETS.md#6-hold-the-parts-down) says which parts need it most and where screws can go.
+**DXF parts arrive without tabs.** (Carbide Create files saved by Sawpeoko can have them: see 2 below.) Since V7, "Tabs are now a part of the vectors, not contour toolpaths... If you copy the vector, you copy the tabs too" (§ 4). A DXF's shapes have none, so nothing holds a part once the profile's last pass frees it. Pick one of these for every sheet. [Hold the parts down](CNC-CABINETS.md#6-hold-the-parts-down) says which parts need it most and where screws can go.
 
 **1. A skin under the parts: the Cutout toolpath's negative Breakthrough.**
 - The **Cutout** toolpath (build 843 or later; build 855 or later for its fields) has a **Breakthrough** value. A staff member's own docs say negative values "will be subtracted from the Stock Thickness and leave that dimension as an uncut 'onion skin'" (§ 4). Forum threads the report saw only in search results say the same, with staff saying the reference is the bottom of the material. **Check on your screen.** Before a sheet, cut a test from an offcut and look: the skin must be there, and as thick as you typed.
@@ -253,7 +253,7 @@ It leaves the rest to you and says how many are left: a layer with no enabled to
 - **Removing the skin.** **Not known:** a Carbide way to remove it. The report's suggestion, a second contour from the skin's depth to the bottom, is its own inference and is not documented (§ 4). The other way is to take the sheet off the machine and cut the parts free by hand.
 - [Set the depths from the top of the sheet](CNC-CABINETS.md#4-set-the-depths-from-the-top-of-the-sheet) says to cut through into the spoilboard so no skin is left. A skin is the exception: whichever pass frees the parts in the end goes through by the same 0.5 mm.
 
-**2. Tabs.** Add them to every part outline after each import. The Cutout toolpath has tab fields of its own (the changelog fixes their width in builds 844, 851 and 855; § 4). **Not known:** whether the Cutout toolpath puts tabs on imported outlines by itself, and what count or spacing options it has. After recalculating, check on your screen that every part's path shows its tabs. A part without them is free at the last pass.
+**2. Tabs.** Sawpeoko's own Carbide Create files come with them unless **Project setup > Router > Parts held by** says otherwise ([Holding tabs](HOLDING-TABS.md)). In a file you set up from a DXF, add them to every part outline after each import. The Cutout toolpath has tab fields of its own (the changelog fixes their width in builds 844, 851 and 855; § 4). **Not known:** whether the Cutout toolpath puts tabs on imported outlines by itself, and what count or spacing options it has. After recalculating, check on your screen that every part's path shows its tabs. A part without them is free at the last pass.
 
 **3. A vacuum table, or screws and clamps in the waste,** as [Hold the parts down](CNC-CABINETS.md#6-hold-the-parts-down) says.
 
@@ -312,6 +312,27 @@ Try a flip on scrap before a real part. A flip mirrored the wrong way puts the c
 - Nothing is cut from it. Give it no toolpath, and hide or delete it. Name the parts from the PDF's page for the sheet, or from the Nesting section's diagram.
 - The sheet's title is drawn above the sheet, starting at its left edge (`src/nesting/dxf.ts`). If Carbide Create keeps it, it lies outside the stock, above it; nothing in the file lies left of or below 0,0.
 - Keep `STOCK` for measuring ([Each sheet](#each-sheet), step 4), with no toolpath.
+
+## Demo files for tabs and spindle
+
+**The shop has supplied the four demos. No repeat is needed.** The private `cam-fixtures/` folder at the repository root is ignored by git. Keep the files there.
+
+| File | What the shop example contains |
+|---|---|
+| `squares-with-tabs.c2d` | Tab positions on outlines, plus width, height and the ignore-tabs setting on Cutout and Contour toolpaths |
+| `rpm-tests-.c2d` | Five pocket toolpaths with individual RPM values |
+| `drill+keyhole.c2d` | Drilling and keyhole toolpaths |
+| `v-carve-demo.c2d` | An advanced V-carve toolpath |
+
+The shop selects its spindle in Carbide Motion. The RPM example already shows how Create stores speed per toolpath. The measurements in the tab example describe that practice job only. **Project setup → Router → Parts held by → Tabs** tells the checker to flag missing tabs. It also puts tabs in the Carbide Create files ([Holding tabs](HOLDING-TABS.md)). A file with them has not been opened in Create yet (2026-12-15).
+
+### If a new example is needed
+
+1. Pick a small practice job. Use **Save As** to keep a copy with a closed outline, an outline toolpath and no tabs.
+2. Add tabs on the same outline, make sure the path uses them, check the simulation and save a second copy. Keep stock, origin, units, bit and other path settings the same.
+3. Include a short note with the Create build, Core or Pro, units, toolpath type, tab count, width, height and approximate positions. Mention anything Create changed on its own. A screenshot helps if a setting has no number.
+
+No cutting or G-code export is needed. The [separate comparison below](#comparison-fixtures-carbides-g-code-for-a-test-dxf) is for testing G-code.
 
 ## Comparison fixtures: Carbide's G-code for a test DXF
 

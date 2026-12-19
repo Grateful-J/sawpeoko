@@ -18,6 +18,8 @@ export interface MeshIndex {
   objects: number[];
   /** The `edgeOwners` index of each solid that has edges in the view. */
   objectOwner: Map<number, number>;
+  /** #110: the same for each sketch. */
+  sketchOwner: Map<number, number>;
   /** Edge segments by owner (CSR): owner k's segments are
    * `ownerEdges[ownerStart[k]] .. ownerEdges[ownerStart[k + 1] - 1]`, in mesh order. */
   ownerStart: Uint32Array;
@@ -54,8 +56,10 @@ export function meshIndex(mesh: MeshData): MeshIndex {
     else if (p.kind === "region") push(regionParts, p.owner, i);
   }
   const objectOwner = new Map<number, number>();
+  const sketchOwner = new Map<number, number>();
   mesh.edgeOwners.forEach((o, k) => {
     if (o && o.kind === "object") objectOwner.set(o.id, k);
+    else if (o && o.kind === "sketch") sketchOwner.set(o.id, k);
   });
   // Counting sort of the segments by owner.
   const owners = mesh.edgeOwners.length;
@@ -81,22 +85,53 @@ export function meshIndex(mesh: MeshData): MeshIndex {
     const cat = curveStart.slice(0, curves);
     for (let i = 0; i < ec.length; i++) if (ec[i] > 0 && ec[i] <= curves) curveEdges[cat[ec[i] - 1]++] = i;
   }
-  const ix: MeshIndex = { objectParts, meshParts, regionParts, objects, objectOwner, ownerStart, ownerEdges, curveStart, curveEdges, curveAt };
+  const ix: MeshIndex = { objectParts, meshParts, regionParts, objects, objectOwner, sketchOwner, ownerStart, ownerEdges, curveStart, curveEdges, curveAt };
   built.set(mesh, ix);
   return ix;
 }
 
-/** How many edge segments `owners` (indices into `edgeOwners`) have together. */
+/** The edge flags of a mesh that has soft (1) or hidden (4) edges: not drawn as lines, so not lit either. */
+const unlined = new WeakMap<MeshData, Uint8Array | null>();
+function unlinedOf(mesh: MeshData): Uint8Array | null {
+  let f = unlined.get(mesh);
+  if (f === undefined) unlined.set(mesh, (f = mesh.edgeFlags?.length === mesh.edgeOwner.length && mesh.edgeFlags.some((v) => (v & 5) !== 0) ? mesh.edgeFlags : null));
+  return f;
+}
+
+/** How many edge segments drawn as lines `owners` (indices into `edgeOwners`) have together. */
 export function ownerEdgeCount(mesh: MeshData, owners: readonly number[]): number {
   const ix = meshIndex(mesh);
+  const flags = unlinedOf(mesh);
   let n = 0;
-  for (const k of owners) if (k + 1 < ix.ownerStart.length) n += ix.ownerStart[k + 1] - ix.ownerStart[k];
+  for (const k of owners) {
+    if (k + 1 >= ix.ownerStart.length) continue;
+    if (!flags) n += ix.ownerStart[k + 1] - ix.ownerStart[k];
+    else for (let j = ix.ownerStart[k]; j < ix.ownerStart[k + 1]; j++) if (!(flags[ix.ownerEdges[j]] & 5)) n++;
+  }
   return n;
 }
 
-/** The segments of `owners` as xyz pairs (six floats each), appended after `extra`. */
+/** The segments drawn as lines, all of them, with the owner of each (two ends to a segment). */
+export function linedSegments(mesh: MeshData): { edges: Float32Array; owner: Float32Array } {
+  const flags = unlinedOf(mesh);
+  const n = mesh.edgeOwner.length;
+  let m = n;
+  if (flags) for (let i = 0; i < n; i++) if (flags[i] & 5) m--;
+  const edges = flags ? new Float32Array(6 * m) : mesh.edges;
+  const owner = new Float32Array(2 * m);
+  for (let i = 0, w = 0; i < n; i++) {
+    if (flags && flags[i] & 5) continue;
+    if (flags) edges.set(mesh.edges.subarray(6 * i, 6 * i + 6), 6 * w);
+    owner[2 * w] = owner[2 * w + 1] = mesh.edgeOwner[i];
+    w++;
+  }
+  return { edges, owner };
+}
+
+/** The segments of `owners` drawn as lines, as xyz pairs (six floats each), appended after `extra`. */
 export function ownerSegments(mesh: MeshData, owners: readonly number[], extra: Float32Array = new Float32Array(0)): Float32Array {
   const ix = meshIndex(mesh);
+  const flags = unlinedOf(mesh);
   const out = new Float32Array(extra.length + 6 * ownerEdgeCount(mesh, owners));
   out.set(extra);
   let w = extra.length;
@@ -104,6 +139,7 @@ export function ownerSegments(mesh: MeshData, owners: readonly number[], extra: 
   for (const k of owners) {
     if (k + 1 >= ix.ownerStart.length) continue;
     for (let j = ix.ownerStart[k]; j < ix.ownerStart[k + 1]; j++) {
+      if (flags && flags[ix.ownerEdges[j]] & 5) continue;
       const s = 6 * ix.ownerEdges[j];
       out.set(e.subarray(s, s + 6), w);
       w += 6;

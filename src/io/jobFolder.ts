@@ -8,12 +8,13 @@
 //   `fs:allow-mkdir` in src-tauri/capabilities/default.json (nothing else: a folder the person
 //   picks is in the fs scope, and `save_file_atomic` writes inside it), so it waits for that.
 // - Any other browser, or `?io=basic`: the .zip is a download.
+import { batchCode } from "./batch";
 import { safeName } from "../nesting/cnc";
 import { download, ioBasic, isTauri, saveFile, zipFiles, type FileType } from "./files";
 
 export const ZIP_TYPE: FileType = { description: "Zip", mime: "application/zip", extensions: [".zip"] };
 
-export type JobKind = "sheet" | "runSheet" | "jobSheets" | "handWork" | "plan";
+export type JobKind = "sheet" | "runSheet" | "jobSheets" | "handWork" | "plan" | "index" | "manifest";
 export interface JobFile {
   kind: JobKind;
   /** The file's own name (a sheet's file name); the other kinds have a fixed one. */
@@ -33,15 +34,20 @@ export function jobPath(f: Pick<JobFile, "kind" | "name">): string[] {
       return ["Job sheets.txt"];
     case "handWork":
       return ["Track saw hand work.txt"];
+    case "index":
+      return ["Part index.txt"];
+    case "manifest":
+      return ["Batch.json"];
     case "plan":
       return ["Plans", f.name];
   }
 }
 
 /** "Kitchen 2026-12-03": the title (cut short, never the date) and the day. */
-export function jobFolderName(title: string, day: Date): string {
+export function jobFolderName(title: string, day: Date, batch?: string): string {
   const d = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-  return `${safeName(title, 100)} ${d}`;
+  const suffix = batch ? ` ${batchCode(batch)}` : "";
+  return `${safeName(title, 100 - suffix.length)} ${d}${suffix}`;
 }
 
 interface Writable {
@@ -118,8 +124,8 @@ async function writeFolder(parent: DirHandle, folder: string, files: readonly Jo
  * checked before this is called: nothing here decides whether they may be saved. A cancelled
  * pick writes nothing; a failed write stops there and says what was already written.
  */
-export async function saveJob(title: string, day: Date, files: readonly JobFile[], host: JobHost = realHost()): Promise<JobResult> {
-  const folder = jobFolderName(title, day);
+export async function saveJob(title: string, day: Date, files: readonly JobFile[], host: JobHost = realHost(), batch?: string): Promise<JobResult> {
+  const folder = jobFolderName(title, day, batch);
   if (host.pickDirectory) {
     let parent: DirHandle | null = null;
     try {

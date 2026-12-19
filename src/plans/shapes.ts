@@ -16,6 +16,7 @@ export const MARGIN = 36;
 export type Shape =
   | { k: "rect"; x: number; y: number; w: number; h: number; stroke?: RGB; fill?: RGB; width?: number; dash?: [number, number]; tag?: string }
   | { k: "line"; x1: number; y1: number; x2: number; y2: number; width: number; rgb: RGB; dash?: [number, number]; tag?: string }
+  | { k: "poly"; rings: [number, number][][]; fill?: RGB; stroke?: RGB; width?: number; tag?: string }
   | { k: "text"; x: number; y: number; s: string; size: number; bold?: boolean; align?: "left" | "center" | "right"; rgb?: RGB; angle?: number; tag?: string };
 
 export interface Page {
@@ -29,9 +30,12 @@ export const newPage = (): Page => ({ width: PAGE[0], height: PAGE[1], shapes: [
 type Rect = Extract<Shape, { k: "rect" }>;
 type Line = Extract<Shape, { k: "line" }>;
 type Text = Extract<Shape, { k: "text" }>;
+type Poly = Extract<Shape, { k: "poly" }>;
 
 export const rect = (x: number, y: number, w: number, h: number, o: Partial<Rect> = {}): Rect => ({ k: "rect", x, y, w, h, ...o });
 export const line = (x1: number, y1: number, x2: number, y2: number, o: Partial<Line> = {}): Line => ({ k: "line", x1, y1, x2, y2, width: 0.6, rgb: INK, ...o });
+/** Closed rings: filled with the inner ones as holes, and each stroked. */
+export const poly = (rings: [number, number][][], o: Partial<Poly> = {}): Poly => ({ k: "poly", rings, ...o });
 export const text = (x: number, y: number, s: string, o: Partial<Text> = {}): Text => ({ k: "text", x, y, s, size: MIN_PT + 1, ...o });
 
 /** `s` broken into lines no wider than `width` points (words kept whole; a longer word stands alone). */

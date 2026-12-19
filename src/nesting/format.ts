@@ -21,6 +21,8 @@ function styleOf(u: Units): SizeStyle {
 export function sizeUnit(u: Units): string {
   return unitOf(roundingOf(u));
 }
+/** The unit as a word in a sentence: "Sizes in inches", not "Sizes in in". */
+export const unitWord = (u: Units): string => (sizeUnit(u) === "in" ? "inches" : sizeUnit(u));
 
 export const M_PER_IN = 0.0254;
 
@@ -140,6 +142,11 @@ export function dims(a: number, b: number, r: Units): string {
   return `${len(a, r)} × ${len(b, r)}`;
 }
 
+/** The same with its unit once after the pair: "11 1/4 × 34 1/2 in", "285.5 × 876 mm". */
+export function dimsU(a: number, b: number, r: Units): string {
+  return `${dims(a, b, r)} ${sizeUnit(r)}`;
+}
+
 /** #49: what a placed piece is cut to, width and length: the part's size, or for a strip of
  * a glue-up the strip's width and the part's length. */
 export function placedSize(q: Placement): [number, number] {
@@ -182,7 +189,7 @@ export function pieceNumber(p: StockPiece): string {
 
 /** "Sheet 1 of 2 · 4 x 8 sheet, 3/4 · Oak". */
 export function pieceTitle(p: StockPiece): string {
-  return `${pieceNumber(p)} · ${p.stock}${p.material ? ` · ${p.material}` : ""}${p.saw ? " · track saw" : ""}`;
+  return `${pieceNumber(p)} · ${p.stock}${p.material ? ` · ${p.material}` : ""}${p.kind === "board" ? " · miter saw" : p.saw ? " · track saw" : ""}`;
 }
 
 /** "62.4% used · 12.71 sq ft waste". */
@@ -281,13 +288,13 @@ export function cutSequence(n: Pick<Nesting, "settings">, piece: StockPiece, r: 
 }
 
 /** Why a part is not on any stock, in plain words. */
-export function reasonText(u: Unplaced): string {
+export function reasonText(u: Unplaced, units: Units = "sixteenth"): string {
   switch (u.reason) {
     case "no_stock":
       if (u.sheet && u.asked && u.asked.length === 2) {
-        return `no ${len(u.asked[0], "sixteenth")} × ${len(u.asked[1], "sixteenth")} in sheet of this thickness; add one (Stock…), or choose Automatic`;
+        return `no ${dims(u.asked[0], u.asked[1], units)} ${sizeUnit(units)} sheet is ${exactU(u.size[0], units)} thick; add one (Stock…), or choose Automatic`;
       }
-      return `no ${u.sheet ? "sheet" : "board"} in the stock library is ${u.sheet ? "this thickness" : "this thick"}; add one (Stock…)`;
+      return `no ${u.sheet ? "sheet" : "board"} in the stock library is ${exactU(u.size[0], units)} thick; add one (Stock…)`;
     case "thickness":
       return `${u.stock} is not its thickness`;
     case "too_large":
@@ -365,12 +372,24 @@ export function settingsText(n: Nesting, r: Units): string {
   // Finish on the saw: the router sheets are laid out as for a table saw (the nesting says so),
   // and the line adds the score.
   const finish = n.settings.finishSaw ? ` · finish on the saw, score ${fineU(scoreDepthOf(n.settings, sizeUnit(r) === "mm"), r)} deep` : "";
-  return `Kerf ${fineU(n.settings.kerf, r)} · trim ${n.settings.trim > 0 ? `${fineU(n.settings.trim, r)} per edge` : "none"}${joint} · ${alg}${finish}${saw}`;
+  const b = n.settings.blank;
+  const trim = b ? `CNC edge ${exactU(Math.max(n.settings.trim,n.settings.kerf,b.band+b.error+Math.max(b.bit,n.settings.kerf/2)),r)}`
+    : `trim ${n.settings.trim > 0 ? `${fineU(n.settings.trim, r)} per edge` : "none"}`;
+  return `Kerf ${fineU(n.settings.kerf, r)} · ${trim}${joint} · ${alg}${finish}${saw}`;
 }
 
 /** The footer every nesting output carries. */
 export function nestNote(n: Nesting, r: Units): string {
-  return `${settingsText(n, r)}. Parts at their exact finished sizes; grain runs along each sheet's and board's length. Sizes in ${sizeUnit(r)}.`;
+  // A sheet with no grain lets its parts turn: said only where one is in the nesting.
+  const grain = n.pieces.some((p) => p.grain === "none") ? "grain runs along each sheet's and board's length, except a sheet with no grain, where a part may turn" : "grain runs along each sheet's and board's length";
+  return `${settingsText(n, r)}. Parts at their exact finished sizes; ${grain}. Sizes in ${unitWord(r)}.`;
+}
+
+/** What sheets shared across materials do with the grain, said from the sheets laid out: with no grain, parts do turn. */
+export function shareNote(n: Pick<Nesting, "pieces">): string {
+  const sheets = n.pieces.filter((p) => p.kind === "sheet");
+  const free = sheets.filter((p) => p.grain === "none").length;
+  return `Sheets shared across materials. ${free === 0 ? "Grain kept." : free === sheets.length ? "No grain: parts turn to fit." : "Grain kept, except on sheets with no grain."}`;
 }
 
 /** Lane 15: the actual thickness (inches) a nominal one comes to by default, as a lumber yard

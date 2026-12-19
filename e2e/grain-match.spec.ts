@@ -16,7 +16,7 @@ async function start(page: Page) {
   await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
   if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
   await expect(vp).toHaveAttribute("data-kernel", "ready");
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   const row = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
   await row.locator('[data-do="enable"]').click();
   await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
@@ -73,7 +73,7 @@ test("grain-matched fronts: off to start; a pair of doors refused; on, one block
   await expect(action(page, "generate")).toBeEnabled();
   await action(page, "generate").click();
   await expect.poll(() => tops(page)).toBe(1);
-  await expect(note(page, "status")).toContainText("Editing");
+  await expect(note(page, "status")).toContainText("is selected: this panel edits it");
 
   // The nesting: the three drawer fronts, one block on one sheet, bottom first (grain across),
   // ripped one off the next a kerf apart, lined up.

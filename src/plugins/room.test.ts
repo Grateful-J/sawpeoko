@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alongRun, apply, bareName, check, clearOfDoors, compose, emptyRoom, face, footprint, frameOnRun, IDENTITY, invert, labelled, membership, MIN_RUN, moveTo, nearestWall, nextRunId, outsidePts, overlaps, pack, prism, readRoom, runEnds, runMark, seg, snapAlong, snapOnWall, spansLeft, tops, uppersOver, wallName, wallPieces, type Cab, type Room, type Run, type WallKey } from "../../plugins/room-layout/room.js";
+import { halvesAcross, alongRun, apply, bareName, check, clearOfDoors, compose, emptyRoom, face, footprint, frameOnRun, IDENTITY, invert, labelled, membership, MIN_RUN, moveTo, nearestWall, nextRunId, outsidePts, overlaps, pack, prism, readRoom, runEnds, runMark, seg, snapAlong, snapOnWall, spansLeft, tops, uppersOver, wallName, wallPieces, type Cab, type Room, type Run, type WallKey } from "../../plugins/room-layout/room.js";
 
 const IN = 0.0254;
 const r6 = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
@@ -234,6 +234,28 @@ describe("cabinets on a run", () => {
 });
 
 describe("check", () => {
+  it("space under 9 in, and space beside a cabinet that sticks out past the run's end, is not offered to be filled", () => {
+    const rm = room();
+    const r = run("A", 0, 0, 57);
+    rm.runs = [r];
+    const small = check(rm, [cabOn(rm, r, 1, "A1 · Base 1", 50, 0)], fmt);
+    expect(small).toEqual([{ tone: "info", text: "Run A: 7 left over at its right end (select a cabinet of that row: its checks offer what fills the gap)." }]);
+    // A tall cabinet 24 in wide with 2 in of it on the run: 55 in looks free, 33 in is.
+    const tall = { min: [0, 0, 0] as [number, number, number], max: [24 * IN, 24 * IN, 84 * IN] as [number, number, number] };
+    const out = check(rm, [cabOn(rm, r, 1, "A1 · Pantry 1", 24, -22, tall)], fmt).filter((f) => f.text.includes("left over"));
+    expect(out).toEqual([{ tone: "info", text: "Run A: 55 left over at its right end (select a cabinet of that row: its checks offer what fills the gap)." }]);
+  });
+  it("space beside an appliance names the appliance, not 'the corner'", () => {
+    const rm = room();
+    const r = run("A", 0, 0, 96);
+    rm.runs = [r];
+    rm.appliances = [{ id: 1, kind: "range", name: "Range", run: "A", at: 36 * IN, width: 30 * IN, height: 36 * IN, depth: 25 * IN, bottom: 0, clear: { left: 0, right: 0, above: 0 }, counter: "stop", opens: "front" }];
+    const f = check(rm, [cabOn(rm, r, 1, "A1 · Base 1", 24, 0), cabOn(rm, r, 2, "A2 · Base 2", 18, 78)], fmt).filter((x) => x.text.includes("left over"));
+    expect(f.map((x) => [x.text, x.fill?.where])).toEqual([
+      ["Run A: 12 left over between A1 and Range.", "between A1 and Range"],
+      ["Run A: 12 left over between Range and A2.", "between Range and A2"],
+    ]);
+  });
   it("says what is left on a run, and offers to close gaps", () => {
     const rm = room();
     const r = run("A", 0, 0, 96);
@@ -241,8 +263,9 @@ describe("check", () => {
     const f = check(rm, [cabOn(rm, r, 1, "A1 · Base 1", 24, 0), cabOn(rm, r, 2, "A2 · Base 2", 36, 30)], fmt);
     // Where the 36 is: 6 in between the cabinets (Pack closes it) and 30 in at the right end.
     expect(f).toEqual([
-      { tone: "info", text: "Run A: 6 left over between A1 and A2 (fill it from the Cabinet panel: Rows and base frames).", fix: { kind: "pack", run: "A" } },
-      { tone: "info", text: "Run A: 30 left over at its right end (fill it from the Cabinet panel: Rows and base frames)." },
+      { tone: "info", text: "Run A: 6 left over between A1 and A2 (select a cabinet of that row: its checks offer what fills the gap).", fix: { kind: "pack", run: "A" } },
+      // 9 in or more takes a cabinet: the line carries the space for the room's Fill button, and less is left to the row's checks.
+      { tone: "info", text: "Run A: 30 left over at its right end.", fill: { run: "A", a: expect.closeTo(66 * IN, 9), b: expect.closeTo(96 * IN, 9), where: "at its right end" } },
     ]);
   });
 
@@ -255,7 +278,7 @@ describe("check", () => {
     const past = check(rm, [cabOn(rm, r, 1, "A1 · Base 1", 24, 30)], fmt);
     expect(past[0]).toMatchObject({ tone: "error", fix: { kind: "pack", run: "A" } });
     const inside = check(rm, [cabOn(rm, r, 1, "A1 · Base 1", 24, 0), cabOn(rm, r, 2, "A2 · Base 2", 18, 20)], fmt);
-    expect(inside.some((x) => x.tone === "error" && x.text.includes("in each other"))).toBe(true);
+    expect(inside.some((x) => x.tone === "error" && x.text.includes(" overlap: move one"))).toBe(true);
   });
 
   it("catches two runs' cabinets in each other in a corner", () => {
@@ -266,10 +289,10 @@ describe("check", () => {
     rm.runs = [a, b];
     // A's right end facing wall 0 is at x = 48; its left end is the corner. B's right end facing wall 1 is at its first point (the same corner).
     const inCorner = [cabOn(rm, a, 1, "A1 · Base 1", 24, 0), cabOn(rm, b, 2, "B1 · Base 2", 24, 96 - 24)];
-    expect(check(rm, inCorner, fmt).some((x) => x.text.includes("in each other"))).toBe(true);
+    expect(check(rm, inCorner, fmt).some((x) => x.text.includes(" overlap: move one"))).toBe(true);
     // B's cabinet moved 24 in out of the corner: clear.
     const clear = [cabOn(rm, a, 1, "A1 · Base 1", 24, 0), cabOn(rm, b, 2, "B1 · Base 2", 24, 96 - 48)];
-    expect(check(rm, clear, fmt).some((x) => x.text.includes("in each other"))).toBe(false);
+    expect(check(rm, clear, fmt).some((x) => x.text.includes(" overlap: move one"))).toBe(false);
   });
 
   it("stops for a base cabinet in a door and a wall cabinet over a window, and warns of a counter over a sill", () => {
@@ -291,9 +314,49 @@ describe("check", () => {
     const r = run("A", 0, 0, 96);
     rm.runs = [r];
     const f = check(rm, [cabOn(rm, r, 1, "Base 1", 24, 0), cabOn(rm, r, 2, "A1 · Base 2", 24, 24)], fmt);
-    expect(f.find((x) => x.fix?.kind === "relabel")?.text).toBe("Labels out of date: A1, A2.");
+    expect(f.find((x) => x.fix?.kind === "relabel")?.text).toBe("Cabinet labels are out of date: A1, A2.");
     expect(labelled("A2", "A1 · Base 2")).toBe("A2 · Base 2");
     expect(bareName("B12 · Sink base")).toBe("Sink base");
+  });
+});
+
+describe("a run through a half wall", () => {
+  // A half wall 4 in thick out from wall 1 (y = 0) at x = 60, from the wall to 30 in into the room: its outline is x 58 to 62.
+  const half = (id: number, from = 0, to = 30, height = 42, thickness = 4) => ({ id, a: [60 * IN, from * IN] as [number, number], b: [60 * IN, to * IN] as [number, number], thickness: thickness * IN, height: height * IN });
+  const spans = (rm: Room, r: Run) => halvesAcross(rm, r).map((h) => [h.half, r6(h.from / IN), r6(h.to / IN)]);
+  it("a base run that passes it: the span it takes along the wall", () => {
+    expect(spans(room({ halves: [half(2)] }), run("A", 0, 0, 96))).toEqual([[2, 58, 62]]);
+  });
+  it("a run that stops at it, starts past it, or is on the far wall, does not pass it", () => {
+    const rm = room({ halves: [half(2)] });
+    expect(spans(rm, run("A", 0, 0, 58))).toEqual([]);
+    expect(spans(rm, run("A", 0, 62, 96))).toEqual([]);
+    expect(spans(rm, run("A", 2, 0, 144))).toEqual([]);
+  });
+  it("only what is within the run's depth counts: a half wall that starts 30 in out is past a 24 in run, one from 20 in out is in it", () => {
+    expect(spans(room({ halves: [half(2, 30, 60)] }), run("A", 0, 0, 96))).toEqual([]);
+    expect(spans(room({ halves: [half(2, 20, 60)] }), run("A", 0, 0, 96))).toEqual([[2, 58, 62]]);
+  });
+  it("uppers pass over a half wall lower than their bottom, not one that reaches them", () => {
+    const up = run("B", 0, 0, 96, "wall");
+    expect(spans(room({ halves: [half(2, 0, 30, 42)] }), up)).toEqual([]);
+    expect(spans(room({ halves: [half(2, 0, 30, 60)] }), up)).toEqual([[2, 58, 62]]);
+  });
+  it("never the half wall the run is on, nor an invisible wall", () => {
+    const rm = room({ halves: [half(2)] });
+    expect(spans(rm, run("A", "h2a", 0, 30))).toEqual([]);
+    expect(spans(rm, run("A", "h2b", 0, 30))).toEqual([]);
+    expect(spans(room({ halves: [half(2, 0, 30, 42, 0)] }), run("A", 0, 0, 96))).toEqual([]);
+  });
+  it("the check says so, with one button for the run", () => {
+    const rm = room({ halves: [half(2), { ...half(3), a: [80 * IN, 0], b: [80 * IN, 30 * IN] }] });
+    rm.runs = [run("A", 0, 0, 96)];
+    expect(check(rm, [], fmt).filter((f) => f.text.includes("half wall"))).toEqual([
+      { tone: "error", spot: { runs: ["A"], half: 2 }, text: "Run A runs through half wall H2.", fix: { kind: "shorten", run: "A", half: 2 } },
+      { tone: "error", spot: { runs: ["A"], half: 3 }, text: "Run A runs through half wall H3." },
+    ]);
+    rm.runs = [run("A", 0, 0, 58)];
+    expect(check(rm, [], fmt).filter((f) => f.text.includes("half wall"))).toEqual([]);
   });
 });
 
@@ -468,7 +531,7 @@ describe("check: what a layout must not get past", () => {
     rm.runs = [run("A", 0, 0, 60), run("B", 0, 60, 100), run("C", 1, 0, 60)];
     expect(errors(rm, [])).toEqual([]);
     rm.runs = [run("A", 0, 100, 200)];
-    expect(errors(rm, [])).toEqual(["Run A runs past the end of wall 1: change it (Change run)."]);
+    expect(errors(rm, [])).toEqual(["Run A is longer than wall 1: shorten it."]);
   });
 
   it("openings on one wall may not overlap, but one window may be over another", () => {
@@ -487,5 +550,38 @@ describe("check: what a layout must not get past", () => {
     const rm = room();
     const raw = JSON.parse(JSON.stringify({ ...rm, top: { on: false, thickness: 0.03, overhang: -0.01 } }));
     expect(readRoom(raw)!.top.on).toBe(false);
+  });
+});
+
+describe("a cabinet deeper than its run", () => {
+  it("is one warning with a button that makes the run as deep as the cabinet", () => {
+    const rm = room();
+    const r = run("A", 0, 0, 96);
+    rm.runs = [r];
+    // box(w, d): the box is d + 3/4 in deep with its door, so d = 24.25 is 25 in deep.
+    const f = check(rm, [cabOn(rm, r, 1, "A1 · Base 1", 24, 0, box(24, 24.25))], fmt).filter((x) => x.text.includes("deeper than run"));
+    expect(f.map((x) => x.text)).toEqual(["A1 is 25 deep, deeper than run A (24)."]);
+    expect(f[0].fix?.kind).toBe("depth");
+    expect(f[0].fix?.run).toBe("A");
+    expect(f[0].fix?.to).toBeCloseTo(25 * IN, 9);
+  });
+
+  it("offers one button, on the first cabinet, that makes the run as deep as the deepest", () => {
+    const rm = room();
+    const r = run("A", 0, 0, 96);
+    rm.runs = [r];
+    const f = check(rm, [cabOn(rm, r, 1, "A1 · Base 1", 24, 0, box(24, 24.25)), cabOn(rm, r, 2, "A2 · Base 2", 24, 24, box(24, 25.25))], fmt).filter((x) => x.text.includes("deeper than run"));
+    expect(f.map((x) => x.text)).toEqual(["A1 is 25 deep, deeper than run A (24).", "A2 is 26 deep, deeper than run A (24)."]);
+    expect(f.map((x) => x.fix?.kind)).toEqual(["depth", undefined]);
+    expect(f[0].fix?.to).toBeCloseTo(26 * IN, 9);
+  });
+
+  it("a cabinet no deeper than its run has no such finding", () => {
+    const rm = room();
+    const r = run("A", 0, 0, 96);
+    rm.runs = [r];
+    const f = check(rm, [cabOn(rm, r, 1, "A1 · Base 1", 24, 0, box(24, 23.25))], fmt);
+    expect(f.some((x) => x.text.includes("deeper than run"))).toBe(false);
+    expect(f.some((x) => x.fix?.kind === "depth")).toBe(false);
   });
 });

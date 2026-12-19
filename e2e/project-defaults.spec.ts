@@ -32,10 +32,10 @@ test("two carcass sheets: both in the stock library, a Sheet select, each cabine
   await projectStart(page, { carcass: "0.780", name: "Laminated birch", more: [{ name: "Baltic birch", thickness: "0.709" }] });
   await fld(page, panel, "preset").selectOption("base");
   await openSection(page, "secMaterials");
-  // Sheet: both, and "Typed below" (no sheet picked yet).
+  // Sheet: both, and "Typed by hand"; the named main sheet is the one a new cabinet starts on.
   const opts = await sheetOptions(page);
-  expect(opts.map((o) => o.text)).toEqual(["Laminated birch · 0.780 in", "Baltic birch · 0.709 in", "Typed below"]);
-  expect(opts.find((o) => o.on)!.text).toBe("Typed below");
+  expect(opts.map((o) => o.text)).toEqual(["Laminated birch · 0.780 in", "Baltic birch · 0.709 in", "Typed by hand"]);
+  expect(opts.find((o) => o.on)!.text).toBe("Laminated birch · 0.780 in");
 
   await fld(page, panel, "sheet").selectOption({ label: "Baltic birch · 0.709 in" });
   await expect(fld(page, panel, "thickness")).toHaveValue(/0\.709/);
@@ -76,13 +76,16 @@ test("two carcass sheets: both in the stock library, a Sheet select, each cabine
   // The nesting: every Baltic birch part is on the Baltic birch sheet, every laminated one on the laminated sheet, none mixed; nothing left unplaced.
   // (The 1/4 in backs are the one thing unplaced: this project measured no back sheet, and nothing is assumed.)
   expect((n.unplaced as unknown as { material: string; reason: string }[]).filter((u) => u.material !== "Back plywood")).toEqual([]);
-  const ofSheet = (re: RegExp) => n.pieces.filter((p) => re.test(p.material ?? ""));
-  expect(ofSheet(/Baltic birch/).length).toBeGreaterThan(0);
-  expect(ofSheet(/Laminated birch/).length).toBeGreaterThan(0);
-  for (const p of ofSheet(/Baltic birch/)) expect(p.stock).toBe("4 x 4 sheet, 3/4 (Baltic birch)");
-  for (const p of ofSheet(/Laminated birch/)) expect(p.stock).toBe("4 x 4 sheet, 3/4 (Laminated birch)");
-  // And the sheets: no piece of the other stock carries a birch part.
-  for (const p of n.pieces.filter((x) => /\((Baltic|Laminated) birch\)/.test(x.stock))) expect(p.material ?? "").toMatch(new RegExp(/\(Baltic birch\)/.test(p.stock) ? "Baltic birch" : "Laminated birch"));
+  // Materials share a stock's sheets here (a new setup is grain free), so it is each part that says: every one counted, and the cabinets' own 0.780 or 0.709 in thick.
+  const on = (stock: string) => (n.pieces as unknown as { stock: string; placements: { name: string; size: [number, number, number] }[] }[]).filter((p) => p.stock === stock).flatMap((p) => p.placements);
+  const rowsOf = (re: RegExp) => cuts.filter((r) => re.test(r.material ?? "")).reduce((k, r) => k + r.qty, 0);
+  for (const [name, t] of [["Laminated birch", T1], ["Baltic birch", T2]] as const) {
+    const parts = on(`4 x 4 sheet, 3/4 (${name})`);
+    expect(parts.length, `${name} parts on its sheet`).toBe(rowsOf(new RegExp(`· ${name}$`)));
+    expect(parts.length).toBeGreaterThan(0);
+    // A ladder base too: named for its row's sheet, and drawn at that sheet's thickness.
+    for (const q of parts) expect(q.size[0] / IN, q.name).toBeCloseTo(t, 3);
+  }
 });
 
 test("ladder base: a new Base has no toe kick and is 30 1/2 in tall, with the project's help line", async ({ page }) => {
@@ -113,16 +116,16 @@ test("laminate facing: a new Base has one 0.9 mm band, its door cut 2 x 0.9 mm s
   await expect(fld(page, panel, "band1Size")).toHaveValue("custom");
   const doorRow = page.locator(`[data-panel="${panel}"] [data-table="bandRows"] tbody tr`).filter({ hasText: /^Door/ });
   await expect(doorRow).toContainText("all four");
-  // Finished 23.875 x 30.375 in; cut 1.8 mm (0.071 in) less each way.
-  const cutW = (23.875 - 2 * BAND).toFixed(3);
-  const cutL = (30.375 - 2 * BAND).toFixed(3);
-  await expect(doorRow).toContainText("23.875 × 30.375 in");
-  await expect(doorRow).toContainText(`${cutW} × ${cutL} in`);
+  // A new project's cabinets take Sizes to 1/32 in: the door is cut 23 25/32 x 30 9/32 in, a whole 1/32 in (its 23.875 x 30.375 in
+  // outline less its two bands, rounded down), and finished 1.8 mm (0.071 in) more each way.
+  const [cw, cl] = [23 + 25 / 32, 30 + 9 / 32];
+  await expect(doorRow).toContainText(`${(cw + 2 * BAND).toFixed(3)} × ${(cl + 2 * BAND).toFixed(3)} in`);
+  await expect(doorRow).toContainText(`${cw.toFixed(3)} × ${cl.toFixed(3)} in`);
   await generateAny(page);
   const door = part(await cutRowsM(page), "Door");
   expect(door.length).toBe(1);
-  expect(door[0].size[1]).toBeCloseTo(23.875 - 2 * BAND, 3);
-  expect(door[0].size[2]).toBeCloseTo(30.375 - 2 * BAND, 3);
+  expect(door[0].size[1]).toBeCloseTo(cw, 3);
+  expect(door[0].size[2]).toBeCloseTo(cl, 3);
   // The shopping list has the laminate by the metre.
   await page.getByRole("tab", { name: "Cut list" }).click();
   await page.locator(".cutlist .btnrow").getByRole("button", { name: "Shopping list ›" }).click();
@@ -194,8 +197,9 @@ test("saved with the document: the .shz carries the project (the app's own copy 
   const [d] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   const saved = readFileSync((await d.path())!);
   expect(d.suggestedFilename()).toBe("Untitled.shz");
-  // The plugin's copy in this device's store (what a new document starts from) is taken out, and the app restarted: only the file has the project now.
+  // This device's Project setup and the plugin's copy of it (what a new document starts from) are taken out, and the app restarted: only the file has the project now.
   await page.evaluate((id) => {
+    localStorage.removeItem("sawhorse.project-setup");
     const key = `sawhorse.plugin.${id}`;
     const v = JSON.parse(localStorage.getItem(key) ?? "{}");
     delete v.project;
@@ -203,7 +207,7 @@ test("saved with the document: the .shz carries the project (the app's own copy 
   }, CABINET);
   await page.goto("/?autosave=0&io=basic");
   await expect(page.locator("main.vp")).toHaveAttribute("data-kernel", "ready", { timeout: 15_000 });
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   // The plugin comes back as it was left (it may still be starting): enable it only if the row offers Enable.
   const row = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
   await expect(row.locator('[data-do="enable"], [data-do="disable"]').first()).toBeVisible();
@@ -216,11 +220,11 @@ test("saved with the document: the .shz carries the project (the app's own copy 
   // Open the saved file: the project comes with it.
   await page.getByTestId("file-input").setInputFiles({ name: "Untitled.shz", mimeType: "application/vnd.sawhorse.shz", buffer: saved });
   await expect(page.locator("main.vp")).toHaveAttribute("data-objects", /[1-9]/, { timeout: 15_000 });
-  await page.getByRole("tab", { name: "Plugins" }).click();
+  await page.getByRole("tab", { name: "Kitchen" }).click();
   await empty(page);
   await openSection(page, "secMaterials");
   await expect(fld(page, panel, "sheet")).toHaveCount(1, { timeout: 10_000 });
-  expect((await sheetOptions(page)).map((o) => o.text)).toEqual(["Laminated birch · 0.780 in", "Baltic birch · 0.709 in", "Typed below"]);
+  expect((await sheetOptions(page)).map((o) => o.text)).toEqual(["Laminated birch · 0.780 in", "Baltic birch · 0.709 in", "Typed by hand"]);
 });
 
 test("pulls from the project: a cabinet made before with other pulls is listed, and Use the project's pulls changes only it, in one undo", async ({ page }) => {

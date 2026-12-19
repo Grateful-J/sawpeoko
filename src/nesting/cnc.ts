@@ -1,7 +1,7 @@
 // What a CNC export must say before anything is cut: parts drawn at one thickness and nested
 // on a sheet of another (every dado in the design is cut to the drawn thickness), parts closer
 // together than a bit, no margin at the sheet edge, and cuts that were left out.
-import type { KernelOp, Nesting, StockLibrary, StockPiece } from "../kernel/types";
+import type { KernelOp, Nesting, StockDef, StockLibrary, StockPiece } from "../kernel/types";
 import type { BlankFeatures } from "./machine";
 import { diffU, exactU, finePrecision, fineStep, fineSteps, fineU, pieceNumber, sizeUnit, type Units } from "./format";
 import type { MeasuredNest } from "./measure";
@@ -12,6 +12,12 @@ export { loopRectangles, notchRectangles };
 
 /** 0.1 mm: a part drawn thinner or thicker than this from its sheet is named. */
 export const THICKNESS_TOLERANCE = 1e-4;
+
+/** Limit is inclusive. Subtracting 0.018 from 0.0181 can leave a few binary rounding bits. */
+export function thicknessMatches(drawn: number, sheet: number): boolean {
+  const roundoff = Number.EPSILON * (Math.abs(drawn) + Math.abs(sheet));
+  return Number.isFinite(roundoff) && Math.abs(drawn - sheet) <= THICKNESS_TOLERANCE + roundoff;
+}
 
 export interface ThicknessMismatch {
   stock: string;
@@ -26,7 +32,7 @@ export function thicknessMismatches(n: Nesting): ThicknessMismatch[] {
   for (const p of n.pieces) {
     for (const q of p.placements) {
       const drawn = q.size[0];
-      if (Math.abs(drawn - p.thickness) <= THICKNESS_TOLERANCE) continue;
+      if (thicknessMatches(drawn, p.thickness)) continue;
       let m = out.find((x) => x.stock === p.stock && Math.abs(x.drawn - drawn) <= 1e-9);
       if (!m) {
         m = { stock: p.stock, sheet: p.thickness, drawn, parts: [] };
@@ -92,10 +98,17 @@ export function openPockets(n: Nesting, features: ReadonlyMap<string, BlankFeatu
   return { drawn, past, left };
 }
 
-/** The CNC router's share of a nesting: every sheet and board but those the track saw cuts
- * (`StockPiece.saw`). The same nesting when nothing goes to the saw. */
+/** The CNC router's share of a nesting: the sheets, but not those the track saw cuts
+ * (`StockPiece.saw`) and not the boards (`kind` "board": lumber is crosscut on a miter saw and
+ * ripped by hand, never routed). The same nesting when nothing is left out. */
 export function routerShare(n: Nesting): Nesting {
-  return n.pieces.some((p) => p.saw) ? { ...n, pieces: n.pieces.filter((p) => !p.saw) } : n;
+  const routed = (p: StockPiece) => !p.saw && p.kind !== "board";
+  return n.pieces.some((p) => !routed(p)) ? { ...n, pieces: n.pieces.filter(routed) } : n;
+}
+
+/** The boards of a nesting (lumber): cut on a miter saw and by hand, with no CNC file. */
+export function boardShare(n: Nesting): Nesting {
+  return { ...n, pieces: n.pieces.filter((p) => p.kind === "board") };
 }
 
 /** The track saw's share: the sheets too large parts went to (none without an overflow). */
@@ -362,8 +375,11 @@ export function cncFileName(n: Nesting, index: number): string {
   return `${safeName(`${num} ${material}${safeName(piece.stock, 60)} - ${place}`, 240)}.dxf`;
 }
 
+/** Said of a sheet whose parts a skin holds (c2dJob.ts): its refusal comes with a button for tabs. */
+export const HELD_BY_SKIN = "you hold the parts with a skin";
+
 export interface NestProblem {
-  kind: "unplaced" | "glued" | "material" | "spacing" | "nobit" | "thickness" | "cuts" | "footprint" | "toolfit" | "sheetcheck" | "measure";
+  kind: "unplaced" | "glued" | "material" | "spacing" | "nobit" | "thickness" | "cuts" | "footprint" | "toolfit" | "sheetcheck" | "measure" | "lumber";
   tag: string;
   name: string;
   /** One short line. */
@@ -374,6 +390,8 @@ export interface NestProblem {
   sheet?: { stock: string; drawn: number };
   /** A tool problem a bit in the library would fix: which bit, for which kind of layer. */
   bit?: { kind: string; id: string; name: string };
+  /** The same, for a bit to be replaced on every job it has. */
+  bits?: { kind: string; id: string; name: string }[];
 }
 
 /**
@@ -408,9 +426,15 @@ function thicknessText(m: ThicknessMismatch, units: Units): string {
  * - a part whose material names a sheet it is not on, because that sheet is another
  *   thickness: the nester quietly took the first sheet that fits instead.
  */
-export function nestProblems(n: Nesting, units: Units, reason: (u: Nesting["unplaced"][number]) => string): NestProblem[] {
-  const out: NestProblem[] = n.unplaced.map((u) => ({ kind: "unplaced" as const, tag: u.tag, name: u.name, text: reason(u) }));
+export function nestProblems(n: Nesting, units: Units, reason: (u: Nesting["unplaced"][number], units: Units) => string): NestProblem[] {
+  const out: NestProblem[] = n.unplaced.map((u) => ({ kind: "unplaced" as const, tag: u.tag, name: u.name, text: reason(u, units) }));
   for (const g of n.glue_ups ?? []) out.push({ kind: "glued", tag: g.tag, name: g.name, text: `glued up from ${g.widths.length} strips of ${g.stock}: its cuts are not on the strips` });
+  // Lumber ripped from a wider board: the ladder's 2x4s are bought, not made from a 6 in board.
+  for (const p of n.pieces) {
+    if (p.kind !== "board" || p.material !== BASE_LUMBER_MATERIAL) continue;
+    const q = p.placements.find((x) => !x.strip && x.size[1] < p.width - 1e-4);
+    if (q) out.push({ kind: "lumber", tag: q.tag, name: q.name, text: `Base lumber is ripped from ${p.stock}: buy 2x4s instead.` });
+  }
   const defaults = n.library.defaults ?? {};
   for (const p of n.pieces) {
     const want = p.material ? defaults[p.material] : undefined;
@@ -423,6 +447,34 @@ export function nestProblems(n: Nesting, units: Units, reason: (u: Nesting["unpl
     }
   }
   return out;
+}
+
+/** The ladder base's lumber, named as the cabinet plugin names it (plugins/cabinet-generator/row.js
+ * `BASE_LUMBER.name`). It must match that name: the plugin's parts are sent to this material. */
+export const BASE_LUMBER_MATERIAL = "Base lumber";
+
+/** The stick the ladder base is cut from, named by its size. Its sizes are starting values: the
+ * usual dry dressed 2x4 (1 1/2 x 3 1/2 in, 96 in long, 38 x 89 x 2400 mm). No standard was read (the
+ * PS 20 pages could not be fetched). Measure yours and edit the stock. */
+const LUMBER_STOCK = (metric: boolean): StockDef =>
+  metric
+    ? { name: "38 x 89 x 2400", kind: "board", thickness: 0.038, width: 0.089, length: 2.4, nominal: null, grain: "length" }
+    : { name: "2x4 x 96", kind: "board", thickness: 1.5 * 0.0254, width: 3.5 * 0.0254, length: 96 * 0.0254, nominal: null, grain: "length" };
+
+/** The 2x4 stick the library has, or the one that would be added when no stock of that name is
+ * there. A stock of that name with other sizes is kept as it is: the owner may have typed measured
+ * sizes. */
+export function lumberStock(lib: StockLibrary, metric: boolean): { stock: StockDef; add: boolean } {
+  const want = LUMBER_STOCK(metric);
+  const have = lib.stocks.find((x) => x.name.trim().toLowerCase() === want.name.toLowerCase());
+  return have ? { stock: have, add: false } : { stock: want, add: true };
+}
+
+/** The ops that make the ladder base come from the 2x4 stick: the stick added when missing, and
+ * `Base lumber` set to it. Shared by Project setup and the fix offered for a ripped ladder. */
+export function lumberOps(lib: StockLibrary, metric: boolean): KernelOp[] {
+  const { stock, add } = lumberStock(lib, metric);
+  return [...(add ? [{ op: "define_stock" as const, stock, replace: null }] : []), { op: "set_material_stock", material: BASE_LUMBER_MATERIAL, stock: stock.name }];
 }
 
 /** Whether anything measured is more than a plain rectangle: a pocket, a hole, an opening or
@@ -475,7 +527,13 @@ export function routerSheetProblems(n: Nesting, units: Units): NestProblem[] {
   const fp = n.settings.sheetSize;
   if (!fp) return [];
   const same = (a: number, b: number) => Math.abs(a - b) <= 1e-6;
-  const fits = (p: StockPiece) => (same(p.width, fp.width) && same(p.length, fp.length)) || (same(p.width, fp.length) && same(p.length, fp.width));
+  const full = (p: Pick<StockPiece,"width"|"length">) => (same(p.width, fp.width) && same(p.length, fp.length)) || (!n.settings.blank && same(p.width, fp.length) && same(p.length, fp.width));
+  const fits = (p: StockPiece) => {
+    if (full(p)) return true;
+    const b=n.settings.blank, stock=n.library.stocks.find(s=>s.name===p.stock);
+    return b && stock && full(stock) && (b.x ? same(p.width,stock.width) && same(p.length,b.size) && b.size<stock.length
+      : same(p.length,stock.length) && same(p.width,b.size) && b.size<stock.width);
+  };
   const size = (a: number, b: number) => `${fineU(Math.min(a, b), units).replace(/ (in|mm)$/, "")} x ${fineU(Math.max(a, b), units)}`;
   const defaults = n.library.defaults ?? {};
   const groups = new Map<string, { piece: StockPiece; sheets: number; tags: string[] }>();
@@ -595,7 +653,7 @@ export function spacingProblem(n: Nesting, units: Units, chosen: SpacingBit | nu
  * Null when a bit is chosen or no router sheet has a part. */
 export function bitProblem(n: Nesting, chosen: SpacingBit | null): NestProblem | null {
   if (chosen || !n.pieces.some((p) => !p.saw && p.placements.length > 0)) return null;
-  return { kind: "nobit", tag: "", name: "Profile bit", text: "choose the bit that cuts the outlines." };
+  return { kind: "nobit", tag: "", name: "Outline bit", text: "choose the bit that cuts the outlines." };
 }
 
 /** The kinds nothing is saved for: no "Save anyway". Each has a fix or a way back. */

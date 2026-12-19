@@ -6,9 +6,10 @@ import { applyProject, clearModel, generateAny } from "./project";
 // Project heights in the running app: presets start at them, a cabinet that is off is fixed with a
 // button, and the room's runs are set to them. The numbers are docs/PROJECT-DEFAULTS.md's worked ones:
 // ceiling 96 in, gap 3, counter 36, slab 30 mm, ladder 3 1/2, uppers from 54, on a ladder base.
+// The box is rounded down to 1/16 in: 36 - 1.1811 - 3 1/2 = 31.3189 in makes 31 5/16, shimmed up to the counter.
 
-const TOP = 36 - 30 / 25.4; // the cabinets' tops
-const BASE = TOP - 3.5;
+const BASE = Math.floor((36 - 30 / 25.4 - 3.5) * 16) / 16;
+const TOP = BASE + 3.5; // the cabinets' tops
 const PROJECT = { carcass: "0.752", base: "frame", heights: true } as const;
 const tall = async (page: Page) => {
   const e = await extentOf(page);
@@ -29,15 +30,16 @@ test("a cabinet made before is fixed with a button, and new ones start at the pr
   await expect.poll(() => tall(page)).toBeCloseTo(BASE, 2);
   await expect(page.locator(`[data-panel="${rows}"] [data-action$="_height"]`)).toHaveCount(0);
 
-  for (const [preset, high] of [["base", BASE], ["wall", 39], ["tall", 89.5]] as const) {
+  // A new floor cabinet stands on its ladder at once, so its top is the project's: the cabinets' tops, and 3 in under the ceiling.
+  for (const [preset, high] of [["base", TOP], ["wall", 39], ["tall", 93]] as const) {
     await clearModel(page);
     await fld(page, panel, "preset").selectOption(preset);
     await generateAny(page);
-    expect(await tall(page), preset).toBeCloseTo(high, 2);
+    await expect.poll(() => tall(page), { message: preset }).toBeCloseTo(high, 2);
   }
 });
 
-test("Set runs to the project's heights moves a run's countertop, and the line goes away", async ({ page }) => {
+test("Set runs and top to the project's heights moves a run's countertop, and the line goes away", async ({ page }) => {
   test.setTimeout(120_000);
   await start(page, true);
   await drawRoom(page);
@@ -48,7 +50,7 @@ test("Set runs to the project's heights moves a run's countertop, and the line g
   await generateAny(page);
   await applyProject(page, PROJECT);
 
-  const set = page.locator(`[data-panel="${roomPanel}"]`).getByRole("button", { name: "Set runs to the project's heights" });
+  const set = page.locator(`[data-panel="${roomPanel}"]`).getByRole("button", { name: "Set runs and top to the project's heights" });
   await set.click();
   await expect.poll(counter).toBeCloseTo(TOP, 2);
   await expect(set).toHaveCount(0);

@@ -19,7 +19,7 @@ The design behind it is [ADR-0009](adr/0009-plugin-api.md).
 - [The manifest](#the-manifest)
 - [Permissions](#permissions)
 - [Lifecycle](#lifecycle)
-- [The API](#the-api): [model](#sawhorsemodel), [batches](#changing-the-model-batches), [ui](#sawhorseui), [panels](#panels), [tools](#tools), [units](#sawhorseunits), [geometry](#sawhorsegeometry), [events](#sawhorseevents), [storage](#sawhorsestorage), [file](#sawhorsefile), [net](#sawhorsenet), [log](#log-and-the-developer-console)
+- [The API](#the-api): [model](#sawhorsemodel), [batches](#changing-the-model-batches), [ui](#sawhorseui), [panels](#panels), [tools](#tools), [units](#sawhorseunits), [geometry](#sawhorsegeometry), [following a transform](#following-a-transform), [asking another plugin](#asking-another-plugin), [events](#sawhorseevents), [storage](#sawhorsestorage), [file](#sawhorsefile), [net](#sawhorsenet), [log](#log-and-the-developer-console)
 - [Ops a batch can hold](#ops-a-batch-can-hold)
 - [What a plugin cannot do](#what-a-plugin-cannot-do)
 - [Checking, packing, installing](#checking-packing-installing)
@@ -90,7 +90,8 @@ Everything is in metres, Z up, like the kernel. Show and read lengths with [`uni
 | `author`, `license` | yes | Shown in the pane. |
 | `permissions` | yes | What it may do (below). An empty list is fine. |
 | `net` | with `net` | What it may reach, each entry one origin: a host over https on the default port (`"api.example.com"`; `"*.example.org"` for its subdomains only), an origin with its scheme and port (`"https://api.example.com:8443"`, `"http://localhost:3000"`), or `"localhost"` for any port of it. No path; http only for localhost; no wildcard on a public suffix ([sawhorse.net](#sawhorsenet)). |
-| `contributes` | no | What it adds: `commands`, `panels`, `tools`, `menus`, `shortcuts` (below). Anything here needs the `ui` permission. |
+| `asks` | with `plugins` | What it may ask of other plugins: `[{ "plugin": "com.sawhorse3d.cabinet-generator", "request": "make-on-run" }]`, another plugin's id and the id of a request it answers. At most 16; no pair twice; never its own id. See [Asking another plugin](#asking-another-plugin). |
+| `contributes` | no | What it adds: `commands`, `panels`, `tools`, `menus`, `shortcuts` (below). Anything here but `requests` needs the `ui` permission. `requests`, what it answers when another plugin asks, needs `plugins` instead. |
 | `entry` | no | The module the app loads. Default `main.js`. |
 | `homepage` | no | An `https://` address. |
 
@@ -101,14 +102,16 @@ Everything is in metres, Z up, like the kernel. Show and read lengths with [`uni
   "commands": [{ "id": "generate", "title": "Generate Cabinet" }],
   "panels": [{ "id": "cabinet", "title": "Cabinet" }],
   "tools": [{ "id": "drill", "title": "Pins", "hint": "Hover a face, click to drill.", "vcb": "Count, pitch, dia", "icon": "M6 3h12v18H6z" }],
-  "menus": [{ "command": "generate", "group": "Make" }],
+  "menus": [{ "command": "generate", "group": "Make" }, { "command": "against-face", "where": "view", "on": "face" }],
   "shortcuts": [{ "command": "generate", "key": "Alt+Shift+C" }, { "tool": "drill", "key": "Alt+Shift+P" }]
 }
 ```
 
 - Ids are lower-case letters, digits and dashes, starting with a letter.
+- `requests`, `[{ "id": "make-on-run", "title": "Make cabinets on a run" }]`, is what this plugin answers for other plugins (at most 16, ids unique, a title of 1 to 64 characters). It needs `plugins`, not `ui`: a plugin that only answers has no window. Both lists, `asks` and `requests`, are empty when left out, and a manifest without them reads exactly as it did.
 - A tool's `vcb` is the Value Control Box label while it is active (without one the box is read-only); `icon` is SVG path data in a 24 x 24 box, drawn with the app's stroke (no other markup is accepted).
 - Commands appear in the Plugins menu under the plugin's name (with their shortcut); tools appear there too, and in the rail's plugin group.
+- A `menus` entry goes in the Plugins menu (`"where": "plugins"`, the default; `group` sorts it there) or in the 3D view's right-click menu (`"where": "view"`). A view line shows only for a running plugin, after the app's own items; `"on": "face"` shows it only when the right-click landed on a face of a solid, `"on": "any"` (the default) for any right-click that opens the menu. `on` needs `"where": "view"`, `group` does not go with it (the view menu has one group for each plugin), and a plugin may add at most 8 view lines. A view line is told what was clicked, so the manifest needs `model.read` as well as `ui`, and is refused without it. The command is told what was clicked and what was selected before ([From the view's right-click menu](#from-the-views-right-click-menu)).
 - A shortcut needs Ctrl, Alt or Meta and one letter, digit or F1 to F12. Single keys belong to the built-in tools. The app's own Ctrl shortcuts (Z, Y, S, O, I, A, G) win.
 
 ## Permissions
@@ -117,18 +120,19 @@ Declared in `permissions`, listed in the dialog the person sees before enabling,
 
 | Permission | Lets the plugin | API |
 |---|---|---|
-| `model.read` | read solids, groups and components, faces, the tree, the selection, materials, the cut list, and change the selection (`model.select`: what the person's next Delete or Move acts on); hear `selectionChanged`, `documentChanged`, `documentOpened`; see the model under the pointer in its tools' events (`snap`, `picked`) | `model.*` reads, `model.select`, those events, tool events in full |
-| `model.write` | change the model, one named undo step per batch, validated by the kernel | `batch.commit()` |
-| `ui` | panels, commands, tools, menus, shortcuts, messages, prompts and confirms; hear `toolChanged`. A tool follows the pointer, but without `model.read` its events carry nothing of the model ([Tools](#tools)) | `ui.*` |
+| `model.read` | read solids, groups and components, faces, the tree, the selection, materials, the cut list, and change the selection (`model.select`: what the person's next Delete or Move acts on); hear `selectionChanged`, `documentChanged`, `documentOpened`; see the model under the pointer in its tools' events (`snap`, `picked`) and at a right-click that chose one of its lines in the view's menu (`at`) | `model.*` reads, `model.select`, those events, tool events in full, `at` |
+| `model.write` | change the model, one named undo step per batch, validated by the kernel | `batch.commit()`, `model.followTransforms`, `model.followDeletes` (also needs read) |
+| `ui` | panels, commands, tools, menus (the Plugins menu, and with `model.read` lines in the 3D view's right-click menu), shortcuts, messages, prompts and confirms; hear `toolChanged`. A tool follows the pointer, but without `model.read` its events carry nothing of the model ([Tools](#tools)) | `ui.*` |
 | `storage` | a small store of its own: per app (256 KB) and inside the document (64 KB, saved in the `.shz`) | `storage.app`, `storage.document` |
 | `file` | save and open files, only through the app's save and open dialogs, where the person picks the file | `file.save`, `file.open` |
 | `net` | requests to the hosts in `net`, over https, without cookies or credentials, through the app | `net.fetch`, and a global `fetch` |
+| `plugins` | ask the plugins listed in `asks` to do what they offer, and answer plugins that ask (`contributes.requests`); what it tells them is up to it. Needs `asks` or `contributes.requests` to be listed, as `net` needs its hosts | `plugin.ask`, `plugin.answer` ([Asking another plugin](#asking-another-plugin)) |
 
 Without `net` there is no `fetch` in the sandbox at all, and no other way out (see [What a plugin cannot do](#what-a-plugin-cannot-do)).
 
-**A grant is what the person saw, and never grows by itself.** It records the permissions and the `net` entries the dialog listed; when a plugin's files ask for less (a sample updated with the app, a folder you are working on), the grant shrinks to match, so a permission or a host dropped and asked for again later shows the dialog again.
+**A grant is what the person saw, and never grows by itself.** It records the permissions, the `net` entries and the `asks` the dialog listed (under "Work with other plugins" the dialog lists each ask as "Ask <plugin id>: <request id>" and each request the plugin answers as "Answer: <title>"; a plugin that only answers needs no record beyond the permission); when a plugin's files ask for less (a sample updated with the app, a folder you are working on), the grant shrinks to match, so a permission, a host or an ask dropped and asked for again later shows the dialog again. A grant saved before `asks` existed has none: it covers a plugin that asks nothing, and a plugin whose files add an ask is off until enabled again, with the message naming it.
 
-**A grant is for the files the person enabled**, not for the plugin's id. The app keeps a SHA-256 of the package (every file, its path and contents) with the grant. A different package with the same id (an update, a replacement zip, a zip that takes a bundled sample's id) is listed **Off**, with "These are not the files you enabled: enable it again to let it run", until the person enables it again and sees what it asks for; the dialog says when it takes a bundled sample's place. When a new version also asks for more than was granted, the message lists what is new. Two sources keep their grant when their files change, because the person chose the source rather than a build of it: a bundled sample updated with the app, and a folder loaded with Load unpacked folder on the desktop (Reload reads it again while you work on it).
+**A grant is for the files the person enabled**, not for the plugin's id. The app keeps a SHA-256 of the package (every file, its path and contents) with the grant. A different package with the same id (an update, a replacement zip, a zip that takes a bundled sample's id) is listed **Off**, with "These are not the files you enabled: enable it again to let it run", until the person enables it again and sees what it asks for; the dialog says when it takes a bundled sample's place. When a new version also asks for more than was granted, the message lists what is new. For the files the grant still holds for (a bundled sample updated with the app, an unpacked folder) the app does not wait for the Plugins pane: at start it opens that plugin's enable dialog, headed "Enable … again?", with each permission that is new, or holds something new, marked **new**. Enable grants it; Cancel leaves it off and the status line says where to turn it on. The grant still never grows by itself. Two sources keep their grant when their files change, because the person chose the source rather than a build of it: a bundled sample updated with the app, and a folder loaded with Load unpacked folder on the desktop (Reload reads it again while you work on it).
 
 ## Lifecycle
 
@@ -151,7 +155,7 @@ The types, with every call's permission, are in [`packages/plugin-api/index.d.ts
 
 Calls that talk to the app return promises. `units` and `geometry` are local and synchronous. Values crossing to the app must be plain data: numbers, strings, booleans, `null`, lists, plain objects and `Uint8Array` (fields that are `undefined` are left out).
 
-**Errors.** A call that talks to the app never throws for a refusal: its promise **rejects with a `PluginApiError`** (import it from `"sawhorse"`), whose `code` says why: `"permission"` (plugin.json does not ask for what the call needs), `"invalid"` (a parameter the app cannot use, including one that is not plain data: it is refused before anything is sent), `"too_large"` (the call, or the app's answer to it, is over the [message budget](#the-message-budget)), `"not_found"`, `"busy"` (too many calls at once or too fast: try again later), `"stopped"` (the plugin was stopped while the call waited), `"timeout"` (a save, open or dialog nobody answered for 5 minutes), `"user_activation"` (`file.open` without the person's click, in the browser), `"unknown"` (no such call), `"send_failed"` (the message could not be sent at all, for instance after the plugin was stopped) and `"refused"` (anything else the app said no to). Building a batch step by step (`model.batch(...)`, `b.op(...)`) is local and throws at the line with the mistake; `commit()` rejects.
+**Errors.** A call that talks to the app never throws for a refusal: its promise **rejects with a `PluginApiError`** (import it from `"sawhorse"`), whose `code` says why: `"permission"` (plugin.json does not ask for what the call needs), `"invalid"` (a parameter the app cannot use, including one that is not plain data: it is refused before anything is sent), `"too_large"` (the call, or the app's answer to it, is over the [message budget](#the-message-budget)), `"not_found"`, `"busy"` (too many calls at once, or still too fast after 20 s of trying again), `"stopped"` (the plugin was stopped while the call waited), `"timeout"` (a save, open or dialog nobody answered for 5 minutes), `"user_activation"` (`file.open` without the person's click, in the browser), `"unknown"` (no such call), `"send_failed"` (the message could not be sent at all, for instance after the plugin was stopped) and `"refused"` (anything else the app said no to). Building a batch step by step (`model.batch(...)`, `b.op(...)`) is local and throws at the line with the mistake; `commit()` rejects.
 
 ```js
 import { storage, PluginApiError } from "sawhorse";
@@ -171,8 +175,8 @@ Every call, answer, callback and event is one message, serialized once by its se
 |---|---|
 | One message | 4 MB. `file.save` and the answer to `file.open`: 34 MB (a 32 MB file). `net.fetch`: 12 MB (a 10 MB body or answer). A plugin's modules at start: 24 MB in all. |
 | Values | strings up to 4 M characters, byte arrays up to 32 MB (a `Uint8Array` that views part of a larger buffer sends only its own bytes; one over a `SharedArrayBuffer` or a resizable buffer is refused), 1,000,000 values, nested 64 deep, object keys up to 256 characters, no `__proto__` key, lists without holes or extra properties. |
-| Rate | 300 messages a second (bursts of 100); above that requests are refused with `"busy"`, and ten seconds' worth in one second stops the plugin. The time the app spends on a plugin's messages is measured too: more than a quarter of every second for five seconds stops it. |
-| Waiting at once | 64 requests; 4 batches; 4 `net.fetch`; one `file.save` or `file.open`; one `ui.prompt` or `ui.confirm`. Stopping a plugin drops its queued batches, closes its dialog and cancels its downloads. |
+| Rate | 300 messages a second (bursts of 100); above that a request waits and goes again when there is room, in the order asked, and rejects with `"busy"` after 20 s; ten seconds' worth in one second stops the plugin. The time the app spends on a plugin's messages is measured too: more than a quarter of every second for five seconds stops it. |
+| Waiting at once | 64 requests; 4 batches; 4 `net.fetch`; 4 `plugin.ask`; one `file.save` or `file.open`; one `ui.prompt` or `ui.confirm`. Stopping a plugin drops its queued batches, closes its dialog and cancels its downloads. |
 
 A call over the budget rejects with `code: "too_large"` and sends nothing; an answer the app cannot fit in the budget (a `model.solids()` of a huge model, say) rejects the call the same way, so your promise always settles. An event too large to deliver is dropped with a line in your console.
 
@@ -191,6 +195,8 @@ const defs = await model.definitions(); // components: { id, name, instances, so
 const tree = await model.tree(); // { kind: "model", children: [{ kind: "instance", id, label, open?, children }, ...] }
 const sel = await model.selection(); // [{ kind: "solid", id } | { kind: "instance", id } | { kind: "face", solid, face } | ...]
 await model.select([{ kind: "instance", id: nodes[0].id }]);
+// To restore a selection after replacing an object, respect any intervening selection.
+await model.select([{ kind: "instance", id: nodes[0].id }], { ifEmpty: true });
 const box = await model.bounds(); // { min, max } round everything, or round given items; null when empty
 const mats = await model.materials(); // [{ name, color: [r, g, b, a], texture, ... }]
 const cut = await model.cutList({ rounding: "sixteenth", visibleOnly: false }); // { rows: [{ name, qty, thickness, width, length, material, grain, sheet, boardFeet, area, shaped, handed, hidden, bom }], totals, hash }
@@ -200,7 +206,7 @@ const cut = await model.cutList({ rounding: "sixteenth", visibleOnly: false }); 
 
 ### Changing the model: batches
 
-Every change is a **batch**: collect ops, then `commit()`. The app applies the whole batch through the kernel as **one undo step named after the batch** ("Undone: Generate cabinet"), validated like any edit. If any op is refused, nothing changes and `commit()` rejects with the reason, naming the op ("op 3 (push_pull): no face #12 on this object"). `commit()` needs `model.write`. The kernel's reason names the model, so a plugin with `model.write` but not `model.read` hears only which op was refused ("op 3 was refused; nothing changed ..."); the person still sees the whole reason in the status line. A batch's outcomes (the ids it made) come back either way: placeholders need them.
+Every change is a **batch**: collect ops, then `commit()`. The app applies the whole batch through the kernel as **one undo step named after the batch** ("Undone: Generate cabinet"), validated like any edit. If any op is refused, nothing changes and `commit()` rejects with the reason, naming the op ("op 3 (push_pull): no face #12 on this object"). An op that does not read says why, in serde's words: an op name the kernel does not know gives "op 3: not an op the kernel knows (...)" (an op with no `op`, or one that is not text, is refused before it is sent); a known op with a field missing names it ("op 3 (array): missing field `count`"), and one with a field of the wrong kind names the field when it is the only one wrong or missing ("op 3 (array): field `count`: invalid type: ..."). Fields an op does not have are ignored, so a misspelt optional field reads as left out: `transform`, `copy` or `array` with neither `objects` nor `nodes` is refused with "nothing is selected to transform (`objects` and `nodes` are both empty or left out)". `commit()` needs `model.write`. The kernel's reason names the model, so a plugin with `model.write` but not `model.read` hears only which op was refused ("op 3 was refused; nothing changed ..."); the person still sees the whole reason in the status line. A batch's outcomes (the ids it made) come back either way: placeholders need them.
 
 ```js
 const b = model.batch("Make a shelf");
@@ -247,6 +253,59 @@ b.setMaterial(7, "Walnut");
 b.setTag([{ object: 7 }], "Shelves");
 ```
 
+### Following an editor deletion
+
+`model.followDeletes((nodes, batch) => …)` requires both `model.read` and `model.write`. The editor sends the selected node IDs before a deletion. Use the same batch and optional completion callback as for transforms. Only add changes for related parts. The editor already deletes the nodes it sends. A thrown error cancels the whole edit. Undo, redo and plugin batches skip this hook so replacing a cabinet during an edit leaves its supports intact.
+
+### Following a transform
+
+A plugin whose parts must move with others (a base frame that goes with its cabinet) listens before a transform is committed, not after: `model.followTransforms(handler)` (`model.write`). When the person moves, turns or otherwise transforms instances (the Move, Rotate and other tools that commit a transform of nodes), the app asks each follower, with `(move, batch)`: `move.nodes` are the instances, `move.transform` is the transform (in each node's parent's axes, as the `transform` op takes it). The handler adds ops to `batch` (`batch.op(...)`, the same kinds as above, placeholders included) and may return a function that hears the outcome, `(result) => ...`, with `result.value(p)` for its own placeholders. Its ops are applied in the same batch as the transform, after it: **one undo step** undoes the move and the follower's change together, the file's log is ordinary ops, and a refusal anywhere changes nothing. A follower that adds nothing leaves the transform as it was. A follower that throws refuses the transform (the status line says why). Another plugin's `model.batch` that holds one `transform` of nodes (the room's Place, Add to run or Pack) asks the followers the same way: their ops ride in that batch, and a refusal refuses the batch (the plugin hears `not moved: …`, with the reason when it may read the model). A plugin does not follow its own batch: what it moves, it moves whole.
+
+The handler runs as the transform is about to be committed, so it should answer quickly: it reads the model (`model.nodes()` and so on) and returns; it may not commit anything itself (`batch.commit` is not there). Copies (Copy, Array) and sketch geometry do not ask followers. A plugin with no follower costs nothing: the app checks for followers before it asks.
+
+### Asking another plugin
+
+A plugin can ask another to do something it offers, through the app. Both sides say so in their manifests and the person sees both lists before enabling either (the permission is `plugins`, "Work with other plugins").
+
+```json
+// The plugin that answers:
+"permissions": ["plugins"],
+"contributes": { "requests": [{ "id": "make-on-run", "title": "Make cabinets on a run" }] }
+
+// The plugin that asks:
+"permissions": ["plugins"],
+"asks": [{ "plugin": "com.sawhorse3d.cabinet-generator", "request": "make-on-run" }]
+```
+
+```js
+import { plugin } from "sawhorse";
+
+// The asking plugin:
+const answer = await plugin.ask("com.sawhorse3d.cabinet-generator", "make-on-run", { run: "B", count: 2 });
+
+// The answering plugin, at the top level (as registerCommand is):
+await plugin.answer("make-on-run", async (data, from) => {
+  // from: { id, name } of the asking plugin, as the app knows it (not as the asker says)
+  return { made: 2 };
+});
+```
+
+`plugin.ask(pluginId, requestId, data?)` resolves to the answer: plain data, or `null` when the handler returns nothing. `plugin.answer(requestId, handler)` rejects with `"permission"` without `plugins` and with `"invalid"` for an id `contributes.requests` does not declare; registering the same id again replaces the handler. When a plugin stops, its answers go with it (a plugin that comes back registers them again).
+
+**What an ask rejects with** (a `PluginApiError`; `e.code`):
+
+| Code | When |
+|---|---|
+| `"permission"` | The asker's manifest has no `plugins` permission, or does not list this pair under `asks`. |
+| `"not_found"` | No running plugin has that id, or it does not declare the request, or it has not registered an answer for it yet. One code; the message says which. An ask is not an event: a plugin that is not running is never started by one. |
+| `"refused"` | The handler threw. The message is the handler's error message, cut like the others, after the answering plugin's name ("Cabinet generator: no room on run B"). |
+| `"stopped"` | The answering plugin stopped (or crashed) while the ask waited. |
+| `"too_large"`, `"invalid"` | The data or the answer is over the message budget (4 MB) or is not plain data. An answer a handler returns that cannot be sent is a `"refused"` that says so (the answering plugin's own side could not send it). |
+| `"busy"` | Four asks of this plugin are already waiting, or the request rate (300 a second) was passed for 20 s. Two plugins that ask each other in a circle meet this limit: the fifth ask of either is refused. |
+| `"timeout"` | No answer in 5 minutes, the time a dialog is given. **After a timeout the answering plugin may still finish what it was doing**: the ask is given up, not undone, and its late answer is dropped. |
+
+**What crosses.** Plain data only, in both directions: the same values as any message (see [The message budget](#the-message-budget)), nothing else. The app adds nothing to the data or the answer, and nothing about the model. The asking plugin gets none of the answering plugin's permissions: what the answering plugin does, it does under its own, as its own batch (its own undo step, its own name in the status line), and it decides what it tells back. The time the answering plugin takes is its own: the asker is charged only for the app's work on the messages, as for any request. The person sees what each plugin asks of others, and what each answers, in the enable dialog ("Ask <plugin id>: <request id>", "Answer: <title>"), and a plugin that later lists an ask the grant does not hold is off until enabled again.
+
 ### Ops a batch can hold
 
 Any op of the kernel's op log ([`src/kernel/types.ts`](../src/kernel/types.ts) `KernelOp`, the same JSON the `.shz` history and the golden files use), except `undo`, `redo`, `batch`, `set_context`, `leave_context` and `restore`: history and navigation belong to the person. Lengths in metres, ids from the API or placeholders. The ones plugins reach for most:
@@ -259,9 +318,10 @@ Any op of the kernel's op log ([`src/kernel/types.ts`](../src/kernel/types.ts) `
 | `extrude` | `sketch`, `region`, `distance` | `{ object }` |
 | `push_pull`, `push_pull_new_face` | `object`, `face`, `distance` (negative pushes in, through the far side cuts through) | |
 | `import` | `items` (polygon soups), `definitions`, `nodes` (components and groups), `materials` | `{ objects, meshes, groups, sketches, notes }` |
-| `transform`, `copy`, `array` | `objects`, `nodes`, `xform` (and `count`) | `{ objects, nodes }` |
+| `transform`, `copy`, `array` | `objects` and `nodes` (each empty when left out), `xform` (and `count`) | `{ objects, nodes }` |
 | `transform_sketch` | `sketch`; `points` (world), `edges` (pairs of world ends), `regions`; `xform`; `copy` and `count` for copies and arrays (sketch geometry, [ADR-0012](adr/0012-moving-sketch-geometry.md)) | `{ sketch, regions }`, or `{ regions }` for copies: (sketch, region) pairs |
 | `make_group`, `make_component`, `make_unique`, `explode` | `items` / `node`, `name` | `{ group }`, `{ instance, definition }` ... |
+| `move_into` | `items` (directly in the open context), `into`: a group's id, or `null` for the model ([#117](https://github.com/sawhorse3d/sawhorse/issues/117), [ADR-0005](adr/0005-groups-components.md)) | `{ into, objects, nodes }`. A batch cannot open or close a group, so it works on what is directly in the group the person has open: with the model open (as it usually is), a plugin moves top-level items into a group and cannot take one out; with a group open, it can move what is directly in that group into another group or out to the model |
 | `rename`, `rename_definition` | `item` / `definition`, `name` | |
 | `delete_object`, `delete_node` | `object` / `node` | |
 | `set_hidden`, `set_locked`, `tag_items`, `create_tag` | `items`, ... | |
@@ -284,6 +344,22 @@ const name = await ui.prompt({ title: "Name it", label: "Name", value: "Shelf" }
 const ok = await ui.confirm({ title: "Replace it?", text: "The selected cabinet is replaced.", ok: "Replace" }); // boolean
 await ui.activateTool("drill"); // one of this plugin's tools
 ```
+
+**From the view's right-click menu.** A command that a `menus` entry puts in the 3D view's right-click menu (`"where": "view"`) is called with one argument, `at`. From the Plugins menu or a shortcut it is called with none.
+
+```js
+await ui.registerCommand({
+  id: "against-face", // contributes.menus: { "command": "against-face", "where": "view", "on": "face" }
+  run: (at) => {
+    // at is undefined from the Plugins menu or a shortcut.
+    const face = at?.snap?.surface;
+    if (face?.at.kind === "face") use(face.at.solid, face.at.face, face.frame);
+    const before = at?.selection; // [{ kind: "solid", id: 7 }, ...]
+  },
+});
+```
+
+`at.ray`, `at.snap` and `at.picked` are what a tool's click event carries for that point, in the same shapes (`ToolEvent` in [`index.d.ts`](../packages/plugin-api/index.d.ts)), made by the same code. `at.selection` is the selection as it was before the right-click, in the shape `model.selection()` returns: a right-click on something outside the selection selects it first, as Select does, so `model.selection()` then gives that, not what the person had. The line's text is the command's `title` followed by the plugin's name in brackets ("Snap to face (Room layout)"), so it cannot pass for the app's own. The lines are worked out when the menu opens, from the manifests; no plugin is called until one is chosen, and a plugin that stopped by then gets "<name> is not running." in the status line. A plugin's tools get no right-button events.
 
 Dialogs are the app's, titled with the plugin's name ("from Cabinet generator"), and a plugin's lines in the status bar start with its name (`ui.notify`, a tool's `status`, a tool's hint), so a plugin cannot pass itself off as the app; for the same reason a plugin may not be named Sawhorse.
 
@@ -470,6 +546,7 @@ So a plugin cannot:
 - **Keep data elsewhere.** IndexedDB, Cache Storage, the origin private file system, the older sandboxed file systems (`webkitRequestFileSystem` and its synchronous form), storage buckets and Web Locks are removed; use `storage`.
 - **Talk to other pages or start workers.** `BroadcastChannel`, `MessageChannel`, `Worker`, `SharedWorker` and raw `postMessage` are removed.
 - **Use devices.** `navigator` keeps only facts about the browser (`language`, `languages`, `hardwareConcurrency`, `onLine`, `platform`, `userAgent` and the like); USB, HID, serial, Bluetooth, permissions and the GPU are not there.
+- **Reach another plugin** except by `plugin.ask`, to a request that plugin declares and answers, listed in its own `asks` and shown to the person ([Asking another plugin](#asking-another-plugin)). There is no event between plugins, no shared storage and no way to start another plugin.
 - **Run on someone else's grant.** A grant belongs to the files the person enabled ([Permissions](#permissions)).
 - **Freeze the app.** It runs in its own thread; the watchdog stops it when it stops answering, and the app stops it when it sends too much, too fast, or keeps the app busy ([The message budget](#the-message-budget)). **Stop** in the Plugins pane ends it at any time.
 - **Exhaust the app's memory through messages.** Every message is measured before it is read, against the budget above; nothing a plugin claims (a list's length, a buffer's size) is allocated before the bytes show it is really there.
@@ -502,6 +579,8 @@ Under `plugins/` (the samples' rule) a missing `README.md` or `LICENSE` fails th
 | Open folder | shows the folder in your file manager | - |
 | **Uninstall** (an installed plugin) | removes the folder | removes it from this browser |
 | **Remove** (an unpacked folder or a session plugin) | takes it off the list; the folder stays | takes it off the list |
+
+On the desktop an install is put together in `<app data>/plugins-staging/` and then moved into `<app data>/plugins/`, so a failed install leaves the installed version as it was. Most installs leave nothing there. Something can be left when the app is closed in the middle of one, when a folder cannot be removed after the swap or after a failed install, and when a swap fails and the old version cannot be moved back (it then waits there). At the next start and the next install a plugin that had been moved away is put back, and what else the install made is removed once it is ten minutes old (a younger one may belong to an install running in another copy of the app, and waits for a later start). The app follows no link out of that folder; one that leads out of the app's data folder it cannot remove, and it stays ([#159](https://github.com/sawhorse3d/sawhorse/issues/159)).
 
 A zip may hold the folder's contents or the folder itself. Installing a zip whose `id` is already listed replaces that plugin, and the new files are off until they are enabled ([Permissions](#permissions)). The bundled samples are always listed; they cannot be uninstalled, only disabled, and one that a zip with its id replaced comes back when that plugin is uninstalled or removed.
 

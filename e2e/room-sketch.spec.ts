@@ -24,8 +24,8 @@ test("sketch a room, an invisible wall and runs, read the countertop area, raise
   test.setTimeout(180_000);
   await start(page, true);
   const shots = process.env.SKETCH_SHOTS;
-  // The sketch: the same typed room as the other specs, with Sketch the room.
-  await roomAction(page, "sketchWalls").click();
+  // The sketch: the same typed room as the other specs, painted as walls.
+  await roomAction(page, "paint_wall").click();
   await floorShown(page);
   await clickPt(page, [0, 0, 0]);
   await aim(page, [21, 0, 0], /^21\b/);
@@ -47,10 +47,11 @@ test("sketch a room, an invisible wall and runs, read the countertop area, raise
   await expect(panelEl(page).locator('[data-section="room"]')).toContainText("Sketch");
 
   // An invisible wall (dashed): three dashes for 16 in (a dash 4 in long every 6).
-  await roomAction(page, "drawLine").click();
+  await roomAction(page, "paint_line").click();
   await clickPt(page, [13, 26, 0]);
   await aim(page, [29, 26, 0], /^16\b/);
   await typeKeys(page, "16");
+  await page.keyboard.press("Escape");
   await expect.poll(async () => (await solids(page)).length).toBe(flat + 3);
   expect(await tallest(page)).toBeLessThan(0.1);
 
@@ -75,7 +76,7 @@ test("sketch a room, an invisible wall and runs, read the countertop area, raise
   await roomAction(page, "runAlong").click();
   await expect(table.locator("tbody tr")).toHaveCount(3);
   const rowsText = await table.locator("tbody tr").allInnerTexts();
-  expect(rowsText.map((r) => r.replace(/\s+/g, " "))).toEqual(["A Base 1 42 0 42", "B Base 2 18 0 18", "C Base H1b 16 0 16"]);
+  expect(rowsText.map((r) => r.replace(/\s+/g, " "))).toEqual(["A Base 1 42 in 0 42 in", "B Base 2 18 in 0 18 in", "C Base H1b 16 in 0 16 in"]);
 
   // The countertop area: a line per top, the total counting the corner once.
   await openRoomSection(page, "tops");
