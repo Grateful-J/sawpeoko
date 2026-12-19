@@ -1348,8 +1348,14 @@ export function App() {
   /** Open a .shz in place of the current model. */
   const openBytes = useCallback(
     async (file: PickedFile | SharedProject) => {
-      if (!(await confirmDiscard())) return;
+      const previous = sharedRef.current;
+      const outcome = await unsaved.ask();
+      if (!goesAhead(outcome)) return;
       const from = "version" in file ? file : null;
+      // Save in this prompt advances the selected shared project. It is already open.
+      // A different project or a stale row must still pass the server's version check.
+      if (outcome === "saved" && from && previous?.version === from.version &&
+          previous.name === from.name && sharedRef.current?.name === from.name && sharedRef.current.version !== from.version) return true;
       const epoch = documentEpoch.current;
       const f: PickedFile = "version" in file ? await (await import("./io/sharedProjects")).readShared(file) : file;
       if (epoch !== documentEpoch.current) return;
@@ -1400,7 +1406,7 @@ export function App() {
       setFitSeq((n) => n + 1);
       return true;
     },
-    [run, confirmDiscard, markClean, requestLine, changeTarget],
+    [run, unsaved, markClean, requestLine, changeTarget],
   );
 
   /** Route files (picked, dropped): a .shz opens, anything else is imported. */

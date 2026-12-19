@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, test, type Page } from "@playwright/test";
 import { start } from "../packages/shop-server/server.mjs";
 import { savedFiles } from "./saved-files";
+import { answerUnsaved, box } from "./helpers";
 
 // The app from the shop server (packages/shop-server, docs/HOME-ASSISTANT.md) as a phone or the
 // shop computer opens it: a plain-http address that is not this computer, so the browser treats
@@ -286,4 +287,56 @@ test("on the network port, Shop Mode says to send from the sidebar", async ({ pa
   expect(shop).toMatchObject({ send: false });
   const refused = await page.evaluate(async () => (await fetch("api/parts", { method: "PUT", headers: { "Content-Type": "application/json" }, body: "{}" })).status);
   expect(refused).toBe(403);
+});
+
+test("saving on the way to Assemble follows the saved revision and stale rows can be refreshed", async ({ page, browser }) => {
+  const url = `http://${HOST}:${sidebar}/api/hassio_ingress/${TOKEN}/?autosave=0&io=basic`;
+  const projects = async (p: Page) => {
+    await p.getByRole("button", { name: "File", exact: true }).click();
+    await p.getByRole("menuitem", { name: "Home Assistant projects…" }).click();
+    return p.getByRole("dialog", { name: "Home Assistant projects" });
+  };
+  await open(page, url);
+  const pc = await projects(page);
+  await pc.getByPlaceholder("Project name").fill("Shop table");
+  await pc.getByRole("button", { name: "Save to Home Assistant" }).click();
+  await expect(pc).toBeHidden();
+  const phone = await browser.newPage({ viewport: { width: 360, height: 760 } });
+  try {
+    await open(phone, url);
+    const list = await projects(phone);
+    await expect(list).toContainText("Shop table");
+    const row = list.locator("section").filter({ hasText: "Shop table" });
+    await box(page);
+    await projects(page);
+    await pc.locator("section").filter({ hasText: "Shop table" }).getByRole("button", { name: "Assemble" }).click();
+    await answerUnsaved(page, "Save");
+    await expect(page.getByRole("dialog", { name: "Shared assembly" })).toContainText("revision 2");
+
+    await row.getByRole("button", { name: "Open" }).click();
+    await expect(list.getByRole("alert")).toContainText("Refresh");
+    await list.getByRole("button", { name: "Refresh" }).click();
+    await expect(row).toContainText("Revision 2");
+    await list.getByRole("searchbox").fill("missing");
+    await expect(row).toBeHidden();
+    await list.getByRole("searchbox").fill("SHOP tab");
+    await expect(row).toBeVisible();
+    await list.getByPlaceholder("Project name").fill("shop TABLE");
+    await expect(list.getByRole("button", { name: "Save to Home Assistant" })).toBeDisabled();
+    expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await row.getByRole("button", { name: "Open" }).click();
+    await expect(phone.locator("main.vp")).toHaveAttribute("data-objects", "1");
+
+    await phone.route("**/api/projects", route => route.fulfill({ json: [{ saved: "broken" }] }));
+    await projects(phone);
+    await expect(list.getByRole("alert")).toContainText("Refresh");
+    await expect(row).toHaveCount(0);
+    await phone.route("**/api/projects", () => {});
+    await list.getByRole("button", { name: "Refresh" }).click();
+    await expect(list.getByRole("status")).toContainText("Contacting");
+    await list.getByRole("button", { name: "Close" }).click();
+    await expect(list).toBeHidden();
+  } finally {
+    await phone.close();
+  }
 });
