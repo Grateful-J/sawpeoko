@@ -1006,11 +1006,12 @@ export function cabinetDraft(s: ProjectSetup, tools: Tool[]): Record<string, Dra
  * The runner that was ordered (Blum 563H5330B, 21 in), for new cabinets: a cabinet too shallow for
  * it is refused, where Automatic would take a shorter runner nobody bought. Only in an inch
  * document, and only when the panel's draft has no other runner chosen.
+ * A saved zero explicitly selects Automatic, just as in migrateDraft.
  * @param kept the panel's settings as stored
  */
 export function orderedRunner(kept: unknown, metric: boolean): Record<string, DraftValue> {
   const k = (kept && typeof kept === "object" ? kept : {}) as Record<string, unknown>;
-  if (metric || k.catalog === "eu" || k.slides === "movento" || k.runner) return {};
+  if (metric || k.catalog === "eu" || k.slides === "movento" || k.runner || k.runner === 0) return {};
   return { catalog: "us", slides: "tandem", runner: 533 };
 }
 

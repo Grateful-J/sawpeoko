@@ -138,3 +138,20 @@ it("looks deeper for a specified runner, then clears the second shelf without ch
   expect(waysOut(typed, false, inches)).toEqual([]);
   expect(original).toEqual(start("open", { layout: "mixed", runner: 533 }));
 });
+
+it("keeps the ordered runner and clears the door screw when an inch draft takes the metric tall preset", () => {
+  const preset = applyPreset({ ...defaults(false), runner: 533 }, "tall", true);
+  const s = normalize({ ...preset, layout: "sections" }, true);
+  const deep = { ...s, depth: 0.59 };
+  expect(planCabinet(s, true).error).toContain("runner needs 557 mm");
+  expect(planCabinet(deep, true).error).toContain("screw head");
+  expect(planCabinet({ ...deep, doorPullEnd: 0.75 }, true).error).toContain("screw head");
+  const [offer] = waysOut(s, true, m => Math.round(1000 * m) + " mm");
+  expect(offer?.label).toBe("Make it 590 mm deep, door pulls 745 mm from the chosen end");
+  expect(offer.sizes).toEqual({ ...deep, doorPullEnd: 0.745 });
+  const planned = planCabinet(offer.sizes, true);
+  expect(planned.error).toBeNull();
+  expect(planned.runner?.part).toBe("563H5330B");
+  expect(fitReport("tall", planned, offer.sizes).rows.filter(row => row.level === "error")).toEqual([]);
+  expect(s.doorPullEnd).toBe(0.76);
+});

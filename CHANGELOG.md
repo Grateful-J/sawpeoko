@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Project setup, 2026-12-19)
+
+- Applying Project setup keeps **Automatic** if you selected it for drawer runner length. A fresh inch draft still starts with the ordered 21-inch runner.
+- If a deeper cabinet would leave a door pull screw against the top or bottom, the panel can suggest moving the pull too. Review both measurements before accepting.
+
 ### Fixed (Measurements, 2026-12-19)
 
 - When you switch tools while an edit is finishing, the measurement box keeps the first digits you typed for the new tool. Escape still clears the entry.
