@@ -26,17 +26,14 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
     p.text(32, 28, "Use the dimensions, never scale the page. Match the # tag before assembly. Check actual stock and dry fit.", 9);
     return p;
   }
-  let p = start(
-    "Ladders   /   Crosscuts",
-    kerf === null
-      ? "CHECK KERF FIRST    /    Waste includes every blade cut. No blade width assumed."
-      : "SAW KERF    /    " + both(kerf) + "    ·    One cut per part, including the last.",
-  );
+  const planning = "PLANNING ONLY    /    Measure saw kerf first. Waste includes blade cuts.";
+  let p = start("Ladders   /   Crosscuts", kerf === null ? planning : "SAW KERF    /    " + both(kerf) + "    ·    One cut per part, including the last.");
   let y = 660;
   const sub = "Square one end. Measure each part from a fresh end. Keep the blade on the waste side.";
+  const continued = kerf === null ? planning : "Kerf " + mm(kerf) + "    /    " + sub;
   for (const { stock: s, parts, left } of sticks) {
     if (y - 123 - 20 * Math.min(24, parts.length) < 54) {
-      p = start("Ladders   /   Crosscuts", sub);
+      p = start("Ladders   /   Crosscuts", continued);
       y = 660;
     }
     p.textRGB(32, y, "B" + s.index + "    " + fit(s.stock, 14, 210, true), 14, { bold: true, rgb: ocean });
@@ -56,7 +53,7 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
     for (const [i, m] of parts.entries()) {
       y -= 20;
       if (y < 80) {
-        p = start("B" + s.index + "   /   Continued", sub);
+        p = start("B" + s.index + "   /   Continued", continued);
         y = 650;
       }
       p.line(32, y + 14, 580, y + 14, 0.4, 0.8).rect(33, y, 9, 9, { stroke: 0.25 });

@@ -8,6 +8,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The hardware guide uses finished thickness and exact screw lengths, distinguishes rear pilots from through holes and checks the right trash kit. Assembly sheets include latch work.
 - Phone cards withhold steps for conflicting or incomplete labels and changed machining. Finishing a local save after switching projects preserves the new project’s destination.
+- Check assembly flags changed grooves and modified ladder stock, recognizes saved Value Line marks and repeats the kerf warning on planning sheets.
 
 ### Added (phone cards, 2026-12-18)
 

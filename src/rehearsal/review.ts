@@ -4,7 +4,9 @@ import { heightKind } from "../../plugins/cabinet-generator/project.js";
 import { apply, compose, invert } from "../../plugins/cabinet-generator/row.js";
 import { fitReport } from "../fit/report";
 import type { V3 } from "../kernel/types";
-import type { MeasuredNest } from "../nesting/measure";
+import { agreesWithPlan, type MeasuredJob } from "./solids";
+import { savedMarks } from "../../plugins/cabinet-generator/valueLine.js";
+import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
 import { assembly, byLabel } from "../plans/assembly";
 import { factsOf } from "../plans/facts";
 import { frameChecks } from "../plans/frames";
@@ -18,7 +20,7 @@ import type { ReviewInput } from "../review/packet";
 import { checkBores, localBores } from "./bores";
 import { laddersOf } from "./ladders";
 
-export type Step = { group: string; title: string; detail: string[]; ids: number[]; holes?: V3[]; cabinet?: string };
+export type Step = { group: string; title: string; detail: string[]; ids: number[]; holes?: V3[]; cabinet?: string; cabinetId?: number };
 export type Finding = { kind: string; item: string; text: string };
 const mm = (x: number) => +(x * 1000).toFixed(2);
 
@@ -56,7 +58,7 @@ export function pullFit(parts: Part[], s: Sizes) {
   });
 }
 
-export function review(input: ReviewInput, bases: unknown, m: MeasuredNest) {
+export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
   const n = input.nesting;
   if (!n || n.visible_only) throw Error("Nest the whole job first.");
   const findings: Finding[] = [];
@@ -77,7 +79,7 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredNest) {
       }),
     ]),
   );
-  const ladders = laddersOf(input, bases, supports);
+  const ladders = laddersOf(input, bases, supports, m);
   for (const frame of frames) {
     if (frame.warning || !frame.under.length) ladders.errors.push(frame.label + " · " + (frame.warning ?? "Check which cabinets stand on this frame."));
   }
@@ -122,11 +124,28 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredNest) {
   };
   steps.push(counter);
   for (const fact of [...f.facts].sort(byLabel)) {
-    const { id, title, plan, sizes: s } = fact,
+    let plan = fact.plan;
+    const { id, title, sizes: s } = fact,
       cab = made.find((a) => a.id === id);
     if (!plan || plan.error || !s || !cab) {
       note("Fit", title, plan?.error || "Restore cabinet settings and rebuild.");
       continue;
+    }
+    const children = input.nodes.filter((c) => c.parent === id);
+    if (s.layout === "trash" && s.trashUnit === "rv-4vlwcsc" && !s.valueLineMarks) {
+      const state = savedMarks(
+        s,
+        fact.metric,
+        cab.world,
+        children.flatMap((c) => m.solids.get(c.id) ?? []),
+      );
+      if (state === "saved") {
+        const candidate = planCabinet({ ...s, valueLineMarks: state }, fact.metric);
+        if (!candidate.error) {
+          plan = candidate;
+          note("Drilling", title, "Eight saved kit marks recognized. Confirm all eight with the actual brackets and strap before cutting.");
+        }
+      }
     }
     const fit = fitReport(title, plan, s);
     joints += fit.joints;
@@ -139,10 +158,9 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredNest) {
     if (!s.hardware) note("Hardware", title, "Hardware drilling off. Check every template before assembly.");
     const checks = pullFit([...plan.parts, ...gripParts(plan.grips ?? [])], s);
     const group = (kinds.get(id) ?? heightKind(s)) === "wall" ? "Uppers" : "Bases";
-    const add = (step: Omit<Step, "group" | "cabinet">) => steps.push({ ...step, group, cabinet: title });
+    const add = (step: Omit<Step, "group" | "cabinet">) => steps.push({ ...step, group, cabinet: title, cabinetId: id });
     const parts = plan.parts.filter((p) => !p.bought);
     const { copies } = matchPieces(parts, byOwner.get(id) ?? []);
-    const children = input.nodes.filter((c) => c.parent === id);
     const placed: { name: string; id: number; holes: V3[]; label: string }[] = [];
     parts.forEach((p, i) =>
       p.copies.forEach((c, j) => {
@@ -164,6 +182,8 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredNest) {
           local.linear.some((r, j) => r.some((v, k) => Math.abs(v - (j === k ? 1 : 0)) > 1e-5))
         )
           note("Fit", item, "Check part orientation or changed location against its cabinet.");
+        if (!agreesWithPlan(p.mesh, compose(cab.node.xform, child.xform), m.solids.get(child.id)))
+          note("Joinery", item, "Saved solid differs from the plan or could not be measured. Check grooves, pockets, holes and outlines before cutting.");
         matched.add(q.p.tag);
         const axes = m.axes?.get(q.p.tag);
         const bores = axes ? localBores(p.blank, cab.world, axes, m.features.get(q.p.tag)) : [];

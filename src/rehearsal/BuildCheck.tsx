@@ -1,21 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Modal } from "../components/Modal";
 import type { SceneData } from "../kernel/types";
-import type { MeasuredNest } from "../nesting/measure";
+import { measureJob, type MeasuredJob } from "./solids";
 import type { ReviewInput } from "../review/packet";
 import { Room } from "./Room";
 import { preview, type Router } from "./cam";
-import { crosscuts, type Ladders } from "./ladders";
+import { crosscuts, sawKerf, type Ladders } from "./ladders";
 import { ladderPdf } from "./ladderPdf";
 import { review } from "./review";
 import "./build.css";
 
-type Data = { input: ReviewInput; bases: unknown; measured: MeasuredNest; scene: SceneData; router: Router | null };
+type Data = { input: ReviewInput; bases: unknown; measured: MeasuredJob; scene: SceneData; router: Router | null };
 type Report = ReturnType<typeof review>;
 const message = (e: unknown) => (e instanceof Error ? e.message : "Could not check this layout.");
 const pages = ["Checks", "Assembly", "Ladder saw plan", "Router sheets"];
 
-export default function BuildCheck({ load, close, blocked }: { load: () => Promise<Data>; close: () => void; blocked: boolean }) {
+export default function BuildCheck({ load, close, blocked }: { load: (measure: typeof measureJob) => Promise<Data>; close: () => void; blocked: boolean }) {
   const [current, set] = useState<{ data: Data; report: Report }>();
   const [error, fail] = useState("");
   const [page, open] = useState(0);
@@ -26,7 +26,7 @@ export default function BuildCheck({ load, close, blocked }: { load: () => Promi
       return;
     }
     let cancelled = false;
-    void load()
+    void load(measureJob)
       .then((data) => {
         if (!cancelled) set({ data, report: review(data.input, data.bases, data.measured) });
       })
@@ -205,7 +205,7 @@ function Walk({ scene, report: { steps }, index, go }: { scene: SceneData; repor
 function Saw({ l, title }: { l: Ladders; title: string }) {
   const [value, type] = useState(""),
     [error, fail] = useState("");
-  const kerf = value.trim() === "" ? null : Number(value) / 1000;
+  const kerf = sawKerf(value);
   function save() {
     try {
       const pdf = ladderPdf(l, kerf, title);
