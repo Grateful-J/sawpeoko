@@ -43,18 +43,12 @@ export function pullFit(parts: Part[], s: Sizes) {
         p.name === "Goldenwarm edge pull" &&
         p.copies.some((c) => c.at.every((x, i) => x < at[i] + part.blank[i] - 1e-6 && x + p.blank[i] > at[i] + 1e-6)),
     );
-    return covered || contact
-      ? [
-          {
-            name,
-            text:
-              mm(room) +
-              " mm from face top to box top. " +
-              (covered ? "Check screw head clearance. " : "") +
-              "Clamp with the pull installed and check the return before cutting.",
-          },
-        ]
-      : [];
+    if (!covered && !contact) return [];
+    if (room <= 0) return [{ name, text: "The box reaches the top of the face. Check the drawer design before cutting." }];
+    const boxTop = "The box starts " + mm(room) + " mm below the face top.";
+    if (pilot != null && room <= pilot)
+      return [{ name, text: boxTop + " Pull screw centers are " + mm(pilot) + " mm down. Hold this drawer until the screw heads and rear lip can clear the box." }];
+    return [{ name, text: boxTop + " Measure from where the pull rests on the face down to the lowest metal on the back, including the screw head. If it reaches the box, check the design before cutting." }];
   });
 }
 
@@ -133,7 +127,9 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
     }
     const forCabinet = (kind: string, text: string) => note(kind, title, text, undefined, id);
     const children = input.nodes.filter((c) => c.parent === id);
-    if (s.layout === "trash" && s.trashUnit === "rv-4vlwcsc" && !s.valueLineMarks) {
+    const valueLine = s.layout === "trash" && s.trashUnit === "rv-4vlwcsc";
+    let marked = s.valueLineMarks === "saved" || s.valueLineMarks === "checked";
+    if (valueLine && !s.valueLineMarks) {
       const state = savedMarks(
         s,
         fact.metric,
@@ -144,15 +140,17 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
         const candidate = planCabinet({ ...s, valueLineMarks: state }, fact.metric);
         if (!candidate.error) {
           plan = candidate;
-          forCabinet("Drilling", "Eight saved kit marks recognized. Confirm all eight with the actual brackets and strap before cutting.");
+          marked = true;
         }
       }
     }
     const fit = fitReport(title, plan, s);
     joints += fit.joints;
     for (const row of fit.rows) if (row.level === "error" || row.id === "unrecognised") forCabinet("Fit", row.text);
-    if (s.layout === "trash" && s.trashUnit === "rv-4vlwcsc")
-      forCabinet("Hardware", "Check kit marks against the physical Rev-A-Shelf template. Keep them separate from drawer-box holes.");
+    if (valueLine && marked)
+      forCabinet("Drilling", "The floor and door have starter marks. If only the front strap matches, hold both sheets. To skip the marks, turn Kit marks off on a copy and rebuild.");
+    if (valueLine)
+      forCabinet("Hardware", "Match the complete Rev-A-Shelf kit number on the carton or order. The base and slide stamps alone do not confirm the kit.");
     const a = assembly(fact),
       build = buildSteps(a, L);
     if (build.error) forCabinet("Fit", build.error);
@@ -198,7 +196,7 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
             "Face mounting",
             through
               ? "Check the " + through + " through holes against the mounting pattern."
-              : "No through holes in box front. Clamp and drill from inside after checking screws and clearances.",
+              : "No through holes in box front. After assembly, align the finished face and mark the mounting holes from inside the drawer.",
           );
         }
         holes += bores.length;

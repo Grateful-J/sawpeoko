@@ -56,3 +56,11 @@ describe("guideDrawing locks", () => {
     }
   });
 });
+
+it("shows the screw path through the two parts without prescribing hole positions", () => {
+  const labels = guideDrawing("faces", BOX).flatMap(s => s.k === "text" ? [s.s] : []).join(" ");
+  expect(labels).toContain("Side view");
+  expect(labels).toContain("box front");
+  expect(labels).toContain("finished face");
+  expect(labels).not.toMatch(/each end|12 in|1 1\/2 in/);
+});

@@ -1,7 +1,7 @@
 // The hardware guide's own drawings (hardwareGuide.ts): plain cuts and views in millimetres, fitted to a box on the page,
 // with numbered callouts and their key under the picture, so no label runs into another. Wood is grey, the hardware amber,
 // what not to do red. Display drawings: the wood's sizes are Blum's (13 mm bottom recess, 6 mm hook hole 24 mm up, 7 mm in)
-// and the trade's (1 1/2 in from the side, 12 in apart at most); the hardware's own shape is not to scale. Nothing is cut
+// and the drawer front cross-section is schematic. Nothing is cut
 // from them.
 import type { DrawingId } from "./hardwareGuide";
 import { GRAY, INK, line, poly, text, wrap, type RGB, type Shape } from "./shapes";
@@ -147,31 +147,23 @@ function locks(box: Box): Shape[] {
   });
 }
 
-/** The box front seen from inside the drawer: two holes at each end, 1 1/2 in from the sides, and a pair between them when
- * the ends are over 12 in apart. A box about 16 in wide inside and 6 in tall, display only. */
+/** Section through one fixing. Schematic only, with no implied hole pattern. */
 function faces(box: Box): Shape[] {
-  const IN = 25.4;
-  const W = 16 * IN;
-  const H = 6 * IN;
-  return framedDrawing(box, "The box front, seen from inside the drawer", [-14, -26], [W + 14, H + 8], (d) => {
-    const shapes: Shape[] = [d.r(-12.7, 0, 0, H, WOOD_DARK), d.r(W, 0, W + 12.7, H, WOOD_DARK), d.r(0, 0, W, H, WOOD)];
-    shapes.push(d.seg([0, 13], [W, 13], GRAY, 0.5, [3, 2]), d.seg([0, 19.4], [W, 19.4], GRAY, 0.5, [3, 2]));
-    const xs = [1.5 * IN, W / 2, W - 1.5 * IN];
-    const zs = [H - 1 * IN, 19.4 + 0.75 * IN];
-    for (const x of xs) for (const z of zs) shapes.push(d.circle([x, z], 3.5, PART));
-    // 1 1/2 in from the side, under the box.
-    shapes.push(d.seg([0, -6], [1.5 * IN, -6], INK, 0.5), d.seg([1.5 * IN, -9], [1.5 * IN, -3], INK, 0.5), d.seg([0, -9], [0, -3], INK, 0.5));
-    shapes.push(d.small([0.75 * IN, -22], "1 1/2 in"));
-    return {
-      shapes,
-      notes: [
-        { at: [-6.35, H - 20], say: "The drawer's side" },
-        { at: [1.5 * IN + 40, H - 1 * IN], to: [1.5 * IN + 4, H - 1 * IN], say: "Two holes at each end, one high and one low, 1 1/2 in from the side's inside face" },
-        { at: [W / 2 + 40, H - 1 * IN], to: [W / 2 + 4, H - 1 * IN], say: "More between them, so no hole is over 12 in from the next" },
-        { at: [W - 60, 6], to: [W - 60, 16], say: "The bottom's groove, dashed: keep the low holes above it" },
-      ],
-    };
-  });
+  return framedDrawing(box, "Side view of the drawer front", [-16, -6], [47, 47], (d) => ({
+    shapes: [
+      d.r(0, 0, 13, 40, WOOD_DARK),
+      d.r(13, 0, 33, 40, WOOD),
+      d.r(0, 18, 13, 22, WHITE),
+      ...screw(d, [0, 20], [27, 20]),
+      d.seg([33, 0], [33, 40], INK, 1.4),
+    ],
+    notes: [
+      { at: [-10, 29], to: [0, 22], say: "Drive the screw from inside the drawer." },
+      { at: [6, 8], say: "The clearance hole goes through the box front." },
+      { at: [23, 32], to: [25, 20], say: "The tip stops inside the finished face." },
+      { at: [41, 13], to: [33, 13], say: "Outside. Keep this surface intact.", red: true },
+    ],
+  }));
 }
 
 /** The drawer's back from behind, its left corner: the side, the back standing on the bottom, and the 6 mm hook hole 7 mm in

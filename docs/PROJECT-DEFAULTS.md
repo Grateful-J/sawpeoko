@@ -213,7 +213,7 @@ Match the printed model number or description to the box. Enter the quantity you
 
 Standard full-overlay soft-close doors use 71B3550 hinges and 173L8100 plates.
 
-The shop confirmed one **4VLWCSC-1550DM-1** Value Line kit. New inventory starts with it. Existing counts stay as entered. Choose **Use order (1)** if this kit is missing from the saved inventory. The first waste preset is **Value Line 4VLWCSC-1550DM-1**. The slim **4WCSC-1550DM-1** requires a different kit.
+New inventory starts with the order entry for one **4VLWCSC-1550DM-1** Value Line kit. Match the full kit number on the order or carton before checking it off. A stamp on the base or slide alone cannot confirm the complete kit. Existing counts stay as entered. Choose **Use order (1)** if this kit is missing from the saved inventory. The first waste preset is **Value Line 4VLWCSC-1550DM-1**. The slim **4WCSC-1550DM-1** requires a different kit.
 
 Under Layout, **Kit marks** starts off. Check the actual frame and brackets against [the Value Line drawing and fit checklist](research/rev-a-shelf-4vlwcsc-sources.md) before choosing **Fit checked · 8 marks**. These shallow locating marks are independent of hinge marks. An older cabinet with all eight matching pockets shows **Keep 8 saved marks**. Check the hardware before cutting that cabinet too. A partial match needs review. Choose Off only to remove the kit marks.
 

@@ -87,7 +87,7 @@ function HardwareList({ list, prefs, save, summary }: Omit<Props, "revision" | "
           <button key={id} type="button" className="btn" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} · {items.length}</button>)}
         <small>{prefs.countLeftOut || !shop.excluded ? "Full design" : "Included rows"} · {prefs.overage.hardware}% extra</small>
       </div>
-      {filter === "low" && <p className="note">Zero to two pieces or pairs left after this design. These are covered. Extra purchases are optional.</p>}
+      {filter === "low" && <p className="note">Zero to two pieces or pairs left after this design. Confirm unchecked models before relying on those counts.</p>}
       {blocked && <p role="alert" className="warn">Storage unavailable. These changes last until the page closes.</p>}
       {!shown.length && <p role="status">{filter === "buy" ? "No purchases suggested for the counted hardware." : filter === "low" ? "No covered items with low spares." : "All listed counts checked."}</p>}
       <ul aria-label="Hardware by model">
@@ -111,6 +111,7 @@ function HardwareRow({ row, prefs, checked, save }: {
   const have = haveOf(row, prefs) ?? 0;
   const short = need - have;
   const id = sku || name;
+  const checkKit = !checked && key === "sku|4VLWCSC-1550DM-1|each";
   // Some descriptions (e.g. Goldenwarm) specify the retail pack even without a saved price per pack.
   const pack = row.pack === null && unit === "each" ? Number(/\(([1-9]\d{0,5})-pack\)$/.exec(name)?.[1]) : 0;
   const [text, setText] = useState(String(have));
@@ -131,6 +132,7 @@ function HardwareRow({ row, prefs, checked, save }: {
     <div className="inventory-model">
       <b>{sku || "No model number"}</b>
       <div>{name}</div>
+      {checkKit && <small>Match the full kit number on the carton or order. A slide stamp alone cannot confirm it.</small>}
       <details><summary>Used on</summary>{row.parts?.map(p => <div key={p.name}>{p.name} · {amountText(p.qty, unit)}</div>)}</details>
     </div>
     <div className="inventory-count"><small>Need</small><b>{amountText(need, unit)}</b></div>
@@ -150,9 +152,9 @@ function HardwareRow({ row, prefs, checked, save }: {
       }}>Use order ({ORDERED[key]})</button>}
     </div>
     <div className="inventory-result">
-      <b className={short > -3 ? "warn" : ""}>{short > 0 ? `${amountText(short, unit)} short` : short < 0 ? `${amountText(-short, unit)} spare` : "Enough"}</b>
-      {buyOver.count > 0 && <div>Buy {boughtText(row, buyOver)}{buyOver.count !== buy.count && " incl. extra"}</div>}
-      {pack > 1 && buyOver.count > 0 && <div>{Math.ceil(buyOver.count / pack)} × {pack}-pack</div>}
+      <b className={checkKit || short > -3 ? "warn" : ""}>{checkKit ? "Check kit model" : short > 0 ? `${amountText(short, unit)} short` : short < 0 ? `${amountText(-short, unit)} spare` : "Enough"}</b>
+      {!checkKit && buyOver.count > 0 && <div>Buy {boughtText(row, buyOver)}{buyOver.count !== buy.count && " incl. extra"}</div>}
+      {!checkKit && pack > 1 && buyOver.count > 0 && <div>{Math.ceil(buyOver.count / pack)} × {pack}-pack</div>}
       <label className="check"><input type="checkbox" aria-label={`Confirm model and count · ${id}`} checked={checked} disabled={invalid} onChange={verify} />Checked</label>
     </div>
   </li>;
