@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Improved (Assembly checklist, 2026-12-19)
+
+- Search checks by sheet, see the current layout and print the whole checklist or just the matching rows. Each page shows the layout, scope and sheet counts.
+
 ### Improved (Assembly fit, 2026-12-19)
 
 - Check assembly spends less time testing blocked moves and scanning distant holes. The fit report still measures the full obstruction.

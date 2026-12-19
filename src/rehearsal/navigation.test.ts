@@ -16,11 +16,14 @@ it("links by stable cabinet and tag even when the router skips a sheet and names
   expect(nav.target({ ...f, tag: "12" })).toBe(0);
   expect(nav.target(f)).toBe(-1);
   expect(nav.sheet("12")).toBeUndefined();
+  expect(nav.stock("12")).toBe("S14 · Saw");
+  expect(nav.stock("34")).toBe("S21");
   expect(nav.sheet("34")).toEqual({ index: 0, number: 21, tag: "34" });
 });
 it("never links a missing, ambiguous or replaced part to a different sheet", () => {
   const nav = navigation([step], [first, board("12", 17), second], [board("34", 21)]);
   expect(nav.target({ ...f, tag: "12" })).toBe(-1);
+  expect(nav.stock("12")).toBeUndefined();
   for (const tag of ["34", "12", "99"]) expect(nav.sheet(tag)).toBeUndefined();
   expect(navigation([other, other], [second], [second]).target({ ...f, tag: "34" })).toBe(-1);
 });
