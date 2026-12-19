@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Runner fit, 2026-12-19)
+
+- When a long runner and a shelf conflict block a cabinet, the panel now looks for a deeper box that also clears the shelf. Review both changes before accepting.
+
 ### Fixed (Move and Scale, 2026-12-19)
 
 - Like curves on different sketches now share one count in the status line. Their faces still count only once.

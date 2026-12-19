@@ -110,7 +110,11 @@ const named = (refusal) => KNOBS.filter((k) => k.word.test(refusal)).sort((a, b)
 function turn(knob, s, refusal, metric) {
   /** @type {{ sizes: Sizes, error: string } | null} */
   let past = null;
+  // A shorter box cannot fit the specified runner. Its toe-kick error can
+  // otherwise win the one follow-up slot before we reach a usable depth.
+  const needsDepth = /runner needs .* inside the cabinet/i.test(refusal);
   for (const to of knob.tries(s, metric)) {
+    if (needsDepth && to.depth !== undefined && to.depth < s.depth) continue;
     const sizes = normalize({ ...s, ...to }, metric);
     if (!holds(sizes, to)) continue;
     const error = planCabinet(sizes, metric).error;

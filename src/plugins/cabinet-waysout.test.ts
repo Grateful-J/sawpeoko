@@ -122,3 +122,19 @@ describe("the ways out of random refused cabinets", () => {
     expect(cured / refused).toBeGreaterThan(0.85);
   }, 300_000);
 });
+
+it("looks deeper for a specified runner, then clears the second shelf without changing stock or hardware", () => {
+  const original = start("open", { layout: "mixed", runner: 533 });
+  const typed = { ...original, depth: 23 * IN, hingeInset: 3.25 * IN };
+  expect(planCabinet(original, false).error).toContain("557 mm");
+  expect(planCabinet({ ...typed, depth: 22.5 * IN }, false).error).toContain("553 mm");
+  expect(planCabinet({ ...original, depth: typed.depth }, false).error).toContain("Shelf 2");
+  const [offer] = waysOut(original, false, inches);
+  expect(offer?.label).toBe("Make it 23 in deep, hinges 3.25 in from the door's ends");
+  expect(offer.sizes).toEqual(typed);
+  const plan = planCabinet(offer.sizes, false);
+  expect(plan.error).toBeNull();
+  expect(fitReport("mixed", plan, typed).rows.filter(row => row.level === "error")).toEqual([]);
+  expect(waysOut(typed, false, inches)).toEqual([]);
+  expect(original).toEqual(start("open", { layout: "mixed", runner: 533 }));
+});
