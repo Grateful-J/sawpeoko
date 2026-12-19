@@ -30,8 +30,12 @@ export function findTickets(log:CutLog, query:string, tickets=ticketsOf(log.shee
   const q=query.trim().toUpperCase();
   // A label printed after Send to phones holds a link to its card (phones.ts): a scanner types that.
   const code=/^HTTPS?:\/\/[^/]+\/P\/(SHOP-[0-9A-F]+)$/.exec(q)?.[1] ?? (q.startsWith("SHOP-") ? q : "");
+  const printed=/^(SHEET|BOARD)\s+(\d+)\s*·?\s*#(.+)$/.exec(q);
+  const batch=/^BATCH ([0-9A-F]{8})$/.exec(q);
   return tickets.filter(t=>{
     if(code) return t.scan===code;
+    if(printed) return (t.s.kind==="board")===(printed[1]==="BOARD") && t.s.no===Number(printed[2]) && t.p.tag.toUpperCase()===printed[3];
+    if(batch) return t.s.batch?.slice(0,8).toUpperCase()===batch[1];
     return [t.ref,t.role,t.p.shop?.part,t.p.shop?.kit,t.p.cab,t.p.name,t.s.stock,t.p.material,log.places?.[t.key],log.places?.[t.bag]]
       .some(v=>v?.toUpperCase().includes(q));
   });

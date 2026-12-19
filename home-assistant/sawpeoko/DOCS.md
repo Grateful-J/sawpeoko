@@ -42,6 +42,29 @@ Sawpeoko keeps cards for the 50 most recent jobs. If two jobs share a label, cor
 
 **Turn cards off** by removing `phone_origin` and clearing **8080/tcp**. Save and restart.
 
+## Report a piece from its sticker
+
+Cards are read-only until you pair a browser. Use a trusted shop network. Anyone with a label link on that network can see the card and its current status. HTTP carries pairing codes, cookies and notes without encryption. Prefer a trusted HTTPS address and keep the phone port off the internet.
+
+1. In the signed-in sidebar, **Send to phones** from **Shop Mode → Parts & labels**. Print a linked label or use the on-screen test label.
+2. Choose **Phone updates → Pair a phone**. Scan a sticker or reload its card, then enter the eight digits from the sidebar. Each code works once, for five minutes and up to five attempts. Get a fresh code for another phone. Pairing is unavailable during direct editor recovery.
+3. Tap a step to see where the part goes. **Update status** returns to the form. Choose the bench status, optionally add a short note, then **Save status**. Check the status and timestamp on the returned card. If another phone updated it first, scan again and review the newer report.
+4. In **Phone updates**, choose **Refresh reports**. Issues appear first. **Show all reports** includes finished pieces. Select a part to find its exact tag. Notes are visible only in the sidebar and on paired browsers.
+
+**Complete** means ready for assembly. **Broken** and **Needs re-pass** flag the piece for inspection and hide the steps until resolved. **Open** clears the bench flag after review. A project hold still takes priority. These reports never confirm sheet progress, mark a cabinet assembled or create a toolpath.
+
+Each browser pairs with one job at a time for eight hours. **Unpair all** revokes that job's codes and access. Restarting the server ends all pairings. Saved reports survive restarts. A replacement piece starts clean.
+
+### Recall a job
+
+1. Save the project with its indexed cut record using **File → Home Assistant projects…**. Open that same revision or a newer one with the same job on any signed-in device.
+2. Open **Progress → Shop Mode → Parts & labels → Phone updates**. Current reports load automatically. **Refresh reports** checks for later changes. **Report history** shows every saved status, note, time, part reference and rack for the job, newest first. Use **Older reports** for the next 50. This works with the phone port off.
+3. In **B1 Pro…**, choose **Save roll and layout**. Reopening the printer loads these choices for this job. Check the physical roll and reconnect the printer. Use **Send to phones** before printing linked stickers again.
+
+The server keeps the 50 most recently sent jobs as active QR cards with their instructions. Resend an older job from the current project to restore its cards. The same QR recalls its latest report. Old reports and printer choices survive card rotation. Copies of a project retaining the same job ID share its history and printer choices.
+
+Include the Sawpeoko app data in Home Assistant backups. The app keeps cards, report history and label choices in `/data/parts.json`, separately from project revisions. A downloaded `.shz` alone cannot restore those records on a different server. If a save fails, check the server storage and refresh before continuing.
+
 ## Recover a project from the old address
 
 On an isolated network, set `phone_origin` and **8080/tcp** to match your old address and port. Temporarily enable `allow_direct_editor` and restart. Anyone on that network can now open the editor without signing in. Save the project from the original browser, disable the setting immediately and restart. Clear both phone settings too if you don’t use cards.

@@ -4,6 +4,18 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Home Assistant, 2026-12-19)
+
+- Recall the complete phone report history and saved B1 Pro roll and layout by job, even after a restart or replacement label.
+
+### Added (Phone cards, 2026-12-19)
+
+- Phone cards lead with the part name and cabinet. Pair a phone from the Home Assistant sidebar to report completion, damage or a request for another pass. Review reports separately from cut progress.
+
+### Added (Part stickers, 2026-12-19)
+
+- B1 Pro stickers now lead with the part and cabinet names. Search by the printed sheet, tag or batch. Choose **ID first** for the original layout.
+
 ### Added (Shop Mode, 2026-12-19)
 
 - **Parts & labels → B1 Pro…** previews and prints one sticker or all matching parts over Bluetooth or USB on 40 × 20 or 50 × 30 mm white rolls. Save the displayed sticker for Niimbell when direct printing is unavailable.
