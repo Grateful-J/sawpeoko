@@ -10,6 +10,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Phone cards withhold steps for conflicting or incomplete labels and changed machining. Finishing a local save after switching projects preserves the new project’s destination.
 - Check assembly flags changed grooves and modified ladder stock, recognizes saved Value Line marks and repeats the kerf warning on planning sheets.
 
+### Added (Kreg table, 2026-12-18)
+
+- **Shop › Kreg table…** plans the 64 x 64 in Kreg bench a 4 x 4 Shapeoko stands on. Drag the spindle box, the controller, the E-stop and the laptop about and see whether each shipped cable still reaches: along the frame, only cutting across, or not at all. An E-stop at the front left corner is refused. Type your own cable's length to use it instead.
+- Shelves and drawers for each bay, the drawers on Blum runners or on no hardware at all (wood in slots). **Put it in the model** makes each cabinet a component in the cut list; the bench and machine are drawn and never cut. Not cut yet. Guide: [docs/KREG-TABLE.md](docs/KREG-TABLE.md). Sources: `docs/research/kreg-table-sources.md`.
+
 ### Added (phone cards, 2026-12-18)
 
 - A scanned label's phone card now shows its cabinet's assembly steps, with this part's step marked and a link to it, then the cabinet's hardware guides. **Send to phones** sends them only when the open project's cabinets match the batch; otherwise it says so and sends the parts alone.

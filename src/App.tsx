@@ -23,6 +23,7 @@ import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withFileProject, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
+import type { TableHost } from "./kreg/TableWindow";
 import { cabinetFinish, finishOps, projectPullKind, loadFinishes, pullDraft, roomFinish, saveFinishes, type Finishes } from "./finishes/finishes";
 import { renestPatch } from "./nesting/spacingFix";
 import { leadProblems, lastCheck } from "./nesting/sheetGate";
@@ -213,6 +214,7 @@ const ProjectSetupDialog = lazy(() => import("./components/ProjectSetupDialog").
 const NestProblemDialog = lazy(() => import("./components/NestProblemDialog").then((m) => ({ default: m.NestProblemDialog })));
 const SettingsDialog = lazy(() => import("./components/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
 const ImportReport = lazy(() => import("./components/ImportReport").then((m) => ({ default: m.ImportReport })));
+const TableWindow = lazy(() => import("./kreg/TableWindow").then((m) => ({ default: m.TableWindow })));
 const SheetsWorkspace = lazy(() => import("./sheets/SheetsWorkspace").then((m) => ({ default: m.SheetsWorkspace })));
 
 
@@ -663,6 +665,7 @@ export function App() {
   const [laminateOpen, setLaminateOpen] = useState(false);
   const [finishes, setFinishes] = useState(loadFinishes);
   const [finishesOpen, setFinishesOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
   const [pullsNeeded, setPullsNeeded] = useState<number | null>(null);
   // The saved project setup, for the top bar's machine chip (read again when it is applied).
   const [savedSetup, setSavedSetup] = useState<ProjectSetup | null>(() => loadSetup());
@@ -3343,6 +3346,32 @@ export function App() {
   const fileProject = () => pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "project");
   const projectAnswers = () => withFileProject(loadSetup() ?? shopSetup(), fileProject());
 
+  /** What the Kreg table planner needs of the open document (src/kreg/TableWindow.tsx). */
+  const tableHost: TableHost = {
+    doc: () => pluginsRef.current?.manager.doc,
+    touched: () => {
+      // As a wall survey: no kernel operation, so the log's length does not say there is something to save.
+      surveyRevision.current++;
+      dirtyRef.current = true;
+      setSavedLogLen(-1);
+    },
+    nodes: () => live.current.scene?.state.graph.nodes ?? [],
+    materials: () => (live.current.scene?.state.materials ?? []).map((m) => m.name),
+    right: () => {
+      const p = live.current.scene?.mesh.positions ?? [];
+      let x = -Infinity;
+      for (let i = 0; i < p.length; i += 3) x = Math.max(x, p[i]);
+      return Number.isFinite(x) ? x : null;
+    },
+    batch: async (name, ops, said) => {
+      const r = await run((k) => k.namedBatch(name, ops), null, () => said);
+      if (!r) throw new Error(live.current.lastError ?? "The model refused it.");
+      zoomExtents();
+      return r.outcome.kind === "batch" ? r.outcome.outcomes : [r.outcome];
+    },
+    sheets: projectAnswers,
+  };
+
   /** What the machine chip says: the open file's own sheets over this computer's answers, as Project setup shows them. */
   const shownSetup = useMemo(() => {
     const own = savedSetup ? fileProject() : null;
@@ -4636,6 +4665,8 @@ export function App() {
         { label: "CNC setup…", title: "The CNC's bits, feeds and depths", onSelect: () => setCncSetupOpen(true) },
         { label: "Finishes…", title: "Cabinet color, countertop and pulls, with prices", onSelect: () => void openFinishes() },
         "-",
+        { label: "Kreg table…", title: "Plan the bench your Shapeoko stands on: drawers, the E-stop, and whether every cable reaches", onSelect: () => setTableOpen(true) },
+        "-",
         { label: "Build plans (PDF)…", title: "An install plan, a page per wall, and an assembly sheet per cabinet, in the job's folder under Plans", onSelect: () => void exportPlans() },
         { label: "Review file (.zip)…", title: "The room, every cabinet and the fit check as one file for a reviewer, with a checker script", onSelect: () => void exportReview() },
       ],
@@ -4752,6 +4783,11 @@ export function App() {
       {finishesOpen ? (
         <Deferred what="Finishes" fail={(text) => { setFinishesOpen(false); setMessage({ text, error: true }); }}>
           <FinishesDialog projectPulls={projectPullKind(projectAnswers().pulls)} onHardware={() => {setFinishesOpen(false);setProjectOpen(true);}} value={finishes} pulls={pullsNeeded} onChange={changeFinishes} onModel={colorModel} onLink={(url) => openLink(url, (text) => setMessage({ text, error: true }))} onClose={() => setFinishesOpen(false)} />
+        </Deferred>
+      ) : null}
+      {tableOpen ? (
+        <Deferred what="The Kreg table" fail={(text) => { setTableOpen(false); setMessage({ text, error: true }); }}>
+          <TableWindow host={tableHost} onClose={() => setTableOpen(false)} />
         </Deferred>
       ) : null}
       {orderOpen && (
