@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Improved (Cut measurements, 2026-12-19)
+
+- When checking an assembly or preparing cut files, the app reads face outlines in small groups and keeps them in model order. An unreadable face still flags its part for review.
+
 ### Fixed (Home Assistant projects, 2026-12-19)
 
 - Save on the way to Assemble opens the revision just saved. Search projects on a phone, refresh stale choices and close a stalled list. Damaged project details are refused.

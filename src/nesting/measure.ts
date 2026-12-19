@@ -67,15 +67,25 @@ export async function measureNest(kernel: Measurer, objects: { id: number; paren
     if (hit) return hit;
     const faces = await kernel.faces(id);
     const loops: FaceLoop[] = [];
-    for (const face of faces) {
-      const rings = (await kernel.outline("face", id, face.id)).filter((r) => r.length >= 3);
-      if (!rings.length) continue;
-      // The outer ring encloses the most area; the rest are holes in the face.
-      let outer = 0;
-      rings.forEach((r, i) => {
-        if (ringArea(r, face.normal) > ringArea(rings[outer], face.normal)) outer = i;
-      });
-      loops.push({ points: rings[outer], holes: rings.filter((_, i) => i !== outer), normal: face.normal, origin: face.origin });
+    // The worker matches replies by request id. Keep one small group in flight
+    // and consume it in face order, even if replies arrive out of order. Drain
+    // the group on failure before skipping this placement or reading another.
+    const batchSize = 16;
+    for (let offset = 0; offset < faces.length; offset += batchSize) {
+      const group = faces.slice(offset, offset + batchSize);
+      const outlines = await Promise.allSettled(group.map(async face => kernel.outline("face", id, face.id)));
+      for (const [i, reply] of outlines.entries()) {
+        if (reply.status === "rejected") throw reply.reason;
+        const face = group[i];
+        const rings = reply.value.filter((r) => r.length >= 3);
+        if (!rings.length) continue;
+        // The outer ring encloses the most area; the rest are holes in the face.
+        let outer = 0;
+        rings.forEach((r, i) => {
+          if (ringArea(r, face.normal) > ringArea(rings[outer], face.normal)) outer = i;
+        });
+        loops.push({ points: rings[outer], holes: rings.filter((_, i) => i !== outer), normal: face.normal, origin: face.origin });
+      }
     }
     cache.set(id, loops);
     return loops;
