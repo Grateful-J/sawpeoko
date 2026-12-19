@@ -13,6 +13,8 @@ A keyboard scanner works with plain labels. For camera links, use a trusted netw
 2. From the sidebar, save CNC files with **Include batch index**. In **Shop Mode → Parts & labels**, check the address, select **Send to phones**, then **Print labels**.
 3. Test one label before printing the batch. The base address returns 404 by design. Send again after edits or reopening the panel.
 
+A card shows where the part is, then its cabinet's assembly steps with this part's step marked, then the cabinet's hardware guides. The steps go only when the open project's cabinets match the batch; otherwise the app says so and sends the parts without them.
+
 Sawpeoko keeps cards for the 50 most recent jobs. If two jobs share a label, correct the duplicate and send again.
 
 **Turn cards off** by removing `phone_origin` and clearing **8080/tcp**. Save and restart.

@@ -2322,6 +2322,14 @@ export function App() {
       shop: loadShop(),
     };
   }, [docName, units, cutRounding]);
+  /** Shop Mode › Send to phones: each cabinet's steps and hardware guides for the part cards, from the model now. Loads with
+   * the plans, when first sent (AGENTS.md, Performance). */
+  const phoneBook = useCallback(async () => {
+    const input = await gatherReview();
+    if (!input) return null;
+    const { phoneBook: make } = await import("./plans/phoneBook");
+    return make(input);
+  }, [gatherReview]);
   /** Export > Review file: the kitchen as one .zip for a chat agent to check (src/review). */
   const exportReview = useCallback(async () => {
     try {
@@ -4953,6 +4961,7 @@ export function App() {
             <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { openProgress(false); setMessage({ text, error: true }); }}>
               <ProgressSection
                 log={cuts.log}
+                phoneBook={phoneBook}
                 dirty={dirty}
                 competing={cuts.competing}
                 onSave={() => void save(false)}

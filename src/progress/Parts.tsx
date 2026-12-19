@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { saveFile } from "../io/files";
 import { type Units } from "../nesting/format";
 import { findTickets, ticketsOf, type Ticket } from "./tickets";
-import { findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type Shop } from "./phones";
+import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type MakeBook, type Shop } from "./phones";
 import type { CutLog } from "./record";
 import type { Status } from "./status";
 
-type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void};
+type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
 
-export default function Parts({log,units,status,commit}:Props) {
+export default function Parts({log,units,status,commit,book}:Props) {
   const [query,search]=useState("");
   const [scope,select]=useState("");
   const [message,say]=useState("");
@@ -50,10 +50,14 @@ export default function Parts({log,units,status,commit}:Props) {
     wait(true);
     say("");
     try {
-      const n=await sendToPhones(phone,log,tickets,units,stateOf);
+      // The steps go only when they were made from the nest these labels came from (bookFits).
+      const made=book ? await book().catch(()=>null) : null;
+      const fits=!!made && !stale.size && bookFits(tickets,made.book,made.tags);
+      const n=await sendToPhones(phone,log,tickets,units,stateOf,document.baseURI,fits ? made!.book : undefined);
       const address=phoneAddress(phone);
       if(address) setSent({log,address});
-      say("Sent "+n+" parts. Labels printed now open on a phone.");
+      const why=!book || fits ? "" : !made ? " Steps not sent: open the project these parts came from." : " Steps not sent: the cabinets changed since this batch. Export the batch again to send them.";
+      say("Sent "+n+" parts"+(fits ? " with their assembly steps" : "")+". Labels printed now open on a phone."+why);
     } catch(e) { say(e instanceof Error ? e.message : "Could not send the parts."); }
     finally { wait(false); }
   }
