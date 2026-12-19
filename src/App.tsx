@@ -2269,7 +2269,7 @@ export function App() {
   const onContextClickRef = useRef(onContextClick);
   onContextClickRef.current = onContextClick;
   /** A tool switch requested by a key and not applied yet (see the keydown handler). */
-  const pendingToolRef = useRef<ToolId | null>(null);
+  const pendingToolRef = useRef<{ id: ToolId } | null>(null);
 
   const defaultValue = useCallback(
     (id: ToolId, uu: UnitSystem): string => {
@@ -2303,13 +2303,14 @@ export function App() {
       setToolId(id);
       setMessage(null);
       setHover(null);
-      // Typing that began for this very tool while its key was on its way ("p" then "6"
-      // faster than the switch) stays; anything else gives way to the tool's default.
-      if (!(live.current.vcbEditing && live.current.vcbFor === id)) {
+      // A later shortcut can already own the text. Leave it alone until its switch
+      // lands, even if this intermediate tool has no measurement box of its own.
+      const entry = live.current.vcbFor;
+      if (!live.current.vcbEditing || !entry || (entry !== id && entry !== pendingToolRef.current?.id)) {
         live.current.vcbEditing = false;
         setVcb(defaultValue(id, live.current.units));
       }
-      live.current.vcbFor = null;
+      if (entry !== pendingToolRef.current?.id) live.current.vcbFor = null;
       const next = toolFor(id);
       activeRef.current = next;
       next?.activate();
@@ -4106,6 +4107,7 @@ export function App() {
   const commit = useCallback(
     (text: string) => {
       live.current.vcbEditing = false;
+      live.current.vcbFor = null;
       vcbRef.current?.blur();
       // After any click or tool switch still on its way (click a face, press P, type, Enter):
       // the value goes to whichever tool is active by then.
@@ -4272,11 +4274,11 @@ export function App() {
       }
       // A tool key may still be on its way (it waits for clicks and edits in flight): typing
       // right after it belongs to that tool, so "r" then "24,16" never loses the "2".
-      const typingFor = pendingToolRef.current ? toolFor(pendingToolRef.current) : activeRef.current;
+      const typingFor = pendingToolRef.current ? toolFor(pendingToolRef.current.id) : activeRef.current;
       if (typingFor?.valueLabel() && startsValueEntry(e.key)) {
         e.preventDefault();
         live.current.vcbEditing = true;
-        live.current.vcbFor = pendingToolRef.current;
+        live.current.vcbFor = pendingToolRef.current?.id ?? null;
         setVcb(e.key);
         // The box may still be read-only (a tool without values was active a moment ago and
         // React has not re-rendered yet): open it now so the next keys land in it.
@@ -4291,9 +4293,11 @@ export function App() {
       const t = toolForKey(e.key);
       if (t) {
         e.preventDefault();
-        if (t.id !== toolIdRef.current) pendingToolRef.current = t.id;
+        // P, Space, P are distinct requests. Only the last one can clear the queue marker.
+        const request = { id: t.id };
+        pendingToolRef.current = request;
         void afterPointer(() => {
-          if (pendingToolRef.current === t.id) pendingToolRef.current = null;
+          if (pendingToolRef.current === request) pendingToolRef.current = null;
           // The active tool's key again switches its variant (Rect / Rotated Rect, ...).
           if (t.id === toolIdRef.current && activeRef.current) {
             const hint = activeRef.current.cycleVariant();
@@ -4696,7 +4700,8 @@ export function App() {
     [st?.can_undo, st?.can_redo, st?.guides?.length, st?.meshes, st?.scenes, st?.graph, st?.style, toolId, apply, applyFromOutside, undo, redo, zoomExtents, projection, corners, setCorners, setView, selectAll, eraseSelection, selection, selItems, offers, restore, newDocument, openDialog, save, importDialog, importUnits, exportAs, exportSection, sectionAction, makeGroup, makeComponent, explode, explodeCurves, addScene, goScene, activeScene, plugins.menu, mode, setMode, scene?.sheets, exportSheets, setGrid, units, chooseUnits, closeShell, setMessage, exportPlans, exportReview, openFinishes, host],
   );
 
-  const valueLabel = active?.valueLabel() ?? null;
+  const entryTool = live.current.vcbFor;
+  const valueLabel = (entryTool ? toolFor(entryTool) : active)?.valueLabel() ?? null;
 
   // Render credits (lane 8): the chip and the Render pane share one connection and balance.
   // Lane 15: both appear only when a render service is set (Settings) and answers.
@@ -5228,6 +5233,7 @@ export function App() {
         onCommit={commit}
         onCancel={() => {
           live.current.vcbEditing = false;
+          live.current.vcbFor = null;
           setVcb(defaultValue(toolId, units));
           setMessage(null);
           activeRef.current?.cancel();

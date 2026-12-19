@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Measurements, 2026-12-19)
+
+- When you switch tools while an edit is finishing, the measurement box keeps the first digits you typed for the new tool. Escape still clears the entry.
+
 ### Fixed (Runner fit, 2026-12-19)
 
 - When a long runner and a shelf conflict block a cabinet, the panel now looks for a deeper box that also clears the shelf. Review both changes before accepting.

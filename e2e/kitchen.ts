@@ -170,12 +170,18 @@ export async function drawRunA(page: Page, length: string) {
 export async function placeAt(page: Page, x: number, y: number) {
   await openRoomSection(page, "cabinets");
   await roomAction(page, "place").click();
+  let px = 0, py = 0;
   await expect(async () => {
+    await viewStill(page);
     await point(page, [x + 1, y, 0]);
-    await point(page, [x, y, 0]);
+    [px, py] = await at(page, [x, y, 0]);
+    await page.mouse.move(px, py, { steps: 4 });
     await expect(hint(page)).toContainText(/Click to put .* on run/, { timeout: 1500 });
+    // A refit after preview would turn the click into a different placement.
+    const [cx, cy] = await at(page, [x, y, 0]);
+    expect(cx).toBeCloseTo(px, 1);
+    expect(cy).toBeCloseTo(py, 1);
   }).toPass({ timeout: 10_000 });
-  const [px, py] = await at(page, [x, y, 0]);
   await page.mouse.click(px, py);
 }
 /** A run: click near a wall's end at `from`, aim along the wall to `toward` (the value box shows `shows`), type its length. */
