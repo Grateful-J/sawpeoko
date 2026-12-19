@@ -269,6 +269,21 @@ describe("assembly books", () => {
     expect(html).not.toContain("#this");
   });
 
+  it("withholds assembly for conflicting labels, ambiguous names and quarantined pieces", async () => {
+    const store = partsStore(join(dir, "conflicts"));
+    const b = book();
+    const hidden = async (extra: Record<string, unknown>) => {
+      await store.send(job([part(1, {tag: "2b", ...extra})], {book: b}));
+      expect(cardHtml((await store.find(code(1)))!)).not.toContain("Assembly ·");
+    };
+    await hidden({ cab: "I2 · Double" });
+    for (const state of ["Failed", "Check piece", "Do not cut", "Reassigned"]) await hidden({ state });
+    b.cabinets[1].steps[0].tags.push("2b");
+    await hidden({});
+    b.cabinets[1].cab = b.cabinets[0].cab;
+    await hidden({ tag: "7" });
+  });
+
   it("escapes step text", async () => {
     const b = book();
     b.cabinets[0].steps[1].text = "<script>alert(1)</script>";

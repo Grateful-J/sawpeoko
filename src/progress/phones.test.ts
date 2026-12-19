@@ -106,6 +106,15 @@ describe("the assembly book", () => {
     expect(bookFits([part({ tag: "7" })], book, tags)).toBe(false);
   });
 
+  it("rejects missing or duplicate tags, changed bores and changed stock even with matching names", () => {
+    const want = { ...t.p, item: {node: 3} };
+    expect(bookFits([t], book, tags, [want])).toBe(true);
+    expect(bookFits([t,t], book, tags, [want])).toBe(false);
+    expect(bookFits([t], book, new Map(tags).set("9", tags.get("6")!), [want])).toBe(false);
+    expect(bookFits([t], book, tags, [{...want, material:"Other"}])).toBe(false);
+    expect(bookFits([t], book, tags, [{...want, shape:{...want.shape,h:[[1000,1000,500,300]]}}])).toBe(false);
+  });
+
   it("a reassigned or unlabelled part is not held against it", () => {
     expect(bookFits([part({ name: "Right side", was: { name: "Left side", cab: "I1 · Single", material: "Birch", shape: { s: [1800, 20000, 50000] }, how: "same" } as never })], book, tags)).toBe(true);
     expect(bookFits([{ ...part({ name: "Right side" }), scan: "" }], book, tags)).toBe(true);

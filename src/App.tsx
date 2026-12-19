@@ -1507,11 +1507,13 @@ export function App() {
           const png = (await engineRef.current?.snapshotThumbnail(512)) ?? new Uint8Array();
           // Plugins' document-scoped stores ride along as plugin-data.json (lane 11), written by
           // the kernel's own writer (lane 16).
+          if (epoch !== documentEpoch.current) throw new Error("The open document changed. Save the current project again.");
           surveyWritten = surveyRevision.current;
           // The cut record goes beside them (src/progress/record.ts).
           const data = cuts.toFile(pluginsRef.current?.manager.doc.json() ?? null);
           cutsSaved = data.saved;
           const bytes = await k.saveShz(live.current.units, png, data.text);
+          if (epoch !== documentEpoch.current) throw new Error("The open document changed. Save the current project again.");
           written = live.current.scene?.state;
           size = bytes.length;
           return bytes;
@@ -1529,7 +1531,7 @@ export function App() {
           res = await saveFileLate(name, SHZ, as ? undefined : fileHandle.current,
             { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, serialize);
         }
-        if (!res) return "cancelled";
+        if (!res || epoch !== documentEpoch.current) return "cancelled";
         changeTarget(destination);
         const writtenLen = written?.log_len ?? null;
         const writtenHash = written?.log_hash ?? null;
@@ -2368,7 +2370,7 @@ export function App() {
    * the plans, when first sent (AGENTS.md, Performance). */
   const phoneBook = useCallback(async () => {
     const input = await gatherReview();
-    if (!input) return null;
+    if (!input?.nesting || input.nesting.unplaced.length || !input.cutList) return null;
     const { phoneBook: make } = await import("./plans/phoneBook");
     return make(input);
   }, [gatherReview]);
