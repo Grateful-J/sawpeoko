@@ -67,7 +67,7 @@ export function phonePart(t: Ticket, log: CutLog, units: Units, state: string) {
     grain: grain && grain !== "none" ? ((grain === "length") !== label!.turned ? "X" : "Y") : "check stock",
     rack: log.places?.[t.key] || undefined, bag: log.places?.[t.bag] || undefined, state,
     // The sheet as the label draws it, from the back: the front of the bed is at the bottom.
-    map: { w: length, h: width, x, y, pw, ph },
+    ...(s.kind === "sheet" && !s.saw ? { map: { w: length, h: width, x, y, pw, ph } } : {}),
   };
 }
 
