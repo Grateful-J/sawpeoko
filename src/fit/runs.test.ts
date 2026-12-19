@@ -78,3 +78,22 @@ describe("lineRuns agrees with the sampled measure", () => {
     });
   }
 });
+
+it("keeps the lower boundary of a recess and excludes its upper boundary", () => {
+  const mesh = partMesh("recess", [1, 1, 1], [{ min: [0.25, 0.25, 0.5], max: [0.75, 0.75, 1] }]) as unknown as Mesh;
+  const piece: Placed = { name: "recess", mesh, at: [0, 0, 0] };
+  for (const y of [0, 0.25 - 1e-10, 0.75, 1 - 1e-10]) expectRuns(lineRuns(piece, 2, 0.5, y), [[0, 1]]);
+  for (const y of [0.25, 0.5, 0.75 - 1e-10]) expectRuns(lineRuns(piece, 2, 0.5, y), [[0, 0.5]]);
+  expect(lineRuns(piece, 2, 0.5, 1)).toEqual([]);
+});
+
+it("keeps separate rings for through and blind holes in one face", () => {
+  const mesh = partMesh("drilled", [1, 1, 1], [], [
+    { axis: 2, at: 1, inward: -1, center: [0.5, 0.25], radius: 0.1, depth: 0.25 },
+    { axis: 2, at: 1, inward: -1, center: [0.5, 0.75], radius: 0.1, depth: 1, through: true },
+  ]) as unknown as Mesh;
+  const piece: Placed = { name: "drilled", mesh, at: [1, 2, 3] };
+  expectRuns(lineRuns(piece, 2, 1.5, 2.25), [[3, 3.75]]);
+  expectRuns(lineRuns(piece, 2, 1.5, 2.5), [[3, 4]]);
+  expect(lineRuns(piece, 2, 1.5, 2.75)).toEqual([]);
+});

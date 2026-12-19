@@ -7,7 +7,7 @@ import { applyPreset, defaults, PRESETS, type Part } from "../../plugins/cabinet
 import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
 import { type Mesh, type V3 } from "../plugins/solid";
 import { groupsOf, piecesOf, type Piece } from "./pieces";
-import { buildOrder, takeApart, type Unit, type Way } from "./order";
+import { blocks, buildOrder, takeApart, waysOut, WAYS, type Unit, type Way } from "./order";
 
 const FRONT: Way = { axis: 1, sign: -1 };
 const UP: Way = { axis: 2, sign: 1 };
@@ -239,4 +239,38 @@ describe("buildOrder on every box, drawer and tray of every preset, band on", ()
       });
     }
   }
+});
+
+describe("assembly directions compared with full distance measurements", () => {
+  it("uses the same tolerance for all six directions, including a late obstruction", () => {
+    const piece = slab("moving", [1, 1, 1], [0, 0, 0]);
+    for (const way of WAYS) {
+      const at: V3 = [0, 0, 0];
+      const k = way.axis;
+      const u = (k + 1) % 3;
+      for (const depth of [0, 0.0000015, 0.0000025, 0.75]) {
+        const size: V3 = [1, 1, 1];
+        size[u] = 0.05;
+        at[k] = way.sign === 1 ? depth - 1 : 1 - depth;
+        at[u] = 0.95;
+        const obstacle = slab("far edge", size, [...at]);
+        expect(blocks(piece, obstacle, way)).toBeCloseTo(depth, 10);
+        expect(waysOut(piece, [obstacle], [way])).toEqual(depth > 2e-6 ? [] : [way]);
+      }
+    }
+  });
+
+  it("keeps the worst distance for a stepped blocker and agrees on every way out of a drawer cabinet", () => {
+    const p = slab("moving", [1, 1, 1], [0, 0, 0]);
+    const q = slab("low", [0.5, 1, 0.1], [0, 0, 0]);
+    q.solids.push(...slab("high", [0.5, 1, 0.8], [0.5, 0, 0]).solids);
+    expect(blocks(p, q, UP)).toBeCloseTo(0.8, 10);
+    expect(waysOut(p, [q], [UP])).toEqual([]);
+
+    const pieces = mixedPieces();
+    for (const moving of pieces) {
+      const all = WAYS.filter(w => pieces.every(other => other === moving || blocks(moving, other, w) <= 2e-6));
+      expect(waysOut(moving, pieces, WAYS)).toEqual(all);
+    }
+  });
 });

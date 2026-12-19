@@ -2,7 +2,11 @@
 
 The fit report lists every joint and gap of a cabinet. It measures each one from the very shapes the cut files are made from, then compares it with the cabinet's settings. Each line says whether the two agree.
 
-Today it runs from the command line only. A button in the app is the next stage. These commands print the report of a starting cabinet (a preset), not yet of your own kitchen:
+For your project, open **Cut list → Nesting → Check assembly**. Look under **Checks** for fit problems, then jump to the relevant part in **Assembly**. [Before cutting](BUILD-CHECK.md) explains the limits of the walkthrough.
+
+The check tries straight moves along the cabinet axes. One obstruction beyond tolerance rules out that direction. A reported distance still uses the worst obstruction across the whole overlapping area. Verify tool access, fasteners and the assembly sequence on a dry fit.
+
+To print a detailed report for a starting cabinet, run one of these commands.
 
 ```
 FIT_REPORT=mixed npx vitest run src/fit/report.print.test.ts

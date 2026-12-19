@@ -50,6 +50,16 @@ function gridOf(a: Piece, b: Piece, axis: 0 | 1 | 2, lo: number, hi: number): nu
 
 /** How far b's wood stands ahead of a's on the worst line along the way. More than 2e-6 m: a cannot leave that way while b is there. */
 export function blocks(a: Piece, b: Piece, way: Way): number {
+  return obstruction(a, b, way, Infinity);
+}
+
+// Reports need the largest distance. For an assembly direction, a single
+// obstruction beyond the tolerance proves the move is unavailable.
+function passes(a: Piece, b: Piece, way: Way): boolean {
+  return obstruction(a, b, way, TOL) <= TOL;
+}
+
+function obstruction(a: Piece, b: Piece, way: Way, limit: number): number {
   const k = way.axis;
   const sign = way.sign;
   const A = pieceBounds(a);
@@ -74,6 +84,7 @@ export function blocks(a: Piece, b: Piece, way: Way): number {
       const rb = pieceRuns(b, k, pu, pv);
       if (!rb.length) continue;
       const over = sign > 0 ? rb[rb.length - 1][1] - ra[0][0] : ra[ra.length - 1][1] - rb[0][0];
+      if (over > limit) return over;
       if (over > worst) worst = over;
     }
   }
@@ -92,7 +103,7 @@ export function takeApart(units: Unit[]): Order {
     const round: { unit: Unit; ways: Way[] }[] = [];
     for (const u of left) {
       const others = left.filter((o) => o !== u).flatMap((o) => o.pieces);
-      const ways = WAYS.filter((w) => u.pieces.every((p) => others.every((q) => blocks(p, q, w) <= TOL)));
+      const ways = WAYS.filter((w) => u.pieces.every((p) => others.every((q) => passes(p, q, w))));
       if (ways.length) round.push({ unit: u, ways });
     }
     if (!round.length) return { rounds, locked: left.map((u) => u.name) };
@@ -132,7 +143,7 @@ export function buildOrder(pieces: Piece[], base: Piece, ways: Way[] = OUT): { s
     let hit: { piece: Piece; from: Way } | null = null;
     for (const way of ways) {
       for (const p of [...left].reverse()) {
-        if ([base, ...left].every((q) => q === p || blocks(p, q, way) <= TOL)) {
+        if ([base, ...left].every((q) => q === p || passes(p, q, way))) {
           hit = { piece: p, from: way };
           break;
         }
@@ -148,4 +159,4 @@ export function buildOrder(pieces: Piece[], base: Piece, ways: Way[] = OUT): { s
 }
 
 /** The ways a piece can leave by in one straight move past the others, in the order given. */
-export const waysOut = (piece: Piece, others: Piece[], ways: Way[] = OUT): Way[] => ways.filter((w) => others.every((q) => q === piece || blocks(piece, q, w) <= TOL));
+export const waysOut = (piece: Piece, others: Piece[], ways: Way[] = OUT): Way[] => ways.filter((w) => others.every((q) => q === piece || passes(piece, q, w)));
