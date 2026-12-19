@@ -90,9 +90,12 @@ interface Found {
   items: string[];
   partNames: string[];
   pairs: { box: number; face: number }[];
-  /** A cabinet with runners and hardware holes off: nothing is drilled for its runners or their rear hooks. */
-  undrilled: boolean;
+  /** A cabinet with runners and hardware holes off: nothing is drilled for the runners' rear hooks. */
+  hooksOff: boolean;
 }
+
+/** The hardware list's line for runner screws where no runner holes are drilled (hardware holes off, or inset fronts). */
+const RUNNER_HOLES_OFF = /Runner screws for a pair of runners/;
 
 const RUNNERS = /\b(TANDEM|MOVENTO)\b.* runners/;
 
@@ -102,7 +105,7 @@ function found(cabinets: readonly Assembly[]): Found {
     items: ok.flatMap((a) => a.hardware.map((h) => `${h.item} ${h.sku ?? ""}`)),
     partNames: ok.flatMap((a) => a.parts.map((p) => p.name)),
     pairs: facePairs(ok),
-    undrilled: ok.some((a) => !a.fact.sizes?.hardware && a.hardware.some((h) => RUNNERS.test(`${h.item} ${h.sku ?? ""}`))),
+    hooksOff: ok.some((a) => !a.fact.sizes?.hardware && a.hardware.some((h) => RUNNERS.test(`${h.item} ${h.sku ?? ""}`))),
   };
 }
 
@@ -156,15 +159,16 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
   }
 
   if (runners) {
+    const holesOff = has(f, RUNNER_HOLES_OFF);
     const strips = f.partNames.some((n) => / strip$/i.test(n));
     out.push({
       id: "runners",
       title: "Drawer runners into the cabinet",
-      what: f.undrilled ? "Blum TANDEM runners screw to the cabinet's sides." : "Blum TANDEM runners screw to the sides, in the 5 mm holes the machine drilled from 37 mm back.",
+      what: holesOff ? "Blum TANDEM runners screw to the cabinet's sides." : "Blum TANDEM runners screw to the sides, in the 5 mm holes the machine drilled from 37 mm back.",
       tools: ["#2 POZI driver"],
-      screws: ["Blum system screws, #6 x 11.5 mm (662.1150.HG), for the 5 mm holes"],
+      screws: ["Blum system screws, #6 x 11.5 mm (662.1150.HG), for the 5 mm holes", ...(holesOff ? ["Where no holes are drilled: the screws Blum's sheet gives"] : [])],
       steps: [
-        ...(f.undrilled ? ["A cabinet with hardware holes off has no runner holes: place its runners by Blum's sheet in the box."] : []),
+        ...(holesOff ? ["A cabinet with no runner holes (hardware holes off, or inset fronts): skip these steps and place its runners by Blum's sheet in the box."] : []),
         ...(strips ? ["Trays with runner strips: glue and screw the strips to the sides first (By hand, on the cabinet's first page)."] : []),
         "Set each runner on its holes, its front 3 mm (1/8 in) back from the cabinet's front edge.",
         "Drive screws in at least two of the runner's long holes. Both runners alike.",
@@ -240,11 +244,11 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
     out.push({
       id: "drawers",
       title: "Drawers in, out and adjusted",
-      what: `The hooks at the back of the runners go in the two 6 mm holes${f.undrilled ? "" : " the machine drilled"} in the drawer's back. The locking devices catch at the front.`,
-      tools: [...(f.undrilled ? ["Blum T65.1600 drilling template and a 6 mm bit, for a drawer with hardware holes off"] : []), "None to adjust: every adjustment turns by hand"],
+      what: `The hooks at the back of the runners go in the two 6 mm holes${f.hooksOff ? "" : " the machine drilled"} in the drawer's back. The locking devices catch at the front.`,
+      tools: [...(f.hooksOff ? ["Blum T65.1600 drilling template and a 6 mm bit, for a drawer with hardware holes off"] : []), "None to adjust: every adjustment turns by hand"],
       screws: ["None"],
       steps: [
-        ...(f.undrilled ? ["A drawer with hardware holes off has no hook holes. Bore them with the template: 6 mm, 10 mm deep, 7 mm in from each side's inside face, 24 mm up from the bottom of the box."] : []),
+        ...(f.hooksOff ? ["A drawer with hardware holes off has no hook holes. Bore them with the template: 6 mm, 10 mm deep, 7 mm in from each side's inside face, 24 mm up from the bottom of the box."] : []),
         "Pull both runners all the way out.",
         "Set the drawer on them and push it closed. It catches on its own.",
         "Out: squeeze the orange handles under the front and lift the drawer out.",

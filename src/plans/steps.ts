@@ -244,14 +244,19 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
   const strips = all.filter(strip);
   if (strips.length) add(OUT, titleOf(strips.map((p) => p.name.replace(/^Tray \d+ (left|right) /i, "Runner "))), [BY_HAND], strips, FRONT, false);
   const plates = count(/mounting plate/i);
+  // Drilled unless the hardware list says otherwise: the runner screws "for a pair of runners" (holes off, or inset fronts),
+  // a plate "fixing to suit the holes you drill" or "for an inset door".
+  const runnersBored = !a.hardware.some((h) => /Runner screws for a pair of runners/.test(h.item));
+  const platesBored = !a.hardware.some((h) => /mounting plate/i.test(h.item) && /fixing to suit the holes you drill|for an inset door/i.test(h.item));
+  const where = (bored: boolean) => (bored ? ", in the holes already drilled" : ": no holes are drilled for them");
   const bits = [
-    ...(boxes.length ? [`Runners to the sides, in the holes already drilled.${see("runners")}`] : []),
-    ...(plates ? [`${plates} hinge plates, in the holes already drilled. The hinges into the doors.${see("plates", "cups")}`] : []),
+    ...(boxes.length ? [`Runners to the sides${where(runnersBored)}.${see("runners")}`] : []),
+    ...(plates ? [`${plates} hinge plates${where(platesBored)}. The hinges into the doors.${see("plates", "cups")}`] : []),
     ...(boxes.length && a.hand.some((r) => /locking device/i.test(r.text))
       ? [`Locking devices under each ${boxes.some((g) => whatOf(g).startsWith("Drawer")) ? "drawer" : "tray"}'s front: ${guide.locks ? `${guide.locks}.` : "see By hand on this cabinet's first page."}`]
       : []),
   ];
-  if (s.hardware && bits.length) add(OUT, "Screw the hardware on", bits, [], null, false);
+  if (bits.length) add(OUT, "Screw the hardware on", bits, [], null, false);
   const whole = (gs: Piece[][]) => gs.map((g) => ({ piece: g.find((p) => /^(Front|Sub-front)$/.test(short(p))) ?? g[0], mark: whatOf(g) }));
   const slide = (gs: Piece[][], text: string) => {
     if (!gs.length) return;

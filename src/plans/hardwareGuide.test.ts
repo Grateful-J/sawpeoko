@@ -94,7 +94,7 @@ describe("guidesFor", () => {
     const runners = g.find((x) => x.id === "runners")!;
     const drawers = g.find((x) => x.id === "drawers")!;
     for (const x of [runners, drawers]) expect(x.what).not.toContain("machine drilled");
-    expect(runners.steps[0]).toMatch(/holes off has no runner holes/);
+    expect(runners.steps[0]).toMatch(/no runner holes \(hardware holes off, or inset fronts\)/);
     expect(drawers.tools[0]).toContain("T65.1600");
     expect(drawers.steps[0]).toMatch(/6 mm, 10 mm deep, 7 mm in from each side's inside face, 24 mm up from the bottom of the box/);
   });
@@ -140,5 +140,15 @@ describe("facePairs", () => {
     expect(pairs).toHaveLength(1);
     expect(pairs[0].box).toBeGreaterThan(0);
     expect(pairs[0].face).toBeGreaterThan(pairs[0].box);
+  });
+});
+
+describe("runner holes not drilled", () => {
+  it("inset drawer fronts: the runners guide says to place them by Blum's sheet, and the hook holes are still the machine's", () => {
+    const g = guidesFor([assembly(alone("drawers", { front: "inset" }))], L);
+    const runners = g.find((x) => x.id === "runners")!;
+    expect(runners.what).not.toContain("machine drilled");
+    expect(runners.steps[0]).toContain("place its runners by Blum's sheet");
+    expect(g.find((x) => x.id === "drawers")!.what).toContain("the machine drilled");
   });
 });
