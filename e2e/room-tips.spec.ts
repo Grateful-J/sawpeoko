@@ -18,6 +18,8 @@ test("Tips on shows the wall-end tip for a run 1 1/2 in short of a wall, with it
   await placeAt(page, 20, 12);
   await expect.poll(async () => await topNames(page)).toEqual(["A1 · Base 1"]);
 
+  // The model renames the cabinet before the panel finishes checking the run.
+  await expect(room(page).locator('[data-note="status"]')).toContainText("1 cabinet on 1 run");
   // Off to start: the switch is there, no tip is.
   const tips = room(page).locator('[data-field="tips"]');
   await expect(tips).not.toBeChecked();
