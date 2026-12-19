@@ -10,7 +10,9 @@ Partial marks stay in this browser. [Optional shop sync](SHOP-SYNC.md) shares ma
 
 ## From cutting to assembly
 
-Open **Production board** after tracking a layout. It includes cabinets, frames and trim groups. Find an ID, name or saved note, or choose **Ready**. **Last** returns to the most recent bench entry. **Next** favors work you already started. An assembly on hold stays under **Waiting**.
+Open **Production board** after tracking a layout. It includes cabinets, frames and trim groups. Find an ID, name, saved note or complete tag like `#12a`. Include the sheet or board (`S3 #12a` or `B2 #6`) to check the recorded placement. Use **Show matches** to clear a status filter. Verify the batch before using the part.
+
+In Home Assistant, open **Assemble** and search for the tag. Expand **Assembly steps** for the specific copy, matching steps, hardware guides and racks. A hold pauses instructions. Use the ladder saw plan for frame lumber. Match trim and loose parts to the install plan by hand. **Last** returns to the most recent bench entry. **Next** favors work you already started. An assembly on hold stays under **Waiting**.
 
 1. **Gather the kit.** Expand **Still needed** for tags, failed parts and sheet numbers. S means sheet and B means board. When one ready sheet could complete several kits, the board shows the one completing the most. Otherwise it suggests a kit needing the fewest remaining sheets. Follow the actual run sheet for CAM order.
 2. **Prepare.** Check off each tagged edge treatment in **Edge prep**. A check covers the banding or laminate listed for that piece. Check the assembly sheet for additional hand work and bought parts.

@@ -1,6 +1,8 @@
 import type { BenchNotes } from "./benchNotes";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { cabinetLabel, cutMatch } from "../lib/assembly";
+import { Instructions } from "./BenchInstructions";
+import { benchIndex } from "./benchSearch";
+import { cabinetLabel } from "../lib/assembly";
 import { batchCode } from "../io/batch";
 import { checkText, type ShopRow } from "../cutlist/shopping";
 import { actions, boardOf, checkBench, countable, identify, type Kits, type Row } from "./bench";
@@ -54,10 +56,9 @@ function Board({ notes, review, log, source, status, commit, kits }: Props & { k
   const next = rows.filter(r => group(r) === "Ready").sort((a,b) => order(a) - order(b) || b.stage - a.stage)[0];
   const last = rows.find(r => r.name === log.bench?.[0]?.cab);
   const pick = (r: Row) => <button type="button" className="linkish" onClick={() => show(r)}>{cabinetLabel(r.name)}</button>;
-  const term = query.trim().toLowerCase();
-  const match = rows.filter(r => (matches(r, filter) || r.name === open)
-    && (!term || cutMatch(r.name.toLowerCase(), term) || r.saved?.note.toLowerCase().includes(term)
-      || r.hardwareText.includes(term)));
+  const search = useMemo(() => benchIndex(rows), [rows]);
+  const results = search(query);
+  const match = results.filter(({ row }) => matches(row, filter) || row.name === open);
   const change = (row: Row, edit: Edit) => {
     try {
       const updated = checkBench(log, row, edit, new Date());
@@ -94,19 +95,26 @@ function Board({ notes, review, log, source, status, commit, kits }: Props & { k
     {error && <p role="alert">{error}</p>}
     <div className="cuts-do">{["All", ...filters, ...(bags.length ? ["To pack"] : [])].map(f => <button type="button" key={f} className="btn" aria-pressed={f === filter}
       onClick={() => { setFilter(f); setOpen(""); }}>{f} {rows.filter(r => matches(r, f)).length}</button>)}</div>
-    {(rows.length > 4 || bags.length > 0) && <input type="search" className="production-search" aria-label="Find assembly" placeholder="ID, name, note or hardware SKU" value={query}
+    {rows.length > 0 && <input type="search" className="production-search" aria-label="Find assembly" placeholder="#tag, ID, name, note or SKU" value={query}
       onChange={e => { if (filter === "Selected") setFilter("All"); setQuery(e.target.value); setOpen(""); }} />}
     {source.unplaced.length > 0 && <p role="alert">{source.unplaced.length} unplaced. Review Nesting, including assemblies with no placed parts.</p>}
-    {!match.length && <p>No matching assemblies.</p>}
-    <div className="production-list">{match.map(r => <div className="production-row" key={r.name} data-assembly={r.name}>
+    {!match.length && (results.length ? (
+      <p>Matches hidden by filter. <button className="btn" onClick={() => setFilter("All")}>Show matches</button></p>
+    ) : (
+      <p>{query.includes("#") ? "Check the tag and sheet against the saved layout." : "No matching assemblies."}{" "}
+        <button className="btn" onClick={() => { setQuery(""); setFilter("All"); setOpen(""); }}>Show all</button>
+      </p>
+    ))}
+    <div className="production-list">{match.map(({row: r, part}) => <div className="production-row" key={r.name} data-assembly={r.name}>
       <button className="production-select" type="button" aria-expanded={open === r.name} onClick={() => { if (filter === "Selected") setFilter("All"); setOpen(open === r.name ? "" : r.name); }}>
         <strong>{open === r.name ? "▾ " : "▸ "}{cabinetLabel(r.name)}</strong><span>{r.done}/{r.total} cut</span>
+        {part && <small className="bench-hit">#{part.tag} · {part.name} · {part.state}</small>}
         <small className={r.blocked ? "blocked" : ""}>{r.changed ? r.next : [r.stage && BENCH_STAGES[r.stage], r.stage !== 5 || r.blocked ? r.next : ""].filter(Boolean).join(" · ")}</small>
         {r.unplanned > 0 && <small>{r.unplanned} awaiting layout</small>}
         {r.hardware.length > 0 && <small>{r.unpacked ? `Hardware · ${r.unpacked} ${r.unpacked === 1 ? "line" : "lines"} left` : "Hardware packed"}</small>}
         {notes?.value(r) != null ? <small>Unsaved note</small> : r.saved?.note && <small>{r.saved.note}</small>}
       </button>
-      {open === r.name && review && <Instructions review={review} source={source} status={status} row={r} />}
+      {open === r.name && review && <Instructions tag={part?.tag} review={review} source={source} status={status} row={r} />}
       {open === r.name && <Work notes={notes} row={r} change={edit => change(r, edit)} />}
     </div>)}</div>
   </section>;
@@ -174,27 +182,4 @@ function Work({ row: r, change, notes }: { notes?: BenchNotes; row: Row; change:
       </form>
     </>}
   </div>;
-}
-
-function Instructions({ review, source, status, row }: Required<Pick<Props, "review" | "source" | "status">> & { row: Row }) {
-  const [plan, setPlan] = useState<import("./phonePlans").Guide>();
-  const [message, say] = useState("");
-  async function load() {
-    say("Checking the assembly sheet…");
-    try {
-      const { instructions } = await import("./phonePlans");
-      const guide = await instructions(review, row, source, status);
-      setPlan(guide ?? undefined);
-      say(guide ? "" : "Check the layout and matching parts in Progress before using assembly steps.");
-    } catch { say("Could not load steps. Check the assembly sheet."); }
-  }
-  return <details onToggle={e => { if (e.currentTarget.open && !plan) void load(); }}>
-    <summary>Assembly steps</summary>
-    {plan ? <>
-      <p>Check the assembly sheet for drawings and hand work.</p>
-      <ul>{plan.pieces.map((piece,i) => <li key={i}>{piece}</li>)}</ul>
-      <ol>{plan.steps.map((s, i) => <li key={i}><b>{s.title}</b><p>{s.lines.join(" ")}</p></li>)}</ol>
-      {plan.checks.map((line, i) => <p key={i}>{line}</p>)}
-    </> : <p role="status">{message}</p>}
-  </details>;
 }
