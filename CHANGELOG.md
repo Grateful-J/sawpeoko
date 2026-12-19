@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Saving a job, 2026-12-19)
+
+- Chrome will not save straight into Desktop, Documents or Downloads, so Build plans, CNC files and Carbide Create files seemed unable to save anywhere. Now the message says so, with **Pick a folder** (pick or make a folder inside one) and **Save as .zip** (the Desktop is fine). The files are the same as before.
+
 ### Fixed (Hardware guidance, 2026-12-19)
 
 - Drawer instructions show screw direction and distinguish loose pull measurements from a later dry fit. The Value Line guide flags unverified marks and Project setup prompts for the full kit number. Existing models and cuts stay unchanged.

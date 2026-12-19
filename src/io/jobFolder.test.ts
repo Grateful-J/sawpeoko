@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { unzipSync } from "fflate";
-import { jobFolderName, jobPath, jobSaySaved, saveJob, type DirHandle, type JobFile, type JobHost } from "./jobFolder";
+import { FOLDER_REFUSED, jobFolderName, jobPath, jobSaySaved, realHost, saveJob, type DirHandle, type JobFile, type JobHost } from "./jobFolder";
 
 const enc = (t: string) => new TextEncoder().encode(t);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);
@@ -97,12 +97,15 @@ describe("a job saved in a folder", () => {
     expect(tree["Kitchen 2026-12-03 (3)"]).toBe("a file of that name");
   });
 
-  it("a cancelled pick saves nothing, and says so in one short line", async () => {
+  it("a pick that ends with no folder saves nothing, and says why it may have and the way round", async () => {
+    // Chrome refuses Desktop, Documents, Downloads and the home folder themselves; closing
+    // its refusal is the same AbortError as Cancel.
     const saveZip = vi.fn(async () => true);
     const r = await saveJob("Kitchen", DAY, FILES, { pickDirectory: async () => Promise.reject(new DOMException("x", "AbortError")), saveZip, downloads: true });
-    expect(r).toEqual({ ok: false, cancelled: true });
+    expect(r).toEqual({ ok: false, cancelled: true, folder: true });
     expect(saveZip).not.toHaveBeenCalled();
-    expect(jobSaySaved(r)).toBe("Nothing saved: cancelled.");
+    expect(jobSaySaved(r)).toBe(FOLDER_REFUSED);
+    expect(FOLDER_REFUSED).toMatch(/Desktop, Documents or Downloads.*folder inside one.*\.zip/);
   });
 
   it("a failed write stops there, names the file and says what was written", async () => {
@@ -139,6 +142,7 @@ describe("a job saved as one .zip", () => {
     expect(jobSaySaved(r)).toBe("Saved in Kitchen 2026-12-03.zip: 1 file.");
     const cancelled = await saveJob("Kitchen", DAY, FILES, host(null, { saveZip: async () => false }));
     expect(cancelled).toEqual({ ok: false, cancelled: true });
+    expect(jobSaySaved(cancelled)).toBe("Nothing saved: cancelled.");
   });
 });
 
@@ -153,4 +157,26 @@ it("keeps the batch suffix on disk and reports a partial save if the index fails
   expect(result).toMatchObject({ ok: false, failed: "Part index.txt", where: folder, written: FILES.map((f) => jobPath(f).join("/")) });
   expect(Object.keys(parent.tree())).toHaveLength(FILES.length);
   expect(() => jobFolderName("Kitchen", DAY, "../bad")).toThrow(/Invalid batch/);
+});
+
+describe("realHost", () => {
+  it("for Save as .zip: no folder picker, the zip through the save dialog (it takes the Desktop), not a download", async () => {
+    const written: Uint8Array[] = [];
+    const showDirectoryPicker = vi.fn();
+    const showSaveFilePicker = vi.fn(async () => ({ name: "Kitchen.zip", createWritable: async () => ({ write: async (b: Uint8Array) => void written.push(b), close: async () => undefined }) }));
+    vi.stubGlobal("window", { location: { search: "" }, showDirectoryPicker, showSaveFilePicker, showOpenFilePicker: vi.fn() });
+    try {
+      expect(realHost().pickDirectory).toBeDefined();
+      const zip = realHost({ zip: true });
+      expect(zip.pickDirectory).toBeUndefined();
+      expect(zip.downloads).toBe(false);
+      const r = await saveJob("Kitchen", DAY, FILES.slice(0, 1), zip);
+      expect(r).toMatchObject({ ok: true, how: "zip", where: "Kitchen 2026-12-03.zip", downloaded: false });
+      expect(showDirectoryPicker).not.toHaveBeenCalled();
+      expect(showSaveFilePicker).toHaveBeenCalledWith(expect.objectContaining({ suggestedName: "Kitchen 2026-12-03.zip" }));
+      expect(Object.keys(unzipSync(written[0]))).toEqual(["Kitchen 2026-12-03/CNC/01 Oak - 4-4 x 12 x 96 - board 1 of 1.dxf"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

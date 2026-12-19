@@ -35,7 +35,7 @@ import type { SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
 import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
 import { partsOf, useCuts, type SavedSheets } from "./progress/useCuts";
-import { jobSaySaved, saveJob, ZIP_TYPE, type JobFile } from "./io/jobFolder";
+import { jobSaySaved, realHost, saveJob, ZIP_TYPE, type JobFile, type JobHost, type JobResult } from "./io/jobFolder";
 import { reviewFiles } from "./review/exportReview";
 import pkg from "../package.json";
 import { loadOptions, saveOptions } from "./c2d/options-store";
@@ -1944,7 +1944,11 @@ export function App() {
       state: () => live.current.scene?.state ?? null,
       apply: (op, describe) => apply(op, describe),
       lastError: () => live.current.lastError,
-      status: (text, error = false) => setMessage(text === null ? null : { text, error }),
+      // A message kept for its answer (`keep`) is not replaced by a tool's hint: an error still is.
+      status: (text, error = false) => {
+        if (!error && shownRef.current?.keep) return;
+        setMessage(text === null ? null : { text, error });
+      },
       showValue: (text) => {
         if (!live.current.vcbEditing) setVcb(text);
       },
@@ -2394,6 +2398,23 @@ export function App() {
     const { phoneBook: make } = await import("./plans/phoneBook");
     return make(input);
   }, [gatherReview]);
+  /** A job save whose folder pick ended with no folder (cancelled, or Chrome refused the folder:
+   * it will not write straight into Desktop, Documents or Downloads) says why, with Pick a folder
+   * and Save as .zip. Each runs `again` with that host if the model is as it was; else it says to
+   * save again. False: the save was not that. */
+  const offerFolderAgain = useCallback((job: JobResult, again: (host: JobHost) => Promise<void>): boolean => {
+    if (job.ok || !job.cancelled || !job.folder) return false;
+    const at = stampOf(live.current.scene?.state, false);
+    let used = false; // one press: a second picker while one is open would fall back to a download
+    const run = (host: () => JobHost) => () => {
+      if (used) return;
+      used = true;
+      if (!sameStamp(at, stampOf(live.current.scene?.state, false))) return setMessage({ text: "The project changed. Save again.", error: true });
+      void again(host());
+    };
+    setMessage({ text: jobSaySaved(job), error: false, keep: true, actions: [{ label: "Pick a folder", run: run(() => realHost()) }, { label: "Save as .zip", run: run(() => realHost({ zip: true })) }] });
+    return true;
+  }, []);
   /** Export > Review file: the kitchen as one .zip for a chat agent to check (src/review). */
   const exportReview = useCallback(async () => {
     try {
@@ -2428,13 +2449,23 @@ export function App() {
         throw new Error("The project changed. Export the plans again.");
       }
       const { files, warning } = buildPlans(input, sheets, log?.sheets);
-      const job = await saveJob(input.title, input.now, files);
-      const note = warning ?? "The install plan, the assembly sheets and the parts checklist are in Plans.";
-      setMessage({ text: job.ok ? `${note} ${jobSaySaved(job)}` : jobSaySaved(job), error: !job.ok && !job.cancelled });
+      // Again from the message's buttons when the folder pick ends with no folder.
+      const finish = async (host?: JobHost): Promise<void> => {
+        try {
+          if (log !== cutLog.current) throw new Error("The project changed. Export the plans again.");
+          const job = await saveJob(input.title, input.now, files, host);
+          if (offerFolderAgain(job, finish)) return;
+          const note = warning ?? "The install plan, the assembly sheets and the parts checklist are in Plans.";
+          setMessage({ text: job.ok ? `${note} ${jobSaySaved(job)}` : jobSaySaved(job), error: !job.ok && !job.cancelled });
+        } catch (e) {
+          setMessage({ text: `Could not save the build plans: ${e instanceof Error ? e.message : String(e)}`, error: true });
+        }
+      };
+      await finish();
     } catch (e) {
       setMessage({ text: `Could not save the build plans: ${e instanceof Error ? e.message : String(e)}`, error: true });
     }
-  }, [gatherReview]);
+  }, [gatherReview, offerFolderAgain]);
   const exportSheets = useCallback(
     (kind: SheetExportKind) => {
       const k = kernelRef.current;
@@ -3924,29 +3955,38 @@ export function App() {
         const tracked: SavedSheets = new Map(n.pieces.map((p, i) => [p.index, { file: files[i].name }]));
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence) : undefined;
         const batch = index?.id;
-        const job = toSave.length ? await saveJob(cutTitle, new Date(), toSave, undefined, batch) : null;
         const notes = cncNotes(all, features, nestUnits, shopToolById(prepared.shop, prepared.shop.jobs.tools.pocket)?.diameter ?? null);
-        if (job && !job.ok) {
-          if (job.cancelled) return setMessage({ text: jobSaySaved(job), error: false });
-          // A write failed part way: the sheets already in the folder can be cut, so what they
-          // get wrong (the notes) is said with the stop, as it is after a whole save.
-          const written = job.written.filter((p) => p.startsWith("CNC/")).length;
-          const rest = written ? cncSaveMessage({ saved: written, total: files.length, stoppedAt: job.failed, hand, sawSheets, jobSheets: null }, notes) : null;
-          return setMessage({ text: [jobSaySaved(job), rest].filter(Boolean).join(" "), error: true });
-        }
-        track(tracked, batch, index?.run);
-        if (hand) hand.saved = items.length > 0;
-        const jobs = files.length ? { name: "Job sheets.txt", saved: true, sheets: sheets.length } : null;
-        // A save the questions were answered for is not an error: what the files get wrong is
-        // in the notes, and was asked about before anything was written.
-        const text = cncSaveMessage({ saved: files.length, total: files.length, stoppedAt: null, hand, sawSheets, jobSheets: jobs }, notes);
-        const said = [job ? jobSaySaved(job) : "", text].filter(Boolean).join(" ");
-        if (said) setMessage({ text: said, error: false });
+        // Again from the message's buttons when the folder pick ends with no folder.
+        const finish = async (host?: JobHost): Promise<void> => {
+          try {
+            const job = toSave.length ? await saveJob(cutTitle, new Date(), toSave, host, batch) : null;
+            if (job && offerFolderAgain(job, finish)) return;
+            if (job && !job.ok) {
+              if (job.cancelled) return setMessage({ text: jobSaySaved(job), error: false });
+              // A write failed part way: the sheets already in the folder can be cut, so what they
+              // get wrong (the notes) is said with the stop, as it is after a whole save.
+              const written = job.written.filter((p) => p.startsWith("CNC/")).length;
+              const rest = written ? cncSaveMessage({ saved: written, total: files.length, stoppedAt: job.failed, hand, sawSheets, jobSheets: null }, notes) : null;
+              return setMessage({ text: [jobSaySaved(job), rest].filter(Boolean).join(" "), error: true });
+            }
+            track(tracked, batch, index?.run);
+            if (hand) hand.saved = items.length > 0;
+            const jobs = files.length ? { name: "Job sheets.txt", saved: true, sheets: sheets.length } : null;
+            // A save the questions were answered for is not an error: what the files get wrong is
+            // in the notes, and was asked about before anything was written.
+            const text = cncSaveMessage({ saved: files.length, total: files.length, stoppedAt: null, hand, sawSheets, jobSheets: jobs }, notes);
+            const said = [job ? jobSaySaved(job) : "", text].filter(Boolean).join(" ");
+            if (said) setMessage({ text: said, error: false });
+          } catch (e) {
+            setMessage({ text: `Could not save the CNC files: ${e instanceof Error ? e.message : String(e)}`, error: true });
+          }
+        };
+        await finish();
       } catch (e) {
         setMessage({ text: `Could not save the CNC files: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave, prepareCuts],
+    [cutTitle, nestUnits, ownerOfItem, bandingOfPlacement, blockSave, prepareCuts, offerFolderAgain],
   );
   /** Carbide Create files: each router sheet as a .c2d with its toolpaths set up (c2dJob.ts), then
    * the run sheet. Every file is made and checked before the first save dialog; one sheet that
@@ -3978,18 +4018,27 @@ export function App() {
         const tracked: SavedSheets = new Map(runs.map((r) => [r.piece.index, { file: r.c2d.name, min: r.c2d.time.total }]));
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;
         const batch = index?.id;
-        const job = await saveJob(cutTitle, new Date(), toSave, undefined, batch);
-        if (!job.ok) return setMessage({ text: jobSaySaved(job), error: !job.cancelled });
-        track(tracked, batch, index?.run);
-        const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
-        const sawSheets = all.pieces.filter((p) => p.saw).length;
-        if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
-        setMessage({ text: said.join(" "), error: false });
+        // Again from the message's buttons when the folder pick ends with no folder.
+        const finish = async (host?: JobHost): Promise<void> => {
+          try {
+            const job = await saveJob(cutTitle, new Date(), toSave, host, batch);
+            if (offerFolderAgain(job, finish)) return;
+            if (!job.ok) return setMessage({ text: jobSaySaved(job), error: !job.cancelled });
+            track(tracked, batch, index?.run);
+            const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
+            const sawSheets = all.pieces.filter((p) => p.saw).length;
+            if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
+            setMessage({ text: said.join(" "), error: false });
+          } catch (e) {
+            setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true });
+          }
+        };
+        await finish();
       } catch (e) {
         setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [cutTitle, nestUnits, ownerOfItem, edgesOf, bandingOfPlacement, blockSave, prepareCuts],
+    [cutTitle, nestUnits, ownerOfItem, edgesOf, bandingOfPlacement, blockSave, prepareCuts, offerFolderAgain],
   );
   // The router's sheets measured for the Nesting section's job sheets: once per nesting of
   // one model, whichever sheet's job sheet is opened.

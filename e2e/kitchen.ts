@@ -27,8 +27,9 @@ export async function enable(page: Page, id: string, name: string) {
 }
 
 /** The app with the cabinet generator running, and the Room layout too when asked. */
-export async function start(page: Page, withRoom = false) {
-  await page.goto("/?autosave=0&io=basic");
+/** `url`: the page to start on; the default saves as downloads (`io=basic`), no file pickers. */
+export async function start(page: Page, withRoom = false, url = "/?autosave=0&io=basic") {
+  await page.goto(url);
   const vp = page.locator("main.vp");
   await expect(vp).not.toHaveAttribute("data-kernel", "loading", { timeout: 15_000 });
   if (!requireKernel && (await vp.getAttribute("data-kernel")) === "missing") test.skip(true, "kernel WASM not built");
