@@ -30,9 +30,9 @@ export interface TestSheet {
   /** What the real scrap may measure, inches: at the top of it the file still cuts through, and at the
    * bottom, where Z is zeroed on a lower top, what is left of a tab still holds. */
   fits: [number, number];
-  /** A probe: a sheet the app refuses today, because the 1/4 in compression bit's up-cut part (5 mm,
-   * and 0.5 allowed for reading it) is as long as the sheet is thick. Here 0.3 is allowed, so the
-   * scrap says whether the top face chips. Never a setting of the app. */
+  /** A probe: a sheet about as thick as the 1/4 in compression bit's up-cut part is long (5 mm, and 0.5 allowed
+   * for reading it). The scrap says whether the top face chips. Here 0.3 is allowed; the app's own rule (the
+   * outline goes past the bottom of the sheet) comes to the same file. Never a setting of the app. */
   probe?: true;
   /** Laminated on both faces by the dealer: the feeds are laminate-faced birch's, and the door is cut
    * as Project setup's "Dealer laminated both sides of the fronts" cuts it, its cups the full 13 mm. */

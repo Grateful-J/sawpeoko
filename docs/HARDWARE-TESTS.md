@@ -27,7 +27,7 @@ What hardware was tried against what the files cut, how it went, and what was do
 | #214 8 mm compression bit: outlines and cups | No chips, top or bottom; the door 352.4 x 200.0 mm | The hardware board's file is set for it, 2026-12-16: the cups fit. Chips and the outline's size were not reported |
 | Holding tabs | 12 mm wide; 3 mm thick in 3/4 in, 1.35 to 2.6 mm in 1/2 in by its thickness, 1.5 mm in 1/4 in; nothing moves; trims flush | Four on the hardware board, drawn 3 mm thick, 2026-12-16: nothing reported wrong. Not cut yet in 1/2 in or 1/4 in |
 | 1/4 in sheet, 0.217 in and over | No chips on the top edge | Not cut yet |
-| 1/4 in sheet, 0.210 in | The same. **The app refuses this sheet:** the 1/4 in compression bit's up-cut part is 5 mm, with 0.5 allowed, and the sheet is 5.33. The scrap file allows 0.3, only to find out | Not cut yet |
+| 1/4 in sheet, 0.210 in | Check the top edge for chips, including at the tabs. The app now generates the same outline as the scrap probe with the Sharpro 1/4 in compression bit. | **Not cut yet.** Simulate in Carbide Create and test on scrap before using a kitchen sheet. |
 | A door from a sheet the dealer laminated, 0.780 in | No chips in the laminate: the front's edges, where a tab was, the cup's rim, the small holes. The cup 13 mm deep | Not cut yet. **Scrap file 4** |
 | A sheet that is not 48 x 48 in | Opens in Carbide Create at its own size | Not opened yet |
 
@@ -43,7 +43,7 @@ A door lies front down, so its tabs are in the front's laminate, and nothing is 
 
 - **1/2 in sheet at 0.45 in:** every drawer is refused. Blum's table for these runners starts at 12 mm (0.472 in); the app goes down to 11.5 mm (0.453 in), its own starting value. Measure the sheet before anything is cut for it.
 - **1/2 in sheet under 0.464 in, with the #214 and tabs:** refused. The bit has to stay 10.58 mm deep, or its up-cut part chips the top face, and what is left under it is too thin for a tab. The way over is the 1/4 in compression bit for that sheet's outlines, or another way to hold it. At 0.470 in the tabs are 1.35 mm thick, against 3 mm in 3/4 in: watch that sheet first.
-- **1/4 in sheet under 0.217 in:** every back and drawer bottom is refused, for the reason above. Do not loosen the rule before the scrap has answered.
+- **Thin backs and drawer bottoms with the Sharpro 1/4 in compression bit** need an outline deeper than 5.5 mm, including the minimum 0.3 mm cut past the sheet. The app refuses this bit for sheets 5.2 mm or thinner (including 0.204 in). The scrap file ranges below apply only to those test files.
 
 ## The hardware board
 

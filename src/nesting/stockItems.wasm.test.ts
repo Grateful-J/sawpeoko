@@ -141,6 +141,8 @@ describe("Project setup's sheets as measured", () => {
     ["true to their nominal size", sheets(0.75, 0.5, 0.25)],
     ["the shop's: 0.780, 0.500 and 0.220 in", sheets(0.78, 0.5, 0.22)],
     ["Baltic birch, 18 and 12 mm", sheets(18 / 25.4, 12 / 25.4, 0.22)],
+    // 5.33 mm: thinner than the outline bit's up-cut part can be (5.5 mm), and cut deeper than it all the same.
+    ["a thin back: 0.780, 0.500 and 0.210 in", sheets(0.78, 0.5, 0.21)],
   ];
   for (const [what, to] of SETS)
     for (const head of HEADS)

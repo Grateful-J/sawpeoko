@@ -4,7 +4,7 @@
 // stops an answer (`setupProblem` does that): it is a line to read and, where the digits typed say what was meant, one button.
 import type { ProjectSetup } from "./project";
 import type { Tool } from "./tools";
-import { thinOutline, tooShallowFor } from "../nesting/jobsheet";
+import { outlineTooShallow, thinOutline } from "../nesting/jobsheet";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -45,7 +45,7 @@ export function stockNotes(s: ProjectSetup, tools: readonly Tool[], metric: bool
   // The sheet's outlines go to the outline bit, or to another compression bit of the job or another you have
   // (jobsheet.ts `outlineFor`).
   const chips = (m: number) =>
-    s.cnc && !(s.tableSaw && s.finishOnSaw) && !!profile && tooShallowFor(profile, m) && ![bit(s.pocket), bit(s.narrow)].some((b) => b?.type === "compression" && !tooShallowFor(b, m)) &&
+    s.cnc && !(s.tableSaw && s.finishOnSaw) && !!profile && outlineTooShallow(profile, m) && ![bit(s.pocket), bit(s.narrow)].some((b) => b?.type === "compression" && !outlineTooShallow(b, m)) &&
     !(profile.diameter !== null && thinOutline(tools.map((b) => ({ ...b, confirmedOwned: s.owned.includes(b.id) })), m, profile));
   const rows: { field: string; m: number | null; nominal: number; put: (m: number) => Partial<ProjectSetup> }[] = [
     { field: "t-carcass", m: carcass, nominal: 0.75 * IN, put: (m) => ({ thickness: { ...s.thickness, carcass: m } }) },

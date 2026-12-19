@@ -196,9 +196,16 @@ run("hardware test files", () => {
     await expect(testFile(thin)).rejects.toThrow(/leaves room for tabs only 1\.1 mm thick/);
   }, 60_000);
 
-  it("the app itself still refuses the 0.210 sheet: only this probe is let through", async () => {
+  it("the app's own rule cuts the 0.210 sheet to the same file as the probe, and still refuses one of 0.200", async () => {
     const probe = SHEETS.find((s) => s.probe)!;
-    await expect(testFile(probe, true)).rejects.toThrow(/no deeper than the up-cut part/);
+    // All but the zip itself, which is stamped with the time.
+    const [own, let_] = [(await testFile(probe, true)).made, (await testFile(probe)).made].map(({ file: _, ...rest }) => rest);
+    expect(own).toEqual(let_);
+    // Read back from the file: one pass, 5.334 + 0.5 mm deep, past an up-cut part of 5.5 mm at the longest. So the down-cut part cuts the top face.
+    const [outline] = own.steps;
+    expect(outline.how).toContain("through 5.834 mm");
+    expect(outline.passDepth).toBeGreaterThan(5.834);
+    await expect(testFile({ ...probe, thick: 0.2 }, true)).rejects.toThrow(/no deeper than the up-cut part/);
   }, 60_000);
 });
 

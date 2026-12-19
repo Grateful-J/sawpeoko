@@ -2,7 +2,7 @@
 // the owner's own template (2026-12-15), and that a right one says nothing.
 import { describe, expect, it } from "vitest";
 import { RUNNERS, RUNNERS_EU } from "../../plugins/cabinet-generator/cabinet.js";
-import { outlineBits, tooShallowFor } from "../nesting/jobsheet";
+import { outlineBits, outlineTooShallow } from "../nesting/jobsheet";
 import { applyToShop, shopSetup, switchHead, withProjectBits, type ProjectSetup } from "./project";
 import { drawerSide, stockNotes } from "./stockNotes";
 import { defaultShop } from "./store";
@@ -57,18 +57,20 @@ describe("stockNotes", () => {
   });
   it("a sheet the outline bit would chip is named before any file is asked for, as the job sheet will have it", () => {
     for (const head of ["router", "spindle"] as const)
-      for (const back of [0.19, 0.21, 0.216, 0.217, 0.23, 0.25]) {
+      for (const back of [0.19, 0.204, 0.205, 0.21, 0.216, 0.217, 0.23, 0.25]) {
         const s = { ...switchHead(typed(0.78, 0.47, back), head) };
         const shop = applyToShop(defaultShop(), s);
         // What the job sheet would cut this sheet's outlines with, worked out by the job sheet.
-        const refused = outlineBits(shop, { thickness: back * IN }).every((t) => tooShallowFor(t, back * IN));
+        const refused = outlineBits(shop, { thickness: back * IN }).every((t) => outlineTooShallow(t, back * IN));
         expect(notes(s).some((n) => n.field === "t-back"), `${head} ${back}`).toBe(refused);
+        // Worked out by hand: 5 ± 0.5 mm of up-cut, in a cut 0.3 mm deeper than the sheet: 5.2 mm (0.2047 in) and thinner are refused.
+        expect(refused, `${head} ${back}`).toBe(back * 25.4 + 0.3 <= 5.5);
       }
-    expect(notes(typed(0.78, 0.47, 0.21))[0].text).toContain("too thin for the Carbide 3D #214 8 mm compression: its tip");
-    expect(notes(switchHead(typed(0.78, 0.47, 0.21), "router"))[0].text).toContain("too thin for the Sharpro 1/4 in compression: its tip");
+    expect(notes(typed(0.78, 0.47, 0.2))[0].text).toContain("too thin for the Carbide 3D #214 8 mm compression: its tip");
+    expect(notes(switchHead(typed(0.78, 0.47, 0.2), "router"))[0].text).toContain("too thin for the Sharpro 1/4 in compression: its tip");
     // Not with no CNC, with the outlines cut on the saw, or with a down-cut on the outlines.
-    expect(notes(typed(0.78, 0.47, 0.21, { cnc: false }))).toEqual([]);
-    expect(notes(typed(0.78, 0.47, 0.21, { tableSaw: true, finishOnSaw: true }))).toEqual([]);
-    expect(notes(typed(0.78, 0.47, 0.21, { profile: "sharpro-downcut-18" }))).toEqual([]);
+    expect(notes(typed(0.78, 0.47, 0.2, { cnc: false }))).toEqual([]);
+    expect(notes(typed(0.78, 0.47, 0.2, { tableSaw: true, finishOnSaw: true }))).toEqual([]);
+    expect(notes(typed(0.78, 0.47, 0.2, { profile: "sharpro-downcut-18" }))).toEqual([]);
   });
 });

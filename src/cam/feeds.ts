@@ -75,7 +75,7 @@ export interface FeedsOptions {
   depth?: number | null;
   /** A compression bit's first pass (metres). */
   firstPass?: number | null;
-  /** How deep the cut goes in all: a pocket's depth (metres). */
+  /** How deep the cut goes in all (metres): a pocket's depth, or an outline's with what it goes past the bottom of the sheet. */
   cutDepth?: number | null;
   /** The sheet's measured thickness (metres). */
   thickness?: number | null;
@@ -421,7 +421,7 @@ export function computeFeeds(tool: Tool, material: MaterialId, op: Operation, ma
   // A compression bit: the first pass must be deeper than the up-cut part.
   let firstPass: FeedsResult["firstPass"] = null;
   if (tool.type === "compression") {
-    const cut = op === "hole" ? (opts.hole?.depth ?? opts.thickness ?? null) : op === "pocket" ? (opts.cutDepth ?? null) : (opts.thickness ?? null);
+    const cut = op === "hole" ? (opts.hole?.depth ?? opts.thickness ?? null) : op === "pocket" ? (opts.cutDepth ?? null) : (opts.cutDepth ?? opts.thickness ?? null);
     if (tool.upcut === null) {
       warnings.push({ id: "compression-upcut-unknown", level: "caution", text: "Type this compression bit's up-cut length (from its maker's drawing, or measured from the tip to where the flutes change direction): its first pass must be deeper than that, or the top face chips.", src: ["crs-melamine"] });
     } else {

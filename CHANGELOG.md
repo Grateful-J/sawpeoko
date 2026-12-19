@@ -79,6 +79,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - **Use my Project setup sheets** keeps the open file’s shorter blank limits and hold-down space. It leaves the shop’s settings alone and asks about unconfirmed sheet thicknesses on the next CNC export.
 
+### Fixed (Thin 1/4 in sheets, 2026-12-16)
+
+- **A 0.210 in sheet is cut with the 1/4 in compression bit.** Backs and drawer bottoms on it were refused: the bit's up-cut part (5 mm, 0.5 either way) was held against the sheet's thickness, though the outline is cut 0.3 mm or more past it. A sheet of 0.204 in or less is still refused.
+
 ### Fixed (Project setup choices that stopped the cut files, 2026-12-17)
 
 - **Parts held by a skin:** the refusal has a button, **Hold them with tabs**. It only said what Sawhorse cannot do.
