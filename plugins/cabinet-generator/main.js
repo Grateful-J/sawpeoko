@@ -237,7 +237,7 @@ let view = /** @type {string} */ ((await storage.app.get("view")) ?? "");
 let testKind = /** @type {import("./testcuts.js").TestKind} */ ("machine");
 {
   const saved = await storage.app.get("testKind");
-  if (saved === "machine" || saved === "ladders" || saved === "drawer" || saved === "door") testKind = saved;
+  if (saved === "machine" || saved === "ladders" || saved === "drawer" || saved === "door" || saved === "mount") testKind = saved;
 }
 /** The last joint ladders added to this model, as cut (kept in the document), while they are in it; or null. */
 let ladderCut = /** @type {import("./testcuts.js").LadderRecord | null} */ (null);
@@ -1265,6 +1265,7 @@ function testFields() {
       ["ladders", "Joint ladders · the real sheets"],
       ["drawer", "Mini drawer · its runner and holes"],
       ["door", "Mini door · hinges and shelf pins"],
+      ["mount", "Drawer screw test · scrap only"],
     ]),
     { type: "note", id: "testProves", text: "", tone: "info" },
     { type: "note", id: "testStock", text: "" },
@@ -1626,7 +1627,7 @@ const panel = await ui.registerPanel({
     // The Test cuts group's own fields: not settings of the cabinet.
     if (id === "testKind") {
       const k = String(values.testKind);
-      if (k === "machine" || k === "ladders" || k === "drawer" || k === "door") testKind = k;
+      if (k === "machine" || k === "ladders" || k === "drawer" || k === "door" || k === "mount") testKind = k;
       void storage.app.set("testKind", testKind);
       shown = "";
       return refresh();

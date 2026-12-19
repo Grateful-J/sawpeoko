@@ -743,7 +743,7 @@ run("the track saw's hand work and metric sheets, through the kernel", () => {
     const st0 = JSON.parse(d.state_json()) as DocState;
     const tops = st0.graph.nodes.filter((nd) => nd.parent === null);
     const tests = tops.filter((nd) => (nd.name ?? "").startsWith(`${TEST_TAG} · `));
-    expect(tests.map((nd) => nd.name)).toEqual(["Test cuts · Machine check", "Test cuts · Joint ladders", "Test cuts · Mini drawer", "Test cuts · Mini door"]);
+    expect(tests.map((nd) => nd.name)).toEqual(["Test cuts · Machine check", "Test cuts · Joint ladders", "Test cuts · Mini drawer", "Test cuts · Mini door", "Test cuts · Drawer screw test"]);
     d.apply_op(JSON.stringify({ op: "tag_items", items: tests.map((nd) => ({ node: nd.id })), tag: TEST_TAG }));
 
     const lib = (JSON.parse(d.nest("{}")) as Nesting).library;
