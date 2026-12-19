@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Project recovery, 2026-12-19)
+
+- Restore Unsaved Work asks before replacing unsaved shop marks and project settings. Restored drawings start without the previous project's settings.
+
 ### Improved (Check assembly, 2026-12-19)
 
 - Find a tag or cabinet, see its issues at the assembly step and highlight the corresponding blank on its router sheet. Switching views keeps your place and saw kerf until the dialog closes.
