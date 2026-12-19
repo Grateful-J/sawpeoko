@@ -42,9 +42,9 @@ export function projectRoutes(data) {
       const meta = Buffer.alloc(META);
       if ((await f.read(meta)).bytesRead !== META) throw new Error();
       const p = /** @type {Project} */ (JSON.parse(meta.toString()));
-      if (!allowed(p.name) || key(p.name) !== id || p.id !== id || !VERSION.test(p.version) ||
+      if (!allowed(p.name) || key(p.name) !== id || p.id !== id || typeof p.version !== "string" || !VERSION.test(p.version) ||
           !Number.isSafeInteger(p.rev) || p.rev < 1 || new Date(p.saved).toISOString() !== p.saved ||
-          !Number.isSafeInteger(p.size) || p.size < 22 || p.size > MAX_PROJECT || !FILE.test(p.hash) ||
+          !Number.isSafeInteger(p.size) || p.size < 22 || p.size > MAX_PROJECT || typeof p.hash !== "string" || !FILE.test(p.hash) ||
           (await f.stat()).size !== META + p.size) throw new Error();
       const bytes = body ? await f.readFile() : null;
       if (bytes && (sha(bytes) !== p.hash || !archive(bytes))) throw new Error();

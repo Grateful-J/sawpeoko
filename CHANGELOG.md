@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Home Assistant projects, 2026-12-19)
+
+- Save on the way to Assemble opens the revision just saved. Search projects on a phone, refresh stale choices and close a stalled list. Damaged project details are refused.
+
 ### Fixed (Project recovery, 2026-12-19)
 
 - Restore Unsaved Work asks before replacing unsaved shop marks and project settings. Restored drawings start without the previous project's settings.

@@ -62,3 +62,19 @@ it("refuses invalid names and payloads and never exposes projects to the direct 
   }
   expect(await (await fetch(url)).json()).toEqual([]);
 });
+
+it("refuses a damaged on-disk header before listing or replacing a job", async () => {
+  const dir = data(), url = await host(dir);
+  const project = await (await save(url)).json();
+  const file = join(dir, "projects", project.id);
+  const original = readFileSync(file);
+  for (const field of ["version", "hash"]) {
+    const damaged = Buffer.from(original);
+    const header = JSON.stringify({ ...project, [field]: [project[field]] });
+    damaged.write(header.padEnd(1024), 0);
+    writeFileSync(file, damaged);
+    expect((await fetch(url)).status).toBe(503);
+    expect((await save(url, project.version)).status).toBe(503);
+    expect(readFileSync(file)).toEqual(damaged);
+  }
+});
