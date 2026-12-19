@@ -302,6 +302,10 @@ npx vite --port 5201 --strictPort        # in another terminal
 node scripts/capture-lane09.mjs --url http://localhost:5201 --out ../_captures
 ```
 
+#### Checking measurements on a large nesting
+
+Run `npx vitest run src/nesting/measure.test.ts src/nesting/cabinetFiles.wasm.test.ts` with the built kernel. The first suite checks face order, missing solids and incomplete reads. The second compares files for new and previously saved cabinets. Keep face batches bounded to one solid and drain failed reads before continuing. Compare the project on the shop computer as well. Time **Check assembly** separately from the initial nest.
+
 ### CNC setup: feeds and speeds (`src/cam/`)
 
 | What | Where |
