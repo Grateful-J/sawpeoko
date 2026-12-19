@@ -6,6 +6,7 @@ import type { Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { buildOrder, waysOut, type Way } from "../fit/order";
 import { piecesOf, pieceBounds, type Piece } from "../fit/pieces";
 import type { Assembly } from "./assembly";
+import type { GuideId } from "./hardwareGuide";
 import { squareText, type Lengths } from "./units";
 
 export interface BuildStep {
@@ -133,8 +134,11 @@ export interface Steps {
   error: string | null;
 }
 
-/** The steps of a planned cabinet. */
-export function buildSteps(a: Assembly, L: Lengths): Steps {
+/** Where each hardware guide starts in the document ("Hardware guide, page 3"): a step that fits that hardware says it. */
+export type GuideRefs = Partial<Record<GuideId, string>>;
+
+/** The steps of a planned cabinet. With `guide`, the steps that fit hardware name its page in the hardware guide. */
+export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Steps {
   const s = a.fact.sizes;
   if (a.error || !s || !a.fact.plan) return { steps: [], error: a.error ?? "No settings were kept for this cabinet." };
   const all = piecesOf(a.fact.plan.parts);
@@ -158,7 +162,12 @@ export function buildSteps(a: Assembly, L: Lengths): Steps {
   }
   // A loose shelf goes in after the box is done, but not where a piece of the front is in its way for good (a blind stile): then before it.
   const shut = new Map(shelves.filter((p) => !waysOut(p, box, [FRONT]).length).map((p) => [p, stack.flatMap((b) => b.order!).find((o) => !waysOut(p, [o.piece], [FRONT]).length)?.piece.name.toLowerCase() ?? "front"]));
-  const PINS = (n: number) => (n > 1 ? "Four pins each, then lay them on." : "Four pins, then lay it on.");
+  /** " Hardware guide, page 3." after a step's line, when the document has that guide; else nothing. */
+  const see = (...ids: GuideId[]) => {
+    const at = [...new Set(ids.flatMap((id) => guide[id] ?? []))];
+    return at.length ? ` ${at.join("; ")}.` : "";
+  };
+  const PINS = (n: number) => `${n > 1 ? "Four pins each, then lay them on." : "Four pins, then lay it on."}${see("pins")}`;
   const steps: BuildStep[] = [];
   const there: Piece[] = [];
   const add = (stage: string, title: string, text: string[], added: Piece[], way: Way | null, lying: boolean, on: Piece[] = there) => {
@@ -223,7 +232,7 @@ export function buildSteps(a: Assembly, L: Lengths): Steps {
       const name = short(g.pieces[0]);
       put(titleOf(g.pieces.map(short)), i === 0 ? "Lay it on the bench, grooves up." : name === "Right side" ? "Lower it over the ends. Check it is square before the glue sets." : name === "Bottom" ? "Into its groove." : name === "Bin frame" ? "Its tongue goes through the slot in the back." : "Stand it in place.", g, true);
     });
-    if (applied.length) put("Front", "Last, onto the sub-front.", { pieces: applied, way: FRONT }, false);
+    if (applied.length) put("Front", `Last, onto the sub-front.${see("faces")}`, { pieces: applied, way: FRONT }, false);
   }
 
   // 3. The hardware, then what slides in, the loose shelves, and the doors over them all.
@@ -236,9 +245,11 @@ export function buildSteps(a: Assembly, L: Lengths): Steps {
   if (strips.length) add(OUT, titleOf(strips.map((p) => p.name.replace(/^Tray \d+ (left|right) /i, "Runner "))), [BY_HAND], strips, FRONT, false);
   const plates = count(/mounting plate/i);
   const bits = [
-    ...(boxes.length ? ["Runners to the sides, in the holes already drilled."] : []),
-    ...(plates ? [`${plates} hinge plates, in the holes already drilled. The hinges into the doors.`] : []),
-    ...(boxes.length && a.hand.some((r) => /locking device/i.test(r.text)) ? [`Locking devices under each ${boxes.some((g) => whatOf(g).startsWith("Drawer")) ? "drawer" : "tray"}'s front: see By hand on this cabinet's first page.`] : []),
+    ...(boxes.length ? [`Runners to the sides, in the holes already drilled.${see("runners")}`] : []),
+    ...(plates ? [`${plates} hinge plates, in the holes already drilled. The hinges into the doors.${see("plates", "cups")}`] : []),
+    ...(boxes.length && a.hand.some((r) => /locking device/i.test(r.text))
+      ? [`Locking devices under each ${boxes.some((g) => whatOf(g).startsWith("Drawer")) ? "drawer" : "tray"}'s front: ${guide.locks ? `${guide.locks}.` : "see By hand on this cabinet's first page."}`]
+      : []),
   ];
   if (s.hardware && bits.length) add(OUT, "Screw the hardware on", bits, [], null, false);
   const whole = (gs: Piece[][]) => gs.map((g) => ({ piece: g.find((p) => /^(Front|Sub-front)$/.test(short(p))) ?? g[0], mark: whatOf(g) }));
@@ -247,12 +258,12 @@ export function buildSteps(a: Assembly, L: Lengths): Steps {
     add(OUT, `${whatOf(gs[0]).split(" ")[0]}${gs.length > 1 ? "s" : ""} in`, [text], gs.flat(), FRONT, false);
     steps[steps.length - 1].whole = whole(gs);
   };
-  slide(boxes.filter((g) => whatOf(g).startsWith("Drawer")), "Pull the runners right out, set the drawer on them, push it closed. The locking devices catch on their own.");
-  slide(boxes.filter((g) => whatOf(g).startsWith("Tray")), "Pull the runners right out, set the tray on them, push it closed. The locking devices catch on their own.");
+  slide(boxes.filter((g) => whatOf(g).startsWith("Drawer")), `Pull the runners right out, set the drawer on them, push it closed. The locking devices catch on their own.${see("drawers")}`);
+  slide(boxes.filter((g) => whatOf(g).startsWith("Tray")), `Pull the runners right out, set the tray on them, push it closed. The locking devices catch on their own.${see("drawers")}`);
   slide(kits, BY_HAND);
   const later = shelves.filter((p) => !shut.has(p));
   if (later.length) add(OUT, later.length > 1 ? "Shelves in" : "Shelf in", [PINS(later.length)], later, FRONT, false);
-  if (doors.length) add(OUT, doors.length > 1 ? "Doors on" : "Door on", ["Clip the hinges to their plates."], doors, FRONT, false);
+  if (doors.length) add(OUT, doors.length > 1 ? "Doors on" : "Door on", [`Clip the hinges to their plates.${see("doors")}`], doors, FRONT, false);
   if (ends.length) add(OUT, titleOf(ends.map((p) => p.name)), [BY_HAND], ends, outward(ends, all), false);
   return { steps, error: null };
 }

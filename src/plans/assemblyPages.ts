@@ -8,6 +8,7 @@ import { labelsOf, type NestPiece } from "./nestmatch";
 import { BOTTOM, framed, TOP, WIDTH } from "./pageframe";
 import { GRAY, INK, MARGIN, text, wrap, type Page, type Shape } from "./shapes";
 import { stepPages } from "./stepPages";
+import type { GuideRefs } from "./steps";
 import { layoutTable, SIZE, type Col } from "./tables";
 import { oneUnit, squareText, type Lengths } from "./units";
 
@@ -80,8 +81,8 @@ function paragraphs(rows: { tag: string; text: string }[], x: number, y: number,
 }
 
 /** Every page of one cabinet's sheet: the first page, then the steps. `pieces`: the nest's pieces for each copy of each part
- * (`matchPieces`); none when there is no nesting. */
-export function assemblyPages(a: Assembly, where: string, title: string, now: Date, L: Lengths, pieces?: NestPiece[][][]): Page[] {
+ * (`matchPieces`); none when there is no nesting. `guide`: where the hardware guide's pages are, for the steps. */
+export function assemblyPages(a: Assembly, where: string, title: string, now: Date, L: Lengths, pieces?: NestPiece[][][], guide: GuideRefs = {}): Page[] {
   const f = a.fact;
   const fin = f.sizes && !a.error ? finishOf(f.sizes, L) : { depth: "", width: "" };
   const sub = a.error ? where : `${L.len(a.width)} × ${L.len(a.height)} × ${L.len(a.depth)} (width × height × depth)${[fin.depth, fin.width].filter(Boolean).map((t) => `, ${t}`).join("")} · ${where}`;
@@ -143,5 +144,5 @@ export function assemblyPages(a: Assembly, where: string, title: string, now: Da
     }
   }
   const byName = new Map(a.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name, ids[i][k]])));
-  return [...pages, ...stepPages(a, where, title, now, L, (p) => byName.get(p.name) ?? p.letter)];
+  return [...pages, ...stepPages(a, where, title, now, L, (p) => byName.get(p.name) ?? p.letter, guide)];
 }
