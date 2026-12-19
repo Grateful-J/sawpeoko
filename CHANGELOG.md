@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Phone bench, 2026-12-19)
+
+- Save progress includes typed notes across collapsed or filtered cabinets. The signed-in board warns before closing with unsaved work and keeps edits available after a failed upload.
+
 ### Improved (Assembly checklist, 2026-12-19)
 
 - Search checks by sheet, see the current layout and print the whole checklist or just the matching rows. Each page shows the layout, scope and sheet counts.

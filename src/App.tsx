@@ -4785,7 +4785,11 @@ export function App() {
           log={cuts.log} status={cuts.status} source={cuts.benchSource} dirty={dirty}
           device={cuts.competing} keepOpened={cuts.keepOpened} problem={nestProblem ?? cuts.problem}
           save={async ()=>(await save(false,{report:true}))==="saved"}
-          commit={(was,next)=>{if(cutLog.current===was) cuts.change(()=>next);}}/>
+          commit={(was, next) => {
+            if (cutLog.current !== was) return false;
+            cuts.change(() => next);
+            return true;
+          }}/>
       </Deferred>}
       {unsavedPrompt ? <UnsavedDialog prompt={unsavedPrompt} /> : null}
       {settingsOpen ? <Deferred what="Settings" fail={(text) => { setSettingsOpen(false); setMessage({ text, error: true }); }}><SettingsDialog url={gate.url} status={gate.status} onUrl={gate.setUrl} onRecheck={gate.recheck} onClose={() => setSettingsOpen(false)} /></Deferred> : null}

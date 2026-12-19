@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import type { BenchNotes } from "./benchNotes";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { cabinetLabel, cutMatch } from "../lib/assembly";
 import { batchCode } from "../io/batch";
 import { checkText, type ShopRow } from "../cutlist/shopping";
@@ -9,7 +10,7 @@ import type { Status } from "./status";
 import type { BenchSource } from "./useCuts";
 import "./Production.css";
 
-type Props = { review?: import("./phonePlans").Review; log: CutLog; status: Status; source: BenchSource; commit: (was: CutLog, next: CutLog) => void };
+type Props = { notes?: BenchNotes; review?: import("./phonePlans").Review; log: CutLog; status: Status; source: BenchSource; commit: (was: CutLog, next: CutLog) => boolean | void };
 type Edit = Parameters<typeof checkBench>[2];
 
 export default function Production(p: Props) {
@@ -39,8 +40,9 @@ const hints = [
   "Verify placement, final operation and gaps in the room.",
 ];
 
-function Board({ review, log, source, status, commit, kits }: Props & { kits: Kits }) {
+function Board({ notes, review, log, source, status, commit, kits }: Props & { kits: Kits }) {
   const { rows, best, closest, finishes, detached, toPack } = useMemo(() => boardOf(log, status, source, kits), [log, status, source, kits]);
+  useLayoutEffect(() => notes?.attach(rows), [notes, rows]);
   const bags = rows.filter(r => r.hardware.length);
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
@@ -60,7 +62,8 @@ function Board({ review, log, source, status, commit, kits }: Props & { kits: Ki
     try {
       const updated = checkBench(log, row, edit, new Date());
       setError("");
-      commit(log, updated);
+      if (commit(log, updated) === false) throw Error();
+      if (edit.action === "note") notes?.type(row, row.saved?.note ?? "");
     } catch { setError("Check the current assembly and try again."); }
   };
   return <section className="production cuts-now" data-testid="production">
@@ -101,15 +104,15 @@ function Board({ review, log, source, status, commit, kits }: Props & { kits: Ki
         <small className={r.blocked ? "blocked" : ""}>{r.changed ? r.next : [r.stage && BENCH_STAGES[r.stage], r.stage !== 5 || r.blocked ? r.next : ""].filter(Boolean).join(" · ")}</small>
         {r.unplanned > 0 && <small>{r.unplanned} awaiting layout</small>}
         {r.hardware.length > 0 && <small>{r.unpacked ? `Hardware · ${r.unpacked} ${r.unpacked === 1 ? "line" : "lines"} left` : "Hardware packed"}</small>}
-        {r.saved?.note && <small>{r.saved.note}</small>}
+        {notes?.value(r) != null ? <small>Unsaved note</small> : r.saved?.note && <small>{r.saved.note}</small>}
       </button>
       {open === r.name && review && <Instructions review={review} source={source} status={status} row={r} />}
-      {open === r.name && <Work row={r} change={edit => change(r, edit)} />}
+      {open === r.name && <Work notes={notes} row={r} change={edit => change(r, edit)} />}
     </div>)}</div>
   </section>;
 }
 
-function Work({ row: r, change }: { row: Row; change: (edit: Edit) => void }) {
+function Work({ row: r, change, notes }: { notes?: BenchNotes; row: Row; change: (edit: Edit) => void }) {
   const pending = r.parts.filter(p => !p.id);
   const edges = r.parts.filter(p => p.edge);
   const locked = !!r.problem || r.changed;
@@ -165,7 +168,8 @@ function Work({ row: r, change }: { row: Row; change: (edit: Edit) => void }) {
         e.preventDefault();
         change({ action: "note", text: String(new FormData(e.currentTarget).get("note")) });
       }}>
-        <label>Location or next task<input name="note" maxLength={160} placeholder="Rack B · check top drawer" defaultValue={r.saved?.note} /></label>
+        <label>Location or next task<input name="note" maxLength={160} placeholder="Rack B · check top drawer" defaultValue={notes?.value(r) ?? r.saved?.note}
+          onChange={notes ? e => notes.type(r, e.target.value) : undefined} /></label>
         <button className="btn">Keep note</button>
       </form>
     </>}
