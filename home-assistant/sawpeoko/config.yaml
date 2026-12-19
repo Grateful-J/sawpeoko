@@ -1,9 +1,9 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
 name: Sawpeoko
-version: "2026.12.18"
+version: "2026.12.19"
 url: "https://github.com/Grateful-J/sawpeoko/blob/main/docs/HOME-ASSISTANT.md"
 slug: sawpeoko
-description: Frameless cabinets for the Shapeoko, with optional read-only phone cards.
+description: Shapeoko cabinets, shared projects, B1 Pro labels and optional paired phone reports.
 arch:
   - aarch64
   - amd64
@@ -24,4 +24,4 @@ schema:
 ports:
   8080/tcp: null
 ports_description:
-  8080/tcp: Optional unauthenticated access. Leave allow_direct_editor off for read-only cards.
+  8080/tcp: Optional shop network. Anyone with a link can read the card. Pair to report. Keep allow_direct_editor off.

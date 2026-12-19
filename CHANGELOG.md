@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Released (Home Assistant, 2026-12-19)
+
+- Sawpeoko 2026.12.19 brings shared projects, assembly checks, B1 Pro labels and paired phone reports to the existing Home Assistant app. The app documentation includes a first-pass checklist.
+
 ### Added (Home Assistant, 2026-12-19)
 
 - Recall the complete phone report history and saved B1 Pro roll and layout by job, even after a restart or replacement label.
