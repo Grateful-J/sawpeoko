@@ -60,3 +60,11 @@ describe("a saved design", () => {
     for (const p of Object.values(PRESETS)) expect(Object.keys(p).sort()).toEqual([...BAYS].sort());
   });
 });
+
+it("never calls a missing or defaulted measurement verified", () => {
+  const saved = { ...START, taped: true };
+  expect(readDesign(saved).taped).toBe(true);
+  expect(readDesign({ ...saved, facts: { ...saved.facts, rail: "3" } }).taped).toBe(false);
+  expect(readDesign({ ...saved, sheets: { ...saved.sheets, drawer: 3 } }).taped).toBe(false);
+  expect(readDesign({ ...saved, sheets: {} }).taped).toBe(false);
+});

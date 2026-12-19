@@ -105,3 +105,11 @@ describe("the checks", () => {
     expect([0.5, 4.75, 10.3125, 12, 0.03].map(frac)).toEqual(["1/2 in", "4 3/4 in", "10 5/16 in", "12 in", "0 in"]);
   });
 });
+
+it("refuses an opening that leaves no material for the legs", () => {
+  for (const outer of [63, 64]) {
+    const result = review({ ...START, facts: { ...START.facts, outer, clear: 64 } });
+    expect(result.ok).toBe(false);
+    expect(result.checks.some(c => c.level === "stop" && /between the legs/.test(c.text))).toBe(true);
+  }
+});

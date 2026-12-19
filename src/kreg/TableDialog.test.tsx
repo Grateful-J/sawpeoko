@@ -109,3 +109,16 @@ describe("the Kreg table planner", () => {
     expect(put().disabled).toBe(false);
   });
 });
+
+it("rechecks table measurements after taking project stock or changing the rail", () => {
+  open({ saved: { ...START, taped: true }, sheets: { box: 0.705 } });
+  const measured = screen.getByRole<HTMLInputElement>("checkbox", { name: "I measured these" });
+  expect(measured.checked).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Use Project setup's sheets/ }));
+  expect(measured.checked).toBe(false);
+  fireEvent.click(measured);
+  const rail = screen.getByRole("textbox", { name: "Kreg rail, top to bottom, inches" });
+  fireEvent.change(rail, { target: { value: "3" } });
+  fireEvent.blur(rail);
+  expect(measured.checked).toBe(false);
+});

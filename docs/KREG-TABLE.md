@@ -6,7 +6,7 @@
 2. **Drag a box** on the plan, or click it and use the arrow keys (Shift for 4 in). The spindle box starts at the back left and the controller at the back right, where the machine's own cables come out.
 3. **Read the cable.** Solid green reaches along the frame. Dashed orange reaches only cutting across under the table. Dotted red does not reach. Dotted grey has no published length.
 4. **Pick what goes underneath**: a layout, or each bay by itself, and what the drawers run on.
-5. Open **Measurements**, tape what came from photos, caliper the three sheets, and tick **I measured these**. Until then the parts are named DRAFT.
+5. Open **Measurements**, tape what came from photos, caliper the three sheets, and tick **I measured these**. Changing a measurement or applying project sheets clears this check. Missing or invalid saved measurements also clear it. Recheck before placing the cabinets. Until then the parts are named DRAFT.
 6. **Put it in the model.** Each cabinet becomes a component in the cut list, nested and exported like any other. The bench, the machine and the cables are drawn in a locked group and never cut. Press it again after a change: the old table is replaced. One undo takes it back.
 
 ## Cables

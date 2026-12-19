@@ -252,7 +252,12 @@ export function readDesign(raw: unknown): Design {
   out.hand = num(r.hand, 2.5, 8, out.hand);
   if (typeof r.stock === "string") out.stock = r.stock.slice(0, 30);
   if (typeof r.slides === "string" && Object.hasOwn(SLIDES, r.slides)) out.slides = r.slides as Slides;
-  for (const k of ["taped", "joists", "notched"] as const) if (typeof r[k] === "boolean") out[k] = r[k];
+  // Never transfer a measurement confirmation to a repaired or incomplete set of dimensions.
+  out.taped = r.taped === true &&
+    (Object.keys(FACTS) as FactKey[]).every(k => r.facts?.[k] === out.facts[k]) &&
+    (Object.keys(SHEETS) as SheetKey[]).every(k => r.sheets?.[k] === out.sheets[k]) &&
+    (["side", "top", "depth", "hand"] as const).every(k => r[k] === out[k]);
+  for (const k of ["joists", "notched"] as const) if (typeof r[k] === "boolean") out[k] = r[k];
   for (const id of BAYS) {
     const b = r.bays?.[id], o = out.bays[id];
     if (!b || typeof b !== "object") continue;
