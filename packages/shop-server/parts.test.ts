@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { MOST_JOBS, MOST_PARTS, partsStore, sendable } from "./parts.mjs";
+import { cardHtml, MOST_JOBS, MOST_PARTS, partsStore, sendable, StoreUnavailable } from "./parts.mjs";
 import { homeAssistantSettings, settings, shopHandler } from "./server.mjs";
 
 let dir: string, root: string;
@@ -195,6 +195,99 @@ describe("part cards", () => {
     expect((await store.find(code(2)))?.rack).toBe("A3");
     await store.send(job([part(2)]));
     expect((await store.find(code(1)))?.rack).toBe("B");
+  });
+});
+
+const book = () => ({
+  cabinets: [
+    { cab: "I1 · Single", steps: [
+      { title: "Fix the back", text: "Nail the back on.", tags: ["1a"] },
+      { title: "Set the shelf", text: "Slide the shelf in.", tags: ["2a", "2b"] },
+      { title: "Check square", text: "Measure both diagonals.", tags: [] },
+    ], guides: ["runners"] },
+    { cab: "I2 · Double", steps: [{ title: "Hang it", text: "Hang on the wall rail.", tags: ["9"] }], guides: ["runners"] },
+  ],
+  guides: [{ id: "runners", title: "Drawer runners", what: "Side-mount runners.", tools: ["Drill"], screws: ["#8 x 3/4 in"], steps: ["Mark the height."], right: ["Drawer front is off."], source: "Maker's guide, page 4" }],
+});
+const refusal = (b: unknown) => () => sendable(job([part(1)], { book: b }));
+
+describe("assembly books", () => {
+  it("keeps a valid book exactly and drops unknown keys at every level", () => {
+    expect(sendable(job([part(1)], { book: book() })).book).toEqual(book());
+    const dirty = book() as Record<string, unknown>;
+    dirty.extra = 1;
+    (dirty.cabinets as Record<string, unknown>[])[0].extra = 1;
+    ((dirty.cabinets as { steps: Record<string, unknown>[] }[])[0].steps)[0].extra = 1;
+    (dirty.guides as Record<string, unknown>[])[0].extra = 1;
+    expect(sendable(job([part(1)], { book: dirty })).book).toEqual(book());
+  });
+
+  it("keeps a part's tag", () => {
+    expect(sendable(job([part(1, { tag: "2b" })])).parts[0].tag).toBe("2b");
+  });
+
+  it("refuses a book that cannot be shown, with one line saying what to change", () => {
+    const withCab = (f: (b: ReturnType<typeof book>) => void) => { const b = book(); f(b); return b; };
+    expect(refusal([])).toThrow(/not a book of steps/);
+    expect(refusal({ guides: [] })).toThrow(/not a book of steps/);
+    expect(refusal({ cabinets: Array.from({ length: 501 }, () => book().cabinets[0]), guides: [] })).toThrow(/Too many cabinets in the assembly \(500 at most\)/);
+    expect(refusal(withCab(b => { b.cabinets[0].cab = "I1\n·"; })), "newline").toThrow(/cabinet name/);
+    expect(refusal(withCab(b => { b.cabinets[0].steps[0].text = "x".repeat(1201); })), "long text").toThrow(/step's text/);
+    expect(refusal(withCab(b => { b.cabinets[0].steps[1].tags = ["1a b"]; })), "space tag").toThrow(/step's label is not a label/);
+    expect(refusal(withCab(b => { b.cabinets[0].steps[1].tags = ["<x>"]; })), "markup tag").toThrow(/step's label is not a label/);
+    expect(refusal(withCab(b => { b.guides[0].id = "Runners"; })), "capital id").toThrow(/id is not a short lower-case word/);
+    expect(refusal(withCab(b => { b.guides.push({ ...b.guides[0] }); })), "same id").toThrow(/Two hardware guides have the id runners/);
+    expect(refusal(withCab(b => { b.cabinets[0].guides = ["pins"]; })), "unsent guide").toThrow(/names a hardware guide that was not sent/);
+    expect(refusal(withCab(b => { b.guides[0].tools = [5] as unknown as string[]; })), "number line").toThrow(/line in a hardware guide's tools/);
+  });
+
+  it("sends without a book work, and the card has no assembly", async () => {
+    const store = partsStore(join(dir, "no-book"));
+    await store.send(job([part(1)]));
+    expect(cardHtml((await store.find(code(1)))!)).not.toContain("Assembly");
+  });
+
+  it("shows the cabinet's steps, marks the step that uses the part, and the guides", async () => {
+    const store = partsStore(join(dir, "card-2b"));
+    await store.send(job([part(1, { tag: "2b" })], { book: book() }));
+    const html = cardHtml((await store.find(code(1)))!);
+    expect(html).toContain("Assembly · I1 · Single");
+    expect(html).toContain('<li class="this" id="this"><b>Set the shelf</b>');
+    expect(html).toContain("This part goes in here.");
+    expect(html.match(/class="this"/g)).toHaveLength(1);
+    expect(html).toContain('href="#this"');
+    expect(html).toContain("<details><summary>Drawer runners</summary>");
+  });
+
+  it("falls back to the part's cabinet when its label is in no step", async () => {
+    const store = partsStore(join(dir, "card-none"));
+    await store.send(job([part(1, { cab: "I2 · Double", tag: "7" })], { book: book() }));
+    const html = cardHtml((await store.find(code(1)))!);
+    expect(html).toContain("Assembly · I2 · Double");
+    expect(html).toContain("Hang on the wall rail.");
+    expect(html).not.toContain('class="this"');
+    expect(html).not.toContain("#this");
+  });
+
+  it("escapes step text", async () => {
+    const b = book();
+    b.cabinets[0].steps[1].text = "<script>alert(1)</script>";
+    const store = partsStore(join(dir, "escape"));
+    await store.send(job([part(1, { tag: "2b" })], { book: b }));
+    const html = cardHtml((await store.find(code(1)))!);
+    expect(html).not.toContain("<script");
+    expect(html).toContain("&#60;script&#62;alert(1)&#60;/script&#62;");
+  });
+
+  it("restores the book, and refuses a stored book with a bad label", async () => {
+    const data = join(dir, "book-restore");
+    await partsStore(data).send(job([part(1, { tag: "2b" })], { book: book() }));
+    expect((await partsStore(data).find(code(1)))?.book).toEqual(book());
+    const path = join(data, "parts.json");
+    const kept = JSON.parse(readFileSync(path, "utf8"));
+    kept.jobs.Kitchen.book.cabinets[0].steps[1].tags = ["2a b"];
+    writeFileSync(path, JSON.stringify(kept));
+    await expect(partsStore(data).find(code(1))).rejects.toBeInstanceOf(StoreUnavailable);
   });
 });
 
