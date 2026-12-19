@@ -57,6 +57,16 @@ describe("the box", () => {
     }
   });
 
+  it("honours only a consistent fixed address and requires all cards to be acknowledged", async () => {
+    const fixed = { fixed: true, send: false, phone: null, parts: 0 };
+    vi.stubGlobal("fetch", vi.fn(async () => answer(fixed)));
+    expect(await findShop(base)).toEqual(fixed);
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ ...fixed, send: true })));
+    expect(await findShop(base)).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ parts: 0 })));
+    await expect(sendToPhones(base, log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow(/answer/);
+  });
+
   it("is sent the job's labelled parts, and its refusal is shown as it says it", async () => {
     const calls: [string, RequestInit][] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: URL, init: RequestInit) => {
@@ -65,7 +75,7 @@ describe("the box", () => {
     }));
     expect(await sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base)).toBe(1);
     expect(calls[0][0]).toBe(base + "api/parts");
-    expect(calls[0][1].method).toBe("PUT");
+    expect(calls[0][1]).toMatchObject({ method: "PUT", mode: "same-origin", redirect: "error" });
     expect(JSON.parse(String(calls[0][1].body))).toMatchObject({ v: 1, job: "job-1", phone: "http://homeassistant.local:8765", parts: [{ scan: t.scan, rack: "A3" }] });
     vi.stubGlobal("fetch", vi.fn(async () => answer("Send from Sawpeoko in Home Assistant's sidebar.\n", { status: 403 })));
     await expect(sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow("Send from Sawpeoko in Home Assistant's sidebar.");

@@ -9,7 +9,7 @@ import type { Ticket } from "./tickets";
 /** Scheme, host and port only, as the shop server takes it (packages/shop-server/parts.mjs). */
 const PHONE = /^https?:\/\/[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
 
-export type Shop = { send: boolean; phone: string | null; parts: number };
+export type Shop = { send: boolean; phone: string | null; fixed?: boolean; parts: number };
 
 /** The address phones open, cleaned up, or null when it is not one. */
 export function phoneAddress(typed: string): string | null {
@@ -35,13 +35,15 @@ export function phoneLink(phone: string, scan: string): string {
 /** The shop server this page came from, or null. What it says is checked before it is used. */
 export async function findShop(base = document.baseURI): Promise<Shop | null> {
   try {
-    const r = await fetch(new URL("api/shop", base), { cache: "no-store" });
+    const r = await fetch(new URL("api/shop", base), { cache: "no-store", mode: "same-origin", redirect: "error" });
     if (!r.ok || !/^application\/json\b/.test(r.headers.get("content-type") ?? "")) return null;
     const v: unknown = await r.json();
     if (!v || typeof v !== "object") return null;
-    const { send, phone, parts } = v as Record<string, unknown>;
+    const { send, phone, parts, fixed } = v as Record<string, unknown>;
     if (typeof send !== "boolean" || !Number.isSafeInteger(parts)) return null;
-    return { send, phone: typeof phone === "string" ? phoneAddress(phone) : null, parts: parts as number };
+    const address = typeof phone === "string" ? phoneAddress(phone) : null;
+    if (fixed !== undefined && (fixed !== true || send !== !!address)) return null;
+    return { send, phone: address, parts: parts as number, ...(fixed ? { fixed: true } : {}) };
   } catch {
     return null;
   }
@@ -74,7 +76,7 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   let r: Response;
   try {
     r = await fetch(new URL("api/parts", base), {
-      method: "PUT", headers: { "Content-Type": "application/json" }, cache: "no-store",
+      method: "PUT", mode: "same-origin", redirect: "error", headers: { "Content-Type": "application/json" }, cache: "no-store",
       body: JSON.stringify({ v: 1, job: log.id, phone: address, parts }),
     });
   } catch {
@@ -82,6 +84,6 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   }
   if (!r.ok) throw new Error(((await r.text().catch(() => "")).trim().split("\n")[0] || `The box answered ${r.status}.`).slice(0, 200));
   const kept = ((await r.json().catch(() => null)) as { parts?: unknown } | null)?.parts;
-  if (!Number.isSafeInteger(kept)) throw new Error("The box gave an answer this app does not know: run npm run ha:app again.");
-  return kept as number;
+  if (kept !== parts.length) throw new Error("The box gave an answer this app does not know: run npm run ha:app again.");
+  return parts.length;
 }

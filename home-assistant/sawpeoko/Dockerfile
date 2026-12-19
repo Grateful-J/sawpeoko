@@ -8,4 +8,7 @@ COPY www /app/www
 ENV SAWPEOKO_ROOT=/app/www
 # Sent parts: /data is the app's own folder, kept through updates and in Home Assistant's backups.
 ENV SAWPEOKO_DATA=/data
+# Fail closed even if an older install still publishes 8080.
+ENV SAWPEOKO_PORT=0
+ENV SAWPEOKO_HA_OPTIONS=/data/options.json
 CMD [ "node", "/app/server.mjs" ]

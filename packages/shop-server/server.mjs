@@ -22,18 +22,19 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gzip as gzipCallback } from "node:zlib";
-import { cardHtml, missingHtml, partsStore, Refusal, SCAN } from "./parts.mjs";
+import { cardHtml, missingHtml, partsStore, Refusal, SCAN, StoreUnavailable, MOST_BYTES, PHONE } from "./parts.mjs";
 
 const gzip = promisify(gzipCallback);
 
 /** @typedef {import("node:http").IncomingMessage} Req */
 /** @typedef {import("node:http").ServerResponse} Res */
 /** @typedef {(req: Req, res: Res) => unknown} Handler */
-/** @typedef {{ root: string; lan: number; ingress: number; from: string[]; data: string }} Settings */
+/** @typedef {{ root: string; lan: number; ingress: number; from: string[]; data: string; phoneOrigin?: string | null; directEditor?: boolean }} Settings */
 /** @typedef {ReturnType<typeof partsStore>} Store */
+/** @typedef {{ parts?: Store | null; send?: boolean; phoneOrigin?: string | null; direct?: boolean; directEditor?: boolean }} Routes */
 
 /** The largest send: about 5,000 parts. */
-export const MOST_BYTES = 4 * 1024 * 1024;
+export { MOST_BYTES };
 /** The phone card's own policy: no script, nothing loaded. */
 const CARD_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
@@ -120,7 +121,7 @@ function readBody(req) {
 
 /**
  * The part-card routes, or false when the path is not one of them.
- * @param {Req} req @param {Res} res @param {string} pathname @param {{ parts?: Store | null; send?: boolean }} o
+ * @param {Req} req @param {Res} res @param {string} pathname @param {Routes} o
  * @returns {Promise<boolean>}
  */
 async function partRoutes(req, res, pathname, o) {
@@ -129,13 +130,17 @@ async function partRoutes(req, res, pathname, o) {
   const reads = req.method === "GET" || req.method === "HEAD";
   if (pathname === "/api/shop") {
     if (!reads) end(res, 405, { Allow: "GET, HEAD" });
-    else json(res, 200, { send: !!o.send, ...(await parts.shop()) });
+    else if (o.phoneOrigin !== undefined) {
+      // Only the administrator configures the QR destination. Ignore addresses in old jobs.
+      json(res, 200, { send: !!o.send && !!o.phoneOrigin, fixed: true, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
+    } else json(res, 200, { send: !!o.send, ...(await parts.shop()) });
     return true;
   }
   if (pathname === "/api/parts") {
     if (req.method !== "PUT") end(res, 405, { Allow: "PUT" });
+    else if (o.phoneOrigin === null) say(res, 403, "Phone cards are off in Home Assistant.");
     else if (!o.send) say(res, 403, "Send from Sawpeoko in Home Assistant's sidebar.");
-    else if (!/^application\/json\b/i.test(String(req.headers["content-type"] ?? ""))) say(res, 415, "Send the parts as JSON.");
+    else if (!/^application\/json\s*(?:;|$)/i.test(String(req.headers["content-type"] ?? ""))) say(res, 415, "Send the parts as JSON.");
     else {
       const length = Number(req.headers["content-length"]);
       if (!Number.isSafeInteger(length) || length <= 0) return say(res, 411, "Send the parts with their length."), true;
@@ -147,8 +152,10 @@ async function partRoutes(req, res, pathname, o) {
         return say(res, 400, "The parts are not JSON."), true;
       }
       try {
+        if (o.phoneOrigin && input?.phone !== o.phoneOrigin) return say(res, 400, "Reload to use the phone address set in Home Assistant."), true;
         json(res, 200, { parts: await parts.send(input) });
       } catch (e) {
+        if (e instanceof StoreUnavailable) throw e;
         if (e instanceof Refusal) say(res, 400, e.message);
         else {
           console.error(`Sawpeoko: could not keep the parts: ${e instanceof Error ? e.message : e}`);
@@ -160,6 +167,7 @@ async function partRoutes(req, res, pathname, o) {
   }
   const card = /^\/p(?:\/([^/]*))?\/?$/i.exec(pathname);
   if (card) {
+    if (o.phoneOrigin === null) return end(res, 404), true;
     if (!reads) return end(res, 405, { Allow: "GET, HEAD" }), true;
     const scan = (card[1] ?? "").toUpperCase();
     const p = SCAN.test(scan) ? await parts.find(scan) : null;
@@ -174,11 +182,12 @@ async function partRoutes(req, res, pathname, o) {
  * checked again every time, text and the kernel gzipped once and kept. With `parts`, the part
  * cards too; `send` lets this port take a job's parts (the sidebar's port only).
  * @param {string} root
- * @param {{ parts?: Store | null; send?: boolean }} [o]
+ * @param {Routes} [o]
  * @returns {Handler}
  */
 export function shopHandler(root, o = {}) {
   const base = resolve(root);
+  const directHost = o.direct && o.phoneOrigin ? new URL(o.phoneOrigin).host : null;
   /** @type {Map<string, { tag: string; body: Promise<Buffer> }>} */
   const squeezed = new Map();
   return async (req, res) => {
@@ -191,7 +200,16 @@ export function shopHandler(root, o = {}) {
       } catch {
         return end(res, 404);
       }
-      if (await partRoutes(req, res, pathname, o)) return;
+      if (o.direct) {
+        // Even when recovering local work, the direct port has no shop API.
+        if (!directHost || req.headers.host?.toLowerCase() !== directHost) return end(res, 404);
+        if (/^\/p\//i.test(pathname)) {
+          if (await partRoutes(req, res, pathname, o)) return;
+          return end(res, 404);
+        }
+        if (!o.directEditor || pathname.startsWith("/api/")) return end(res, 404);
+      } else if (await partRoutes(req, res, pathname, o)) return;
+      if (o.phoneOrigin !== undefined) res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");
       if (req.method !== "GET" && req.method !== "HEAD") return end(res, 405, { Allow: "GET, HEAD" });
       let file = fileFor(base, pathname);
       let info = file ? await stat(file).catch(() => null) : null;
@@ -227,8 +245,9 @@ export function shopHandler(root, o = {}) {
       res.writeHead(200, { ...headers, "Content-Length": info.size });
       if (req.method === "HEAD") return void res.end();
       createReadStream(file).on("error", () => res.destroy()).pipe(res);
-    } catch {
+    } catch (e) {
       if (res.headersSent) res.destroy();
+      else if (e instanceof StoreUnavailable) say(res, 503, e.message);
       else end(res, 500);
     }
   };
@@ -273,6 +292,35 @@ export function settings(env) {
 }
 
 /**
+ * The add-on has no network listener unless the owner sets an origin. A stale port
+ * mapping or a phone address from parts.json cannot enable it.
+ * @param {Settings} s
+ * @param {unknown} options
+ * @returns {Settings}
+ */
+export function homeAssistantSettings(s, options) {
+  const disabled = { ...s, lan: 0, phoneOrigin: null };
+  if (!options || typeof options !== "object" || Array.isArray(options)) return disabled;
+  const config = /** @type {{ phone_origin?: unknown; allow_direct_editor?: unknown }} */ (options);
+  const raw = config.phone_origin;
+  if (raw === undefined || raw === null || raw === "") return disabled;
+  if (typeof raw === "string" && PHONE.test(raw)) {
+    try {
+      const url = new URL(raw);
+      const host = url.hostname;
+      const local = /\.(local|lan|home\.arpa)$/.test(host) || /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)\d+(?:\.\d+)*$/.test(host);
+      if (url.origin === raw.toLowerCase() && url.port !== "0" &&
+          host.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
+          (url.protocol === "https:" || local)) return {
+        ...s, lan: 8080, phoneOrigin: url.origin, directEditor: config.allow_direct_editor === true,
+      };
+    } catch { /* Invalid address. Keep the authenticated sidebar available. */ }
+  }
+  console.error("Phone cards are off. Set phone_origin to a local HTTP or trusted HTTPS origin without a path.");
+  return disabled;
+}
+
+/**
  * Starts the network port and the Home Assistant port. Refuses a folder with no built app.
  * @param {Settings} s
  * @returns {Promise<import("node:http").Server[]>}
@@ -281,8 +329,8 @@ export async function start(s) {
   const index = await stat(join(s.root, "index.html")).catch(() => null);
   if (!index?.isFile()) throw new Error(`No built app in ${s.root}: build it with npm run ha:app.`);
   const parts = partsStore(s.data);
-  const serve = shopHandler(s.root, { parts });
-  const sidebar = shopHandler(s.root, { parts, send: true });
+  const serve = shopHandler(s.root, { parts, phoneOrigin: s.phoneOrigin, direct: s.phoneOrigin !== undefined, directEditor: s.directEditor });
+  const sidebar = shopHandler(s.root, { parts, send: true, phoneOrigin: s.phoneOrigin });
   /** @param {Handler} handler @param {number} port @returns {Promise<import("node:http").Server>} */
   const listen = (handler, port) =>
     new Promise((done, fail) => {
@@ -304,7 +352,14 @@ export async function start(s) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const s = settings(process.env);
+    let s = settings(process.env);
+    const options = process.env.SAWPEOKO_HA_OPTIONS;
+    if (options !== undefined) {
+      let raw;
+      try { raw = JSON.parse(await readFile(options, "utf8")); }
+      catch { console.error("Phone cards are off. Check Home Assistant app options and restart."); }
+      s = homeAssistantSettings(s, raw);
+    }
     const servers = await start(s);
     const ports = [s.lan && `${s.lan} for the network`, s.ingress && `${s.ingress} for Home Assistant`].filter(Boolean).join(", ");
     console.log(`Sawpeoko is up on port ${ports}, serving ${s.root}`);

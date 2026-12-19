@@ -26,6 +26,7 @@ test.use({ launchOptions: { args: [`--host-resolver-rules=MAP ${HOST} 127.0.0.1`
 const servers: Server[] = [];
 const data = mkdtempSync(path.join(tmpdir(), "shop-data-"));
 let lan = 0;
+let cards = 0;
 let ingress = 0;
 let sidebar = 0;
 
@@ -39,9 +40,12 @@ async function freePort() {
 
 test.beforeAll(async () => {
   lan = await freePort();
+  // The general standalone server still exercises the plain HTTP client.
+  servers.push(...(await start({ root, lan, ingress: 0, from: [], data })));
+  cards = await freePort();
   ingress = await freePort();
   // The sidebar's port answers the stand-in below, as the real one answers the Supervisor.
-  servers.push(...(await start({ root, lan, ingress, from: ["127.0.0.1"], data })));
+  servers.push(...(await start({ root, lan: cards, ingress, from: ["127.0.0.1"], data, phoneOrigin: `http://${HOST}:${cards}` })));
   // Home Assistant's ingress, as its guide describes it: the browser asks for
   // /api/hassio_ingress/<token>/..., the app gets the rest of the path.
   const prefix = `/api/hassio_ingress/${TOKEN}`;
@@ -194,23 +198,24 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await first.getByLabel("Piece rack").fill("A3");
   await first.getByRole("button", { name: "Save location" }).first().click();
   const address = mode.getByLabel("Phone address");
-  await expect(address).toHaveValue(`http://${HOST}:8765`);
-  await address.fill(`http://${HOST}:${lan}`);
+  await expect(address).toHaveValue(`http://${HOST}:${cards}`);
+  await expect(address).not.toBeEditable();
+  await expect(mode).toContainText("Send, then print");
   await mode.getByRole("button", { name: "Send to phones" }).click();
   await expect(mode.getByRole("status")).toContainText(/^Sent \d+ parts\./);
-  await expect(mode).toContainText(`Labels open on a phone at http://${HOST}:${lan}.`);
+  await expect(mode).toContainText(`Labels open on a phone at http://${HOST}:${cards}.`);
   const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Print labels/ }).click()]);
   expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
   await expect(mode.getByRole("status")).toContainText("each opening its card on a phone");
 
   const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; role: string; rack?: string }[] }> };
-  expect(kept.phone).toBe(`http://${HOST}:${lan}`);
+  expect(kept.phone).toBe(`http://${HOST}:${cards}`);
   const parts = Object.values(kept.jobs).flatMap((j) => j.parts);
   const racked = parts.find((p) => p.rack === "A3")!;
   expect(racked).toBeTruthy();
 
   // What the QR holds: a keyboard scanner types it into Find a piece.
-  const link = `HTTP://${HOST.toUpperCase()}:${lan}/P/${racked.scan}`;
+  const link = `HTTP://${HOST.toUpperCase()}:${cards}/P/${racked.scan}`;
   await mode.getByLabel("Find a piece").fill(link);
   await expect(mode.locator("details")).toHaveCount(1);
   await expect(mode.locator("details summary").first()).toContainText(racked.role);
@@ -219,14 +224,16 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
     const card = await phone.newPage();
+    expect((await card.goto(`http://${HOST}:${cards}/`))?.status()).toBe(404);
+    expect((await card.goto(`http://${HOST}:${cards}/api/shop`))?.status()).toBe(404);
     const r = await card.goto(link);
     expect(r?.status()).toBe(200);
     await expect(card.locator(".where")).toHaveText("Rack A3");
     await expect(card.locator("h1")).toHaveText(racked.role);
     const other = parts.find((p) => p.scan !== racked.scan && !p.rack)!;
-    await card.goto(`http://${HOST}:${lan}/P/${other.scan}`);
+    await card.goto(`http://${HOST}:${cards}/P/${other.scan}`);
     await expect(card.locator(".where")).toHaveText("No rack saved");
-    expect((await card.goto(`http://${HOST}:${lan}/P/SHOP-${"0".repeat(64)}`))?.status()).toBe(404);
+    expect((await card.goto(`http://${HOST}:${cards}/P/SHOP-${"0".repeat(64)}`))?.status()).toBe(404);
     await expect(card.locator("body")).toContainText("Send to phones");
   } finally {
     await phone.close();

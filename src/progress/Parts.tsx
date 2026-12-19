@@ -16,12 +16,13 @@ export default function Parts({log,units,status,commit}:Props) {
   // Served by the shop server (Home Assistant): the job's parts can go to phones.
   const [shop,setShop]=useState<Shop|null>(null);
   const [phone,setPhone]=useState("");
+  const [sent,setSent]=useState<{log:CutLog;address:string}|null>(null);
   useEffect(()=>{
     let live=true;
     void findShop().then(found=>{
       if(!live || !found) return;
       setShop(found);
-      setPhone(found.phone ?? guessPhone(location.hostname));
+      setPhone(found.phone ?? (found.fixed ? "" : guessPhone(location.hostname)));
     });
     return ()=>{live=false;};
   },[]);
@@ -31,7 +32,8 @@ export default function Parts({log,units,status,commit}:Props) {
   const printable=(t:Ticket)=>!!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !status.questions.some(q=>q.part.id===t.p.id);
   const labels=rows.filter(printable);
   const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":s.cut?"Confirmed":stale.has(s.no)?"Do not cut":"Planned";
-  const linked=shop?.phone ?? null;
+  // A saved server address does not mean this revision was sent.
+  const linked=sent?.log===log && sent.address===phoneAddress(phone) ? sent.address : null;
   async function print(selected:Ticket[]) {
     wait(true);
     say("");
@@ -44,12 +46,13 @@ export default function Parts({log,units,status,commit}:Props) {
     finally { wait(false); }
   }
   async function send() {
+    setSent(null);
     wait(true);
     say("");
     try {
       const n=await sendToPhones(phone,log,tickets,units,stateOf);
       const address=phoneAddress(phone);
-      setShop(was=>was && {...was,phone:address});
+      if(address) setSent({log,address});
       say("Sent "+n+" parts. Labels printed now open on a phone.");
     } catch(e) { say(e instanceof Error ? e.message : "Could not send the parts."); }
     finally { wait(false); }
@@ -78,8 +81,8 @@ export default function Parts({log,units,status,commit}:Props) {
       {log.sheets.map(s=><option key={s.no} value={s.no}>#{s.no} · {s.stock}</option>)}
     </select>
     <button className="btn primary" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Print labels ({labels.length})</button>
-    {shop && <div className="btnrow">
-      <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
+    {shop?.fixed && !shop.send ? <small>Phone cards are off in Home Assistant. Labels hold the part code.</small> : shop && <div className="btnrow">
+      <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} readOnly={shop.fixed} disabled={busy} onChange={e=>{setPhone(e.target.value);setSent(null);say("");}}/></label>
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
       <small>{!shop.send ? "Send from Sawpeoko in Home Assistant's sidebar." : linked ? "Labels open on a phone at "+linked+"." : "Send, then print: each label opens its card on a phone."}</small>
     </div>}

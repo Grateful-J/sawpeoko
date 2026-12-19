@@ -6,6 +6,8 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 
 > **Check before you cut.** This is one shop's tool. Your machine, bits and sheets are different: run the test cuts first.
 
+[Set up Sawpeoko in Home Assistant](docs/HOME-ASSISTANT.md) to use the signed-in sidebar on a Mac, tablet or phone.
+
 ## The shop it is built for
 
 - **Machine:** Carbide 3D Shapeoko 5 Pro, 4 x 4 bed. It has run a Carbide Compact Router, and now has the 65 mm VFD spindle ([first-day sheet](docs/SPINDLE.md)).
@@ -136,7 +138,7 @@ So nobody finds out the hard way:
 
 Known limits (model size, `.skp` versions that do not open): [docs/LIMITS.md](docs/LIMITS.md).
 
-**Security and signing**: the installers are unsigned today; how they will be signed and who approves a release, what the app sends (nothing, unless you set up a render service or grant a plugin the network) and how to uninstall: [docs/SIGNING.md](docs/SIGNING.md).
+The installers are unsigned. See [Security and signing](docs/SIGNING.md) for release checks and uninstallation. Optional network features include [Home Assistant part cards](home-assistant/sawpeoko/DOCS.md#phone-cards-optional), rendering and plugins with network permission.
 
 ## Run the browser build
 
