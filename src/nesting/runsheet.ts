@@ -12,6 +12,7 @@ import { HAND_DRILL, type JobSheet } from "./jobsheet";
 import { SAW_ORDER_NOTE } from "./sawFinish";
 import type { SheetTabs } from "./sheetTabs";
 import { THICKNESS_TOLERANCE } from "./cnc";
+import type { ScrewHolesResult } from "./screwHoles";
 
 
 export interface RunSheet {
@@ -19,6 +20,8 @@ export interface RunSheet {
   piece: StockPiece;
   job: JobSheet;
   c2d: SheetC2d;
+  /** Its screw holes, when Project setup asks for them. */
+  holes?: ScrewHolesResult;
 }
 
 const WIDTH = 80;
@@ -80,9 +83,9 @@ function cutLines(steps: C2dStep[], finish: boolean, keeps?: number): string[] {
 type Cell = { tag: string; c0: number; c1: number; r0: number; r1: number };
 
 /** The sheet seen from above as it lies on the machine, 0,0 at the lower left: each part a box
- * with its tag, each holding tab a T on its edge (`tabs`, in the file's mm). A character is about
- * twice as tall as wide, so a row stands for two columns' length. */
-export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [number, number] }[] = []): string[] {
+ * with its tag, each holding tab a T on its edge and each screw hole an S (`tabs` and `screws`, in the
+ * file's mm). A character is about twice as tall as wide, so a row stands for two columns' length. */
+export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [number, number] }[] = [], screws: readonly (readonly [number, number])[] = []): string[] {
   const cols = 48;
   const rows = Math.max(6, Math.round((cols * piece.width) / piece.length / 2));
   const grid = Array.from({ length: rows + 1 }, () => Array<string>(cols + 1).fill(" "));
@@ -106,6 +109,7 @@ export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [numbe
     [...tag].forEach((ch, i) => (grid[b.r1 - b.r0 >= 2 ? r : b.r0][at + i] = ch));
   }
   for (const { at: [x, y] } of tabs) grid[cy(piece.width - y / 1000)][cx(x / 1000)] = "T";
+  for (const [x, y] of screws) grid[cy(piece.width - y / 1000)][cx(x / 1000)] = "S";
   return [...grid.map((g) => `  ${g.join("").trimEnd()}`), "  0,0: the lower-left corner, toward you on the left"];
 }
 
@@ -142,9 +146,31 @@ function tabLines(t: SheetTabs): string[] {
   ];
 }
 
+/** What holds where no screw can: the bit cuts where a clamp would sit. */
+const NO_SCREW = "use double-sided tape, or composite nails, which a bit can cut. A clamp there is in the bit's way.";
+
+/** The screw holes: the file to run first, the screws, and the corners they do not hold. */
+function screwLines(r: ScrewHolesResult): string[] {
+  if (!r.ok) return ["", ...wrap(`SCREW HOLES: none on this sheet, because ${r.why}.`, "  ", ""), ...wrap(`To hold it, ${NO_SCREW}`, "    ", "  ! ")];
+  const h = r.holes;
+  const n = h.at.length;
+  const box = (s: string) => wrap(s, "      ", "  [ ] ");
+  return [
+    "",
+    "SCREW HOLES: run this file first (S on the map)",
+    ...(h.loose.length ? wrap(`No screw is near ${h.loose.length === 1 ? "this corner" : "these corners"}: ${h.loose.join(", ")}. There, ${NO_SCREW}`, "    ", "  ! ") : []),
+    ...box("Push the sheet against the stops the T-tracks were measured from, and hold it flat with tape or clamps."),
+    `  LOAD ${bitLine(h.step)}`,
+    ...box(`Run "${h.name}": ${n === 1 ? "1 hole" : `${n} holes`}, ${h.step.minutes < 1 ? "under a minute" : minutesText(h.step.minutes)}. Same zero as the sheet's own file: leave the zero and the bit as they are.`),
+    ...(h.byHand ? box(`Drill each hole through by hand, 11/64 in. The router leaves ${Number(h.left.toFixed(1))} mm.`) : []),
+    ...box(`Press the sheet flat and drive a #8 x ${h.screw} in coarse-thread screw with a washer or truss head in each, not a longer one. One hits metal: stop, and measure the T-tracks again.`),
+    ...box("Take off the clamps the bit could reach, and raise the dust boot over the screw heads. Then open the sheet's own file."),
+  ];
+}
+
 /** One router sheet's page. */
 export function runSheetText(r: RunSheet, n: Pick<Nesting, "settings">, units: Units): string[] {
-  const { piece, job, c2d } = r;
+  const { piece, job, c2d, holes } = r;
   const finish = n.settings.finishSaw === true;
   const metric = sizeUnit(units) === "mm";
   const thick = `${Number(c2d.thickness.toFixed(2))} mm${metric ? "" : ` (${exactU(piece.thickness, units)})`}`;
@@ -160,11 +186,12 @@ export function runSheetText(r: RunSheet, n: Pick<Nesting, "settings">, units: U
   const t = c2d.time;
   out.push("", ...wrap(`ROUTER TIME: ${minutesText(t.total)} of cutting (Sawhorse's estimate: moves between cuts not counted, so expect more).`, "  ", ""));
   if (t.sawSaves !== null && t.sawSaves >= 1) out.push(...wrap(`The outlines take ${minutesText(t.outlines)}. Finish on the saw (Nesting) and it is ${minutesText(t.sawSaves)} less: score the outlines, pull the sheet, cut them on the track saw while the next sheet runs.`, "  ", "  "));
+  if (holes) out.push(...screwLines(holes));
   out.push("", "CUTS: already set up in the file, in this order", ...cutLines(c2d.steps, finish, job.keeps));
   for (const w of c2d.check.warnings.filter((x) => x.layer !== "PROFILE_THRU" || !finish)) out.push(...wrap(`Check: ${w.layer ? `${w.layer}: ` : ""}${w.text}. ${w.fix}.`, "    ", "  ! "));
   for (const note of job.notes.filter((x) => x.startsWith(HAND_DRILL))) out.push(...wrap(note, "    ", "  ! "));
   if (c2d.tabs) out.push(...tabLines(c2d.tabs));
-  out.push("", "THE SHEET, from above", ...sheetMap(piece, c2d.tabs?.tabs));
+  out.push("", "THE SHEET, from above", ...sheetMap(piece, c2d.tabs?.tabs, holes?.ok ? holes.holes.at : []));
   out.push("", `PARTS (${piece.placements.length}): label each as it comes off, front row first, left to right`);
   for (const q of inOrder(piece)) out.push(...partLines(q, job, units));
   const hold = job.parts.filter((p) => p.holdDown).map((p) => p.tag);

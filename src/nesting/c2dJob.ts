@@ -157,7 +157,7 @@ const base = (layer: string): string => layer.split("__")[0];
 
 /** Layer colours in Carbide Create, by what the layer is: grey stock, green outlines, orange
  * score, red openings and notches, blue pockets, purple holes. */
-function colourOf(layer: string): [number, number, number] {
+export function colourOf(layer: string): [number, number, number] {
   const b = base(layer);
   if (b === "STOCK") return [128, 128, 128];
   if (b === "PROFILE_THRU") return [0, 128, 0];
@@ -168,7 +168,7 @@ function colourOf(layer: string): [number, number, number] {
   return [0, 0, 0];
 }
 
-interface Planned { step: Omit<C2dStep, "n" | "name" | "group" | "changeBit" | "minutes">; path: Omit<WriteToolpath, "name" | "group">; tool: Tool }
+export interface Planned { step: Omit<C2dStep, "n" | "name" | "group" | "changeBit" | "minutes">; path: Omit<WriteToolpath, "name" | "group">; tool: Tool }
 
 /** Why a sheet finished on the saw has its outline toolpath switched off. */
 export const OFF_FOR_SAW = "finish on the saw instead";
@@ -188,7 +188,10 @@ function planLayer(l: JobLayer, input: SheetC2dInput, count: number): Planned | 
   return optional && Array.isArray(p) ? null : p;
 }
 
-function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | string[] {
+/** The stops that are only about a chipped top face (src/cam/feeds.ts). */
+const CHIPS: ReadonlySet<string> = new Set(["compression-first-pass", "upcut-face"]);
+
+export function planCut(l: JobLayer, input: Pick<SheetC2dInput, "n" | "index" | "sheet" | "shop" | "options">, count: number, waste = false): Planned | string[] {
   const piece = input.n.pieces[input.index];
   const finish = finishOn(input.n) && !piece.saw;
   const t = piece.thickness * 1000;
@@ -211,7 +214,8 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
   if (tool.flutes === null) why.push(`${l.name}: count ${tool.name}'s flutes (CNC setup > Bits).`);
   const feeds = layerFeeds(l.name, tool, piece, input.shop, input.sheet.metric, finish);
   // A drilled hole's "the end mill must be smaller than the hole" is about pocketing it.
-  const stops = (feeds?.warnings ?? []).filter((w) => w.level === "stop" && !(drills && w.id === "hole-size"));
+  // A hole in the waste has no face to keep: only there may the top chip.
+  const stops = (feeds?.warnings ?? []).filter((w) => w.level === "stop" && !(drills && w.id === "hole-size") && !(waste && CHIPS.has(w.id)));
   // The spindle's speed is wrong for every layer alike: said once for the sheet, not once a layer.
   for (const w of stops) why.push(w.id === "rpm-range" ? w.text : `${l.name}: ${w.text}`);
   const rpm = feeds?.dial?.rpm.value ?? feeds?.rpm ?? null;
@@ -268,7 +272,7 @@ function planCut(l: JobLayer, input: SheetC2dInput, count: number): Planned | st
 }
 
 /** The sheet's shapes from its DXF text, by layer; LABELS and the DXF's layer 0 are not cut or kept. */
-function shapesOf(dxf: string, why: string[]): WriteShape[] {
+export function shapesOf(dxf: string, why: string[]): WriteShape[] {
   const out: WriteShape[] = [];
   for (const e of parseDxfEntities(dxf)) {
     const b = base(e.layer);
@@ -341,7 +345,7 @@ function withAboutTabs(plan: SheetPlan, input: SheetC2dInput): Pick<SheetPlan, "
   return { planned, shapes };
 }
 
-const minutesOf = (p: Planned, shapes: readonly WriteShape[]): number => toolpathMinutes(p.path, shapes.filter((s) => s.layer === p.path.layer));
+export const minutesOf = (p: Planned, shapes: readonly WriteShape[]): number => toolpathMinutes(p.path, shapes.filter((s) => s.layer === p.path.layer));
 
 function timeOf(planned: readonly Planned[], shapes: readonly WriteShape[], finish: boolean, scoreDepth: number, notches: readonly (readonly [number, number])[][]): SheetTime {
   const total = planned.filter((p) => p.step.enabled).reduce((t, p) => t + minutesOf(p, shapes), 0);

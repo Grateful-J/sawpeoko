@@ -2,23 +2,26 @@
 import { HOLDS, THROUGH_MAX, THROUGH_MIN, type CheckOptions, type Hold } from "../c2d/options";
 import { loadOptions } from "../c2d/options-store";
 import { MATERIALS } from "../cam/chipload";
+import { bedOf, loadBed, type BedSetup } from "../cam/bed";
 import { holdDownOf, type JobPrefs } from "../cam/jobs";
 import { loadShop } from "../cam/store";
 import type { UnitSystem } from "../lib/units";
 import { HOLD_LABEL } from "./C2dCheckSettings";
-import { JobFields, LabelFields, fieldText } from "./CncSetupDialog";
+import { JobFields, LabelFields, LenInput, fieldText } from "./CncSetupDialog";
 
 export function cncDraft() {
   const options = loadOptions();
-  return { options, through: String(options.through), jobs: loadShop().jobs };
+  return { options, through: String(options.through), jobs: loadShop().jobs, bed: loadBed() };
 }
 type Draft = ReturnType<typeof cncDraft>;
-export type CncChanges = { options?: CheckOptions; jobs: Partial<JobPrefs> };
+export type CncChanges = { options?: CheckOptions; bed?: BedSetup; jobs: Partial<JobPrefs> };
 
 export function cncProblem(d: Draft) {
   const through = Number(d.through);
   if (!(through >= THROUGH_MIN && through <= THROUGH_MAX)) return `Under Router, set Cut through by between ${THROUGH_MIN} and ${THROUGH_MAX} mm.`;
   if (d.jobs.holdDown !== null && !(d.jobs.holdDown > 0 && d.jobs.holdDown <= 1)) return "Under Router, set the narrow part limit to at most 1 m.";
+  const bed = d.bed.on ? bedOf(d.bed.first, d.bed.last) : null;
+  if (bed && !bed.ok) return `Under Router, Screw holes: ${bed.why}`;
   return null;
 }
 
@@ -38,7 +41,32 @@ export function cncChanges(before: Draft, d: Draft, stocks: string[]): CncChange
     jobs.materials = materials;
   }
   const options = d.options === before.options && d.through === before.through ? undefined : { ...d.options, through: Number(d.through) };
-  return { jobs, options };
+  return { jobs, options, bed: d.bed === before.bed ? undefined : d.bed };
+}
+
+/** Screw holes in the waste: off until both T-tracks are measured (src/cam/bed.ts). */
+function ScrewFields({ bed, units, set }: { bed: BedSetup; units: UnitSystem; set: (b: BedSetup) => void }) {
+  const track = (key: "first" | "last", label: string) =>
+    <LenInput label={label} value={bed[key] === null ? null : bed[key] / 1000} units={units} field={`track-${key}`} onCommit={v => set({ ...bed, [key]: v === null ? null : v * 1000 })} />;
+  const checked = bed.on ? bedOf(bed.first, bed.last) : null;
+  return <>
+    <div className="cam-form">
+      <label className="check">
+        <input type="checkbox" data-field="screw-holes" checked={bed.on} onChange={e => set({ ...bed, on: e.target.checked })} />
+        <span>Screw holes in the waste</span>
+      </label>
+      {bed.on && <>{track("first", "Sheet edge to first T-track")}{track("last", "Sheet edge to last T-track")}</>}
+    </div>
+    {bed.on && <>
+      <p className="note" data-testid="screw-holes-note">{checked?.ok
+        ? "Each Carbide Create sheet gets a second file to run first: holes for #8 screws, over the MDF and clear of every cut."
+        : checked?.why}</p>
+      <details className="cam-more">
+        <summary>How to measure</summary>
+        <p>Set X zero where the left edge of a sheet sits. Take the sheet off. Jog until the bit is over the middle of the first T-track right of zero and read X in Carbide Motion. Do the same at the last track the sheet covers. Use stops, so every sheet sits in the same place.</p>
+      </details>
+    </>}
+  </>;
 }
 
 function HoldingNote({ hold }: { hold: Hold }) {
@@ -76,6 +104,7 @@ export function ProjectCnc({ d, units, set, stocks, materials }: { materials?: b
     <HoldingNote hold={d.options.hold} />
     <p className="note">These settings follow every job on this device. Through depth adds to the measured sheet thickness.</p>
     <JobFields {...job} units={units} part="hold" />
+    <ScrewFields bed={d.bed} units={units} set={bed => set({ ...d, bed })} />
     <details className="cam-more cam-editor">
       <summary>Labels and DXF layers</summary>
       <LabelFields {...job} />
@@ -93,6 +122,7 @@ export function CncSummary({ d, metric, stocks }: { d: Draft; stocks: string[]; 
   return <>
     <dl className="setup-facts">
       <div><dt>Hold-down</dt><dd>{HOLD_LABEL[d.options.hold]}</dd></div>
+      {d.bed.on && <div><dt>Screw holes</dt><dd>In the waste</dd></div>}
       <div><dt>Past stock</dt><dd>{d.through} mm</dd></div>
       <div><dt>Flag widths up to</dt><dd>{fieldText(holdDownOf(d.jobs, metric), metric)}</dd></div>
       <div><dt>Chips easily</dt><dd>{d.options.chips ? "Yes" : "No"}</dd></div>

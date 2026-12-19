@@ -21,6 +21,7 @@ import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, HELD_BY_SKIN
 import { onSetupSheets, repairSheets, setSheetsLabel } from "./nesting/sheetFixes";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
+import { bedOf, loadBed } from "./cam/bed";
 import { CABINET_PLUGIN, ROOM_PLUGIN, applyToShop, cabinetDraft, cabinetProject, laminateStock, loadSetup, orderedRunner, saveSetup, shopSetup, stockPlan, withFileProject, withProjectBits, type ProjectSetup } from "./cam/project";
 import { AppStore } from "./plugins/store";
 import type { TableHost } from "./kreg/TableWindow";
@@ -4010,10 +4011,19 @@ export function App() {
         const made = n.pieces.map((_, i) => sheetC2d({ n, index: i, sheet: sheets[i], dxf: dxfs[i], shop: prepared.shop, options, edges }));
         const refused: NestProblem[] = made.flatMap((r, i) => (r.ok ? [] : r.why.map((text) => ({ kind: "sheetcheck" as const, tag: "", name: pieceNumber(n.pieces[i]), text }))));
         if (refused.length) return blockSave(what, refused.map((p, i) => (i ? p : { ...p, ...stoppedBits(n, features, prepared.shop, nestUnits) })));
-        const runs: RunSheet[] = made.flatMap((r, i) => (r.ok ? [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet }] : []));
+        // Screw holes (Project setup > Router): a second file beside each sheet's, which stays as it is.
+        const kept = loadBed();
+        const bed = kept.on ? bedOf(kept.first, kept.last) : null;
+        const drill = bed?.ok ? (await import("./nesting/screwHoles")).screwHoles : null;
+        const runs: RunSheet[] = made.flatMap((r, i) => {
+          if (!r.ok) return [];
+          const holes = drill && bed?.ok ? drill({ n, index: i, sheet: sheets[i], dxf: dxfs[i], shop: prepared.shop, options }, r.sheet, bed.bed) : undefined;
+          return [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet, ...(holes ? { holes } : {}) }];
+        });
         const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf, order);
         // One folder for the job (or one .zip): the sheets in CNC/, the run sheet at its top.
-        const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
+        const holeFiles = runs.flatMap((r): JobFile[] => (r.holes?.ok ? [{ kind: "screwHoles", name: r.holes.holes.name, bytes: r.holes.holes.file }] : []));
+        const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), ...holeFiles, { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
         const track = await prepareCuts(all);
         const tracked: SavedSheets = new Map(runs.map((r) => [r.piece.index, { file: r.c2d.name, min: r.c2d.time.total }]));
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;
@@ -4026,6 +4036,7 @@ export function App() {
             if (!job.ok) return setMessage({ text: jobSaySaved(job), error: !job.cancelled });
             track(tracked, batch, index?.run);
             const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
+            if (holeFiles.length) said.push("Run each sheet's screw holes file first.");
             const sawSheets = all.pieces.filter((p) => p.saw).length;
             if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
             setMessage({ text: said.join(" "), error: false });

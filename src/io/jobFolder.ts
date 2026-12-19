@@ -14,7 +14,7 @@ import { download, hasSaveDialog, ioBasic, isTauri, saveFile, zipFiles, type Fil
 
 export const ZIP_TYPE: FileType = { description: "Zip", mime: "application/zip", extensions: [".zip"] };
 
-export type JobKind = "sheet" | "runSheet" | "jobSheets" | "handWork" | "plan" | "index" | "manifest";
+export type JobKind = "sheet" | "screwHoles" | "runSheet" | "jobSheets" | "handWork" | "plan" | "index" | "manifest";
 export interface JobFile {
   kind: JobKind;
   /** The file's own name (a sheet's file name); the other kinds have a fixed one. */
@@ -27,6 +27,7 @@ export interface JobFile {
 export function jobPath(f: Pick<JobFile, "kind" | "name">): string[] {
   switch (f.kind) {
     case "sheet":
+    case "screwHoles":
       return ["CNC", f.name];
     case "runSheet":
       return ["Run sheet.txt"];
