@@ -10,6 +10,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Before cutting, 2026-12-18)
 
+- [Check assembly](docs/BUILD-CHECK.md) in Nesting matches parts and bores, flags drawer-face work, walks through the room assembly, prints lumber crosscuts with ladder top views and previews router operations per sheet.
 - Cabinet generator → Test cuts adds a drawer screw trial on separate scrap. Existing cabinet cut files stay unchanged.
 
 ### Fixed (Assembly sheets, 2026-12-18)

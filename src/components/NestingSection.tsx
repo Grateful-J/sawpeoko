@@ -31,6 +31,7 @@ import { FINISH_SAW_HELP, SCORE_INCH, SCORE_METRIC, SCORE_MIN, scoreDepthOf } fr
 import { exactU, ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU, glueText, JOINT_LOSS_DEFAULT, type Units, nestNote, nestSummary, pieceCount, pieceNumber, pieceYield, placedSize, reasonText, shareNote, stripText } from "../nesting/format";
 
 export interface NestingSectionProps {
+  onReview?: () => void;
   nesting: Nesting | null;
   focus?: CutFocus | null;
   defaultOrder?: import("../cam/project").CutOrder;
@@ -755,6 +756,7 @@ export function NestingSection(p: NestingSectionProps) {
     <section className="nesting" aria-label="Nesting" data-testid="nesting">
       <header className="nest-head">
         <h4>Nesting</h4>
+        {p.onReview && <button type="button" className="btn" disabled={!n || p.busy} onClick={p.onReview}>Check assembly…</button>}
         <button type="button" className="btn" onClick={p.onStock} disabled={!n} title="The sheets and boards parts are cut from, and which stock each material uses">
           Stock…
         </button>
