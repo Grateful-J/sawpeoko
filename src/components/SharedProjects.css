@@ -16,3 +16,15 @@ dialog.shared-projects{width:min(35rem,94vw);max-width:96vw;max-height:90dvh;box
   .shared-projects .project-actions .btn{flex:1}
   .shared-projects input{font-size:16px}
 }
+
+.shared-bench .bench-actions{position:sticky;top:-1rem;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 0;z-index:1}
+.shared-bench .bench-actions>strong{display:block;margin-bottom:6px}
+.shared-bench .bench-actions .btn{margin-right:8px}
+.shared-bench>fieldset{border:0;margin:0;padding:0;min-width:0}
+.shared-bench .production-list{max-height:none;overflow:visible;padding:0}
+.shared-bench :is(button,input,summary){scroll-margin-top:8rem}
+.shared-bench summary{padding-block:8px;cursor:pointer}
+.shared-bench .production-item .btn{min-width:42px;min-height:42px}
+@media(max-height:480px){
+  .shared-bench .bench-actions{position:static}
+}

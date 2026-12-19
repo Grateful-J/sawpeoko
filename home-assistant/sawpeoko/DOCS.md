@@ -8,7 +8,7 @@ Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTT
 
 1. **Designer** — Open or create the model. Choose **File → Home Assistant projects…**, give it a name and select **Save to Home Assistant**. Everyone with access to the sidebar app can read and edit it.
 2. **Cutter** — Sign in to Home Assistant and open Sawpeoko. In the same menu, choose **Open**. Check the machine setup and batch. Track the layout in **Cut list → Progress**, confirm cuts and choose **Save** before handing off. Keep CNC files separately.
-3. **Bench** — On your phone, sign in and open **Sawpeoko → File → Home Assistant projects… → Assemble**. Select a cabinet, open **Assembly steps** to find its pieces and racks, record checks or a note and tap **Save progress**. This works with the network port closed.
+3. **Bench** — On your phone, sign in and open **Sawpeoko → File → Home Assistant projects… → Assemble**. Select a cabinet and open **Assembly steps** to find its pieces and racks. **Save progress** sends checks and typed notes together, even for collapsed cabinets. Wait for **Saved** and the new revision before leaving. This works with the network port closed.
 
 Use **Find a project** and check the revision before switching devices. **Save** updates the whole shared project, including confirmed marks and racks. Unconfirmed unload checks stay local.
 

@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { Nesting } from "../kernel/types";
+import { BenchNotes } from "./benchNotes";
 import { boardOf, checkBench, identify } from "./bench";
 import { competingMarks, differences } from "./compare";
 import { logIn, markBad, markCut, readLog, recordPlan, withLog, type CutLog } from "./record";
@@ -204,5 +205,47 @@ describe("bench keys over plain http", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("phone bench drafts", () => {
+  it("keeps separate drafts across filters and combines them with new bench marks in one edit", async () => {
+    const f = fixture();
+    const { board, edit } = await open(f);
+    const count = vi.fn();
+    const notes = new BenchNotes(count);
+    const [a,b] = board(f.log).rows;
+    notes.type(a, "R");
+    notes.type(a, "Rack 4");
+    notes.type(b, "  Dry fit only  ");
+    expect(count.mock.calls).toEqual([[1], [2]]);
+    const held = edit(f.log, {action:"hold"});
+    notes.attach(board(held).rows);
+    const saved = notes.apply(held, now);
+    expect(saved.rev).toBe(held.rev+1);
+    expect(saved.bench).toMatchObject([{cab:b.name,note:"Dry fit only"}, {cab:a.name,note:"Rack 4",hold:true}]);
+    expect(logIn(withLog(null, saved))).toEqual(saved);
+    expect(f.log.bench).toBeUndefined();
+    notes.clear();
+    expect(notes.apply(saved,now)).toBe(saved);
+  });
+
+  it("retains a deliberate deletion but refuses stale, missing or ambiguous assemblies", async () => {
+    const f = fixture();
+    const { board, edit } = await open(f);
+    const log=edit(f.log,{action:"note",text:"Old location"});
+    const notes = new BenchNotes(vi.fn());
+    const [a,b] = board(log).rows;
+    notes.type(a, "");
+    notes.type(b, "Next");
+    for(const rows of [[b],[a,a,b],[{...a,key:"changed"},b],[{...a,changed:true},b],board(edit(log,{action:"note",text:"New location"})).rows]){
+      notes.attach(rows);
+      expect(()=>notes.apply(log,now)).toThrow();
+    }
+    const detach=notes.attach([a,b]);
+    expect(notes.apply(log,now).bench?.find(m=>m.cab===a.name)?.note).toBe("");
+    detach();
+    expect(()=>notes.apply(log,now)).toThrow();
+    expect(notes.value(b)).toBe("Next");
   });
 });
