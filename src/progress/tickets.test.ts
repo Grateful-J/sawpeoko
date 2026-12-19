@@ -43,6 +43,11 @@ it("finds a piece from a scanned link, and prints the link only when asked, leav
   const t=ticket(s,s.parts[0]);
   const log:CutLog={id:"log",v:1,top:3,rev:1,first:[],at:new Date(0).toISOString(),sheets:[s]};
   const link=phoneLink("http://homeassistant.local:8765",t.scan);
+  expect(findTickets(log,"Sheet 3 · #6")).toHaveLength(1);
+  expect(findTickets(log,"sheet 3 #6")).toHaveLength(1);
+  expect(findTickets(log,"Board 3 · #6")).toEqual([]);
+  expect(findTickets(log,"Sheet 3 · #60")).toEqual([]);
+  expect(findTickets(log,"Batch 11111111")).toHaveLength(1);
   expect(findTickets(log,link)).toHaveLength(1);
   expect(findTickets(log,link.toLowerCase())).toHaveLength(1);
   expect(findTickets(log,link+"F")).toEqual([]);

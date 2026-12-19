@@ -14,7 +14,8 @@
 //   SAWPEOKO_DATA          where sent parts are kept (default: data beside this file; /data in Home Assistant)
 //
 // Part cards (parts.mjs): the sidebar port takes a job's parts (PUT /api/parts); both ports show
-// a part's card at /P/<label code>. The network port only reads.
+// a part's card at /P/<label code>. Only paired browsers can submit bench reports.
+import { randomBytes, randomInt } from "node:crypto";
 import { projectRoutes } from "./projects.mjs";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -32,7 +33,7 @@ const gzip = promisify(gzipCallback);
 /** @typedef {(req: Req, res: Res) => unknown} Handler */
 /** @typedef {{ root: string; lan: number; ingress: number; from: string[]; data: string; phoneOrigin?: string | null; directEditor?: boolean }} Settings */
 /** @typedef {ReturnType<typeof partsStore>} Store */
-/** @typedef {{ projects?: ReturnType<typeof projectRoutes>; parts?: Store | null; send?: boolean; phoneOrigin?: string | null; direct?: boolean; directEditor?: boolean }} Routes */
+/** @typedef {{ phones?: ReturnType<typeof phoneAccess>; projects?: ReturnType<typeof projectRoutes>; parts?: Store | null; send?: boolean; phoneOrigin?: string | null; direct?: boolean; directEditor?: boolean }} Routes */
 
 /** The largest send: about 5,000 parts. */
 export { MOST_BYTES };
@@ -103,9 +104,10 @@ function json(res, status, value) {
 }
 
 /** @param {Req} req @param {Res} res @param {number} status @param {string} html */
-function html(req, res, status, html) {
+function html(req, res, status, html, forms = false) {
+  if (forms) res.setHeader("Referrer-Policy", "strict-origin");
   const body = Buffer.from(html);
-  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Length": body.length, "Cache-Control": "no-store", "Content-Security-Policy": CARD_POLICY });
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Length": body.length, "Cache-Control": "no-store", "Content-Security-Policy": forms ? CARD_POLICY.replace("form-action 'none'", "form-action 'self'") : CARD_POLICY });
   res.end(req.method === "HEAD" ? undefined : body);
 }
 
@@ -120,6 +122,81 @@ function readBody(req) {
   });
 }
 
+// Pair one browser at a time from the signed-in sidebar. No credentials in
+// printed links, project data or card storage. Restarting revokes all grants.
+export function phoneAccess() {
+  /** @type {Map<string, { code:string; until:number; tries:number }>} */
+  const codes = new Map();
+  /** @type {Map<string, { job:string; until:number }>} */
+  const grants = new Map();
+  const prune = () => {
+    for (const [job, c] of codes) if (c.until <= Date.now()) codes.delete(job);
+    for (const [key, g] of grants) if (g.until <= Date.now()) grants.delete(key);
+  };
+  return {
+    /** @param {string} job */
+    invite(job) {
+      prune();
+      const code = String(randomInt(10000000, 100000000));
+      codes.set(job, { code, until: Date.now() + 300000, tries: 5 });
+      return code;
+    },
+    /** @param {string} job */
+    revoke(job) {
+      codes.delete(job);
+      for (const [key, g] of grants) if (g.job === job) grants.delete(key);
+    },
+    /** @param {string} job @param {string} code */
+    pair(job, code) {
+      prune();
+      const c = codes.get(job);
+      if (!c) return null;
+      if (--c.tries === 0) codes.delete(job);
+      if (code !== c.code) return null;
+      codes.delete(job);
+      const token = randomBytes(32).toString("hex");
+      grants.set(token, { job, until: Date.now() + 8 * 3600000 });
+      return token;
+    },
+    /** @param {string} job @param {string} [cookies] */
+    mode(job, cookies = "") {
+      prune();
+      const token = /(?:^|; *)sawbench=([a-f0-9]{64})(?:;|$)/.exec(cookies)?.[1];
+      return token && grants.get(token)?.job === job ? "edit" : codes.has(job) ? "pair" : "";
+    },
+  };
+}
+
+/** @param {Req} req @param {Res} res @param {Store} parts @param {ReturnType<typeof phoneAccess> | undefined} phones */
+async function managePhones(req, res, parts, phones) {
+  if (req.method !== "POST" || req.headers["content-type"] !== "application/json") return end(res, 405);
+  const size = Number(req.headers["content-length"]);
+  if (!Number.isSafeInteger(size) || size < 1 || size > 2048) return end(res, 413);
+  const data = await readBody(req);
+  let input;
+  try { input = JSON.parse(data.toString()); } catch { return end(res, 400); }
+  if (typeof input?.job !== "string" || !input.job || input.job.length > 200) return end(res, 400);
+  if (input.action === "history") {
+    if (input.before !== undefined && (!Number.isSafeInteger(input.before) || input.before < 0)) return end(res, 400);
+    return json(res, 200, await parts.history(input.job,input.before));
+  }
+  if (input.action === "label") return json(res, 200, { layout:await parts.label(input.job) });
+  if (input.action === "saveLabel") {
+    try { return json(res, 200, { layout:await parts.saveLabel(input.job,input.layout) }); }
+    catch(e) {
+      if (e instanceof Refusal) return say(res, 400, e.message);
+      throw e;
+    }
+  }
+  const reports = await parts.reports(input.job);
+  if (input.action === "refresh") return json(res, 200, {reports:reports ?? {}});
+  if (!phones) return end(res, 404);
+  if (!reports) return say(res, 404, "Send these parts to phones first.");
+  if (input.action === "revoke") phones.revoke(input.job);
+  else if (input.action !== "invite") return end(res, 400);
+  json(res, 200, { reports, code: input.action === "invite" ? phones.invite(input.job) : undefined });
+}
+
 /**
  * The part-card routes, or false when the path is not one of them.
  * @param {Req} req @param {Res} res @param {string} pathname @param {Routes} o
@@ -129,11 +206,16 @@ async function partRoutes(req, res, pathname, o) {
   const parts = o.parts;
   if (!parts) return false;
   const reads = req.method === "GET" || req.method === "HEAD";
+  if (pathname === "/api/bench") {
+    if (!o.send || o.phoneOrigin === undefined || o.direct) end(res, 404);
+    else await managePhones(req, res, parts, o.phoneOrigin ? o.phones : undefined);
+    return true;
+  }
   if (pathname === "/api/shop") {
     if (!reads) end(res, 405, { Allow: "GET, HEAD" });
     else if (o.phoneOrigin !== undefined) {
       // Only the administrator configures the QR destination. Ignore addresses in old jobs.
-      json(res, 200, { send: !!o.send && !!o.phoneOrigin, fixed: true, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
+      json(res, 200, { send: !!o.send && !!o.phoneOrigin, fixed: true, records: o.send || undefined, bench: o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
     } else json(res, 200, { send: !!o.send, ...(await parts.shop()) });
     return true;
   }
@@ -169,10 +251,37 @@ async function partRoutes(req, res, pathname, o) {
   const card = /^\/p(?:\/([^/]*))?\/?$/i.exec(pathname);
   if (card) {
     if (o.phoneOrigin === null) return end(res, 404), true;
-    if (!reads) return end(res, 405, { Allow: "GET, HEAD" }), true;
+    const access = o.direct && o.phoneOrigin && !o.directEditor ? o.phones : undefined;
+    if (!reads && (!access || req.method !== "POST")) return end(res, 405, { Allow: "GET, HEAD" }), true;
     const scan = (card[1] ?? "").toUpperCase();
     const p = SCAN.test(scan) ? await parts.find(scan) : null;
-    html(req, res, p ? 200 : 404, p ? cardHtml(p) : missingHtml());
+    if (!p) return html(req, res, 404, missingHtml()), true;
+    const path = "/P/" + scan;
+    if (access && reads && pathname !== path) return end(res, 302, { Location: path, "Cache-Control": "no-store" }), true;
+    if (!reads && access) {
+      if (req.headers.origin !== o.phoneOrigin || req.headers["content-type"] !== "application/x-www-form-urlencoded")
+        return end(res, 403), true;
+      const size = Number(req.headers["content-length"]);
+      if (!Number.isSafeInteger(size) || size < 1 || size > 4096) return end(res, 413), true;
+      const data = new URLSearchParams((await readBody(req)).toString());
+      if (data.has("code")) {
+        const token = access.pair(p.job, data.get("code") ?? "");
+        if (!token) return say(res, 403, "Code incorrect or expired. Go back or request a new code."), true;
+        res.setHeader("Set-Cookie", "sawbench=" + token + "; Path=/P/; HttpOnly; SameSite=Lax; Max-Age=28800" +
+          (o.phoneOrigin?.startsWith("https:") ? "; Secure" : ""));
+      } else {
+        if (access.mode(p.job, req.headers.cookie) !== "edit") return say(res, 403, "Pair this browser again."), true;
+        try {
+          await parts.report(p.job, scan, data.get("sent") ?? "", data.get("version") ?? "", data.get("state"), data.get("note"));
+        } catch(e) {
+          if (e instanceof Refusal) return say(res, 409, e.message), true;
+          throw e;
+        }
+      }
+      return end(res, 303, { Location: path, "Cache-Control":"no-store" }), true;
+    }
+    const mode = access?.mode(p.job, req.headers.cookie) ?? "";
+    html(req, res, 200, cardHtml(p, mode), !!mode);
     return true;
   }
   return false;
@@ -335,8 +444,9 @@ export async function start(s) {
   const index = await stat(join(s.root, "index.html")).catch(() => null);
   if (!index?.isFile()) throw new Error(`No built app in ${s.root}: build it with npm run ha:app.`);
   const parts = partsStore(s.data);
-  const serve = shopHandler(s.root, { parts, phoneOrigin: s.phoneOrigin, direct: s.phoneOrigin !== undefined, directEditor: s.directEditor });
-  const sidebar = shopHandler(s.root, { projects: projectRoutes(s.data), parts, send: true, phoneOrigin: s.phoneOrigin });
+  const phones = s.directEditor ? undefined : phoneAccess();
+  const serve = shopHandler(s.root, { phones, parts, phoneOrigin: s.phoneOrigin, direct: s.phoneOrigin !== undefined, directEditor: s.directEditor });
+  const sidebar = shopHandler(s.root, { phones, projects: projectRoutes(s.data), parts, send: true, phoneOrigin: s.phoneOrigin });
   /** @param {Handler} handler @param {number} port @returns {Promise<import("node:http").Server>} */
   const listen = (handler, port) =>
     new Promise((done, fail) => {

@@ -9,9 +9,12 @@ import type { Status } from "./status";
 
 const B1Printer = lazy(() => import("./B1Printer"));
 
+const PhoneReports = lazy(() => import("./PhoneReports"));
+
 type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
 
 export default function Parts({log,units,status,commit,book}:Props) {
+  const [reports,showReports]=useState(false);
   const [query,search]=useState("");
   const [scope,select]=useState("");
   const [message,say]=useState("");
@@ -93,13 +96,17 @@ export default function Parts({log,units,status,commit,book}:Props) {
     <button className="btn" disabled={busy || (!printer && !labels.length)} aria-expanded={printer}
       onClick={()=>{showPrinter(!printer);say("");}}>B1 Pro…</button>
     {printer && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
-      <B1Printer labels={labels} units={units} phone={linked} busy={busy} wait={wait}/>
+      <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={linked} busy={busy} wait={wait}/>
     </Deferred>}
     {shop?.fixed && !shop.send ? <small>Phone cards are off in Home Assistant. Labels hold the part code.</small> : shop && <div className="btnrow">
       <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} readOnly={shop.fixed} disabled={busy} onChange={e=>{setPhone(e.target.value);setSent(null);say("");}}/></label>
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
       <small>{!shop.send ? "Send from Sawpeoko in Home Assistant's sidebar." : linked ? "Labels open on a phone at "+linked+"." : "Send, then print: each label opens its card on a phone."}</small>
     </div>}
+    {shop?.records && <button className="btn" disabled={busy} aria-expanded={reports} onClick={()=>showReports(!reports)}>Phone updates</button>}
+    {shop?.records && reports && <Deferred what="Phone updates" fallback={<p>Loading phone updates…</p>} fail={error=>{showReports(false);say(error);}}>
+      <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{select("");search(scan);showReports(false);}}/>
+    </Deferred>}
     {linked && labels[0] && <TestLabel address={linked} ticket={labels[0]}/>}
     <p role="status">{message || (!rows.length ? "No match. Check the project and batch." : "Scan with a keyboard scanner or paste the QR text. Scans never mark a part cut.")}</p>
     <small>{tickets.some(t=>t.scan) ? "Only original indexed pieces with current layouts print. Match the batch and tag for identical parts." : "Choose Include batch index on export to enable part labels."}</small>
@@ -107,7 +114,7 @@ export default function Parts({log,units,status,commit,book}:Props) {
       const {s,p,ref,role,key,bag}=t;
       const state=stateOf(t);
       return <details key={p.id} className="cuts-now" open={rows.length===1}>
-        <summary><b>{role} · {p.name}</b> · {p.cab} · {state} {log.places?.[key]}<div className="cuts-file">{ref}</div></summary>
+        <summary><b>{p.name} · {p.cab || "Loose"}</b> · {state} · {role} {log.places?.[key]}<div className="cuts-file">{ref}</div></summary>
         {p.originalTag && <p>Original pilot tag #{p.originalTag} · Relabel #{p.tag}</p>}
         {p.shop && <p className="cuts-file">Kit {p.shop.kit} · Part {p.shop.part}</p>}
         <p>{p.material ?? s.stock} · {t.label?.face}</p>

@@ -1,4 +1,5 @@
 import { getPrinterMetaByModel, PrinterModel } from "@mmote/niimbluelib";
+import { batchCode } from "../io/batch";
 import qr from "qrcode-generator";
 import { exactU, type Units } from "../nesting/format";
 import { phoneLink } from "./phones";
@@ -27,7 +28,7 @@ export function sticker(t: Ticket, units: Units, phone: string | null) {
   };
 }
 
-export function renderLabel(t: Ticket, units: Units, phone: string | null, roll: Roll) {
+export function renderLabel(t: Ticket, units: Units, phone: string | null, roll: Roll, idFirst = false) {
   const item = sticker(t, units, phone);
   const canvas = document.createElement("canvas");
   const { width, height } = raster(roll);
@@ -73,10 +74,18 @@ export function renderLabel(t: Ticket, units: Units, phone: string | null, roll:
     }
     ctx.fillText(text, margin, Math.round(center));
   };
-  line(item.role, margin + top * .16, left, top * .31, true, "…");
-  line(item.name, margin + top * .44, left, top * .21, true, "…");
-  line(item.cabinet, margin + top * .65, left, top * .17, false, "…");
-  line(item.ref, margin + top * .88, left, top * .2, true);
+  if (idFirst) {
+    line(item.role, margin + top * .16, left, top * .31, true, "…");
+    line(item.name, margin + top * .44, left, top * .21, true, "…");
+    line(item.cabinet, margin + top * .65, left, top * .17, false, "…");
+    line(item.ref, margin + top * .88, left, top * .2, true);
+  } else {
+    const place = (t.s.kind === "board" ? "Board " : "Sheet ") + t.s.no + " · #" + t.p.tag;
+    line(item.name, margin + top * .16, left, top * .32, true, "…");
+    line(item.cabinet, margin + top * .45, left, top * .23, false, "…");
+    line(place, margin + top * .69, left, top * .19, true);
+    line("Batch " + batchCode(t.s.batch!), margin + top * .9, left, top * .15);
+  }
   const bottom = height - top - 2 * margin;
   line(item.size, margin + top + bottom * .28, inner, bottom * .4, true);
   line("Band · " + item.band, margin + top + bottom * .79, inner, bottom * .36, false, "Band · Check drawing");

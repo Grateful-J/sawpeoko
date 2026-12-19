@@ -126,6 +126,16 @@ Print the matching original pieces to a Letter PDF and check a plain-paper print
 
 If the browser cannot reach the printer, **Save for Niimbell** saves the displayed sticker as a single image in a JSON label. In [Niimbell](https://github.com/Grateful-J/niimbell), choose the storage icon → **Import**, select the card, then **Load → Preview**. Check the roll before printing. Treat the file like a part label, including any phone link.
 
+Example stickers for a sample piece, with a local lookup code. The images show the printable area.
+
+| 40 × 20 mm | 50 × 30 mm |
+| --- | --- |
+| ![Left side of Base 1 on the smaller roll](labels/40x20.png) | ![The same part on the larger roll](labels/50x30.png) |
+
+The **Part first** layout leads with the name and cabinet. Type the printed reference such as `Sheet 2 · #2` or `Batch BC133A81` into **Find a piece**. Choose **ID first** to put the shop role at the top instead. The QR is the same in both layouts. **Save roll and layout** in the Home Assistant sidebar remembers both choices for this job.
+
+[Pair a phone](HOME-ASSISTANT.md#report-a-piece-from-its-sticker) for job-specific bench reports. Choose **Phone updates → Refresh reports** to review broken pieces and requests for another pass. **Report history** includes earlier notes and replaced labels. [Recall a job](HOME-ASSISTANT.md#recall-a-job) explains server backups.
+
 ### Credit a finished pilot once
 
 1. Use an indexed export made with Shop Mode for the standalone test. Confirm every physical piece in Progress. Save the test project separately.
