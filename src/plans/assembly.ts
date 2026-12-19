@@ -75,7 +75,9 @@ export function assembly(fact: Fact): Assembly {
         const d = sum.doors.find((x) => x.name === c.name);
         if (d) doors.push({ ...c, hinge: d.hinge, hinges: d.hinges, letter: part.letter });
       }
-  const hand = fact.plan.rows.filter((r) => r[4] === "Hand" || r[4] === "Check").map((r) => ({ kind: r[4] as "Hand" | "Check", about: r[0], text: r[1] }));
+  const hand: Assembly["hand"] = fact.plan.rows
+    .filter((r) => r[4] === "Hand" || r[4] === "By hand" || r[4] === "Check")
+    .map((r) => ({ kind: r[4] === "Check" ? "Check" : "Hand", about: r[0], text: r[1] }));
   return { fact, error: null, width: s.width, height: s.height, depth: s.depth, parts, doors, hardware: sum.hardware, hand, diagonal: Math.hypot(s.width, s.height) };
 }
 

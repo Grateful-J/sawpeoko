@@ -152,3 +152,33 @@ describe("runner holes not drilled", () => {
     expect(g.find((x) => x.id === "drawers")!.what).toContain("the machine drilled");
   });
 });
+
+it("uses the shortest fitting screw and never rounds up a metric length", () => {
+  expect(faceScrewText([{box: IN/2, face: IN*.75}],M)).toContain("25.4 mm");
+  expect(faceScrewText([{box: .012, face: .019812}],M)).toContain("28.575 mm");
+  expect(faceScrewText([],L)).toContain("Measure");
+  expect(faceScrewText([{box: .03, face: .002}],L)).toContain("separately");
+});
+it("counts the finished face and distinguishes rear pilots from through holes", () => {
+  const a = assembly(alone("drawers", { drawerPull:"goldenwarm", edgeSetback:.008, edgeDiameter:.004, edgeDepth:.004 }));
+  const face = a.fact.plan!.parts.find(p=>p.name==="Drawer front")!;
+  face.finished=[face.blank[0],.021,face.blank[2]];
+  expect(facePairs([a])[0].face).toBe(.021);
+  const guide = guidesFor([a],L).find(g=>g.id==="edgepull")!;
+  expect(guide.what).toContain("blind pilots");
+  expect(guide.steps.join(" ")).toContain("opening edge");
+});
+it("distinguishes the Value Line kit from the full kit and never assumes marks are present", () => {
+  const value = assembly(alone("trash-kit", {trashUnit:"rv-4vlwcsc",valueLineMarks:"saved",hardware:true}));
+  const full = assembly(alone("trash-kit", {trashUnit:"rv-4wcsc",hardware:false}));
+  for(const group of [[value],[value,full]]) {
+    const guide=guidesFor(group,L).find(g=>g.id==="trash")!;
+    expect(guide.steps.join(" ")).toContain("4VLWCSC");
+    expect(guide.steps.join(" ")).not.toMatch(/282.8|nothing is marked/);
+  }
+  expect(guidesFor([full],L).find(g=>g.id==="trash")!.steps.join(" ")).not.toContain("machine marked");
+});
+it("keeps the catch transfer instructions on the sheet for a hand-fitted latch", () => {
+  const a=assembly(alone("base",{zenyoung:true,doorPull:"none"}));
+  expect(a.hand.some(h=>h.kind==="Hand" && h.text.includes("Transfer the catch"))).toBe(true);
+});

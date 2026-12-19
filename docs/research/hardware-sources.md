@@ -59,7 +59,7 @@ Read 2026-12-16. Lengths in mm. "Measured" is read off the lines of a drawing wh
 
 **The rear pair.** Blum's template has it 1.5 mm further back than the two printed sheets. Sawhorse cuts the printed 499 and 529. A 4 mm mark covers both, and the frame's own holes say where the drill goes. Not tried on the real frame yet.
 
-**Not marked:** with an inset front (no sheet read says where the frame goes), on a front laminated by hand after cutting, and for the Value Line unit above, whose drawing was not read.
+**Not marked:** with an inset front (no sheet read says where the frame goes), on a front laminated by hand after cutting. For the Value Line unit see its [separate mounting marks](rev-a-shelf-4vlwcsc-sources.md).
 
 Rev-A-Shelf's drawing says it is not to be reproduced: its sizes are quoted here, the file is not kept.
 

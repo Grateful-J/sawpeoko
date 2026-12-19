@@ -112,7 +112,8 @@ Already in the repo and used as they stand: `push-open.md` (TIP-ON and the Zenyo
 
 - **TIP-ON push to open** (`push-open.md`): 70T3550.TL unsprung hinges; the 956.1201 adapter's screws "20 mm setback, 17 mm apart", "606N or 606P", "Door gap factory setting 2 mm"; the catch's place transferred from the fitted actuator. **The Zenyoung latch** (same file): a locator on the finished edge, the catch transferred with its tape; nothing drilled by the machine.
 - **Rev-A-Shelf 4WCSC-1550DM-1** (`hardware-sources.md`): "Follow Blum template steps 1-6 for slide installation"; "Use provided screws to attach your door to wood frame"; the machine marks the floor at 37, 67, 499 and 529 mm back and 282.8 mm apart, and the back of the door 72.4 and 301 mm up.
-- **Rev-A-Shelf 4VLWCSC-1550DM-1 and the spice pull-outs**: no installation sheet was read for them (`rev-a-shelf-4vlwcsc-sources.md`, `upper-spice-pullout-sources.md`): the sheet in the box rules.
+- **Rev-A-Shelf 4VLWCSC-1550DM-1** uses a separate [Value Line drawing and installation sheet](rev-a-shelf-4vlwcsc-sources.md). Check any starter marks against the physical kit.
+- **Spice pull-outs** use the sheet in the box (`upper-spice-pullout-sources.md`).
 - **Goldenwarm edge pull** (`pulls-sources.md`): "Each handle comes with 2 M4 1 inch & 1.57 inch machine screws"; the pilot's place, size and depth are the owner's measurement.
 - **Shelf pins**: the 5 mm holes the machine drills (`cabinet.js`, `PIN`); "Blum sells no shelf pins" (a note in `cabinet.js`); four pins to a loose shelf, as the planner lists them.
 
@@ -120,7 +121,7 @@ Already in the repo and used as they stand: `push-open.md` (TIP-ON and the Zenyo
 
 - Which corner the R and the L locking device go in, in words.
 - A maker's figure for a drawer face's screws other than QD-DFS, a seller.
-- An installation sheet for the 4VLWCSC or the spice pull-outs (not read).
+- An installation sheet for the spice pull-outs (not read).
 
 ### Drawer screw trial, 2026-12-18
 

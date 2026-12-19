@@ -141,7 +141,7 @@ describe("the sheet's page", () => {
     }
     // Left out: the glue-up, which is the steps', and the rows that only name a setting to change before cutting.
     for (const r of a.hand.filter((x) => !bench.includes(x))) expect(r.about === "Assembly" || (r.kind === "Check" && /: (choose |check the part's outline|no setting removes it|a saw can finish it)/.test(r.text)), r.text).toBe(true);
-    expect(a.hand.length).toBe(f.plan!.rows.filter((r) => r[4] === "Hand" || r[4] === "Check").length);
+    expect(a.hand.length).toBe(f.plan!.rows.filter((r) => r[4] === "Hand" || r[4] === "By hand" || r[4] === "Check").length);
   });
 
   it("is in label order, then name", () => {

@@ -265,7 +265,7 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
   };
   slide(boxes.filter((g) => whatOf(g).startsWith("Drawer")), `Pull the runners right out, set the drawer on them, push it closed. The locking devices catch on their own.${see("drawers")}`);
   slide(boxes.filter((g) => whatOf(g).startsWith("Tray")), `Pull the runners right out, set the tray on them, push it closed. The locking devices catch on their own.${see("drawers")}`);
-  slide(kits, BY_HAND);
+  slide(kits, a.fact.sizes?.layout === "trash" ? `Use the exact pull-out kit template. Verify any starter marks against the frame and front brackets before drilling.${see("trash")}` : BY_HAND);
   const later = shelves.filter((p) => !shut.has(p));
   if (later.length) add(OUT, later.length > 1 ? "Shelves in" : "Shelf in", [PINS(later.length)], later, FRONT, false);
   if (doors.length) add(OUT, doors.length > 1 ? "Doors on" : "Door on", [`Clip the hinges to their plates.${see("doors")}`], doors, FRONT, false);

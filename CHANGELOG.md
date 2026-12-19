@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (shop checks, 2026-12-19)
+
+- The hardware guide uses finished thickness and exact screw lengths, distinguishes rear pilots from through holes and checks the right trash kit. Assembly sheets include latch work.
+
 ### Added (phone cards, 2026-12-18)
 
 - A scanned label's phone card now shows its cabinet's assembly steps, with this part's step marked and a link to it, then the cabinet's hardware guides. **Send to phones** sends them only when the open project's cabinets match the batch; otherwise it says so and sends the parts alone.
