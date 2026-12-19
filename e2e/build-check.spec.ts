@@ -18,6 +18,15 @@ test("check a nested base and step through the installed pieces", async ({ page 
   const before = Number(await slider.inputValue());
   await check.getByRole("button", { name: "Next" }).click();
   await expect(slider).toHaveValue(String(before + 1));
+  await check.getByRole("button", { name: "Play", exact: true }).click();
+  const find = check.getByLabel("Find a step");
+  await find.fill("no such cabinet");
+  await expect(check.getByText("No matching steps")).toBeVisible();
+  await expect(check.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await find.fill("empty room");
+  await find.press("Enter");
+  await expect(slider).toHaveValue("0");
+  await expect(find).toHaveValue("");
   await check.getByRole("button", { name: "Ladder saw plan" }).click();
   await expect(check.getByText("No ladder boards in this layout.")).toBeVisible();
   await page.keyboard.press("Escape");

@@ -2,6 +2,10 @@
 
 Open **Cut list → Nesting → Check assembly** on the whole job with **Visible only** off. Reopen after changing the model, stock or tooling.
 
+**Looking for a part?** Type the tag, cabinet or issue in **Filter checks**. Choose **Assembly** beside a result or use **Find a step** in the walkthrough. A sheet button opens that router sheet with the blank in blue. The operations still cover the whole sheet. Saw pieces have no router link.
+
+Switch views without losing the filter, saw kerf, assembly step or router operation. Closing the dialog clears these for the next job.
+
 1. **Checks** matches nested copies to planned parts and compares joint fit, assembly order and round holes. The count tracks assigned tags. Open each group, including **Joinery** for changes in solid volume or the position and area of flat faces. Check unmatched trim, bought parts and hand work against the actual installation. A match by name and size alone cannot prove a joint or safe tool access.
 2. **Assembly** starts in the empty room. Jump to a phase or part, then step or play. Drag to orbit and use **Isolate** to check a cabinet. Orange dots show measured holes, including hidden ones. The hardware step lists the fittings. Parts appear at installed positions. Check clearances during installation on a dry fit.
 3. **Ladder saw plan** prints one-dimensional board diagrams and top views keyed by tag for full-width, butt-jointed lumber. Enter the measured saw kerf in mm. Blank kerf gives a planning copy with blade loss still inside waste. Use up to three decimal places in mm and reprint. Verify actual width, thickness, usable length and end trims. A modified member needs review before using a crosscut diagram. Square one end and measure each part afresh with the blade on the waste side. Mark sleeper left edges on both rails from the same end and compare both diagonals.

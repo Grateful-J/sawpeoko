@@ -121,3 +121,82 @@ dialog.rehearse {
     max-height: 22dvh;
   }
 }
+.rehearse .review-tools h2 {
+  margin-right: auto;
+}
+.rehearse input:not([type="range"]) {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+}
+.rehearse .review-note {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.rehearse .review-group summary span {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 1rem;
+  font-size: 0.84rem;
+  background: var(--rail);
+}
+.rehearse .review-group article {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+}
+.rehearse .review-group article:first-of-type {
+  margin-top: 0.5rem;
+}
+.rehearse .review-group article b {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.rehearse .review-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+.rehearse .part-warning,
+.rehearse .marked-part {
+  border-left: 4px solid var(--warn);
+  padding: 0.6rem 0.8rem;
+  background: var(--bg);
+}
+.rehearse .marked-part {
+  border-color: var(--accent);
+}
+.rehearse .found-step {
+  flex-basis: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.rehearse .finder {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  .rehearse .review-group article {
+    grid-template-columns: 1fr;
+  }
+  .rehearse .review-tools h2 {
+    width: 100%;
+  }
+  .rehearse .review-tools input {
+    flex: 1;
+    min-width: 0;
+  }
+  .rehearse .btn {
+    min-height: 42px;
+  }
+}
+
+.rehearse .metrics[hidden] {
+  display: none;
+}
+.rehearse .review-actions .btn {
+  white-space: nowrap;
+}

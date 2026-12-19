@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "../components/Modal";
 import type { SceneData } from "../kernel/types";
 import { measureJob, type MeasuredJob } from "./solids";
@@ -7,6 +7,7 @@ import { Room } from "./Room";
 import { preview, type Router } from "./cam";
 import { crosscuts, sawKerf, type Ladders } from "./ladders";
 import { ladderPdf } from "./ladderPdf";
+import { containsWords, navigation } from "./navigation";
 import { review } from "./review";
 import "./build.css";
 
@@ -20,6 +21,28 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
   const [error, fail] = useState("");
   const [page, open] = useState(0);
   const [index, go] = useState(0);
+  const [kerf, setKerf] = useState("");
+  const [route, setRoute] = useState<Route>({ index: 0, step: 0 });
+  const nav = useMemo(() => current && navigation(current.report.steps, current.data.input.nesting!.pieces, current.data.router?.n.pieces ?? []), [current]);
+  const toSheet = useCallback(
+    (tag?: string) => {
+      const link = nav?.sheet(tag);
+      if (link) {
+        setRoute({ index: link.index, step: 0, tag: link.tag });
+        open(3);
+      }
+    },
+    [nav],
+  );
+  const toPart = useCallback((i: number) => {
+    go(i);
+    open(1);
+  }, []);
+  const header = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const dialog = header.current?.closest("dialog");
+    if (dialog) dialog.scrollTop = 0;
+  }, [page]);
   useEffect(() => {
     if (blocked) {
       fail("Select the whole job, turn off Visible only and reopen after nesting.");
@@ -39,7 +62,7 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
   }, [blocked]);
   return (
     <Modal label="Check assembly" className="rehearse" onCancel={close}>
-      <header className="line">
+      <header ref={header} className="line">
         <strong>Check assembly</strong>
         {pages.map((label, i) => (
           <button key={label} className="btn" aria-pressed={page === i} onClick={() => open(i)}>
@@ -52,35 +75,53 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
       </header>
       {error || blocked ? (
         <p role="alert">{error || "Reopen after nesting."}</p>
-      ) : !current ? (
+      ) : !current || !nav ? (
         <p role="status">Matching the whole job to the model…</p>
-      ) : page === 0 ? (
-        <Checks
-          report={current.report}
-          jump={(i) => {
-            go(i);
-            open(1);
-          }}
-        />
-      ) : page === 1 ? (
-        <Walk scene={current.data.scene} report={current.report} index={index} go={go} />
-      ) : page === 2 ? (
-        <Saw l={current.report.ladders} title={current.data.input.title} />
-      ) : current.data.router ? (
-        <Sheets r={current.data.router} />
       ) : (
-        <p>No router sheets in this layout.</p>
+        <>
+          <div hidden={page !== 0}>
+            <Checks report={current.report} nav={nav} toSheet={toSheet} jump={toPart} />
+          </div>
+          {page === 1 && <Walk scene={current.data.scene} report={current.report} index={index} go={go} nav={nav} toSheet={toSheet} />}
+          {page === 2 && <Saw l={current.report.ladders} title={current.data.input.title} value={kerf} type={setKerf} />}
+          {page === 3 && (current.data.router ? <Sheets r={current.data.router} route={route} setRoute={setRoute} /> : <p>No router sheets in this layout.</p>)}
+        </>
       )}
     </Modal>
   );
 }
 
-function Checks({ report: r, jump }: { report: Report; jump: (n: number) => void }) {
-  const kinds = [...new Set(r.findings.map((f) => f.kind))];
+type Route = { index: number; step: number; tag?: string };
+type Links = { nav: ReturnType<typeof navigation>; toSheet: (tag?: string) => void };
+const Checks = memo(function Checks({ report: r, jump, nav, toSheet }: Links & { report: Report; jump: (n: number) => void }) {
+  const [term, setTerm] = useState("");
+  const groups = useMemo(() => {
+    const rows = r.findings.filter((f) => containsWords([f.kind, f.item, f.text].join(" "), term));
+    const byKind = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const group = byKind.get(row.kind);
+      if (group) group.push(row);
+      else byKind.set(row.kind, [row]);
+    }
+    return { rows, byKind };
+  }, [r, term]);
+  const searching = !!term.trim();
   return (
     <>
-      <h2>{r.findings.length ? r.findings.length + " items to review" : "No discrepancies found in the checks run"}</h2>
-      <div className="metrics">
+      <div className="line review-tools">
+        <h2>{r.findings.length ? r.findings.length + " items to review" : "No discrepancies found in the checks run"}</h2>
+        {r.findings.length > 0 && (
+          <>
+            <input type="search" aria-label="Filter checks" placeholder="Cabinet, tag or issue" value={term} onChange={(e) => setTerm(e.target.value)} />
+            {searching && (
+              <button className="btn" onClick={() => setTerm("")}>
+                Show all
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      <div className="metrics" hidden={searching}>
         {[
           ["Nested parts matched", r.matched + " / " + r.total],
           ["Joints examined", r.joints],
@@ -93,46 +134,57 @@ function Checks({ report: r, jump }: { report: Report; jump: (n: number) => void
           </div>
         ))}
       </div>
-      <p>
-        Open Router sheets to verify enabled bores per sheet. Confirm hand work, tolerances, hardware and access on a dry fit. Simulate the final file in
-        Carbide Create before cutting.
+      <p hidden={searching} className="review-note">
+        Matches count assigned tags. Check the findings, dry-fit hardware and simulate final files in Carbide Create.
       </p>
-      {kinds.map((kind) => {
-        const rows = r.findings.filter((f) => f.kind === kind);
-        return (
-          <details key={kind} open={kind === "Pull clearance" || kind === "Ladder"}>
-            <summary>
-              {kind} · {rows.length}
-            </summary>
-            {rows.map(({ item, text }, k) => {
-              const step = r.steps.findIndex(
-                (s) =>
-                  s.cabinet &&
-                  (s.cabinet === item || item.startsWith(s.cabinet + " · ")) &&
-                  (!item.includes("#") || item.endsWith("#" + s.title.split("#")[1])),
-              );
-              return (
-                <article key={k}>
-                  {step >= 0 ? (
-                    <button className="btn" onClick={() => jump(step)}>
-                      {item} ›
-                    </button>
-                  ) : (
-                    <b>{item}</b>
-                  )}{" "}
-                  {text}
-                </article>
-              );
-            })}
-          </details>
-        );
-      })}
+      {searching && (
+        <p role="status">
+          {groups.rows.length ? groups.rows.length + " of " + r.findings.length + " items" : "No matching checks. Try the part tag or show all."}
+        </p>
+      )}
+      {[...groups.byKind].map(([kind, rows]) => (
+        <details className="review-group" key={kind + searching} open={searching || ["Pull clearance", "Ladder", "Joinery", "Fit", "Layout"].includes(kind)}>
+          <summary>
+            {kind} <span>{rows.length}</span>
+          </summary>
+          {rows.map((f, k) => {
+            const step = nav.target(f);
+            const sheet = nav.sheet(f.tag);
+            return (
+              <article key={k}>
+                <div>
+                  <b>{f.item}</b>
+                  <div>{f.text}</div>
+                </div>
+                {(step >= 0 || sheet) && (
+                  <div className="review-actions">
+                    {step >= 0 && (
+                      <button className="btn" aria-label={"View assembly for " + f.item} onClick={() => jump(step)}>
+                        Assembly ›
+                      </button>
+                    )}
+                    {sheet && (
+                      <button className="btn" aria-label={"View S" + sheet.number + " for #" + sheet.tag} onClick={() => toSheet(sheet.tag)}>
+                        S{sheet.number} ›
+                      </button>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </details>
+      ))}
     </>
   );
-}
+});
 
 function Player({ index, count, go }: { index: number; count: number; go: (n: number) => void }) {
   const [playing, play] = useState(false);
+  const manual = (step: number) => {
+    play(false);
+    go(step);
+  };
   useEffect(() => {
     if (!playing) return;
     if (index + 1 >= count) {
@@ -144,7 +196,7 @@ function Player({ index, count, go }: { index: number; count: number; go: (n: nu
   }, [playing, count, index, go]);
   return (
     <div className="line">
-      <button className="btn" disabled={!index} onClick={() => go(index - 1)}>
+      <button className="btn" disabled={!index} onClick={() => manual(index - 1)}>
         Back
       </button>
       <button
@@ -156,26 +208,40 @@ function Player({ index, count, go }: { index: number; count: number; go: (n: nu
       >
         {playing ? "Pause" : "Play"}
       </button>
-      <button className="btn" disabled={index + 1 >= count} onClick={() => go(index + 1)}>
+      <button className="btn" disabled={index + 1 >= count} onClick={() => manual(index + 1)}>
         Next
       </button>
-      <input aria-label="Step" type="range" min="0" max={count - 1} value={index} onChange={(e) => go(+e.target.value)} />
+      <input aria-label="Step" type="range" min="0" max={count - 1} value={index} onChange={(e) => manual(+e.target.value)} />
       {index + 1} / {count}
     </div>
   );
 }
 
-function Walk({ scene, report: { steps }, index, go }: { scene: SceneData; report: Report; index: number; go: (n: number) => void }) {
+function Walk({
+  scene,
+  report: { steps, findings },
+  index,
+  go,
+  nav,
+  toSheet,
+}: Links & { scene: SceneData; report: Report; index: number; go: (n: number) => void }) {
   const s = steps[index];
+  const [reset, pause] = useState(0);
+  const jump = (i: number) => {
+    pause((n) => n + 1);
+    go(i);
+  };
+  const sheet = nav.sheet(s.tag);
+  const issues = s.tag ? findings.filter((f) => f.tag === s.tag) : [];
   return (
     <>
       <div className="line">
         {[...new Set(steps.map((s) => s.group))].map((g) => (
-          <button key={g} className="btn" aria-pressed={s.group === g} onClick={() => go(steps.findIndex((a) => a.group === g))}>
+          <button key={g} className="btn" aria-pressed={s.group === g} onClick={() => jump(steps.findIndex((a) => a.group === g))}>
             {g}
           </button>
         ))}
-        <select aria-label="Assembly step" value={index} onChange={(e) => go(+e.target.value)}>
+        <select aria-label="Assembly step" value={index} onChange={(e) => jump(+e.target.value)}>
           {steps.map((a, i) => (
             <option key={i} value={i}>
               {a.cabinet ?? a.group} · {a.title}
@@ -188,6 +254,18 @@ function Walk({ scene, report: { steps }, index, go }: { scene: SceneData; repor
         <div className="reading" key={index}>
           <b>{s.cabinet ?? s.group}</b>
           <h2>{s.title}</h2>
+          {sheet && (
+            <button className="btn" onClick={() => toSheet(sheet.tag)}>
+              View #{sheet.tag} on S{sheet.number} ›
+            </button>
+          )}
+          {issues.map((f, i) => (
+            <p className="part-warning" key={i}>
+              <b>{f.kind}</b>
+              <br />
+              {f.text}
+            </p>
+          ))}
           {s.detail.map((t, i) => (
             <p key={i}>{t}</p>
           ))}
@@ -197,14 +275,60 @@ function Walk({ scene, report: { steps }, index, go }: { scene: SceneData; repor
           </small>
         </div>
       </div>
-      <Player index={index} go={go} count={steps.length} />
+      <Player key={reset} index={index} go={go} count={steps.length} />
+      <StepFinder steps={steps} jump={jump} stop={() => pause((n) => n + 1)} />
     </>
   );
 }
 
-function Saw({ l, title }: { l: Ladders; title: string }) {
-  const [value, type] = useState(""),
-    [error, fail] = useState("");
+function StepFinder({ steps, jump, stop }: { steps: Report["steps"]; jump: (n: number) => void; stop: () => void }) {
+  const [text, search] = useState("");
+  const labels = useMemo(() => steps.map((s, i) => ({ i, label: [s.cabinet ?? s.group, s.title].join(" · ") })), [steps]);
+  const hits = text.trim() ? labels.filter((row) => containsWords(row.label, text)) : [];
+  const pick = (i: number) => {
+    jump(i);
+    search("");
+  };
+  return (
+    <div className="line finder">
+      <label>
+        Find a step{" "}
+        <input
+          type="search"
+          aria-label="Find a step"
+          placeholder="Cabinet, part or #tag"
+          value={text}
+          onFocus={stop}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && hits.length === 1) {
+              e.preventDefault();
+              pick(hits[0].i);
+            }
+          }}
+          onChange={(e) => search(e.target.value)}
+        />
+      </label>
+      {text.trim() && (
+        <>
+          <span role="status">
+            {!hits.length ? "No matching steps" : hits.length > 6 ? "First 6 of " + hits.length + " · Narrow your search" : hits.length + " found"}
+          </span>
+          <button className="btn" onClick={() => search("")}>
+            Clear
+          </button>
+          {hits.slice(0, 6).map(({ label, i }) => (
+            <button className="btn found-step" key={i} onClick={() => pick(i)}>
+              {label}
+            </button>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Saw({ l, title, value, type }: { l: Ladders; title: string; value: string; type: (v: string) => void }) {
+  const [error, fail] = useState("");
   const kerf = sawKerf(value);
   function save() {
     try {
@@ -278,9 +402,10 @@ function Saw({ l, title }: { l: Ladders; title: string }) {
   );
 }
 
-function Sheets({ r }: { r: Router }) {
-  const [i, select] = useState(0),
-    [step, go] = useState(0);
+function Sheets({ r, route, setRoute }: { r: Router; route: Route; setRoute: (r: Route) => void }) {
+  const { index: i, step, tag } = route;
+  const go = useCallback((step: number) => setRoute({ index: i, step, tag }), [i, setRoute, tag]);
+  const part = tag ? r.n.pieces[i].placements.find((p) => p.tag === tag) : undefined;
   const sheet = useMemo(() => {
     try {
       return preview(r, i);
@@ -296,8 +421,7 @@ function Sheets({ r }: { r: Router }) {
           aria-label="Router sheet"
           value={i}
           onChange={(e) => {
-            select(+e.target.value);
-            go(0);
+            setRoute({ index: +e.target.value, step: 0 });
           }}
         >
           {r.n.pieces.map((s, i) => (
@@ -321,6 +445,9 @@ function Sheets({ r }: { r: Router }) {
           ))}
           <div className="split">
             <svg aria-label="Sheet operations" viewBox={"0 0 " + sheet.piece.length * 1000 + " " + sheet.piece.width * 1000}>
+              {part && (
+                <rect x={part.x * 1000} y={part.y * 1000} width={part.dx * 1000} height={part.dy * 1000} fill="#bfdfea" stroke="#29668f" strokeWidth={3} />
+              )}
               <g transform={"translate(0 " + sheet.piece.width * 1000 + ") scale(1 -1)"} strokeWidth={2.5} fill="none">
                 {sheet.paths.map((p, j) => (
                   <g
@@ -328,18 +455,27 @@ function Sheets({ r }: { r: Router }) {
                     stroke={!p.enabled ? "#a19e97" : j === step ? "#d44611" : j < step ? "#136b6b" : "#bcae96"}
                     strokeDasharray={p.enabled ? undefined : "8 4"}
                   >
-                    {p.shapes.map((s, k) =>
-                      s.layerName.startsWith("DRILL_") ? (
-                        <circle key={k} cx={(s.points[0][0] + s.points[2][0]) / 2} cy={s.points[0][1]} r={Math.abs(s.points[0][0] - s.points[2][0]) / 2} />
-                      ) : (
-                        <polygon key={k} points={s.points.join(" ")} />
-                      ),
-                    )}
+                    {p.shapes.map((s, k) => (
+                      <g key={k} transform={`translate(${s.position.join(" ")})`}>
+                        {s.layerName.startsWith("DRILL_") && s.points.length >= 3 ? (
+                          <circle cx={(s.points[0][0] + s.points[2][0]) / 2} cy={s.points[0][1]} r={Math.abs(s.points[0][0] - s.points[2][0]) / 2} />
+                        ) : (
+                          <polygon points={s.points.join(" ")} />
+                        )}
+                      </g>
+                    ))}
                   </g>
                 ))}
               </g>
             </svg>
             <div>
+              {part && (
+                <p className="marked-part">
+                  Blue blank · #{part.tag} · {part.name}
+                  <br />
+                  Operations cover the whole sheet.
+                </p>
+              )}
               <h2>{path.what}</h2>
               {!path.enabled && <p role="alert">Disabled · {path.off}</p>}
               <p>
