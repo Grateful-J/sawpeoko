@@ -2,6 +2,7 @@
 // start of a project, in order. Machine and cabinet settings wait for Apply; then one Apply sets the stock
 // library and nesting (one undo step), CNC setup and the cabinet panel (src/cam/project.ts).
 import { lazy, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { saveBed } from "../cam/bed";
 import { CncSummary, ProjectCnc, cncChanges, cncDraft, cncProblem, type CncChanges } from "./ProjectCnc";
 import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
@@ -146,7 +147,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
   const apply = () => {
     if (problem) return;
     const changes = s.cnc ? cncChanges(original, cnc, stocks) : undefined;
-    if (changes?.options && !saveOptions(changes.options)) {
+    if ((changes?.options && !saveOptions(changes.options)) || (changes?.bed && !saveBed(changes.bed))) {
       setError("Allow local storage to save Carbide Create settings, then apply again.");
       return;
     }

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Screw holes, 2026-12-19)
+
+- **Project setup > Router > Screw holes in the waste**: each Carbide Create sheet gets a second file to run first, with holes for #8 screws over the MDF, clear of the T-tracks and every cut. Measure two T-tracks once to turn it on. The run sheet gives the screw's length, marks each hole with an S, and names the corners no screw can reach. The sheets' own files do not change. Not cut yet.
+
 ### Added (Shop Mode, 2026-12-19)
 
 - **Parts & labels → B1 Pro…** previews and prints one sticker or all matching parts over Bluetooth or USB on 40 × 20 or 50 × 30 mm white rolls. Save the displayed sticker for Niimbell when direct printing is unavailable.

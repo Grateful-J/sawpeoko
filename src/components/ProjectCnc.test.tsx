@@ -179,3 +179,30 @@ it("round trips measured edge banding separately from laminate and leaves old dr
     expect(JSON.stringify(cabinetDraft(setup, tools))).toBe(JSON.stringify(cabinetDraft(initial, tools)));
   }
 });
+
+it("asks for both T-tracks before it gives screw holes, and keeps nothing until Apply", async () => {
+  const KEY = "sawhorse.cam.bed";
+  const apply = openSetup();
+  tab(/Router/);
+  expect(dialog().queryByLabelText("Sheet edge to first T-track")).toBeNull();
+  fireEvent.click(dialog().getByLabelText("Screw holes in the waste"));
+  const type = (label: string, value: string) => {
+    fireEvent.change(dialog().getByLabelText(label), { target: { value } });
+    fireEvent.blur(dialog().getByLabelText(label));
+  };
+  expect(dialog().getByTestId("screw-holes-note").textContent).toContain("Measure to the middle");
+  type("Sheet edge to first T-track", "50 mm");
+  type("Sheet edge to last T-track", "1100 mm");
+  expect(dialog().getByTestId("screw-holes-note").textContent).toContain("whole number");
+  tab(/Check/);
+  expect((applyButton() as HTMLButtonElement).disabled).toBe(true);
+  tab(/Router/);
+  type("Sheet edge to last T-track", "1178.6 mm");
+  expect(dialog().getByTestId("screw-holes-note").textContent).toContain("second file to run first");
+  expect(localStorage.getItem(KEY)).toBeNull();
+  tab(/Check/);
+  expect(dialog().getByText("In the waste")).toBeTruthy();
+  fireEvent.click(applyButton());
+  expect(apply).toHaveBeenCalledOnce();
+  expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ on: true, first: 50, last: 1178.6 });
+});

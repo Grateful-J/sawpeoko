@@ -52,6 +52,7 @@ const host = (parent: Fake | null, extra: Partial<JobHost> = {}): JobHost => ({ 
 describe("the job's layout", () => {
   it("maps each kind of file to its path in one place", () => {
     expect(jobPath({ kind: "sheet", name: "05 Cabinet plywood - 4 x 4 sheet, 3-4 - 1 of 2.c2d" })).toEqual(["CNC", "05 Cabinet plywood - 4 x 4 sheet, 3-4 - 1 of 2.c2d"]);
+    expect(jobPath({ kind: "screwHoles", name: "05 - 1 of 2 - screw holes.c2d" })).toEqual(["CNC", "05 - 1 of 2 - screw holes.c2d"]);
     expect(jobPath({ kind: "runSheet", name: "ignored" })).toEqual(["Run sheet.txt"]);
     expect(jobPath({ kind: "jobSheets", name: "" })).toEqual(["Job sheets.txt"]);
     expect(jobPath({ kind: "handWork", name: "" })).toEqual(["Track saw hand work.txt"]);

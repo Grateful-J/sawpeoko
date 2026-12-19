@@ -127,4 +127,24 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   expect(text).toContain("ASSEMBLY: every part by cabinet");
   await expect(page.locator("#hint")).toContainText(`${sheets + 1} files`);
   await expect(page.locator("#hint")).toContainText("Toolpaths are set up");
+
+  // Screw holes, as Project setup keeps them: a second file for each sheet with room, one toolpath
+  // in it, and the sheets' own toolpaths as they were.
+  await page.evaluate(() => localStorage.setItem("sawhorse.cam.bed", JSON.stringify({ on: true, first: 50, last: 1178.6 })));
+  // The thickness was answered for above: this time only the bit warnings are asked about.
+  const again = await downloads(page, sheets + 2, async () => {
+    await button.click();
+    await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: "Save the Carbide Create files anyway" }).click();
+  });
+  const holes = again.filter((f) => f.name.endsWith(" - screw holes.c2d"));
+  expect(holes.length).toBeGreaterThan(0);
+  const lines = again.find((f) => f.name === "Run sheet.txt")!.bytes.toString("utf8");
+  for (const f of c2ds) expect(toolpaths(again.find((x) => x.name === f.name)!.bytes)).toEqual(toolpaths(f.bytes));
+  for (const f of holes) {
+    const { ok, paths } = toolpaths(f.bytes);
+    expect([ok, paths.length, paths[0].type]).toEqual(["ok", 1, "pocket_toolpath"]);
+    expect(f.path).toContain("/CNC/");
+    expect(lines.replace(/\s+/g, " ")).toContain(`Run "${f.name}"`);
+  }
+  await expect(page.locator("#hint")).toContainText("Run each sheet's screw holes file first.");
 });
