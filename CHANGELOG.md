@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Home Assistant startup, 2026-12-18)
+
+- The server loads the app’s network and storage settings under S6. With phone cards off, only the sidebar listener starts.
+
 ### Added (Home Assistant, 2026-12-18)
 
 - [Install Sawpeoko from Home Assistant’s app store](docs/HOME-ASSISTANT.md) by adding the GitHub repository. The installer verifies the release download and keeps direct access off by default.

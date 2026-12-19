@@ -18,4 +18,5 @@ ENV SAWPEOKO_DATA=/data
 # Fail closed even if an older install still publishes 8080.
 ENV SAWPEOKO_PORT=0
 ENV SAWPEOKO_HA_OPTIONS=/data/options.json
-CMD [ "node", "/app/server.mjs" ]
+# S6 clears the container environment unless the service explicitly loads it.
+CMD [ "/command/with-contenv", "node", "/app/server.mjs" ]
