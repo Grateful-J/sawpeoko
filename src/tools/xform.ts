@@ -216,17 +216,23 @@ export function curveNoun(mesh: MeshData | null | undefined, sketch: number, cur
  * it bounds are one shape (lane 23b: 200 circles with their faces were "201 items").
  * `qualify` names the sketch with each region ("region 1 of sketch 2"), for a message
  * naming regions of more than one sketch (lane 27, issue #10: "Moved region 1 and region 1"). */
-function sketchPartNames(p: SketchPart, mesh?: MeshData | null, qualify = false): Named[] {
+function sketchPartNames(p: SketchPart, byKind: Map<string, Named>, mesh?: MeshData | null, qualify = false): Named[] {
   const facedRegions = new Set((p.faced ?? []).map(([, r]) => r));
   const curves = p.curves ?? [];
   // Regions bounded by a selected curve are named by that curve.
   const out: Named[] = p.regions.filter((r) => !facedRegions.has(r)).map((r) => ({ text: qualify ? regionOf(p.sketch, r) : regionName(p.sketch, r), n: 1 }));
-  const byKind = new Map<string, number>();
+  // Place each curve kind at its first occurrence. Distinct sketches can
+  // reuse the same curve ID, so resolve each one against its own owner.
   for (const c of curves) {
     const kind = curveView(mesh ?? null, { kind: "sketch", id: p.sketch }, c)?.view.kind ?? "polyline";
-    byKind.set(kind, (byKind.get(kind) ?? 0) + 1);
+    const group = byKind.get(kind);
+    if (group) group.n++;
+    else {
+      const first = { text: CURVE_NOUN[kind][0], n: 1 };
+      byKind.set(kind, first);
+      out.push(first);
+    }
   }
-  for (const [kind, n] of byKind) out.push({ text: n === 1 ? CURVE_NOUN[kind][0] : `${n} ${CURVE_NOUN[kind][1]}`, n });
   if (p.edges.length) out.push({ text: p.edges.length === 1 ? "a sketch edge" : `${p.edges.length} sketch edges`, n: p.edges.length });
   if (p.points.length) out.push({ text: p.points.length === 1 ? "a sketch point" : `${p.points.length} sketch points`, n: p.points.length });
   return out;
@@ -239,7 +245,9 @@ function sketchPartNames(p: SketchPart, mesh?: MeshData | null, qualify = false)
 export function describeSubject(s: Subject, mesh?: MeshData | null): string {
   const parts = s.sketches ?? [];
   const regionSketches = new Set(parts.filter((p) => p.regions.some((r) => !(p.faced ?? []).some(([, f]) => f === r))).map((p) => p.sketch));
-  const sk = parts.flatMap((p) => sketchPartNames(p, mesh, regionSketches.size > 1));
+  const byKind = new Map<string, Named>();
+  const sk = parts.flatMap((p) => sketchPartNames(p, byKind, mesh, regionSketches.size > 1));
+  for (const [kind, group] of byKind) if (group.n > 1) group.text = `${group.n} ${CURVE_NOUN[kind][1]}`;
   const one = (text: string): Named => ({ text, n: 1 });
   const names: Named[] = s.kind === "geometry" ? [one(s.what), ...sk] : [...s.objects.map((o) => one(solidName(o))), ...(s.names ?? []).map(one), ...sk];
   const total = names.reduce((a, x) => a + x.n, 0);

@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Move and Scale, 2026-12-19)
+
+- Like curves on different sketches now share one count in the status line. Their faces still count only once.
+
 ### Tests (Browser input, 2026-12-19)
 
 - Check both selected rows before Outliner drags on macOS and verify the polygon’s radius and six edges after redo.

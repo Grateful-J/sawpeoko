@@ -176,7 +176,7 @@ node scripts/capture-lane07.mjs --url http://localhost:5197 --out ../_captures
 
 ### Browser input across platforms
 
-Use Playwright’s `ControlOrMeta` for a click that toggles selection. Control-click on macOS can open a context menu. Assert each selected row before dragging. After undo or redo, a remembered point can guide a new sketch. When testing erasure, check the shape and its dimensions before the sweep.
+Use Playwright’s `ControlOrMeta` for a click that toggles selection. Control-click on macOS can open a context menu. Assert each selected row before dragging. After undo or redo, a remembered point can guide a new sketch. When testing erasure, check the shape and its dimensions before the sweep. A curve ID is local to its sketch. Test selections across owners as well as within one sketch.
 
 ### Responsiveness bounds in the end-to-end tests (lane 16b)
 

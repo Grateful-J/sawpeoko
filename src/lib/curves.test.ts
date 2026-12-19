@@ -349,3 +349,17 @@ describe("tools with curves", () => {
     expect(op.source.points).toHaveLength(N);
   });
 });
+
+it("counts like curves across sketch owners without counting their faces twice", () => {
+  const m = mesh();
+  const circle = m.curves![0];
+  const parts = [1, 2].map(sketch => ({
+    sketch, regions: [1], curves: [1], faced: [[1, 1] as [number, number]],
+    points: [], edges: [], rings: [], moving: [], origin: [0, 0, 0] as V3, normal: [0, 0, 1] as V3,
+  }));
+  const subject = { kind: "objects" as const, objects: [], sketches: parts };
+  const other = { ...circle, owner: { kind: "sketch" as const, id: 2 } };
+  expect(describeSubject(subject, { ...m, curves: [circle, other] })).toBe("2 circles");
+  expect(describeSubject(subject, { ...m, curves: [circle, { ...other, kind: "polygon" }] })).toBe("a circle and a polygon");
+  expect(describeSubject(subject, null)).toBe("2 curves");
+});
