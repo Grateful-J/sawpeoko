@@ -1,0 +1,78 @@
+/* The Kreg table planner. Colours are the app's own (styles/tokens.css); a state is never told by colour alone. */
+.name-dialog.kreg-dialog{width:min(1120px,calc(100vw - 24px))}
+.kreg-dialog .kreg-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.kreg-dialog .kreg-verdict{border-left:3px solid var(--ok);background:color-mix(in srgb,var(--ok) 9%,var(--bg));padding:8px 10px;margin:2px 0 10px}
+.kreg-dialog .kreg-verdict.warn{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 9%,var(--bg))}
+.kreg-dialog .kreg-verdict.stop{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--bg))}
+.kreg-dialog svg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.kreg-plan{touch-action:pan-y}
+.kreg-front{margin-top:8px}
+.kreg-plan text,.kreg-front text{font-family:var(--body);fill:var(--fg)}
+.kp-top{fill:none;stroke:var(--muted);stroke-width:.2;stroke-dasharray:1 .6}
+.kp-shelf{fill:color-mix(in srgb,var(--face-side) 35%,var(--bg));stroke:var(--line);stroke-width:.2}
+.kp-stud{fill:var(--face-side);stroke:var(--line);stroke-width:.12}
+.kp-cab{fill:var(--face);stroke:var(--edge);stroke-width:.2}
+.kp-cab.bad{stroke:var(--bad);stroke-width:.4}
+.kp-machine{fill:none;stroke:var(--muted);stroke-width:.2;stroke-dasharray:.4 .4}
+.kp-leg{fill:#2449b8;stroke:none}
+.kreg-plan .kp-small{font-size:1.8px;text-anchor:middle;fill:var(--edge)}
+.kreg-plan .kp-side{font-size:2.1px;text-anchor:middle;fill:var(--muted)}
+.kreg-plan .kp-name{font-size:1.9px;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:.6;pointer-events:none}
+.kp-cable{fill:none;stroke:var(--ok);stroke-width:.45;stroke-linejoin:round;pointer-events:none}
+.kp-cable.straight{stroke:var(--warn);stroke-dasharray:1.6 .8}
+.kp-cable.short{stroke:var(--bad);stroke-width:.7;stroke-dasharray:.7 .7}
+.kp-cable.unknown{stroke:var(--muted);stroke-dasharray:.2 .8;stroke-linecap:round}
+.kp-gear{cursor:grab;touch-action:none}
+/* The app's focus ring is in the drawing's inches here: the box's own outline thickens instead. */
+.kreg-dialog .kreg-plan .kp-gear:focus-visible{outline:none}
+.kp-gear .kp-grab{fill:transparent}
+.kp-gear .kp-box{fill:var(--panel);stroke:var(--fg);stroke-width:.25}
+.kp-gear:hover .kp-box{fill:var(--hover)}
+.kp-gear.on .kp-box{stroke:var(--accent);stroke-width:.5}
+.kp-gear:focus-visible .kp-box{stroke:var(--accent);stroke-width:.8}
+.kp-gear.bad .kp-box{stroke:var(--bad);stroke-width:.5}
+.kp-button{fill:#c8402f;stroke:#7d1f13;stroke-width:.15}
+.kf-panel{fill:color-mix(in srgb,var(--muted) 45%,var(--bg));stroke:var(--line);stroke-width:.15}
+.kf-notch{fill:var(--bg);stroke:var(--muted);stroke-width:.12;stroke-dasharray:.5 .3}
+.kf-front{fill:var(--face-top);stroke:var(--edge);stroke-width:.2}
+.kf-shelf{fill:var(--face-side);stroke:var(--edge);stroke-width:.1}
+.kf-filler{fill:var(--face-side);stroke:var(--edge);stroke-width:.12}
+.kf-rail{fill:#2449b8;fill-opacity:.55}
+.kf-rail.solid{fill-opacity:1}
+.kf-mdf{fill:#b98f56}
+.kf-stop{fill:#3c4046;stroke:#1d1f22;stroke-width:.12}
+.kf-stop.far{opacity:.45}
+.kf-switch{fill:var(--panel);stroke:var(--muted);stroke-width:.15}
+.kreg-key{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:4px 0;padding:0;font-size:11px;color:var(--muted)}
+.kreg-key li::before{content:"";display:inline-block;width:20px;margin-right:5px;vertical-align:middle;border-top:3px solid var(--ok)}
+.kreg-key .straight::before{border-top-style:dashed;border-color:var(--warn)}
+.kreg-key .short::before{border-top-style:dotted;border-color:var(--bad)}
+.kreg-key .unknown::before{border-top-style:dotted;border-color:var(--muted)}
+.kreg-dialog .kreg-spots{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kreg-spots .btn{text-align:left;font-size:12px}
+.kreg-spots .btn[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.kreg-spots small,.kreg-cables td small{display:block;font-size:10.5px;font-weight:400;font-family:var(--body);color:var(--muted)}
+.kreg-spots small.straight,.kreg-cables tr.straight td:first-child small{color:var(--warn-ink)}
+.kreg-spots small.short,.kreg-cables tr.short td:first-child small,.kreg-dialog .bad{color:var(--bad-ink)}
+.kreg-spots small.square,.kreg-cables tr.square td:first-child small{color:var(--ok-ink)}
+.kreg-dialog .kreg-cables{width:100%;border-collapse:collapse}
+.kreg-dialog .kreg-cables th{text-align:left;font-size:11px;font-weight:500;color:var(--muted)}
+.kreg-dialog .kreg-cables td{border-top:1px solid var(--line-soft);vertical-align:top}
+.kreg-cables .kreg-field span{display:none}
+.kreg-dialog .kreg-cables input{width:56px}
+.kreg-dialog .kreg-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;margin:4px 0}
+.kreg-dialog .kreg-field{margin:0;min-width:0}
+.kreg-dialog .kreg-field input,.kreg-dialog .kreg-field select{width:100%;min-width:0}
+.kreg-dialog .kreg-bay{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;border:0;border-top:1px solid var(--line-soft);margin:8px 0 0;padding:4px 0 0}
+.kreg-bay legend{font-weight:600;font-size:12px;padding:0 6px 0 0}
+.kreg-dialog label.check{display:flex;flex-direction:row;align-items:center;gap:6px;margin:8px 0;font-size:12px;color:var(--fg)}
+.kreg-checks,.kreg-why{list-style:none;padding:0;margin:4px 0}
+.kreg-checks li{border-left:3px solid var(--warn);padding:4px 8px;margin:4px 0}
+.kreg-checks li.stop{border-color:var(--bad)}
+.kreg-why li{margin:4px 0;font-size:12px}
+.kreg-todo{padding-left:22px;margin:6px 0}
+.kreg-todo li{margin:5px 0}
+.kreg-dialog details{margin:8px 0}
+.kreg-dialog summary{cursor:pointer}
+@media (max-width:820px){.kreg-dialog .kreg-cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:420px){.kreg-dialog .kreg-spots{grid-template-columns:1fr}}
