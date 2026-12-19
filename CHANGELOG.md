@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Tests (Home Assistant, 2026-12-18)
+
+- The container test serves a complete HTML page when checking sidebar access on ARM and x86.
+
 ### Fixed (Home Assistant startup, 2026-12-18)
 
 - The server loads the app’s network and storage settings under S6. With phone cards off, only the sidebar listener starts.

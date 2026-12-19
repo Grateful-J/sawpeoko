@@ -37,7 +37,7 @@ jobs:
         run: |
           npm ci --ignore-scripts
           mkdir dist
-          echo '<!doctype html><title>Sawpeoko</title>' > dist/index.html
+          echo '<!doctype html><html lang="en"><head><title>Sawpeoko</title></head><body></body></html>' > dist/index.html
           node scripts/ha-app.mjs --no-build
       - name: Build and check sidebar access
         run: |
