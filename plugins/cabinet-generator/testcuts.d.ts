@@ -1,7 +1,7 @@
 import type { Part, RunnerLength, Sizes, plan } from "./cabinet.js";
 import type { V3 } from "./mesh.js";
 
-export type TestKind = "machine" | "ladders" | "drawer" | "door";
+export type TestKind = "machine" | "ladders" | "drawer" | "door" | "mount";
 export type LadderKind = "dado" | "back" | "bottom";
 export const TEST_TAG: string;
 export const TEST_KINDS: TestKind[];

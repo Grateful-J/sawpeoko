@@ -198,6 +198,7 @@ export const DEFAULT_DISTANCE = 12 * M_PER_IN;
 export const DEFAULT_RECT: [number, number] = [24 * M_PER_IN, 16 * M_PER_IN];
 
 // The dialogs are downloaded the first time they open (components/Deferred.tsx), not at start-up.
+const BuildCheck = lazy(() => import("./rehearsal/BuildCheck"));
 const SharedProjects = lazy(() => import("./components/SharedProjects"));
 const SharedAssembly = lazy(() => import("./components/SharedAssembly"));
 type SharedProject = import("./io/sharedProjects").SharedProject;
@@ -508,6 +509,7 @@ export function App() {
   const [toolView, setToolView] = useState<ToolView>(EMPTY_VIEW);
   // The open document: its name, where it lives (for Save), the log length when last saved.
   const [docName, setDocName] = useState<string | null>(null);
+  const [checkingBuild, setCheckingBuild] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [assembling, setAssembling] = useState(false);
   const [shared, setShared] = useState<SharedProject | null>(null);
@@ -4705,6 +4707,21 @@ export function App() {
       {report ? <Deferred what="The import report" fail={(text) => { setReport(null); setMessage({ text, error: true }); }}><ImportReport report={report} onClose={() => setReport(null)} /></Deferred> : null}
       {nameRequest ? <NameDialog req={nameRequest} onClose={() => setNameRequest(null)} /> : null}
       {problemRequest ? <Deferred what="The problem dialog" fail={(text) => { setProblemRequest(null); setMessage({ text, error: true }); }}><NestProblemDialog req={problemRequest} onClose={() => setProblemRequest(null)} /></Deferred> : null}
+      {checkingBuild && <Deferred what="Assembly check" fallback={<p>Opening assembly check…</p>} fail={text=>{setCheckingBuild(false);setMessage({text,error:true});}}>
+        <BuildCheck close={()=>setCheckingBuild(false)} blocked={!shownNest || cuts.layout!=="job" || cutVisibleOnly || !!nestBlocked(shownNest)}
+          load={async()=>{
+            const n=shownNest, scene=live.current.scene;
+            if(!n || !scene || nestBlocked(n))throw Error("Nest the whole job first.");
+            const bases=pluginsRef.current?.manager.doc.get(CABINET_PLUGIN,"bases");
+            const data=await gatherReview();
+            const measured=await measureNesting(n);
+            const first=n.pieces.find(s=>s.kind==="sheet" && !s.saw);
+            const r=first?await routerSheets(first):null;
+            const router=r?{...r,options:loadOptions(),units:nestUnits,edges:await edgesOf(r.measured)}:null;
+            if(!data || !measured || nestBlocked(n))throw Error("Check the model and nest again.");
+            return {input:{...data,nesting:n},bases,measured,scene,router};
+          }}/>
+      </Deferred>}
       {sharing && <Deferred what="Home Assistant projects" fallback={<p>Opening projects…</p>} fail={text=>{setSharing(false);setMessage({text,error:true});}}>
         <SharedProjects current={shared} name={docName ? stem(docName) : ""} close={()=>setSharing(false)}
           share={async name=>(await save(false,{share:name,report:true}))==="saved"}
@@ -4970,6 +4987,7 @@ export function App() {
           nesting: nestShown ? (focus) => (
             <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
+              onReview={()=>setCheckingBuild(true)}
               defaultOrder={savedSetup?.cutOrder}
               focus={focus}
               assemblyOf={nestScene === scene ? assemblyOf : undefined}

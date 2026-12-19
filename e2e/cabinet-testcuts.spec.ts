@@ -170,3 +170,14 @@ test("a pick after the stock is retyped is the width that fit less the stock now
   await expect(hint(page)).toContainText("Cabinet 1 is not rebuilt with a Joint clearance of 0.027 in: The back's inset must be 0 (a rabbet) or at least");
   await expect(hint(page)).not.toContainText("rebuilt with it");
 });
+
+test("the drawer screw test makes one separate scrap with four through holes",async({page})=>{
+  await start(page);
+  await openSection(page,"secTests");
+  await fld(page,"testKind").selectOption("mount");
+  await expect(note(page,"testProves")).toContainText("scrap only");
+  await expect(table(page,"testCuts")).toHaveCount(4);
+  await expect(table(page,"testCuts").first()).toContainText("6.35 mm");
+  await action(page,"makeTest").click();
+  await expect.poll(async () => (await tops(page)).map(n=>[n.name,n.tag])).toEqual([["Test cuts · Drawer screw test","Test cuts"]]);
+});

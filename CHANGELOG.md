@@ -8,6 +8,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A scanned label's phone card now shows its cabinet's assembly steps, with this part's step marked and a link to it, then the cabinet's hardware guides. **Send to phones** sends them only when the open project's cabinets match the batch; otherwise it says so and sends the parts alone.
 
+### Added (Before cutting, 2026-12-18)
+
+- [Check assembly](docs/BUILD-CHECK.md) in Nesting matches parts and bores, flags drawer-face work, walks through the room assembly, prints lumber crosscuts with ladder top views and previews router operations per sheet.
+- Cabinet generator → Test cuts adds a drawer screw trial on separate scrap. Existing cabinet cut files stay unchanged.
+
 ### Fixed (Assembly sheets, 2026-12-18)
 
 - With hardware holes off, or inset drawer fronts, the steps and the hardware guide no longer say the runner, plate or hook holes are drilled. They say what to drill or place by Blum's sheet, and the hardware step is no longer left out.

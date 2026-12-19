@@ -121,3 +121,9 @@ Already in the repo and used as they stand: `push-open.md` (TIP-ON and the Zenyo
 - Which corner the R and the L locking device go in, in words.
 - A maker's figure for a drawer face's screws other than QD-DFS, a seller.
 - An installation sheet for the 4VLWCSC or the spice pull-outs (not read).
+
+### Drawer screw trial, 2026-12-18
+
+The scrap test uses the clearance hole and remaining wood range from section 7. The 6 × 4 inch blank and the four positions (1½ inches in and 1 inch from top and bottom) are starting values for scrap only. No box groove, side joinery or locking devices in this sample. Check the assembled stack including any face laminate and verify the actual thread engagement on an offcut.
+
+The manufacturer lists #8 adjusting screws with a half-inch washer head in [1 inch, 12932](https://quickscrews.com/product/12932) and [1⅛ inches, 6004](https://quickscrews.com/product/6004). At 12 mm plus 19.05 mm, 25.4 mm leaves 5.65 mm. At 12 mm plus 19.812 mm, 28.575 mm leaves 3.237 mm, only 0.062 mm beyond the minimum. Check actual stock, screws and seating before committing to a length.
