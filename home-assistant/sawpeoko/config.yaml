@@ -1,7 +1,7 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
-# npm run ha:app writes the version and packages the built app.
 name: Sawpeoko
-version: "0.0.0"
+version: "2026.12.18"
+url: "https://github.com/Grateful-J/sawpeoko/blob/main/docs/HOME-ASSISTANT.md"
 slug: sawpeoko
 description: Frameless cabinets for the Shapeoko, with optional read-only phone cards.
 arch:

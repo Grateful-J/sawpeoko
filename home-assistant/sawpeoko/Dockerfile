@@ -1,12 +1,19 @@
-# Home Assistant builds this on the device, from the folder npm run ha:app makes
-# (docs/HOME-ASSISTANT.md): the built app in www/ and the shop server beside it.
-# https://contributors.home-assistant.io/apps/guides/dockerfile/
 FROM ghcr.io/home-assistant/base:3.24
 RUN apk add --no-cache nodejs
-COPY server.mjs parts.mjs /app/
-COPY www /app/www
+WORKDIR /app
+COPY . /app/
+# The repository pins one release. A local build already includes www and the server.
+RUN set -eu; \
+    if [ -f release.sha256 ]; then \
+      read -r hash archive < release.sha256; \
+      version=${archive#sawpeoko-}; version=${version%.zip}; \
+      wget -O "$archive" "https://github.com/Grateful-J/sawpeoko/releases/download/ha-$version/$archive"; \
+      sha256sum -c release.sha256; \
+      unzip -q "$archive"; \
+      rm "$archive"; \
+    fi; \
+    test -s www/index.html && test -s server.mjs && test -s parts.mjs
 ENV SAWPEOKO_ROOT=/app/www
-# Sent parts: /data is the app's own folder, kept through updates and in Home Assistant's backups.
 ENV SAWPEOKO_DATA=/data
 # Fail closed even if an older install still publishes 8080.
 ENV SAWPEOKO_PORT=0

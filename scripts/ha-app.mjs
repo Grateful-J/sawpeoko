@@ -1,9 +1,12 @@
 // Makes the Home Assistant app (docs/HOME-ASSISTANT.md): the production build, the shop server
 // and home-assistant/sawpeoko in one folder, with a new version so Home Assistant offers the update.
 //
+//   npm run ha:app -- --release                   package the repository version and pin its checksum
 //   npm run ha:app                                build, then make dist-ha/sawpeoko
 //   npm run ha:app -- --to /Volumes/local_apps    and copy it into Home Assistant's local apps share
 //   npm run ha:app -- --no-build                  use the dist/ already built
+import { releaseArchive } from "../packages/shop-server/release.mjs";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -20,12 +23,14 @@ function fail(line) {
 
 /** @param {string[]} argv */
 function options(argv) {
-  const o = { build: true, to: "" };
+  const o = { build: true, to: "", release: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--no-build") o.build = false;
+    if (argv[i] === "--release") o.release = true;
+    else if (argv[i] === "--no-build") o.build = false;
     else if (argv[i] === "--to" && argv[i + 1]) o.to = resolve(argv[++i]);
-    else fail(`"${argv[i]}" is not an option: --to <folder>, --no-build.`);
+    else fail(`"${argv[i]}" is not an option: --to <folder>, --no-build, --release.`);
   }
+  if (o.release && (o.to || !o.build)) fail("--release requires a fresh build and cannot copy to a share.");
   return o;
 }
 
@@ -56,14 +61,26 @@ function main() {
   rmSync(join(repo, "dist-ha"), { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const app = join(repo, "home-assistant", SLUG);
-  const version = versionAt(new Date());
   const config = readFileSync(join(app, "config.yaml"), "utf8");
-  if (!/^version: .*$/m.test(config)) fail("home-assistant/sawpeoko/config.yaml has no version line.");
+  const published = /^version: "(\d+\.\d+\.\d+(?:\.\d+)?)"$/m.exec(config)?.[1];
+  if (!published) fail("Expected a numeric release version in config.yaml.");
+  const version = o.release ? published : versionAt(new Date());
   writeFileSync(join(out, "config.yaml"), config.replace(/^version: .*$/m, `version: "${version}"`));
   for (const f of ["Dockerfile", "DOCS.md"]) cpSync(join(app, f), join(out, f));
   for (const f of ["server.mjs", "parts.mjs"]) cpSync(join(repo, "packages", "shop-server", f), join(out, f));
   cpSync(dist, join(out, "www"), { recursive: true });
   console.log(`ha:app: made dist-ha/${SLUG}, version ${version}`);
+
+  if (o.release) {
+    cpSync(join(repo, "LICENSE"), join(out, "LICENSE"));
+    const name = `sawpeoko-${version}.zip`;
+    const bytes = releaseArchive(out);
+    writeFileSync(join(repo, "dist-ha", name), bytes);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    writeFileSync(join(app, "release.sha256"), `${digest}  ${name}\n`);
+    console.log(`Keep dist-ha/${name} for release ha-${version}. Commit release.sha256 with config.yaml.`);
+    return;
+  }
 
   if (!o.to) {
     console.log("ha:app: to install it, mount the local_apps share and run npm run ha:app -- --to /Volumes/local_apps (docs/HOME-ASSISTANT.md).");
