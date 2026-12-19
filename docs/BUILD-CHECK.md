@@ -15,6 +15,12 @@ Switch views without losing the filter, saw kerf, assembly step or router operat
 
 ## Drawer face
 
-The Goldenwarm pilots are blind holes in the rear of the finished face. Fit the pull and clamp that face against the box. Check that both the return and the screw heads clear the box top.
+**Before cutting** compare the two distances from the top of the finished face. If the pull screw centers are level with or below the box top, hold that drawer until there is room behind the face. For a loose pull, check how far the metal hangs down. Measure from the ledge that rests on the top edge of the face down to the lowest metal behind it, including the screw head. Compare that with the distance to the box shown in Checks. If the metal reaches the box, hold that drawer for a clearance review. The two pilots per Goldenwarm pull go into the back of the face only.
 
-For a separate trial, start a new document with the same measured stock and bit. Choose **Cabinet generator → 9 · Test cuts → Drawer screw test**. Add the test and check the assigned sheet thickness. The 6 × 4 inch scrap has four ¼ inch clearance holes. Cut only the box scrap. Use a separate face offcut, mark and depth-limit its pilots and check washer coverage through the adjustment range. Measure under the head to the tip. Allow ⅛ to ¼ inch of wood past the tip and check for overdrive. This test leaves production box fronts unchanged. Use the assembly hardware guide for the actual mounting layout.
+**After the drawer runs freely** hold the finished face against the box with the pull fitted. It should sit flat. Mounting screws go from inside the box into the face. Choose screws using the actual thickness of both parts. The side view shows direction only.
+
+**Optional scrap test** in a separate document with matching stock and bit. Choose **Cabinet generator → 9 · Test cuts → Drawer screw test**. The four clearance holes are for trials on scrap. They leave production parts unchanged.
+
+## Waste bin
+
+A matching front strap covers only the front of the slides. If the rear slots or door brackets are uncertain, hold the sheets with kit marks. To leave those holes for installation, open a copy, choose **Layout → Kit marks → Off** on the Value Line cabinet, rebuild and recheck the new sheets. Confirm the complete kit fits the opening before cutting.

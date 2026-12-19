@@ -16,6 +16,7 @@ test("first inch cabinet uses the ordered runner and offers the planned 50 qt wa
   await expect(fld(page, panel, "trashUnit")).toHaveValue("rv-4vlwcsc");
   const marks = fld(page, panel, "valueLineMarks");
   await expect(marks).toHaveValue("off");
+  await expect(page.getByText(/310 mm bracket spacing is a shop choice/)).toBeVisible();
   await marks.selectOption("checked");
   await expect(marks).toHaveValue("checked");
   await presets.selectOption("trash-kit");

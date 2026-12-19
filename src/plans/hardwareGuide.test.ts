@@ -174,6 +174,7 @@ it("distinguishes the Value Line kit from the full kit and never assumes marks a
   for(const group of [[value],[value,full]]) {
     const guide=guidesFor(group,L).find(g=>g.id==="trash")!;
     expect(guide.steps.join(" ")).toContain("4VLWCSC");
+    expect(guide.steps.join(" ")).toContain("Hold sheets with unverified starter marks");
     expect(guide.steps.join(" ")).not.toMatch(/282.8|nothing is marked/);
   }
   expect(guidesFor([full],L).find(g=>g.id==="trash")!.steps.join(" ")).not.toContain("machine marked");
@@ -181,4 +182,11 @@ it("distinguishes the Value Line kit from the full kit and never assumes marks a
 it("keeps the catch transfer instructions on the sheet for a hand-fitted latch", () => {
   const a=assembly(alone("base",{zenyoung:true,doorPull:"none"}));
   expect(a.hand.some(h=>h.kind==="Hand" && h.text.includes("Transfer the catch"))).toBe(true);
+});
+
+it("separates a screw estimate from an order and waits for a fitted drawer", () => {
+  const guide = guidesFor([assembly(alone("drawers"))], L).find(g => g.id === "faces")!;
+  expect(guide.screws.join(" ")).toContain("Estimate only");
+  expect(guide.steps.join(" ")).toContain("After the drawer slides");
+  expect(JSON.stringify(guide)).not.toMatch(/two at each end|12 in from|each end, one high/);
 });
