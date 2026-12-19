@@ -16,6 +16,8 @@ import { factsOf } from "./facts";
 /** A file's bytes as one short string: a PDF of pictures is slow to compare byte by byte. */
 const print = (f: { bytes: Uint8Array }) => createHash("sha256").update(f.bytes).digest("hex");
 const head = (b: Uint8Array) => String.fromCharCode(...b.subarray(0, 5));
+/** The pages after the hardware guide, which comes first in the assembly sheets. */
+const cabinetPages = (pages: string[]) => pages.filter((t) => !t.includes("Hardware guide · "));
 const texts = (pages: { shapes: Shape[] }[]) => pages.flatMap((p) => p.shapes.filter((s): s is Extract<Shape, { k: "text" }> => s.k === "text").map((s) => s.s));
 
 describe("planFiles", () => {
@@ -35,11 +37,18 @@ describe("planFiles", () => {
     const asm = readPdf(files[1].bytes);
     expect(install.pages).toBe(2);
     // Each cabinet's own pages together: its sheet, then one page for every six steps.
-    const titles = asm.text.map((page) => page.join(" "));
+    const all = asm.text.map((page) => page.join(" "));
+    // The hardware guide first, then the cabinets.
+    const guide = all.length - cabinetPages(all).length;
+    expect(guide).toBeGreaterThan(0);
+    expect(all.slice(0, guide).every((t) => t.includes("Hardware guide · "))).toBe(true);
+    const titles = cabinetPages(all);
     const firsts = titles.flatMap((t, i) => (t.includes("From the front. Square when") ? [i] : []));
     expect(firsts).toHaveLength(6);
     for (const i of firsts) expect(titles[i + 1]).toContain("put it together");
-    expect(titles.filter((t) => t.includes("put it together")).length).toBe(asm.pages - 6);
+    expect(titles.filter((t) => t.includes("put it together")).length).toBe(titles.length - 6);
+    // The steps that fit hardware say where its guide is.
+    expect(titles.join(" ")).toContain("Hardware guide, page ");
     const every = (doc: ReturnType<typeof readPdf>) => doc.text.flat().join(" ");
     for (const label of ["A1", "A2", "A3", "B1", "C1", "C2"]) expect(every(asm)).toContain(label);
     for (const label of ["A1", "A2", "A3", "B1", "C1", "C2"]) expect(every(install)).toContain(label);
@@ -90,7 +99,7 @@ describe("what is not on a wall", () => {
     expect(doc.pages).toBe(1);
     expect(doc.text.flat().join(" ")).toContain("The Room layout plugin draws the room this plan needs");
     expect(doc.text.flat().join(" ")).toContain("Base 1");
-    expect(readPdf(f[1].bytes).text.map((page) => page.join(" ").includes("put it together"))).toEqual([false, true, true]);
+    expect(cabinetPages(readPdf(f[1].bytes).text.map((page) => page.join(" "))).map((t) => t.includes("put it together"))).toEqual([false, true, true]);
     expect(readPdf(f[2].bytes).pages).toBe(1);
   });
 

@@ -4,7 +4,7 @@ import type { Piece } from "../fit/pieces";
 import type { Assembly } from "./assembly";
 import { BOTTOM, framed, TOP, WIDTH } from "./pageframe";
 import { GRAY, INK, MARGIN, poly, text, wrap, type Page } from "./shapes";
-import { buildSteps, type BuildStep } from "./steps";
+import { buildSteps, type BuildStep, type GuideRefs } from "./steps";
 import { stepView } from "./stepView";
 import type { Lengths } from "./units";
 
@@ -20,9 +20,10 @@ const LEAD = SIZE + 2;
 export const takes = (step: BuildStep, idOf: (p: Piece) => string): string | null =>
   step.each ? step.each.map((same) => same.map((p) => `${/^(Drawer|Tray) \d+/.exec(p.name)![0]}: ${idOf(p)}`).join(" · ")).join(" · ") : null;
 
-/** The pages of one cabinet's steps; none when the plan is refused. `idOf`: what is written on a piece (its nest label, else its letter). */
-export function stepPages(a: Assembly, where: string, title: string, now: Date, L: Lengths, idOf: (p: Piece) => string): Page[] {
-  const { steps, error } = buildSteps(a, L);
+/** The pages of one cabinet's steps; none when the plan is refused. `idOf`: what is written on a piece (its nest label, else its letter).
+ * `guide`: where the hardware guide's pages are, for the steps that fit hardware. */
+export function stepPages(a: Assembly, where: string, title: string, now: Date, L: Lengths, idOf: (p: Piece) => string, guide: GuideRefs = {}): Page[] {
+  const { steps, error } = buildSteps(a, L, guide);
   if (a.error) return [];
   const head = `${a.fact.title} · put it together`;
   const sub = `${steps.length} steps, left to right. What goes in is amber, with its label. ${where}`;
