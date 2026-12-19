@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (Home Assistant projects, 2026-12-18)
 
 - Share a project between the designer, cutter and bench through Home Assistant’s sidebar. Open directly to assembly on a phone and save progress. Older copies cannot overwrite a newer save.
+- Find the parts and racks and read matching assembly steps on the signed-in board. Scan a read-only test card on screen before printing labels.
 
 ### Tests (dog bone corner, 2026-12-18)
 

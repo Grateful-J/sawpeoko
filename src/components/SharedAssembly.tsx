@@ -9,6 +9,7 @@ import "./SharedProjects.css";
 import "../progress/ProgressSection.css";
 
 type Props = {
+  review: import("../progress/phonePlans").Review;
   title:string; problem:string|null; log:CutLog|null; source?:BenchSource; status:Status|null; dirty:boolean;
   device:CutLog|null; keepOpened:(opened:CutLog,device:CutLog)=>void;
   save:()=>Promise<boolean>; close:()=>void; commit:(was:CutLog,next:CutLog)=>void;
@@ -35,7 +36,7 @@ export default function SharedAssembly(p:Props) {
         ? <button className="btn" onClick={()=>p.keepOpened(log,device)}>Replace device marks with Home Assistant’s</button>
         : <p>Close to review the newer device marks in Progress.</p>}
     </section> : p.problem ? <p role="alert">{p.problem}</p> : !p.log ? <p>Track a layout in Cut list → Progress and save this project first.</p>
-      : p.source && p.status ? <Production key={p.log.id} source={p.source} status={p.status} log={p.log} commit={p.commit}/>
+      : p.source && p.status ? <Production review={p.review} key={p.log.id} source={p.source} status={p.status} log={p.log} commit={p.commit}/>
       : <p>Checking the saved layout…</p>}
   </Modal>;
 }

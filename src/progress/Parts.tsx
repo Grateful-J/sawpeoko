@@ -86,6 +86,7 @@ export default function Parts({log,units,status,commit}:Props) {
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
       <small>{!shop.send ? "Send from Sawpeoko in Home Assistant's sidebar." : linked ? "Labels open on a phone at "+linked+"." : "Send, then print: each label opens its card on a phone."}</small>
     </div>}
+    {linked && labels[0] && <TestLabel address={linked} ticket={labels[0]}/>}
     <p role="status">{message || (!rows.length ? "No match. Check the project and batch." : "Scan with a keyboard scanner or paste the QR text. Scans never mark a part cut.")}</p>
     <small>Only original indexed pieces with current layouts print. Match the batch and tag for identical parts.</small>
     {rows.map(t=>{
@@ -103,4 +104,26 @@ export default function Parts({log,units,status,commit}:Props) {
       </details>;
     })}
   </section>;
+}
+
+// Use the same URL and QR mode as the first printable label in this selection.
+function TestLabel({address,ticket}:{address:string;ticket:Ticket}) {
+  const link=phoneLink(address,ticket.scan);
+  const [code,setCode]=useState<{link:string;image:string}>();
+  useEffect(()=>{
+    let active=true;
+    void import("qrcode-generator").then(({default:qr})=>{
+      const symbol=qr(0,"M");
+      symbol.addData(link,"Alphanumeric");
+      symbol.make();
+      if(active) setCode({link,image:symbol.createDataURL(4)});
+    }).catch(()=>{if(active) setCode({link,image:""});});
+    return ()=>{active=false;};
+  },[link]);
+  if(code?.link!==link) return <small>Preparing a test label…</small>;
+  if(!code.image) return <small>Preview unavailable. Test one printed label first.</small>;
+  return <div>
+    <p>Test one label on shop Wi-Fi · {ticket.ref}</p>
+    <img alt="Scan to test this part card" style={{maxWidth:"100%"}} src={code.image}/>
+  </div>;
 }

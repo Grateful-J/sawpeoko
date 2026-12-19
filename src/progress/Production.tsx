@@ -9,7 +9,7 @@ import type { Status } from "./status";
 import type { BenchSource } from "./useCuts";
 import "./Production.css";
 
-type Props = { log: CutLog; status: Status; source: BenchSource; commit: (was: CutLog, next: CutLog) => void };
+type Props = { review?: import("./phonePlans").Review; log: CutLog; status: Status; source: BenchSource; commit: (was: CutLog, next: CutLog) => void };
 type Edit = Parameters<typeof checkBench>[2];
 
 export default function Production(p: Props) {
@@ -39,7 +39,7 @@ const hints = [
   "Verify placement, final operation and gaps in the room.",
 ];
 
-function Board({ log, source, status, commit, kits }: Props & { kits: Kits }) {
+function Board({ review, log, source, status, commit, kits }: Props & { kits: Kits }) {
   const { rows, best, closest, finishes, detached, toPack } = useMemo(() => boardOf(log, status, source, kits), [log, status, source, kits]);
   const bags = rows.filter(r => r.hardware.length);
   const [filter, setFilter] = useState("All");
@@ -103,6 +103,7 @@ function Board({ log, source, status, commit, kits }: Props & { kits: Kits }) {
         {r.hardware.length > 0 && <small>{r.unpacked ? `Hardware · ${r.unpacked} ${r.unpacked === 1 ? "line" : "lines"} left` : "Hardware packed"}</small>}
         {r.saved?.note && <small>{r.saved.note}</small>}
       </button>
+      {open === r.name && review && <Instructions review={review} source={source} status={status} row={r} />}
       {open === r.name && <Work row={r} change={edit => change(r, edit)} />}
     </div>)}</div>
   </section>;
@@ -169,4 +170,27 @@ function Work({ row: r, change }: { row: Row; change: (edit: Edit) => void }) {
       </form>
     </>}
   </div>;
+}
+
+function Instructions({ review, source, status, row }: Required<Pick<Props, "review" | "source" | "status">> & { row: Row }) {
+  const [plan, setPlan] = useState<import("./phonePlans").Guide>();
+  const [message, say] = useState("");
+  async function load() {
+    say("Checking the assembly sheet…");
+    try {
+      const { instructions } = await import("./phonePlans");
+      const guide = await instructions(review, row, source, status);
+      setPlan(guide ?? undefined);
+      say(guide ? "" : "Check the layout and matching parts in Progress before using assembly steps.");
+    } catch { say("Could not load steps. Check the assembly sheet."); }
+  }
+  return <details onToggle={e => { if (e.currentTarget.open && !plan) void load(); }}>
+    <summary>Assembly steps</summary>
+    {plan ? <>
+      <p>Check the assembly sheet for drawings and hand work.</p>
+      <ul>{plan.pieces.map((piece,i) => <li key={i}>{piece}</li>)}</ul>
+      <ol>{plan.steps.map((s, i) => <li key={i}><b>{s.title}</b><p>{s.lines.join(" ")}</p></li>)}</ol>
+      {plan.checks.map((line, i) => <p key={i}>{line}</p>)}
+    </> : <p role="status">{message}</p>}
+  </details>;
 }

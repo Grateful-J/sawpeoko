@@ -204,6 +204,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await mode.getByRole("button", { name: "Send to phones" }).click();
   await expect(mode.getByRole("status")).toContainText(/^Sent \d+ parts\./);
   await expect(mode).toContainText(`Labels open on a phone at http://${HOST}:${cards}.`);
+  await expect(mode.getByAltText("Scan to test this part card")).toBeVisible();
   const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Print labels/ }).click()]);
   expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
   await expect(mode.getByRole("status")).toContainText("each opening its card on a phone");
@@ -252,6 +253,10 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await list.getByRole("button",{name:"Assemble"}).click();
     const board=card.getByRole("dialog",{name:"Shared assembly"});
     await board.locator(".production-select").first().click();
+    await board.getByText("Assembly steps",{exact:true}).click();
+    await expect(board.locator("ol")).toContainText("Check it is square");
+    await expect(board.getByText(/Rack A3/).first()).toBeVisible();
+    expect(await board.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     await board.getByLabel("Location or next task").fill("At the bench");
     await board.getByRole("button",{name:"Keep note"}).click();
     await board.getByRole("button",{name:"Save progress"}).click();

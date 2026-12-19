@@ -4707,7 +4707,7 @@ export function App() {
           }}/>
       </Deferred>}
       {assembling && shared && <Deferred what="Shared assembly" fallback={<p>Opening assembly…</p>} fail={text=>{setAssembling(false);setMessage({text,error:true});}}>
-        <SharedAssembly title={shared.name+" · revision "+shared.rev} close={()=>setAssembling(false)}
+        <SharedAssembly review={gatherReview} title={shared.name+" · revision "+shared.rev} close={()=>setAssembling(false)}
           log={cuts.log} status={cuts.status} source={cuts.benchSource} dirty={dirty}
           device={cuts.competing} keepOpened={cuts.keepOpened} problem={nestProblem ?? cuts.problem}
           save={async ()=>(await save(false,{report:true}))==="saved"}
