@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Home Assistant projects, 2026-12-18)
+
+- Share a project between the designer, cutter and bench through Home Assistant’s sidebar. Open directly to assembly on a phone and save progress. Older copies cannot overwrite a newer save.
+
 ### Tests (dog bone corner, 2026-12-18)
 
 - A scrap file for the open square at the front corners of a top: one corner as cut today, one with an ear in the side's groove and a dog bone in the top's notch, to hold side by side. No cabinet is cut this way. See `docs/HARDWARE-TESTS.md`.

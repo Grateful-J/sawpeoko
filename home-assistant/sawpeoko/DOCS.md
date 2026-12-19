@@ -3,7 +3,16 @@
 Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTTPS. Keep **Protection mode** on. Leave the network port empty for normal use.
 
 - In **Kitchen**, enable **Cabinet generator** to create cabinets or **Room layout** to draw walls.
-- Each browser keeps its own projects. To switch devices, choose **File → Save As**, transfer the `.shz` file and choose **File → Open**.
+
+## One project for the shop
+
+1. **Designer** — Open or create the model. Choose **File → Home Assistant projects…**, give it a name and select **Save to Home Assistant**. Everyone with access to the sidebar app can read and edit it.
+2. **Cutter** — Sign in to Home Assistant and open Sawpeoko. In the same menu, choose **Open**. Check the machine setup and batch. Track the layout in **Cut list → Progress**, confirm cuts and choose **Save** before handing off. Keep CNC files separately.
+3. **Bench** — On your phone, sign in and open **Sawpeoko → File → Home Assistant projects… → Assemble**. Select a cabinet, record checks or a note and tap **Save progress**. This works with the network port closed.
+
+Reopen the latest revision on each device. Save updates the whole shared project, including confirmed marks and racks. Unconfirmed unload checks stay local. If another device saved first, use **Save As** to keep a separate local copy, then reopen and compare marks with the parts. **Save As** switches future saves to that local copy.
+
+The app keeps the latest shared version in its data folder (up to 100 projects, 32 MiB each, 512 MiB total). Back up the app and keep periodic local copies. Existing browser projects stay local until you share them.
 
 ## Phone cards (optional)
 
