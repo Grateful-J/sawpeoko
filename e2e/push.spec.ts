@@ -94,6 +94,7 @@ test("pushing through goes the boolean path; refusals show typed in the status l
   await page.keyboard.type("8,6");
   await page.keyboard.press("Enter");
   await expect(page.locator("#hint")).toContainText("imprinted");
+  await expect(page.locator("#hint")).toContainText("8 in along +red and 6 in along +green");
   await page.keyboard.press("p");
   await page.keyboard.type("-12");
   await page.keyboard.press("Enter");

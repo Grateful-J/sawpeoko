@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Rectangle, 2026-12-19)
+
+- Typing dimensions immediately after a corner click starts from that corner. An earlier hover or a rounding difference can no longer flip the rectangle to the opposite side.
+
 ### Fixed (Project setup, 2026-12-19)
 
 - Applying Project setup keeps **Automatic** if you selected it for drawer runner length. A fresh inch draft still starts with the ordered 21-inch runner.
