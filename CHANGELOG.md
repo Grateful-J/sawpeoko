@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Hardware guidance, 2026-12-19)
+
+- Drawer instructions show screw direction and distinguish loose pull measurements from a later dry fit. The Value Line guide flags unverified marks and Project setup prompts for the full kit number. Existing models and cuts stay unchanged.
+
 ### Tests (Room layout, 2026-12-19)
 
 - Room tests wait for the view to settle after activating Draw a run. This keeps the cursor on the intended wall point when checking countertop placement and undo.

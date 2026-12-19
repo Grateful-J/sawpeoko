@@ -83,7 +83,7 @@ describe("Project hardware", () => {
     render(<View initial={prefs} />);
     fireEvent.click(await screen.findByText("Low spares · 2"));
     expect(screen.getByText("2 pairs spare")).toBeTruthy();
-    expect(screen.getByText("Enough")).toBeTruthy();
+    expect(screen.getByText("Check kit model")).toBeTruthy();
     expect(screen.queryByText("4WCSC-1550DM-1")).toBeNull();
     const field = screen.getByLabelText("On hand · 563H5330B");
     fireEvent.change(field, { target: { value: "23" } });
@@ -98,9 +98,11 @@ describe("Project hardware", () => {
     const prefs = defaultShopPrefs();
     render(<View initial={{ ...prefs, overage: { ...prefs.overage, hardware: 10 } }} save={() => false} />);
     const line = (await screen.findByText("4VLWCSC-1550DM-1")).closest("li")!;
+    expect(within(line).getByText("Check kit model")).toBeTruthy();
+    expect(within(line).queryByText(/Enough|Buy 1/)).toBeNull();
+    fireEvent.click(within(line).getByRole("checkbox"));
     expect(within(line).getByText("Enough")).toBeTruthy();
     expect(within(line).getByText("Buy 1 incl. extra")).toBeTruthy();
-    fireEvent.click(within(line).getByRole("checkbox"));
     expect(screen.getByRole("alert").textContent).toContain("Storage unavailable");
   });
 

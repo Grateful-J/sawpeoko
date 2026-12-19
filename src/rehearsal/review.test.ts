@@ -100,7 +100,18 @@ it("checks rear Goldenwarm pilots separately from return clearance", () => {
   const box = p.parts.find((p) => p.name === "Drawer sub-front")!;
   const top = face.copies[0].at[2] + h;
   box.copies[0].at[2] = top - 0.005 - box.blank[2];
-  expect(pullFit([face, box], s)[0].text).toContain("5 mm");
+  const note = pullFit([face, box], s)[0].text;
+  expect(note).toContain("5 mm");
+  expect(note).toContain("8 mm");
+  expect(note).toContain("Hold");
+  expect(note).toContain("screw heads");
+  box.copies[0].at[2] -= 0.004;
+  const edge = pullFit([face, box], s)[0].text;
+  expect(edge).toContain("Measure");
+  expect(edge).not.toContain("centers");
+  box.copies[0].at[2] -= 0.02;
+  expect(pullFit([face, box], s).some(row => row.name === box.copies[0].name)).toBe(false);
+  expect(note).not.toMatch(/clamp/i);
 });
 
 it("keeps an unknown kerf visible and rejects impossible entries", () => {

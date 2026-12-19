@@ -95,6 +95,8 @@ Already in the repo and used as they stand: `push-open.md` (TIP-ON and the Zenyo
 
 ## 7. Faces onto the drawer boxes
 
+**How to use these sources.** [Architectural Woodwork Standards, second edition, printed page 312, rule 7.13.2](https://woodworkinstitute.com/wp-content/uploads/2018/04/2ndEdAWS_SmBkMrkd_141001.pdf#page=314) sets spacing under that specification. Extending both end pairs into two full rows was an assumption. Neither that passage nor the [seller’s general advice](https://quikdrawers.com/drawer-front-screws) establishes a purchase quantity for this kitchen. The through-pull example below cannot be applied to a rear-mounted edge pull.
+
 | Item | As printed | Source | Conf. |
 |---|---|---|---|
 | The box front's holes | "Start by drilling two 5/16″ holes in the front of the drawer box, 1″ down from the top and 1-1/2″ from the inside face of the side. To avoid tear-out when drilling the holes, use a brad point bit and a piece of scrap wood as a backer." | PW-DRW | Medium |

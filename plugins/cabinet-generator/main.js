@@ -827,8 +827,8 @@ function details() {
         if (state === "saved") options.push(["saved", "Keep 8 saved marks"]);
         if (state === "review") options.push(["review", "Review saved marks"]);
         out.push(pick("valueLineMarks", "Kit marks", state ?? "off", options),
-          help("Check the physical kit first. Set the strap ¾ in back. Confirm the slots at 43.74 and 507.98 mm from the finished front, 171.04 mm apart.",
-            "Check the brackets at 310 mm apart, 81.88 and 233.88 mm above the cabinet floor. All eight marks are 4 mm across and 2 mm deep."));
+          help("The 310 mm bracket spacing is a shop choice. Leave marks off unless all four floor slots and all four door holes match.",
+            "With the strap ¾ in back, check slots 43.74 and 507.98 mm from the finished front, 171.04 mm apart. Check bracket holes 81.88 and 233.88 mm above the cabinet floor. Each mark is 4 mm across and 2 mm deep."));
       } else if (k.screws) {
         out.push({ type: "checkbox", id: "hingeMarks", label: "Mark its screws", value: s.hingeMarks === true });
         if (s.hingeMarks && s.front !== "overlay") out.push(help("Not cut with an inset front: use the template in the pull-out's box."));

@@ -59,4 +59,6 @@ test("print drawer findings and prevent an empty checklist", async ({ page }) =>
   const subset = readPdf(readFileSync((await partial.path())!)).text.flat().join(" ");
   expect(subset).toContain("FILTERED");
   expect(subset).toContain("No through holes in box front");
+  expect(subset).toContain("After assembly");
+  expect(lines).not.toMatch(/Clamp with the pull installed/i);
 });
