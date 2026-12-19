@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Tests (Browser input, 2026-12-19)
+
+- Check both selected rows before Outliner drags on macOS and verify the polygon’s radius and six edges after redo.
+
 ### Added (Shared project backups, 2026-12-19)
 
 - **Back up** downloads the saved Home Assistant revision as a checked `.shz` file. The open project, unsaved edits and future save destination stay in place.
