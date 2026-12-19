@@ -126,6 +126,14 @@ Print the matching original pieces to a Letter PDF and check a plain-paper print
 
 If the browser cannot reach the printer, **Save for Niimbell** saves the displayed sticker as a single image in a JSON label. In [Niimbell](https://github.com/Grateful-J/niimbell), choose the storage icon → **Import**, select the card, then **Load → Preview**. Check the roll before printing. Treat the file like a part label, including any phone link.
 
+Example stickers for a sample piece, with a local lookup code. The images show the printable area.
+
+| 40 × 20 mm | 50 × 30 mm |
+| --- | --- |
+| ![Left side of Base 1 on the smaller roll](labels/40x20.png) | ![The same part on the larger roll](labels/50x30.png) |
+
+The **Part first** layout leads with the name and cabinet. Type the printed reference such as `Sheet 2 · #2` or `Batch BC133A81` into **Find a piece**. Choose **ID first** to put the shop role at the top instead. The QR is the same in both layouts.
+
 ### Credit a finished pilot once
 
 1. Use an indexed export made with Shop Mode for the standalone test. Confirm every physical piece in Progress. Save the test project separately.

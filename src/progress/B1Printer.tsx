@@ -16,6 +16,7 @@ const release = (device: NiimbotAbstractClient) => device.disconnect().catch(() 
 
 export default function B1Printer({ labels, units, phone, busy, wait }: Props) {
   const [roll, select] = useState<typeof rolls[number]>(rolls[0]);
+  const [idFirst, setIdFirst] = useState(false);
   const [key, pick] = useState("");
   const index = Math.max(0, labels.findIndex(t => t.key === key));
   const ticket = labels[index];
@@ -44,10 +45,10 @@ export default function B1Printer({ labels, units, phone, busy, wait }: Props) {
   const preview = useMemo(() => {
     if (!ticket) return { error: "Select a printable piece." };
     try {
-      const canvas = renderLabel(ticket, units, phone, roll);
+      const canvas = renderLabel(ticket, units, phone, roll, idFirst);
       return { canvas, src: canvas.toDataURL() };
     } catch (e) { return { error: message(e) }; }
-  }, [ticket, units, phone, roll]);
+  }, [ticket, units, phone, roll, idFirst]);
 
   async function pair(type: "bluetooth" | "serial") {
     wait(true);
@@ -73,7 +74,7 @@ export default function B1Printer({ labels, units, phone, busy, wait }: Props) {
     try {
       await printRoll(client, roll, rows.length, i => {
         say("Sending " + (i + 1) + " of " + rows.length + " · " + rows[i].ref);
-        return rows[i] === ticket ? preview.canvas : renderLabel(rows[i], units, phone, roll);
+        return rows[i] === ticket ? preview.canvas : renderLabel(rows[i], units, phone, roll, idFirst);
       }, job.signal);
       say("B1 Pro reported completion · " + (rows.length === 1 ? rows[0].ref : rows.length + " labels."));
     } catch (e) {
@@ -109,6 +110,9 @@ export default function B1Printer({ labels, units, phone, busy, wait }: Props) {
           say("");
         }}>
           {rolls.map(r => <option key={r.across} value={r.across}>{r.across} × {r.feed} mm</option>)}
+        </select></label>
+        <label> Layout <select disabled={busy} value={idFirst ? "id" : "name"} onChange={e => {setIdFirst(e.target.value === "id");say("");}}>
+          <option value="name">Part first</option><option value="id">ID first</option>
         </select></label>
         {client ? <p>Connected · B1 Pro <button className="btn" disabled={busy} onClick={() => {setClient(undefined);say("");}}>Disconnect</button></p>
           : bluetooth || serial ? <p>

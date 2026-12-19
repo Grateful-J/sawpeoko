@@ -288,6 +288,12 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         await mode.getByRole("button", { name: "Connect USB" }).click();
         await expect(mode).toContainText("No printer selected.");
         const first = await preview.getAttribute("src");
+        const layout = mode.getByRole("combobox", { name: "Layout", exact: true });
+        await expect(layout).toHaveValue("name");
+        await layout.selectOption("id");
+        await expect(preview).not.toHaveAttribute("src", first!);
+        await layout.selectOption("name");
+        await expect(preview).toHaveAttribute("src", first!);
         await mode.getByRole("button", { name: "Next", exact: true }).click();
         await expect(preview).not.toHaveAttribute("src", first!);
         for (const [roll, width, height] of [[40, 472, 236], [50, 560, 354]]) {
