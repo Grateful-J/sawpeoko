@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Improved (QR cards, 2026-12-19)
+
+- Read the status and send time first, then jump to the marked steps and hardware. Flagged cards withhold assembly steps and maps. New saw-only parts and boards omit the router map.
+
 ### Fixed (Phone bench, 2026-12-19)
 
 - Save progress includes typed notes across collapsed or filtered cabinets. The signed-in board warns before closing with unsaved work and keeps edits available after a failed upload.

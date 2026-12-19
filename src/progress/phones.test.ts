@@ -30,6 +30,13 @@ describe("phone address", () => {
 });
 
 describe("a part's card", () => {
+  it("does not draw a router bed for lumber and saw-only pieces", () => {
+    for (const s of [{ ...sheet, saw: 1 as const }, { ...sheet, kind: "board" as const }]) {
+      const card = phonePart(ticket(s, s.parts[0]), log, "sixteenth", "Planned");
+      expect(card.map).toBeUndefined();
+      expect(card.tag).toBe("6");
+    }
+  });
   it("says what the label says, with its rack, bag and place on the sheet", () => {
     expect(phonePart(t, log, "sixteenth", "Planned")).toEqual({
       scan: t.scan, role: t.role, name: "Left side", cab: "I1 · Single", ref: t.ref, tag: "6", size: expect.stringContaining(" × "),
