@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Improved (Production board, 2026-12-19)
+
+- Search by full tag or sheet and tag. The signed-in bench links matching steps, brings hardware guides and racks together and points frame work to the ladder plan.
+
 ### Fixed (Shared saves, 2026-12-19)
 
 - A stalled upload times out. After a lost reply Sawpeoko checks the saved revision and reads back the file before confirming success. Unconfirmed edits stay open.

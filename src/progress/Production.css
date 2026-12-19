@@ -16,3 +16,8 @@
 .production-item{border-top:1px solid var(--line);padding:4px 0}
 .production-item>div{display:flex;gap:8px;align-items:center;justify-content:center}
 .production-item .btn{min-width:30px;min-height:30px}
+
+.production .bench-hit{color:var(--accent);font-weight:600}
+.production .step-links{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.production ol li:focus{outline:2px solid var(--accent);outline-offset:3px}
+.production .production-search{margin-bottom:8px}

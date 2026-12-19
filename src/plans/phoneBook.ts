@@ -7,7 +7,7 @@ import { assembly, byLabel } from "./assembly";
 import { idsOf } from "./assemblyPages";
 import { factsOf } from "./facts";
 import { guidesFor, type GuideId } from "./hardwareGuide";
-import { matchPieces, nestPieces } from "./nestmatch";
+import { matchPieces, nestPieces, stepTags } from "./nestmatch";
 import { takes } from "./stepPages";
 import { buildSteps, type GuideRefs } from "./steps";
 import { lengths } from "./units";
@@ -73,7 +73,7 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
     const pieces = match?.copies;
     const ids = idsOf(a.parts, pieces);
     const label = new Map(a.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name, ids[i][k]] as const)));
-    const tagsOf = new Map(a.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name, (pieces?.[i]?.[k] ?? []).map((q) => q.p.tag)] as const)));
+    const tagsOf = stepTags(a.parts, pieces);
     const idOf = (p: Piece) => label.get(p.name) ?? p.letter;
     const steps = buildSteps(a, L, refs).steps.map((s): PhoneStep => {
       const ps = [...s.added, ...(s.each?.flat() ?? [])];
@@ -83,7 +83,7 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
         title,
         // The box refuses an empty line, and a refusal would keep every part off the phones.
         text: plain([...s.text.map(t => t.replace(/By hand on this cabinet's first page/g, "By hand in Assembly sheets.pdf for this cabinet")), named && `Pieces: ${named}.`].filter(Boolean).join(" "), LONG) || title,
-        tags: [...new Set(ps.flatMap((p) => tagsOf.get(p.name) ?? []))].slice(0, MOST_TAGS),
+        tags: tagsOf(s).slice(0, MOST_TAGS),
       };
     });
     out.push({ cab: cab || "Cabinet", steps: steps.slice(0, MOST_STEPS), guides: guidesFor([a], L).map((g) => g.id) });

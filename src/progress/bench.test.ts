@@ -48,6 +48,7 @@ describe("production board", () => {
     const review = vi.fn(async () => null);
     for (const invalid of [
       { ...current, changed: true },
+      { ...current, saved: { ...checkBench(f.log, current, {action:"hold"}, now).bench![0] } },
       { ...current, log: { ...f.log, interrupted: 1 } },
       { ...current, parts: current.parts.map(p => ({ ...p, label: undefined })) },
     ]) expect(await instructions(review, invalid, f.source, status)).toBeNull();
