@@ -38,6 +38,9 @@ export interface StatusMessage {
   text: string;
   error: boolean;
   actions?: { label: string; run: () => void }[];
+  /** Waits for its answer: an active tool's hint does not replace it (Esc, another tool or
+   * another message does). */
+  keep?: boolean;
   /** Lane 64: this is the "Restore unsaved work?" offer (no reminder of it is shown beside it). */
   offer?: boolean;
   /** #115: after Restore, the start-up file that waited, with its Open button: shown over the

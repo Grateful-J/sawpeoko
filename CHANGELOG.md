@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Saving a job, 2026-12-19)
+
+- Chrome will not save straight into Desktop, Documents or Downloads, so Build plans, CNC files and Carbide Create files seemed unable to save anywhere. Now the message says so, with **Pick a folder** (pick or make a folder inside one) and **Save as .zip** (the Desktop is fine). The files are the same as before.
+
 ### Tests (Room layout, 2026-12-19)
 
 - Room tests wait for the view to settle after activating Draw a run. This keeps the cursor on the intended wall point when checking countertop placement and undo.
