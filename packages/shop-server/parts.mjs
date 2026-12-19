@@ -1,6 +1,7 @@
 // Part cards for phones (docs/HOME-ASSISTANT.md). The Mac sends a job's parts from Shop Mode in
 // Home Assistant's sidebar; a phone that scans a label opens /P/<label code> and gets that part's
 // card. What is sent is checked field by field and refused with one line; nothing else is kept.
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -11,7 +12,9 @@ import { join } from "node:path";
 /** @typedef {{ id: string; title: string; what: string; tools: string[]; screws: string[]; steps: string[]; right: string[]; source: string }} Guide */
 /** @typedef {{ cabinets: Cabinet[]; guides: Guide[] }} Book */
 /** @typedef {{ job: string; phone: string; parts: Part[]; book?: Book }} Sent */
-/** @typedef {{ v: 1; phone: string | null; jobs: Record<string, { sent: string; parts: Part[]; book?: Book }> }} Kept */
+/** @typedef {{ state: string; note: string; at: string; version: string }} Report */
+/** @typedef {{ sent: string; parts: Part[]; book?: Book; reports?: Record<string, Report> }} Snapshot */
+/** @typedef {{ v: 1; phone: string | null; jobs: Record<string, Snapshot> }} Kept */
 
 /** A label's code, as tickets.ts makes it: SHOP- and a SHA-256 in upper-case hex. */
 export const SCAN = /^SHOP-[0-9A-F]{64}$/;
@@ -175,6 +178,29 @@ export function sendable(input) {
   return book ? { job, phone, parts, book } : { job, phone, parts };
 }
 
+// Bench reports are independent of sheet confirmation and never enter the CNC plan.
+const conditions = ["Open", "Complete", "Broken", "Needs re-pass"];
+/** @param {unknown} state @param {unknown} note */
+function condition(state, note) {
+  if (typeof state !== "string" || !conditions.includes(state)) refuse("Choose a listed part condition.");
+  return { state: /** @type {string} */ (state), note: text(note, "note")?.trim() ?? "" };
+}
+
+/** @param {Snapshot} saved @param {Part[]} parts */
+function restoreReports(saved, parts) {
+  if (saved.reports === undefined) return {};
+  if (!saved.reports || typeof saved.reports !== "object" || Array.isArray(saved.reports)) throw new Error();
+  const scans = new Set(parts.map(p => p.scan));
+  /** @type {Record<string, Report>} */
+  const reports = {};
+  for (const [scan, r] of Object.entries(saved.reports)) {
+    if (!scans.has(scan) || typeof r.version !== "string" || !/^[a-f0-9-]{36}$/.test(r.version) ||
+        typeof r.at !== "string" || new Date(r.at).toISOString() !== r.at) throw new Error();
+    reports[scan] = { ...condition(r.state, r.note), at:r.at, version:r.version };
+  }
+  return reports;
+}
+
 /**
  * The parts sent to this box, kept in `dir`/parts.json, written whole and renamed into place.
  * @param {string} dir
@@ -183,7 +209,7 @@ export function partsStore(dir) {
   const file = join(dir, "parts.json");
   /** @type {Promise<Kept> | undefined} */
   let snapshot;
-  /** @type {Map<string, Part & { sent: string; book?: Book }>} */
+  /** @type {Map<string, Part & { sent: string; job: string; book?: Book; report?: Report }>} */
   let index = new Map();
   let queue = Promise.resolve();
   /** An old file can have one printed label in several jobs. Hide it until resolved.
@@ -191,9 +217,9 @@ export function partsStore(dir) {
   const reindex = (k) => {
     index = new Map();
     const seen = new Set();
-    for (const { sent, parts, book } of Object.values(k.jobs)) for (const p of parts) {
+    for (const [job, { sent, parts, book, reports }] of Object.entries(k.jobs)) for (const p of parts) {
       if (seen.has(p.scan)) index.delete(p.scan);
-      else index.set(p.scan, { ...p, sent, ...(book ? { book } : {}) });
+      else index.set(p.scan, { ...p, job, sent, report: reports?.[p.scan], ...(book ? { book } : {}) });
       seen.add(p.scan);
     }
   };
@@ -213,7 +239,9 @@ export function partsStore(dir) {
       for (const [job, j] of Object.entries(raw.jobs)) {
         const { parts, sent, book } = /** @type {{parts: unknown, sent: unknown, book?: unknown}} */ (j);
         if (typeof sent !== "string" || new Date(sent).toISOString() !== sent) throw new Error();
-        jobs[job] = { sent, parts: sendable({ v: 1, job, phone: raw.phone, parts }).parts, ...(book === undefined ? {} : { book: bookable(book) }) };
+        const checked = sendable({ v: 1, job, phone: raw.phone, parts }).parts;
+        const reports = restoreReports(/** @type {Snapshot} */ (j), checked);
+        jobs[job] = { sent, parts: checked, reports, ...(book === undefined ? {} : { book: bookable(book) }) };
       }
       const k = /** @type {Kept} */ ({ v: 1, phone: raw.phone, jobs });
       reindex(k);
@@ -224,6 +252,16 @@ export function partsStore(dir) {
   };
   // Share the first read, including failure. Only a successful rename replaces the snapshot.
   const load = () => snapshot ??= restore();
+  /** @param {Kept} next */
+  async function save(next) {
+    const data = JSON.stringify(next);
+    if (Buffer.byteLength(data) > MAX_STORE) refuse("The card store is full. Send fewer parts.");
+    await mkdir(dir, { recursive: true });
+    await writeFile(file + ".tmp", data, { mode: 0o600 });
+    await rename(file + ".tmp", file);
+    snapshot = Promise.resolve(next);
+    reindex(next);
+  }
   return {
     /** @returns {Promise<{ phone: string | null; parts: number }>} */
     async shop() {
@@ -234,6 +272,32 @@ export function partsStore(dir) {
     async find(scan) {
       await load();
       return index.get(scan) ?? null;
+    },
+    /** @param {string} job */
+    async reports(job) {
+      const jobs = (await load()).jobs;
+      return Object.hasOwn(jobs, job) ? jobs[job].reports ?? {} : null;
+    },
+    /**
+     * Serialize with sends. An older open card must never replace a newer report.
+     * @param {string} job @param {string} scan @param {string} sent @param {string} version
+     * @param {unknown} state @param {unknown} note
+     */
+    report(job, scan, sent, version, state, note) {
+      const run = queue.then(async () => {
+        const k = await load();
+        const p = index.get(scan);
+        if (!p || p.job !== job || p.sent !== sent || (p.report?.version ?? "") !== version ||
+            !["Planned", "Confirmed"].includes(p.state ?? "")) {
+          return refuse("Card changed or held. Scan again and check the piece.");
+        }
+        const saved = k.jobs[job];
+        const report = { ...condition(state, note), version: randomUUID(), at: new Date().toISOString() };
+        const reports = { ...saved.reports, [scan]: report };
+        await save({ ...k, jobs: { ...k.jobs, [job]: { ...saved, reports } } });
+      });
+      queue = run.catch(() => undefined);
+      return run;
     },
     /**
      * Keeps a job's parts in place of what was sent for it before. Sends wait their turn.
@@ -250,18 +314,14 @@ export function partsStore(dir) {
           if (job !== s.job && kept.parts.some(p => incoming.has(p.scan)))
             refuse("A label belongs to another job. Remove the duplicate from one job before sending.");
         }
-        const jobs = { ...k.jobs, [s.job]: { sent: now.toISOString(), parts: s.parts, ...(s.book ? { book: s.book } : {}) } };
+        // Only the same physical scan can carry a report to the next snapshot.
+        const reports = Object.fromEntries(Object.entries(k.jobs[s.job]?.reports ?? {}).filter(([scan]) => incoming.has(scan)));
+        const jobs = { ...k.jobs, [s.job]: { sent: now.toISOString(), parts: s.parts, reports, ...(s.book ? { book: s.book } : {}) } };
         const order = Object.keys(jobs).sort((a, b) => jobs[b].sent.localeCompare(jobs[a].sent));
         for (const old of order.slice(MOST_JOBS)) delete jobs[old];
         /** @type {Kept} */
         const next = { v: 1, phone: s.phone, jobs };
-        const data = JSON.stringify(next);
-        if (Buffer.byteLength(data) > MAX_STORE) refuse("The card store is full. Send fewer parts.");
-        await mkdir(dir, { recursive: true });
-        await writeFile(file + ".tmp", data, { mode: 0o600 });
-        await rename(file + ".tmp", file);
-        snapshot = Promise.resolve(next);
-        reindex(next);
+        await save(next);
         return s.parts.length;
       });
       queue = run.then(() => undefined, () => undefined);
@@ -285,8 +345,8 @@ a:focus-visible,summary:focus-visible{outline:3px solid #724310;outline-offset:2
 .ref{margin:.3rem 0;color:#184949;font-weight:650}
 footer{margin-top:1.2rem;border-top:1px solid #aaa;padding:.8rem 0}
 footer small{display:block;margin:.7rem 0}
-.where{font-size:1.5rem;font-weight:700;background:#19383d;color:#fff;padding:.6rem .8rem;border-radius:.4rem;margin:0 0 .8rem}
-.where.none{background:#8a5a00}
+.where{display:inline-block;font-size:1rem;font-weight:700;background:#19383d;color:#fff;padding:.6rem .8rem;border-radius:.4rem;margin:0 0 .8rem}
+.where.none{background:transparent;color:#5b574f;padding:0;font-weight:400}
 h1{font-size:clamp(1.3rem,7.5vw,2.1rem);margin:.2rem 0 0;letter-spacing:.02em}
 h2{font-size:1.3rem;margin:0 0 .8rem;font-weight:600}
 dl{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);gap:.3rem .9rem;margin:0 0 1rem}
@@ -300,6 +360,28 @@ li.this{background:#ffe8b0;border-radius:.3rem;padding:.3rem .4rem}
 .mark{font-weight:700;color:#8a5a00}
 details{margin:0 0 .6rem;background:#fff;border-radius:.4rem;padding:.4rem .6rem}
 summary{font-weight:600;cursor:pointer;padding:.5rem 0}
+form{background:white;padding:.85rem;border:1px solid #d7d4cc;border-radius:.55rem;margin:.6rem 0 1rem}
+form label,form small{display:block}
+form input,form select,form button{box-sizing:border-box;width:100%;min-height:46px;font:inherit;color:inherit;background:white;border:1px solid #8d908b;padding:.4rem;border-radius:.4rem;margin:.2rem 0 .6rem}
+form button{background:#10575a;color:white;font-weight:650;border:0;margin-bottom:.3rem}
+.condition{background:#d8ece6;padding:.6rem;border-radius:.4rem}
+header,.identity{display:flex;justify-content:space-between;gap:.4rem;align-items:center;flex-wrap:wrap}
+header{margin:-1rem -1rem .7rem;padding:.85rem 1rem;background:#173d3e;color:white}
+header span{font-size:.86rem}
+.identity h2,.identity .where{margin:0;color:#10575a;font-size:.9rem;font-weight:700}
+.identity h2{text-transform:uppercase;letter-spacing:.06em}
+.identity .where{background:#dfede7;padding:.3rem .55rem}
+.identity .none{background:none}
+h1{color:#182d2d;line-height:1.12;letter-spacing:-.03em}
+.ref{font-size:.92rem;margin:.35rem 0 .8rem}
+details{border:1px solid #d3ddd6;border-radius:.7rem}
+summary{color:#10575a}
+details p{margin:.3rem 0 .6rem}
+#report{padding:.8rem 0 0;border:0;border-top:1px solid #d3ddd6;background:none;border-radius:0}
+#report label{font-size:.95rem;font-weight:600}
+#report input,#report select{font-size:1.05rem;font-weight:400}
+#report button{background:#173d3e}
+#report small{margin-bottom:.6rem}
 h3{font-size:1rem;margin:.6rem 0 .2rem}`;
 
 /** @param {string} title @param {string} body */
@@ -338,11 +420,14 @@ const guideHtml = (g) => `<details><summary>${esc(g.title)}</summary><p>${esc(g.
  */
 function assemblyHtml(book, cab, tag) {
   const links = [];
+  /** @type {string[]} */
+  const matches = [];
   const steps = cab.steps.map((s, index) => {
     const here = tag !== undefined && s.tags.includes(tag);
     const head = `<b>${esc(s.title)}</b> ${esc(s.text)}`;
     if (!here) return `<li>${head}</li>`;
     const id = links.length ? "step-" + (index + 1) : "this";
+    matches.push(`<details class="instruction"${links.length ? "" : " open"}><summary>Step ${index + 1} · ${esc(s.title)}</summary><p>${esc(s.text)}</p></details>`);
     links.push(`<a href="#${id}">Step ${index + 1}</a>`);
     return `<li class="this" id="${id}">${head}<br><span class="mark">This part goes in here.</span></li>`;
   });
@@ -352,6 +437,7 @@ function assemblyHtml(book, cab, tag) {
   if (found.length) links.push('<a href="#hardware">Hardware</a>');
   const hardware = found.length ? `<h2 class="sec" id="hardware">Hardware</h2>${found.map(guideHtml).join("")}` : "";
   return {
+    instructions: matches.join(""),
     links: overview + `<nav aria-label="On this card">${links.join("")}</nav>`,
     body: `<h2 class="sec" id="assembly">Assembly · ${esc(cab.cab)}</h2><ol class="steps">${steps.join("")}</ol>${hardware}`,
   };
@@ -359,11 +445,12 @@ function assemblyHtml(book, cab, tag) {
 
 /**
  * A part's card: where it is first, then what it is.
- * @param {Part & { sent: string; book?: Book }} p
+ * @param {Part & { sent: string; book?: Book; report?: Report }} p
+ * @param {string} [mode]
  */
-export function cardHtml(p) {
+export function cardHtml(p, mode = "") {
   const rows = /** @type {[string, string | undefined][]} */ ([
-    ["Cabinet", p.cab],
+    ["Part ID", p.role],
     ["Size", p.size],
     ["Stock", p.stock],
     ["Face up", p.face],
@@ -371,7 +458,18 @@ export function cardHtml(p) {
     ["Grain on sheet", p.grain],
     ["Hardware bag", p.bag],
   ]).filter(([, v]) => v);
-  const held = heldForReview(p);
+  const report = p.report;
+  const problem = report?.state === "Broken" || report?.state === "Needs re-pass";
+  const held = heldForReview(p) || problem;
+  const editable = mode === "edit" && ["Planned","Confirmed"].includes(p.state ?? "");
+  const result = report ? `<p class="condition"><b>Bench · ${esc(report.state)}</b> · ${esc(report.at.slice(0,16).replace("T"," "))} UTC</p>` : "";
+  const form = mode === "pair" ? `<form method="post"><label>Pair for this job<input name="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code" placeholder="8-digit sidebar code"></label><button>Pair phone</button></form>`
+    : editable ? `<form method="post" id="report">
+      <input type="hidden" name="sent" value="${esc(p.sent)}"><input type="hidden" name="version" value="${esc(report?.version ?? "")}">
+      <label>Bench status<select name="state">${conditions.map(state=>`<option${state === report?.state ? " selected" : ""}>${state}</option>`).join("")}</select></label>
+      <small>Complete means finished and ready for assembly.</small>
+      <label>Note for the shop<input name="note" maxlength="200" value="${esc(report?.note ?? "")}" placeholder="Optional · What needs attention?"></label>
+      <button>Save status</button><small>No cuts are confirmed or scheduled.</small></form>` : "";
   let map = "";
   if (p.map && !held) {
     const { w, h, x, y, pw, ph } = p.map;
@@ -388,7 +486,7 @@ export function cardHtml(p) {
   }
   const where = p.rack ? `<p class="where">Rack ${esc(p.rack)}</p>` : `<p class="where none">No rack saved</p>`;
   const cab = cabinetFor(p);
-  const assembly = p.book && cab ? assemblyHtml(p.book, cab, p.tag) : null;
+  const assembly = !held && p.book && cab ? assemblyHtml(p.book, cab, p.tag) : null;
   const status = esc(p.state || "Check status");
   const sent = esc(p.sent.slice(0, 16).replace("T", " "));
   const stamp = `<div class="stamp"><strong>${status}</strong><time datetime="${esc(p.sent)}">Sent ${sent} UTC</time></div>`;
@@ -396,10 +494,18 @@ export function cardHtml(p) {
   const label = p.ref || (p.tag ? "#" + p.tag : "");
   const ref = label ? `<p class="ref">${esc(label)}</p>` : "";
   const help = !assembly && !held ? "<p>No matching steps sent. Check the signed-in project and assembly sheet.</p>" : "";
-  return page(`${p.role} · Sawpeoko`, `${stamp}${warning}${where}<h1>${esc(p.role)}</h1><h2>${esc(p.name)}</h2>${ref}` +
-    (assembly?.links ?? help) +
-    `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(/** @type {string} */ (v))}</dd>`).join("")}</dl>${map}${assembly?.body ?? ""}` +
-    '<footer><a class="back" href="#card">Back to label</a><small>Read-only snapshot. After changes, send again from Shop Mode and reload this card.</small></footer>');
+  const name = esc(p.name);
+  const cabinet = p.cab ? `<h2>${esc(p.cab)}</h2>` : "";
+  const head = `<header><b>Sawpeoko</b><span>${mode === "edit" ? "Paired" : "Read only"}</span></header>`;
+  const identity = `<div class="identity">${cabinet}${where}</div><h1>${name}</h1>${ref}${result}`;
+  const data = `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(/** @type {string} */ (v))}</dd>`).join("")}</dl>${map}`;
+  const links = assembly?.links ?? help;
+  const content = editable
+    ? (assembly?.instructions || links) + `<details><summary>Dimensions &amp; part ID</summary>${data}</details>` + form +
+      (assembly?.instructions ? links : "")
+    : links + form + data;
+  return page(`${p.name} · ${p.cab || p.role}`, head + stamp + warning + identity + content + (assembly?.body ?? "") +
+    `<footer><a class="back" href="#card">Back to label</a>${editable && assembly ? ' <a class="back" href="#report">Update status</a>' : ""}<small>${editable ? "Instructions are a snapshot." : "Read-only snapshot."} After changes, send again from Shop Mode and reload this card.</small></footer>`);
 }
 
 /** The card for a label this box has not been sent. */

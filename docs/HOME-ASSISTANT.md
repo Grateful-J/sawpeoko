@@ -45,6 +45,19 @@ Check your downloads for the revision number in the `.shz` filename. To restore 
 
 After a change, reopen the current project, resolve any failed or changed pieces and use **Shop Mode → Parts & labels → Send to phones** again. Check one label against its cabinet and rack. If a label or part no longer matches, the card can show the part without assembly steps. Use the signed-in project to record progress.
 
+## Report a piece from its sticker
+
+Cards are read-only until you pair a browser. Use a trusted shop network. Anyone with a label link on that network can see the card and its current status. HTTP carries pairing codes, cookies and notes without encryption. Prefer a trusted HTTPS address and keep the phone port off the internet.
+
+1. In the signed-in sidebar, **Send to phones** from **Shop Mode → Parts & labels**. Print a linked label or use the on-screen test label.
+2. Choose **Phone updates → Pair a phone**. Scan a sticker or reload its card, then enter the eight digits from the sidebar. Each code works once, for five minutes and up to five attempts. Get a fresh code for another phone. Pairing is unavailable during direct editor recovery.
+3. Tap a step to see where the part goes. **Update status** returns to the form. Choose the bench status, optionally add a short note, then **Save status**. Check the status and timestamp on the returned card. If another phone updated it first, scan again and review the newer report.
+4. In **Phone updates**, choose **Refresh reports**. Issues appear first. **Show all reports** includes finished pieces. Select a part to find its exact tag. Notes are visible only in the sidebar and on paired browsers.
+
+**Complete** means ready for assembly. **Broken** and **Needs re-pass** flag the piece for inspection and hide the steps until resolved. **Open** clears the bench flag after review. A project hold still takes priority. These reports never confirm sheet progress, mark a cabinet assembled or create a toolpath.
+
+Each browser pairs with one job at a time for eight hours. **Unpair all** revokes that job's codes and access. Restarting the server ends all pairings. The latest report stays with that exact QR in the phone card store while the piece is retained. Sending the same label again keeps its report. A new physical copy starts clean. Reports are separate from project backups.
+
 ## Moving from a local install
 
 The repository installs a separate app. In each original browser, save your projects from the old app or address first. Stop the old app, install the new one above and open your saved files. Confirm they work before removing the old app. Send phone cards again if needed. See [old address recovery](../home-assistant/sawpeoko/DOCS.md#recover-a-project-from-the-old-address).

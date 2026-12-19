@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cardHtml, MOST_JOBS, MOST_PARTS, partsStore, sendable, StoreUnavailable } from "./parts.mjs";
-import { homeAssistantSettings, settings, shopHandler } from "./server.mjs";
+import { homeAssistantSettings, phoneAccess, settings, shopHandler } from "./server.mjs";
 
 let dir: string, root: string;
 vi.mock("node:fs/promises", { spy: true });
@@ -406,5 +406,80 @@ describe("Home Assistant network settings", () => {
     expect((await call(cards, "PUT", "/api/parts", body, headers)).status).toBe(404);
     expect((await call(cards, "GET", "/P/" + code(1))).status).toBe(404);
     expect((await call(cards, "GET", "/P/" + code(1), undefined, headers)).status).toBe(200);
+  });
+});
+
+describe("phone reports", () => {
+  it("requires a single-use sidebar code for this job and refuses a different origin or a revoked browser", async () => {
+    const parts = partsStore(join(dir,"pair"));
+    const phoneOrigin = "http://shop.local:8765";
+    const phones = phoneAccess();
+    const sidebar = await serve(shopHandler(root,{parts,phones,send:true,phoneOrigin}));
+    const cards = await serve(shopHandler(root,{parts,phones,direct:true,phoneOrigin}));
+    await parts.send(job([part(1,{state:"Planned"})],{phone:phoneOrigin}));
+    await parts.send(job([part(2,{state:"Confirmed"})],{job:"Bath",phone:phoneOrigin}));
+    const form = {host:"shop.local:8765",origin:phoneOrigin,"content-type":"application/x-www-form-urlencoded"};
+    const admin = (action:string) => call(sidebar,"POST","/api/bench",JSON.stringify({action,job:"Kitchen"}));
+    const path = "/P/"+code(1);
+    expect((await call(cards,"POST","/api/bench",'{}',form)).status).toBe(404);
+    expect((await call(cards,"GET",path,undefined,form)).text).not.toContain("<form");
+    expect(JSON.parse((await call(sidebar,"GET","/api/shop")).text).bench).toBe(true);
+    const recovery = await serve(shopHandler(root,{parts,send:true,phoneOrigin}));
+    expect(JSON.parse((await call(recovery,"GET","/api/shop")).text).bench).toBeUndefined();
+    const pin = JSON.parse((await admin("invite")).text).code;
+    expect(pin).toMatch(/^[0-9]{8}$/);
+    expect((await call(cards,"POST",path,"code="+pin,{...form,origin:"http://other.local"})).status).toBe(403);
+    const paired = await call(cards,"POST",path,"code="+pin,form);
+    expect(paired.status).toBe(303);
+    const cookie = paired.headers["set-cookie"]![0].split(";")[0];
+    const auth = {...form,cookie};
+    expect((await call(cards,"POST",path,"code="+pin,form)).status).toBe(403);
+    const sent = (await parts.find(code(1)))!.sent;
+    const update = new URLSearchParams({sent,state:"Broken",note:"<torn>"}).toString();
+    expect((await call(cards,"POST",path,update,form)).status).toBe(403);
+    expect((await call(cards,"POST","/P/"+code(2),update,auth)).status).toBe(403);
+    expect((await call(cards,"POST",path,update,auth)).status).toBe(303);
+    expect((await call(cards,"GET",path,undefined,auth)).text).toContain("&#60;torn&#62;");
+    expect((await call(cards,"GET",path,undefined,form)).text).not.toContain("torn");
+    expect(JSON.parse((await admin("refresh")).text).reports[code(1)].state).toBe("Broken");
+    await admin("revoke");
+    expect((await call(cards,"POST",path,update,auth)).status).toBe(403);
+  });
+
+  it("preserves exact-piece reports on resend, rejects stale forms and never transfers a report to a replacement", async () => {
+    const data = join(dir,"reports");
+    const store = partsStore(data);
+    const batch = job([part(1,{state:"Confirmed"}),part(2,{state:"Failed"})]);
+    await store.send(batch,new Date(1000));
+    const sent = new Date(1000).toISOString();
+    const mark = (n:number,state:string) => store.report("Kitchen",code(n),sent,"",state,"Edge");
+    await expect(mark(2,"Complete")).rejects.toThrow(/held/);
+    await expect(mark(1,"Cut")).rejects.toThrow(/listed/);
+    const concurrent = await Promise.allSettled([mark(1,"Needs re-pass"), mark(1,"Complete")]);
+    expect(concurrent.map(r=>r.status)).toEqual(["fulfilled","rejected"]);
+    const saved = (await partsStore(data).find(code(1)))!.report!;
+    expect(saved.state).toBe("Needs re-pass");
+    await store.send(batch,new Date(2000));
+    await expect(store.report("Kitchen",code(1),sent,saved.version,"Complete","")).rejects.toThrow(/changed/);
+    expect((await store.find(code(1)))!.report).toEqual(saved);
+    await store.send(job([part(3,{state:"Planned"})]));
+    expect(await store.reports("Kitchen")).toEqual({});
+  });
+
+  it("expires codes, limits guesses and ends grants after a shift", () => {
+    vi.useFakeTimers();
+    try {
+      const access = phoneAccess();
+      const first = access.invite("job");
+      vi.advanceTimersByTime(300001);
+      expect(access.pair("job",first)).toBeNull();
+      const second = access.invite("job");
+      for(let i=0;i<5;i++) access.pair("job","wrong");
+      expect(access.pair("job",second)).toBeNull();
+      const cookie = "sawbench="+access.pair("job",access.invite("job"));
+      expect(access.mode("job",cookie)).toBe("edit");
+      vi.advanceTimersByTime(8*3600000);
+      expect(access.mode("job",cookie)).toBe("");
+    } finally { vi.useRealTimers(); }
   });
 });

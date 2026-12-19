@@ -11,7 +11,7 @@ import type { Ticket } from "./tickets";
 /** Scheme, host and port only, as the shop server takes it (packages/shop-server/parts.mjs). */
 const PHONE = /^https?:\/\/[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
 
-export type Shop = { send: boolean; phone: string | null; fixed?: boolean; parts: number };
+export type Shop = { send: boolean; phone: string | null; fixed?: boolean; bench?: boolean; parts: number };
 /** Each cabinet's assembly for the phone cards, made from the model now (src/plans/phoneBook.ts); null with no model to make it from. */
 export type MakeBook = () => Promise<{ book: PhoneBook; tags: BookTags } | null>;
 
@@ -43,11 +43,11 @@ export async function findShop(base = document.baseURI): Promise<Shop | null> {
     if (!r.ok || !/^application\/json\b/.test(r.headers.get("content-type") ?? "")) return null;
     const v: unknown = await r.json();
     if (!v || typeof v !== "object") return null;
-    const { send, phone, parts, fixed } = v as Record<string, unknown>;
+    const { send, phone, parts, fixed, bench } = v as Record<string, unknown>;
     if (typeof send !== "boolean" || !Number.isSafeInteger(parts)) return null;
     const address = typeof phone === "string" ? phoneAddress(phone) : null;
     if (fixed !== undefined && (fixed !== true || send !== !!address)) return null;
-    return { send, phone: address, parts: parts as number, ...(fixed ? { fixed: true } : {}) };
+    return { send, phone: address, parts: parts as number, ...(fixed ? { fixed: true } : {}), ...(fixed && send && bench === true ? { bench: true } : {}) };
   } catch {
     return null;
   }

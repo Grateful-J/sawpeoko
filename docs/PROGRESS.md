@@ -134,6 +134,8 @@ Example stickers for a sample piece, with a local lookup code. The images show t
 
 The **Part first** layout leads with the name and cabinet. Type the printed reference such as `Sheet 2 · #2` or `Batch BC133A81` into **Find a piece**. Choose **ID first** to put the shop role at the top instead. The QR is the same in both layouts.
 
+[Pair a phone](HOME-ASSISTANT.md#report-a-piece-from-its-sticker) for job-specific bench reports. Choose **Phone updates → Refresh reports** to review broken pieces and requests for another pass.
+
 ### Credit a finished pilot once
 
 1. Use an indexed export made with Shop Mode for the standalone test. Confirm every physical piece in Progress. Save the test project separately.

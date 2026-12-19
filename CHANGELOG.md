@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Phone cards, 2026-12-19)
+
+- Phone cards lead with the part name and cabinet. Pair a phone from the Home Assistant sidebar to report completion, damage or a request for another pass. Review reports separately from cut progress.
+
 ### Added (Part stickers, 2026-12-19)
 
 - B1 Pro stickers now lead with the part and cabinet names. Search by the printed sheet, tag or batch. Choose **ID first** for the original layout.
