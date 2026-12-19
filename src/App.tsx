@@ -198,6 +198,9 @@ export const DEFAULT_DISTANCE = 12 * M_PER_IN;
 export const DEFAULT_RECT: [number, number] = [24 * M_PER_IN, 16 * M_PER_IN];
 
 // The dialogs are downloaded the first time they open (components/Deferred.tsx), not at start-up.
+const SharedProjects = lazy(() => import("./components/SharedProjects"));
+const SharedAssembly = lazy(() => import("./components/SharedAssembly"));
+type SharedProject = import("./io/sharedProjects").SharedProject;
 const StockDialog = lazy(() => import("./components/StockDialog").then((m) => ({ default: m.StockDialog })));
 const ProgressSection = lazy(() => import("./progress/ProgressSection").then((m) => ({ default: m.ProgressSection })));
 const NestingSection = lazy(() => import("./components/NestingSection").then((m) => ({ default: m.NestingSection })));
@@ -505,6 +508,17 @@ export function App() {
   const [toolView, setToolView] = useState<ToolView>(EMPTY_VIEW);
   // The open document: its name, where it lives (for Save), the log length when last saved.
   const [docName, setDocName] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [assembling, setAssembling] = useState(false);
+  const [shared, setShared] = useState<SharedProject | null>(null);
+  const sharedRef = useRef<SharedProject | null>(null);
+  const documentEpoch = useRef(0);
+  const changeTarget = useCallback((p: SharedProject | null) => {
+    documentEpoch.current++;
+    if (!p) setAssembling(false);
+    sharedRef.current = p;
+    setShared(p);
+  }, []);
   const fileHandle = useRef<FileHandle | undefined>(undefined);
   const surveyRevision = useRef(0);
   const [savedLogLen, setSavedLogLen] = useState<number | null>(null);
@@ -590,7 +604,7 @@ export function App() {
       return false;
     }
   });
-  const progressShown = cutOpen && progressOpen;
+  const progressShown = assembling || (cutOpen && progressOpen);
   const nestWanted = nestShown || shopShown || stockOpen || progressShown;
   const [shopPrefs, setShopPrefsState] = useState<ShopPrefs>(() => loadShopPrefs(currencyForLocale(LOCALE)));
   const setShopPrefs = useCallback((p: ShopPrefs) => {
@@ -1048,6 +1062,7 @@ export function App() {
           }
           cuts.opened(null);
           layOutFewest(false);
+          changeTarget(null);
           fileHandle.current = undefined;
           cleanLogHash.current = null;
           setSavedLogLen(emptyLogLen.current);
@@ -1293,6 +1308,7 @@ export function App() {
         cuts.opened(null);
         layOutFewest(false);
         setDocName(null);
+        changeTarget(null);
         fileHandle.current = undefined;
         setSavedLogLen(r.scene.state.log_len);
         if (e.units && UNIT_SYSTEMS.some((x) => x.id === e.units)) {
@@ -1316,8 +1332,12 @@ export function App() {
 
   /** Open a .shz in place of the current model. */
   const openBytes = useCallback(
-    async (f: PickedFile) => {
+    async (file: PickedFile | SharedProject) => {
       if (!(await confirmDiscard())) return;
+      const from = "version" in file ? file : null;
+      const epoch = documentEpoch.current;
+      const f: PickedFile = "version" in file ? await (await import("./io/sharedProjects")).readShared(file) : file;
+      if (epoch !== documentEpoch.current) return;
       // #163: as for an import, nothing to cancel when the kernel is given up on or absent.
       // #158, #169: and the Cancel is this open's alone; dropped, it leaves the document as it is.
       const { cancel, end } = requestLine("Opening", f.name);
@@ -1346,6 +1366,7 @@ export function App() {
       cuts.opened(opened.opened.plugin_data ?? null);
       layOutFewest(fewestIn(opened.opened.plugin_data));
       setDocName(f.name);
+      changeTarget(from);
       fileHandle.current = f.handle;
       setSavedLogLen(r.scene.state.log_len);
       // Opened: the file is the copy to go back to (lane 16).
@@ -1362,8 +1383,9 @@ export function App() {
       setSelection([]);
       afterHistoryRef.current();
       setFitSeq((n) => n + 1);
+      return true;
     },
-    [run, confirmDiscard, markClean, requestLine],
+    [run, confirmDiscard, markClean, requestLine, changeTarget],
   );
 
   /** Route files (picked, dropped): a .shz opens, anything else is imported. */
@@ -1413,6 +1435,7 @@ export function App() {
       cuts.opened(null);
       layOutFewest(false);
       setDocName(null);
+      changeTarget(null);
       fileHandle.current = undefined;
       setSavedLogLen(r.scene.state.log_len);
       markClean(r.scene.state.log_hash);
@@ -1452,10 +1475,12 @@ export function App() {
   );
   /** File > Save and Save As. How it ended, for the question over unsaved changes (#120): `signal` gives up on a save not yet written, and `queued` is a save asked for from inside the edit queue, which waiting for the queue would stop for good. */
   const save = useCallback(
-    async (as: boolean, o: { signal?: AbortSignal; queued?: boolean } = {}): Promise<SaveResult> => {
+    async (as: boolean, o: { signal?: AbortSignal; queued?: boolean; share?: string; report?: boolean } = {}): Promise<SaveResult> => {
       const k = kernelRef.current;
       if (!k) return "failed";
       try {
+        const target = o.share ?? (as ? null : sharedRef.current);
+        const epoch = documentEpoch.current;
         const untitled = !docNameRef.current;
         const name = `${docNameRef.current ? stem(docNameRef.current) : "Untitled"}.shz`;
         // What the file holds: the model as it is when it is serialised. A change that lands
@@ -1471,7 +1496,7 @@ export function App() {
         // first and the dialog after, as before (saveFileLate). Save As starts in the folder of
         // the file the model has (#71); in a browser with no picker it asks the name (never a
         // download under a name nobody chose).
-        const res = await saveFileLate(name, SHZ, as ? undefined : fileHandle.current, { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, async () => {
+        const serialize = async () => {
           // Keep the picker on the click. The worker may still be waiting to build
           // the last typed value or recording the settings of a replacement part.
           const manager = pluginsRef.current?.manager;
@@ -1488,8 +1513,22 @@ export function App() {
           written = live.current.scene?.state;
           size = bytes.length;
           return bytes;
-        });
+        };
+        let destination: SharedProject | null = null;
+        let res: import("./io/files").Saved | null;
+        if (target) {
+          const { writeShared } = await import("./io/sharedProjects");
+          const bytes = await serialize();
+          if (epoch !== documentEpoch.current || o.signal?.aborted) return "cancelled";
+          destination = await writeShared(target, bytes, o.signal);
+          if (epoch !== documentEpoch.current) return "cancelled";
+          res = { name: destination.name + ".shz" };
+        } else {
+          res = await saveFileLate(name, SHZ, as ? undefined : fileHandle.current,
+            { beside: as ? fileHandle.current : undefined, signal: o.signal, askName: as ? askSaveName : undefined }, serialize);
+        }
         if (!res) return "cancelled";
+        changeTarget(destination);
         const writtenLen = written?.log_len ?? null;
         const writtenHash = written?.log_hash ?? null;
         setDocName(res.name);
@@ -1510,15 +1549,16 @@ export function App() {
         if (changed) scheduleAutosave();
         const kb = `${(size / 1024).toFixed(0)} KB`;
         // A download says where it went: no dialog of the system's showed it going.
-        const saved = res.downloaded ? `Saved ${res.name} to your browser's downloads (${kb}): this browser cannot ask where to put it.${untitled && !as ? " Save As names it." : ""}` : `Saved ${res.name} (${kb}).`;
+        const saved = destination ? `Saved ${destination.name} to Home Assistant · revision ${destination.rev}.` : res.downloaded ? `Saved ${res.name} to your browser's downloads (${kb}): this browser cannot ask where to put it.${untitled && !as ? " Save As names it." : ""}` : `Saved ${res.name} (${kb}).`;
         setMessage({ text: changed ? `${saved} The model changed while it was being saved, so it is still marked unsaved.` : saved, error: false });
         return "saved";
       } catch (e) {
+        if (o.report) throw e;
         setMessage({ text: `Could not save: ${e instanceof Error ? e.message : String(e)}`, error: true });
         return "failed";
       }
     },
-    [askSaveName, markClean, scheduleAutosave],
+    [askSaveName, markClean, scheduleAutosave, changeTarget],
   );
   saveRef.current = save;
 
@@ -4404,6 +4444,7 @@ export function App() {
         // Next to Open, where #44 looked for it (and where macOS and Windows apps keep it).
         { label: "Close", title: "Close this model and start an empty one (asks first if there are unsaved changes)", onSelect: () => void newDocument("close") },
         { label: "Save", keys: "Ctrl+S", onSelect: () => void save(false) },
+        ...(location.pathname.includes("/api/hassio_ingress/") ? [{ label: "Home Assistant projects…", onSelect: () => setSharing(true) }] : []),
         { label: "Save As…", keys: "Ctrl+Shift+S", onSelect: () => void save(true) },
         "-",
         { label: "Import…", keys: "Ctrl+I", title: "SketchUp, STL, 3MF, glTF, OBJ, DXF or SVG, as one undo step", onSelect: () => void importDialog() },
@@ -4664,6 +4705,22 @@ export function App() {
       {report ? <Deferred what="The import report" fail={(text) => { setReport(null); setMessage({ text, error: true }); }}><ImportReport report={report} onClose={() => setReport(null)} /></Deferred> : null}
       {nameRequest ? <NameDialog req={nameRequest} onClose={() => setNameRequest(null)} /> : null}
       {problemRequest ? <Deferred what="The problem dialog" fail={(text) => { setProblemRequest(null); setMessage({ text, error: true }); }}><NestProblemDialog req={problemRequest} onClose={() => setProblemRequest(null)} /></Deferred> : null}
+      {sharing && <Deferred what="Home Assistant projects" fallback={<p>Opening projects…</p>} fail={text=>{setSharing(false);setMessage({text,error:true});}}>
+        <SharedProjects current={shared} name={docName ? stem(docName) : ""} close={()=>setSharing(false)}
+          share={async name=>(await save(false,{share:name,report:true}))==="saved"}
+          open={async (project, board)=>{
+            if (!(await openBytes(project))) return false;
+            if (board) { setCutVisibleOnly(false); setAssembling(true); }
+            return true;
+          }}/>
+      </Deferred>}
+      {assembling && shared && <Deferred what="Shared assembly" fallback={<p>Opening assembly…</p>} fail={text=>{setAssembling(false);setMessage({text,error:true});}}>
+        <SharedAssembly review={gatherReview} title={shared.name+" · revision "+shared.rev} close={()=>setAssembling(false)}
+          log={cuts.log} status={cuts.status} source={cuts.benchSource} dirty={dirty}
+          device={cuts.competing} keepOpened={cuts.keepOpened} problem={nestProblem ?? cuts.problem}
+          save={async ()=>(await save(false,{report:true}))==="saved"}
+          commit={(was,next)=>{if(cutLog.current===was) cuts.change(()=>next);}}/>
+      </Deferred>}
       {unsavedPrompt ? <UnsavedDialog prompt={unsavedPrompt} /> : null}
       {settingsOpen ? <Deferred what="Settings" fail={(text) => { setSettingsOpen(false); setMessage({ text, error: true }); }}><SettingsDialog url={gate.url} status={gate.status} onUrl={gate.setUrl} onRecheck={gate.recheck} onClose={() => setSettingsOpen(false)} /></Deferred> : null}
       {plugins.dialogs}

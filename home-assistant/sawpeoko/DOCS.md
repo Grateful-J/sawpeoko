@@ -3,15 +3,24 @@
 Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTTPS. Keep **Protection mode** on. Leave the network port empty for normal use.
 
 - In **Kitchen**, enable **Cabinet generator** to create cabinets or **Room layout** to draw walls.
-- Each browser keeps its own projects. To switch devices, choose **File → Save As**, transfer the `.shz` file and choose **File → Open**.
+
+## One project for the shop
+
+1. **Designer** — Open or create the model. Choose **File → Home Assistant projects…**, give it a name and select **Save to Home Assistant**. Everyone with access to the sidebar app can read and edit it.
+2. **Cutter** — Sign in to Home Assistant and open Sawpeoko. In the same menu, choose **Open**. Check the machine setup and batch. Track the layout in **Cut list → Progress**, confirm cuts and choose **Save** before handing off. Keep CNC files separately.
+3. **Bench** — On your phone, sign in and open **Sawpeoko → File → Home Assistant projects… → Assemble**. Select a cabinet, open **Assembly steps** to find its pieces and racks, record checks or a note and tap **Save progress**. This works with the network port closed.
+
+Reopen the latest revision on each device. Save updates the whole shared project, including confirmed marks and racks. Unconfirmed unload checks stay local. If another device saved first, use **Save As** to keep a separate local copy, then reopen and compare marks with the parts. **Save As** switches future saves to that local copy.
+
+The app keeps the latest shared version in its data folder (up to 100 projects, 32 MiB each, 512 MiB total). Back up the app and keep periodic local copies. Existing browser projects stay local until you share them.
 
 ## Phone cards (optional)
 
 A keyboard scanner works with plain labels. For camera links, use a trusted network only. Anyone who can reach the port and has a label link can read that card. HTTP is unencrypted. Never forward this port to the internet.
 
 1. In **Configuration**, set `phone_origin` to `http://homeassistant.local:8765` without a trailing slash. Under **Network**, set **8080/tcp** to `8765`. Leave `allow_direct_editor` off. Save and restart.
-2. From the sidebar, save CNC files with **Include batch index**. In **Shop Mode → Parts & labels**, check the address, select **Send to phones**, then **Print labels**.
-3. Test one label before printing the batch. The base address returns 404 by design. Send again after edits or reopening the panel.
+2. From the sidebar, save CNC files with **Include batch index**. In **Shop Mode → Parts & labels**, check the address, select **Send to phones**.
+3. Scan the on-screen test label on shop Wi-Fi, then choose **Print labels**. The base address returns 404 by design. Send again after edits or reopening the panel.
 
 A card shows where the part is, then its cabinet's assembly steps with this part's step marked, then the cabinet's hardware guides. The steps go only when the open project's cabinets match the batch; otherwise the app says so and sends the parts without them.
 

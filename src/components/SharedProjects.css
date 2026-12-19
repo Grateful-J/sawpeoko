@@ -1,0 +1,9 @@
+dialog.shared-projects{width:min(35rem,94vw);max-width:96vw;max-height:90dvh;box-sizing:border-box;overflow:auto;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1rem;font-size:15px;overflow-wrap:anywhere}
+.shared-projects::backdrop{background:#0008}
+.shared-projects > :is(header,section:not(.production),form){display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.shared-projects :is(input,.btn){box-sizing:border-box;min-height:42px;font-size:15px;max-width:100%;margin:0}
+.shared-projects input{display:block;width:100%;margin-top:5px}
+.shared-projects form{align-items:flex-end;margin-bottom:12px}
+.shared-projects>form label,.shared-projects>section:not(.production)>div{flex:1 1 12rem;min-width:0}
+.shared-projects>section:not(.production){border-top:1px solid var(--line);padding:12px 0}
+.shared-projects [role=alert]{color:var(--warn)}

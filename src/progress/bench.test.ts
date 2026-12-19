@@ -38,6 +38,23 @@ async function open({ source, log }: ReturnType<typeof fixture>) {
 }
 
 describe("production board", () => {
+  it("withholds phone instructions for interrupted work, changed kits and unverified labels", async () => {
+    const { instructions } = await import("./phonePlans");
+    const f = fixture();
+    const { row } = await open(f);
+    const current = row(f.log);
+    const status = statusOf(f.log, f.source.wants);
+    const review = vi.fn(async () => null);
+    for (const invalid of [
+      { ...current, changed: true },
+      { ...current, log: { ...f.log, interrupted: 1 } },
+      { ...current, parts: current.parts.map(p => ({ ...p, label: undefined })) },
+    ]) expect(await instructions(review, invalid, f.source, status)).toBeNull();
+    expect(review).not.toHaveBeenCalled();
+    expect(await instructions(review, current, f.source, status)).toBeNull();
+    expect(review).toHaveBeenCalledOnce();
+  });
+
   it("packs from physical pieces by owner, including omitted fronts, without counting strips or shared tools twice", async () => {
     const f = fixture();
     const [side, front, back] = f.source.list.rows;

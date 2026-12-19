@@ -13,9 +13,19 @@ Use [Home Assistant OS](https://www.home-assistant.io/apps/) on 64-bit ARM or x8
 
 ## Use and update
 
-- In **Kitchen**, enable **Cabinet generator** or **Room layout**. Projects stay in each browser. Choose **File → Save As** to keep a `.shz` copy, then **File → Open** on another device.
+- In **Kitchen**, enable **Cabinet generator** or **Room layout**.
 - Optional [phone cards and QR labels](../home-assistant/sawpeoko/DOCS.md#phone-cards-optional) require a separate network port. Leave this off for sidebar use.
 - Save your projects and back up the app before choosing **Settings → Apps → Sawpeoko → Update**. Simulate CNC files in Carbide Create and test on scrap before cutting.
+
+## One project for the shop
+
+1. **Designer** — Open or create the model. Choose **File → Home Assistant projects…**, give it a name and select **Save to Home Assistant**. Everyone with access to the sidebar app can read and edit it.
+2. **Cutter** — Sign in to Home Assistant and open Sawpeoko. In the same menu, choose **Open**. Check the machine setup and batch. Track the layout in **Cut list → Progress**, confirm cuts and choose **Save** before handing off. Keep CNC files separately.
+3. **Bench** — On your phone, sign in and open **Sawpeoko → File → Home Assistant projects… → Assemble**. Select a cabinet, open **Assembly steps** to find its pieces and racks, record checks or a note and tap **Save progress**. This works with the network port closed.
+
+Reopen the latest revision on each device. Save updates the whole shared project, including confirmed marks and racks. Unconfirmed unload checks stay local. If another device saved first, use **Save As** to keep a separate local copy, then reopen and compare marks with the parts. **Save As** switches future saves to that local copy.
+
+The app keeps the latest shared version in its data folder (up to 100 projects, 32 MiB each, 512 MiB total). Back up the app and keep periodic local copies. Existing browser projects stay local until you share them.
 
 ## Moving from a local install
 
