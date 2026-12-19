@@ -11,7 +11,7 @@ type Props = {
   open: (source: SharedProject, assemble: boolean) => Promise<boolean>;
 };
 
-const explain = (e: unknown) => (e instanceof Error && e.name !== "TypeError" ? e.message : "Check the Home Assistant connection and refresh.");
+const explain = (e: unknown) => (e instanceof Error && !["TypeError", "TimeoutError"].includes(e.name) ? e.message : "Check the Home Assistant connection and refresh.");
 
 export default function SharedProjects({ current, name, close, share, open }: Props) {
   const [rows, setRows] = useState<SharedProject[]>();

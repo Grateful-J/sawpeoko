@@ -38,6 +38,11 @@ function checked(p: SharedProject): SharedProject {
   return p;
 }
 
+function deadline(ms: number, caller?: AbortSignal) {
+  const limit = AbortSignal.timeout(ms);
+  return caller ? AbortSignal.any([caller, limit]) : limit;
+}
+
 async function request(name?: string, version?: string, bytes?: Uint8Array, signal?: AbortSignal) {
   const url = new URL("api/projects", document.baseURI);
   if (name !== undefined) url.search = new URLSearchParams({ name, version: version ?? "new" }).toString();
@@ -45,13 +50,20 @@ async function request(name?: string, version?: string, bytes?: Uint8Array, sign
     mode: "same-origin",
     cache: "no-store",
     redirect: "error",
-    signal,
+    signal: deadline(name ? 90000 : 15000, signal),
     ...(bytes && { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: bytes.slice() }),
   });
   if (!res.ok) {
     if (res.status === 409 && !bytes) throw new Error("The shared copy changed. Refresh the list and choose the project again.");
     if (res.status === 404 || res.status === 401 || res.status === 403) throw new Error("Open the updated Sawpeoko app from Home Assistant’s sidebar.");
-    throw new Error((await res.text()).slice(0, 220) || "Check the connection to Home Assistant.");
+    const fallback = res.status === 409 ? "Check the latest shared project. Use Save As to keep local edits." : "Check the connection to Home Assistant.";
+    const mime = res.headers.get("Content-Type")?.split(";")[0];
+    if (mime && mime !== "text/plain") throw new Error(fallback);
+    const message = await bounded(res, 1024, fallback).catch(() => {
+      throw new Error(fallback);
+    });
+    const text = new TextDecoder().decode(message).trim();
+    throw new Error(text && !text.includes("<") ? text.slice(0, 220) : fallback);
   }
   const expected = !bytes && name ? "application/octet-stream" : "application/json";
   if (res.headers.get("Content-Type")?.split(";")[0] !== expected) throw new Error("Sign in to Home Assistant and reopen Sawpeoko.");
@@ -98,9 +110,9 @@ export async function sharedList(signal?: AbortSignal) {
   return rows;
 }
 
-export async function readShared(project: SharedProject) {
+export async function readShared(project: SharedProject, signal?: AbortSignal) {
   checked(project);
-  const res = await request(project.name, project.version, undefined, AbortSignal.timeout(90000));
+  const res = await request(project.name, project.version, undefined, signal);
   const incomplete = "Incomplete project. Refresh and try again.";
   const bytes = await bounded(res, project.size, incomplete);
   if (bytes.length !== project.size || sha256Hex(bytes) !== project.hash) throw new Error(incomplete);
@@ -112,14 +124,32 @@ export async function writeShared(target: string | SharedProject, bytes: Uint8Ar
   const name = typeof target === "string" ? target : target.name;
   const old = typeof target === "string" ? null : checked(target);
   if (!validName(name)) throw new Error("Use a project name of 1 to 96 characters without file punctuation.");
-  const saved = checked(await metadata(await request(name, old?.version, bytes, signal), 1));
-  if (
-    saved.name !== name ||
-    saved.rev !== (old?.rev ?? 0) + 1 ||
-    saved.version === old?.version ||
-    saved.size !== bytes.length ||
-    saved.hash !== sha256Hex(bytes)
-  )
-    throw new Error("Save could not be verified. Check the latest shared copy.");
-  return saved;
+  const matches = (saved: SharedProject) =>
+    saved.name === name &&
+    saved.rev === (old?.rev ?? 0) + 1 &&
+    saved.version !== old?.version &&
+    saved.size === bytes.length &&
+    saved.hash === sha256Hex(bytes);
+  try {
+    const saved = checked(await metadata(await request(name, old?.version, bytes, signal), 1));
+    if (!matches(saved)) throw new Error("Save could not be verified. Check the latest shared copy.");
+    return saved;
+  } catch (e) {
+    // A lost reply can follow a successful write. Never repeat the PUT, guess from
+    // the name alone, or recover over a deliberate cancellation or a server refusal.
+    signal?.throwIfAborted();
+    if (!(e instanceof TypeError || (e instanceof DOMException && e.name === "TimeoutError"))) throw e;
+    const probe = deadline(15000, signal);
+    try {
+      const stored = (await sharedList(probe)).find(matches);
+      if (stored) {
+        await readShared(stored, probe);
+        probe.throwIfAborted();
+        return stored;
+      }
+    } catch {
+      signal?.throwIfAborted();
+    }
+    throw new Error("Could not confirm the save. Use File → Save As to keep your edits locally, then check the latest Home Assistant revision.");
+  }
 }

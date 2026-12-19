@@ -26,7 +26,8 @@ Use [Home Assistant OS](https://www.home-assistant.io/apps/) on 64-bit ARM or x8
 Use **Find a project** and check the revision before switching devices. **Save** updates the whole shared project, including confirmed marks and racks. Unconfirmed unload checks stay local.
 
 - If **Open** says the copy changed, choose **Refresh** and select the latest revision.
-- If **Save** says another device saved first, use **Save As** to keep your edits locally. Reopen the shared project and compare the marks with the parts. Future saves go to whichever copy is open.
+- If Wi-Fi drops during a save, wait while Sawpeoko checks the stored file. It never resends automatically.
+- If the save is unconfirmed or another device saved first, use **Save As** to keep your edits locally. Reopen the shared project and compare the marks with the parts. Future saves go to whichever copy is open.
 
 The app keeps the latest shared version in its data folder (up to 100 projects, 32 MiB each, 512 MiB total). Back up the app and keep periodic local copies. Existing browser projects stay local until you share them.
 

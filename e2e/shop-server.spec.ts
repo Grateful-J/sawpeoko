@@ -304,8 +304,18 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await board.getByRole("button", { name: "Close", exact: true }).click();
     await expect(board).toContainText("Unsaved");
     await board.getByRole("button", { name: "Keep editing" }).click();
+    // Home Assistant received the file, but Wi-Fi dropped the acknowledgement.
+    let uploads = 0;
+    await card.route("**/api/projects?*", async route => {
+      if (route.request().method() !== "PUT") return route.continue();
+      uploads++;
+      expect((await route.fetch({ url: route.request().url().replace(HOST, "127.0.0.1") })).ok()).toBe(true);
+      await route.abort("connectionreset");
+    });
     await save.click();
     await expect(board).toContainText("revision 3");
+    await expect(board.getByRole("button", { name: "Saved", exact: true })).toBeDisabled();
+    expect(uploads).toBe(1);
     const latest=await projects(page);
     await expect(latest).toContainText("Newer version available");
     await latest.getByRole("button",{name:"Assemble"}).click();
