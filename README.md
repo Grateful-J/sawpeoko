@@ -8,6 +8,8 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 
 [Add to Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FGrateful-J%2Fsawpeoko) · [Install, use and update Sawpeoko](docs/HOME-ASSISTANT.md)
 
+[Check assembly and print ladder cuts](docs/BUILD-CHECK.md) · [Track cuts and assembly](docs/PROGRESS.md) · [Share and back up a project](docs/HOME-ASSISTANT.md#one-project-for-the-shop)
+
 ## The shop it is built for
 
 - **Machine:** Carbide 3D Shapeoko 5 Pro, 4 x 4 bed. It has run a Carbide Compact Router, and now has the 65 mm VFD spindle ([first-day sheet](docs/SPINDLE.md)).

@@ -6,17 +6,27 @@ Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTT
 
 ## One project for the shop
 
-1. **Designer** — Open or create the model. Choose **File → Home Assistant projects…**, give it a name and select **Save to Home Assistant**. Everyone with access to the sidebar app can read and edit it.
-2. **Cutter** — Sign in to Home Assistant and open Sawpeoko. In the same menu, choose **Open**. Check the machine setup and batch. Track the layout in **Cut list → Progress**, confirm cuts and choose **Save** before handing off. Keep CNC files separately.
-3. **Bench** — On your phone, sign in and open **Sawpeoko → File → Home Assistant projects… → Assemble**. Search by cabinet or full tag such as `#12a` or `S3 #12a`. Open the result and **Assembly steps** for step links, **Hardware guides** and **Parts and racks**. **Save progress** sends checks and typed notes together, even for collapsed cabinets. Wait for **Saved** and the new revision before leaving. This works with the network port closed.
+Use the sidebar on each device. Everyone with access to this app can read and edit shared projects. Leave the network port closed for this workflow.
 
-Use **Find a project** and check the revision before switching devices. **Save** updates the whole shared project, including confirmed marks and racks. Unconfirmed unload checks stay local.
+1. **Designer** — Open the model. Choose **File → Home Assistant projects…**, enter a name and select **Save to Home Assistant**. Existing browser projects stay local until you share them.
+2. **Cutter** — Choose **File → Home Assistant projects… → Open**. Check the revision, machine setup and batch. Track the layout in **Cut list → Progress**, confirm cuts and **Save** before handing off. Keep CNC files separately. Unconfirmed unload checks stay on this device.
+3. **Bench** — On your phone choose **File → Home Assistant projects… → Assemble**. Search for the cabinet or a full tag like `S3 #12a`. Expand **Assembly steps** for step links, **Hardware guides** and **Parts and racks**. **Save progress** includes typed notes on collapsed cabinets. Wait for **Saved** and the new revision.
 
-- If **Open** says the copy changed, choose **Refresh** and select the latest revision.
-- If Wi-Fi drops during a save, wait while Sawpeoko checks the stored file. It never resends automatically.
-- If the save is unconfirmed or another device saved first, use **Save As** to keep your edits locally. Reopen the shared project and compare the marks with the parts. Future saves go to whichever copy is open.
+### Save or back up
 
-The app keeps the latest shared version in its data folder (up to 100 projects, 32 MiB each, 512 MiB total). Back up the app and keep periodic local copies. Existing browser projects stay local until you share them.
+| To do this | Choose |
+|---|---|
+| Update the open shared project, including confirmed marks and racks | **Save** |
+| Download a saved revision without switching projects | **File → Home Assistant projects… → Back up** beside that revision |
+| Keep unsaved edits in a separate local file and switch to it | **Save As** |
+
+Check your downloads for the revision number in the `.shz` filename. To restore a copy, use **File → Open…**, check the model and marks, then share it under a new name. The app keeps only the latest shared revision (100 projects, 32 MiB each, 512 MiB total). Keep Home Assistant backups too.
+
+### If the revision changes
+
+- Choose **Refresh** to see the latest copy. Use **Find a project** to narrow the list.
+- If Wi-Fi drops during a save, wait for the file check. Sawpeoko never resends automatically.
+- If the save is unconfirmed or another device saved first, use **Save As** to keep your edits. Reopen the shared project and compare marks with the physical parts before continuing.
 
 ## Phone cards (optional)
 

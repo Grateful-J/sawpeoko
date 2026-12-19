@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Shared project backups, 2026-12-19)
+
+- **Back up** downloads the saved Home Assistant revision as a checked `.shz` file. The open project, unsaved edits and future save destination stay in place.
+
 ### Improved (Production board, 2026-12-19)
 
 - Search by full tag or sheet and tag. The signed-in bench links matching steps, brings hardware guides and racks together and points frame work to the ladder plan.
