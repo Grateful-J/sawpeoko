@@ -8,6 +8,13 @@ const hud = (page: Page) => page.locator(".vp .hud");
 const hint = (page: Page) => page.locator("#hint");
 const row = (page: Page, key: string) => page.locator(`.outline li[data-row="${key}"]`);
 
+// Control-click opens the context menu on macOS and replaces the selection.
+async function selectPair(page: Page, first: string, second: string) {
+  await row(page, first).click();
+  await row(page, second).click({ modifiers: ["ControlOrMeta"] });
+  for (const key of [first, second]) await expect(row(page, key)).toHaveAttribute("aria-selected", "true");
+}
+
 type Graph = { context: number | null; nodes: { id: number; parent: number | null }[]; objects: { id: number; parent: number | null }[] };
 const graph = (page: Page) => page.evaluate(() => (window as unknown as { __sawhorse: { graph(): Graph } }).__sawhorse.graph());
 const parentOf = async (page: Page, object: number) => (await graph(page)).objects.find((o) => o.id === object)?.parent ?? null;
@@ -112,9 +119,7 @@ test("the last solid out of a group: the group goes, and the status line names i
 
 test("the selected rows move together; a drop beside rows in their own group moves nothing (#117)", async ({ page }) => {
   const vp = await threeBoxesOneGrouped(page);
-  await row(page, "o:2").click();
-  await row(page, "o:3").click({ modifiers: ["Control"] });
-  await expect(row(page, "o:3")).toHaveAttribute("aria-selected", "true");
+  await selectPair(page, "o:2", "o:3");
   // Dropped on one of their own: beside it, where they are already. Nothing happens.
   const hash = await vp.getAttribute("data-hash");
   const depth = await undoDepth(page);
@@ -132,8 +137,7 @@ test("the selected rows move together; a drop beside rows in their own group mov
   await expect(hint(page)).not.toContainText("Can't do that");
   expect(await parentOf(page, 4)).toBe(null);
   // Onto the group: both go in, as one step.
-  await row(page, "o:2").click();
-  await row(page, "o:3").click({ modifiers: ["Control"] });
+  await selectPair(page, "o:2", "o:3");
   await drag(page, row(page, "o:3"), row(page, "n:1"));
   await expect(hint(page)).toContainText("Moved 2 items into");
   await expect.poll(() => parentOf(page, 2)).toBe(1);
@@ -253,9 +257,7 @@ test("a drag with a group open puts that group back; a locked row among the sele
   // Solid 2 and the group n:2 selected, n:2 locked: dragging solid 2 moves neither.
   await row(page, "n:2").getByRole("button", { name: /^Lock/ }).click();
   await expect(hint(page)).toContainText("Locked 1 item");
-  await row(page, "o:2").click();
-  await row(page, "n:2").click({ modifiers: ["Control"] });
-  await expect(row(page, "n:2")).toHaveAttribute("aria-selected", "true");
+  await selectPair(page, "o:2", "n:2");
   await settled(page);
   const depth = await undoDepth(page);
   await drag(page, row(page, "o:2"), row(page, "n:1"));

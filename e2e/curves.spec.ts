@@ -368,11 +368,16 @@ test("lane 23b: the Eraser across a circle or a polygon, two circles moved, a pu
   await page.keyboard.press("c");
   await page.keyboard.press("c");
   await expect(hint).toContainText("Polygon (6 sides)");
-  await clickAt(page, [0, 0, 0], /grid|endpoint|axis/);
+  // Redo can leave the old centre as a From Point alignment. The sweep
+  // below must still erase a single closed 200 mm hexagon and its region.
+  await clickAt(page, [0, 0, 0], /grid|endpoint|axis|from-point/);
   await point(page, [10, 0, 0]);
   await type(page, "200");
   await expect(hint).toContainText("Polygon r 200 mm, 6 sides");
-  expect(byKind(await curves(page))).toBe("sketch:polygon");
+  const polygon = await curves(page);
+  expect(byKind(polygon)).toBe("sketch:polygon");
+  expect(polygon[0]).toMatchObject({ closed: true, segments: 6, edges: 6 });
+  expect(polygon[0].radius).toBeCloseTo(0.2, 9);
   expect(await regions(page)).toHaveLength(1);
   await page.keyboard.press("e");
   await sweep(page, inch([-0.3, -0.27, 0]), inch([0.31, 0.28, 0]));
