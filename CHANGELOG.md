@@ -9,6 +9,18 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Shop › Kreg table…** plans the 64 x 64 in Kreg bench a 4 x 4 Shapeoko stands on. Drag the spindle box, the controller, the E-stop and the laptop about and see whether each shipped cable still reaches: along the frame, only cutting across, or not at all. An E-stop at the front left corner is refused. Type your own cable's length to use it instead.
 - Shelves and drawers for each bay, the drawers on Blum runners or on no hardware at all (wood in slots). **Put it in the model** makes each cabinet a component in the cut list; the bench and machine are drawn and never cut. Not cut yet. Guide: [docs/KREG-TABLE.md](docs/KREG-TABLE.md). Sources: `docs/research/kreg-table-sources.md`.
 
+### Fixed (Assembly sheets, 2026-12-18)
+
+- With hardware holes off, or inset drawer fronts, the steps and the hardware guide no longer say the runner, plate or hook holes are drilled. They say what to drill or place by Blum's sheet, and the hardware step is no longer left out.
+
+### Added (Assembly sheets, 2026-12-18)
+
+- Assembly sheets open with a hardware guide: a page for each kind of hardware in the job, in the order it goes in, with its tools, screws, steps and sources. Drawings show where the locking-device screws go (through the tab into the box front, never up into the bottom), the drawer-face screw holes and the rear hook holes. Each cabinet's steps name the guide page for its hardware.
+
+### Tests (dog bone corner, 2026-12-18)
+
+- A scrap file for the open square at the front corners of a top: one corner as cut today, one with an ear in the side's groove and a dog bone in the top's notch, to hold side by side. No cabinet is cut this way. See `docs/HARDWARE-TESTS.md`.
+
 ### Tests (Home Assistant, 2026-12-18)
 
 - The container test serves a complete HTML page when checking sidebar access on ARM and x86.

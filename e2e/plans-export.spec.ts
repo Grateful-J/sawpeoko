@@ -76,8 +76,13 @@ test("build plans: one .zip with the install plan and the assembly sheets, both 
   const itext = ip.join("\n");
   expect(itext).toContain("Wall");
   for (const t of ["A1", "A2", "Base 1", "Base 2"]) expect(itext, `install plan has ${t}`).toContain(t);
-  // The assembly sheets: for each cabinet its page, then its steps, all under its name.
-  const ap = pdfPages(assembly);
+  // The assembly sheets: the hardware guide first, then for each cabinet its page and its steps, all under its name.
+  const all = pdfPages(assembly);
+  const guide = all.filter((p) => p.includes("Hardware guide · "));
+  expect(guide.length).toBeGreaterThan(0);
+  all.slice(0, guide.length).forEach((p) => expect(p).toContain("Hardware guide · "));
+  const ap = all.slice(guide.length);
+  expect(ap.join(" ")).toContain("Hardware guide, page ");
   const firsts = ap.flatMap((p, i) => (p.includes("From the front. Square when both diagonals across the back read") ? [i] : []));
   expect(firsts).toHaveLength(2);
   expect(firsts[0]).toBe(0);
@@ -102,7 +107,7 @@ test("build plans: one .zip with the install plan and the assembly sheets, both 
   // The kernel's tags: a row's number, with a letter when the row has more than one piece ("12a", "12a2" for a strip).
   expect(tag, "the checklist's label for Left side").toMatch(/^\d+[a-z]?\d?$/);
   expect(cells[at + 1], "its sheet").toMatch(/^[SB]\d+$/);
-  const [sheet1, steps1] = pdfCells(assembly);
+  const [sheet1, steps1] = pdfCells(assembly).slice(guide.length);
   expect(sheet1, "Base 1's sheet has the tag").toContain(tag);
   expect(steps1, "and so does its first step").toContain(tag);
 });

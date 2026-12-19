@@ -29,6 +29,7 @@ What hardware was tried against what the files cut, how it went, and what was do
 | 1/4 in sheet, 0.217 in and over | No chips on the top edge | Not cut yet |
 | 1/4 in sheet, 0.210 in | Check the top edge for chips, including at the tabs. The app now generates the same outline as the scrap probe with the Sharpro 1/4 in compression bit. | **Not cut yet.** Simulate in Carbide Create and test on scrap before using a kitchen sheet. |
 | A door from a sheet the dealer laminated, 0.780 in | No chips in the laminate: the front's edges, where a tab was, the cup's rim, the small holes. The cup 13 mm deep | Not cut yet. **Scrap file 4** |
+| The dog bone corner: an ear at the blind end of a side's groove and a dog bone in the top's notch, beside today's corner | Dry, no glue: the top drops into both sides with no rocking and its front is level with theirs. At the right corner the hole is a 1/32 in line and two slivers under 1/16 in wide; at the left it is today's 1/4 x 9/32 in. Nothing new shows on the right side's inside face | **Not cut yet.** No cabinet is cut this way. [The dog bone corner](#the-dog-bone-corner) |
 | A sheet that is not 48 x 48 in | Opens in Carbide Create at its own size | Not opened yet |
 
 Rooms, walls, uppers over bases and the panels' buttons cut nothing: there is nothing to try in scrap.
@@ -73,6 +74,38 @@ The pieces are parts of real small cabinets, through the same planner, nesting a
 
 ```bash
 HARDWARE_TEST=<folder> npx vitest run src/fit/hardware.wasm.test.ts
+```
+
+## The dog bone corner
+
+A scrap test, asked for on 2026-12-18. A round bit cannot square the blind end of a groove or the inside corner of a notch, so a top level with the end of its sides is notched back from the groove's stop and an open square is left at each front corner: 1/4 x 9/32 in. The owner saw a dog bone used for this on someone's cabinets and asked whether it could close the square without touching squareness or any other size.
+
+**No cabinet is cut this way.** The file cuts two short sides and a top from one piece of 3/4 in scrap, so the two corners can be held side by side before any cabinet code is written.
+
+| Corner | The side's groove | The top's notch | Left open |
+|---|---|---|---|
+| Left: as cut today | Stops 1/2 in from the front | 25/32 in: the stop, a 1/4 in bit and 1/32 in | 1/4 x 9/32 in |
+| Right: the proposal | The same, and an ear 9/32 in wide and 9/64 in long at its front end, along the wall the top's underside sits on | 17/32 in: the stop and 1/32 in. Its inside corner is rounded out on a circle through the corner, 1/64 in bigger in radius than the 8 mm bit | A 1/32 in line and two slivers under 1/16 in wide |
+
+The ear is cut by the 1/4 in compression bit that cuts the groove, the dog bone by the #214 that cuts the outline: two toolpaths, as for any sheet with dados. The app's own estimate puts the ear and the dog bone at under a second for the corner. The tongue, the groove's width and depth and the 1/2 in stop are the same at both corners. In front of the groove 23/64 in of wood is left at the ear, 1/2 in elsewhere.
+
+An ear at the end of a dado is an option in Mozaik ("T Bone" and "Dog Bone", Dado Corners in its online help) and Carbide Create draws dog bone corners. Pointing the ear to the front, where the top covers it, is this fork's choice and comes from no source. The 1/64 in by which each is drawn bigger than its bit is a starting value.
+
+| File | Scrap, at least | For a thickness of |
+|---|---|---|
+| `dog bone corner - 3-4 scrap 0.720` | 8 in across X, 14 in along Y | 0.700 to 0.731 in |
+| `dog bone corner - 3-4 scrap 0.752` | 8 in across X, 14 in along Y | 0.732 to 0.762 in |
+
+What to look for, in this order:
+
+1. **In Carbide Create, before cutting.** In the simulation the groove of the side nearest the front of the machine has a small ear at its left end, and the top (the part farthest back) has a round bite in its lower left corner on the screen. If either is missing the bit did not go in: stop and say so.
+2. **Dry fit.** Stand the sides up with their grooves facing each other and their grooved ends up. The side with the ear goes at the corner of the top with the round bite. The top should drop in by hand at both corners and sit level with the sides' ends and fronts.
+3. **Square.** With the top in, a square in each inside corner. The right corner should be as square as the left.
+
+To write the files again, into a folder that exists:
+
+```bash
+BONE_CORNER=<folder> npx vitest run src/fit/boneCorner.wasm.test.ts
 ```
 
 ## Adding a result
