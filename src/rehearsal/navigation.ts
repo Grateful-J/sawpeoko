@@ -18,6 +18,10 @@ export function navigation(steps: Step[], stock: StockPiece[], router: StockPiec
       if (f.tag) return byTag.get(f.tag) ?? -1;
       return f.cabinetId == null ? -1 : (first.get(f.cabinetId) ?? -1);
     },
+    stock(tag?: string) {
+      const board = tag && placed.get(tag);
+      if (board) return (board.kind === "sheet" ? "S" : "B") + board.index + (board.saw ? " · Saw" : "");
+    },
     sheet(tag?: string) {
       const board = tag && placed.get(tag);
       if (!board || board.kind !== "sheet" || board.saw) return;

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { readPdf } from "../src/cutlist/pdf";
 import { expect, test } from "@playwright/test";
 import { fld, generate, panel, start } from "./kitchen";
 
@@ -10,6 +12,8 @@ test("check a nested base and step through the installed pieces", async ({ page 
   await page.getByRole("button", { name: "Check assembly…" }).click();
   const check = page.getByRole("dialog", { name: "Check assembly" });
   await expect(check.getByText("Nested parts matched")).toBeVisible();
+  await expect(check.getByText("No discrepancies found in the checks run")).toBeVisible();
+  await expect(check.getByRole("button", { name: "Checklist PDF" })).toHaveCount(0);
   await check.getByRole("button", { name: "Assembly", exact: true }).click();
   await expect(check.getByText("Empty room", { exact: true })).toBeVisible();
   await check.getByRole("button", { name: "Bases", exact: true }).click();
@@ -31,4 +35,28 @@ test("check a nested base and step through the installed pieces", async ({ page 
   await expect(check.getByText("No ladder boards in this layout.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(check).toHaveCount(0);
+});
+
+test("print drawer findings and prevent an empty checklist", async ({ page }) => {
+  await start(page);
+  await fld(page, panel, "preset").selectOption("drawers");
+  await generate(page, "Drawer base");
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await page.getByRole("button", { name: "Nesting ›" }).click();
+  await page.getByRole("button", { name: "Check assembly…" }).click();
+  const check = page.getByRole("dialog", { name: "Check assembly" });
+  await expect(check.getByRole("button", { name: "Checklist PDF" })).toBeVisible();
+  const [pdf] = await Promise.all([page.waitForEvent("download"), check.getByRole("button", { name: "Checklist PDF" }).click()]);
+  const lines = readPdf(readFileSync((await pdf.path())!)).text.flat().join(" ");
+  expect(lines).toContain("WHOLE JOB");
+  expect(lines).toContain("Review only");
+  const filter = check.getByLabel("Filter checks");
+  await filter.fill("no-matching-part");
+  await expect(check.getByRole("button", { name: "Filtered checklist PDF" })).toBeDisabled();
+  await check.getByRole("button", { name: "Show all" }).click();
+  await filter.fill("Face mounting");
+  const [partial] = await Promise.all([page.waitForEvent("download"), check.getByRole("button", { name: "Filtered checklist PDF" }).click()]);
+  const subset = readPdf(readFileSync((await partial.path())!)).text.flat().join(" ");
+  expect(subset).toContain("FILTERED");
+  expect(subset).toContain("No through holes in box front");
 });

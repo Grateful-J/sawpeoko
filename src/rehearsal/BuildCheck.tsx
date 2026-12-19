@@ -1,4 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PDF_TYPE } from "../cutlist/pdf";
+import { saveFileLate } from "../io/files";
 import { Modal } from "../components/Modal";
 import type { SceneData } from "../kernel/types";
 import { measureJob, type MeasuredJob } from "./solids";
@@ -80,7 +82,7 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
       ) : (
         <>
           <div hidden={page !== 0}>
-            <Checks report={current.report} nav={nav} toSheet={toSheet} jump={toPart} />
+            <Checks input={current.data.input} report={current.report} nav={nav} toSheet={toSheet} jump={toPart} />
           </div>
           {page === 1 && <Walk scene={current.data.scene} report={current.report} index={index} go={go} nav={nav} toSheet={toSheet} />}
           {page === 2 && <Saw l={current.report.ladders} title={current.data.input.title} value={kerf} type={setKerf} />}
@@ -93,10 +95,16 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
 
 type Route = { index: number; step: number; tag?: string };
 type Links = { nav: ReturnType<typeof navigation>; toSheet: (tag?: string) => void };
-const Checks = memo(function Checks({ report: r, jump, nav, toSheet }: Links & { report: Report; jump: (n: number) => void }) {
+const Checks = memo(function Checks({ input, report: r, jump, nav, toSheet }: Links & { input: ReviewInput; report: Report; jump: (n: number) => void }) {
   const [term, setTerm] = useState("");
+  const layout = useMemo(() => {
+    const n = input.nesting!;
+    const sheets = n.pieces.filter(s => s.kind === "sheet");
+    const saw = sheets.filter(s => s.saw).length;
+    return `Layout ${n.hash} · ${sheets.length - saw} router · ${saw} saw · Fewer sheets ${n.fewer ? "on" : "off"}`;
+  }, [input]);
   const groups = useMemo(() => {
-    const rows = r.findings.filter((f) => containsWords([f.kind, f.item, f.text].join(" "), term));
+    const rows = r.findings.filter((f) => containsWords([f.kind, f.item, f.text, nav.stock(f.tag)].join(" "), term));
     const byKind = new Map<string, typeof rows>();
     for (const row of rows) {
       const group = byKind.get(row.kind);
@@ -104,15 +112,36 @@ const Checks = memo(function Checks({ report: r, jump, nav, toSheet }: Links & {
       else byKind.set(row.kind, [row]);
     }
     return { rows, byKind };
-  }, [r, term]);
+  }, [r, term, nav]);
   const searching = !!term.trim();
+  const [printing, print] = useState(false);
+  const [error, fail] = useState("");
+  async function saveChecks() {
+    print(true);
+    fail("");
+    try {
+      const name = searching ? "Filtered assembly checklist.pdf" : "Assembly checklist.pdf";
+      await saveFileLate(name, PDF_TYPE, undefined, {}, async () => {
+        const { checklist } = await import("./checklist").catch(() => { throw Error("Could not load the checklist. Reopen Check assembly and try again."); });
+        const job = { title: input.title, now: input.now, layout, total: r.findings.length, filter: term };
+        return checklist(job, groups.byKind, nav);
+      });
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      print(false);
+    }
+  }
   return (
     <>
       <div className="line review-tools">
         <h2>{r.findings.length ? r.findings.length + " items to review" : "No discrepancies found in the checks run"}</h2>
         {r.findings.length > 0 && (
           <>
-            <input type="search" aria-label="Filter checks" placeholder="Cabinet, tag or issue" value={term} onChange={(e) => setTerm(e.target.value)} />
+            <button className="btn" disabled={!groups.rows.length || printing} onClick={() => void saveChecks()}>
+              {printing ? "Preparing PDF…" : searching ? "Filtered checklist PDF" : "Checklist PDF"}
+            </button>
+            <input type="search" aria-label="Filter checks" placeholder="Cabinet, tag, sheet or issue" value={term} onChange={(e) => setTerm(e.target.value)} />
             {searching && (
               <button className="btn" onClick={() => setTerm("")}>
                 Show all
@@ -121,6 +150,8 @@ const Checks = memo(function Checks({ report: r, jump, nav, toSheet }: Links & {
           </>
         )}
       </div>
+      {error && <p role="alert">{error}</p>}
+      <p className="review-note">{layout}</p>
       <div className="metrics" hidden={searching}>
         {[
           ["Nested parts matched", r.matched + " / " + r.total],
@@ -155,6 +186,7 @@ const Checks = memo(function Checks({ report: r, jump, nav, toSheet }: Links & {
                 <div>
                   <b>{f.item}</b>
                   <div>{f.text}</div>
+                  {!sheet && nav.stock(f.tag) && <strong>{nav.stock(f.tag)}</strong>}
                 </div>
                 {(step >= 0 || sheet) && (
                   <div className="review-actions">

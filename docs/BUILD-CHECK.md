@@ -2,7 +2,9 @@
 
 Open **Cut list → Nesting → Check assembly** on the whole job with **Visible only** off. Reopen after changing the model, stock or tooling.
 
-**Looking for a part?** Type the tag, cabinet or issue in **Filter checks**. Choose **Assembly** beside a result or use **Find a step** in the walkthrough. A sheet button opens that router sheet with the blank in blue. The operations still cover the whole sheet. Saw pieces have no router link.
+**Looking for a part?** Type the tag, cabinet, sheet or issue in **Filter checks**. Choose **Assembly** beside a result or use **Find a step** in the walkthrough. A sheet button opens that router sheet with the blank in blue. The operations still cover the whole sheet. Saw pieces have no router link.
+
+**Taking checks to the bench?** Match the layout code and sheet counts on screen. **Try for fewer sheets** can move parts and renumber sheets. Choose **Checklist PDF** for every finding or **Filtered checklist PDF** for the matches. Each page shows the scope. Reprint after a layout change.
 
 Switch views without losing the filter, saw kerf, assembly step or router operation. Closing the dialog clears these for the next job.
 
