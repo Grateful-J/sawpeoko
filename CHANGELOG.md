@@ -9,6 +9,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - **Shop › Kreg table…** plans the 64 x 64 in Kreg bench a 4 x 4 Shapeoko stands on. Drag the spindle box, the controller, the E-stop and the laptop about and see whether each shipped cable still reaches: along the frame, only cutting across, or not at all. An E-stop at the front left corner is refused. Type your own cable's length to use it instead.
 - Shelves and drawers for each bay, the drawers on Blum runners or on no hardware at all (wood in slots). **Put it in the model** makes each cabinet a component in the cut list; the bench and machine are drawn and never cut. Not cut yet. Guide: [docs/KREG-TABLE.md](docs/KREG-TABLE.md). Sources: `docs/research/kreg-table-sources.md`.
 
+### Added (phone cards, 2026-12-18)
+
+- A scanned label's phone card now shows its cabinet's assembly steps, with this part's step marked and a link to it, then the cabinet's hardware guides. **Send to phones** sends them only when the open project's cabinets match the batch; otherwise it says so and sends the parts alone.
+
 ### Fixed (Assembly sheets, 2026-12-18)
 
 - With hardware holes off, or inset drawer fronts, the steps and the hardware guide no longer say the runner, plate or hook holes are drilled. They say what to drill or place by Blum's sheet, and the hardware step is no longer left out.
@@ -20,6 +24,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Tests (dog bone corner, 2026-12-18)
 
 - A scrap file for the open square at the front corners of a top: one corner as cut today, one with an ear in the side's groove and a dog bone in the top's notch, to hold side by side. No cabinet is cut this way. See `docs/HARDWARE-TESTS.md`.
+
+### Added (Home Assistant projects, 2026-12-18)
+
+- Share a project between the designer, cutter and bench through Home Assistant’s sidebar. Open directly to assembly on a phone and save progress. Older copies cannot overwrite a newer save.
+- Find the parts and racks and read matching assembly steps on the signed-in board. Scan a read-only test card on screen before printing labels.
 
 ### Tests (Home Assistant, 2026-12-18)
 

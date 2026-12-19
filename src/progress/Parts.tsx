@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { saveFile } from "../io/files";
 import { type Units } from "../nesting/format";
 import { findTickets, ticketsOf, type Ticket } from "./tickets";
-import { findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type Shop } from "./phones";
+import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type MakeBook, type Shop } from "./phones";
 import type { CutLog } from "./record";
 import type { Status } from "./status";
 
-type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void};
+type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
 
-export default function Parts({log,units,status,commit}:Props) {
+export default function Parts({log,units,status,commit,book}:Props) {
   const [query,search]=useState("");
   const [scope,select]=useState("");
   const [message,say]=useState("");
@@ -50,10 +50,14 @@ export default function Parts({log,units,status,commit}:Props) {
     wait(true);
     say("");
     try {
-      const n=await sendToPhones(phone,log,tickets,units,stateOf);
+      // The steps go only when they were made from the nest these labels came from (bookFits).
+      const made=book ? await book().catch(()=>null) : null;
+      const fits=!!made && !stale.size && bookFits(tickets,made.book,made.tags);
+      const n=await sendToPhones(phone,log,tickets,units,stateOf,document.baseURI,fits ? made!.book : undefined);
       const address=phoneAddress(phone);
       if(address) setSent({log,address});
-      say("Sent "+n+" parts. Labels printed now open on a phone.");
+      const why=!book || fits ? "" : !made ? " Steps not sent: open the project these parts came from." : " Steps not sent: the cabinets changed since this batch. Export the batch again to send them.";
+      say("Sent "+n+" parts"+(fits ? " with their assembly steps" : "")+". Labels printed now open on a phone."+why);
     } catch(e) { say(e instanceof Error ? e.message : "Could not send the parts."); }
     finally { wait(false); }
   }
@@ -86,6 +90,7 @@ export default function Parts({log,units,status,commit}:Props) {
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
       <small>{!shop.send ? "Send from Sawpeoko in Home Assistant's sidebar." : linked ? "Labels open on a phone at "+linked+"." : "Send, then print: each label opens its card on a phone."}</small>
     </div>}
+    {linked && labels[0] && <TestLabel address={linked} ticket={labels[0]}/>}
     <p role="status">{message || (!rows.length ? "No match. Check the project and batch." : "Scan with a keyboard scanner or paste the QR text. Scans never mark a part cut.")}</p>
     <small>Only original indexed pieces with current layouts print. Match the batch and tag for identical parts.</small>
     {rows.map(t=>{
@@ -103,4 +108,26 @@ export default function Parts({log,units,status,commit}:Props) {
       </details>;
     })}
   </section>;
+}
+
+// Use the same URL and QR mode as the first printable label in this selection.
+function TestLabel({address,ticket}:{address:string;ticket:Ticket}) {
+  const link=phoneLink(address,ticket.scan);
+  const [code,setCode]=useState<{link:string;image:string}>();
+  useEffect(()=>{
+    let active=true;
+    void import("qrcode-generator").then(({default:qr})=>{
+      const symbol=qr(0,"M");
+      symbol.addData(link,"Alphanumeric");
+      symbol.make();
+      if(active) setCode({link,image:symbol.createDataURL(4)});
+    }).catch(()=>{if(active) setCode({link,image:""});});
+    return ()=>{active=false;};
+  },[link]);
+  if(code?.link!==link) return <small>Preparing a test label…</small>;
+  if(!code.image) return <small>Preview unavailable. Test one printed label first.</small>;
+  return <div>
+    <p>Test one label on shop Wi-Fi · {ticket.ref}</p>
+    <img alt="Scan to test this part card" style={{maxWidth:"100%"}} src={code.image}/>
+  </div>;
 }

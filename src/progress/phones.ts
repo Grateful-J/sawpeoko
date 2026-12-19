@@ -3,6 +3,7 @@
 // served by the shop server: anywhere else there is no box to send to and labels are as before.
 import { exactU, type Units } from "../nesting/format";
 import { metres } from "./shape";
+import type { BookTags, PhoneBook } from "../plans/phoneBook";
 import type { CutLog } from "./record";
 import type { Ticket } from "./tickets";
 
@@ -10,6 +11,8 @@ import type { Ticket } from "./tickets";
 const PHONE = /^https?:\/\/[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
 
 export type Shop = { send: boolean; phone: string | null; fixed?: boolean; parts: number };
+/** Each cabinet's assembly for the phone cards, made from the model now (src/plans/phoneBook.ts); null with no model to make it from. */
+export type MakeBook = () => Promise<{ book: PhoneBook; tags: BookTags } | null>;
 
 /** The address phones open, cleaned up, or null when it is not one. */
 export function phoneAddress(typed: string): string | null {
@@ -57,7 +60,7 @@ export function phonePart(t: Ticket, log: CutLog, units: Units, state: string) {
   const [, width, length] = s.size;
   const [x, y, pw, ph] = p.at;
   return {
-    scan: t.scan, role: t.role, name: p.name, cab: p.cab ?? "Loose", ref: t.ref,
+    scan: t.scan, role: t.role, name: p.name, cab: p.cab ?? "Loose", ref: t.ref, tag: p.tag,
     size: [l, w, thick].join(" × "), stock: p.material ?? s.stock,
     face: label?.face || "Check plan", band: label?.band || "Check assembly drawing",
     grain: grain && grain !== "none" ? ((grain === "length") !== label!.turned ? "X" : "Y") : "check stock",
@@ -67,8 +70,22 @@ export function phonePart(t: Ticket, log: CutLog, units: Units, state: string) {
   };
 }
 
-/** Sends the job's labelled parts to the box. Resolves to how many it kept; a refusal is its one line. */
-export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], units: Units, stateOf: (t: Ticket) => string, base = document.baseURI): Promise<number> {
+/**
+ * Whether the assembly book was made from the nest these labels were printed from: every labelled part the book has a label
+ * for is that piece of that cabinet, and no part of a cabinet in the book is missing from it. Else the nest changed since the
+ * batch and the steps would point at the wrong pieces: they are not sent.
+ */
+export function bookFits(rows: readonly Ticket[], book: PhoneBook, tags: BookTags): boolean {
+  const cabs = new Set(book.cabinets.map((c) => c.cab));
+  return rows.filter((t) => t.scan && !t.p.was).every(({ p }) => {
+    const got = tags.get(p.tag);
+    if (!got) return !p.cab || !cabs.has(p.cab);
+    return got.cab === p.cab && (p.name === got.name || p.name.startsWith(`${got.name}, strip `));
+  });
+}
+
+/** Sends the job's labelled parts to the box, with the assembly `book` when given. Resolves to how many it kept; a refusal is its one line. */
+export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], units: Units, stateOf: (t: Ticket) => string, base = document.baseURI, book?: PhoneBook): Promise<number> {
   const address = phoneAddress(phone);
   if (!address) throw new Error("Give the phone address as http://name:port, like http://homeassistant.local:8765.");
   const parts = rows.filter((t) => t.scan).map((t) => phonePart(t, log, units, stateOf(t)));
@@ -77,7 +94,7 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   try {
     r = await fetch(new URL("api/parts", base), {
       method: "PUT", mode: "same-origin", redirect: "error", headers: { "Content-Type": "application/json" }, cache: "no-store",
-      body: JSON.stringify({ v: 1, job: log.id, phone: address, parts }),
+      body: JSON.stringify({ v: 1, job: log.id, phone: address, parts, ...(book ? { book } : {}) }),
     });
   } catch {
     throw new Error("The box did not answer. Check Sawpeoko is started in Home Assistant.");

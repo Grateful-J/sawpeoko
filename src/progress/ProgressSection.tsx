@@ -10,6 +10,7 @@ import { metres, sameShape, type Change, type Trim } from "./shape";
 import { finishes, type Question, type SheetState, type Status, type Want } from "./status";
 import type { Kept } from "./mirror";
 import type { BenchSource, Layout } from "./useCuts";
+import type { MakeBook } from "./phones";
 import { batchCode } from "../io/batch";
 import { CompareProgress } from "./CompareProgress";
 import { Deferred } from "../components/Deferred";
@@ -21,6 +22,8 @@ const Unload = lazy(() => import("./Unload"));
 
 export interface ProgressProps {
   log: CutLog | null;
+  /** Each cabinet's assembly for the phone cards (Shop Mode, Send to phones), made from the model when asked. */
+  phoneBook?: MakeBook;
   competing?: CutLog | null;
   dirty: boolean;
   onSave: () => void;

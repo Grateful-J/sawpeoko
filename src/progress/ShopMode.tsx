@@ -107,7 +107,7 @@ export default function ShopMode(p:Props) {
         <Setup sheet={current} units={p.units}/>
       </section>}
     </>}
-    {tab==="Parts & labels" && <Parts log={log} units={p.units} status={status} commit={onConfirm}/>}
+    {tab==="Parts & labels" && <Parts log={log} units={p.units} status={status} commit={onConfirm} book={p.phoneBook}/>}
     {tab==="Remnants" && p.benchSource && <Remnants log={log} status={status} source={p.benchSource} commit={onConfirm} units={p.units}/>}
     {tab==="Pilot" && (!p.benchSource?.current || blocked || log.interrupted || status.cut.length || status.left.some(r=>r.sheet===null)
       ? <p>Track a fresh, complete uncut kitchen layout before importing.</p>

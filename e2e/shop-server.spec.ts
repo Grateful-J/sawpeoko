@@ -202,14 +202,17 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await expect(address).not.toBeEditable();
   await expect(mode).toContainText("Send, then print");
   await mode.getByRole("button", { name: "Send to phones" }).click();
-  await expect(mode.getByRole("status")).toContainText(/^Sent \d+ parts\./);
+  // The cabinet's steps go with the parts: the project open is the one the batch was cut from.
+  await expect(mode.getByRole("status")).toContainText(/^Sent \d+ parts with their assembly steps\./);
   await expect(mode).toContainText(`Labels open on a phone at http://${HOST}:${cards}.`);
+  await expect(mode.getByAltText("Scan to test this part card")).toBeVisible();
   const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Print labels/ }).click()]);
   expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
   await expect(mode.getByRole("status")).toContainText("each opening its card on a phone");
 
-  const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; role: string; rack?: string }[] }> };
+  const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; role: string; rack?: string }[]; book?: { cabinets: unknown[] } }> };
   expect(kept.phone).toBe(`http://${HOST}:${cards}`);
+  expect(Object.values(kept.jobs).map((j) => j.book?.cabinets.length)).toEqual([1]);
   const parts = Object.values(kept.jobs).flatMap((j) => j.parts);
   const racked = parts.find((p) => p.rack === "A3")!;
   expect(racked).toBeTruthy();
@@ -226,15 +229,52 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     const card = await phone.newPage();
     expect((await card.goto(`http://${HOST}:${cards}/`))?.status()).toBe(404);
     expect((await card.goto(`http://${HOST}:${cards}/api/shop`))?.status()).toBe(404);
+    expect((await card.goto(`http://${HOST}:${cards}/api/projects`))?.status()).toBe(404);
     const r = await card.goto(link);
     expect(r?.status()).toBe(200);
     await expect(card.locator(".where")).toHaveText("Rack A3");
     await expect(card.locator("h1")).toHaveText(racked.role);
+    // Then its cabinet's steps, this part's marked, and the hardware guides folded under their titles.
+    await expect(card.locator("h2.sec").first()).toContainText("Assembly · ");
+    await expect(card.locator("li.this")).not.toHaveCount(0);
+    await expect(card.locator("li#this")).toContainText("This part goes in here.");
+    await expect(card.locator("details summary").first()).toBeVisible();
     const other = parts.find((p) => p.scan !== racked.scan && !p.rack)!;
     await card.goto(`http://${HOST}:${cards}/P/${other.scan}`);
     await expect(card.locator(".where")).toHaveText("No rack saved");
     expect((await card.goto(`http://${HOST}:${cards}/P/SHOP-${"0".repeat(64)}`))?.status()).toBe(404);
     await expect(card.locator("body")).toContainText("Send to phones");
+    await mode.getByRole("button",{name:"Close",exact:true}).click();
+    async function projects(pc:Page) {
+      await pc.getByRole("button",{name:"File",exact:true}).click();
+      await pc.getByRole("menuitem",{name:"Home Assistant projects…"}).click();
+      return pc.getByRole("dialog",{name:"Home Assistant projects"});
+    }
+    const firstPC=await projects(page);
+    await firstPC.getByPlaceholder("Project name").fill("Kitchen");
+    await firstPC.getByRole("button",{name:"Save to Home Assistant"}).click();
+    await expect(firstPC).toBeHidden();
+    await open(card,`http://${HOST}:${sidebar}/api/hassio_ingress/${TOKEN}/?autosave=0&io=basic`);
+    const list=await projects(card);
+    await expect(list).toContainText("Kitchen");
+    await list.getByRole("button",{name:"Assemble"}).click();
+    const board=card.getByRole("dialog",{name:"Shared assembly"});
+    await board.locator(".production-select").first().click();
+    await board.getByText("Assembly steps",{exact:true}).click();
+    await expect(board.locator("ol")).toContainText("Check it is square");
+    await expect(board.getByText(/Rack A3/).first()).toBeVisible();
+    expect(await board.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await board.getByLabel("Location or next task").fill("At the bench");
+    await board.getByRole("button",{name:"Keep note"}).click();
+    await board.getByRole("button",{name:"Save progress"}).click();
+    await expect(board).toContainText("revision 2");
+    const latest=await projects(page);
+    await expect(latest).toContainText("Newer version available");
+    await latest.getByRole("button",{name:"Assemble"}).click();
+    const review=page.getByRole("dialog",{name:"Shared assembly"});
+    await expect(review.getByRole("alert")).toContainText("At the bench");
+    await review.getByRole("button",{name:/Replace device marks/}).click();
+    await expect(review.locator(".production-select").first()).toContainText("At the bench");
   } finally {
     await phone.close();
   }

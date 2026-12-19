@@ -1,5 +1,7 @@
 # From the design computer to the bench
 
+For one shared project, use [Home Assistant](HOME-ASSISTANT.md#one-project-for-the-shop) and save before changing devices. Use the separate-copy workflow below when working offline.
+
 ## Both computers may edit or go offline
 
 1. **Share a starting point.** Save a named project. Once the shop has a tracked plan, save again and give both computers that same `.shz`. A new, separately generated plan gets its own identity.

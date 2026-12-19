@@ -15,6 +15,7 @@
 //
 // Part cards (parts.mjs): the sidebar port takes a job's parts (PUT /api/parts); both ports show
 // a part's card at /P/<label code>. The network port only reads.
+import { projectRoutes } from "./projects.mjs";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -31,7 +32,7 @@ const gzip = promisify(gzipCallback);
 /** @typedef {(req: Req, res: Res) => unknown} Handler */
 /** @typedef {{ root: string; lan: number; ingress: number; from: string[]; data: string; phoneOrigin?: string | null; directEditor?: boolean }} Settings */
 /** @typedef {ReturnType<typeof partsStore>} Store */
-/** @typedef {{ parts?: Store | null; send?: boolean; phoneOrigin?: string | null; direct?: boolean; directEditor?: boolean }} Routes */
+/** @typedef {{ projects?: ReturnType<typeof projectRoutes>; parts?: Store | null; send?: boolean; phoneOrigin?: string | null; direct?: boolean; directEditor?: boolean }} Routes */
 
 /** The largest send: about 5,000 parts. */
 export { MOST_BYTES };
@@ -200,6 +201,11 @@ export function shopHandler(root, o = {}) {
       } catch {
         return end(res, 404);
       }
+      if (pathname === "/api/projects") {
+        if (o.direct || !o.send || !o.projects) return end(res, 404);
+        await o.projects(req, res);
+        return;
+      }
       if (o.direct) {
         // Even when recovering local work, the direct port has no shop API.
         if (!directHost || req.headers.host?.toLowerCase() !== directHost) return end(res, 404);
@@ -330,7 +336,7 @@ export async function start(s) {
   if (!index?.isFile()) throw new Error(`No built app in ${s.root}: build it with npm run ha:app.`);
   const parts = partsStore(s.data);
   const serve = shopHandler(s.root, { parts, phoneOrigin: s.phoneOrigin, direct: s.phoneOrigin !== undefined, directEditor: s.directEditor });
-  const sidebar = shopHandler(s.root, { parts, send: true, phoneOrigin: s.phoneOrigin });
+  const sidebar = shopHandler(s.root, { projects: projectRoutes(s.data), parts, send: true, phoneOrigin: s.phoneOrigin });
   /** @param {Handler} handler @param {number} port @returns {Promise<import("node:http").Server>} */
   const listen = (handler, port) =>
     new Promise((done, fail) => {
