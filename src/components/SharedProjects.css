@@ -8,12 +8,13 @@ dialog.shared-projects{width:min(35rem,94vw);max-width:96vw;max-height:90dvh;box
 .shared-projects>section:not(.production){border-top:1px solid var(--line);padding:12px 0}
 .shared-projects [role=alert]{color:var(--warn)}
 
-.shared-projects>section.project-entry>.project-actions{display:flex;gap:8px;flex:0 0 auto}
+.shared-projects>section.project-entry>.project-actions{display:flex;gap:6px;flex:0 0 auto;max-width:100%;flex-wrap:wrap}
+.shared-projects .backup-result{flex:1 1 100%}
 .shared-projects>input[type=search]{margin:0 0 12px}
 .shared-projects #shared-name-error{margin:0 0 8px}
 @media(max-width:520px){
   .shared-projects>section.project-entry>.project-actions,.shared-projects>form>.btn{flex:1 1 100%}
-  .shared-projects .project-actions .btn{flex:1}
+  .shared-projects .project-actions .btn{flex:1 0 auto;padding-inline:8px}
   .shared-projects input{font-size:16px}
 }
 

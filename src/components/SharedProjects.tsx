@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
-import { nameKey, sharedList, validName, type SharedProject } from "../io/sharedProjects";
+import { download, SHZ } from "../io/files";
+import { safeName } from "../nesting/cnc";
+import { nameKey, readShared, sharedList, validName, type SharedProject } from "../io/sharedProjects";
 import "./SharedProjects.css";
 
 type Props = {
@@ -16,13 +18,17 @@ const explain = (e: unknown) => (e instanceof Error && !["TypeError", "TimeoutEr
 export default function SharedProjects({ current, name, close, share, open }: Props) {
   const [rows, setRows] = useState<SharedProject[]>();
   const [error, say] = useState("");
-  const [busy, wait] = useState(false);
+  const [waiting, wait] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const [copy, report] = useState<{ version: string; state: "reading" | "sent" | "failed"; message: string }>();
+  const busy = waiting || copy?.state === "reading";
   const [reload, refresh] = useState(0);
   const [title, setTitle] = useState(current ? "" : name);
   const [query, find] = useState("");
   useEffect(() => {
     const request = new AbortController();
     setRows(undefined);
+    report(undefined);
     say("");
     sharedList(request.signal).then(
       (result) => {
@@ -32,12 +38,16 @@ export default function SharedProjects({ current, name, close, share, open }: Pr
         if (!request.signal.aborted) say(explain(e));
       },
     );
-    return () => request.abort();
+    return () => {
+      request.abort();
+      pending.current?.abort();
+    };
   }, [reload]);
 
   async function run(action: () => Promise<boolean>) {
     if (busy) return;
     wait(true);
+    report(undefined);
     say("");
     try {
       if (await action()) close();
@@ -46,6 +56,34 @@ export default function SharedProjects({ current, name, close, share, open }: Pr
     } finally {
       wait(false);
     }
+  }
+
+  // Read exactly the selected saved revision. Never serialize or retarget the
+  // open document, which can contain newer edits or be a different job.
+  async function backUp(p: SharedProject) {
+    if (busy || pending.current) return;
+    const { version } = p;
+    const request = new AbortController();
+    pending.current = request;
+    say("");
+    report({ version, state: "reading", message: "Checking revision " + p.rev + "…" });
+    try {
+      const { bytes } = await readShared(p, request.signal);
+      if (request.signal.aborted) return;
+      const filename = "Backup - " + safeName(p.name) + " - r" + p.rev + ".shz";
+      download(filename, bytes, SHZ.mime);
+      report({ version, state: "sent", message: "Check browser downloads for " + filename });
+    } catch (e) {
+      if (!request.signal.aborted) report({ version, state: "failed", message: explain(e) });
+    } finally {
+      pending.current = null;
+    }
+  }
+
+  function leave() {
+    if (waiting) return;
+    pending.current?.abort();
+    close();
   }
 
   const trimmed = title.trim();
@@ -64,13 +102,11 @@ export default function SharedProjects({ current, name, close, share, open }: Pr
     <Modal
       label="Home Assistant projects"
       className="shared-projects"
-      onCancel={() => {
-        if (!busy) close();
-      }}
+      onCancel={leave}
     >
       <header>
         <strong>Home Assistant projects</strong>
-        <button className="btn" onClick={close} disabled={busy}>
+        <button className="btn" onClick={leave} disabled={waiting}>
           Close
         </button>
       </header>
@@ -113,9 +149,12 @@ export default function SharedProjects({ current, name, close, share, open }: Pr
         </button>
       </header>
       {error && <p role="alert">{error}</p>}
-      {(busy || (!rows && !error)) && <p role="status">Contacting Home Assistant…</p>}
+      {(waiting || (!rows && !error)) && <p role="status">Contacting Home Assistant…</p>}
       {rows && rows.length > 0 && (
-        <input type="search" aria-label="Find shared project" placeholder="Find a project" value={query} onChange={(e) => find(e.target.value)} />
+        <>
+          <input type="search" aria-label="Find shared project" placeholder="Find a project" value={query} disabled={busy} onChange={(e) => find(e.target.value)} />
+          <small><b>Back up</b> downloads the saved revision only. Unsaved edits stay here.</small>
+        </>
       )}
       {rows?.length === 0 && <p>Nothing shared yet.</p>}
       {rows && rows.length > 0 && filtered?.length === 0 && (
@@ -151,7 +190,11 @@ export default function SharedProjects({ current, name, close, share, open }: Pr
             <button className="btn" disabled={busy} onClick={() => void run(() => open(p, true))}>
               Assemble
             </button>
+            <button className="btn" disabled={busy} onClick={() => void backUp(p)}>
+              Back up
+            </button>
           </div>
+          {copy?.version === p.version && <small className="backup-result" role={copy.state === "failed" ? "alert" : "status"}>{copy.message}</small>}
         </section>
       ))}
     </Modal>

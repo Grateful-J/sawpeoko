@@ -407,3 +407,67 @@ test("saving on the way to Assemble follows the saved revision and stale rows ca
     await phone.close();
   }
 });
+
+test("back up a shared revision without changing the editor, its unsaved work or the next save", async ({ page, browser }) => {
+  test.setTimeout(90000);
+  const url = `http://${HOST}:${sidebar}/api/hassio_ingress/${TOKEN}/?autosave=0&io=basic`;
+  const name = "Shop backup";
+  await open(page, url);
+  await box(page);
+  const menu = async () => {
+    await page.getByRole("button", { name: "File", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Home Assistant projects…" }).click();
+  };
+  const list = page.getByRole("dialog", { name: "Home Assistant projects" });
+  const row = list.locator("section").filter({ hasText: name });
+  const backup = row.getByRole("button", { name: "Back up" });
+  await menu();
+  await list.getByPlaceholder("Project name").fill(name);
+  const [created] = await Promise.all([
+    page.waitForRequest(r => r.method() === "PUT" && r.url().includes("/api/projects?")),
+    list.getByRole("button", { name: "Save to Home Assistant" }).click(),
+  ]);
+  await expect(list).toBeHidden();
+  await box(page, "30,20", "15");
+  await expect(page.locator("main.vp")).toHaveAttribute("data-objects", "2");
+  await menu();
+  await expect(backup).toBeVisible();
+  const downloads: string[] = [];
+  page.on("download", d => downloads.push(d.suggestedFilename()));
+  const path = "**/api/projects?*";
+  await page.route(path, r => r.fulfill({ status: 409 }), { times: 1 });
+  await backup.click();
+  await expect(row.getByRole("alert")).toContainText("Refresh");
+  await page.route(path, r => r.fulfill({ contentType: "application/octet-stream", body: Buffer.from("short") }), { times: 1 });
+  await backup.click();
+  await expect(row.getByRole("alert")).toContainText("Incomplete");
+  await page.setViewportSize({ width: 320, height: 720 });
+  const [copy] = await Promise.all([page.waitForEvent("download"), backup.click()]);
+  expect(downloads).toEqual(["Backup - Shop backup - r1.shz"]);
+  const bytes = readFileSync(await copy.path());
+  expect(bytes.equals(created.postDataBuffer()!)).toBe(true);
+  await expect(row.getByRole("status")).toContainText("downloads");
+  expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await list.getByRole("button", { name: "Close" }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("main.vp")).toHaveAttribute("data-objects", "2");
+  await page.keyboard.press("Control+s");
+  await expect(page.locator("#hint")).toContainText("revision 2");
+  await menu();
+  await expect(row).toContainText("Revision 2");
+  await page.route(path, () => {});
+  await backup.click();
+  await expect(row.getByRole("status")).toContainText("Checking");
+  await list.getByRole("button", { name: "Close" }).click();
+  await expect(list).toBeHidden();
+
+  const fresh = await browser.newPage();
+  try {
+    await open(fresh, url);
+    await fresh.getByTestId("file-input").setInputFiles({ name: copy.suggestedFilename(), mimeType: "application/vnd.sawhorse.shz", buffer: bytes });
+    await expect(fresh.locator("main.vp")).toHaveAttribute("data-objects", "1");
+  } finally {
+    await fresh.close();
+  }
+  expect(downloads).toHaveLength(1);
+});
