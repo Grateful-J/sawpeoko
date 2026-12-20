@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Ticket } from "./tickets";
+import { bench, readFlags, type Flags } from "./phoneFlags";
 
 type Report = { state: string; note: string; at: string };
 type Row = { ticket: Ticket; report: Report };
@@ -29,9 +30,9 @@ function historyPage(data:History):History {
   return data;
 }
 
-type Props = {pair:boolean; job:string; tickets:Ticket[]; find:(scan:string)=>void};
+type Props = {pair:boolean; job:string; tickets:Ticket[]; find:(scan:string)=>void; onChange?:(flags:Flags)=>void};
 
-export default function PhoneReports({pair,job,tickets,find}:Props) {
+export default function PhoneReports({pair,job,tickets,find,onChange}:Props) {
   const [busy,wait] = useState(false);
   const [code,setCode] = useState("");
   const [message,say] = useState("");
@@ -56,10 +57,7 @@ export default function PhoneReports({pair,job,tickets,find}:Props) {
     if (action!=="history") setRows(undefined);
     setHistory(undefined);
     try {
-      const response = await fetch(new URL("api/bench", document.baseURI), {
-        method:"POST", mode:"same-origin", redirect:"error", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({job,action,before}), signal, cache:"no-store",
-      });
+      const response = await bench({job,action,before},signal);
       if (signal?.aborted) return;
       if (!response.ok) {
         say(response.status===404 ? "Send these parts from the updated Home Assistant sidebar first." : "Check the shop connection and refresh.");
@@ -72,6 +70,7 @@ export default function PhoneReports({pair,job,tickets,find}:Props) {
         return;
       }
       const reports = readReports(data.reports, tickets);
+      onChange?.(readFlags(data.reports));
       if (action==="invite") {
         if (typeof data.code!=="string" || !/^\d{8}$/.test(data.code)) throw new Error();
         setCode(data.code);
@@ -80,6 +79,22 @@ export default function PhoneReports({pair,job,tickets,find}:Props) {
       say(action==="revoke" ? "All phones unpaired for this job." : "Checked at " + new Date().toLocaleTimeString());
     } catch { if (!signal?.aborted) say("Could not verify the update. Refresh before continuing."); }
     finally { if (!signal?.aborted) wait(false); }
+  }
+  async function clear(scan:string) {
+    wait(true);
+    say("");
+    try {
+      const response = await bench({job,action:"clear",scan});
+      if (!response.ok) {
+        say(((await response.text().catch(()=>"")).trim().split("\n")[0] || "Could not clear the flag. Refresh.").slice(0,200));
+        return;
+      }
+      const data = await response.json();
+      setRows(readReports(data.reports, tickets));
+      onChange?.(readFlags(data.reports));
+      say("Flag cleared. Phones show the piece as Open.");
+    } catch { say("Could not verify the update. Refresh before continuing."); }
+    finally { wait(false); }
   }
   return <fieldset style={{minWidth:0, marginBlock:12}}>
     <legend>Phone updates · This job</legend>
@@ -107,6 +122,7 @@ export default function PhoneReports({pair,job,tickets,find}:Props) {
         <button className="btn" onClick={()=>find(t.scan)}>{t.p.name} · {t.p.cab || "Loose"}</button>
         <b>{r.state}</b> · {t.ref} · {new Date(r.at).toLocaleString()}
         {r.note && <span> · {r.note}</span>}
+        {(r.state==="Broken" || r.state==="Needs re-pass") && <button className="btn" disabled={busy} onClick={()=>void clear(t.scan)}>Clear flag</button>}
       </p>)}
     </>}
   </fieldset>;

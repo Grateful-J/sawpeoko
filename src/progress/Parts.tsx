@@ -8,15 +8,17 @@ import { PUBLIC_CARD, bookFits, findShop, guessPhone, phoneAddress, phoneLink, s
 import { batchCode } from "../io/batch";
 import type { CutLog, LogSheet } from "./record";
 import type { Status } from "./status";
+import { flagged, needsLook, type Flags } from "./phoneFlags";
 
 const B1Printer = lazy(() => import("./B1Printer"));
 
 const PhoneReports = lazy(() => import("./PhoneReports"));
 
-type Props = {request:number; busy:boolean; wait:(value:boolean)=>void; order:LogSheet[]; initial?:number; choose:(no:number)=>void; log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
+type Props = {request:number; busy:boolean; wait:(value:boolean)=>void; order:LogSheet[]; initial?:number; choose:(no:number)=>void; log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook; flags?:Flags|null; onFlags?:(flags:Flags)=>void; reportsRequest?:number};
 
-export default function Parts({request,busy,wait,order,initial,choose,log,units,status,commit,book}:Props) {
+export default function Parts({request,busy,wait,order,initial,choose,log,units,status,commit,book,flags,onFlags,reportsRequest}:Props) {
   const [reports,showReports]=useState(false);
+  const [phonesOpen,openPhones]=useState(false);
   const [query,search]=useState("");
   const [scope,select]=useState(initial ? String(initial) : "");
   const [batch,setBatch]=useState(()=>log.sheets.find(s=>s.no===initial)?.batch ?? "");
@@ -48,6 +50,12 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     });
     return ()=>{live=false;};
   },[attempt]);
+  // The header's button (ShopMode) asks for the reports: open the fold and the list.
+  useEffect(()=>{
+    if(!reportsRequest) return;
+    openPhones(true);
+    showReports(true);
+  },[reportsRequest]);
   // Keep every physical piece searchable, even older sheets without a saved step.
   const sheets=useMemo(()=>{
     const ordered=new Set(order);
@@ -56,6 +64,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
   const batches=useMemo(()=>[...new Set(sheets.map(s=>s.batch).filter((b): b is string=>!!b))],[sheets]);
   const run=useMemo(()=>sheets.filter(s=>!batch || s.batch===batch),[sheets,batch]);
   const tickets=useMemo(()=>ticketsOf(sheets),[sheets]);
+  const toCheck=flagged(flags,tickets.map(t=>t.scan));
   const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>(!batch || t.s.batch===batch) && (!scope || String(t.s.no)===scope)),[log,query,tickets,scope,batch]);
   const stale=useMemo(()=>new Set(status.stale.map(r=>r.sheet.no)),[status.stale]);
   const questions=useMemo(()=>new Set(status.questions.map(q=>q.part.id)),[status.questions]);
@@ -186,8 +195,8 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     {printer && !pending && tickets.some(t=>t.scan) && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
       <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={destination} testLink={shop?.panel && !linked ? send : undefined} prepare={automatic ? publish : undefined} pdf={ticket=>void print([ticket])} busy={busy} wait={wait}/>
     </Deferred>}
-    {shop && (!shop.fixed || shop.send || shop.records) && <details className="shop-phones">
-      <summary>{shop.fixed ? "Phone reports" : "Phone cards & reports (optional)"}</summary>
+    {shop && (!shop.fixed || shop.send || shop.records) && <details className="shop-phones" open={phonesOpen} onToggle={e=>openPhones(e.currentTarget.open)}>
+      <summary>{shop.fixed ? "Phone reports" : "Phone cards & reports (optional)"}{toCheck>0 && " · "+toCheck+" to check"}</summary>
       {!shop.fixed && <div className="btnrow">
       <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} readOnly={shop.fixed} disabled={busy} onChange={e=>{setPhone(e.target.value);setSent(null);say("");}}/></label>
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
@@ -195,7 +204,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     </div>}
     {shop?.records && <button className="btn" disabled={busy} aria-expanded={reports} onClick={()=>showReports(!reports)}>Phone updates</button>}
     {shop?.records && reports && <Deferred what="Phone updates" fallback={<p>Loading phone updates…</p>} fail={error=>{showReports(false);say(error);}}>
-      <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{findScan(scan);showReports(false);}}/>
+      <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{findScan(scan);showReports(false);}} onChange={onFlags}/>
     </Deferred>}
     {linked && !shop?.panel && labels[0] && <TestLabel address={destination ?? linked} ticket={labels[0]}/>}
     </details>}
@@ -204,8 +213,10 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     {rows.map(t=>{
       const {s,p,ref,role,key,bag}=t;
       const state=stateOf(t);
+      const flag=flags?.get(t.scan);
       return <details key={p.id} className="cuts-now" open={rows.length===1}>
-        <summary><b>{p.name} · {p.cab || "Loose"}</b> · {state} · {role} {log.places?.[key]}<div className="cuts-file">{ref}</div></summary>
+        <summary><b>{p.name} · {p.cab || "Loose"}</b> · {state} · {role} {log.places?.[key]}{needsLook(flag) && <b> · Phone · {flag.state}</b>}<div className="cuts-file">{ref}</div></summary>
+        {flag && <p>Phone report · {flag.state} · {new Date(flag.at).toLocaleString()}{flag.note && " · "+flag.note}</p>}
         {p.originalTag && <p>Original pilot tag #{p.originalTag} · Relabel #{p.tag}</p>}
         {p.shop && <p className="cuts-file">Kit {p.shop.kit} · Part {p.shop.part}</p>}
         <p>{p.material ?? s.stock} · {t.label?.face}</p>
