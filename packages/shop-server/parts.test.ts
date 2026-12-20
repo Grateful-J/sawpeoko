@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cardHtml, MOST_JOBS, MOST_PARTS, partsStore, sendable, StoreUnavailable } from "./parts.mjs";
 import { homeAssistantSettings, phoneAccess, settings, shopHandler } from "./server.mjs";
@@ -346,6 +347,69 @@ describe("assembly books", () => {
     kept.jobs.Kitchen.book.cabinets[0].steps[1].tags = ["2a b"];
     writeFileSync(path, JSON.stringify(kept));
     await expect(partsStore(data).find(code(1))).rejects.toBeInstanceOf(StoreUnavailable);
+  });
+});
+
+/** The book with pictures: a whole cabinet, one piece over it, and a picture for two of its steps. */
+const drawn = () => {
+  const b = book() as ReturnType<typeof book> & { cabinets: Record<string, unknown>[] };
+  const [cab] = b.cabinets;
+  cab.pics = [["aM10 10l100 0 0 100z"], ["eM10 10l50 0 0 50z"], ["bM0 0h9v9h-9z", "jM5 5L9 9", "kM1 1l4 0 0 4z"]];
+  cab.whole = 0;
+  cab.places = [{ tags: ["2b"], name: "Shelf 2", pic: 1, at: [40, 30] }];
+  Object.assign(b.cabinets[0].steps[0], { pic: 2, marks: [[300, 200, "1a"]] });
+  Object.assign(b.cabinets[0].steps[1], { pic: 2, guides: ["runners"] });
+  return b;
+};
+
+describe("pictures", () => {
+  it("are kept apart from parts.json, once, and go when no job has them", async () => {
+    const data = join(dir, "picture-files");
+    const store = partsStore(data);
+    await store.send(job([part(1, { tag: "2b" })], { book: drawn() }));
+    await store.send(job([part(2, { tag: "2b" })], { job: "Bar", book: drawn() }));
+    const files = () => readdirSync(join(data, "pictures"));
+    expect(files()).toHaveLength(1);
+    const kept = readFileSync(join(data, "parts.json"), "utf8");
+    expect(kept).not.toContain("M10 10");
+    expect(JSON.parse(kept).jobs.Kitchen.pictures + ".json.gz").toBe(files()[0]);
+    // A box that restarts shows them again.
+    expect((await partsStore(data).find(code(1)))?.pics).toEqual(sendable(job([part(1)], { book: drawn() })).book!.cabinets[0].pics);
+    await store.send(job([part(1, { tag: "2b" })], { book: book() }));
+    expect(files()).toHaveLength(1);
+    await store.send(job([part(2, { tag: "2b" })], { job: "Bar" }));
+    expect(files()).toHaveLength(0);
+  });
+
+  it("lost or damaged leave the steps in words", async () => {
+    const data = join(dir, "picture-damage");
+    const store = partsStore(data);
+    await store.send(job([part(1, { tag: "2b" })], { book: drawn() }));
+    const file = join(data, "pictures", readdirSync(join(data, "pictures"))[0]);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const bad of [Buffer.from("not gzip"), gzipSync(JSON.stringify([[['aM1 1"/><script>alert(1)</script>']]])), null]) {
+      if (bad) writeFileSync(file, bad);
+      else rmSync(file);
+      const html = cardHtml((await partsStore(data).find(code(1)))!);
+      expect(html).toContain("Slide the shelf in.");
+      expect(html).not.toContain('class="pic"');
+      expect(html).not.toContain("<script");
+    }
+    log.mockRestore();
+  });
+
+  it("that are not a drawing are refused, with one line", () => {
+    const spoiled = (f: (cab: Record<string, unknown> & { steps: Record<string, unknown>[] }) => void) => { const b = drawn(); f(b.cabinets[0] as never); return refusal(b); };
+    for (const shape of ['aM1 1"/><script>', "zM1 1l2 2 3 3z", "a1 1", "aM1 1url(x)", 5])
+      expect(spoiled((c) => { c.pics = [[shape], [], []]; }), String(shape)).toThrow(/A picture in the assembly is not a drawing/);
+    expect(spoiled((c) => { c.pics = "x"; })).toThrow(/pictures are not a list/);
+    expect(spoiled((c) => { c.whole = 3; })).toThrow(/names a picture that was not sent/);
+    expect(spoiled((c) => { c.steps[0].pic = -1; })).toThrow(/names a picture that was not sent/);
+    expect(spoiled((c) => { c.steps[0].marks = [[9999, 1, "x"]]; })).toThrow(/label has no place on it/);
+    expect(spoiled((c) => { c.steps[0].marks = [[1, 1, "a\nb"]]; })).toThrow(/picture's label/);
+    expect(spoiled((c) => { c.steps[0].guides = ["pins"]; })).toThrow(/names a hardware guide that was not sent/);
+    expect(spoiled((c) => { c.places = [{ tags: ["2b"], name: "Shelf", pic: 1, at: [1] }]; })).toThrow(/has no place in its cabinet's picture/);
+    expect(spoiled((c) => { c.places = [{ tags: ["<b>"], name: "Shelf", pic: 1, at: [1, 1] }]; })).toThrow(/piece's label is not a label/);
   });
 });
 

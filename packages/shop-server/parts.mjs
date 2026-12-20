@@ -1,22 +1,26 @@
 // Part cards for phones (docs/HOME-ASSISTANT.md). The Mac sends a job's parts from Shop Mode in
 // Home Assistant's sidebar; a phone that scans a label opens /P/<label code> and gets that part's
 // card. What is sent is checked field by field and refused with one line; nothing else is kept.
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { conditions } from "./card.mjs";
+import { promisify } from "node:util";
+import { gunzip, gzip } from "node:zlib";
+import { cabinetFor, CONDITIONS, PIC_H, PIC_W, SHAPE } from "./card.mjs";
 
 export { cardHtml, missingHtml } from "./card.mjs";
 
 /** @typedef {{ w: number; h: number; x: number; y: number; pw: number; ph: number }} SheetMap */
 /** @typedef {{ scan: string; role: string; name: string; cab?: string; tag?: string; ref?: string; size?: string; stock?: string; face?: string; band?: string; grain?: string; rack?: string; bag?: string; state?: string; map?: SheetMap }} Part */
-/** @typedef {{ title: string; text: string; tags: string[] }} Step */
-/** @typedef {{ cab: string; steps: Step[]; guides: string[] }} Cabinet */
+/** @typedef {[x: number, y: number, label: string]} Mark */
+/** @typedef {{ title: string; text: string; tags: string[]; pic?: number; marks?: Mark[]; guides?: string[] }} Step */
+/** @typedef {{ tags: string[]; name: string; pic: number; at: [number, number] }} Place */
+/** @typedef {{ cab: string; steps: Step[]; guides: string[]; whole?: number; places?: Place[]; pics?: string[][] }} Cabinet */
 /** @typedef {{ id: string; title: string; what: string; tools: string[]; screws: string[]; steps: string[]; right: string[]; source: string }} Guide */
 /** @typedef {{ cabinets: Cabinet[]; guides: Guide[] }} Book */
 /** @typedef {{ job: string; phone: string; parts: Part[]; book?: Book }} Sent */
 /** @typedef {{ state: string; note: string; at: string; version: string }} Report */
-/** @typedef {{ sent: string; parts: Part[]; book?: Book; reports?: Record<string, Report> }} Snapshot */
+/** @typedef {{ sent: string; parts: Part[]; book?: Book; pictures?: string; reports?: Record<string, Report> }} Snapshot */
 /** @typedef {Report & { scan:string; name:string; cab:string; ref:string; rack:string }} Entry */
 /** @typedef {{ across:40|50; idFirst:boolean }} Layout */
 /** @typedef {{ entries:Entry[]; layout?:Layout }} Archive */
@@ -42,6 +46,12 @@ export const MOST_GUIDES = 40;
 export const MOST_LINES = 40;
 /** Most characters in a step's text or a guide's line. */
 export const LONG = 1200;
+/** Most pictures of one cabinet, most shapes in one, and most labels on one. */
+export const MOST_PICS = 1000;
+export const MOST_SHAPES = 4000;
+export const MOST_MARKS = 60;
+/** Most pieces of one cabinet with a place in it. */
+export const MOST_PLACES = 1000;
 const TEXT = ["role", "name", "cab", "tag", "ref", "size", "stock", "face", "band", "grain", "rack", "bag", "state"];
 const MAP = ["w", "h", "x", "y", "pw", "ph"];
 const BOOK = "The assembly sent is not a book of steps.";
@@ -87,6 +97,22 @@ function lines(v, what) {
   return v.map((x) => long(x, `line in a hardware guide's ${what}`));
 }
 
+/** @param {unknown} v @param {number} most @returns {v is number} */
+const whole = (v, most) => Number.isSafeInteger(v) && /** @type {number} */ (v) >= 0 && /** @type {number} */ (v) <= most;
+
+/** A list of labels. @param {unknown} v @param {string} what @param {string} one @returns {string[]} */
+function tagsOf(v, what, one) {
+  if (!Array.isArray(v)) return refuse(`A ${what}'s labels are not a list.`);
+  if (v.length > MOST_TAGS) return refuse(`Too many labels on one ${what} (${MOST_TAGS} at most).`);
+  return v.map((t) => typeof t === "string" && /^[A-Za-z0-9.+-]{1,24}$/.test(t) ? t : refuse(one));
+}
+
+/** One cabinet's pictures, every shape an outline of numbers (card.mjs). @param {unknown} v @returns {string[][]} */
+export function picturesOf(v) {
+  if (!Array.isArray(v) || v.length > MOST_PICS) return refuse(`A cabinet's pictures are not a list of ${MOST_PICS} at most.`);
+  return v.map((pic) => Array.isArray(pic) && pic.length <= MOST_SHAPES && pic.every((s) => typeof s === "string" && SHAPE.test(s)) ? pic : refuse("A picture in the assembly is not a drawing."));
+}
+
 /**
  * The assembly sent with a job, checked: its cabinets with their steps, and the hardware guides they name.
  * @param {unknown} input
@@ -125,23 +151,43 @@ export function bookable(input) {
     const stepList = c.steps;
     if (!Array.isArray(stepList)) return refuse("A cabinet's steps are not a list.");
     if (stepList.length > MOST_STEPS) return refuse(`Too many steps in one cabinet (${MOST_STEPS} at most).`);
+    // The pictures are kept apart from the steps once sent (partsStore), so a kept book names ones it does not hold.
+    const pics = c.pics === undefined ? undefined : picturesOf(c.pics);
+    const picture = (/** @type {unknown} */ v) => whole(v, (pics?.length ?? MOST_PICS) - 1) ? v : refuse("The assembly names a picture that was not sent.");
     const steps = stepList.map((st) => {
       if (!st || typeof st !== "object" || Array.isArray(st)) return refuse("A step is not a step.");
       const s = /** @type {Record<string, unknown>} */ (st);
-      const tagList = s.tags;
-      if (!Array.isArray(tagList)) return refuse("A step's labels are not a list.");
-      if (tagList.length > MOST_TAGS) return refuse(`Too many labels on one step (${MOST_TAGS} at most).`);
+      const markList = s.marks;
+      if (markList !== undefined && (!Array.isArray(markList) || markList.length > MOST_MARKS)) return refuse(`A picture's labels are not a list of ${MOST_MARKS} at most.`);
+      const how = s.guides;
+      if (how !== undefined && (!Array.isArray(how) || !how.every((id) => ids.has(id)))) return refuse("A step names a hardware guide that was not sent.");
       return /** @type {Step} */ ({
         title: plain(s.title, "step's title"),
         text: long(s.text, "step's text"),
-        tags: tagList.map((t) => typeof t === "string" && /^[A-Za-z0-9.+-]{1,24}$/.test(t) ? t : refuse("A step's label is not a label.")),
+        tags: tagsOf(s.tags, "step", "A step's label is not a label."),
+        ...(s.pic === undefined ? {} : { pic: picture(s.pic) }),
+        ...(markList === undefined ? {} : { marks: markList.map((m) => Array.isArray(m) && m.length === 3 && whole(m[0], PIC_W) && whole(m[1], PIC_H) ? [m[0], m[1], plain(m[2], "picture's label")] : refuse("A picture's label has no place on it.")) }),
+        ...(how === undefined ? {} : { guides: how }),
       });
+    });
+    const placeList = c.places;
+    if (placeList !== undefined && (!Array.isArray(placeList) || placeList.length > MOST_PLACES)) return refuse(`A cabinet's places are not a list of ${MOST_PLACES} at most.`);
+    const places = placeList?.map((raw) => {
+      const q = /** @type {Record<string, unknown>} */ (raw && typeof raw === "object" ? raw : {});
+      const at = q.at;
+      if (!Array.isArray(at) || at.length !== 2 || !whole(at[0], PIC_W) || !whole(at[1], PIC_H)) return refuse("A piece has no place in its cabinet's picture.");
+      return /** @type {Place} */ ({ tags: tagsOf(q.tags, "piece", "A piece's label is not a label."), name: plain(q.name, "piece's name"), pic: picture(q.pic), at: [at[0], at[1]] });
     });
     const guideRefs = c.guides;
     if (!Array.isArray(guideRefs)) return refuse("A cabinet's hardware guides are not a list.");
     if (guideRefs.length > MOST_GUIDES) return refuse(`Too many hardware guides in one cabinet (${MOST_GUIDES} at most).`);
     const named = guideRefs.map((id) => typeof id === "string" && ids.has(id) ? id : refuse("A cabinet names a hardware guide that was not sent."));
-    return /** @type {Cabinet} */ ({ cab, steps, guides: named });
+    return /** @type {Cabinet} */ ({
+      cab, steps, guides: named,
+      ...(c.whole === undefined ? {} : { whole: picture(c.whole) }),
+      ...(places ? { places } : {}),
+      ...(pics ? { pics } : {}),
+    });
   });
   return { cabinets, guides };
 }
@@ -185,6 +231,7 @@ export function sendable(input) {
 }
 
 // Bench reports are independent of sheet confirmation and never enter the CNC plan.
+const conditions = Object.keys(CONDITIONS);
 /** @param {unknown} state @param {unknown} note */
 function condition(state, note) {
   if (typeof state !== "string" || !conditions.includes(state)) refuse("Choose a listed part condition.");
@@ -237,15 +284,64 @@ function restoreReports(saved, parts) {
   return reports;
 }
 
+const squeeze = promisify(gzip);
+const unsqueeze = promisify(gunzip);
+/** The name a job's pictures are kept under: what is in them, so the same ones are kept once. */
+const PICTURES = /^[a-f0-9]{64}$/;
+
+/**
+ * A job's pictures, each in a file of its own beside parts.json (pictures/<what is in it>.json.gz): parts.json is written
+ * whole on every status tap, and the pictures are many times its size. A lost or damaged file costs only the pictures: the
+ * card then has the steps in words.
+ * @param {string} dir
+ */
+function pictureFiles(dir) {
+  const folder = join(dir, "pictures");
+  /** The last one opened: the next scan is most likely of the same job. @type {{ id: string; all: Promise<string[][][] | null> } | undefined} */
+  let last;
+  return {
+    /** Keeps them, by cabinet; undefined when there are none. @param {string[][][]} all @returns {Promise<string | undefined>} */
+    async keep(all) {
+      if (!all.some((pics) => pics.length)) return undefined;
+      const text = JSON.stringify(all);
+      const id = createHash("sha256").update(text).digest("hex");
+      const file = join(folder, id + ".json.gz");
+      if (await stat(file).catch(() => null)) return id;
+      await mkdir(folder, { recursive: true });
+      await writeFile(file + ".tmp", await squeeze(text), { mode: 0o600 });
+      await rename(file + ".tmp", file);
+      return id;
+    },
+    /** @param {string} id @param {number} cabinet @returns {Promise<string[][] | undefined>} */
+    async of(id, cabinet) {
+      if (last?.id !== id) {
+        const read = async () => JSON.parse((await unsqueeze(await readFile(join(folder, id + ".json.gz")), { maxOutputLength: MOST_BYTES })).toString("utf8")).map(picturesOf);
+        last = { id, all: read().catch((e) => (console.error(`Sawpeoko: a job's pictures could not be read: ${e instanceof Error ? e.message : e}`), null)) };
+      }
+      const all = await last.all;
+      // Read again next time: a restored backup can bring it back.
+      if (!all) last = undefined;
+      return all?.[cabinet];
+    },
+    /** Removes what no kept job uses. @param {Set<string>} used */
+    async prune(used) {
+      for (const name of await readdir(folder).catch(() => [])) {
+        if (!used.has(name.replace(/\.json\.gz$/, ""))) await rm(join(folder, name), { force: true }).catch(() => undefined);
+      }
+    },
+  };
+}
+
 /**
  * The parts sent to this box, kept in `dir`/parts.json, written whole and renamed into place.
  * @param {string} dir
  */
 export function partsStore(dir) {
   const file = join(dir, "parts.json");
+  const pictures = pictureFiles(dir);
   /** @type {Promise<Kept> | undefined} */
   let snapshot;
-  /** @type {Map<string, Part & { sent: string; job: string; book?: Book; report?: Report }>} */
+  /** @type {Map<string, Part & { sent: string; job: string; book?: Book; pictures?: string; report?: Report }>} */
   let index = new Map();
   let queue = Promise.resolve();
   /** An old file can have one printed label in several jobs. Hide it until resolved.
@@ -253,9 +349,9 @@ export function partsStore(dir) {
   const reindex = (k) => {
     index = new Map();
     const seen = new Set();
-    for (const [job, { sent, parts, book, reports }] of Object.entries(k.jobs)) for (const p of parts) {
+    for (const [job, { sent, parts, book, pictures: kept, reports }] of Object.entries(k.jobs)) for (const p of parts) {
       if (seen.has(p.scan)) index.delete(p.scan);
-      else index.set(p.scan, { ...p, job, sent, report: reports?.[p.scan], ...(book ? { book } : {}) });
+      else index.set(p.scan, { ...p, job, sent, report: reports?.[p.scan], ...(book ? { book } : {}), ...(kept ? { pictures: kept } : {}) });
       seen.add(p.scan);
     }
   };
@@ -274,11 +370,12 @@ export function partsStore(dir) {
           (raw.phone === null ? Object.keys(raw.jobs).length > 0 : typeof raw.phone !== "string" || !PHONE.test(raw.phone))) throw new Error();
       const jobs = /** @type {Kept["jobs"]} */ (Object.create(null));
       for (const [job, j] of Object.entries(raw.jobs)) {
-        const { parts, sent, book } = /** @type {{parts: unknown, sent: unknown, book?: unknown}} */ (j);
+        const { parts, sent, book, pictures: kept } = /** @type {{parts: unknown, sent: unknown, book?: unknown, pictures?: unknown}} */ (j);
         if (typeof sent !== "string" || new Date(sent).toISOString() !== sent) throw new Error();
+        if (kept !== undefined && (typeof kept !== "string" || !PICTURES.test(kept))) throw new Error();
         const checked = sendable({ v: 1, job, phone: raw.phone, parts }).parts;
         const reports = restoreReports(/** @type {Snapshot} */ (j), checked);
-        jobs[job] = { sent, parts: checked, reports, ...(book === undefined ? {} : { book: bookable(book) }) };
+        jobs[job] = { sent, parts: checked, reports, ...(book === undefined ? {} : { book: bookable(book) }), ...(kept === undefined ? {} : { pictures: kept }) };
       }
       const k = /** @type {Kept} */ ({ v: 1, phone: raw.phone, jobs, archive: restoreArchive(raw.archive) });
       reindex(k);
@@ -305,10 +402,15 @@ export function partsStore(dir) {
       const k = await load();
       return { phone: k.phone, parts: index.size };
     },
-    /** @param {string} scan */
+    /** A label's part, with the pictures of its cabinet when its card shows one. @param {string} scan
+     * @returns {Promise<(Part & { sent: string; job: string; book?: Book; pictures?: string; report?: Report; pics?: string[][] }) | null>} */
     async find(scan) {
       await load();
-      return index.get(scan) ?? null;
+      const p = index.get(scan);
+      const cab = p?.pictures ? cabinetFor(p) : undefined;
+      if (!p?.pictures || !cab) return p ?? null;
+      const pics = await pictures.of(p.pictures, p.book?.cabinets.indexOf(cab) ?? -1);
+      return pics ? { ...p, pics } : p;
     },
     /** @param {string} job @param {number} [before] */
     async history(job, before) {
@@ -382,12 +484,17 @@ export function partsStore(dir) {
         for (const entry of archiveFor(k,s.job).entries) {
           if (incoming.has(entry.scan)) reports[entry.scan] = checkedReport(entry);
         }
-        const jobs = { ...k.jobs, [s.job]: { sent: now.toISOString(), parts: s.parts, reports, ...(s.book ? { book: s.book } : {}) } };
+        // The pictures first: parts.json never names a file that is not there.
+        const kept = s.book && await pictures.keep(s.book.cabinets.map((c) => c.pics ?? []));
+        const book = s.book && { ...s.book, cabinets: s.book.cabinets.map(({ pics: _, ...c }) => c) };
+        /** @type {Kept["jobs"]} */
+        const jobs = { ...k.jobs, [s.job]: { sent: now.toISOString(), parts: s.parts, reports, ...(book ? { book } : {}), ...(kept ? { pictures: kept } : {}) } };
         const order = Object.keys(jobs).sort((a, b) => jobs[b].sent.localeCompare(jobs[a].sent));
         for (const old of order.slice(MOST_JOBS)) delete jobs[old];
         /** @type {Kept} */
         const next = { ...k, phone: s.phone, jobs };
         await save(next);
+        await pictures.prune(new Set(Object.values(jobs).flatMap((j) => j.pictures ?? [])));
         return s.parts.length;
       });
       queue = run.then(() => undefined, () => undefined);

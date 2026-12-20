@@ -5,8 +5,14 @@
 /** @typedef {import("./parts.mjs").Guide} Guide */
 /** @typedef {import("./parts.mjs").Report} Report */
 
-/** The bench's words for a piece. */
-export const conditions = ["Open", "Complete", "Broken", "Needs re-pass"];
+/** The sheet a picture is drawn on (phonePictures.ts, PIC_W and PIC_H). */
+export const PIC_W = 680;
+export const PIC_H = 600;
+/** One shape of a picture: a letter for how it is drawn (the style below), then an outline of moves, lines and numbers only. */
+export const SHAPE = /^[a-k]M[MLlhvz\d -]{3,8000}$/;
+
+/** The bench's words for a piece, each with the sign on its button. */
+export const CONDITIONS = /** @type {const} */ ({ Open: "○", Complete: "✓", Broken: "✕", "Needs re-pass": "↻" });
 
 /** @param {string} s */
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -74,7 +80,7 @@ const heldForReview = (p) => !!p.state && !["Planned", "Confirmed"].includes(p.s
  * @param {Part & { book?: Book }} p
  * @returns {Cabinet | undefined}
  */
-function cabinetFor(p) {
+export function cabinetFor(p) {
   const book = p.book;
   if (!book || heldForReview(p)) return undefined;
   const named = book.cabinets.filter(c => c.cab === p.cab);
@@ -144,7 +150,7 @@ export function cardHtml(p, mode = "") {
   const form = mode === "pair" ? `<form method="post"><label>Pair for this job<input name="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code" placeholder="8-digit sidebar code"></label><button>Pair phone</button></form>`
     : editable ? `<form method="post" id="report">
       <input type="hidden" name="sent" value="${esc(p.sent)}"><input type="hidden" name="version" value="${esc(report?.version ?? "")}">
-      <label>Bench status<select name="state">${conditions.map(state=>`<option${state === report?.state ? " selected" : ""}>${state}</option>`).join("")}</select></label>
+      <label>Bench status<select name="state">${Object.keys(CONDITIONS).map(state=>`<option${state === report?.state ? " selected" : ""}>${state}</option>`).join("")}</select></label>
       <small>Complete means finished and ready for assembly.</small>
       <label>Note for the shop<input name="note" maxlength="200" value="${esc(report?.note ?? "")}" placeholder="Optional · What needs attention?"></label>
       <button>Save status</button><small>Saving leaves cut progress and machine work unchanged.</small></form>` : "";

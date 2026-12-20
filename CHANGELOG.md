@@ -6,7 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Changed (Phone cards, 2026-12-19)
 
-- The shop server keeps the phone card's page in its own file, packed with the app. Cards look the same.
+- The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.
 
 ### Released (Home Assistant, 2026-12-19)
 
