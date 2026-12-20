@@ -121,7 +121,7 @@ Match **Export folder** to the batch code at the end of the job folder. Under **
 | One replacement sticker | Select a part under **Sticker to reprint**, or type its exact tag like `#6` into **Find a piece**. Verify the batch and sheet, then **Print this sticker**. |
 | Next sheet | Use **Next sheet**. Moving through the list or printing never marks a sheet cut. |
 
-Use **Check parts** after cutting. The printer stays connected while you switch tabs inside Shop Mode. For large jobs use direct printing or the Letter PDF. Niimbell stores imported stickers in browser storage, which may fill up. Import one sheet at a time.
+Use **Check parts** after cutting. The printer stays connected while you switch tabs inside Shop Mode. Use direct printing for a continuous run. Niimbell stores each imported sticker separately. Multi-sticker files use lossless one-bit PNGs to save browser space. If storage fills up, import one sheet at a time.
 
 ### IDs and staging
 

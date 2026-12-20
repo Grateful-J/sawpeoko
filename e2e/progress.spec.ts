@@ -338,7 +338,21 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         const [batch] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button",{name:/Save all .* for Niimbell/}).click()]);
         const stickers = JSON.parse(readFileSync(await batch.path(), "utf8"));
         expect(stickers.map((s:{title:string})=>s.title)).toEqual(await mode.locator("details summary .cuts-file").allTextContents());
-        await expect(preview).toHaveAttribute("src",stickers[1].canvas.objects[0].src);
+        const packed = stickers[1].canvas.objects[0].src;
+        expect(Buffer.from(packed.split(",")[1],"base64")[24]).toBe(1);
+        expect(await preview.evaluate(async (el: HTMLImageElement, src:string) => {
+          const saved = new Image();
+          saved.src=src;
+          await saved.decode();
+          const pixels=(img:HTMLImageElement)=>{
+            const canvas=window.document.createElement("canvas");
+            canvas.width=img.naturalWidth;
+            canvas.height=img.naturalHeight;
+            canvas.getContext("2d")!.drawImage(img,0,0);
+            return canvas.toDataURL();
+          };
+          return pixels(el)===pixels(saved);
+        }, packed)).toBe(true);
         const part = mode.locator("details").first();
         await part.locator("summary").click();
         await part.getByLabel("Piece rack").fill("Rack A");

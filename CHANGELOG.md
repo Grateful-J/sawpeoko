@@ -6,6 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Changed (Shop Mode)
 
+- Multi-sticker Niimbell files use less browser storage. The black dots in the print preview stay the same.
+
 - **Home Assistant projects → Shop Mode** opens the saved job on the print computer. Match the export code, step and CNC filename. Print one sheet, a batch in saved order or a single tag. Matching Nesting diagrams open their own labels.
 
 - Open B1 Pro and PDF labels from Nesting. Preview the selected sheet, connect a printer or save its stickers for Niimbell. **Check parts after cutting** explains how to record failures. Live sync setup and phone features are optional.

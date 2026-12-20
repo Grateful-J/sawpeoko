@@ -71,6 +71,25 @@ export async function encodeGreyPng(img: GreyImage): Promise<Uint8Array> {
       }
     }
   }
+  return greyPng(width, height, depth, raw);
+}
+
+/** Pack the already thresholded printer raster, most significant dot first.
+ * PNG uses 1 for white. Each row starts with filter 0 (none). */
+export function encodeStickerPng(width:number, height:number, rgba:Uint8ClampedArray) {
+  if (width % 8 || width <= 0 || height <= 0 || rgba.length !== width * height * 4)
+    throw new Error("Invalid sticker raster.");
+  const stride=1+width/8;
+  const raw=new Uint8Array(stride*height);
+  for (let y=0; y<height; y++) {
+    for (let x=0; x<width; x++) {
+      if (rgba[4*(y*width+x)]===255) raw[y*stride+1+(x>>3)] |= 128>>(x&7);
+    }
+  }
+  return greyPng(width,height,1,raw);
+}
+
+async function greyPng(width:number, height:number, depth:number, raw:Uint8Array) {
   const ihdr = new Uint8Array(13);
   const v = new DataView(ihdr.buffer);
   v.setUint32(0, width);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { instantiateClient, type NiimbotAbstractClient } from "@mmote/niimbluelib";
-import { saveFile } from "../io/files";
+import { saveFileLate } from "../io/files";
 import type { Units } from "../nesting/format";
 import { labelName, type Ticket } from "./tickets";
 import { niimbellLabel, renderLabel, rolls } from "./b1Label";
@@ -121,11 +121,18 @@ export default function B1Printer({ job, labels, units, phone, pdf, busy, wait }
     wait(true);
     say("");
     try {
-      const items = rows.map(t => niimbellLabel(t.ref, t===ticket ? preview.canvas! : renderLabel(t,units,phone,roll,idFirst)));
-      const data = new TextEncoder().encode(JSON.stringify(items.length===1 ? items[0] : items));
-      const saved = await saveFile(labelName(rows)+".json", data,
-        { description: "Niimbell labels", mime: "application/json", extensions: [".json"] });
-      if (saved) say("Saved for Niimbell. Import the JSON file, then load one sticker at a time.");
+      const saved = await saveFileLate(labelName(rows)+".json",
+        { description: "Niimbell labels", mime: "application/json", extensions: [".json"] }, undefined, {}, async () => {
+          const items = [];
+          for (const t of rows) {
+            if (!mounted.current) throw new Error("Export cancelled.");
+            if (items.length % 25 === 0) say("Preparing sticker " + (items.length+1) + " of " + rows.length);
+            const image = t===ticket ? preview.canvas! : renderLabel(t,units,phone,roll,idFirst);
+            items.push(await niimbellLabel(t.ref, image, rows.length>1));
+          }
+          return new TextEncoder().encode(JSON.stringify(items.length===1 ? items[0] : items));
+        });
+      say(saved ? "Saved for Niimbell. Import the JSON file, then load one sticker at a time." : "");
     } catch (e) { say("Could not save for Niimbell. " + message(e)); }
     finally { wait(false); }
   }
