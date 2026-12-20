@@ -5,6 +5,7 @@ import { factsOf } from "./facts";
 import { guidesFor } from "./hardwareGuide";
 import { nestPieces } from "./nestmatch";
 import { phoneBook } from "./phoneBook";
+import { PIC_H, PIC_W } from "./phonePictures";
 import { lKitchen, nestedKitchen } from "./sample.testkit";
 import { buildSteps } from "./steps";
 import { lengths } from "./units";
@@ -46,14 +47,55 @@ describe("phoneBook", () => {
     const first = book.cabinets[0];
     const left = (placed.get(cabinets[0].fact.id) ?? []).find((q) => q.p.name === "Left side")!;
     const step = first.steps.find((s) => s.title.startsWith("Left side"))!;
-    expect(step.tags).toContain(left.p.tag);
-    expect(step.text).toContain(`Left side #${left.p.tag}`);
+    expect(step.tags).toEqual([left.p.tag]);
+    expect(step.marks!.map(([, , label]) => label)).toEqual([left.p.tag]);
   });
 
-  it("names the guides as the phone shows them, never by page", () => {
-    const all = book.cabinets.flatMap((c) => c.steps.map((s) => s.text)).join(" ");
-    expect(all).not.toContain("Hardware guide, page");
-    for (const g of book.guides) if (all.includes(g.title)) expect(all).toContain(`See "${g.title}" below`);
+  it("every step has the paper's picture, on the sheet the box draws, and no label leaves it", () => {
+    for (const c of book.cabinets) {
+      expect(c.pics!.length).toBe(new Set(c.pics!.map((p) => p.join())).size);
+      for (const s of c.steps) {
+        expect(c.pics![s.pic!].length, `${c.cab}: ${s.title}`).toBeGreaterThan(0);
+        for (const [x, y] of s.marks ?? []) {
+          expect(x >= 0 && x <= PIC_W && y >= 0 && y <= PIC_H, `${c.cab}: ${s.title}`).toBe(true);
+        }
+      }
+      for (const shape of c.pics!.flat()) {
+        const at = /^[a-k]M(-?\d+)[ ]?(-?\d+)/.exec(shape)!;
+        expect(Number(at[1]) >= 0 && Number(at[1]) <= PIC_W && Number(at[2]) >= 0 && Number(at[2]) <= PIC_H, shape).toBe(true);
+      }
+    }
+  });
+
+  it("places every placed piece in its whole cabinet, once, by its own copy's name", () => {
+    for (const [i, { fact, a }] of cabinets.filter((c) => !c.a.error).entries()) {
+      const { places, whole, pics } = book.cabinets[i];
+      expect(pics![whole!].length).toBeGreaterThan(0);
+      expect(places!.flatMap((q) => q.tags).sort()).toEqual((placed.get(fact.id) ?? []).map((q) => q.p.tag).sort());
+      expect(places!.map((q) => q.name).sort()).toEqual(a.parts.flatMap((p) => p.copies.map((c) => c.name)).sort());
+    }
+    // Worked out a second way: the drawers' right sides stand one over another, the first the lowest, all past the box's middle.
+    const drawers = book.cabinets.find((c) => c.places!.some((q) => q.name === "Drawer 3 right"))!;
+    const [one, two, three] = [1, 2, 3].map((n) => drawers.places!.find((q) => q.name === `Drawer ${n} right`)!.at);
+    expect(one[1]).toBeGreaterThan(two[1]);
+    expect(two[1]).toBeGreaterThan(three[1]);
+    expect(one[0]).toBe(three[0]);
+    expect(one[0]).toBeGreaterThan(drawers.places!.find((q) => q.name === "Drawer 1 left")!.at[0]);
+  });
+
+  it("fits a kitchen five times this one in one send", () => {
+    expect(JSON.stringify(book).length * 5).toBeLessThan(3.5 * 1024 * 1024);
+  });
+
+  it("names the guides a step needs beside its words, never by page or token", () => {
+    const steps = book.cabinets.flatMap((c) => c.steps.map((s) => ({ s, c })));
+    for (const { s, c } of steps) {
+      expect(s.text).not.toMatch(/Hardware guide, page|\[\[|\]\]|:\s*$/);
+      for (const id of s.guides ?? []) expect(c.guides).toContain(id);
+    }
+    const fit = steps.find(({ s }) => s.title === "Screw the hardware on" && s.text.startsWith("Runners"))!.s;
+    expect(fit.guides).toEqual(["runners", "locks"]);
+    expect(fit.text).toBe("Runners to the sides, in the holes already drilled. Locking devices under each drawer's front.");
   });
 
   it("sends the job's guides, without drawings, and each cabinet names only those", () => {

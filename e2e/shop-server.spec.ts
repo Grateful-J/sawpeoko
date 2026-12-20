@@ -260,7 +260,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await mode.getByRole("button",{name:"Save roll and layout"}).click();
   await expect(mode).toContainText("Roll and layout saved");
 
-  const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; tag: string; role: string; name: string; cab: string; rack?: string }[]; book?: { cabinets: unknown[] } }> };
+  const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; tag: string; role: string; name: string; cab: string; rack?: string }[]; book?: { cabinets: { cab: string; steps: unknown[]; places: { tags: string[]; name: string }[] }[] } }> };
   expect(kept.phone).toBe(`http://${HOST}:${cards}`);
   expect(Object.values(kept.jobs).map((j) => j.book?.cabinets.length)).toEqual([1]);
   const parts = Object.values(kept.jobs).flatMap((j) => j.parts);
@@ -283,28 +283,34 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     const r = await card.goto(link);
     expect(r?.status()).toBe(200);
     await expect(card.locator(".where")).toHaveText("Rack A3");
-    await expect(card.locator("h1")).toHaveText(racked.name);
-    await expect(card.locator("h2").first()).toHaveText(racked.cab);
-    await expect(card.locator("dl")).toContainText(racked.role);
-    // Then its cabinet's steps, this part's marked, and the hardware guides folded under their titles.
-    await expect(card.locator("h2.sec").first()).toContainText("Assembly · ");
-    await expect(card.locator("li.this")).not.toHaveCount(0);
-    await expect(card.locator("li#this")).toContainText("This part goes in here.");
-    await expect(card.locator("details summary").first()).toBeVisible();
+    // The piece by its own name in the cabinet ("Drawer 2 right"), its cabinet, and its label large.
+    const cabinet = Object.values(kept.jobs)[0].book!.cabinets.find((c) => c.cab === racked.cab)!;
+    const place = cabinet.places.find((q) => q.tags.includes(racked.tag))!;
+    await expect(card.locator("h1")).toHaveText(place.name);
+    await expect(card.locator(".sub")).toContainText(racked.cab);
+    await expect(card.locator(".tag")).toHaveText("#" + racked.tag);
     await expect(card.locator("time")).toHaveText(/Sent .* UTC/);
-    await expect(card.locator(".ref")).toContainText("#");
+    await expect(card.locator(".stamp")).toContainText("Read only");
+    // Pictures first: where it goes, then each of its steps, its own label marked. Nothing to run.
+    await expect(card.locator("#where svg.pic .over path").first()).toBeVisible();
+    await expect(card.locator("#where .mine")).toContainText(racked.tag);
+    const steps = card.locator('.rail figure[id^="step-"]');
+    await expect(steps).not.toHaveCount(0);
+    await expect(steps.first().locator("svg.pic path").first()).toBeAttached();
     await expect(card.locator("script")).toHaveCount(0);
+    // The rest is folded: sizes, every step with this piece's marked, the hardware.
+    await expect(card.locator("dl")).toBeHidden();
+    await card.locator("summary", { hasText: "Label and sheet" }).click();
+    await expect(card.locator("dl")).toContainText(racked.role);
     await card.setViewportSize({ width: 320, height: 640 });
-    await card.getByRole("link", {name: /^Step /}).first().click();
-    await expect(card.locator("li#this")).toBeInViewport();
-    await card.getByRole("link", {name: "Hardware"}).click();
-    await expect(card.locator("#hardware")).toBeInViewport();
-    await card.locator("details summary").first().click();
+    await steps.first().scrollIntoViewIfNeeded();
+    await expect(steps.first()).toBeInViewport();
+    await card.locator("#assembly > summary").click();
+    await expect(card.locator("#assembly figure")).toHaveCount(cabinet.steps.length);
+    await expect(card.locator("#assembly .this")).not.toHaveCount(0);
+    await card.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
     expect(await card.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
-    await card.getByRole("link", {name: "Back to label"}).click();
-    await expect(card.locator(".where")).toBeInViewport();
     await card.setViewportSize({ width: 390, height: 844 });
-    await expect(card.locator("header")).toContainText("Read only");
     await expect(card.locator("form")).toHaveCount(0);
     // Card CSP also blocks script requests. Check the server independently.
     const guest=await phone.request.post(`http://127.0.0.1:${cards}/P/${racked.scan}`,{
@@ -317,29 +323,25 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await card.reload();
     await card.getByLabel("Pair for this job").fill(pin);
     await card.getByRole("button",{name:"Pair phone"}).click();
-    await expect(card.locator("header")).toContainText("Paired");
-    const instruction = card.locator(".instruction").first();
-    await expect(instruction.locator("p")).toBeVisible();
-    await expect(instruction.locator("summary")).toContainText(await card.locator("li#this b").innerText());
-    await expect(card.locator("dl")).toBeHidden();
-    await card.getByText("Dimensions & part ID").click();
-    await expect(card.locator("dl")).toBeVisible();
+    await expect(card.locator(".stamp")).toContainText("Paired");
+    // A piece's picture, its status buttons and its size, all on one phone screen.
+    for (const seen of [card.locator("#where svg"), card.getByRole("button", { name: "Needs re-pass" })]) await expect(seen).toBeInViewport({ ratio: 1 });
     await card.setViewportSize({width:320,height:640});
     expect(await card.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
     await card.setViewportSize({width:390,height:844});
+    await card.locator("summary", { hasText: "Note" }).click();
     for (const state of ["Broken","Needs re-pass","Complete"]) {
-      await card.getByLabel("Bench status").selectOption({label:state});
       await card.getByLabel("Note for the shop").fill("Look at edge");
-      await card.getByRole("button",{name:"Save status"}).click();
+      await card.getByRole("button",{name:state}).click();
       await expect(card.locator(".condition")).toContainText(state);
       await expect(card.getByLabel("Note for the shop")).toHaveValue("Look at edge");
-      await expect(card.locator(".instruction").first()).toBeVisible({ visible: state === "Complete" });
+      await expect(card.locator("svg.pic").first()).toBeVisible({ visible: state === "Complete" });
       await mode.getByRole("button",{name:"Refresh reports"}).click();
       await expect(mode).toContainText(state==="Complete" ? "1 complete" : "1 needs review");
       if (state!=="Complete") {
         await expect(mode.locator(".shop-phones fieldset")).toContainText(state);
-        await expect(card.locator("li.this")).toHaveCount(0);
-      } else await expect(card.locator("li.this")).not.toHaveCount(0);
+        await expect(card.locator(".rail")).toHaveCount(0);
+      } else await expect(card.locator(".rail")).toHaveCount(1);
     }
     await mode.getByRole("button",{name:"Unpair all"}).click();
     await expect(mode).toContainText("All phones unpaired");
@@ -361,7 +363,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await expect(card.locator("form")).toHaveCount(0);
     await expect(card.locator("body")).not.toContainText("Look at edge");
     await expect(card.locator(".condition")).toContainText("Complete");
-    await expect(card.locator("li#this")).toContainText("This part goes in here.");
+    await expect(card.locator("#where svg")).toBeVisible();
     const other = parts.find((p) => p.scan !== racked.scan && !p.rack)!;
     await card.goto(`http://${HOST}:${cards}/P/${other.scan}`);
     await expect(card.locator(".where")).toHaveText("No rack saved");

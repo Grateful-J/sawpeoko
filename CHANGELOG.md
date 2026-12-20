@@ -10,6 +10,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.
 
+- Sending to phones sends the assembly sheets' step pictures. A kitchen too large for one send goes with its steps in words, and Shop Mode says so.
+
 ### Released (Home Assistant, 2026-12-19)
 
 - Sawpeoko 2026.12.19.1826 includes saved run labels, B1 Pro printing from a local HTTP address, HTTPS phone links and the optional measured drawer fit. See the app changelog for upgrade steps.

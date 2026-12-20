@@ -1,14 +1,15 @@
-// The assembly on a phone (docs/HOME-ASSISTANT.md, packages/shop-server/parts.mjs): each cabinet's steps in words, with the
-// nest labels of the pieces each step puts in, and the hardware guides, for a scanned part's card. Made from the same input
-// and the same functions as Assembly sheets.pdf, so the phone and the paper say the same. Pure and read only.
-import type { Piece } from "../fit/pieces";
+// The assembly on a phone (docs/HOME-ASSISTANT.md, packages/shop-server/parts.mjs): each cabinet's steps as pictures with a
+// line of words, where each of its pieces ends up, the nest labels of the pieces each step puts in, and the hardware guides,
+// for a scanned part's card. Made from the same input and the same functions as Assembly sheets.pdf, so the phone and the
+// paper show the same. Pure and read only.
+import { piecesOf, type Piece } from "../fit/pieces";
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
 import { idsOf } from "./assemblyPages";
 import { factsOf } from "./facts";
 import { guidesFor, type GuideId } from "./hardwareGuide";
 import { matchPieces, nestPieces, stepTags } from "./nestmatch";
-import { takes } from "./stepPages";
+import { placePictures, stepPicture, type Mark } from "./phonePictures";
 import { buildSteps, type GuideRefs } from "./steps";
 import { lengths } from "./units";
 
@@ -17,12 +18,30 @@ export interface PhoneStep {
   text: string;
   /** The nest labels of the pieces this step puts in. */
   tags: string[];
+  /** Its picture, by its place in the cabinet's `pics`, and the labels on it. */
+  pic?: number;
+  marks?: Mark[];
+  /** The hardware guides that say how, for a step that fits hardware. */
+  guides?: GuideId[];
+}
+/** One piece in the finished cabinet: its labels (a glue-up has one a strip), its own name ("Drawer 2 right"), and its
+ * outline over the whole cabinet with the middle of it. */
+export interface PhonePlace {
+  tags: string[];
+  name: string;
+  pic: number;
+  at: [number, number];
 }
 export interface PhoneCabinet {
   /** The cabinet's name as the nest gives it: the name a part's label carries. */
   cab: string;
   steps: PhoneStep[];
   guides: GuideId[];
+  /** The whole cabinet's picture, and where each piece is in it. */
+  whole?: number;
+  places?: PhonePlace[];
+  /** The cabinet's pictures, each drawing once (phonePictures.ts). */
+  pics?: string[][];
 }
 export interface PhoneGuide {
   id: GuideId;
@@ -47,11 +66,22 @@ const LONG = 1200;
 const MOST_TAGS = 200;
 const MOST_STEPS = 200;
 const MOST_CABINETS = 500;
+const MARK = 40;
 const plain = (s: string, most: number) => {
   // eslint-disable-next-line no-control-regex
   const t = s.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
   return t.length > most ? `${t.slice(0, most - 1)}…` : t;
 };
+
+/** A step's words without the guides they name, and those guides. The paper's page is named as the paper. */
+function wordsOf(said: string): { text: string; guides: GuideId[] } {
+  const guides = [...new Set([...said.matchAll(/\[\[([a-z]+)\]\]/g)].map((m) => m[1] as GuideId))];
+  const text = said
+    .replace(/(:?) ?\[\[[a-z]+\]\](; \[\[[a-z]+\]\])*\.?/g, (_, colon: string) => (colon ? "." : ""))
+    .replace(/By hand on this cabinet's first page/g, "By hand in Assembly sheets.pdf for this cabinet")
+    .trim();
+  return { text, guides };
+}
 
 /** Every cabinet's steps and the guides they need. A refused cabinet has no steps here, as it has none on paper. */
 export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags } {
@@ -59,8 +89,8 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
   const placed = nestPieces(input).byOwner;
   const cabinets = [...factsOf(input).facts].sort(byLabel).map((fact) => ({ fact, a: assembly(fact) }));
   const all = guidesFor(cabinets.map((c) => c.a), L);
-  // A phone has no pages: a step names the guide, shown under the steps.
-  const refs: GuideRefs = Object.fromEntries(all.map((g) => [g.id, `See "${g.title}" below`]));
+  // A phone has no pages: a step names its guides by a token, taken out of the words again for the card to link.
+  const refs: GuideRefs = Object.fromEntries(all.map((g) => [g.id, `[[${g.id}]]`]));
   const tags: BookTags = new Map();
   const out: PhoneCabinet[] = [];
   for (const { fact, a } of cabinets) {
@@ -75,18 +105,43 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
     const label = new Map(a.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name, ids[i][k]] as const)));
     const tagsOf = stepTags(a.parts, pieces);
     const idOf = (p: Piece) => label.get(p.name) ?? p.letter;
-    const steps = buildSteps(a, L, refs).steps.map((s): PhoneStep => {
-      const ps = [...s.added, ...(s.each?.flat() ?? [])];
-      const named = takes(s, idOf) ?? [...new Set(ps.map((p) => `${p.name} #${idOf(p)}`))].join(", ");
+    const pics: string[][] = [];
+    const seen = new Map<string, number>();
+    /** The picture's place in `pics`; the same drawing is kept once. */
+    const keep = (pic: string[]): number => {
+      const key = pic.join("\n");
+      const had = seen.get(key);
+      if (had !== undefined) return had;
+      seen.set(key, pics.length);
+      return pics.push(pic) - 1;
+    };
+    const built = buildSteps(a, L, refs).steps;
+    const steps = built.slice(0, MOST_STEPS).map((s): PhoneStep => {
       const title = plain(s.title, SHORT) || "Step";
+      const said = wordsOf(s.text.join(" "));
+      const { pic, marks } = stepPicture(s, idOf);
       return {
         title,
         // The box refuses an empty line, and a refusal would keep every part off the phones.
-        text: plain([...s.text.map(t => t.replace(/By hand on this cabinet's first page/g, "By hand in Assembly sheets.pdf for this cabinet")), named && `Pieces: ${named}.`].filter(Boolean).join(" "), LONG) || title,
+        text: plain(said.text, LONG) || title,
         tags: tagsOf(s).slice(0, MOST_TAGS),
+        ...(pic.length ? { pic: keep(pic), ...(marks.length ? { marks: marks.map(([x, y, t]): Mark => [x, y, plain(t, MARK)]) } : {}) } : {}),
+        ...(said.guides.length ? { guides: said.guides } : {}),
       };
     });
-    out.push({ cab: cab || "Cabinet", steps: steps.slice(0, MOST_STEPS), guides: guidesFor([a], L).map((g) => g.id) });
+    const pieces3d = built.length ? piecesOf(fact.plan!.parts) : [];
+    const whole = placePictures(pieces3d);
+    const copyTags = new Map((pieces ?? []).flatMap((copies, i) => copies.map((qs, k) => [a.parts[i].copies[k].name, qs.map((q) => q.p.tag)] as const)));
+    const places = pieces3d.flatMap((p): PhonePlace[] => {
+      const its = copyTags.get(p.name) ?? [];
+      const { pic, at } = whole.of(p);
+      return its.length && pic.length ? [{ tags: its, name: plain(p.name, SHORT), pic: keep(pic), at }] : [];
+    });
+    out.push({
+      cab: cab || "Cabinet", steps, guides: guidesFor([a], L).map((g) => g.id),
+      ...(places.length ? { whole: keep(whole.pic), places } : {}),
+      ...(pics.length ? { pics } : {}),
+    });
   }
   const guides = all.map(({ id, title, what, tools, screws, steps, right, source }): PhoneGuide => ({
     id,

@@ -133,8 +133,55 @@ function squareView(q: NonNullable<BuildStep["square"]>, box: Box): Shape[] {
   ];
 }
 
+/** How large the labels and the arrow are drawn: the paper's own sizes, or larger for a phone held at arm's length. */
+export interface Look {
+  /** The label's letters, in the box's units. */
+  mark: number;
+  /** The arrow, as a multiple of the paper's. */
+  arrow: number;
+}
+const PAPER: Look = { mark: MIN_PT + 1, arrow: 1 };
+
+/** The solids fitted to `box`, the same scale both ways and centred: where a point of the cabinet is on the page. */
+function fitted(solids: Solid[], box: Box): (p: V3) => P2 {
+  const all = solids.map(spanOf);
+  const [x0, x1, y0, y1] = [Math.min(...all.map((s) => s.x0)), Math.max(...all.map((s) => s.x1)), Math.min(...all.map((s) => s.y0)), Math.max(...all.map((s) => s.y1))];
+  const pad = 12;
+  const k = Math.min((box.w - 2 * pad) / (x1 - x0), (box.h - 2 * pad) / (y1 - y0));
+  const X = box.x + (box.w - (x1 - x0) * k) / 2 - x0 * k;
+  const Y = box.y + (box.h - (y1 - y0) * k) / 2 - y0 * k;
+  return (p) => { const [x, y] = flat(p); return [X + x * k, Y + y * k]; };
+}
+
+/** One solid's faces, in its tone. */
+function drawn(s: Solid, at: (p: V3) => P2): Shape[] {
+  const tone = s.added ? NEW : THERE;
+  const rgb = { 2: tone[0], 1: tone[1], 0: tone[2] };
+  const edge = s.added ? INK : GRAY;
+  return [
+    // The outline filled first, so a pocket's slanted wall never shows what is behind the part.
+    ...s.faces.filter((f) => f.rings.length > 1).map((f) => poly([f.rings[0].map(at)], { fill: tone[2], tag: s.added ? "new-under" : "there-under" })),
+    ...s.faces.map((f) => poly(f.rings.map((r) => r.map(at)), { fill: rgb[f.axis], stroke: edge, width: s.added ? 0.5 : 0.3, tag: s.added ? "new" : "there" })),
+  ];
+}
+
+/** The whole cabinet standing, all grey, and any one of its pieces in amber at its own place in that picture (drawn over
+ * it, so a piece inside shows too) with the middle of it: where a piece in the hand ends up. */
+export function placeView(all: Piece[], box: Box): { shapes: Shape[]; of: (p: Piece) => { shapes: Shape[]; mid: P2 } } {
+  const solids = all.map((p) => solidOf(p, false, [0, 0, 0], false));
+  if (!solids.length) return { shapes: [], of: () => ({ shapes: [], mid: [box.x + box.w / 2, box.y + box.h / 2] }) };
+  const at = fitted(solids, box);
+  return {
+    shapes: backToFront(solids).flatMap((s) => drawn(s, at)),
+    of: (p) => {
+      const s = solidOf(p, false, [0, 0, 0], true);
+      return { shapes: drawn(s, at), mid: at([0, 1, 2].map((n) => (s.lo[n] + s.hi[n]) / 2) as V3) };
+    },
+  };
+}
+
 /** The step drawn inside `box`; `idOf` gives what is written on a piece. */
-export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string): Shape[] {
+export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string, look: Look = PAPER): Shape[] {
   if (step.square) return squareView(step.square, box);
   const way = step.way;
   const shift: V3 = [0, 0, 0];
@@ -144,22 +191,8 @@ export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string):
   }
   const solids = [...step.there.map((p) => solidOf(p, step.lying, [0, 0, 0], false)), ...step.added.map((p) => solidOf(p, step.lying, shift, true))];
   if (!solids.length) return [];
-  const all = solids.map(spanOf);
-  const [x0, x1, y0, y1] = [Math.min(...all.map((s) => s.x0)), Math.max(...all.map((s) => s.x1)), Math.min(...all.map((s) => s.y0)), Math.max(...all.map((s) => s.y1))];
-  const pad = 12;
-  const k = Math.min((box.w - 2 * pad) / (x1 - x0), (box.h - 2 * pad) / (y1 - y0));
-  const X = box.x + (box.w - (x1 - x0) * k) / 2 - x0 * k;
-  const Y = box.y + (box.h - (y1 - y0) * k) / 2 - y0 * k;
-  const at = (p: V3): P2 => { const [x, y] = flat(p); return [X + x * k, Y + y * k]; };
-  const shapes: Shape[] = [];
-  for (const s of backToFront(solids)) {
-    const tone = s.added ? NEW : THERE;
-    const rgb = { 2: tone[0], 1: tone[1], 0: tone[2] };
-    const edge = s.added ? INK : GRAY;
-    // The outline filled first, so a pocket's slanted wall never shows what is behind the part.
-    for (const f of s.faces) if (f.rings.length > 1) shapes.push(poly([f.rings[0].map(at)], { fill: tone[2] }));
-    for (const f of s.faces) shapes.push(poly(f.rings.map((r) => r.map(at)), { fill: rgb[f.axis], stroke: edge, width: s.added ? 0.5 : 0.3, tag: s.added ? "new" : "there" }));
-  }
+  const at = fitted(solids, box);
+  const shapes: Shape[] = backToFront(solids).flatMap((s) => drawn(s, at));
   if (way) {
     // One arrow, from the new piece toward where it goes.
     const b = step.added.map(pieceBounds);
@@ -169,22 +202,25 @@ export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string):
     const end = at(to(mid.map((v, n) => v + shift[n] * 0.25) as V3));
     const len = Math.hypot(end[0] - from[0], end[1] - from[1]) || 1;
     const [ux, uy] = [(end[0] - from[0]) / len, (end[1] - from[1]) / len];
-    shapes.push(line(from[0], from[1], end[0], end[1], { width: 1.6, rgb: ARROW, tag: "arrow" }));
-    shapes.push(poly([[[end[0] + ux * 5, end[1] + uy * 5], [end[0] - uy * 3.4, end[1] + ux * 3.4], [end[0] + uy * 3.4, end[1] - ux * 3.4]]], { fill: ARROW, tag: "arrow" }));
+    const [tip, half] = [5 * look.arrow, 3.4 * look.arrow];
+    shapes.push(line(from[0], from[1], end[0], end[1], { width: 1.6 * look.arrow, rgb: ARROW, tag: "arrow" }));
+    shapes.push(poly([[[end[0] + ux * tip, end[1] + uy * tip], [end[0] - uy * half, end[1] + ux * half], [end[0] + uy * half, end[1] - ux * half]]], { fill: ARROW, tag: "arrow" }));
   }
   // What is written on each new piece, on it; on what goes in whole, its name once. Drawers built alike are drawn once and named in words.
   const taken: Box[] = [];
   const [ax, ay] = way ? arrowOf(way, step.lying) : [0, 0];
+  // The paper's label is 11 high round letters of 8, and the rest keeps that proportion.
+  const u = look.mark / PAPER.mark;
   for (const { piece, mark } of step.each ? [] : (step.whole ?? step.added.map((p) => ({ piece: p, mark: idOf(p) })))) {
     const s = solidOf(piece, step.lying, shift, true);
     const c = at([0, 1, 2].map((n) => (s.lo[n] + s.hi[n]) / 2) as V3);
     const id = mark;
-    const w = Math.max(11, textWidth(id, MIN_PT + 1, true) + 5);
+    const w = Math.max(11 * u, textWidth(id, look.mark, true) + 5 * u);
     // Behind the arrow's tail, so neither covers the other.
-    const b = { x: c[0] - w / 2 - ax * (w / 2 + 4), y: c[1] - 5.5 - ay * 9, w, h: 11 };
-    while (taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h)) b.y -= 12;
+    const b = { x: c[0] - w / 2 - ax * (w / 2 + 4 * u), y: c[1] - 5.5 * u - ay * 9 * u, w, h: 11 * u };
+    while (taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h)) b.y -= 12 * u;
     taken.push(b);
-    shapes.push(rect(b.x, b.y, b.w, b.h, { fill: [255, 255, 255], stroke: INK, width: 0.6, tag: `badge:${id}` }), text(b.x + b.w / 2, b.y + 8.2, id, { size: MIN_PT + 1, bold: true, align: "center", tag: `id:${id}` }));
+    shapes.push(rect(b.x, b.y, b.w, b.h, { fill: [255, 255, 255], stroke: INK, width: 0.6, tag: `badge:${id}` }), text(b.x + b.w / 2, b.y + 8.2 * u, id, { size: look.mark, bold: true, align: "center", tag: `id:${id}` }));
   }
   return shapes;
 }
