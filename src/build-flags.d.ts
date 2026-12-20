@@ -4,3 +4,8 @@
  * dev server, the unit tests and the end-to-end build; false (and the code dropped) in every
  * production build. */
 declare const __SAWHORSE_TEST_HOOKS__: boolean;
+
+declare module "virtual:sawpeoko-printer" {
+  const printer: {code:string; license:string};
+  export default printer;
+}

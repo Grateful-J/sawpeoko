@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -184,7 +185,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await setup.getByRole("button", { name: "Done" }).click();
   await page.locator('[data-jump-to="progress"]').click();
   const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: { saw?: boolean; kind: string }[] };
-  await section.getByLabel("Include batch index").check();
+  await expect(section.getByLabel("Save labels and sheet order")).toBeChecked();
   await savedFiles(page, n.pieces.filter((p) => !p.saw && p.kind === "sheet").length + 3, async () => {
     await page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" }).click();
     await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: /^(Yes, cut|Save the Carbide Create files anyway)$/ }).first().click();
@@ -208,6 +209,32 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await page.route("**/api/parts", route=>route.fulfill({status:503,body:"Card store offline"}),{times:1});
   await mode.getByRole("button",{name:"Save for Niimbell"}).click();
   await expect(mode).toContainText("Could not save for Niimbell. Card store offline");
+  // On plain HTTP the printer is on the computer, outside the sidebar.
+  // Download a real job and open it with the network disabled.
+  await mode.getByLabel("White roll").selectOption("50");
+  await mode.getByLabel("Sticker to reprint").selectOption({index:1});
+  const [localJob]=await Promise.all([page.waitForEvent("download"),
+    mode.getByRole("button",{name:/Save B1 Pro print job/}).click()]);
+  expect(localJob.suggestedFilename()).toMatch(/labels\.html$/);
+  const localFile=path.join(data,"job.html");
+  await localJob.saveAs(localFile);
+  const html=readFileSync(localFile,"utf8");
+  expect(html).not.toContain(TOKEN);
+  expect(html).not.toContain("hassio_ingress");
+  const offline=await browser.newPage({offline:true,viewport:{width:375,height:700}});
+  try {
+    await offline.goto(pathToFileURL(localFile).href);
+    await expect(offline.getByRole("button",{name:"Connect USB"})).toBeVisible();
+    await expect(offline.getByRole("button",{name:"Print this sticker"})).toHaveCount(0);
+    const options=offline.getByLabel("Sticker to print");
+    await expect(options.locator("option")).toHaveCount(await mode.getByLabel("Sticker to reprint").locator("option").count());
+    await expect(offline.locator("img")).toHaveJSProperty("naturalWidth",560);
+    const firstImage=await offline.locator("img").getAttribute("src");
+    await expect(options).toHaveJSProperty("selectedIndex",1);
+    await options.selectOption({index:0});
+    await expect(offline.locator("img")).not.toHaveAttribute("src",firstImage!);
+    await expect(offline.locator("img")).toHaveJSProperty("naturalHeight",354);
+  } finally { await offline.close(); }
   const [stickers,published]=await Promise.all([
     page.waitForEvent("download"),page.waitForResponse("**/api/parts"),
     mode.getByRole("button",{name:/Save all .* for Niimbell/}).click(),

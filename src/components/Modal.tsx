@@ -55,13 +55,13 @@ export function Modal({ label, labelledBy, className, onCancel, children }: Moda
     window.addEventListener("keyup", outside, true);
     // Closed by the platform, not by us taking it away (a second Escape that a browser does
     // not let a page refuse): that is Cancel.
-    let ours = false;
+    // A close event is queued. React can reopen this same element before
+    // the event arrives (Strict Mode and Suspense both replay effects).
     const closed = () => {
-      if (!ours) cancel.current();
+      if (!d.open) cancel.current();
     };
     d.addEventListener("close", closed);
     return () => {
-      ours = true;
       window.removeEventListener("keydown", outside, true);
       window.removeEventListener("keyup", outside, true);
       d.removeEventListener("close", closed);

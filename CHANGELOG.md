@@ -16,6 +16,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Changed (Shop Mode)
 
+- Enter just the Home Assistant hostname for sticker and PDF links. HTTPS and the private phone port (8765) are preset. A blank hostname leaves the listener off. When the sidebar uses that same secure address, Sawpeoko checks one card without a login before printing. A proxy pointing to a login page stops the job.
+
+- Save labels and sheet order by default. Open **Shop → Shop Mode** for the saved run or **Shop → B1 Pro printer** to test a roll. Shop Mode stays open on the development server. From Home Assistant over local HTTP, save a B1 Pro print job and open it in Chrome or Edge to print one sticker or the batch.
+
 - Configure phone links once in Home Assistant. Printing B1 Pro stickers or saving labels for Niimbell or PDF prepares the cards automatically. Scans open read-only on shop Wi-Fi.
 
 - Multi-sticker Niimbell files use less browser storage. The black dots in the print preview stay the same.

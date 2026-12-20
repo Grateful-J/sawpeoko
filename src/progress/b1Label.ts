@@ -90,6 +90,33 @@ export function renderLabel(t: Ticket, units: Units, phone: string | null, roll:
   line(item.size, margin + top + bottom * .28, inner, bottom * .4, true);
   line("Band · " + item.band, margin + top + bottom * .79, inner, bottom * .36, false, "Band · Check drawing");
 
+  return monochrome(canvas,ctx);
+}
+
+// Independent of a project or batch. Never put an actual part ID on a test.
+export function testSticker(roll: Roll) {
+  const { width, height } = raster(roll);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Cannot draw the test sticker.");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0,0,width,height);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(20,20,width-40,height-40);
+  ctx.fillStyle = "black";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 65px Arial, sans-serif";
+  ctx.fillText("TEST",width/2,height*.39);
+  ctx.font = "bold 28px Arial, sans-serif";
+  ctx.fillText("B1 Pro  /  "+roll.across+" × "+roll.feed+" mm",width/2,height*.68);
+  return monochrome(canvas,ctx);
+}
+
+function monochrome(canvas:HTMLCanvasElement, ctx:CanvasRenderingContext2D) {
+  const {width,height}=canvas;
   // The single-color encoder treats any non-white pixel as black. Threshold the
   // antialiased type once so the preview, exported image and print agree.
   const pixels = ctx.getImageData(0, 0, width, height);

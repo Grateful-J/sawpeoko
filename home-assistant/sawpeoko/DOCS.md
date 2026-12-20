@@ -1,6 +1,6 @@
 # Sawpeoko
 
-Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTTPS. Keep **Protection mode** on. For camera scanning, set up [Phone cards](#phone-cards-optional) once in Configuration.
+Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant on your trusted network. Use HTTPS when available. Keep **Protection mode** on. For camera scanning, set up [Phone cards](#phone-cards-optional) once in Configuration.
 
 - In **Kitchen**, enable **Cabinet generator** to create cabinets or **Room layout** to draw walls.
 
@@ -9,7 +9,7 @@ Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTT
 1. Back up the app and save your current project before updating. Open **Sawpeoko** from the sidebar and use a copy of your test project. Keep your existing cut files separate.
 2. Go to **File → Home Assistant projects…** and save the test project. Reopen it on a second device and check the project revision, sheet and rack.
 3. For an indexed job, choose **Shop Mode** beside the saved project. With phone links configured, **Test phone link** lets you scan the preview on shop Wi-Fi. Check the part, rack and assembly step.
-4. Under **NIIMBOT B1 Pro**, match the white roll to **40 × 20 mm** or **50 × 30 mm**. Choose **Save roll and layout**. Test one sticker first. If the browser cannot connect to the printer, use **Save for Niimbell**.
+4. Under **NIIMBOT B1 Pro**, match the white roll to **40 × 20 mm** or **50 × 30 mm**. Choose **Save roll and layout**. Test one sticker first. If the sidebar blocks direct access, use **Save B1 Pro print job**.
 5. Only for editing bench reports, pair the phone as described below. On the test piece, save **Needs re-pass** with a note and check **Phone updates**. After inspecting the piece, use **Open** or **Complete** as appropriate. Reopen **Report history** and confirm both entries. Check that the cut record is unchanged.
 
 ## One project for the shop
@@ -22,10 +22,14 @@ Use the sidebar on each device. Everyone with access to this app can read and ed
 
 ### Print from another computer
 
-1. On the design computer choose **Include batch index** before saving the Carbide Create or CNC files. In **Nesting → B1 Pro & PDF labels**, use **Save to Home Assistant** for a local project or **Save project** for a shared one. Keep the exported folder on the cutting computer.
+1. On the design computer save the Carbide Create or CNC files. **Save labels and sheet order** is on by default. In **Nesting → B1 Pro & PDF labels**, use **Save to Home Assistant** for a local project or **Save project** for a shared one. Keep the exported folder on the cutting computer.
 2. On the print computer open **File → Home Assistant projects → Shop Mode** beside that project. Check the revision and match the eight characters in **Export folder** to the end of the folder name.
 3. Select the exact **Sheet or board** by step and filename. **Print all** sends the matching pieces on that sheet. Choose **Entire batch** for every eligible piece in the saved order. For a replacement, pick the tag under **Sticker to reprint** and use **Print this sticker**.
-4. Direct USB or Bluetooth needs a compatible browser with printer access. Use Chrome or Edge over HTTPS and connect on the computer by the printer. Test one sticker first. **Save for Niimbell** and **Save Letter PDF** are available without a connection.
+4. Match **White roll** to the loaded size. In desktop Chrome or Edge choose **Connect USB** and select the B1 Pro (on Mac it can appear as `usbmodem`). Close any other printer apps first. You can also use **Connect Bluetooth** when available.
+
+**Using a local HTTP address?** Choose **Save B1 Pro print job** and open the downloaded `.html` file in desktop Chrome or Edge on the computer by the printer. Connect there. The same option appears if the sidebar blocks printer access. The file works offline and opens on the selected sticker. **Print all** includes every eligible piece in the saved selection. Check the batch and preview before printing.
+
+Only open print files you saved from a trusted source. They contain the sticker images, including any phone links. Keep them private and discard outdated jobs after a recut. A saved file cannot check for project changes.
 
 Shop sync is optional. Selections and unconfirmed checks stay on each computer. Save after confirming a sheet and reopen the latest revision before switching devices.
 
@@ -47,20 +51,36 @@ Check your downloads for the revision number in the `.shz` filename. To restore 
 
 ## Phone cards (optional)
 
-In **Settings → Apps → Sawpeoko → Configuration**, set these two fields once. Keep **Temporary editor recovery** (`allow_direct_editor`) off.
+In **Settings → Apps → Sawpeoko → Configuration**, enter just your hostname under **Home Assistant hostname for labels** (`phone_origin`), for example `ha.example.org`. Save and restart Sawpeoko. HTTPS is automatic. Keep **Temporary editor recovery** off. Leave the hostname blank to keep the phone service off.
 
-| Field | Value for a typical shop |
-| --- | --- |
-| Phone links on labels (`phone_origin`) | `http://homeassistant.local:8765` |
-| Network → 8080/tcp | `8765` |
+The default [network mapping](https://contributors.home-assistant.io/apps/reference/configuration/) is **8080/tcp → 8765**. If an upgrade kept a blank mapping, set it to 8765. The phone port serves cards only. Keep it private.
 
-Save and restart Sawpeoko. If your phone cannot resolve `homeassistant.local`, use the server’s stable LAN address in the first field. Match the ports. Use a trusted network only. Anyone who can reach the port and has a link can read that card. HTTP is unencrypted. Never forward this port to the internet.
+**One route on your reverse proxy** lets guests read a card without a Home Assistant login. On your existing HTTPS hostname, forward GET and HEAD for `/P/SHOP-…` to the Home Assistant machine over HTTP on port 8765. Keep the original Host header and path. Leave every other request on the normal Home Assistant route. Restrict card access to shop Wi-Fi. Anyone who can reach a full label link can read that card.
 
-From the sidebar, printing stickers or saving Niimbell or Letter PDF labels prepares the job’s cards automatically. To check before printing, choose **Test phone link** and scan the sticker preview on shop Wi-Fi. A guest sees **Read only** without signing in. Only the full label link opens a card. The base address returns 404.
+<details>
+<summary>Example for NGINX</summary>
+
+Within the existing HTTPS server, replace `homeassistant.local` with the internal Home Assistant host that your proxy can reach. Keep the existing shop network access rules. This read-only route excludes pairing and updates. See [NGINX proxy headers](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header).
+
+```nginx
+location ~ "^/P/SHOP-[A-F0-9]{64}$" {
+    limit_except GET { deny all; }
+    proxy_set_header Host $http_host;
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+    proxy_pass http://homeassistant.local:8765;
+}
+```
+
+</details>
+
+In the **Home Assistant sidebar**, printing or saving labels prepares the cards. With the same HTTPS address for the sidebar and labels, Sawpeoko checks a card without login cookies before printing. Choose **Test phone link** and scan the preview on the phone's Wi-Fi to confirm **Read only**. The base address alone does not open a card.
+
+For direct local HTTP without a proxy, enter the full address such as `http://homeassistant.local:8765`. Use only on a trusted network. HTTP is unencrypted.
 
 Cards show a snapshot. After changes, open the latest project and print again or use **Test phone link** or **Refresh phone cards**. Check the time, batch and rack. An older plain part code still works in **Find a piece**. Reprint it for camera access.
 
-To turn links off, clear both fields and restart. Plain codes and printing still work.
+To turn links off, clear the hostname and restart. Plain codes and printing still work.
 
 ## Report a piece from its sticker
 
@@ -87,4 +107,4 @@ Include the Sawpeoko app data in Home Assistant backups. The app keeps cards, re
 
 ## Recover a project from the old address
 
-On an isolated network, set `phone_origin` and **8080/tcp** to match your old address and port. Temporarily enable `allow_direct_editor` and restart. Anyone on that network can now open the editor without signing in. Save the project from the original browser, disable the setting immediately and restart. Clear both phone settings too if you don’t use cards.
+On an isolated network, set `phone_origin` and **8080/tcp** to match your old address and port. Temporarily enable `allow_direct_editor` and restart. Anyone on that network can now open the editor without signing in. Save the project from the original browser, disable the setting immediately and restart. Clear the hostname too if you don’t use cards.

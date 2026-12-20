@@ -489,7 +489,7 @@ test("CNC files are not saved from a nesting the model has moved on from: an und
   const dxfs = files.filter((f) => f.name.endsWith(".dxf"));
   expect(dxfs).toHaveLength(after.pieces.length);
   expect(dxfs.every((f) => !/Drawer base/.test(f.name))).toBe(true);
-  expect(files[files.length - 1].name).toBe("Job sheets.txt");
+  expect(files.slice(-3).map(f=>f.name)).toEqual(["Job sheets.txt", "Part index.txt", "Batch.json"]);
   await expect(page.locator("#hint")).toContainText(`Saved ${after.pieces.length} CNC files`);
   // One download: the job's folder as one .zip, the files above inside it.
   expect(got).toHaveLength(1);
@@ -542,7 +542,7 @@ test("a cabinet drawn at a thickness its sheets are not blocks every CNC file un
     await sayYes(page);
   });
   expect(files.filter((f) => f.name.endsWith(".dxf"))).toHaveLength(n.pieces.length);
-  expect(files.filter((f) => f.name.endsWith(".txt"))).toHaveLength(1);
+  expect(files.filter((f) => f.name.endsWith(".txt")).map(f=>f.name)).toEqual(["Job sheets.txt", "Part index.txt"]);
   await expect(page.locator("#hint")).toContainText(`Saved ${n.pieces.length} CNC files`);
   await expect(page.locator("#hint")).not.toContainText("Can't do that");
 });

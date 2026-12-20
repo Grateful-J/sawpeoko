@@ -103,7 +103,7 @@ export default function ShopMode(p:Props) {
       <button className="btn" onClick={()=>pause()}>Reviewed · clear interruption</button></div>}
     {tab==="Sheet plan" && <>
       {last && <p>Last confirmed · {title(last)} · {code(last)} {last.run?.tools.at(-1) && " · Final tool in file "+last.run.tools.at(-1)}</p>}
-      {!order.length && <p>Use the printed guide for this job. For sheet order and labels, choose Include batch index in Nesting before exporting CNC or Carbide Create files.</p>}
+      {!order.length && <p>Use the printed guide for this job. New CNC and Carbide Create exports include labels and sheet order by default.</p>}
       {order.length>0 && !next && <p>All recorded sheets confirmed. Check Progress for parts awaiting layout.</p>}
       {order.length>0 && <p>Match the batch and filename to your run sheet. Print the labels, then check each part as it comes off.</p>}
       {next && current!==next && <button className="btn" disabled={blocked || !!log.interrupted || !ready.has(next.no)} onClick={()=>pick(next.no)}>Back to next · Step {next.run!.step} · {title(next)}</button>}

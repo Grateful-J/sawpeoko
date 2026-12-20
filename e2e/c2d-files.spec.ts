@@ -87,18 +87,19 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   expect(sheets).toBeGreaterThan(1);
   await section.getByLabel("Cut order", { exact: true }).selectOption("lowers");
   const order = await section.locator("figure.nest-piece").evaluateAll(figs => figs.map(f => Number(f.getAttribute("data-piece"))));
-  const files = await downloads(page, sheets + 1, async () => {
+  const files = await downloads(page, sheets + 3, async () => {
     await button.click();
     // The sheets' thickness is asked once, with the bit warnings: "Yes, cut" saves.
     await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: "Yes, cut" }).click();
   });
   const c2ds = files.slice(0, sheets);
   const run = files[sheets];
+  expect(files.slice(sheets+1).map(f=>f.name)).toEqual(["Part index.txt","Batch.json"]);
   // One folder for the job: the sheets in CNC/, the run sheet at its top.
   expect(c2ds.every((f) => /^\d+ .+ - \d+ of \d+\.c2d$/.test(f.name))).toBe(true);
-  expect(c2ds.every((f) => /^[^/]+ \d{4}-\d\d-\d\d\/CNC\/[^/]+$/.test(f.path))).toBe(true);
+  expect(c2ds.every((f) => /^[^/]+ \d{4}-\d\d-\d\d [0-9A-F]{8}\/CNC\/[^/]+$/.test(f.path))).toBe(true);
   expect(run.name).toBe("Run sheet.txt");
-  expect(run.path).toMatch(/^[^/]+ \d{4}-\d\d-\d\d\/Run sheet\.txt$/);
+  expect(run.path).toMatch(/^[^/]+ \d{4}-\d\d-\d\d [0-9A-F]{8}\/Run sheet\.txt$/);
   const text = run.bytes.toString("utf8");
   expect(text).toContain("CUT ORDER · Lowers first");
   expect([...text.matchAll(/Step \d+ · #(\d+)/g)].map(m => Number(m[1]))).toEqual(order);
@@ -125,7 +126,7 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   expect(cut).toBeGreaterThan(sheets);
   expect(text).toContain("STOP: the router is done. Finish on the saw.");
   expect(text).toContain("ASSEMBLY: every part by cabinet");
-  await expect(page.locator("#hint")).toContainText(`${sheets + 1} files`);
+  await expect(page.locator("#hint")).toContainText(`${sheets + 3} files`);
   await expect(page.locator("#hint")).toContainText("Toolpaths are set up");
 
   // Screw holes, as Project setup keeps them: a second file for each sheet with room, one toolpath

@@ -281,6 +281,9 @@ async function partRoutes(req, res, pathname, o) {
       return end(res, 303, { Location: path, "Cache-Control":"no-store" }), true;
     }
     const mode = access?.mode(p.job, req.headers.cookie) ?? "";
+    // A reverse proxy can return a successful HA login page for a missing route.
+    // Identify the requested card only after the lookup and host check succeed.
+    if (o.direct && mode !== "edit") res.setHeader("X-Sawpeoko-Card", scan);
     html(req, res, 200, cardHtml(p, mode), !!mode);
     return true;
   }
@@ -417,21 +420,25 @@ export function homeAssistantSettings(s, options) {
   const disabled = { ...s, lan: 0, phoneOrigin: null };
   if (!options || typeof options !== "object" || Array.isArray(options)) return disabled;
   const config = /** @type {{ phone_origin?: unknown; allow_direct_editor?: unknown }} */ (options);
-  const raw = config.phone_origin;
-  if (raw === undefined || raw === null || raw === "") return disabled;
-  if (typeof raw === "string" && PHONE.test(raw)) {
+  // Accept an origin pasted from the address bar. Never accept a dashboard
+  // path, ingress token, credentials, query string or fragment.
+  if (typeof config.phone_origin !== "string" || !config.phone_origin.trim()) return disabled;
+  const entered = config.phone_origin.trim().toLowerCase().replace(/\/$/, "");
+  const raw = entered.includes("://") ? entered : "https://" + entered;
+  if (PHONE.test(raw)) {
     try {
       const url = new URL(raw);
       const host = url.hostname;
       const local = /\.(local|lan|home\.arpa)$/.test(host) || /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)\d+(?:\.\d+)*$/.test(host);
-      if (url.origin === raw.toLowerCase() && url.port !== "0" &&
+      const canonical = raw.startsWith("https://") ? raw.replace(/:443$/, "") : raw;
+      if (url.origin === canonical && url.port !== "0" &&
           host.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
           (url.protocol === "https:" || local)) return {
         ...s, lan: 8080, phoneOrigin: url.origin, directEditor: config.allow_direct_editor === true,
       };
     } catch { /* Invalid address. Keep the authenticated sidebar available. */ }
   }
-  console.error("Phone cards are off. Set phone_origin to a local HTTP or trusted HTTPS origin without a path.");
+  console.error("Phone cards are off. Enter your Home Assistant hostname without a path in phone_origin.");
   return disabled;
 }
 

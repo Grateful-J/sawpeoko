@@ -132,7 +132,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
   }
   const problem=log.interrupted ? "Printing paused. Review the interrupted sheet above." :
     !rows.length ? "No match. Check the search or select the entire batch." :
-    !rows.some(t=>t.scan) ? "These pieces have no batch ID. For new work, choose Include batch index in Nesting and save CNC or Carbide Create files." :
+    !rows.some(t=>t.scan) ? "This run has no labels. For new work, save CNC or Carbide Create files with Save labels and sheet order on." :
     !labels.length ? "No printable pieces. Review changed, failed or reassigned parts in Progress." : "";
   return <section>
     <div className="shop-selection">
@@ -176,7 +176,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
       <button className="btn" disabled={!labels.length || busy || pending} onClick={()=>void print(labels)}>Save Letter PDF ({labels.length})</button>
     </div>
     <p role="status">{problem || message || (pending ? shop===null ? "Could not check phone links in Home Assistant." : "Checking phone links…" :
-      labels.length+" of "+rows.length+" pieces selected. "+(automatic ? "Printing or saving shares this job’s part cards with anyone on shop Wi-Fi who has a label link." :
+      labels.length+" of "+rows.length+" pieces selected. "+(automatic ? "Anyone who can reach the phone address and has a label link can read its card." :
         linked ? "QR opens the phone card." : shop?.fixed ? "QR for Find a piece only. For camera links, use Sawpeoko → Configuration in Home Assistant." :
         "Scan a QR into Find a piece to look it up."))}
       {pending && shop===null && <button className="linkish" onClick={()=>{setShop(undefined);retry(n=>n+1);}}>Retry</button>}

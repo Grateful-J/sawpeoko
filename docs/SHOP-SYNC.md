@@ -6,7 +6,7 @@ If you use [Home Assistant projects](HOME-ASSISTANT.md#one-project-for-the-shop)
 
 ## Upstairs and in the shop
 
-1. Export once, preferably with **Include batch index**, then save the tracked project. Open copies of that same project on both computers. Starting two layouts creates separate records.
+1. Export once with **Save labels and sheet order** left on, then save the tracked project. Open copies of that same project on both computers. Starting two layouts creates separate records.
 2. Open **Cut list → Progress → Check parts after cutting**. To share, expand **Shop sync** on each computer, enter the same Worker URL and shop key, then **Connect**. Check the time of the last sync and the pending count.
 3. Match the batch, filename and printed labels. Tap **Good** or **Failed** on each piece. Tap the selected result again to clear it. While offline, keep using the same browser profile. Closing the panel disconnects it. Reconnect to send outstanding marks.
 4. Resolve any **Check** against the actual piece. When every piece has a result, press **Confirm sheet** and save the project. Only confirmation on this computer updates its cut record and [recut queue](PROGRESS.md#a-part-failed).

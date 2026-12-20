@@ -38,7 +38,7 @@ Packing is independent of the cut and assembly checks. An incomplete bag prompts
 
 ## At the machine
 
-1. In **Nesting**, save the Carbide Create files (or CNC files). Tick [Include batch index](SHOP-HANDOFF.md#match-an-export-to-the-pieces-on-the-bench) to identify the folder for each sheet. Save the project after exporting to carry this record to another computer.
+1. In **Nesting**, save the Carbide Create files (or CNC files). Leave [Save labels and sheet order](SHOP-HANDOFF.md#match-an-export-to-the-pieces-on-the-bench) on to identify the folder for each sheet. Save the project after exporting to carry this record to another computer.
 2. **Next** suggests a sheet by cabinet. For CAM order, follow `Run sheet.txt`. Under **Remaining sheets**, match the full filename, then press **It is cut** on the sheet you actually cut. The number within a material can repeat. The Cut tick needs all sheets marked and all parts accounted for.
 3. Click any part that failed. Press **The whole sheet failed** if it did.
 4. **Cabinets** lists how far each one is. Tick **first** on the one you want done soonest and its sheets move up.
@@ -98,7 +98,7 @@ A record that cannot be read is never guessed at: nothing is marked cut, the app
 
 ## Shop Mode
 
-Choose **Include batch index** when exporting, save the project, then open **Progress → Shop Mode**. **Sheet plan** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. The first unconfirmed step opens for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
+Save the project after exporting with **Save labels and sheet order** on (the default), then open **Shop → Shop Mode**. **Sheet plan** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. The first unconfirmed step opens for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
 
 **Verify files** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
 
@@ -133,9 +133,11 @@ Print the matching original pieces to a Letter PDF and check a plain-paper print
 
 ### B1 Pro stickers
 
-1. Choose **Include batch index** when exporting. In **Nesting → B1 Pro & PDF labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
+To check the printer without a project, open **Shop → B1 Pro printer**. Connect, check the detected size against the roll and choose **Print one test sticker**. The full border should be visible.
+
+1. Save CNC or Carbide Create files with **Save labels and sheet order** on. In **Shop → Shop Mode** or **Nesting → B1 Pro & PDF labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
 2. Under **NIIMBOT B1 Pro**, match the white roll to **40 × 20 mm** or **50 × 30 mm**. The first number is across the head. Check the loaded roll yourself. The printer may not report its size. The default is gap labels, with black marks supported when reported.
-3. In Chrome or Edge on HTTPS or localhost, use **Connect Bluetooth** or **Connect USB** (Web Serial). Close other apps using the printer. Choose only the B1 Pro.
+3. In Chrome or Edge on HTTPS or localhost, use **Connect Bluetooth** or **Connect USB** (Web Serial). Close other apps using the printer. Choose the B1 Pro (on Mac, look for `usbmodem`). On [Home Assistant over local HTTP](HOME-ASSISTANT.md#print-from-another-computer), choose **Save B1 Pro print job**, open the downloaded file in desktop Chrome or Edge and connect there.
 4. Use **Previous** and **Next** to find a sticker. **Print this sticker** sends one. Check alignment, batch, sheet and tag, then scan the QR. Long names may be shortened. Use the assembly drawing for edge details.
 5. **Print all** includes the test piece and every other printable match. **Stop sending** stops before the next sticker. The printer can finish stickers it has already received. Check the last printed tag before retrying.
 
