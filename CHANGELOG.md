@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Laminate under a corner upper, 2026-12-20)
+
+- The shopping list and the laminate sheets have the underside of a corner upper at its real size. Before, they had a strip 4 in deep, the size of the plain cabinet its door was planned with. No part and no cut changes, and a corner upper already in a room is put right the next time it is changed.
+
 ### Fixed (Wall studs and the room check, 2026-12-20)
 
 - Framing wider than one stud, such as the studs beside a window, counts for an upper wherever a screw fits in it, not only at its middle. A single stud counts as before.

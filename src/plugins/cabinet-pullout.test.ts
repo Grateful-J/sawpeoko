@@ -119,6 +119,13 @@ describe("a pull-out under the door of a corner upper", () => {
     for (const n of ["Drawer front", "Door"]) expect(p.parts.find((q) => q.name === n)!.blank[1]).toBeCloseTo(V20.front, 9);
   });
 
+  it("its laminate underneath is the size of the same cabinet's with no pull-out", () => {
+    const under = (p: ReturnType<typeof plan>) => p.parts.flatMap((q) => (q.bom ?? []).map((b) => b.item)).filter((i) => /underside/.test(i));
+    const plain = planVoid(readVoid(askOf({ ...owners, hang: corner.hang })), at({}, false, true));
+    expect(under(plain)).toHaveLength(1);
+    expect(under(plan(owners, undefined, {}, false, true))).toEqual(under(plain));
+  });
+
   it("its front has the project's drawer pull, the door its own: edge pulls at the gap between them, or holes near its top; kept the same", () => {
     /** The holes through or into a front, from its left and its bottom edge (mm), of one width. */
     const holes = (q: Piece, wide: number) => q.faces.flatMap((f) => f.slice(1)).map((l) => [0, 2].map((k) => { const v = l.map((x) => x[k]); return { at: ((Math.min(...v) + Math.max(...v)) / 2 - q.lo[k]) * 25.4, wide: (Math.max(...v) - Math.min(...v)) * 25.4 }; })).filter((h) => Math.abs(h[0].wide - wide) < 0.2 && Math.abs(h[1].wide - wide) < 0.2);

@@ -102,7 +102,7 @@ const tight = () => {
 
 /** The corners `k` inside each upright's outer face, from the front round to the front: one more than there are uprights. A blind
  * end's starts at its post. @param {Shape} o @param {number} k @param {{ left: number, right: number }} posts @returns {V2[]} */
-function corners(o, k, posts) {
+export function corners(o, k, posts) {
   const { blind, list } = walls(o);
   const ls = list.map((w) => inset(w.line, w.gap + k));
   const out = [
@@ -137,6 +137,12 @@ export function uprightsOf(o, posts) {
     if (!(b - a > 2 * o.t)) return tight();
     return { start: along(along(inner[i], d, a), left(d), -o.t), dir: d, length: b - a, edge: w.edge };
   });
+}
+
+/** The smallest square-cornered piece that covers these places, one side along one of `dirs`: its longer side, then its shorter. @param {V2[]} p @param {V2[]} dirs @returns {V2} */
+export function blankOf(p, dirs) {
+  const wide = (/** @type {V2} */ a) => { const on = p.map((x) => dot(x, a)); return Math.max(...on) - Math.min(...on); };
+  return dirs.map((d) => /** @type {V2} */ ([wide(d), wide(left(d))].sort((a, b) => b - a))).reduce((a, b) => (b[0] * b[1] < a[0] * a[1] - 1e-9 ? b : a));
 }
 
 /** An upright's outline on the floor. @param {Upright} u @param {number} t @returns {V2[]} */
