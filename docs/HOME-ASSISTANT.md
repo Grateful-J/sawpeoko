@@ -82,6 +82,8 @@ In the **Home Assistant sidebar**, printing or saving labels prepares the cards.
 
 For direct local HTTP without a proxy, enter the full address such as `http://homeassistant.local:8765`. Use only on a trusted network. HTTP is unencrypted.
 
+A card opens with the whole cabinet in grey and this piece in amber: where it ends up. Swipe sideways for the steps that use it, drawn as on the assembly sheets, its own label dark. Size, every step of the cabinet and the hardware are folded underneath.
+
 Cards show a snapshot. After changes, open the latest project and print again or use **Test phone link** or **Refresh phone cards**. Check the time, batch and rack. An older plain part code still works in **Find a piece**. Reprint it for camera access.
 
 To turn links off, clear the hostname and restart. Plain codes and printing still work.
@@ -92,7 +94,7 @@ Cards are read-only until you pair a browser. Use a trusted shop network. Anyone
 
 1. Print a linked label or choose **Test phone link** in the signed-in sidebar.
 2. Choose **Phone reports → Phone updates → Pair a phone**. Scan a sticker or reload its card, then enter the eight digits from the sidebar. Each code works once, for five minutes and up to five attempts. Get a fresh code for another phone. Pairing is unavailable during direct editor recovery.
-3. Tap a step to see where the part goes. **Update status** returns to the form. Choose the bench status, optionally add a short note, then **Save status**. Check the status and timestamp on the returned card. If another phone updated it first, scan again and review the newer report.
+3. Tap **Complete**, **Broken**, **Needs re-pass** or **Open**. One tap saves it. For a note, open **Note**, type it, then tap a status or **Save note**. Check the status and time on the returned card. If another phone updated it first, scan again and review the newer report.
 4. In **Phone updates**, choose **Refresh reports**. Issues appear first. **Show all reports** includes finished pieces. Select a part to find its exact tag. Notes are visible only in the sidebar and on paired browsers.
 
 **Complete** means ready for assembly. **Broken** and **Needs re-pass** flag the piece for inspection and hide the steps until resolved. **Open** clears the bench flag after review. A project hold still takes priority. These reports never confirm sheet progress, mark a cabinet assembled or create a toolpath.
@@ -107,7 +109,7 @@ Each browser pairs with one job at a time for eight hours. **Unpair all** revoke
 
 The server keeps the 50 most recently sent jobs as active QR cards with their instructions. Use **Test phone link** on an older job to restore its cards. The same QR recalls its latest report. Old reports and printer choices survive card rotation. Copies of a project retaining the same job ID share its history and printer choices.
 
-Include the Sawpeoko app data in Home Assistant backups. The app keeps cards, report history and label choices in `/data/parts.json`, separately from project revisions. A downloaded `.shz` alone cannot restore those records on a different server. If a save fails, check the server storage and refresh before continuing.
+Include the Sawpeoko app data in Home Assistant backups. The app keeps cards, report history and label choices in `/data/parts.json`, and the cards' pictures in `/data/pictures`, separately from project revisions. Without its pictures a card shows its steps in words: refresh the phone cards to bring them back. A downloaded `.shz` alone cannot restore those records on a different server. If a save fails, check the server storage and refresh before continuing.
 
 ## Moving from a local install
 

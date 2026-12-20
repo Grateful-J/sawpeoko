@@ -245,19 +245,24 @@ describe("assembly books", () => {
   it("sends without a book work, and the card has no assembly", async () => {
     const store = partsStore(join(dir, "no-book"));
     await store.send(job([part(1)]));
-    expect(cardHtml((await store.find(code(1)))!)).not.toContain("Assembly");
+    const html = cardHtml((await store.find(code(1)))!);
+    expect(html).toContain("No steps sent for this piece");
+    expect(html).not.toContain('id="assembly"');
   });
 
   it("shows the cabinet's steps, marks the step that uses the part, and the guides", async () => {
     const store = partsStore(join(dir, "card-2b"));
     await store.send(job([part(1, { tag: "2b" })], { book: book() }));
     const html = cardHtml((await store.find(code(1)))!);
-    expect(html).toContain("Assembly · I1 · Single");
-    expect(html).toContain('<li class="this" id="this"><b>Set the shelf</b>');
-    expect(html).toContain("This part goes in here.");
+    expect(html).toContain("All 3 steps · I1 · Single");
+    expect(html).toContain('<figure id="step-2">');
+    expect(html).toContain('<figure class="this">');
     expect(html.match(/class="this"/g)).toHaveLength(1);
-    expect(html).toContain('href="#this"');
-    expect(html).toContain("<details><summary>Drawer runners</summary>");
+    expect(html).toContain("Step 2 of 3");
+    expect(html).toContain("<summary>Drawer runners</summary>");
+    // An older send has no pictures: its steps are the words they were.
+    expect(html).toContain("<b>Set the shelf</b><p>Slide the shelf in.</p>");
+    expect(html).not.toContain('class="pic"');
   });
 
   it("keeps an old label readable without showing a clipped rectangle", async () => {
@@ -283,20 +288,19 @@ describe("assembly books", () => {
       expect(html.indexOf("2026-12-19 07:10 UTC")).toBeLessThan(html.indexOf("Rack A3"));
       expect(html).not.toContain("<svg");
       expect(html).not.toContain("Set the shelf");
-      expect(html).not.toContain("#hardware");
+      expect(html).not.toContain('id="hardware"');
     }
   });
 
-  it("links each matching step on the card and keeps hardware reachable without scripts", async () => {
+  it("shows each matching step side by side and keeps hardware reachable without scripts", async () => {
     const store = partsStore(join(dir, "steps"));
     const b = book();
     b.cabinets[0].steps[2].tags.push("2b");
     await store.send(job([part(1,{tag:"2b", state:"Planned"})], {book:b}));
     const html = cardHtml((await store.find(code(1)))!);
-    expect(html).toContain('href="#this">Step 2');
-    expect(html).toContain('href="#step-3">Step 3');
-    expect(html).toContain('id="step-3"');
-    expect(html).toContain('href="#hardware"');
+    expect(html.indexOf('<figure id="step-2">')).toBeGreaterThan(0);
+    expect(html.indexOf('<figure id="step-3">')).toBeGreaterThan(html.indexOf('<figure id="step-2">'));
+    expect(html).toContain('<details id="hardware">');
     expect(html).toContain("Planned");
     expect(html).not.toContain("<script");
     expect(html).not.toContain(code(1));
@@ -306,11 +310,12 @@ describe("assembly books", () => {
     const store = partsStore(join(dir, "card-none"));
     await store.send(job([part(1, { cab: "I2 · Double", tag: "7" })], { book: book() }));
     const html = cardHtml((await store.find(code(1)))!);
-    expect(html).toContain("Assembly · I2 · Double");
+    expect(html).toContain("All 1 steps · I2 · Double");
     expect(html).toContain("Hang on the wall rail.");
-    expect(html).toContain("Cabinet overview only");
+    expect(html).toContain("No step names this piece");
+    expect(html).toContain('<details id="assembly" open>');
     expect(html).not.toContain('class="this"');
-    expect(html).not.toContain("#this");
+    expect(html).not.toContain('class="rail"');
   });
 
   it("withholds assembly for conflicting labels, ambiguous names and quarantined pieces", async () => {
@@ -318,7 +323,7 @@ describe("assembly books", () => {
     const b = book();
     const hidden = async (extra: Record<string, unknown>) => {
       await store.send(job([part(1, {tag: "2b", ...extra})], {book: b}));
-      expect(cardHtml((await store.find(code(1)))!)).not.toContain("Assembly ·");
+      expect(cardHtml((await store.find(code(1)))!)).not.toContain('id="assembly"');
     };
     await hidden({ cab: "I2 · Double" });
     for (const state of ["Failed", "Check piece", "Do not cut", "Reassigned"]) await hidden({ state });
@@ -363,6 +368,23 @@ const drawn = () => {
 };
 
 describe("pictures", () => {
+  it("come first: where the piece goes, then its steps, with its own label marked", async () => {
+    const store = partsStore(join(dir, "pictures"));
+    await store.send(job([part(1, { tag: "2b", size: "30 × 12" })], { book: drawn() }));
+    const html = cardHtml((await store.find(code(1)))!);
+    const rail = html.slice(html.indexOf('class="rail"'), html.indexOf("</section>"));
+    expect(html).toContain("<h1>Shelf 2</h1>");
+    expect(rail.indexOf('id="where"')).toBeGreaterThan(0);
+    expect(rail.indexOf('id="where"')).toBeLessThan(rail.indexOf('id="step-2"'));
+    expect(rail).toContain('<path class="a" d="M10 10l100 0 0 100z"/><g class="over"><path class="e" d="M10 10l50 0 0 50z"/></g><g class="mark mine">');
+    expect(rail).toContain("<b>30 × 12</b>");
+    // Drawn once for both shelves: their labels stand under the picture, this one dark.
+    expect(rail).toContain('<span>2a</span><span class="me">2b</span>');
+    expect(rail).toContain('<a href="#guide-runners">Drawer runners</a>');
+    expect(html).toContain('<details id="guide-runners">');
+    expect(html).not.toContain('id="hardware"');
+  });
+
   it("are kept apart from parts.json, once, and go when no job has them", async () => {
     const data = join(dir, "picture-files");
     const store = partsStore(data);
@@ -410,6 +432,27 @@ describe("pictures", () => {
     expect(spoiled((c) => { c.steps[0].guides = ["pins"]; })).toThrow(/names a hardware guide that was not sent/);
     expect(spoiled((c) => { c.places = [{ tags: ["2b"], name: "Shelf", pic: 1, at: [1] }]; })).toThrow(/has no place in its cabinet's picture/);
     expect(spoiled((c) => { c.places = [{ tags: ["<b>"], name: "Shelf", pic: 1, at: [1, 1] }]; })).toThrow(/piece's label is not a label/);
+  });
+
+  it("never show for a piece set aside", async () => {
+    const store = partsStore(join(dir, "picture-hold"));
+    await store.send(job([part(1, { tag: "2b", state: "Planned" })], { book: drawn() }));
+    const { sent } = (await store.find(code(1)))!;
+    await store.report("Kitchen", code(1), sent, "", "Broken", "");
+    expect(cardHtml((await store.find(code(1)))!, "edit")).not.toContain("<svg");
+  });
+
+  it("a status is one tap, and Enter in the note keeps the status there is", async () => {
+    const store = partsStore(join(dir, "one-tap"));
+    await store.send(job([part(1, { state: "Planned" })]));
+    const { sent } = (await store.find(code(1)))!;
+    const states = (html: string) => [...html.matchAll(/<button[^>]*name="state" value="([^"]+)"/g)].map((m) => m[1]);
+    expect(states(cardHtml((await store.find(code(1)))!, "edit"))).toEqual(["Open", "Open", "Complete", "Broken", "Needs re-pass", "Open"]);
+    await store.report("Kitchen", code(1), sent, "", "Broken", "torn");
+    const html = cardHtml((await store.find(code(1)))!, "edit");
+    // The first button of a form is the one Enter presses.
+    expect(states(html)[0]).toBe("Broken");
+    expect(html).toContain('value="Broken" aria-current="true"');
   });
 });
 

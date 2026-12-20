@@ -6,6 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Changed (Phone cards, 2026-12-19)
 
+- A scanned card opens with a picture: the whole cabinet in grey and this piece in amber where it goes. Swipe sideways for the steps that use it, with a line of words. Bench status is one tap. Size, every step and the hardware are folded underneath.
+
 - The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.
 
 ### Released (Home Assistant, 2026-12-19)
