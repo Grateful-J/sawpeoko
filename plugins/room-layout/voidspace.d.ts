@@ -1,3 +1,4 @@
+import type { Leaf } from "./cornerfit.js";
 import type { Cab, Room, V2 } from "./room.js";
 /** What stands beside a space: its outline anticlockwise, its front as someone facing it sees it (null: a half wall), whether it is scribed to as a wall is, and
  * how high a base cabinet's top is above the floor. */
@@ -10,6 +11,8 @@ export interface Filler {
   height: number; proud: number;
   /** Its bottom above the floor, when it hangs on the wall. */
   bottom?: number;
+  /** Then how tall it is, whether its front is open, and its doors as they swing. */
+  tall?: number; open?: boolean; leaves?: Leaf[];
 }
 export interface Space {
   outline: V2[]; wall: boolean[]; front: { at: V2; dir: V2; width: number }; turn: { left: number; right: number };

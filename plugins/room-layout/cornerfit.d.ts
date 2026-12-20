@@ -1,12 +1,13 @@
 import type { Cab, Corner, Room, V2 } from "./room.js";
+import type { Filler } from "./voidspace.js";
 /** Where a corner upper stops on one wall: what is there, how far from the corner it starts, and how much is left beside it (metres). */
 export interface Stop { name: string; at: number; spare: number }
 export interface Side { wall: number; stop: Stop; inWay: Cab[] }
 /** How far it reaches along both walls, each wall's stop, and what is left past it (0: nothing worth a cabinet). */
 export interface Fit { reach: number; sides: [Side, Side]; rest: [number, number] }
-export interface Thing { name: string; poly: V2[]; keep: number }
+export interface Thing { name: string; poly: V2[]; keep: number; cab?: number }
 export interface Leaf { hinge: "left" | "right"; x0: number; x1: number; back: number; face: number; pull: number }
-export interface Swing { gap: number; near: string; hits: { name: string; degrees: number } | null }
+export interface Swing { gap: number; near: string; hits: { name: string; degrees: number; cab?: number } | null }
 export const BESIDE: number;
 export const TRIM: number;
 export const REACH: number;
@@ -25,6 +26,22 @@ export interface CornerAsk {
 }
 export function cornerAsk(room: Room, c: Corner, o?: { hinge?: "left" | "right" | null; fillers?: { left: number | null; right: number | null }; replace?: number | null }): CornerAsk | null;
 export function doorThings(room: Room, cabs: Cab[], c: Corner, gone?: number[]): Thing[];
+/** The edge pulls on the uppers' shut doors. */
+export function pullThings(cabs: Cab[], c: Pick<Corner, "bottom" | "height">, gone?: number[]): Thing[];
 export function swing(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing[]): Swing;
 export function clears(s: Swing): boolean;
 export function widestDoor(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing[], metric: boolean): { leaf: Leaf; strip: number; swing: Swing } | null;
+/** The cabinets that hang where a corner upper goes. */
+export function inPlace(room: Room, cabs: Cab[], c: Corner): Cab[];
+/** The corner a hung cabinet stands in, or null. */
+export function cornerOf(room: Room, f: Filler): Corner | null;
+export function sameCorner(a: Corner, b: Pick<Corner, "wall" | "other">): boolean;
+/** The room with this corner free. */
+export function without(room: Room, c: Pick<Corner, "wall" | "other">): Room;
+/** The room once a corner upper stands in it, and the empty run beside it to fill (or null). */
+export function roomAfter(room: Room, cabs: Cab[], c: Corner, fit: Fit | null): { room: Room; fill: string | null };
+/** The room with a place kept for each corner upper that hangs in it and none that is gone. */
+export function keepCorners(room: Room, hung: Corner[]): Room;
+export function isPlace(a: Corner, b: Corner): boolean;
+/** The square corner a point on the floor is in, or null. */
+export function cornerNear(room: Room, p: V2): Pick<Corner, "wall" | "other" | "right"> | null;

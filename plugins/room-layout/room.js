@@ -36,7 +36,7 @@ import { rounded } from "./drawn.js";
 export const LEVELS = { shelf: "Shelf", susan: "Lazy Susan", tray: "Pull-out trays", glasses: "Hanging glasses" };
 /** @param {unknown} v @returns {v is CornerLevel} */
 export const isLevel = (v) => typeof v === "string" && Object.hasOwn(LEVELS, v);
-/** @typedef {{ wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, divider?: true, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean }} Corner */
+/** @typedef {{ wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, divider?: true, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean, cut?: true }} Corner `cut`: the Cabinet generator's own cabinet stands there, so only its place is kept */
 /** `sketch: true` while the walls are not raised: only flat marks on the floor (sketch.js). Absent in a room saved before
  * the sketch existed, and in a raised room: those build solid walls. `appliances`: absent in a room saved before they existed (none).
  * @typedef {{ v: 1, sketch?: true, walls: Walls, halves: Half[], top: Top, runs: Run[], openings: Opening[], appliances?: Appliance[], corners?: Corner[] }} Room */
@@ -44,7 +44,7 @@ export const isLevel = (v) => typeof v === "string" && Object.hasOwn(LEVELS, v);
  * wall behind it. `u` is along it left to right as you face it from the room (the way a
  * cabinet's width runs). @typedef {{ i: WallKey, a: V2, b: V2, dir: V2, n: V2, u: V2, len: number, t: number }} Seg */
 /** A cabinet as the room sees it: its box in its own axes, where it stands, its name.
- * @typedef {{ id: number, sideDepth?: number, name: string, min: V3, max: V3, world: Frame, wood?: { min: V3, max: V3 }, under?: number, sink?: { min: V3, max: V3 }, sinkUnder?: boolean, kind?: RunKind }} Cab `sink`: a farmhouse sink drawn in it, in the model. `kind`: the kind of run it goes on, said and not read from its box (an appliance carried by Place) */
+ * @typedef {{ id: number, sideDepth?: number, name: string, min: V3, max: V3, world: Frame, wood?: { min: V3, max: V3 }, under?: number, sink?: { min: V3, max: V3 }, sinkUnder?: boolean, pulls?: { min: V3, max: V3 }[], kind?: RunKind }} Cab `sink`: a farmhouse sink drawn in it, in the model; `pulls`: an upper's pulls, in the model. `kind`: the kind of run it goes on, said and not read from its box (an appliance carried by Place) */
 
 import { readAppliances } from "./appliancekinds.js";
 
@@ -199,7 +199,7 @@ export function readRoom(raw) {
   if (Array.isArray(r.corners)) for (const x of r.corners) {
     if (!x || !isRoomWall(x.wall) || !isRoomWall(x.other) || typeof x.right !== "boolean" || typeof x.open !== "boolean") continue;
     const { wall, other, right, reach, depth, bottom, height, shelves, open } = x;
-    const c = { wall, other, right, reach, depth, bottom, height, shelves, open,
+    const c = { wall, other, right, reach, depth, bottom, height, shelves, open, ...(x.cut === true ? { cut: /** @type {const} */ (true) } : {}),
       ...(x.turn !== undefined ? {turn:{model:x.turn?.model, pivot:x.turn?.pivot, diameter:x.turn?.diameter, rise:x.turn?.rise}} : {}),
       ...(x.wrap !== undefined ? { wrap: { reach: x.wrap?.reach, levels: x.wrap?.levels, stock: x.wrap?.stock, diameter: x.wrap?.diameter, divider: x.wrap?.divider, rails: x.wrap?.rails } } : {}) };
     if (cornerIssue(walls,c)) continue;
@@ -664,7 +664,7 @@ export function cornerProblem(room, c, cabs) {
   const issue = cornerIssue(room.walls, c);
   const b = cornerBox(room.walls, c);
   if (issue || !b) return issue || "Choose an inside corner.";
-  const upper = c.turn ? "Lazy Susan base" : c.wrap ? "L-shaped upper" : "diagonal upper";
+  const upper = c.turn ? "Lazy Susan base" : c.wrap ? "L-shaped upper" : c.cut ? "corner upper" : "diagonal upper";
   if (b.zones.some(z => hitsCorner(room, z, b.z0, b.z1, c))) return "Adjust the reach or height to clear the other corner cabinet.";
   for (const s of b.spans) {
     const o = room.openings.find(o => o.wall === s.wall && o.sill < b.z1 - TOL && o.head > b.z0 + TOL && o.from < s.to - TOL && o.to > s.from + TOL);
@@ -2087,7 +2087,7 @@ export function looseRuns(room, loose, fmt) {
 
 /** One thing the check found. `fix` names a one-click fix the panel offers: `lower` a half wall
  * to `to` high; `floor` puts cabinet `cab` on the floor (`what` "frame": on its base frame).
- * @typedef {{ tone: "error" | "warning" | "info", text: string, spot?: Spot, fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void" | "hang" | "turn", run?: string, half?: number, to?: number, cab?: number, what?: string, wall?: WallKey, cabs?: number[] }, fill?: { run: string, a: number, b: number, where: string } }} Finding */
+ * @typedef {{ tone: "error" | "warning" | "info", text: string, spot?: Spot, fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void" | "corner" | "corners" | "hinge" | "hang" | "turn", run?: string, half?: number, to?: number, cab?: number, what?: string, wall?: WallKey, cabs?: number[] }, fill?: { run: string, a: number, b: number, where: string } }} Finding */
 
 /** Everything that would not fit, or would not be cut as meant: cabinets past their run's ends,
  * cabinets in each other (in corners too), base and tall cabinets in front of a door or walkway,

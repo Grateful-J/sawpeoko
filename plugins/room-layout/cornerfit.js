@@ -4,21 +4,22 @@
 // is where its door is (`leaves`): nothing here guesses a door's size. Unit-tested in src/plugins/room-cornerfit.test.ts.
 //
 // Plan units are metres. A wall is read from the corner out, so either wall of a corner can be the first.
-import { applianceBox, cornerAt, cornerBox, footprint, hoodBox, kindOf, overlaps, seg, TOL } from "./room.js";
+import { applianceBox, cornerAt, cornerBox, footprint, hoodBox, kindOf, membership, nextRunId, overlaps, seg, TOL, wallCount } from "./room.js";
 
 /** @typedef {import("./room.js").V2} V2 */
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").Cab} Cab */
 /** @typedef {import("./room.js").Corner} Corner */
+/** @typedef {import("./room.js").Run} Run */
 /** Where a corner upper stops on one wall: what is there, how far from the corner it starts, and how much is left beside it.
  * @typedef {{ name: string, at: number, spare: number }} Stop */
 /** One wall of the corner: its stop, and the cabinets that hang where the corner upper goes. @typedef {{ wall: number, stop: Stop, inWay: Cab[] }} Side */
 /** The fit: how far it reaches along both walls, each wall, and what is left past it (`rest`, metres; 0 when nothing worth a cabinet is).
  * @typedef {{ reach: number, sides: [Side, Side], rest: [number, number] }} Fit */
-/** What a door may meet, seen from above, and the room it must keep. @typedef {{ name: string, poly: V2[], keep: number }} Thing */
+/** What a door may meet, seen from above, and the room it must keep; `cab` the cabinet whose pull it is. @typedef {{ name: string, poly: V2[], keep: number, cab?: number }} Thing */
 /** @typedef {{ hinge: "left" | "right", x0: number, x1: number, back: number, face: number, pull: number }} Leaf */
 /** How a door does: the least room it keeps on its way, what it comes nearest to, and at what angle it meets something (null: nothing up to OPEN).
- * @typedef {{ gap: number, near: string, hits: { name: string, degrees: number } | null }} Swing */
+ * @typedef {{ gap: number, near: string, hits: { name: string, degrees: number, cab?: number } | null }} Swing */
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -170,6 +171,10 @@ export function doorThings(room, cabs, c, gone = []) {
   return out;
 }
 
+/** The edge pulls on the uppers' shut doors: a door that meets one stops there. @param {Cab[]} cabs @param {Pick<Corner, "bottom" | "height">} c @param {number[]} [gone] @returns {Thing[]} */
+export const pullThings = (cabs, c, gone = []) => cabs.flatMap((cab) => (gone.includes(cab.id) ? [] : (cab.pulls ?? []).flatMap(({ min, max }) => (min[2] < c.bottom + c.height - TOL && max[2] > c.bottom + TOL
+  ? [{ name: `${cab.name}'s pull`, cab: cab.id, keep: 0, poly: /** @type {V2[]} */ ([[min[0], min[1]], [max[0], min[1]], [max[0], max[1]], [min[0], max[1]]]) }] : []))));
+
 /** @param {V2} p @param {V2[]} poly how near a point is to an outline's edges */
 function near(p, poly) {
   let d = Infinity;
@@ -218,7 +223,7 @@ export function swing(leaf, front, things) {
         for (const t of list) {
           const g = between(q, t.poly);
           if (g < out.gap && t.keep > 0) out = { ...out, gap: g, near: t.name };
-          if (g <= 1e-9 && (!out.hits || deg < out.hits.degrees)) out = { ...out, hits: { name: t.name, degrees: deg } };
+          if (g <= 1e-9 && (!out.hits || deg < out.hits.degrees)) out = { ...out, hits: { name: t.name, degrees: deg, ...(t.cab === undefined ? {} : { cab: t.cab }) } };
         }
       }
     }
@@ -237,11 +242,122 @@ export const clears = (s) => !s.hits && s.gap >= KEEP - 1e-9;
 export function widestDoor(leaf, front, things, metric) {
   const by = step(metric);
   const wide = leaf.x1 - leaf.x0;
-  // Doors are cut to whole steps: the first strip takes the odd part.
+  const whole = swing(leaf, front, things);
+  if (clears(whole)) return { leaf, strip: 0, swing: whole };
+  // A narrowed door is cut to a whole step: the first strip takes the odd part.
   for (let w = Math.floor((wide + 1e-9) / by) * by; w >= NARROWEST - 1e-9; w -= by) {
     const l = leaf.hinge === "left" ? { ...leaf, x1: leaf.x0 + w } : { ...leaf, x0: leaf.x1 - w };
     const s = swing(l, front, things);
     if (clears(s)) return { leaf: l, strip: wide - w, swing: s };
   }
   return null;
+}
+
+/** The cabinets that hang where a corner upper goes, which it takes the place of. @param {Room} room @param {Cab[]} cabs @param {Corner} c @returns {Cab[]} */
+export function inPlace(room, cabs, c) {
+  const b = cornerBox(room.walls, { ...c, wrap: undefined });
+  if (!b) return [];
+  return cabs.filter((cab) => {
+    const f = footprint(cab);
+    return kindOf(cab) === "wall" && f.z0 < b.z1 - TOL && f.z1 > b.z0 + TOL && overlaps(b.poly, f.corners);
+  });
+}
+
+/** A length read back from the model without the micrometre it was kept to, when it was a sixty-fourth or a tenth of a millimetre. @param {number} v */
+const tidy = (v) => [IN / 64, MM / 10].map((s) => Math.round(v / s) * s).find((x) => Math.abs(x - v) < 2e-6) ?? v;
+
+/** The corner a hung cabinet stands in, read from where it stands, or null when no corner of the room's is there.
+ * @param {Room} room @param {import("./voidspace.js").Filler} f @returns {Corner | null} */
+export function cornerOf(room, f) {
+  if (f.outline.length !== 5 || f.bottom === undefined || f.tall === undefined) return null;
+  const o = f.outline;
+  const long = (/** @type {V2} */ a, /** @type {V2} */ b) => Math.hypot(...sub(a, b));
+  for (let wall = 0; wall < wallCount(room.walls); wall++) for (const right of [false, true]) {
+    const at = cornerAt(room.walls, wall, right);
+    if (!at || long(at.point(0, 0), o[3]) > TOL) continue;
+    const c = { wall, other: at.other, right, reach: tidy(long(o[3], o[4])), depth: tidy(long(o[0], o[4])), bottom: tidy(f.bottom), height: tidy(f.tall), shelves: f.shelves, open: !!f.open };
+    const ask = cornerAsk(room, c);
+    if (ask && ask.outline.every((p, i) => long(p, o[i]) <= TOL)) return c;
+  }
+  return null;
+}
+
+/** Whether two corners are the same one, read from either wall; a Lazy Susan base's place is no upper's. @param {Corner} a @param {Pick<Corner, "wall" | "other">} b */
+export const sameCorner = (a, b) => !a.turn && ((a.wall === b.wall && a.other === b.other) || (a.wall === b.other && a.other === b.wall));
+
+/** The room with this corner free: what is planned or kept there is not in the way of itself. @param {Room} room @param {Pick<Corner, "wall" | "other">} c @returns {Room} */
+export const without = (room, c) => (room.corners?.some((x) => sameCorner(x, c)) ? { ...room, corners: room.corners.filter((x) => !sameCorner(x, c)) } : room);
+
+/** The corner upper's place as the room keeps it: where it is and how big, nothing to draw. @param {Corner} c @returns {Corner} */
+const place = ({ wrap: _w, turn: _t, ...c }) => ({ ...c, cut: true });
+
+/**
+ * The room once a corner upper stands in it: its place kept, the runs on its two walls cut back to it (or grown to it, when it was larger), the
+ * ones with nothing left of them gone, and an empty run where a cabinet still fits beside it, up to the window or whatever stops it.
+ * `fill`: an empty run beside it to fill, or null. @param {Room} room @param {Cab[]} cabs the cabinets that stay @param {Corner} c @param {Fit | null} fit
+ * @returns {{ room: Room, fill: string | null }}
+ */
+export function roomAfter(room, cabs, c, fit) {
+  const box = cornerBox(room.walls, { ...c, wrap: undefined });
+  if (!box) return { room, fill: null };
+  const was = (room.corners ?? []).find((x) => x.cut && sameCorner(x, c));
+  const before = was ? cornerBox(room.walls, was)?.spans ?? [] : [];
+  const corners = [...(without(room, c).corners ?? []), place(c)];
+  const { byRun } = membership(room, cabs);
+  const held = (/** @type {Run} */ r) => (byRun.get(r.id) ?? []).length > 0;
+  const [z0, z1] = [c.bottom, c.bottom + c.height];
+  /** @type {string | null} */
+  let fill = null;
+  const runs = room.runs.flatMap((r) => {
+    const span = box.spans.find((s) => s.wall === r.wall);
+    if (!span || r.kind !== "wall" || r.bottom >= z1 - TOL || r.bottom + r.height <= z0 + TOL) return [r];
+    const low = span.from <= TOL;
+    const old = before.find((s) => s.wall === r.wall);
+    const grown = old && Math.abs(low ? r.from - old.to : r.to - old.from) <= TOL;
+    if (!grown && (r.from >= span.to - TOL || r.to <= span.from + TOL)) return [r];
+    const now = low ? { ...r, from: span.to } : { ...r, to: span.from };
+    if (now.to - now.from < (held(r) ? TOL : SMALLEST)) return [];
+    if (!held(r)) fill ??= r.id;
+    return [now];
+  });
+  for (const side of fit?.sides ?? []) {
+    const rest = side.stop.at - side.stop.spare - c.reach;
+    const span = box.spans.find((s) => s.wall === side.wall);
+    // Only up to a thing that stops it near: a long empty wall is the person's to fill.
+    if (!span || rest < SMALLEST || rest > WIDEST + SMALLEST) continue;
+    const [from, to] = span.from <= TOL ? [span.to, span.to + rest] : [span.from - rest, span.from];
+    if (runs.some((r) => r.wall === side.wall && r.kind !== "base" && r.from < to - TOL && r.to > from + TOL && r.bottom < z1 - TOL && r.bottom + r.height > z0 + TOL)) continue;
+    const id = nextRunId(runs);
+    runs.push({ id, wall: side.wall, from, to, kind: "wall", depth: c.depth, height: c.height, bottom: c.bottom });
+    fill ??= id;
+  }
+  return { room: { ...room, corners, runs }, fill };
+}
+
+/** The room with a place kept for each corner upper that hangs in it and for none that is gone; the same room when it is so already.
+ * @param {Room} room @param {Corner[]} hung where they stand */
+export function keepCorners(room, hung) {
+  const { corners = [], ...rest } = room;
+  const same = corners.filter((c) => c.cut).length === hung.length && hung.every((h) => corners.some((c) => c.cut && isPlace(c, h)));
+  if (same) return room;
+  const kept = [...corners.filter((c) => !c.cut && !hung.some((h) => sameCorner(c, h))), ...hung.map(place)];
+  return kept.length ? { ...rest, corners: kept } : rest;
+}
+/** Whether a kept place is this corner upper's, from either wall. @param {Corner} a @param {Corner} b */
+export const isPlace = (a, b) => sameCorner(a, b) && [a.reach - b.reach, a.depth - b.depth, a.bottom - b.bottom, a.height - b.height].every((v) => Math.abs(v) <= TOL);
+
+/** The square corner a point on the floor is in, within `REACH` and a half of both its walls, or null. @param {Room} room @param {V2} p @returns {Pick<Corner, "wall" | "other" | "right"> | null} */
+export function cornerNear(room, p) {
+  /** @type {{ d: number, c: Pick<Corner, "wall" | "other" | "right"> } | null} */
+  let best = null;
+  for (let wall = 0; wall < wallCount(room.walls); wall++) {
+    const at = cornerAt(room.walls, wall, true);
+    if (!at) continue;
+    const [o, x, y] = [at.point(0, 0), at.point(1, 0), at.point(0, 1)];
+    const q = sub(p, o);
+    const [u, v] = [x, y].map((e) => { const d = sub(e, o); return q[0] * d[0] + q[1] * d[1]; });
+    if (u < -TOL || v < -TOL || Math.max(u, v) > REACH * 1.5) continue;
+    if (!best || Math.hypot(u, v) < best.d) best = { d: Math.hypot(u, v), c: { wall, other: at.other, right: true } };
+  }
+  return best && best.c;
 }

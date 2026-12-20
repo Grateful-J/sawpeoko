@@ -14,7 +14,7 @@ import { applianceBox, footprint, halfPieces, kindOf, membership, overlaps, runR
  * @typedef {{ name: string, poly: V2[], front: { left: V2, right: V2, out: V2 } | null, solid: boolean, top?: number }} Beside */
 /** A filler in the model, as the Cabinet generator lists it. @typedef {{ id: number, name: string, by: string, outline: V2[], wall: boolean[], width: number, at: V2, dir: V2,
  *   turn: { left: number, right: number }, fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null,
- *   height: number, proud: number, bottom?: number }} Filler `height` its top above the floor, `proud` how far its doors stand in front of its box, `bottom` its bottom above the floor when it hangs */
+ *   height: number, proud: number, bottom?: number, tall?: number, open?: boolean, leaves?: import("./cornerfit.js").Leaf[] }} Filler `height` its top above the floor, `proud` how far its doors stand in front of its box, `bottom` its bottom above the floor when it hangs, and then `tall` its height, `open` its front without doors, `leaves` its doors as they swing */
 /** A space to fill: its outline anticlockwise from its front's left end, which edges are walls, the opening in its front, how the fronts
  * beside it turn in, how the front was chosen (`by`) and the words for it. `top`: how high the base cabinets beside it are, when they are all one height.
  * @typedef {{ outline: V2[], wall: boolean[], front: { at: V2, dir: V2, width: number }, turn: { left: number, right: number }, by: "corner" | "line" | "end", words: string, top?: number }} Space */

@@ -4,38 +4,13 @@
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planVoid, readVoid } from "../../plugins/cabinet-generator/voidbox.js";
-import { BESIDE, clears, cornerAsk, cornerFit, doorThings, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
-import { cornerAt, emptyRoom, IDENTITY, type Cab, type Corner, type Room, type V2 } from "../../plugins/room-layout/room.js";
+import { BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inPlace, isPlace, keepCorners, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
+import { IDENTITY, readRoom, type Cab, type Corner, type Room, type V2 } from "../../plugins/room-layout/room.js";
+import type { Filler } from "../../plugins/room-layout/voidspace.js";
+import { hung, kitchen, upper } from "./corner.testkit";
 import { project } from "./void.testkit";
 
 const IN = 0.0254;
-/** The range wall (0) and the sink wall (1) meet at the origin: the microwave 25.75 to 55.75 in along one, the window 43.5 in along the other.
- * `hand` -1 is the same corner seen in a mirror. */
-function kitchen(hand: 1 | -1, over: "hood" | "nothing" = "hood"): Room {
-  const r = emptyRoom(false);
-  const p = (u: number, v: number): V2 => [hand * u * IN, v * IN];
-  // The room is on the inside of the corner whichever way the walls were drawn.
-  r.walls.pts = [p(120, 0), p(0, 0), p(0, 140), p(120, 140)];
-  r.walls.closed = true;
-  r.walls.height = 96 * IN;
-  const [range, sink] = [0, 1];
-  const alongRange = (a: number, b: number) => ({ from: (120 - b) * IN, to: (120 - a) * IN });
-  r.runs = [{ id: "H", wall: range, kind: "base", depth: 30 * IN, height: 34.5 * IN, bottom: 0, ...alongRange(25.75, 55.75) }];
-  r.appliances = [{ id: 1, kind: "range", name: "Range", run: "H", at: 0, width: 30 * IN, height: 36 * IN, depth: 28 * IN, bottom: 0, clear: { left: 0, right: 0, above: 0 }, counter: "stop", opens: "front",
-    ...(over === "hood" ? { hood: { width: 30 * IN, depth: 16.5 * IN, height: 17.0625 * IN, gap: 19 * IN } } : {}) }];
-  r.openings = [{ id: 1, wall: sink, kind: "window", from: 43.5 * IN, to: 79.5 * IN, sill: 42 * IN, head: 90 * IN }];
-  return r;
-}
-const upper = (r: Room, over: Partial<Corner> = {}): Corner => {
-  const right = [false, true].find((x) => cornerAt(r.walls, 0, x)?.other === 1)!;
-  return { wall: 0, other: 1, right, reach: 24 * IN, depth: 12 * IN, bottom: 54 * IN, height: 39 * IN, shelves: 2, open: false, ...over };
-};
-/** A cabinet `w` wide hung on the range wall, its near side `u` from the corner. */
-const hung = (hand: 1 | -1, name: string, u: number, w: number): Cab => {
-  const [a, b] = hand === 1 ? [u, u + w] : [-(u + w), -u];
-  return { id: u, name, min: [a * IN, 0, 54 * IN], max: [b * IN, 12.75 * IN, 93 * IN], world: IDENTITY, kind: "wall" };
-};
-
 for (const hand of [1, -1] as const) describe(hand === 1 ? "a corner, the range on the left as you face it" : "the same corner in a mirror", () => {
   const room = kitchen(hand);
   const c = upper(room);
@@ -104,6 +79,83 @@ for (const hand of [1, -1] as const) describe(hand === 1 ? "a corner, the range 
     // 15 1/4 leaves 0.21, under the 1/4 kept; 15 leaves 0.46.
     expect(Math.abs(best.d!.swing.gap / IN - 0.46)).toBeLessThan(0.01);
     expect(best.d!.swing.near).toBe("the hood");
+  });
+});
+
+for (const hand of [1, -1] as const) describe(hand === 1 ? "the room round a corner upper" : "the room round one, in a mirror", () => {
+  const room = kitchen(hand);
+  const c = upper(room, { reach: 25.25 * IN });
+  const fit = cornerFit(room, [], c, false);
+  /** The sink wall's runs, from the corner out, in inches: wall 1 starts at the corner. */
+  const sink = (r: Room) => r.runs.filter((x) => x.wall === 1).map((x) => [x.id, +(x.from / IN).toFixed(4), +(x.to / IN).toFixed(4)]);
+
+  it("keeps its place, and draws an empty run from it to the window to fill", () => {
+    const { room: next, fill } = roomAfter(room, [], c, fit);
+    expect(next.corners).toEqual([{ ...c, cut: true }]);
+    expect(sink(next)).toEqual([["A", 25.25, 42]]);
+    expect(next.runs.find((r) => r.id === "A")).toMatchObject({ kind: "wall", depth: c.depth, height: c.height, bottom: c.bottom });
+    expect(fill).toBe("A");
+    // Nothing on the range wall: the microwave is there.
+    expect(next.runs.filter((r) => r.wall === 0).map((r) => r.id)).toEqual(["H"]);
+    // It is still so when the file is read again, and one drawn only as a plan is not taken for one that is cut.
+    expect(readRoom(JSON.parse(JSON.stringify(next)))!.corners).toEqual([{ ...c, cut: true }]);
+    expect(readRoom(JSON.parse(JSON.stringify({ ...next, corners: [c] })))!.corners![0]).not.toHaveProperty("cut");
+  });
+
+  it("cuts the runs that went through the corner back to it, and grows them again when it is made smaller", () => {
+    const run = (id: string, wall: number, from: number, to: number) => ({ id, wall, from: from * IN, to: to * IN, kind: "wall" as const, depth: 12 * IN, height: 39 * IN, bottom: 54 * IN });
+    const with_ = { ...room, runs: [...room.runs, run("Q", 0, 94.25, 118.5), run("K", 1, 0, 42)] };
+    const one = roomAfter(with_, [], c, fit);
+    // Q is all corner: gone. K goes on from the cabinet, and is empty, so it is what there is to fill.
+    expect(one.room.runs.map((r) => r.id)).toEqual(["H", "K"]);
+    expect(sink(one.room)).toEqual([["K", 25.25, 42]]);
+    expect(one.fill).toBe("K");
+    const less = roomAfter(one.room, [], { ...c, reach: 22 * IN }, fit);
+    expect(sink(less.room)).toEqual([["K", 22, 42]]);
+    expect(less.room.corners).toHaveLength(1);
+  });
+
+  it("a place with no cabinet is freed, a cabinet with no place gets one, and what is right is left as it is", () => {
+    const kept = roomAfter(room, [], c, fit).room;
+    expect(keepCorners(kept, [c])).toBe(kept);
+    expect(keepCorners(room, [])).toBe(room);
+    expect(keepCorners(kept, [])).not.toHaveProperty("corners");
+    expect(keepCorners(room, [c]).corners).toEqual([{ ...c, cut: true }]);
+    const base: Corner = { ...c, bottom: 0.1, height: 0.7, turn: { model: "6472", diameter: 0.7, pivot: 0.4, rise: 0.3 } };
+    expect(keepCorners({ ...kept, corners: [base, ...kept.corners!] }, []).corners).toEqual([base]);
+    expect(isPlace(c, { ...c, wall: 1, other: 0, right: !c.right })).toBe(true);
+    expect(isPlace(c, { ...c, reach: 25 * IN })).toBe(false);
+  });
+
+  it("the cabinet is found in its corner from where it stands, and the corner from a click on the floor", () => {
+    const a = cornerAsk(room, c)!;
+    const f: Filler = { id: 7, name: "Corner upper 1", by: "upper", outline: a.outline, wall: a.wall, width: a.front.width, at: a.front.at, dir: a.front.dir, turn: a.turn, fillers: a.fillers, shelves: 2, hinge: null,
+      height: 93 * IN, proud: 0.02, bottom: c.bottom, tall: c.height, open: false, leaves: [] };
+    expect(isPlace(cornerOf(room, f)!, c)).toBe(true);
+    expect(cornerOf(room, { ...f, outline: f.outline.map(([x, y]) => [x, y + 2 * IN] as V2) })).toBeNull();
+    const at = cornerNear(room, [hand * 14 * IN, 10 * IN])!;
+    expect([at.wall, at.other].sort()).toEqual([0, 1]);
+    expect(cornerNear(room, [hand * 60 * IN, 60 * IN])).toBeNull();
+  });
+
+  it("the uppers that hang there are the ones it takes the place of", () => {
+    const low = { ...hung(hand, "B1", 1.5, 19), min: [1 * IN, 0, 0], max: [20 * IN, 12 * IN, 36 * IN] } as Cab;
+    expect(inPlace(room, [hung(hand, "Q1", 1.5, 19), hung(hand, "R1", 56, 20), low], c).map((x) => x.name)).toEqual(["Q1"]);
+  });
+});
+
+describe("a neighbour's pull", () => {
+  const front = { at: [0, 0] as V2, dir: [1, 0] as V2 };
+  const leaf: Leaf = { hinge: "left", x0: 0, x1: 15 * IN, back: 0, face: 0.75 * IN, pull: 0 };
+  it("stops a door that turns on to it, at its height only", () => {
+    const cab: Cab = { id: 3, name: "K1", min: [0, 0, 0], max: [1, 1, 1], world: IDENTITY, kind: "wall", pulls: [{ min: [-3 * IN, -6 * IN, 54 * IN], max: [-1 * IN, -3 * IN, 60 * IN] }] };
+    const at = { bottom: 54 * IN, height: 39 * IN };
+    const s = swing(leaf, front, pullThings([cab], at));
+    expect(s.hits!.name).toBe("K1's pull");
+    // Its near corner is 1 in past the hinge and 5 1/4 in out from it: the open door reaches it past square, by atan(1 / 5.25).
+    expect(Math.abs(s.hits!.degrees - 90 - (Math.atan(1 / 5.25) * 180) / Math.PI)).toBeLessThan(1);
+    expect(pullThings([cab], { bottom: 61 * IN, height: 30 * IN })).toEqual([]);
+    expect(pullThings([cab], at, [3])).toEqual([]);
   });
 });
 

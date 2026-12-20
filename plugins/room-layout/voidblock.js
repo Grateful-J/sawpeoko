@@ -31,9 +31,10 @@ const OFF = "Enable Cabinet generator to make it.";
 export function readFillers(a) {
   const num = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v);
   const point = (/** @type {unknown} */ v) => Array.isArray(v) && v.length === 2 && v.every(num);
+  const leaf = (/** @type {any} */ l) => l && (l.hinge === "left" || l.hinge === "right") && [l.x0, l.x1, l.back, l.face, l.pull].every(num) && l.x1 > l.x0;
   if (!Array.isArray(a)) return [];
   return a.filter((f) => f && typeof f === "object" && Number.isSafeInteger(f.id) && typeof f.name === "string" && Array.isArray(f.outline) && f.outline.length >= 3 && f.outline.every(point) &&
-    Array.isArray(f.wall) && f.wall.length === f.outline.length && num(f.width) && point(f.at) && point(f.dir) && num(f.turn?.left) && num(f.turn?.right) && num(f.shelves) && num(f.height) && num(f.proud) && (f.bottom === undefined || num(f.bottom)))
+    Array.isArray(f.wall) && f.wall.length === f.outline.length && num(f.width) && point(f.at) && point(f.dir) && num(f.turn?.left) && num(f.turn?.right) && num(f.shelves) && num(f.height) && num(f.proud) && (f.bottom === undefined || (num(f.bottom) && num(f.tall) && typeof f.open === "boolean" && Array.isArray(f.leaves) && f.leaves.every(leaf))))
     .map((f) => ({ ...f, by: typeof f.by === "string" ? f.by : "", hinge: f.hinge === "left" || f.hinge === "right" ? f.hinge : null, fillers: { left: num(f.fillers?.left) ? f.fillers.left : null, right: num(f.fillers?.right) ? f.fillers.right : null } }));
 }
 
@@ -108,6 +109,14 @@ export function createVoid(host) {
       }
       if (target?.edit && !fillers.some((f) => f.id === target?.edit?.id)) target = null;
     },
+    /** The uppers across corners, hung on their walls: cornerblock.js holds them to their corners. `sure`: every filler in the model is known. */
+    hung: () => fillers.filter(hangs),
+    sure: () => !unknown.count,
+    close() {
+      target = null;
+    },
+    /** Whether the block is about a space just clicked, not a filler that stands. */
+    picked: () => !!target && !target.edit,
     /** What is selected now: a filler newly selected shows its block, and anything else puts a filler's block away. One that stays selected
      * leaves the block alone: another space may have been clicked since. @param {Room} room @param {Cab[]} cabs @param {number | null} id */
     selected(room, cabs, id) {
