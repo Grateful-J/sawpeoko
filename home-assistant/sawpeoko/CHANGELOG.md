@@ -1,3 +1,14 @@
+## 2026.12.19.1826
+
+Save open projects and back up Sawpeoko before updating. Update the existing app in Home Assistant.
+
+- **Shop → Shop Mode** opens the saved cut run at **Parts & labels**. Match the folder code and select the exact sheet by step and filename. **Print all** prints that selection. **Print this sticker** reprints one part.
+- Nesting saves labels and sheet order by default. Save the project after exporting, then open **File → Home Assistant projects → Shop Mode** on the printer computer.
+- **Shop → B1 Pro printer** tests the printer before a job. On a local HTTP address, save a B1 Pro print job and open the downloaded file in desktop Chrome or Edge.
+- For phone scans, enter only **Home Assistant hostname for labels** in Configuration. HTTPS and the private port 8765 are preset. Keep editor recovery off. Save and restart. On your proxy, send guest GET and HEAD requests for `/P/SHOP-…` to that port over HTTP with the original Host and path. Restrict access to shop Wi-Fi. See the Documentation tab for an example. Scan a preview before printing the batch.
+- A blank hostname keeps the phone service off. An upgraded app may retain a blank or custom network mapping. Check it if the card fails to open. Reprint local test stickers for permanent phone links.
+- Project setup includes V20 stock measurements. Optional matched drawer holes use measured pull reach, extra gap and screw length. Keep this option off until you verify the fit, simulate and test on scrap. Not cut yet.
+
 ## 2026.12.19
 
 Back up Sawpeoko and save any open work before updating. Keep the current app installed. The network port is still optional.
