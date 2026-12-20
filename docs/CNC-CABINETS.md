@@ -700,9 +700,10 @@ Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made f
 
 **Pull-out below, door above** (`pullout.js`, the same [runner sources](research/pullout-pantry-sources.md)): the bottom level comes straight out on a front of its own, as wide as the door over it and cut from the same sheet, with the usual gap between them.
 
-- The line between the two fronts is in the middle of the shelf between them. It starts level with the top of the microwave or hood beside it when that is in the cabinet's middle third, else at 18 in and at most half the cabinet: a starting value.
+- The line between the two fronts is in the middle of the shelf between them. It starts level with the top of the microwave or hood beside it, or with the bottom of a cabinet hung higher beside it, when that is in the cabinet's middle third. Else it starts at 18 in and at most half the cabinet, a starting value.
 - Behind the front is the trash pull-out's drawer box with a shelf where that has its bins: two open levels, reached from both sides, with a lip along each. Its sides are 2 1/2 in (65 mm) tall and each level at least 5 in, both starting values; with less height there is one level.
 - It runs on two strips on the cabinet's bottom, as a slide-out tray does, with the same limits: the drawer sheet must suit the runners.
+- Its front has the project's drawer pull: an edge pull on its top edge, or holes near its top. Behind an edge pull the box stops 25 mm under the front's top: the 20 mm the shop measured on the pull's rear flange and 5 mm for handling, a starting value.
 - The shelf goes in a dado in the sub-front and through a slot in the back, so no part is turned over on the router.
 - The fronts are narrowed together until the door swings clear and the pull-out comes out clear.
 

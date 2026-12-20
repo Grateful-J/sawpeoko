@@ -5,6 +5,7 @@ import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { pullOutBox } from "../../plugins/cabinet-generator/pullout.js";
 import { planVoid, readVoid, stepLines, type Inside } from "../../plugins/cabinet-generator/voidbox.js";
 import { packVoid, rebuilt, voidOffers } from "../../plugins/cabinet-generator/voidkeep.js";
+import { startPulls } from "../cam/project";
 import { V20 } from "../cam/v20Stock";
 import { askOf, bay, bearing, clashes, corner, IN, mirror, moved, pieces, project, random, type P3, type Piece, type Space } from "./void.testkit";
 
@@ -116,6 +117,47 @@ describe("a pull-out under the door of a corner upper", () => {
     const p = plan(owners, undefined, { doorThickness: V20.front, doorStock: "Double-faced" });
     check(p, 18);
     for (const n of ["Drawer front", "Door"]) expect(p.parts.find((q) => q.name === n)!.blank[1]).toBeCloseTo(V20.front, 9);
+  });
+
+  it("its front has the project's drawer pull, the door its own: edge pulls at the gap between them, or holes near its top; kept the same", () => {
+    /** The holes through or into a front, from its left and its bottom edge (mm), of one width. */
+    const holes = (q: Piece, wide: number) => q.faces.flatMap((f) => f.slice(1)).map((l) => [0, 2].map((k) => { const v = l.map((x) => x[k]); return { at: ((Math.min(...v) + Math.max(...v)) / 2 - q.lo[k]) * 25.4, wide: (Math.max(...v) - Math.min(...v)) * 25.4 }; })).filter((h) => Math.abs(h[0].wide - wide) < 0.2 && Math.abs(h[1].wide - wide) < 0.2);
+    const { style, ...rest } = startPulls(false);
+    const edge = { ...rest, goldenwarm: { edgeSetback: 0.009, edgeDepth: 0.011, edgeDiameter: 0.0025 } };
+    const made = (pulls: typeof rest | undefined) => {
+      const a = ask(owners);
+      const p = planVoid(a, { ...at(), project: { ...project(), pulls } });
+      const again = rebuilt(JSON.parse(JSON.stringify({ ...packVoid(a, p.from, false), frame: p.frame })))!;
+      for (const q of [p, again]) check(q, 18);
+      const flat = (q: Piece) => q.faces.flat(3);
+      const front = (q: typeof p | typeof again) => pieces(q.parts).find((x) => x.name === "Pull-out front")!;
+      expect(flat(front(again))).toHaveLength(flat(front(p)).length);
+      flat(front(again)).forEach((v, i) => expect(Math.abs(v - flat(front(p))[i])).toBeLessThan(1e-4));
+      return { p, front: front(p), tall: (front(p).hi[2] - front(p).lo[2]) * 25.4 };
+    };
+    // Goldenwarm: two pilots 128 mm apart, 9 mm down from its top, centred; a pull drawn on it and one on the door.
+    const g = made(edge);
+    const pilots = holes(g.front, 2.5).sort((a, b) => a[0].at - b[0].at);
+    expect(pilots).toHaveLength(2);
+    for (const h of pilots) expect(g.tall - h[1].at).toBeCloseTo(9, 1);
+    expect(pilots[1][0].at - pilots[0][0].at).toBeCloseTo(128, 1);
+    expect(pieces(g.p.shown)).toHaveLength(2);
+    // Its rear flange is 20 mm: the box behind the front stops 25 mm or a little more under the front's top.
+    const sub = pieces(g.p.parts).find((x) => x.name === "Pull-out sub-front")!;
+    expect((g.front.hi[2] - sub.hi[2]) * 25.4).toBeGreaterThan(24.9);
+    expect((g.front.hi[2] - sub.hi[2]) * 25.4).toBeLessThan(26.5);
+    // With a look: two holes, as far down as the project's drawers have them, though those are centred.
+    const b = made({ ...rest, style } as typeof rest);
+    const two = holes(b.front, rest.hole * 1000);
+    // Right through: each is in its face and its back.
+    expect(two).toHaveLength(4);
+    for (const h of two) expect(b.tall - h[1].at).toBeCloseTo(rest.drawer.fromTop * 1000, 1);
+    // A project that says nothing of pulls: the panel's own, near the top too.
+    const n = made(undefined);
+    expect(holes(n.front, n.p.sizes.pullHole * 1000).map((h) => Math.round(n.tall - h[1].at))).toEqual([38, 38, 38, 38]);
+    // And none where the project's drawers have none.
+    const none = made({ ...rest, drawer: { ...rest.drawer, type: "none" }, upperDrawer: { ...rest.drawer, type: "none" } } as typeof rest);
+    expect(none.p.pulled!.out).toBeLessThan(n.p.pulled!.out);
   });
 
   it("trays and turntables go on the levels over it, never on its own", () => {

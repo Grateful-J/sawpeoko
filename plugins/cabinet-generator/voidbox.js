@@ -15,6 +15,7 @@ import { bandFor, bandList, bandPart, doorCore, doorStandOff, doorThick, grainFo
 import { blindStile } from "./blind.js";
 import { pullsOf } from "./clearance.js";
 import { gripParts } from "./handles.js";
+import { pullPatch } from "./pulls.js";
 import { partMesh } from "./mesh.js";
 import { startedOver } from "./overrowplan.js";
 import { freeName } from "./row.js";
@@ -159,7 +160,7 @@ function frontSizes(draft, project, metric, ask, name) {
   const sheet = named ? {} : { stock: sheets[0].name, thickness: sheets[0].thickness, frontThickness: sheets[0].thickness, doorThickness: 0, doorStock: "" };
   if (ask.hang) {
     const u = startedOver({ ...draft, ...sheet, ...clean }, "wall", project, metric, name, ask.width, null);
-    return { ...u, ...clean, ...(ask.hang.open ? { layout: /** @type {const} */ ("shelves") } : {}), base: "none", height: ask.hang.height, shelves: ask.shelves, hingeSide: ask.hinge ?? u.hingeSide };
+    return { ...u, ...clean, ...(ask.hang.pull ? frontPull(u, project) : {}), ...(ask.hang.open ? { layout: /** @type {const} */ ("shelves") } : {}), base: "none", height: ask.hang.height, shelves: ask.shelves, hingeSide: ask.hinge ?? u.hingeSide };
   }
   const s = startedOver({ ...draft, ...sheet, ...clean }, "base", project, metric, name, ask.width, null);
   const ladder = s.base === "toekick" ? null : project?.heights?.ladder ?? s.toeKick;
@@ -169,6 +170,12 @@ function frontSizes(draft, project, metric, ask, name) {
     ...s, ...clean, base: "toekick", height, ...(ladder === null ? {} : { toeKick: ladder }),
     shelves: ask.shelves, hingeSide: ask.hinge ?? s.hingeSide,
   };
+}
+/** The pull of a pull-out's front: the project's for the drawers of an upper, and near the top of a front this tall, as the trash pull-out's is. The settings its cabinet
+ * starts from have a door alone, so nothing has given them one yet. @param {Sizes} u @param {import("./project.js").Project | null} project @returns {Partial<Sizes>} */
+function frontPull(u, project) {
+  const own = /** @type {Partial<Sizes>} */ (pullPatch({ ...u, layout: "trash", trashUnit: "built", hung: true }, project?.pulls ?? null));
+  return { ...own, ...((own.drawerPull ?? u.drawerPull) === "center" ? { drawerPull: /** @type {const} */ ("top") } : {}) };
 }
 /** What a filler never has, whatever the panel's next cabinet does. */
 const clean = /** @type {const} */ ({

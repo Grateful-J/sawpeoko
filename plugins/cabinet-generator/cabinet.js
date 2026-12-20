@@ -542,6 +542,9 @@ const BIN_FLOOR = 0.25 * IN;
 
 /** Room for fingers behind a finger notch: the sub-front is cut this far below the notch. A starting value: no maker's or standard's figure was found (audit 2026-12-05). */
 const FINGER_ROOM = 25 * MM;
+/** How far under its front's top a tall pull-out's box stops behind an edge pull: the pull's rear flange, 20 mm as the shop measured it, and 5 mm
+ * for handling, a starting value (hardware-install-sources.md, V20+ paired fronts). */
+const FLANGE_ROOM = 25 * MM;
 
 /**
  * Edge banding (docs/research/edge-banding-sources.md has every source, quoted).
@@ -2901,7 +2904,8 @@ function build(s, metric) {
     drawerBands.forEach((band, i) => {
       const n = i + 1;
       const openingH = band.z1 - band.z0;
-      const boxH = floorTo(openingH - R.heightDeduct * MM, metric);
+      const full = floorTo(openingH - R.heightDeduct * MM, metric);
+      const boxH = tall && s.drawerPull === "goldenwarm" ? Math.min(full, shopDown(shopBox(frontBox(bands.indexOf(band), tf), step, true, frontCut).z1 - band.z0 - R.bottomClearance * MM - FLANGE_ROOM, step)) : full;
       // The 60 mm least box height is a starting value: no maker's or standard's figure was found (audit 2026-12-05).
       if (!(boxH >= 60 * MM)) throw new Error(`Drawer ${n} is too short: ${R.name} needs the box at least 60 mm tall, ${R.heightDeduct} mm under its opening.`);
       const x0 = t + (innerW - outside) / 2;
