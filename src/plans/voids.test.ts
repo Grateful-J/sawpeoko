@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { packVoid, planMakeVoid } from "../../plugins/cabinet-generator/voidkeep.js";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
-import { askOf, bay, blind, project, type Space } from "../plugins/void.testkit";
+import { askOf, bay, blind, corner, project, type Space } from "../plugins/void.testkit";
 import type { PacketNode, ReviewInput } from "../review/packet";
 import { checklistSections } from "./checklist";
 import { lKitchen } from "./sample.testkit";
@@ -54,6 +54,13 @@ describe("a void filler's sheet", () => {
     expect(order).toContain(`Lay back ${lay.slice(-1)} (${facts[0].parts.find((p) => p.name === lay)!.letter}) down`);
     expect(order).toContain("Set it in before the cabinets beside it.");
     for (const n of Array.from({ length: facts[0].plan.steps.length }, (_, i) => `${i + 1}`)) expect(said).toContain(n);
+  });
+
+  it("one that hangs says how high, and no floor filler's sheet does", () => {
+    const said = (spaces: Space[]) => { const one = withFillers(spaces); return texts(planPages(one).assembly.slice(planPages(lKitchen()).assembly.length)).map((t) => t.s).join(" "); };
+    expect(said([corner])).toContain("Its bottom hangs 54 above the floor.");
+    expect(said([corner])).not.toContain("Toe kick");
+    expect(said([bay])).not.toContain("hangs");
   });
 
   it("the view from above: each standing piece where it stands, and every letter inside the box", () => {

@@ -672,6 +672,17 @@ A base cabinet cut to the shape of a space no square box fills: behind an angled
 
 **Finish on the saw** cannot cut the decks: a saw makes rectangles. The job sheet names them for the router's profile pass, and no Carbide Create file is written for a sheet that would leave one in it. Use the DXF, or turn that setting off.
 
+### Corner uppers
+
+A void filler that hangs: one deep cabinet across the corner of two rows of uppers, its front at 45 degrees. The same box, parts and build order as a void filler, with these differences:
+
+- **No toe kick.** Its bottom hangs where the uppers beside it do, and it is as tall as they are.
+- **Its backs are its hanging rails**: whole sheets of the cabinet's plywood behind every deck, from its bottom to its top. Screw through them into the studs.
+- **Short posts**, 4 in (100 mm) deep, so what turns or slides inside passes behind them.
+- **1/8 in (3 mm) at a wall**, a starting value: it is screwed to the wall, so only what a corner out of square takes.
+
+A floor filler and a corner upper can share a corner: neither is in the other's way, and no countertop goes over the upper. Not cut yet.
+
 ### Where it shows
 
 - **The model**: end panels, fillers and skins are parts of the cabinet, beside it; an opening is the gap.

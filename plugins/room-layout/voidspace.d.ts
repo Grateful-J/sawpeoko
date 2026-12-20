@@ -8,6 +8,8 @@ export interface Filler {
   turn: { left: number; right: number }; fillers: { left: number | null; right: number | null }; shelves: number; hinge: "left" | "right" | null;
   /** Its top above the floor, and how far its doors stand in front of its box. */
   height: number; proud: number;
+  /** Its bottom above the floor, when it hangs on the wall. */
+  bottom?: number;
 }
 export interface Space {
   outline: V2[]; wall: boolean[]; front: { at: V2; dir: V2; width: number }; turn: { left: number; right: number };
@@ -17,6 +19,7 @@ export interface Space {
 }
 export const MOST_FRONTS: number;
 export const VOID_BOTTOM: string;
+export function hangs(f: Filler): boolean;
 export function middle(p: V2[]): V2;
 export function besideOf(room: Room, cabs: Cab[], fillers?: Filler[]): Beside[];
 export function spacesAt(room: Room, beside: Beside[], seed: V2): { spaces: Space[]; error: string };

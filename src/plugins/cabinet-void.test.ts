@@ -4,9 +4,11 @@
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { startPulls } from "../cam/project";
-import { besideGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
+import { V20 } from "../cam/v20Stock";
+import { besideGap, buildVoid, hungGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
+import { packVoid, planMakeVoid, unpackVoid } from "../../plugins/cabinet-generator/voidkeep.js";
 import { solidProblem, volumeOf } from "./solids.testkit";
-import { alcove, askOf, bay, bearing, besideCorner, blind, clashes, DEG, holds, IN, moved, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
+import { alcove, askOf, bay, bearing, besideCorner, blind, clashes, corner, DEG, holds, IN, mirror, moved, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
 
 const T = 23 / 32;
 const names = (s: Space) => planned(s).parts.flatMap((p) => p.copies.map((c) => c.name));
@@ -26,7 +28,7 @@ function sound(s: Space, seed: number, over: object = {}, metric = false) {
   const list = pieces(p.parts);
   expect(clashes(list, random(seed)), "one part stands in another").toEqual([]);
   // Nothing at a wall, or at what stands beside the space, but its gap.
-  const gap = (i: number) => (i && s.wall[i] ? wallGap(metric) : besideGap(metric)) / IN;
+  const gap = (i: number) => (i && s.wall[i] ? (s.hang ? hungGap : wallGap)(metric) : besideGap(metric)) / IN;
   for (const q of list) for (const f of q.faces) for (const l of f) for (const [x, y] of l) {
     for (let i = 1; i < s.outline.length; i++) if (y >= 0) expect(inBy(s.outline, i, x, y), `${q.name} at edge ${i}`).toBeGreaterThan(gap(i) - 5e-4);
     if (y < -1e-6) expect(/door|filler/i.test(q.name), `${q.name} is in front`).toBe(true);
@@ -212,6 +214,75 @@ describe("worked by hand", () => {
     // Tongues on three sides; notched at the front corners for the dado's stop, the 1/4 in bit and 1/32.
     const floor = (w + 2 * tongue) * (d + tongue) - 2 * tongue * (0.5 + 0.25 + 1 / 32);
     expect(volumeOf(bottom.mesh) / IN ** 3).toBeCloseTo(floor * T, 5);
+  });
+});
+
+describe("one that hangs: an upper across the corner", () => {
+  const strip: Space = { ...corner, fillers: { right: 2.25 } };
+  it("closed, clear of itself, of the walls and of the doors beside it, in either hand and with a strip", () => {
+    for (const [k, s] of [corner, strip, mirror(strip), { ...corner, shelves: 0 }].entries()) sound(s, 60 + k);
+    sound(strip, 70, {}, true);
+    sound(strip, 71, { band: true });
+  }, 60_000);
+
+  it("in the thinnest and the thickest sheet on hand", () => {
+    for (const t of [V20.carcass, V20.front]) sound(strip, 72, { thickness: t, frontThickness: t });
+  }, 60_000);
+
+  it("has no toe kick, and hangs where it is asked: its sides and backs from its bottom to its top", () => {
+    const p = planned(strip);
+    const list = pieces(p.parts);
+    expect(list.some((q) => /kick/i.test(q.name))).toBe(false);
+    expect(p.steps.some((s) => s.kind === "kick")).toBe(false);
+    expect(p.frame.translation[2] / IN).toBeCloseTo(54, 9);
+    expect(p.name).toBe("Corner upper 1");
+    for (const q of list.filter((x) => /^Void (back|left post|right post)/.test(x.name))) expect([q.lo[2], q.hi[2]], q.name).toEqual([expect.closeTo(0, 6), expect.closeTo(39, 6)]);
+  });
+
+  it("worked by hand: two whole backs to screw to the walls, 1/8 in off them", () => {
+    const p = planned(strip);
+    const len = (n: string) => p.parts.find((x) => x.name === n)!.blank.map((v) => v / IN);
+    const at = (n: string) => pieces(p.parts).find((x) => x.name === n)!;
+    // A wall's back: 25 1/4 less 1/8 at the other wall and 1/16 and a sheet at its open end. One of the two gives up a sheet more to the other.
+    const whole = 25.25 - 0.125 - 1 / 16;
+    const backs = p.parts.filter((x) => x.name.startsWith("Void back")).map((x) => x.blank[0] / IN).sort((a, b) => b - a);
+    expect(backs).toHaveLength(4);
+    for (const b of backs.slice(0, 2)) { expect(b).toBeLessThanOrEqual(whole + 1e-6); expect(b).toBeGreaterThan(whole - 2 * T - 1e-6); }
+    for (const n of ["Void back 2", "Void back 3"]) expect(len(n)[2]).toBeCloseTo(39, 6);
+    // The corner of the space is 37 1/4 / sqrt 2 behind the front; 1/8 off each of two walls at 45 degrees is 1/8 sqrt 2 nearer.
+    expect(Math.max(at("Void back 2").hi[1], at("Void back 3").hi[1])).toBeCloseTo(37.25 / Math.SQRT2 - 0.125 * Math.SQRT2, 5);
+  });
+
+  it("stands clear of the floor: a base cabinet below it is no clash, one at its height is", () => {
+    const at = { draft: defaults(false), project: project(), metric: false, taken: new Set<string>(), fillers: [] };
+    const cab = (z: number, height: number) => ({ id: 1, name: "B1", width: 1, depth: 1, height: height * IN, world: { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [-0.3, 0, z * IN] } }) as never;
+    expect(planMakeVoid(askOf(strip), { ...at, others: [cab(0, 36)] }).name).toBe("Corner upper 1");
+    expect(thrown(() => planMakeVoid(askOf(strip), { ...at, others: [cab(54, 30)] }))).toMatch(/^B1 stands in this space/);
+    const foot = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as P2[];
+    expect(planMakeVoid(askOf(strip), { ...at, others: [], fillers: [{ name: "Void filler 1", foot, lo: 0, hi: 36 * IN }] }).name).toBe("Corner upper 1");
+    expect(thrown(() => planMakeVoid(askOf(strip), { ...at, others: [], fillers: [{ name: "Corner upper 1", foot, lo: 54 * IN, hi: 93 * IN }] }))).toMatch(/already in this space/);
+    expect(thrown(() => planMakeVoid(askOf(alcove), { ...at, others: [], fillers: [{ name: "Corner upper 1", foot, lo: 54 * IN, hi: 93 * IN }] }))).toBeNull();
+  });
+
+  it("is kept with where it hangs, and planned again the same", () => {
+    const ask = readVoid(askOf(strip));
+    const p = planVoid(ask, { draft: defaults(false), project: project(), metric: false });
+    const kept = packVoid(ask, p.from, false);
+    const back = unpackVoid({ ...kept, frame: p.frame })!;
+    expect(back.ask.hang).toEqual({ bottom: expect.closeTo(54 * IN, 6), height: expect.closeTo(39 * IN, 6) });
+    const again = buildVoid(back.ask, back.sizes, back.metric);
+    expect(pieces(again.parts).map((q) => [q.name, ...q.lo, ...q.hi].map((v) => (typeof v === "number" ? Math.round(v * 1e3) / 1e3 + 0 : v)))).toEqual(pieces(p.parts).map((q) => [q.name, ...q.lo, ...q.hi].map((v) => (typeof v === "number" ? Math.round(v * 1e3) / 1e3 + 0 : v))));
+    expect(unpackVoid({ ...kept, frame: p.frame, v: { ...kept.v, u: "54" } })).toBeNull();
+    expect(kept.v.u).toEqual([expect.closeTo(54 * IN, 6), expect.closeTo(39 * IN, 6)]);
+    expect(packVoid(readVoid(askOf(alcove)), planned(alcove).from, false).v).not.toHaveProperty("u");
+  });
+
+  it("refuses a height nobody could hang it at, and one that both hangs and stands", () => {
+    const ask = askOf(corner);
+    for (const hang of [null, {}, { bottom: 0, height: 1 }, { bottom: 54, height: 39 }, { bottom: 1.4, height: NaN }, { bottom: 1.4, height: 0 }, { bottom: "54", height: 1 }])
+      expect(thrown(() => readVoid({ ...ask, hang })), JSON.stringify(hang)).toBe("Say how high it hangs and how tall it is.");
+    expect(thrown(() => readVoid({ ...ask, top: 0.9 }))).toMatch(/not both/);
+    expect(thrown(() => planned({ ...corner, hang: { bottom: 54, height: 2 } }))).toMatch(/\.$/);
   });
 });
 

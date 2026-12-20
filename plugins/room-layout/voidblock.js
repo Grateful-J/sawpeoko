@@ -5,7 +5,7 @@
 // for. Nothing about fillers is kept here: the Cabinet generator keeps them and lists them, and only a model that has one is asked.
 // Unit-tested in src/plugins/room-voidblock.test.ts.
 import { CABINETS } from "./fillrun.js";
-import { askFor, besideOf, fillerTops, refitOf, sameSpace, spacesAt } from "./voidspace.js";
+import { askFor, besideOf, fillerTops, hangs, refitOf, sameSpace, spacesAt } from "./voidspace.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").Cab} Cab */
@@ -33,7 +33,7 @@ export function readFillers(a) {
   const point = (/** @type {unknown} */ v) => Array.isArray(v) && v.length === 2 && v.every(num);
   if (!Array.isArray(a)) return [];
   return a.filter((f) => f && typeof f === "object" && Number.isSafeInteger(f.id) && typeof f.name === "string" && Array.isArray(f.outline) && f.outline.length >= 3 && f.outline.every(point) &&
-    Array.isArray(f.wall) && f.wall.length === f.outline.length && num(f.width) && point(f.at) && point(f.dir) && num(f.turn?.left) && num(f.turn?.right) && num(f.shelves) && num(f.height) && num(f.proud))
+    Array.isArray(f.wall) && f.wall.length === f.outline.length && num(f.width) && point(f.at) && point(f.dir) && num(f.turn?.left) && num(f.turn?.right) && num(f.shelves) && num(f.height) && num(f.proud) && (f.bottom === undefined || num(f.bottom)))
     .map((f) => ({ ...f, by: typeof f.by === "string" ? f.by : "", hinge: f.hinge === "left" || f.hinge === "right" ? f.hinge : null, fillers: { left: num(f.fillers?.left) ? f.fillers.left : null, right: num(f.fillers?.right) ? f.fillers.right : null } }));
 }
 
@@ -111,7 +111,7 @@ export function createVoid(host) {
     /** What is selected now: a filler newly selected shows its block, and anything else puts a filler's block away. One that stays selected
      * leaves the block alone: another space may have been clicked since. @param {Room} room @param {Cab[]} cabs @param {number | null} id */
     selected(room, cabs, id) {
-      const f = id === null ? undefined : fillers.find((x) => x.id === id);
+      const f = id === null ? undefined : fillers.find((x) => x.id === id && !hangs(x));
       const changed = (f?.id ?? null) !== chosen;
       chosen = f?.id ?? null;
       if (f) {
@@ -199,7 +199,7 @@ export function createVoid(host) {
       /** @type {import("./room.js").Finding[]} */
       const lost = !unknown.count ? [] : [{ tone: "warning", text: unknown.off ? "Enable Cabinet generator to check the void fillers against their spaces." :
         `${unknown.count === 1 ? "A void filler was" : `${unknown.count} void fillers were`} copied or changed by hand, so nothing checks ${unknown.count === 1 ? "its space. Delete it" : "their spaces. Delete them"}, then make ${unknown.count === 1 ? "it" : "them"} again with Void.` }];
-      return [...lost, ...fillers.flatMap((f) => {
+      return [...lost, ...fillers.filter((f) => !hangs(f)).flatMap((f) => {
         const r = refitOf(room, cabs, fillers, f);
         if (r.fits) return [];
         const off = r.space && sameSpace(r.space, { ...f, front: { at: f.at, dir: f.dir, width: f.width } }) && r.space.top !== undefined ? f.height - r.space.top : 0;

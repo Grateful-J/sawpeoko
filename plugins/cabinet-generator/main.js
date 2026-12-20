@@ -3186,7 +3186,7 @@ async function voidsIn(snap) {
     const k = unpackVoid(all[key]);
     if (!k) continue;
     const world = compose(compose(worldOf(snap.byId, node.parent), /** @type {Frame} */ (node.transform)), k.ask.frame);
-    list.push({ id: node.id, node, name: node.name ?? node.label, kept: /** @type {import("./keep.js").Stamp} */ (all[key]), ...k, world, foot: voidFoot(k.ask.outline, world) });
+    list.push({ id: node.id, node, name: node.name ?? node.label, kept: /** @type {import("./keep.js").Stamp} */ (all[key]), ...k, world, foot: voidFoot(k.ask.outline, world), lo: world.translation[2], hi: world.translation[2] + k.sizes.height });
   }
   return { all, list };
 }
@@ -3197,7 +3197,7 @@ async function listVoids() {
   return list.map((v) => ({
     id: v.id, name: v.name, by: v.by, outline: v.foot, wall: v.ask.wall, width: v.ask.width, turn: v.ask.turn, fillers: v.ask.fillers, shelves: v.ask.shelves, hinge: v.ask.hinge,
     height: v.world.translation[2] + v.sizes.height, proud: doorThick(v.sizes) + doorStandOff(v.sizes),
-    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]],
+    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]], ...(v.ask.hang ? { bottom: v.world.translation[2] } : {}),
   }));
 }
 

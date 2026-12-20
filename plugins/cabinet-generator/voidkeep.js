@@ -14,8 +14,8 @@ import { apart } from "./voidplan.js";
 /** @typedef {import("./voidplan.js").V2} V2 */
 /** @typedef {import("./row.js").Frame} Frame */
 /** A filler as kept: `o` its outline, `w` its walls (one letter an edge, "1" a wall), `x` the opening, `t` the turns, `f` the strips asked for, `s` the shelves,
- * `h` the hinge side, `by` how the room chose its front (the room's own words, kept for it); its settings (keep.js pack), frame and parts.
- * @typedef {{ o: V2[], w: string, x: number, t: [number, number], f?: [number | null, number | null], s: number, h?: "left" | "right", by?: string }} KeptSpace */
+ * `h` the hinge side, `u` how high it hangs and how tall it is (an upper), `by` how the room chose its front (the room's own words, kept for it); its settings (keep.js pack), frame and parts.
+ * @typedef {{ o: V2[], w: string, x: number, t: [number, number], f?: [number | null, number | null], s: number, h?: "left" | "right", u?: [number, number], by?: string }} KeptSpace */
 /** @typedef {import("./keep.js").Kept & { v: KeptSpace }} KeptVoid */
 
 /** The document key they are under. */
@@ -37,7 +37,7 @@ export function packVoid(ask, sizes, metric, by = "") {
   /** @type {KeptSpace} */
   const v = {
     o: ask.outline.map(([x, y]) => [um(x), um(y)]), w: ask.wall.map((w) => (w ? "1" : "0")).join(""), x: um(ask.width), t: [um(ask.turn.left), um(ask.turn.right)], s: ask.shelves,
-    ...(left === null && right === null ? {} : { f: [left, right] }), ...(ask.hinge ? { h: ask.hinge } : {}), ...(by ? { by } : {}),
+    ...(left === null && right === null ? {} : { f: [left, right] }), ...(ask.hinge ? { h: ask.hinge } : {}), ...(ask.hang ? { u: /** @type {[number, number]} */ ([um(ask.hang.bottom), um(ask.hang.height)]) } : {}), ...(by ? { by } : {}),
   };
   return { v, ...pack(sizes, metric) };
 }
@@ -52,7 +52,7 @@ export function unpackVoid(kept) {
   const at = validFrame(frame);
   if (!sizes || !at) return null;
   try {
-    const ask = readVoid({ outline: v.o, wall: [...v.w].map((c) => c === "1"), front: { ...IDENTITY, width: v.x }, turn: { left: v.t[0], right: v.t[1] }, fillers: Array.isArray(v.f) ? { left: v.f[0], right: v.f[1] } : undefined, shelves: v.s, hinge: v.h });
+    const ask = readVoid({ outline: v.o, wall: [...v.w].map((c) => c === "1"), front: { ...IDENTITY, width: v.x }, turn: { left: v.t[0], right: v.t[1] }, fillers: Array.isArray(v.f) ? { left: v.f[0], right: v.f[1] } : undefined, shelves: v.s, hinge: v.h, ...(v.u === undefined ? {} : { hang: Array.isArray(v.u) ? { bottom: v.u[0], height: v.u[1] } : null }) });
     return { ask: { ...ask, frame: at }, sizes, metric, by: noteOf(v.by) };
   } catch {
     return null;
@@ -102,20 +102,22 @@ export const footprint = (outline, world) => outline.map(([x, y]) => { const p =
 
 /**
  * "make-void": the filler for checked data, refused where a cabinet already stands in the space. `others` the cabinets in the model;
- * `fillers` the other fillers' places. Throws the one line. @param {unknown} data
- * @param {{ draft: import("./cabinet.js").Sizes, project: import("./project.js").Project | null, metric: boolean, others: import("./row.js").Cab[], fillers: { name: string, foot: V2[] }[], taken: Set<string> }} at
+ * `fillers` the other fillers' places, and from where to where each is above the floor (left out: from the floor up). Throws the one line. @param {unknown} data
+ * @param {{ draft: import("./cabinet.js").Sizes, project: import("./project.js").Project | null, metric: boolean, others: import("./row.js").Cab[], fillers: { name: string, foot: V2[], lo?: number, hi?: number }[], taken: Set<string> }} at
  */
 export function planMakeVoid(data, at) {
   const ask = readVoid(data);
   const made = planVoid(ask, at);
   const foot = footprint(ask.outline, ask.frame);
+  const lo = ask.hang?.bottom ?? 0;
+  const hi = lo + made.sizes.height;
   for (const c of at.others) {
     const z = c.world.translation[2];
-    if (z >= made.sizes.height - 1e-4 || z + c.height <= 1e-4) continue;
+    if (z >= hi - 1e-4 || z + c.height <= lo + 1e-4) continue;
     const box = /** @type {V2[]} */ ([[0, 0], [c.width, 0], [c.width, c.depth], [0, c.depth]]);
     if (!clearBy(foot, footprint(box, c.world))) throw new Error(`${c.name} stands in this space. Move it, then click the space again.`);
   }
-  for (const f of at.fillers) if (!clearBy(foot, f.foot)) throw new Error(`${f.name} is already in this space. Select it to change it.`);
+  for (const f of at.fillers) if ((f.lo ?? 0) < hi - 1e-4 && (f.hi ?? Infinity) > lo + 1e-4 && !clearBy(foot, f.foot)) throw new Error(`${f.name} is already in this space. Select it to change it.`);
   return { ...made, ask, by: noteOf(data && typeof data === "object" ? /** @type {{ by?: unknown }} */ (data).by : "") };
 }
 

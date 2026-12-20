@@ -14,7 +14,7 @@ import { applianceBox, footprint, halfPieces, kindOf, membership, overlaps, runR
  * @typedef {{ name: string, poly: V2[], front: { left: V2, right: V2, out: V2 } | null, solid: boolean, top?: number }} Beside */
 /** A filler in the model, as the Cabinet generator lists it. @typedef {{ id: number, name: string, by: string, outline: V2[], wall: boolean[], width: number, at: V2, dir: V2,
  *   turn: { left: number, right: number }, fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null,
- *   height: number, proud: number }} Filler `height` its top above the floor, `proud` how far its doors stand in front of its box */
+ *   height: number, proud: number, bottom?: number }} Filler `height` its top above the floor, `proud` how far its doors stand in front of its box, `bottom` its bottom above the floor when it hangs */
 /** A space to fill: its outline anticlockwise from its front's left end, which edges are walls, the opening in its front, how the fronts
  * beside it turn in, how the front was chosen (`by`) and the words for it. `top`: how high the base cabinets beside it are, when they are all one height.
  * @typedef {{ outline: V2[], wall: boolean[], front: { at: V2, dir: V2, width: number }, turn: { left: number, right: number }, by: "corner" | "line" | "end", words: string, top?: number }} Space */
@@ -74,6 +74,9 @@ export const middle = (p) => {
 /** @param {V2[]} p @param {V2} x */
 const holds = (p, x) => p.every((a, i) => cross(sub(p[(i + 1) % p.length], a), sub(x, a)) >= 0);
 
+/** Whether a filler hangs on the wall: an upper across a corner, nothing to the floor, its spaces or its tops. @param {Filler} f */
+export const hangs = (f) => f.bottom !== undefined;
+
 /** What stands on the floor beside a space: cabinets, appliances, runs still empty, half walls and the other fillers.
  * @param {Room} room @param {Cab[]} cabs @param {Filler[]} fillers @returns {Beside[]} */
 export function besideOf(room, cabs, fillers = []) {
@@ -99,6 +102,7 @@ export function besideOf(room, cabs, fillers = []) {
   }
   for (const h of halfPieces(room)) out.push({ name: `half wall H${h.half}`, poly: round(h.poly), front: null, solid: true });
   for (const f of fillers) {
+    if (hangs(f)) continue;
     const right = along(f.at, f.dir, f.width);
     out.push({ name: f.name, poly: round(f.outline), front: { left: f.at, right, out: [f.dir[1], -f.dir[0]] }, solid: false });
   }
@@ -423,7 +427,7 @@ export const askFor = (s, o = {}) => ({ outline: s.outline, wall: s.wall, front:
  */
 export function fillerTops(room, fillers, slabs) {
   if (!room.top.on) return [];
-  return fillers.map((f) => {
+  return fillers.filter((f) => !hangs(f)).map((f) => {
     const out = /** @type {V2} */ ([f.dir[1], -f.dir[0]]);
     const o = f.proud + room.top.overhang;
     const ends = [f.at, along(f.at, f.dir, f.width)];

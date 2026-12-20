@@ -10,11 +10,12 @@ export type P2 = [number, number];
 type P3 = [number, number, number];
 
 /** A space in inches in the filler's own axes: its front on y = 0 from the opening's left end, then round anticlockwise. */
-export interface Space { outline: P2[]; wall: boolean[]; width: number; turn?: { left?: number; right?: number }; shelves?: number; fillers?: { left?: number | null; right?: number | null } }
+export interface Space { outline: P2[]; wall: boolean[]; width: number; turn?: { left?: number; right?: number }; shelves?: number; fillers?: { left?: number | null; right?: number | null }; hang?: { bottom: number; height: number } }
 export const askOf = (s: Space, extra: object = {}) => ({
   outline: s.outline.map((p) => p.map((v) => v * IN)), wall: s.wall, front: { at: [0, 0], dir: [1, 0], width: s.width * IN },
   turn: { left: (s.turn?.left ?? 0) * DEG, right: (s.turn?.right ?? 0) * DEG }, shelves: s.shelves ?? 1,
-  ...(s.fillers ? { fillers: { left: s.fillers.left == null ? null : s.fillers.left * IN, right: s.fillers.right == null ? null : s.fillers.right * IN } } : {}), ...extra,
+  ...(s.fillers ? { fillers: { left: s.fillers.left == null ? null : s.fillers.left * IN, right: s.fillers.right == null ? null : s.fillers.right * IN } } : {}),
+  ...(s.hang ? { hang: { bottom: s.hang.bottom * IN, height: s.hang.height * IN } } : {}), ...extra,
 });
 /** A project with the heights an 8 ft room takes, on a 3 1/2 in ladder. */
 export const project = (base: "toekick" | "frame" = "frame"): Project => readProject({ v: 1, stocks: [], base, facing: null, box: null, back: null,
@@ -26,6 +27,7 @@ export const planned = (s: Space, over: object = {}, metric = false) =>
 export const mirror = (s: Space): Space => ({
   outline: [[s.width - s.outline[1][0], 0], [s.width - s.outline[0][0], 0], ...s.outline.slice(2).reverse().map(([x, y]) => [s.width - x, y] as P2)],
   wall: [s.wall[0], ...s.wall.slice(1).reverse()], width: s.width, turn: { left: s.turn?.right, right: s.turn?.left }, shelves: s.shelves,
+  ...(s.fillers ? { fillers: { left: s.fillers.right, right: s.fillers.left } } : {}), ...(s.hang ? { hang: s.hang } : {}),
 });
 /** A plain alcove: two cabinets at its sides, a wall behind. */
 export const alcove: Space = { outline: [[0, 0], [30, 0], [30, 24], [0, 24]], wall: [false, false, true, false], width: 30 };
@@ -33,6 +35,12 @@ export const alcove: Space = { outline: [[0, 0], [30, 0], [30, 24], [0, 24]], wa
 export const bay: Space = { outline: [[0, 0], [14, 0], [30, 16], [-1, 16], [-8.5, 8.5]], wall: [false, false, true, true, false], width: 14, turn: { left: 45, right: 45 } };
 /** A blind end: the front runs on behind the cabinet round the corner, to a 45 degree wall. */
 export const blind: Space = { outline: [[0, 0], [48, 0], [26, 22], [0, 22]], wall: [false, true, true, false], width: 36, turn: { right: 90 } };
+/** An upper across a square corner, 25 1/4 in out along each wall and 12 in deep at its ends, its front at 45 degrees. */
+const R2 = Math.SQRT2;
+export const corner: Space = {
+  outline: [[0, 0], [13.25 * R2, 0], [13.25 * R2 + 12 / R2, 12 / R2], [(13.25 * R2) / 2, 37.25 / R2], [-12 / R2, 12 / R2]], wall: [false, false, true, true, false],
+  width: 13.25 * R2, turn: { left: 45, right: 45 }, shelves: 2, hang: { bottom: 54, height: 39 },
+};
 export const besideCorner: Record<string, Space> = { alcove, bay, "blind end": blind, "blind end, mirrored": mirror(blind), "bay, mirrored": mirror(bay) };
 
 /** One piece standing in the cabinet: its name, its faces in the cabinet's axes (inches), and its box. */

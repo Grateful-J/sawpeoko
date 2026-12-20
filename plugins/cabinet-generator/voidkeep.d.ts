@@ -13,4 +13,4 @@ export function rebuilt(kept: unknown): (PlannedVoid & { metric: boolean }) | nu
 export function standing(store: unknown, nodes: { id: number; kind: string; name: string | null; label: string; parent: number | null }[]): { id: number; name: string; plan: PlannedVoid & { metric: boolean } }[];
 export function voidOffers(data: unknown, at: { draft: Sizes; project: Project | null; metric: boolean; say: (m: number) => string }): ({ info: VoidInfo; height: number; goes: string; sheet: string; steps: string[] } | { why: string })[];
 export function footprint(outline: V2[], world: Frame): V2[];
-export function planMakeVoid(data: unknown, at: { draft: Sizes; project: Project | null; metric: boolean; others: Cab[]; fillers: { name: string; foot: V2[] }[]; taken: Set<string> }): PlannedVoid & { ask: VoidAsk; by: string };
+export function planMakeVoid(data: unknown, at: { draft: Sizes; project: Project | null; metric: boolean; others: Cab[]; fillers: { name: string; foot: V2[]; lo?: number; hi?: number }[]; taken: Set<string> }): PlannedVoid & { ask: VoidAsk; by: string };
