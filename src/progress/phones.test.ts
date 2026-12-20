@@ -90,7 +90,7 @@ describe("the box", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
     await expect(sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow(/did not answer/);
     await expect(sendToPhones("box", log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow(/http:\/\/name:port/);
-    await expect(sendToPhones("http://box:1", log, [{ ...t, scan: "" }], "sixteenth", () => "Planned", base)).rejects.toThrow(/Include batch index/);
+    await expect(sendToPhones("http://box:1", log, [{ ...t, scan: "" }], "sixteenth", () => "Planned", base)).rejects.toThrow(/Save labels and sheet order/);
   });
 });
 

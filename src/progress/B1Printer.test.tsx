@@ -13,6 +13,7 @@ vi.mock("./b1Label", () => ({
 }));
 vi.mock("./printRoll", () => ({
   connect: async () => {},
+  printerMessage:(e:Error)=>e.message,
   printRoll: async (_client:unknown, _roll:unknown, count:number, draw:(i:number)=>{ref:string}) => {
     jobs.push(Array.from({length:count},(_,i)=>draw(i).ref));
   },

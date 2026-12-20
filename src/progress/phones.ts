@@ -108,7 +108,7 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   const address = phoneAddress(phone);
   if (!address) throw new Error("Give the phone address as http://name:port, like http://homeassistant.local:8765.");
   const parts = rows.filter((t) => t.scan).map((t) => phonePart(t, log, units, stateOf(t)));
-  if (!parts.length) throw new Error("No labelled parts: export with Include batch index first.");
+  if (!parts.length) throw new Error("No labelled parts: export with Save labels and sheet order first.");
   let r: Response;
   try {
     r = await fetch(new URL("api/parts", base), {

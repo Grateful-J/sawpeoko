@@ -1,6 +1,6 @@
 # Sawpeoko
 
-Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTTPS. Keep **Protection mode** on. For camera scanning, set up [Phone cards](#phone-cards-optional) once in Configuration.
+Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant on your trusted network. Use HTTPS when available. Keep **Protection mode** on. For camera scanning, set up [Phone cards](#phone-cards-optional) once in Configuration.
 
 - In **Kitchen**, enable **Cabinet generator** to create cabinets or **Room layout** to draw walls.
 
@@ -9,7 +9,7 @@ Turn on **Show in sidebar**, then open **Sawpeoko** from Home Assistant over HTT
 1. Back up the app and save your current project before updating. Open **Sawpeoko** from the sidebar and use a copy of your test project. Keep your existing cut files separate.
 2. Go to **File → Home Assistant projects…** and save the test project. Reopen it on a second device and check the project revision, sheet and rack.
 3. For an indexed job, choose **Shop Mode** beside the saved project. With phone links configured, **Test phone link** lets you scan the preview on shop Wi-Fi. Check the part, rack and assembly step.
-4. Under **NIIMBOT B1 Pro**, match the white roll to **40 × 20 mm** or **50 × 30 mm**. Choose **Save roll and layout**. Test one sticker first. If the browser cannot connect to the printer, use **Save for Niimbell**.
+4. Under **NIIMBOT B1 Pro**, match the white roll to **40 × 20 mm** or **50 × 30 mm**. Choose **Save roll and layout**. Test one sticker first. If the sidebar blocks direct access, use **Save B1 Pro print job**.
 5. Only for editing bench reports, pair the phone as described below. On the test piece, save **Needs re-pass** with a note and check **Phone updates**. After inspecting the piece, use **Open** or **Complete** as appropriate. Reopen **Report history** and confirm both entries. Check that the cut record is unchanged.
 
 ## One project for the shop
@@ -22,10 +22,14 @@ Use the sidebar on each device. Everyone with access to this app can read and ed
 
 ### Print from another computer
 
-1. On the design computer choose **Include batch index** before saving the Carbide Create or CNC files. In **Nesting → B1 Pro & PDF labels**, use **Save to Home Assistant** for a local project or **Save project** for a shared one. Keep the exported folder on the cutting computer.
+1. On the design computer save the Carbide Create or CNC files. **Save labels and sheet order** is on by default. In **Nesting → B1 Pro & PDF labels**, use **Save to Home Assistant** for a local project or **Save project** for a shared one. Keep the exported folder on the cutting computer.
 2. On the print computer open **File → Home Assistant projects → Shop Mode** beside that project. Check the revision and match the eight characters in **Export folder** to the end of the folder name.
 3. Select the exact **Sheet or board** by step and filename. **Print all** sends the matching pieces on that sheet. Choose **Entire batch** for every eligible piece in the saved order. For a replacement, pick the tag under **Sticker to reprint** and use **Print this sticker**.
-4. Direct USB or Bluetooth needs a compatible browser with printer access. Use Chrome or Edge over HTTPS and connect on the computer by the printer. Test one sticker first. **Save for Niimbell** and **Save Letter PDF** are available without a connection.
+4. Match **White roll** to the loaded size. In desktop Chrome or Edge choose **Connect USB** and select the B1 Pro (on Mac it can appear as `usbmodem`). Close any other printer apps first. You can also use **Connect Bluetooth** when available.
+
+**Using a local HTTP address?** Choose **Save B1 Pro print job** and open the downloaded `.html` file in desktop Chrome or Edge on the computer by the printer. Connect there. The same option appears if the sidebar blocks printer access. The file works offline and opens on the selected sticker. **Print all** includes every eligible piece in the saved selection. Check the batch and preview before printing.
+
+Only open print files you saved from a trusted source. They contain the sticker images, including any phone links. Keep them private and discard outdated jobs after a recut. A saved file cannot check for project changes.
 
 Shop sync is optional. Selections and unconfirmed checks stay on each computer. Save after confirming a sheet and reopen the latest revision before switching devices.
 
@@ -56,7 +60,7 @@ In **Settings → Apps → Sawpeoko → Configuration**, set these two fields on
 
 Save and restart Sawpeoko. If your phone cannot resolve `homeassistant.local`, use the server’s stable LAN address in the first field. Match the ports. Use a trusted network only. Anyone who can reach the port and has a link can read that card. HTTP is unencrypted. Never forward this port to the internet.
 
-From the sidebar, printing stickers or saving Niimbell or Letter PDF labels prepares the job’s cards automatically. To check before printing, choose **Test phone link** and scan the sticker preview on shop Wi-Fi. A guest sees **Read only** without signing in. Only the full label link opens a card. The base address returns 404.
+From the sidebar, printing stickers or saving a B1 Pro job, Niimbell labels or a Letter PDF prepares the job’s cards automatically. To check before printing, choose **Test phone link** and scan the sticker preview on shop Wi-Fi. A guest sees **Read only** without signing in. Only the full label link opens a card. The base address returns 404.
 
 Cards show a snapshot. After changes, open the latest project and print again or use **Test phone link** or **Refresh phone cards**. Check the time, batch and rack. An older plain part code still works in **Find a piece**. Reprint it for camera access.
 

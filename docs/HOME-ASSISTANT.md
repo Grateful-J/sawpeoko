@@ -7,7 +7,7 @@ Use [Home Assistant OS](https://www.home-assistant.io/apps/) on 64-bit ARM or x8
 1. [Add the Sawpeoko repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FGrateful-J%2Fsawpeoko). Confirm your Home Assistant address and choose **Add**.
 2. Go to **Settings → Apps → Install app**. Find **Sawpeoko** under the Sawpeoko repository and choose **Install**. The first build can take a few minutes.
 3. Keep **Protection mode** on and **Temporary editor recovery** off. For camera scanning, set up [Phone links on labels](#phone-links-on-labels). Otherwise leave both phone settings blank.
-4. Enable **Start on boot** and **Show in sidebar**, then choose **Start**. Open **Sawpeoko** from the sidebar over HTTPS.
+4. Enable **Start on boot** and **Show in sidebar**, then choose **Start**. Open **Sawpeoko** from the sidebar on your trusted network. Use HTTPS when available.
 
 **Adding it manually?** Under **Install app → ⋮ → Repositories**, paste `https://github.com/Grateful-J/sawpeoko` and choose **Add**. Use **⋮ → Check for updates** and refresh if the app is missing. For a failed install, check **Settings → System → Logs → Supervisor** for `sawpeoko`.
 
@@ -26,10 +26,14 @@ Use the sidebar on each device. Everyone with access to this app can read and ed
 
 ### Print from another computer
 
-1. On the design computer choose **Include batch index** before saving the Carbide Create or CNC files. In **Nesting → B1 Pro & PDF labels**, use **Save to Home Assistant** for a local project or **Save project** for a shared one. Keep the exported folder on the cutting computer.
+1. On the design computer save the Carbide Create or CNC files. **Save labels and sheet order** is on by default. In **Nesting → B1 Pro & PDF labels**, use **Save to Home Assistant** for a local project or **Save project** for a shared one. Keep the exported folder on the cutting computer.
 2. On the print computer open **File → Home Assistant projects → Shop Mode** beside that project. Check the revision and match the eight characters in **Export folder** to the end of the folder name.
 3. Select the exact **Sheet or board** by step and filename. **Print all** sends the matching pieces on that sheet. Choose **Entire batch** for every eligible piece in the saved order. For a replacement, pick the tag under **Sticker to reprint** and use **Print this sticker**.
-4. Direct USB or Bluetooth needs a compatible browser with printer access. Use Chrome or Edge over HTTPS and connect on the computer by the printer. Test one sticker first. **Save for Niimbell** and **Save Letter PDF** are available without a connection.
+4. Match **White roll** to the loaded size. In desktop Chrome or Edge choose **Connect USB** and select the B1 Pro (on Mac it can appear as `usbmodem`). Close any other printer apps first. You can also use **Connect Bluetooth** when available.
+
+**Using a local HTTP address?** Choose **Save B1 Pro print job** and open the downloaded `.html` file in desktop Chrome or Edge on the computer by the printer. Connect there. The same option appears if the sidebar blocks printer access. The file works offline and opens on the selected sticker. **Print all** includes every eligible piece in the saved selection. Check the batch and preview before printing.
+
+Only open print files you saved from a trusted source. They contain the sticker images, including any phone links. Keep them private and discard outdated jobs after a recut. A saved file cannot check for project changes.
 
 Shop sync is optional. Selections and unconfirmed checks stay on each computer. Save after confirming a sheet and reopen the latest revision before switching devices.
 
@@ -60,7 +64,7 @@ In **Settings → Apps → Sawpeoko → Configuration**, set these two fields on
 
 Save and restart Sawpeoko. If your phone cannot resolve `homeassistant.local`, use the server’s stable LAN address in the first field. Match the ports. Use a trusted network only. Anyone who can reach the port and has a link can read that card. HTTP is unencrypted. Never forward this port to the internet.
 
-From the sidebar, printing stickers or saving Niimbell or Letter PDF labels prepares the job’s cards automatically. To check before printing, choose **Test phone link** and scan the sticker preview on shop Wi-Fi. A guest sees **Read only** without signing in. Only the full label link opens a card. The base address returns 404.
+From the sidebar, printing stickers or saving a B1 Pro job, Niimbell labels or a Letter PDF prepares the job’s cards automatically. To check before printing, choose **Test phone link** and scan the sticker preview on shop Wi-Fi. A guest sees **Read only** without signing in. Only the full label link opens a card. The base address returns 404.
 
 Cards show a snapshot. After changes, open the latest project and print again or use **Test phone link** or **Refresh phone cards**. Check the time, batch and rack. An older plain part code still works in **Find a piece**. Reprint it for camera access.
 

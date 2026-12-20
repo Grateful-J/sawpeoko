@@ -29,6 +29,7 @@ function printer() {
   vi.spyOn(client, "connect").mockResolvedValue({result: ConnectResult.ConnectedV3});
   vi.spyOn(client, "isConnected").mockReturnValue(true);
   vi.spyOn(client, "getModelMetadata").mockReturnValue(getPrinterMetaByModel(PrinterModel.B1_PRO));
+  vi.spyOn(client.protocol, "heartbeat").mockResolvedValue({lidClosed:true,paperInserted:true});
   vi.spyOn(client, "fetchRfidInfo").mockResolvedValue({});
   const job = client.protocol.newPrintTask("D110M_V4", {});
   const create = vi.spyOn(client.protocol, "newPrintTask").mockReturnValue(job);
@@ -83,4 +84,25 @@ it("ends a failed or cancelled job without sending another sticker or retrying",
     expect(done).not.toHaveBeenCalled();
     expect(end).toHaveBeenCalledOnce();
   }
+});
+
+it("uses the detected roll at connect and refuses an open lid or no paper before starting", async () => {
+  const {client, create} = printer();
+  vi.spyOn(client,"getRfidInfo").mockReturnValue({paperInfo:{valid:true,paperWidth:50,paperHeight:30}});
+  expect(await connect(client)).toEqual(rolls[1]);
+  vi.mocked(client.protocol.heartbeat).mockResolvedValueOnce({lidClosed:false}).mockResolvedValueOnce({paperInserted:false});
+  await expect(printRoll(client,rolls[1],1,canvas,new AbortController().signal)).rejects.toThrow(/lid/);
+  await expect(printRoll(client,rolls[1],1,canvas,new AbortController().signal)).rejects.toThrow(/Load/);
+  expect(create).not.toHaveBeenCalled();
+});
+
+it("stops during image decoding without sending the pending sticker", async () => {
+  const { client, page, end } = printer();
+  const abort = new AbortController();
+  await expect(printRoll(client, rolls[0], 2, async () => {
+    abort.abort();
+    return canvas();
+  }, abort.signal)).rejects.toThrow();
+  expect(page).not.toHaveBeenCalled();
+  expect(end).toHaveBeenCalledOnce();
 });

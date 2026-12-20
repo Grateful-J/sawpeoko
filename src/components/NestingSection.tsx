@@ -34,6 +34,7 @@ import { exactU, ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU
 
 export interface NestingSectionProps {
   onReview?: () => void;
+  testPrinter?: () => void;
   shop?: { sheets: LogSheet[]; open: (sheet?:number) => void };
   nesting: Nesting | null;
   focus?: CutFocus | null;
@@ -746,8 +747,7 @@ export function NestingSection(p: NestingSectionProps) {
     }
     return {indexed:!!indexed.length,matching};
   },[p.shop?.sheets,p.nesting]);
-  const indexBox = useRef<HTMLInputElement>(null);
-  const [indexed, setIndexed] = useState(false);
+  const [indexed, setIndexed] = useState(true);
   // The part last clicked in a diagram: its grain can be set under that diagram.
   const [picked, setPicked] = useState<string | null>(null);
   // The router sheet whose job sheet is open (its number in the nesting), if any.
@@ -795,10 +795,8 @@ export function NestingSection(p: NestingSectionProps) {
         <button type="button" className="btn primary" onClick={()=>p.shop?.open()}>B1 Pro & PDF labels</button>
         <p className="note">Shop Mode uses the saved batch. Save the project to keep its sheet order and part IDs.</p>
       </div> : n?.pieces.length && (p.onCnc || p.onC2d) ? <p className="note">
-        <button type="button" className="linkish" onClick={() => {
-          indexBox.current?.scrollIntoView({block:"center"});
-          indexBox.current?.focus();
-        }}>Set up Shop Mode labels</button> · For B1 Pro or PDF, include the batch index when saving CNC or Carbide Create files.
+        {indexed ? "Save CNC or Carbide Create files to print labels for this run." : "Turn on Save labels and sheet order below for part stickers."}
+        {p.testPrinter && <> <button type="button" className="linkish" onClick={p.testPrinter}>Test B1 Pro</button></>}
       </p> : null}
       {p.layout ? (
         <label className="cut-find" data-testid="lay-out">
@@ -1157,8 +1155,8 @@ export function NestingSection(p: NestingSectionProps) {
       )}
       {n?.pieces.length && (p.onCnc || p.onC2d) ? (
         <label className="check" title="Add a folder ID and list each part by cabinet, sheet and file for Carbide Create or CNC files.">
-          <input ref={indexBox} type="checkbox" checked={indexed} onChange={(e) => setIndexed(e.currentTarget.checked)} />
-          Include batch index · Shop Mode labels & sheet order
+          <input type="checkbox" checked={indexed} onChange={(e) => setIndexed(e.currentTarget.checked)} />
+          Save labels and sheet order
         </label>
       ) : null}
       {saved.indexed && <button type="button" className="btn primary" onClick={()=>p.shop?.open()}>

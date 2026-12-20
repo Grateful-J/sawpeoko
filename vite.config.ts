@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { defineConfig, type Plugin } from "vite";
+import { build, defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 // This checkout's own root (forward slashes), so watch exclusions below match only what is
@@ -51,6 +52,31 @@ export function contentSecurityPolicy(renderService = process.env.VITE_RENDER_SE
   ].join("; ");
 }
 
+// A saved print job must run from disk without imports or an HA session.
+// Use the same driver and source in development and in the packaged app.
+function printerScript(): Plugin {
+  const id = "virtual:sawpeoko-printer";
+  return {
+    name: "sawpeoko-printer",
+    resolveId: name => name===id ? "\0"+id : undefined,
+    async load(name) {
+      if (name!=="\0"+id) return;
+      const result = await build({
+        configFile:false, publicDir:false, logLevel:"error",
+        build:{ write:false, target:"es2022", lib:{entry:root+"/src/progress/localPrint.ts",name:"SawpeokoPrinter",formats:["iife"]} },
+      });
+      const bundle = Array.isArray(result) ? result[0] : result;
+      if (!("output" in bundle)) throw new Error("Missing print script.");
+      const [chunk] = bundle.output;
+      if (chunk.type!=="chunk" || chunk.imports.length || chunk.dynamicImports.some(file=>file!==chunk.fileName) || /<\/script/i.test(chunk.code))
+        throw new Error("B1 Pro print job needs a standalone script.");
+      for (const file of Object.keys(chunk.modules)) if (file.startsWith(root+"/src/")) this.addWatchFile(file);
+      const license = readFileSync(root+"/node_modules/@mmote/niimbluelib/LICENSE", "utf8");
+      return "export default "+JSON.stringify({code:chunk.code,license});
+    },
+  };
+}
+
 function cspMeta(): Plugin {
   return {
     name: "sawhorse-csp",
@@ -75,7 +101,7 @@ export function testHooks(command: string, mode: string): boolean {
 
 export default defineConfig(({ command, mode }) => ({
   define: { __SAWHORSE_TEST_HOOKS__: JSON.stringify(testHooks(command, mode)) },
-  plugins: [react(), cspMeta()],
+  plugins: [react(), cspMeta(), printerScript()],
   clearScreen: false,
   // Each checkout its own: worktrees share node_modules, and a run in one broke the app open from another.
   cacheDir: `${root}/.vite`,

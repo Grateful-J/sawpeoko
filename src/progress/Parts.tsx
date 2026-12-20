@@ -132,7 +132,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
   }
   const problem=log.interrupted ? "Printing paused. Review the interrupted sheet above." :
     !rows.length ? "No match. Check the search or select the entire batch." :
-    !rows.some(t=>t.scan) ? "These pieces have no batch ID. For new work, choose Include batch index in Nesting and save CNC or Carbide Create files." :
+    !rows.some(t=>t.scan) ? "This run has no labels. For new work, save CNC or Carbide Create files with Save labels and sheet order on." :
     !labels.length ? "No printable pieces. Review changed, failed or reassigned parts in Progress." : "";
   return <section>
     <div className="shop-selection">

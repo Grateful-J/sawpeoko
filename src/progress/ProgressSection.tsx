@@ -156,7 +156,7 @@ export function ProgressSection(p: ProgressProps) {
   if (p.request && (!log || !s)) {
     return <Modal label="Shop Mode" className="shared-projects" onCancel={()=>p.clearRequest?.()}>
       <strong>{p.project}</strong>
-      <p role="status">{p.problem || (!log ? "No saved cut run. On the export computer, save the project to Home Assistant after exporting with Include batch index." : "Checking saved sheets against the project…")}</p>
+      <p role="status">{p.problem || (!log ? "No saved cut run. On the export computer, save the project to Home Assistant after exporting the cut files." : "Checking saved sheets against the project…")}</p>
       <button className="btn" onClick={p.clearRequest}>Close</button>
     </Modal>;
   }
@@ -164,7 +164,7 @@ export function ProgressSection(p: ProgressProps) {
     return (
       <section className="cuts" data-testid="progress">
         <h4>Progress</h4>
-        <p className="note">Save the Carbide Create files in Nesting. Choose Include batch index for Shop Mode labels and sheet order. Tracking alone lets you check parts without labels.</p>
+        <p className="note">Save the Carbide Create files in Nesting. Labels and sheet order are included by default. Tracking alone lets you check parts without labels.</p>
         <button type="button" className="btn" disabled={!!p.startBlocked} title={p.startBlocked ?? undefined} onClick={p.onStart}>Track this layout without saving files</button>
         {p.offers.length ? (
           <details>

@@ -160,7 +160,7 @@ export function sendable(input) {
   const parts = o.parts.map((raw) => {
     if (!raw || typeof raw !== "object") return refuse("A part is not a part.");
     const p = /** @type {Record<string, unknown>} */ (raw);
-    const scan = typeof p.scan === "string" && SCAN.test(p.scan) ? p.scan : refuse("A part has no label code: export with Include batch index.");
+    const scan = typeof p.scan === "string" && SCAN.test(p.scan) ? p.scan : refuse("Export the run with Save labels and sheet order to give each part a code.");
     if (seen.has(scan)) return refuse(`Two parts have the label code ${scan.slice(0, 13)}.`);
     seen.add(scan);
     /** @type {Record<string, unknown>} */

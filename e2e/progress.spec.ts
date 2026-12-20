@@ -65,6 +65,8 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   const n = await nest(page);
   const sheets = n.pieces.filter((p) => !p.saw && p.kind === "sheet");
   const parts = n.pieces.reduce((k, p) => k + p.placements.length, 0);
+  // An old-style first export can be followed by a labelled recut.
+  await section.getByLabel("Save labels and sheet order").uncheck();
   const first = await save(page, sheets.length + 1);
   const sum = page.getByTestId("cuts-sum");
   await expect(sum).toContainText(`0 of ${parts} parts cut`, { timeout: 20_000 });
@@ -101,7 +103,7 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   await expect(figures).toHaveCount(1, { timeout: 20_000 });
   await expect(figures.first()).toHaveAttribute("data-piece", String(n.pieces.length + 1));
   await expect(figures.first().locator("g.part")).toHaveAttribute("data-tag", tag);
-  await section.getByLabel("Include batch index").check();
+  await section.getByLabel("Save labels and sheet order").check();
   const again = await save(page, 4);
   const replacement = JSON.parse(again.find((f) => f.name === "Batch.json")!.bytes.toString());
   expect(replacement.sheets).toHaveLength(1);
@@ -154,7 +156,7 @@ test("the project carries a failed part to a clean computer without local recove
   await panel.getByText("Why this sheet?").click();
   await expect(panel.getByText(/For the CAM order/)).toBeVisible();
   await panel.getByText(/Remaining sheets \(/).click();
-  await expect(panel.locator("[data-sheet] .cuts-file")).toHaveCount(n.pieces.length);
+  await expect(panel.locator("[data-sheet] div.cuts-file")).toHaveCount(n.pieces.length);
   await page.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
   await page.getByTestId("cuts-just").locator(".part").first().click();
   const counts = await page.getByTestId("cuts-sum").innerText();
@@ -215,10 +217,9 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
   test.setTimeout(180_000);
   const section = await shop(page);
   await page.locator('[data-jump-to="progress"]').click();
-  const box = section.getByLabel("Include batch index");
-  await section.getByText("Set up Shop Mode labels").click();
-  await expect(box).toBeFocused();
-  await expect(box).not.toBeChecked();
+  const box = section.getByLabel("Save labels and sheet order");
+  await expect(box).toBeChecked();
+  await expect(section.getByRole("button", {name:"Test B1 Pro"})).toBeVisible();
   const n = await nest(page);
   const count = n.pieces.filter((p) => !p.saw && p.kind === "sheet").length;
   const cnc = () => savedFiles(page, count + 1, async () => {
@@ -285,7 +286,8 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
           requestPort: async () => { throw new DOMException("Cancelled", "NotFoundError"); },
         }}));
         await mode.getByRole("button", {name:"Close",exact:true}).click();
-        await section.getByRole("button",{name:"B1 Pro & PDF labels",exact:true}).click();
+        await page.getByRole("button",{name:"Shop",exact:true}).click();
+        await page.getByRole("menuitem",{name:"Shop Mode",exact:true}).click();
         const scope = mode.getByRole("combobox",{name:"Sheet or board"});
         const selected = await scope.inputValue();
         expect(selected).not.toBe("");
@@ -311,7 +313,7 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         await expect(preview).toBeVisible();
         await expect(mode.getByRole("button", { name: "Print this sticker" })).toHaveCount(0);
         await mode.getByRole("button", { name: "Connect USB" }).click();
-        await expect(mode).toContainText("No printer selected.");
+        await expect(mode).toContainText("No port selected.");
         const first = await preview.getAttribute("src");
         const layout = mode.getByRole("combobox", { name: "Layout", exact: true });
         await expect(layout).toHaveValue("name");
@@ -508,7 +510,7 @@ test("a confirmed pilot replaces the uncut plan only after every piece is checke
   const section = await shop(page);
   await page.locator('[data-jump-to="progress"]').click();
   const n = await nest(page);
-  await section.getByLabel("Include batch index").check();
+  await section.getByLabel("Save labels and sheet order").check();
   await save(page, n.pieces.filter(p => !p.saw && p.kind === "sheet").length + 3);
   for (const _s of n.pieces) {
     await page.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();

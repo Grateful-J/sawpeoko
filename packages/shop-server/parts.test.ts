@@ -94,7 +94,7 @@ describe("part cards", () => {
       [job([part(1)], { phone: "http://homeassistant.local:8765/path" }), /http:\/\/name:port/],
       [job([part(1)], { phone: "ftp://box" }), /http:\/\/name:port/],
       [job([part(1)], { phone: "http://ho_me:8765" }), /http:\/\/name:port/],
-      [job([{ ...part(1), scan: "SHOP-abc" }]), /Include batch index/],
+      [job([{ ...part(1), scan: "SHOP-abc" }]), /Save labels and sheet order/],
       [job([part(1), part(1)]), /Two parts/],
       [job([{ ...part(1), name: "" }]), /no name/],
       [job([{ ...part(1), role: undefined }]), /no role/],
