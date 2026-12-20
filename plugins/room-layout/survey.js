@@ -3,11 +3,17 @@
 // are independent. A room rebuild replaces its group, so bind to the oriented wall.
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {{range:number,bottom:number,stock:number,bay:number,top:number}} Preview */
-/** @typedef {{wall:number,line:number[],kind:"vent"|"outlet"|"box",label:string,movable:boolean,width:number,height:number,x:number,y:number,right:boolean,ceiling:boolean,across:number,up:number,preview?:Preview}} Feature */
+/** @typedef {{wall:number,line:number[],kind:"vent"|"outlet"|"box"|"stud",label:string,movable:boolean,width:number,height:number,x:number,y:number,right:boolean,ceiling:boolean,across:number,up:number,preview?:Preview}} Feature */
+/** A thing hung on walls that is not in a run (its spans are measured from each wall's left end, like bounds). @typedef {{name:string,spans:{wall:number,from:number,to:number}[]}} Hung */
 import { axis } from "./besidegeo.js";
-import { footprint, membership, wallCount } from "./room.js";
+import { footprint, kindOf, membership, wallCount } from "./room.js";
 
 const eps = 1e-8;
+const inch = 0.0254;
+// Diamond Cabinets guide, PDF page 5: wall screw holes "no closer than 2” to any vertical edge" (docs/research/wall-survey.md).
+const studEdge = 2*inch;
+// Starting value, not from a source: another cabinet's end within 1/2 in of a cabinet's end makes it a neighbour.
+const neighbourGap = 0.5*inch;
 /** @param {Room} room @param {number} wall */
 export function elevation(room, wall) {
   const ax = axis(room, wall), h = room.walls.height;
@@ -25,6 +31,8 @@ export function elevation(room, wall) {
 /** @param {Feature} f @param {{len:number,h:number}} e */
 export function bounds(f,e) {
   const x = (f.right ? e.len-f.x : f.x) - f.across*f.width/2;
+  // A stud runs the full height of the wall whatever its stored y.
+  if (f.kind==="stud") return {x,y:e.h/2,left:x-f.width/2,right:x+f.width/2,bottom:0,top:e.h};
   const y = (f.ceiling ? e.h-f.y : f.y) - f.up*f.height/2;
   return {x,y,left:x-f.width/2,right:x+f.width/2,bottom:y-f.height/2,top:y+f.height/2};
 }
@@ -34,6 +42,8 @@ export function rebase(f,e,patch) {
   const {x,y} = bounds(f,e), g = {...f,...patch};
   const a = x+g.across*f.width/2, b = y+g.up*f.height/2;
   const dx = g.right ? e.len-a : a, dy = g.ceiling ? e.h-b : b;
+  // A stud always stores y 0, up 0 and ceiling false.
+  if (f.kind==="stud") return {...g,x:Math.abs(dx)<eps ? 0 : dx,y:0,up:0,ceiling:false};
   return {...g,x:Math.abs(dx)<eps ? 0 : dx,y:Math.abs(dy)<eps ? 0 : dy};
 }
 
@@ -43,12 +53,15 @@ export function readSurvey(raw) {
   const s = /** @type {{v:number,features:Feature[]}} */ (raw);
   if (s.v !== 1 || !Array.isArray(s.features)) return null;
   for (const f of s.features) {
+    const stud = !!f && f.kind==="stud";
     if (!f || !Number.isSafeInteger(f.wall) || f.wall<0 || !Array.isArray(f.line) || f.line.length!==7 || !f.line.every(Number.isFinite)
-      || !["vent","outlet","box"].includes(f.kind) || typeof f.label!=="string" || !f.label.trim() || f.label.length>80
+      || !["vent","outlet","box","stud"].includes(f.kind) || typeof f.label!=="string" || !f.label.trim() || f.label.length>80
       || ![f.movable,f.right,f.ceiling].every(b=>typeof b==="boolean") || ![f.across,f.up].every(k=>[-1,0,1].includes(k))
       || ![f.width,f.height,f.x,f.y].every(n=>Number.isFinite(n) && n>=0)
-      || (f.kind==="vent" && f.width!==f.height) || (f.kind!=="outlet" && !(f.width && f.height))
-      || (!!f.width!==!!f.height) || (!f.width && (f.across || f.up))) return null;
+      || (f.kind==="vent" && f.width!==f.height) || (f.kind!=="outlet" && !stud && !(f.width && f.height))
+      || (!!f.width!==!!f.height && !stud) || (!f.width && (f.across || f.up))) return null;
+    // A stud: a width from edge to edge, full height (stored 0), never moved, no preview; across from its corner.
+    if (stud && (!(f.width>0) || f.height!==0 || f.y!==0 || f.up!==0 || f.ceiling || f.movable || f.across!==(f.right?1:-1))) return null;
     const p = f.preview;
     if (p!==undefined && (!p || f.kind!=="vent" || !Number.isSafeInteger(p.range)
       || ![p.stock,p.bay,p.bottom,p.top].every(n=>Number.isFinite(n) && n>0))) return null;
@@ -76,9 +89,58 @@ export function microwave(p,r) {
     inRun:r.center-opening/2>=r.r.left-eps && r.center+opening/2<=r.r.right+eps};
 }
 
-/** @param {Room} room @param {import("./room.js").Cab[]} cabs @param {unknown} raw @param {(n:number)=>string} fmt
+/** @param {string} name @param {number} n @param {number} need */
+const short = (name,n,need) => name+" catches "+(n ? n+" stud" : "no stud")+" and needs "+need+". Add blocking in the wall behind it.";
+
+/** Stud findings: each wall cabinet on a wall with studs catches enough of them, and each thing in `more` (a shelf, a rail)
+ * catches two across its spans. A wall with no stud marked gives nothing. Studs whose centres are at least 2 in inside a
+ * cabinet's ends count. A cabinet with another cabinet's end within 1/2 in of each of its ends is in the middle of a run (1 stud), else at an end (2).
+ * @param {Room} room @param {import("./room.js").Cab[]} cabs @param {Feature[]} features @param {(n:number)=>string} fmt @param {Hung[]} [more]
  * @returns {import("./room.js").Finding[]} */
-export function surveyFindings(room,cabs,raw,fmt) {
+export function studFindings(room,cabs,features,fmt,more=[]) {
+  const count = wallCount(room.walls);
+  /** @type {Map<number, number[]>} the centre of each valid stud on a wall, from its left end */
+  const studs = new Map();
+  /** @type {Map<number, ReturnType<typeof elevation>>} */
+  const elev = new Map();
+  for (const f of features) {
+    if (f.kind!=="stud" || f.wall>=count) continue;
+    const e = elevation(room,f.wall);
+    if (issue(f,e)) continue;
+    elev.set(f.wall, e);
+    studs.set(f.wall, [...(studs.get(f.wall) ?? []), bounds(f,e).x]);
+  }
+  /** @param {number[]} centres @param {number} from @param {number} to */
+  const catches = (centres, from, to) => centres.filter(c => c >= from+studEdge-eps && c <= to-studEdge+eps).length;
+  const {byRun} = membership(room,cabs);
+  /** @type {import("./room.js").Finding[]} */
+  const out = [];
+  for (const [wall, centres] of studs) {
+    const e = /** @type {ReturnType<typeof elevation>} */ (elev.get(wall));
+    /** @type {{label:string,t0:number,t1:number}[]} */
+    const wallCabs = [];
+    for (const r of e.runs) for (const m of byRun.get(r.id) ?? [])
+      if (kindOf(m.cab)==="wall") wallCabs.push({label:m.label, t0:r.left+m.t0, t1:r.left+m.t1});
+    /** @param {{t0:number,t1:number}} c */
+    const ends = c => [...wallCabs.filter(o => o!==c).flatMap(o => [o.t0, o.t1]), ...more.flatMap(h => h.spans).filter(s => s.wall===wall).flatMap(s => [s.from, s.to])];
+    for (const c of wallCabs) {
+      const near = ends(c);
+      const at = (/** @type {number} */ p) => near.some(q => Math.abs(q-p) <= neighbourGap+eps);
+      const middle = at(c.t0) && at(c.t1), need = middle ? 1 : 2, n = catches(centres, c.t0, c.t1);
+      if (n < need) out.push({tone:"warning",text:short(c.label,n,need)});
+    }
+  }
+  for (const h of more) {
+    if (!h.spans.length || !h.spans.every(s => studs.has(s.wall))) continue;
+    const n = h.spans.reduce((sum, s) => sum + catches(studs.get(s.wall) ?? [], s.from, s.to), 0);
+    if (n < 2) out.push({tone:"warning",text:short(h.name,n,2)});
+  }
+  return out;
+}
+
+/** @param {Room} room @param {import("./room.js").Cab[]} cabs @param {unknown} raw @param {(n:number)=>string} fmt @param {Hung[]} [more]
+ * @returns {import("./room.js").Finding[]} */
+export function surveyFindings(room,cabs,raw,fmt,more=[]) {
   const features = readSurvey(raw);
   if (!features) return [{tone:"warning",text:"Check unreadable wall measurements in Project setup."}];
   if (!features.length) return [];
@@ -92,6 +154,7 @@ export function surveyFindings(room,cabs,raw,fmt) {
     if (f.wall>=wallCount(room.walls)) { warn("Wall missing. Reassign in Project setup."); continue; }
     const e = elevation(room,f.wall), bad = issue(f,e);
     if (bad) { warn(bad); continue; }
+    if (f.kind==="stud") continue;
     const b = bounds(f,e);
     for (const r of e.runs) for (const m of byRun.get(r.id) ?? []) {
       const z = footprint(m.cab);
@@ -122,5 +185,5 @@ export function surveyFindings(room,cabs,raw,fmt) {
       if (b.bottom<m.low-eps || b.left<m.left-eps || b.right>m.right+eps) warn("Opening crosses the mounting panel or a side.");
     }
   }
-  return out;
+  return [...out, ...studFindings(room,cabs,features,fmt,more)];
 }
