@@ -137,7 +137,8 @@ export function cornerFit(room, cabs, c, metric) {
 /**
  * The question the Cabinet generator is asked for a corner upper: the corner's five-sided outline, its front first, as voidspace.js askFor has
  * a space on the floor. @param {Room} room @param {Corner} c its `depth` the box's, its doors in front of it
- * @param {{ hinge?: "left" | "right" | null, fillers?: { left: number | null, right: number | null }, replace?: number | null }} [o]
+ * @param {{ hinge?: "left" | "right" | null, fillers?: { left: number | null, right: number | null }, replace?: number | null, inside?: ("shelf" | "turntable")[] | null }} [o] `inside`: what
+ * is on each level, the bottom's first
  */
 export function cornerAsk(room, c, o = {}) {
   const b = cornerBox(room.walls, { ...c, wrap: undefined });
@@ -154,6 +155,7 @@ export function cornerAsk(room, c, o = {}) {
     outline, wall: [false, false, true, true, false], front: { at: a, dir: /** @type {V2} */ ([(e[0] - a[0]) / width, (e[1] - a[1]) / width]), width },
     turn: { left: Math.PI / 4, right: Math.PI / 4 }, by: "upper", shelves: c.shelves, hinge: o.hinge ?? null,
     fillers: o.fillers ?? { left: null, right: null }, replace: o.replace ?? null, hang: { bottom: c.bottom, height: c.height, ...(c.open ? { open: /** @type {const} */ (true) } : {}) },
+    ...(o.inside?.includes("turntable") ? { inside: o.inside } : {}),
   };
 }
 

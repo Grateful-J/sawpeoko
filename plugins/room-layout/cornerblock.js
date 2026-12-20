@@ -16,10 +16,13 @@ import { MAKE, OFFERS } from "./voidblock.js";
 /** @typedef {import("./voidspace.js").Filler} Filler */
 /** @typedef {import("./cornerfit.js").Leaf} Leaf */
 /** @typedef {import("./cornerfit.js").Swing} Swing */
+/** @typedef {"shelf" | "turntable"} Inside */
 /** What the block is about. `hinge` null: the side that leaves the widest door. `typed`: its reach was typed, so a deeper side does not move it.
- * `wall`: opened from a wall's own controls, and drawn there. @typedef {{ c: Corner, hinge: "left" | "right" | null, edit: Filler | null, typed: boolean, wall: number | null }} Target */
+ * `wall`: opened from a wall's own controls, and drawn there. `inside`: what was picked for each level, the bottom's first; a level with nothing
+ * picked is worked out (insideOf). @typedef {{ c: Corner, hinge: "left" | "right" | null, edit: Filler | null, typed: boolean, wall: number | null, inside: (Inside | undefined)[] }} Target */
 /** What can be made: the question that makes it, its door and how that swings, or why nothing can; `reach` the one that would do, `open` open shelves would.
- * @typedef {{ ask: import("./cornerfit.js").CornerAsk & { instead: number[] }, door: { wide: number, front: number, hinge: "left" | "right", swing: Swing, stops: Swing["hits"] } | null, goes: string, sheet: string, steps: string[], strips: { left: number, right: number } }} Plan */
+ * `rounds` how wide a turntable each level takes (0: none), `inside` what is made on each.
+ * @typedef {{ ask: import("./cornerfit.js").CornerAsk & { instead: number[] }, rounds: number[], inside: Inside[], door: { wide: number, front: number, hinge: "left" | "right", swing: Swing, stops: Swing["hits"] } | null, goes: string, sheet: string, steps: string[], strips: { left: number, right: number } }} Plan */
 /** @typedef {Plan | { why: string, reach?: number, open?: true }} Answer */
 
 const IN = 0.0254;
@@ -27,6 +30,12 @@ const SHELVES = 6;
 const OFF = "Enable Cabinet generator to make it.";
 /** Tries at the strip that lets the door open. A shop that rounds its sizes, or laminated edges, cut a door a little off the width looked for. */
 const TRIES = 5;
+
+/** What goes on each level. Nothing picked: a turntable behind a door, where one fits, since the back of a deep corner is out of reach; a plain
+ * shelf where none does, on open shelves, and on a level of a cabinet that stands, which had none. @param {Target} t @param {number[]} rounds @returns {Inside[]} */
+const insideOf = (t, rounds) => rounds.map((wide, i) => (wide > 0 && (t.inside[i] ?? (t.edit || t.c.open ? "shelf" : "turntable")) === "turntable" ? "turntable" : "shelf"));
+/** A level's name. @param {number} i */
+const levelName = (i) => (i ? `Level ${i + 1}` : "Bottom level");
 
 /** @param {string[]} names */
 const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
@@ -55,6 +64,8 @@ export function createCorner(host) {
   let target = null;
   /** The corner upper selected in the model when it was last looked at. @type {number | null} */
   let chosen = null;
+  /** The levels last worked out: shown on while the next answer comes, so a choice does not go from under the pointer. @type {Pick<Plan, "rounds" | "inside"> | null} */
+  let levels = null;
   /** What each question came to; null while it is being worked out. @type {Map<string, Answer | null>} */
   const known = new Map();
 
@@ -82,15 +93,26 @@ export function createCorner(host) {
     const ask = problem ? null : cornerAsk(room, t.c, { hinge: t.hinge, replace: t.edit?.id ?? null });
     const fit = fitted(t.c);
     return {
-      problem, ask: ask && { ...ask, instead }, things: ask && !t.c.open ? doorThings(room, cabs, t.c, instead) : [], pulls: ask && !t.c.open ? pullThings(cabs, t.c, instead) : [],
+      problem, ask: ask && { ...ask, instead }, inside: Array.from({ length: t.c.shelves + 1 }, (_, i) => t.inside[i] ?? null), things: ask && !t.c.open ? doorThings(room, cabs, t.c, instead) : [], pulls: ask && !t.c.open ? pullThings(cabs, t.c, instead) : [],
       reach: fit?.reach ?? 0, least: t.c.depth + NARROWEST / Math.SQRT2, by: fit ? fit.sides.reduce((a, b) => (b.stop.at - b.stop.spare < a.stop.at - a.stop.spare ? b : a)).stop.name : "", gone,
     };
   };
   /** @typedef {ReturnType<typeof question>} Question */
-  const keyOf = (/** @type {Question} */ q) => JSON.stringify([q.problem, q.ask, q.things, q.pulls, q.reach]);
+  const keyOf = (/** @type {Question} */ q) => JSON.stringify([q.problem, q.ask, q.inside, q.things, q.pulls, q.reach]);
 
   /** @param {Question} q @param {Target} t @returns {Promise<Answer>} */
   async function solve(q, t) {
+    const a = await shell(q, t);
+    if ("why" in a || !a.inside.includes("turntable")) return a;
+    // Its door and strips are settled: the same cabinet, with what goes on its levels.
+    const ask = { ...a.ask, inside: a.inside };
+    const got = await host.ask(CABINETS, OFFERS, { spaces: [ask] });
+    const x = /** @type {any} */ (Array.isArray(got) ? got[0] : null);
+    return Array.isArray(x?.steps) ? { ...a, ask, steps: x.steps.map(String) } : { why: typeof x?.why === "string" ? x.why : OFF };
+  }
+
+  /** The cabinet before anything is put on its levels. @param {Question} q @param {Target} t @returns {Promise<Answer>} */
+  async function shell(q, t) {
     const better = q.reach >= q.least && Math.abs(q.reach - t.c.reach) > TOL ? { reach: q.reach } : {};
     if (!q.ask) return { why: q.problem || "Choose a square inside corner with two connected walls.", ...better };
     if (!t.c.open && q.reach < q.least && t.c.reach < q.least) return { why: `There is ${host.fmt(q.reach)} to ${q.by}: one with a door needs ${host.fmt(q.least)}.`, open: true };
@@ -102,8 +124,8 @@ export function createCorner(host) {
       const x = /** @type {any} */ (Array.isArray(a) ? a[0] : null);
       if (typeof x?.why === "string") return { why: /** @type {string} */ (x.why) };
       const num = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v);
-      if (!x?.info || !num(x.info.strips?.left) || !num(x.info.strips?.right) || !Array.isArray(x.steps) || !Array.isArray(x.leaves)) return { why: OFF };
-      return { ask: one, leaves: /** @type {Leaf[]} */ (x.leaves), strips: /** @type {{ left: number, right: number }} */ (x.info.strips), goes: `${x.goes ?? ""}`, sheet: `${x.sheet ?? ""}`, steps: /** @type {string[]} */ (x.steps.map(String)) };
+      if (!x?.info || !num(x.info.strips?.left) || !num(x.info.strips?.right) || !Array.isArray(x.steps) || !Array.isArray(x.leaves) || !Array.isArray(x.rounds) || !x.rounds.every(num)) return { why: OFF };
+      return { ask: one, leaves: /** @type {Leaf[]} */ (x.leaves), strips: /** @type {{ left: number, right: number }} */ (x.info.strips), goes: `${x.goes ?? ""}`, sheet: `${x.sheet ?? ""}`, steps: /** @type {string[]} */ (x.steps.map(String)), rounds: /** @type {number[]} */ (x.rounds), inside: insideOf(t, x.rounds) };
     };
     const whole = await offer();
     if ("why" in whole) return { why: `${whole.why}`, ...better };
@@ -157,7 +179,8 @@ export function createCorner(host) {
 
   /** @param {Corner} c @param {Partial<Target>} [more] */
   const open = (c, more = {}) => {
-    target = { c, hinge: null, edit: null, typed: false, wall: null, ...more };
+    target = { c, hinge: null, edit: null, typed: false, wall: null, inside: [], ...more };
+    levels = null;
     known.clear();
     look();
   };
@@ -189,7 +212,7 @@ export function createCorner(host) {
       chosen = f?.id ?? null;
       if (f) {
         const c = cornerOf(host.now().room, f);
-        if (c && (changed || (target?.edit?.id === f.id && JSON.stringify(target.edit) !== JSON.stringify(f)))) open(c, { edit: f, hinge: f.hinge, typed: true });
+        if (c && (changed || (target?.edit?.id === f.id && JSON.stringify(target.edit) !== JSON.stringify(f)))) open(c, { edit: f, hinge: f.hinge, typed: true, inside: [...(f.inside ?? [])] });
       } else if (target?.edit) target = null;
     },
     /** The shape it takes, to draw on the floor. */
@@ -209,6 +232,8 @@ export function createCorner(host) {
       const { q, a } = at;
       const ok = a && "ask" in a ? a : null;
       const why = a && "why" in a ? a : null;
+      if (ok) levels = ok;
+      const on = levels?.rounds.length === c.shelves + 1 ? levels : null;
       const say = host.fmt;
       const walls = `walls ${wallName(c.wall)} and ${wallName(c.other)}`;
       const note = (/** @type {string} */ id, /** @type {string} */ text, /** @type {string} */ more = "", /** @type {"info" | "warning"} */ tone = "info") => ({ type: /** @type {const} */ ("note"), id, text, tone, ...(more ? { more } : {}) });
@@ -226,16 +251,17 @@ export function createCorner(host) {
         ...(why?.open && !c.open ? [button("cornerOpenFix", "Open shelves instead")] : []),
         ...(ok?.door ? [note("cornerSays", `${say(ok.door.wide)} door, hinged on the ${ok.door.hinge}. ${spare && Number.isFinite(spare.gap) ? `It opens past ${spare.near} with ${say(spare.gap)} to spare.` : "Nothing is in its way."}`,
           [strip > TOL ? `The front is ${say(ok.door.front)}. The ${say(strip)} left is a strip at the free end: without it the door would meet ${spare?.near || "what is beside it"}.` : "",
-            "The door is swung to 110 degrees with its pull on, and keeps 1/4 in from an appliance. Hang a scrap door on the real hinge before you cut it.", ok.sheet ? `Cut from ${ok.sheet}.` : ""].filter(Boolean).join(" "))] : []),
+            "The door is swung to 110 degrees with its pull on, and keeps 1/4 in from an appliance. Hang a scrap door on the real hinge before you cut it.", ok.inside.includes("turntable") ? "Each turntable is as wide as turns without touching a post or a hinge, and still lifts out through the door." : "", ok.sheet ? `Cut from ${ok.sheet}.` : ""].filter(Boolean).join(" "))] : []),
         ...(ok?.door?.stops ? [note("cornerStops", `It stops at ${Math.round(ok.door.stops.degrees)} degrees on ${ok.door.stops.name}. Hinge that door on the corner side.`, "", "warning")] : []),
         ...(ok && !ok.door ? [note("cornerSays", `Open shelves across the corner.${ok.sheet ? ` Cut from ${ok.sheet}.` : ""}`)] : []),
         ...(supposed(host.now().room, c) ? [note("cornerSupposed", "No microwave is drawn over the range, so room is kept for one 30 in wide. Draw yours in Appliances.")] : []),
         len("cornerReach", "Along each wall", c.reach), len("cornerDepth", "Side depth", c.depth), len("cornerHeight", "Height", c.height), len("cornerBottom", "Bottom above floor", c.bottom),
         pick("cornerShelves", "Shelves", `${c.shelves}`, Array.from({ length: SHELVES + 1 }, (_, i) => /** @type {[string, string]} */ ([`${i}`, `${i}`]))),
+        ...(on?.rounds ?? []).map((wide, i) => pick(`cornerLevel_${i}`, levelName(i), on?.inside[i] ?? "shelf", wide > 0 ? [["turntable", `Turntable, ${say(wide)}`], ["shelf", "Plain shelf"]] : [["shelf", "Plain shelf, too tight for a turntable"]])),
         ...(c.open ? [] : [pick("cornerHinge", "Hinge side", hinge ?? "auto", [["auto", "Widest door"], ["left", "Left"], ["right", "Right"]])]),
         button("cornerMake", edit ? "Update it" : names.length ? `Make it in place of ${listed(names)}` : "Make it", { primary: true, disabled: !ok }),
         ...(edit ? [] : [button("cornerCancel", "Cancel")]),
-        ...(ok ? [note("cornerSteps", `Goes together in ${ok.steps.length} straight moves. Both its backs screw to the studs.`, ok.steps.map((l, i) => `${i + 1}. ${l}`).join("\n"))] : []),
+        ...(ok ? [note("cornerSteps", `Goes together in ${ok.steps.length} steps. Both its backs screw to the studs.`, ok.steps.map((l, i) => `${i + 1}. ${l}`).join("\n"))] : []),
       ];
     },
 
@@ -254,7 +280,12 @@ export function createCorner(host) {
       }
       if (id === "cornerFront") set({ open: v === "open" });
       else if (id === "cornerShelves" && Number.isInteger(Number(v))) set({ shelves: Math.max(0, Math.min(SHELVES, Number(v))) });
-      else if (id === "cornerHinge") target = { ...t, hinge: v === "left" || v === "right" ? v : null };
+      else if (id.startsWith("cornerLevel_")) {
+        const inside = [...t.inside];
+        inside[Number(id.slice(12))] = v === "turntable" ? "turntable" : "shelf";
+        target = { ...t, inside };
+        if (levels) levels = { ...levels, inside: insideOf(target, levels.rounds) };
+      } else if (id === "cornerHinge") target = { ...t, hinge: v === "left" || v === "right" ? v : null };
       else if (num !== null && num > 0 && num <= 120 * IN) {
         if (id === "cornerReach") {
           set({ reach: num });
@@ -336,7 +367,7 @@ export function createCorner(host) {
       const f = hung.find((x) => x.id === id);
       const c = f && cornerOf(host.now().room, f);
       if (!f || !c) return host.refresh();
-      open(c, { edit: f, typed: true });
+      open(c, { edit: f, typed: true, inside: [...(f.inside ?? [])] });
       return this.press("cornerMake");
     },
   };

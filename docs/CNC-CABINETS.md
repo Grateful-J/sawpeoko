@@ -705,6 +705,7 @@ Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made f
 |---|---|
 | Front | **One wide door**, **Open shelves**, or **Plan only, no parts** (the Diagonal and L-shaped planner). |
 | Along each wall | As big as fits until you type one. Too far is refused, with the reach that fits on a button. |
+| Bottom level, Level 2 ... | **Turntable**, with its size, or **Plain shelf**. Behind a door each level with room for one starts with a turntable; open shelves start plain. |
 | Hinge side | **Widest door** tries both sides. |
 | Depth | In line with the upper it comes to, measured from the wall. With none beside it, the project's. |
 | Make it | Says which uppers it takes the place of. They go in the same step, so one undo brings them back. |
