@@ -1,6 +1,7 @@
 // A void filler (plugins/cabinet-generator/voidplan.js, voidbox.js): a base cabinet cut to the shape of a space. Its parts are read
 // back as solids from their meshes (void.testkit.ts) and held to what a person would check with a tape: no part in another, none at
 // a wall, every deck in its dados, the doors clear of the doors beside them. The sizes of two spaces are worked by hand below.
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { startPulls } from "../cam/project";
@@ -430,5 +431,44 @@ describe("what it is asked", () => {
     const p = planVoid(readVoid(ok), { draft: over, project: project(), metric: false, taken: new Set(["Void filler 1"]) });
     expect(p.name).toBe("Void filler 2");
     expect(p.parts.map((x) => x.name).sort()).toEqual(planned(alcove).parts.map((x) => x.name).sort());
+  });
+});
+
+describe("one that stands on the floor", () => {
+  // Taken from the code before a filler could hang (dev at fcf26353), by this test run there: its parts, frames, steps and settings. A change
+  // here changes what the machine cuts for fillers already in people's kitchens: pin it again only when that is what was meant.
+  const PINNED: Record<string, string> = {
+    "alcove/frame/in": "8250d13c33dc140f",
+    "alcove/frame/mm": "9f7b310abc7b0aa1",
+    "alcove/toekick/in": "f4cd0ab1b72e647d",
+    "alcove/toekick/mm": "72e5342fc6af69d7",
+    "bay/frame/in": "81a12e7ba9fa7360",
+    "bay/frame/mm": "ecaa5992ff8f479d",
+    "bay/toekick/in": "78d45e5927c192fd",
+    "bay/toekick/mm": "7b0c7c4107013a84",
+    "blind end/frame/in": "5145ed0611622e5d",
+    "blind end/frame/mm": "0c5d7991100f0360",
+    "blind end/toekick/in": "054f66a765996e41",
+    "blind end/toekick/mm": "431f2a2a79b0ecd0",
+    "blind end, mirrored/frame/in": "b5da61e18c43f222",
+    "blind end, mirrored/frame/mm": "06fece58369495d8",
+    "blind end, mirrored/toekick/in": "bed7a48770012ca3",
+    "blind end, mirrored/toekick/mm": "ace947249e031ffb",
+    "bay, mirrored/frame/in": "0aeba4ca83788444",
+    "bay, mirrored/frame/mm": "625e4c531b985e98",
+    "bay, mirrored/toekick/in": "e23aa0e7a0d3e747",
+    "bay, mirrored/toekick/mm": "e730b8726cf00d07",
+  };
+  /** To a billionth of a metre: the last bit of a sine differs between processors. */
+  const steady = (_k: string, v: unknown) => (typeof v === "number" ? Math.round(v * 1e9 + 1 / 3) : v);
+  it("is byte for byte what it was before a filler could hang", () => {
+    const got: Record<string, string> = {};
+    for (const [k, s] of Object.entries(besideCorner)) for (const base of ["frame", "toekick"] as const) for (const metric of [false, true])
+      for (const [v, over] of Object.entries({ plain: {}, v20: { thickness: V20.carcass, frontThickness: V20.front }, band: { band: true } })) {
+        const p = planVoid(readVoid(askOf(s)), { draft: { ...defaults(metric), ...over }, project: project(base), metric });
+        const all = got[`${k}/${base}/${metric ? "mm" : "in"}`];
+        got[`${k}/${base}/${metric ? "mm" : "in"}`] = createHash("sha256").update((all ?? "") + v + JSON.stringify(p, steady)).digest("hex").slice(0, 16);
+      }
+    expect(got).toEqual(PINNED);
   });
 });
