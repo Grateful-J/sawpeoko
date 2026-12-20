@@ -72,6 +72,16 @@ function packLabel(p: Pack): string {
   return p.label ?? `$${(p.amount / 100).toFixed(0)}`;
 }
 
+/** A checkout address a tab may be sent to: https, or this computer's own http (a development service). Never javascript:, data: or a page on plain http. */
+export function checkoutAddress(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1"));
+  } catch {
+    return false;
+  }
+}
+
 /** A window opened inside the click (so popup blockers allow it), pointed at checkout once the URL is known. */
 function preopen(): { go(url: string): boolean; close(): void } {
   const tauri = (globalThis as unknown as { __TAURI_INTERNALS__?: { invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
@@ -93,7 +103,7 @@ function preopen(): { go(url: string): boolean; close(): void } {
   }
   return {
     go: (url) => {
-      if (!w || w.closed) return false;
+      if (!w || w.closed || !checkoutAddress(url)) return false;
       w.location.href = url;
       return true;
     },
@@ -206,7 +216,7 @@ export function RenderPane({ credits, capture }: RenderPaneProps) {
       setResult({
         kind: "info",
         text: `${where} opened in your browser for ${p.credits} credits (${packLabel(p)}). They appear here as soon as the payment completes.${opened ? "" : " If no tab opened:"}`,
-        link: opened ? undefined : { href: s.url, label: "open checkout" },
+        link: opened || !checkoutAddress(s.url) ? undefined : { href: s.url, label: "open checkout" },
       });
     } catch (err) {
       win.close();

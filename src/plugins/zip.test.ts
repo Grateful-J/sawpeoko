@@ -89,6 +89,22 @@ describe("plugin package names", () => {
     const zip = writePluginZip({ "plugin.json": "{}", "main.js": "export {};", "lib/util.js": "export const a = 1;" });
     expect(Object.keys(readPluginZip(zip).files).sort()).toEqual(["lib/util.js", "main.js", "plugin.json"]);
   });
+
+  it("refuses a package that lists the same file twice, naming it; the unchanged one still reads", () => {
+    const stored = (s: string): [Uint8Array, { level: 0 }] => [strToU8(s), { level: 0 }];
+    const honest = zipSync({ "plugin.json": stored("{}"), "a.js": stored("a"), "b.js": stored("b") });
+    expect(Object.keys(readPluginZip(honest).files).sort()).toEqual(["a.js", "b.js", "plugin.json"]);
+    // Same length, so the offsets stay valid: the name is in the local header and the central directory.
+    const from = strToU8("b.js");
+    const to = strToU8("a.js");
+    const dup = honest.slice();
+    for (let i = 0; i + from.length <= dup.length; i++) {
+      if (from.every((c, j) => dup[i + j] === c)) dup.set(to, i);
+    }
+    expect(() => readPluginZip(dup)).toThrow(PackageError);
+    expect(() => readPluginZip(dup)).toThrow(/listed twice/);
+    expect(() => readPluginZip(dup)).toThrow(/a\.js/);
+  });
 });
 
 describe("the zip directory reader", () => {

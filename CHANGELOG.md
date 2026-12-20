@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Plugins and files, 2026-12-20)
+
+- A plugin .zip that lists the same file twice is refused, with the file's name. Before, the second copy quietly replaced the first.
+
+- Buying render credits in the browser opens the checkout only at an https address (or this computer's own, for a development service). Anything else from the service is not opened.
+
 ### Added (Phone reports you can see and clear, 2026-12-20)
 
 - The phone card store is written through to the disk, and a send too big to keep is refused before any read-only card is removed. Before, the cards already on labels were removed first and the send then refused.
