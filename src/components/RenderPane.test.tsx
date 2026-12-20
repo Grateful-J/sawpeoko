@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { RenderPane, useImageSrc } from "./RenderPane";
+import { checkoutAddress, RenderPane, useImageSrc } from "./RenderPane";
 import { useCredits } from "../credits/useCredits";
 import { ServiceError, ServiceUnreachableError, type Balance, type RenderRequest, type RenderServiceClient } from "../credits/client";
 import { NothingToRenderError, type RenderPasses } from "../render/passes";
@@ -61,7 +61,7 @@ class FakeClient {
   }
   async checkout(pack: string) {
     this.checkouts.push(pack);
-    return { session_id: "cs_1", url: "http://svc.test/dev/checkout/cs_1", mode: "simulated", credits: 100 };
+    return { session_id: "cs_1", url: "https://svc.test/dev/checkout/cs_1", mode: "simulated", credits: 100 };
   }
   async claimRequest(email: string) {
     this.claims.push({ step: "request", email });
@@ -159,7 +159,7 @@ describe("Render pane", () => {
     await waitFor(() => expect(document.getElementById("result")?.textContent).toMatch(/simulated checkout/i));
     expect(open).toHaveBeenCalledWith("", "_blank");
     expect(fakeWin.opener).toBeNull();
-    expect(fakeWin.location.href).toBe("http://svc.test/dev/checkout/cs_1");
+    expect(fakeWin.location.href).toBe("https://svc.test/dev/checkout/cs_1");
     expect(client.checkouts).toEqual(["p100"]);
     expect(screen.getByText(/waiting for checkout/)).toBeTruthy();
     // The payment lands; the next poll (focus here) shows it and stops waiting.
@@ -175,7 +175,12 @@ describe("Render pane", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
     await mount(new FakeClient(0));
     fireEvent.click(screen.getByRole("button", { name: /\$50/ }));
-    await waitFor(() => expect(screen.getByRole("link", { name: "open checkout" }).getAttribute("href")).toBe("http://svc.test/dev/checkout/cs_1"));
+    await waitFor(() => expect(screen.getByRole("link", { name: "open checkout" }).getAttribute("href")).toBe("https://svc.test/dev/checkout/cs_1"));
+  });
+
+  it("a checkout tab goes to https or this computer only", () => {
+    for (const ok of ["https://checkout.stripe.com/c/pay/x", "http://localhost:8787/pay", "http://127.0.0.1:8787/pay"]) expect(checkoutAddress(ok)).toBe(true);
+    for (const bad of ["javascript:alert(1)", "data:text/html,<script>1</script>", "http://example.com/pay", "ftp://example.com", "", "//example.com", "https:"]) expect(checkoutAddress(bad)).toBe(false);
   });
 
   it("shows the history gallery", async () => {

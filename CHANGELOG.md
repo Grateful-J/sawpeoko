@@ -8,6 +8,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A plugin .zip that lists the same file twice is refused, with the file's name. Before, the second copy quietly replaced the first.
 
+- Buying render credits in the browser opens the checkout only at an https address (or this computer's own, for a development service). Anything else from the service is not opened.
+
 ### Fixed (Laminate under a corner upper, 2026-12-20)
 
 - The shopping list and the laminate sheets have the underside of a corner upper at its real size. Before, they had a strip 4 in deep, the size of the plain cabinet its door was planned with. No part and no cut changes, and a corner upper already in a room is put right the next time it is changed.
