@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import {describe,expect,it} from "vitest";
 import {check,emptyRoom,frameOnRun,runEnds,type Run,type V3,type Finding} from "../../plugins/room-layout/room.js";
 import {planPicture} from "../../plugins/room-layout/plan.js";
-import {problemAt,locate,overlapSize} from "../../plugins/room-layout/inspect.js";
+import {problemAt,locate,overlapSize,shown} from "../../plugins/room-layout/inspect.js";
 
 const u=.0254;
 const fmt=(x:number)=>String(Math.round(x/u));
@@ -68,5 +68,21 @@ describe("before cutting",()=>{
     expect(problemAt(findings,201)?.issue.text).toBe("215");
     expect(problemAt(findings.slice(0,16),201)?.n).toBe(1);
     expect(problemAt(findings.slice(0,14),0)).toBeNull();
+  });
+
+  it("shows twelve lines as they come, and of more what is wrong first, each still named by its place",()=>{
+    const list=(tones:Finding["tone"][]):Finding[]=>tones.map((tone,i)=>({tone,text:String(i)}));
+    const few=shown(list([...Array<"info">(11).fill("info"),"error"]),false);
+    expect(few.more).toBe(0);
+    expect(few.lines.map(l=>l.k)).toEqual([0,1,2,3,4,5,6,7,8,9,10,11]);
+    const findings=list([...Array<"info">(13).fill("info"),"warning","error","info","warning"]);
+    const first=shown(findings,false);
+    expect(first.more).toBe(5);
+    expect(first.lines.map(l=>l.k)).toEqual([14,13,16,0,1,2,3,4,5,6,7,8]);
+    expect(first.lines.every(l=>findings[l.k]===l.f)).toBe(true);
+    const all=shown(findings,true);
+    expect(all.more).toBe(5);
+    expect(all.lines.map(l=>l.k)).toEqual([14,13,16,0,1,2,3,4,5,6,7,8,9,10,11,12,15]);
+    expect(findings.map(f=>f.text)).toEqual(findings.map((_,i)=>String(i)));
   });
 });
