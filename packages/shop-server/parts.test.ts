@@ -350,9 +350,11 @@ describe("assembly books", () => {
 });
 
 describe("Home Assistant network settings", () => {
-  it("ships with no published port and keeps the watchdog on ingress", () => {
+  it("defaults the private mapping but listens only after a hostname is entered", () => {
     const manifest = readFileSync("home-assistant/sawpeoko/config.yaml", "utf8");
-    expect(manifest).toMatch(/^  8080\/tcp: null$/m);
+    expect(manifest).toMatch(/^  8080\/tcp: 8765$/m);
+    expect(manifest).toMatch(/^  phone_origin: ""$/m);
+    expect(homeAssistantSettings(settings({}),{phone_origin:""})).toMatchObject({lan:0,phoneOrigin:null});
     expect(manifest).toMatch(/^  allow_direct_editor: false$/m);
     expect(manifest).toContain('watchdog: "tcp://[HOST]:8099"');
     const docker = readFileSync("home-assistant/sawpeoko/Dockerfile", "utf8");
@@ -364,11 +366,38 @@ describe("Home Assistant network settings", () => {
   it("only an explicit valid origin enables the listener", () => {
     const base = settings({});
     for (const phone_origin of [undefined, null, false, 8765, "", "http://public.example:8765", "http://user@shop.local",
-      "http://shop.local:99999", "http://shop.local:0", "http://shop.local/p", "http://shop.local#part", "http://192.168.1.299"]) {
+      "ha.example/path","//ha.example","ha.example?x=1","user@ha.example","ha.example:65536",
+      "ftp://ha.example","ha.example#card","https://ha.example/api/hassio_ingress/session/","http://shop.local:99999", "http://shop.local:0", "http://shop.local/p", "http://shop.local#part", "http://192.168.1.299"]) {
       expect(homeAssistantSettings(base, { phone_origin })).toMatchObject({ lan: 0, ingress: 8099, phoneOrigin: null });
     }
     for (const phone_origin of ["https://shop.example", "http://shop.local:8765", "http://192.168.1.20:8765"]) {
       expect(homeAssistantSettings(settings({ SAWPEOKO_PORT: "0" }), { phone_origin })).toMatchObject({ lan: 8080, phoneOrigin: phone_origin });
+    }
+  });
+
+  it("uses the configured HTTPS hostname through a proxy and serves an anonymous read-only scan", async () => {
+    const phoneOrigin = "https://ha.example";
+    for (const phone_origin of ["ha.example", " HA.example/ ", "https://ha.example:443/", "ha.example:443"]) {
+      expect(homeAssistantSettings(settings({}), {phone_origin})).toMatchObject({phoneOrigin, lan:8080, directEditor:false});
+    }
+    expect(homeAssistantSettings(settings({}), {phone_origin:"ha.example:8443"}).phoneOrigin).toBe("https://ha.example:8443");
+    const parts = partsStore(join(dir,"proxy"));
+    const sidebar = await serve(shopHandler(root,{parts,send:true,phoneOrigin}));
+    const cards = await serve(shopHandler(root,{parts,phones:phoneAccess(),direct:true,phoneOrigin}));
+    const body = JSON.stringify(job([part(1)],{phone:phoneOrigin}));
+    expect((await call(sidebar,"PUT","/api/parts",body)).status).toBe(200);
+    const path = "/P/"+code(1);
+    const headers = {host:"ha.example"};
+    const guest = await call(cards,"GET",path,undefined,headers);
+    expect(guest.text).toContain("Read only");
+    expect(guest.text).not.toContain("<form");
+    expect(guest.headers["set-cookie"]).toBeUndefined();
+    expect((await call(cards,"HEAD",path,undefined,headers)).headers["x-sawpeoko-card"]).toBe(code(1));
+    for (const host of ["ha.example:8765","other.example"]) {
+      expect((await call(cards,"HEAD",path,undefined,{host})).status).toBe(404);
+    }
+    for (const url of ["/","/api/projects","/api/shop","/P/"+code(2)]) {
+      expect((await call(cards,"GET",url,undefined,headers)).status).toBe(404);
     }
   });
 

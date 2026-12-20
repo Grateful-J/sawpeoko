@@ -75,6 +75,27 @@ describe("the box", () => {
     await expect(sendToPhones(base, log, [t], "sixteenth", () => "Planned", base)).rejects.toThrow(/answer/);
   });
 
+  it("checks an HTTPS card without a session and refuses a login page or the wrong card", async () => {
+    const origin = "https://ha.example";
+    const send = () => sendToPhones(origin,log,[t],"sixteenth",()=>"Planned",origin+"/api/hassio_ingress/test/");
+    const fetch = vi.fn().mockResolvedValueOnce(answer({parts:1}))
+      .mockResolvedValueOnce(new Response(null,{headers:{"X-Sawpeoko-Card":t.scan}}));
+    vi.stubGlobal("fetch",fetch);
+    expect(await send()).toBe(1);
+    expect(fetch.mock.calls[1]).toEqual([origin+"/P/"+t.scan,expect.objectContaining({
+      credentials:"omit",mode:"same-origin",redirect:"error",method:"HEAD",referrerPolicy:"no-referrer",
+    })]);
+    for (const res of [new Response("Sign in"),new Response(null,{headers:{"X-Sawpeoko-Card":"wrong"}}),new Response(null,{status:404})]) {
+      fetch.mockResolvedValueOnce(answer({parts:1})).mockResolvedValueOnce(res);
+      await expect(send()).rejects.toThrow(/proxy/);
+    }
+    fetch.mockResolvedValueOnce(answer({parts:1})).mockRejectedValueOnce(new TypeError("Redirect"));
+    await expect(send()).rejects.toThrow(/proxy/);
+    fetch.mockClear().mockResolvedValueOnce(answer({parts:1}));
+    expect(await sendToPhones(origin,log,[t],"sixteenth",()=>"Planned",base)).toBe(1);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("is sent the job's labelled parts, and its refusal is shown as it says it", async () => {
     const calls: [string, RequestInit][] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: URL, init: RequestInit) => {

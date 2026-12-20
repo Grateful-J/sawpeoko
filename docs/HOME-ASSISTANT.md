@@ -6,7 +6,7 @@ Use [Home Assistant OS](https://www.home-assistant.io/apps/) on 64-bit ARM or x8
 
 1. [Add the Sawpeoko repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FGrateful-J%2Fsawpeoko). Confirm your Home Assistant address and choose **Add**.
 2. Go to **Settings → Apps → Install app**. Find **Sawpeoko** under the Sawpeoko repository and choose **Install**. The first build can take a few minutes.
-3. Keep **Protection mode** on and **Temporary editor recovery** off. For camera scanning, set up [Phone links on labels](#phone-links-on-labels). Otherwise leave both phone settings blank.
+3. Keep **Protection mode** on and **Temporary editor recovery** off. For camera scanning, set up [Phone links on labels](#phone-links-on-labels). Otherwise leave the hostname blank.
 4. Enable **Start on boot** and **Show in sidebar**, then choose **Start**. Open **Sawpeoko** from the sidebar on your trusted network. Use HTTPS when available.
 
 **Adding it manually?** Under **Install app → ⋮ → Repositories**, paste `https://github.com/Grateful-J/sawpeoko` and choose **Add**. Use **⋮ → Check for updates** and refresh if the app is missing. For a failed install, check **Settings → System → Logs → Supervisor** for `sawpeoko`.
@@ -55,20 +55,36 @@ Check your downloads for the revision number in the `.shz` filename. To restore 
 
 ## Phone links on labels
 
-In **Settings → Apps → Sawpeoko → Configuration**, set these two fields once. Keep **Temporary editor recovery** (`allow_direct_editor`) off.
+In **Settings → Apps → Sawpeoko → Configuration**, enter just your hostname under **Home Assistant hostname for labels** (`phone_origin`), for example `ha.example.org`. Save and restart Sawpeoko. HTTPS is automatic. Keep **Temporary editor recovery** off. Leave the hostname blank to keep the phone service off.
 
-| Field | Value for a typical shop |
-| --- | --- |
-| Phone links on labels (`phone_origin`) | `http://homeassistant.local:8765` |
-| Network → 8080/tcp | `8765` |
+The default [network mapping](https://contributors.home-assistant.io/apps/reference/configuration/) is **8080/tcp → 8765**. If an upgrade kept a blank mapping, set it to 8765. The phone port serves cards only. Keep it private.
 
-Save and restart Sawpeoko. If your phone cannot resolve `homeassistant.local`, use the server’s stable LAN address in the first field. Match the ports. Use a trusted network only. Anyone who can reach the port and has a link can read that card. HTTP is unencrypted. Never forward this port to the internet.
+**One route on your reverse proxy** lets guests read a card without a Home Assistant login. On your existing HTTPS hostname, forward GET and HEAD for `/P/SHOP-…` to the Home Assistant machine over HTTP on port 8765. Keep the original Host header and path. Leave every other request on the normal Home Assistant route. Restrict card access to shop Wi-Fi. Anyone who can reach a full label link can read that card.
 
-From the sidebar, printing stickers or saving a B1 Pro job, Niimbell labels or a Letter PDF prepares the job’s cards automatically. To check before printing, choose **Test phone link** and scan the sticker preview on shop Wi-Fi. A guest sees **Read only** without signing in. Only the full label link opens a card. The base address returns 404.
+<details>
+<summary>Example for NGINX</summary>
+
+Within the existing HTTPS server, replace `homeassistant.local` with the internal Home Assistant host that your proxy can reach. Keep the existing shop network access rules. This read-only route excludes pairing and updates. See [NGINX proxy headers](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header).
+
+```nginx
+location ~ "^/P/SHOP-[A-F0-9]{64}$" {
+    limit_except GET { deny all; }
+    proxy_set_header Host $http_host;
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+    proxy_pass http://homeassistant.local:8765;
+}
+```
+
+</details>
+
+In the **Home Assistant sidebar**, printing or saving labels prepares the cards. With the same HTTPS address for the sidebar and labels, Sawpeoko checks a card without login cookies before printing. Choose **Test phone link** and scan the preview on the phone's Wi-Fi to confirm **Read only**. The base address alone does not open a card.
+
+For direct local HTTP without a proxy, enter the full address such as `http://homeassistant.local:8765`. Use only on a trusted network. HTTP is unencrypted.
 
 Cards show a snapshot. After changes, open the latest project and print again or use **Test phone link** or **Refresh phone cards**. Check the time, batch and rack. An older plain part code still works in **Find a piece**. Reprint it for camera access.
 
-To turn links off, clear both fields and restart. Plain codes and printing still work.
+To turn links off, clear the hostname and restart. Plain codes and printing still work.
 
 ## Report a piece from its sticker
 

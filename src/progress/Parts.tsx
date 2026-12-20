@@ -176,7 +176,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
       <button className="btn" disabled={!labels.length || busy || pending} onClick={()=>void print(labels)}>Save Letter PDF ({labels.length})</button>
     </div>
     <p role="status">{problem || message || (pending ? shop===null ? "Could not check phone links in Home Assistant." : "Checking phone links…" :
-      labels.length+" of "+rows.length+" pieces selected. "+(automatic ? "Printing or saving shares this job’s part cards with anyone on shop Wi-Fi who has a label link." :
+      labels.length+" of "+rows.length+" pieces selected. "+(automatic ? "Anyone who can reach the phone address and has a label link can read its card." :
         linked ? "QR opens the phone card." : shop?.fixed ? "QR for Find a piece only. For camera links, use Sawpeoko → Configuration in Home Assistant." :
         "Scan a QR into Find a piece to look it up."))}
       {pending && shop===null && <button className="linkish" onClick={()=>{setShop(undefined);retry(n=>n+1);}}>Retry</button>}
