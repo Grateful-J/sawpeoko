@@ -35,7 +35,7 @@ import { copyWrap, skin, sweep, setStorage, trimStorage } from "./cornerstorage.
 import { cornerAt, cornerGaps, cornerIssue, cornerProblem, hoodSwing, isLevel, LEVELS } from "./room.js";
 import { roomItems } from "./items.js";
 import { reserveTrim, returnGap } from "./spacing.js";
-import { barMeasure, sideDepth } from "./bar.js";
+import { ahead, barMeasure, sideDepth } from "./bar.js";
 import { surveyFindings } from "./survey.js";
 import { gapsFor, runFor as applianceRun, applianceForPart, applianceAction, applianceChange, applianceFindings, applianceSection, applianceState, placeAppliance, standIn, withoutCarried } from "./appliances.js";
 import { beside, besideKinds, besideOffers, besideSection } from "./beside.js";
@@ -396,7 +396,9 @@ async function scan() {
     const by = laminate.get(n.id);
     const { min, max } = withLaminateOn(f, by);
     const pulls = kind === "wall" ? every.filter((x) => /^(Goldenwarm edge pull|Cabinet pull)$/.test(x.name ?? "")).map((x) => ({ min: x.min, max: x.max })) : [];
-    out.push({ id: n.id, name: n.name ?? n.label, min, max, world: f.world, ...(pulls.length ? { pulls } : {}), ...(by ? { wood: { min: f.min, max: f.max }, under: by[2] } : {}), sideDepth: sideDepth(f.world.linear, left), node: n, ...(sink ? { sink } : {}), ...(under.length ? { sinkUnder: true } : {}), ...(kind ? { kind } : {}) });
+    const deep = sideDepth(f.world.linear, left);
+    const fronts = kind === "wall" ? ahead(f, deep, mine, by) : [];
+    out.push({ id: n.id, name: n.name ?? n.label, min, max, world: f.world, ...(pulls.length ? { pulls } : {}), ...(fronts.length ? { fronts } : {}), ...(by ? { wood: { min: f.min, max: f.max }, under: by[2] } : {}), sideDepth: deep, node: n, ...(sink ? { sink } : {}), ...(under.length ? { sinkUnder: true } : {}), ...(kind ? { kind } : {}) });
   }
   return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)), solids, odd };
 }

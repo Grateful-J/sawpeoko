@@ -4,12 +4,14 @@
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planMakeVoid, voidOffers } from "../../plugins/cabinet-generator/voidkeep.js";
+import { readProject } from "../../plugins/cabinet-generator/project.js";
 import { createCorner } from "../../plugins/room-layout/cornerblock.js";
 import { cornerFit, roomAfter } from "../../plugins/room-layout/cornerfit.js";
 import type { Cab, Corner, Room } from "../../plugins/room-layout/room.js";
 import { MAKE, OFFERS, type Field } from "../../plugins/room-layout/voidblock.js";
 import type { Filler } from "../../plugins/room-layout/voidspace.js";
-import { hung, kitchen, upper, type Hand } from "./corner.testkit";
+import { V20 } from "../cam/v20Stock";
+import { hung, kitchen, onWindowWall, upper, type Hand } from "./corner.testkit";
 import { checkBody } from "./panel";
 import { project } from "./void.testkit";
 
@@ -18,13 +20,13 @@ const say = (m: number) => `${Math.round((m / IN) * 100) / 100} in`;
 const settle = () => new Promise((r) => setTimeout(r, 0)).then(() => new Promise((r) => setTimeout(r, 0)));
 const UPPERS = { depth: 12 * IN, height: 39 * IN, bottom: 54 * IN };
 
-function stand(room: Room, cabs: Cab[] = [], on = true) {
+function stand(room: Room, cabs: Cab[] = [], on = true, proj = project()) {
   const box = (c: Cab) => ({ ...c, width: c.max[0] - c.min[0], depth: c.max[1] - c.min[1], height: c.max[2] - c.min[2], world: { linear: c.world.linear, translation: c.min } });
   const here = { room, cabs, hung: [] as Filler[] };
   const asks: [string, Record<string, unknown>][] = [];
   const notes: [string, string | undefined][] = [];
   const planned: Corner[] = [];
-  const at = () => ({ draft: defaults(false), project: project(), metric: false, say, others: here.cabs.map(box) as never[], fillers: [], taken: new Set<string>() });
+  const at = () => ({ draft: defaults(false), project: proj, metric: false, say, others: here.cabs.map(box) as never[], fillers: [], taken: new Set<string>() });
   const c = createCorner({
     ask: async (_plugin, request, data) => {
       asks.push([request, data as Record<string, unknown>]);
@@ -88,6 +90,20 @@ for (const hand of [1, -1] as Hand[]) describe(hand === 1 ? "a corner between a 
     expect(here.cabs.map((x) => x.name)).toEqual(["R1"]);
   });
 
+  it("is in line with the upper it comes to, measured from the wall, and else as deep as the project's", () => {
+    const base = kitchen(hand);
+    // In the corner: Q1, 11.22 in deep, which goes. K1, its sides 11.5 in deep on a back that holds it 1/2 in off the window's wall.
+    const q1 = { ...hung(hand, "Q1", 1.5, 19), sideDepth: 11.22 * IN };
+    const k1 = (u: number): Cab => { const k = { ...onWindowWall(hand, "K1", u, 20), sideDepth: 11.5 * IN }; const [x, y, z] = k.world.translation; return { ...k, world: { ...k.world, translation: [x + hand * 0.5 * IN, y, z] } }; };
+    const run = (id: string, wall: number, from: number, to: number) => ({ id, wall, kind: "wall" as const, from: from * IN, to: to * IN, ...UPPERS, depth: 12.75 * IN });
+    const deep = (room: Room, ...cabs: Cab[]) => { const x = stand(room, cabs); x.c.start(at()); return inches(x.of("cornerDepth").value); };
+    const room = { ...base, runs: [...base.runs, run("Q", 0, 94.25, 118.5), run("K", 1, 40, 110)] };
+    expect(deep(room, q1)).toBeCloseTo(12, 6);
+    // Past the window it is not beside it; with no window it is.
+    expect(deep(room, q1, k1(85))).toBeCloseTo(12, 6);
+    expect(deep({ ...room, openings: [] }, q1, { ...k1(40), sideDepth: 11.75 * IN })).toBeCloseTo(12.25, 6);
+  });
+
   it("the microwave deeper or nearer later, the check says so, and one press makes the door fit", async () => {
     const { c, here } = stand(kitchen(hand));
     c.start(at());
@@ -101,6 +117,27 @@ for (const hand of [1, -1] as Hand[]) describe(hand === 1 ? "a corner between a 
     await c.refit(here.hung, 70);
     const leaf = here.hung[0].leaves![0];
     expect(inches(leaf.x1 - leaf.x0)).toBeLessThan(15);
+    expect(c.findings(here.hung, true)).toEqual([]);
+  });
+});
+
+describe("a door the planner cuts to its own steps", () => {
+  // Sizes rounded for the shop and laminated edges: doors a little wide or narrow of a whole quarter inch, as in the owner's kitchen.
+  for (const laminate of V20.laminate) it(`is found, opens, and is what is made, its laminate ${laminate * 1000} mm`, async () => {
+    const shop = readProject({ ...project(), dealerFronts: true, shop: true, stocks: [{ name: "Plain birch", thickness: V20.carcass }, { name: "Double-faced", thickness: V20.front }], facing: { name: "Laminate", thickness: laminate, sheets: { width: 48 * IN, length: 120 * IN, extra: 0.5 * IN, noGrain: true, fronts: false, under: "same" } } }, false)!;
+    const { c, here, of } = stand(kitchen(1), [], true, shop);
+    const { wall, other, right } = upper(kitchen(1));
+    c.start({ wall, other, right });
+    await settle();
+    expect(of("cornerWhy")).toBeUndefined();
+    await c.press("cornerMake");
+    const [leaf] = here.hung[0].leaves!;
+    const wide = inches(leaf.x1 - leaf.x0);
+    // Not a whole quarter: that is what this holds. Its faces are the dealer's sheet, 0.780 in.
+    expect(Math.abs(wide * 4 - Math.round(wide * 4))).toBeGreaterThan(0.01);
+    // The nearest to 15 in, what a whole-size door is here: within a sixteenth.
+    expect(Math.abs(wide - 15)).toBeLessThan(1 / 16);
+    expect(leaf.face).toBeCloseTo(V20.front, 6);
     expect(c.findings(here.hung, true)).toEqual([]);
   });
 });

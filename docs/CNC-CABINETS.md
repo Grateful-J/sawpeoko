@@ -699,6 +699,7 @@ A void filler that hangs: one deep cabinet across the corner of two rows of uppe
 | Front | **One wide door**, **Open shelves**, or **Plan only, no parts** (the Diagonal and L-shaped planner). |
 | Along each wall | As big as fits until you type one. Too far is refused, with the reach that fits on a button. |
 | Hinge side | **Widest door** tries both sides. |
+| Depth | In line with the upper it comes to, measured from the wall. With none beside it, the project's. |
 | Make it | Says which uppers it takes the place of. They go in the same step, so one undo brings them back. |
 
 Then the room keeps its place: the runs beside it are cut back to it, and what is left up to the window is offered for a cabinet, as any empty run is. Select it to change it. Delete it and **Free the corner** gives the space back.

@@ -12,7 +12,7 @@ import { applianceBox, cornerAt, cornerBox, footprint, hoodBox, kindOf, membersh
 /** @typedef {import("./room.js").Corner} Corner */
 /** @typedef {import("./room.js").Run} Run */
 /** Where a corner upper stops on one wall: what is there, how far from the corner it starts, and how much is left beside it.
- * @typedef {{ name: string, at: number, spare: number }} Stop */
+ * `deep`: an upper in line with it, how far the front of its sides stands from the wall. @typedef {{ name: string, at: number, spare: number, deep?: number }} Stop */
 /** One wall of the corner: its stop, and the cabinets that hang where the corner upper goes. @typedef {{ wall: number, stop: Stop, inWay: Cab[] }} Side */
 /** The fit: how far it reaches along both walls, each wall, and what is left past it (`rest`, metres; 0 when nothing worth a cabinet is).
  * @typedef {{ reach: number, sides: [Side, Side], rest: [number, number] }} Fit */
@@ -113,7 +113,10 @@ export function cornerFit(room, cabs, c, metric) {
       if (at === null) continue;
       // Round the corner on the other wall it is that wall's, wherever it reaches here.
       if (at < least && kindOf(cab) === "wall") inWay.push(cab);
-      else stops.push({ name: cab.name, at, spare: 0 });
+      else {
+        const back = Math.min(...f.corners.map((p) => (p[0] - g.a[0]) * g.n[0] + (p[1] - g.a[1]) * g.n[1]));
+        stops.push({ name: cab.name, at, spare: 0, ...(cab.sideDepth && kindOf(cab) === "wall" && Math.abs(f.z0 - z0) <= TOL ? { deep: back + cab.sideDepth } : {}) });
+      }
     }
     return { wall, inWay, stop: stops.reduce((a, b) => (b.at - b.spare < a.at - a.spare - TOL ? b : a)) };
   }));
@@ -149,6 +152,9 @@ export function cornerAsk(room, c, o = {}) {
   };
 }
 
+/** A box in the model, on the floor. @param {number[]} min @param {number[]} max @returns {V2[]} */
+const flat = (min, max) => [[min[0], min[1]], [max[0], min[1]], [max[0], max[1]], [min[0], max[1]]];
+
 /** Everything near a corner upper its door could meet, at its height: appliances and hoods (with room kept), the cabinets, and the walls.
  * @param {Room} room @param {Cab[]} cabs @param {Corner} c @param {number[]} [gone] cabinets it takes the place of @returns {Thing[]} */
 export function doorThings(room, cabs, c, gone = []) {
@@ -164,8 +170,12 @@ export function doorThings(room, cabs, c, gone = []) {
   }
   for (const w of [c.wall, c.other]) for (const u of unseen(room, w, z0, z1)) add(u.name, u.poly, z0, z1, KEEP);
   for (const cab of cabs) {
-    const f = footprint(cab);
-    if (!gone.includes(cab.id)) add(cab.name, f.corners, f.z0, f.z1, 0);
+    if (gone.includes(cab.id)) continue;
+    // Its box to the front of its sides, and each door as wide as it is: shut, two doors in a corner are nearer than the cabinets' edges.
+    const open = cab.fronts?.length && cab.sideDepth ? cab.sideDepth : null;
+    /** @type {Pick<Cab, "min" | "max">[]} */
+    const boxes = open === null ? [cab] : [{ min: [cab.min[0], cab.max[1] - open, cab.min[2]], max: cab.max }, ...(cab.fronts ?? [])];
+    for (const { min, max } of boxes) { const f = footprint({ ...cab, min, max }); add(cab.name, f.corners, f.z0, f.z1, 0); }
   }
   for (const w of [c.wall, c.other]) { const g = seg(room.walls, w); add(`wall ${w + 1}`, [g.a, g.b], z0, z1, 0); }
   return out;
@@ -173,7 +183,7 @@ export function doorThings(room, cabs, c, gone = []) {
 
 /** The edge pulls on the uppers' shut doors: a door that meets one stops there. @param {Cab[]} cabs @param {Pick<Corner, "bottom" | "height">} c @param {number[]} [gone] @returns {Thing[]} */
 export const pullThings = (cabs, c, gone = []) => cabs.flatMap((cab) => (gone.includes(cab.id) ? [] : (cab.pulls ?? []).flatMap(({ min, max }) => (min[2] < c.bottom + c.height - TOL && max[2] > c.bottom + TOL
-  ? [{ name: `${cab.name}'s pull`, cab: cab.id, keep: 0, poly: /** @type {V2[]} */ ([[min[0], min[1]], [max[0], min[1]], [max[0], max[1]], [min[0], max[1]]]) }] : []))));
+  ? [{ name: `${cab.name}'s pull`, cab: cab.id, keep: 0, poly: flat(min, max) }] : []))));
 
 /** @param {V2} p @param {V2[]} poly how near a point is to an outline's edges */
 function near(p, poly) {
@@ -251,6 +261,14 @@ export function widestDoor(leaf, front, things, metric) {
     if (clears(s)) return { leaf: l, strip: wide - w, swing: s };
   }
   return null;
+}
+
+/** The run of uppers that starts nearest a corner on either wall, or null: the one over a range, higher up, is further along. @param {Room} room @param {Pick<Corner, "wall" | "other" | "right">} c */
+export function nearestUppers(room, c) {
+  const corner = cornerAt(room.walls, c.wall, c.right)?.point(0, 0);
+  if (!corner) return null;
+  const off = (/** @type {Run} */ r) => { const g = seg(room.walls, /** @type {number} */ (r.wall)); return Math.hypot(...sub(g.a, corner)) <= TOL ? r.from : g.len - r.to; };
+  return room.runs.filter((r) => r.kind === "wall" && (r.wall === c.wall || r.wall === c.other)).sort((a, b) => off(a) - off(b))[0] ?? null;
 }
 
 /** The cabinets that hang where a corner upper goes, which it takes the place of. @param {Room} room @param {Cab[]} cabs @param {Corner} c @returns {Cab[]} */

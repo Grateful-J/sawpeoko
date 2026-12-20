@@ -4,11 +4,11 @@
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planVoid, readVoid } from "../../plugins/cabinet-generator/voidbox.js";
-import { backsOn, BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inPlace, isPlace, keepCorners, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
+import { backsOn, BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inPlace, isPlace, keepCorners, nearestUppers, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
 import { IDENTITY, readRoom, type Cab, type Corner, type Room, type V2 } from "../../plugins/room-layout/room.js";
 import { elevation, studFindings, type Feature } from "../../plugins/room-layout/survey.js";
 import type { Filler } from "../../plugins/room-layout/voidspace.js";
-import { hung, kitchen, upper } from "./corner.testkit";
+import { hung, kitchen, onWindowWall, upper } from "./corner.testkit";
 import { project } from "./void.testkit";
 
 const IN = 0.0254;
@@ -82,6 +82,28 @@ for (const hand of [1, -1] as const) describe(hand === 1 ? "a corner, the range 
     expect(Math.abs(best.d!.swing.gap / IN - 0.46)).toBeLessThan(0.01);
     expect(best.d!.swing.near).toBe("the hood");
   });
+
+  it("an upper close beside it counts as its real doors, not as a box out to its edges", () => {
+    const at = { ...c, reach: 25.25 * IN };
+    const ask = cornerAsk(room, at)!;
+    const whole = planVoid(readVoid(ask), { draft: defaults(false), project: project(), metric: false }).leaves![0];
+    const hinge = hand === 1 ? "right" : "left";
+    const leaf = { ...widestDoor({ ...whole, hinge }, ask.front, doorThings(room, [], at), false)!.leaf, hinge } as Leaf;
+    // Hinged beside this upper. Shut, the door's end there runs at 45 degrees from its back corner, across the front of an upper 12 3/4 in deep:
+    // this is how far out from the microwave's wall it has got by then, in inches.
+    const x = hand === 1 ? leaf.x1 : leaf.x0;
+    const back = ask.front.at.map((v, k) => (v + ask.front.dir[k] * x) / IN);
+    const most = back[1] + 12.75 - Math.abs(back[0]);
+    // The upper's edge is 1/16 nearer than that, its door 1/8 in from its edge: shut, the two doors stand 1/16 clear.
+    const u = most - 1 / 16;
+    const p1 = onWindowWall(hand, "P1", u, 16);
+    const met = (cab: Cab) => swing(leaf, ask.front, doorThings(room, [cab], at)).hits;
+    expect(met({ ...p1, fronts: undefined })).toMatchObject({ name: "P1", degrees: 0 });
+    expect(met({ ...p1, sideDepth: undefined })).toMatchObject({ name: "P1", degrees: 0 });
+    expect(met(p1)).toBeNull();
+    // Its door out to the edge is met.
+    expect(met(onWindowWall(hand, "P1", u, 16, 0))).toMatchObject({ name: "P1", degrees: 0 });
+  });
 });
 
 for (const hand of [1, -1] as const) describe(hand === 1 ? "the room round a corner upper" : "the room round one, in a mirror", () => {
@@ -152,6 +174,14 @@ for (const hand of [1, -1] as const) describe(hand === 1 ? "the room round a cor
     const said = (...studs: Feature[]) => studFindings(room, [], studs, say, [{ name: "Corner upper 1", spans }]).map((f) => f.text);
     expect(said(stud(0, 10), stud(1, 10))).toEqual([]);
     expect(said(stud(0, 10), stud(1, 40))).toEqual(["Corner upper 1 catches 1 stud and needs 2. Add blocking in the wall behind it."]);
+  });
+
+  it("starts from the uppers nearest the corner, not the higher ones over the range", () => {
+    const run = (id: string, wall: number, from: number, to: number, bottom: number) => ({ id, wall, from: from * IN, to: to * IN, kind: "wall" as const, depth: 12 * IN, height: (93 - bottom) * IN, bottom: bottom * IN });
+    // Over the range first in the list; the window's run starts 2 in from the corner.
+    const r = { ...room, runs: [run("O", 0, 64.25, 94.25, 72), ...room.runs, run("K", 1, 2, 42, 54)] };
+    expect(nearestUppers(r, c)!.id).toBe("K");
+    expect(nearestUppers(room, c)).toBeNull();
   });
 
   it("the uppers that hang there are the ones it takes the place of", () => {

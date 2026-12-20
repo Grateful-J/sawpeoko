@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { roomItems } from "../../plugins/room-layout/items.js";
-import { barMeasure, sideDepth } from "../../plugins/room-layout/bar.js";
+import { ahead, barMeasure, sideDepth } from "../../plugins/room-layout/bar.js";
 import { apply, emptyRoom, frameOnRun, readRoom, tops, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
 import { sayArea, SQ_FT, topAreas, topsStale, unionArea } from "../../plugins/room-layout/countertops.js";
 
@@ -212,6 +212,26 @@ describe("bar on the shelf side only", () => {
     h.bar.past = -1;
     expect(JSON.stringify(tops(readRoom(room)!,cabinets))).toBe(before);
     expect(sideDepth([[.6,.8],[-.8,.6]], {min:[0,0],max:[1,1]})).toBeUndefined();
+  });
+  it("knows what stands in front of a cabinet's sides, whichever way it faces, with the laminate on it", () => {
+    type B = { min: [number, number, number]; max: [number, number, number] };
+    const [side, shelf, door, panel]: B[] = [{ min: [0, 0.02, 0], max: [0.02, 0.32, 1] }, { min: [0.02, 0.023, 0.5], max: [0.6, 0.32, 0.52] }, { min: [0.003, 0, 0.01], max: [0.6, 0.02, 1] }, { min: [0.62, 0, 0], max: [0.64, 0.32, 1] }];
+    // As it stands in the room: facing four ways.
+    for (const [c, s] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const world = { linear: [[c, -s, 0], [s, c, 0], [0, 0, 1]], translation: [1, 2, 1.3] };
+      const placed = ({ min, max }: B): B => {
+        const p = [min, max].map(([x, y, z]) => [c * x - s * y + 1, s * x + c * y + 2, z + 1.3]);
+        return { min: [0, 1, 2].map((k) => Math.min(p[0][k], p[1][k])) as B["min"], max: [0, 1, 2].map((k) => Math.max(p[0][k], p[1][k])) as B["max"] };
+      };
+      const f = { world, min: [0, 0, 0], max: [0.64, 0.32, 1] } as never;
+      const all = [side, shelf, door, panel].map(placed);
+      const round = (l: B[]) => l.map((b) => [...b.min, ...b.max].map((v) => +v.toFixed(6) + 0));
+      expect(round(ahead(f, 0.3, all))).toEqual(round([door, panel]));
+      // Glued: 1 mm on its left and right sides, 2 under it and 3 on the fronts. A door that stops short of its edge has none there.
+      expect(round(ahead(f, 0.3, all, [0.001, 0.001, 0.002, 0.003]))).toEqual([[0.003, -0.003, 0.008, 0.6, 0.02, 1], [0.62, -0.003, -0.002, 0.641, 0.32, 1]]);
+      // No side to measure from: nothing is said.
+      expect(ahead(f, undefined, all)).toEqual([]);
+    }
   });
   it("checks both rows across the whole width, even when their seams differ", () => {
     const {room,cabinets} = peninsula();

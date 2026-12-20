@@ -29,3 +29,14 @@ export const hung = (hand: Hand, name: string, u: number, w: number): Cab => {
   const [a, b] = hand === 1 ? [u, u + w] : [-(u + w), -u];
   return { id: Math.round(u * 10), name, min: [a * IN, 0, 54 * IN], max: [b * IN, 12.75 * IN, 93 * IN], world: IDENTITY, kind: "wall" };
 };
+/** A cabinet `w` wide hung on the window's wall, its back on the wall and its near side `u` from the corner. Its doors stand `reveal` in from its edges. */
+export const onWindowWall = (hand: Hand, name: string, u: number, w: number, reveal = 1 / 8): Cab => {
+  const deep = 12.75;
+  const [a, b] = hand === 1 ? [u, u + w] : [-(u + w), -u];
+  const linear = hand === 1 ? [[0, -1, 0], [1, 0, 0], [0, 0, 1]] : [[0, 1, 0], [-1, 0, 0], [0, 0, 1]];
+  return {
+    id: 1000 + Math.round(u * 10), name, kind: "wall", sideDepth: 12 * IN, min: [a * IN, 0, 54 * IN], max: [b * IN, deep * IN, 93 * IN],
+    world: { linear, translation: [hand * deep * IN, 0, 0] },
+    fronts: [{ min: [(a + reveal) * IN, 0, 54 * IN], max: [(b - reveal) * IN, 0.75 * IN, 93 * IN] }],
+  };
+};

@@ -4,9 +4,9 @@
 // door is, from the Cabinet generator (voidbox.js), asked once for each question. The door is swung here past what stands round it, and is made
 // only as wide as opens: what is pressed is worked out again at the press, never taken from what was shown before. A corner upper is kept by the
 // Cabinet generator with the void fillers (voidblock.js reads them); the room keeps its place. Unit-tested in src/plugins/room-cornerblock.test.ts.
-import { clears, cornerAsk, cornerFit, cornerOf, doorThings, inPlace, isPlace, NARROWEST, pullThings, sameCorner, supposed, swing, WIDEST, widestDoor, without } from "./cornerfit.js";
+import { clears, cornerAsk, cornerFit, cornerOf, doorThings, inPlace, isPlace, NARROWEST, nearestUppers, pullThings, sameCorner, step, supposed, swing, WIDEST, widestDoor, without } from "./cornerfit.js";
 import { CABINETS } from "./fillrun.js";
-import { cornerProblem, footprint, kindOf, TOL, wallName } from "./room.js";
+import { cornerProblem, TOL, wallName } from "./room.js";
 import { MAKE, OFFERS } from "./voidblock.js";
 
 /** @typedef {import("./room.js").Room} Room */
@@ -25,12 +25,11 @@ import { MAKE, OFFERS } from "./voidblock.js";
 const IN = 0.0254;
 const SHELVES = 6;
 const OFF = "Enable Cabinet generator to make it.";
-/** Tries at the strip that leaves the door its width: the first lands on it, the rest are for a strip the planner moves. */
-const TRIES = 4;
+/** Tries at the strip that lets the door open. A shop that rounds its sizes, or laminated edges, cut a door a little off the width looked for. */
+const TRIES = 5;
 
 /** @param {string[]} names */
 const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
-
 /**
  * @param {{ ask: (plugin: string, request: string, data: unknown) => Promise<unknown>, notify: (text: string, kind?: "warning") => unknown, fmt: (m: number) => string,
  *   redraw: () => unknown, refresh: () => unknown, metric: () => boolean, now: () => { room: Room, cabs: Cab[] }, uppers: () => { depth: number, height: number, bottom: number },
@@ -45,13 +44,14 @@ export function createCorner(host) {
   /** What each question came to; null while it is being worked out. @type {Map<string, Answer | null>} */
   const known = new Map();
 
-  /** The numbers a corner upper starts from: the uppers already beside it, else the project's. @param {Pick<Corner, "wall" | "other">} at */
+  /** The numbers a corner upper starts from: the uppers already beside it, else the project's. @param {Pick<Corner, "wall" | "other" | "right">} at */
   const beside = (at) => {
     const { room, cabs } = host.now();
-    const run = room.runs.find((r) => r.kind === "wall" && (r.wall === at.wall || r.wall === at.other));
-    const { depth, height, bottom } = run ?? host.uppers();
-    const near = cabs.find((c) => kindOf(c) === "wall" && c.sideDepth && Math.abs(footprint(c).z0 - bottom) <= TOL);
-    return { depth: near?.sideDepth ?? depth, height, bottom };
+    const { depth } = host.uppers();
+    const { height, bottom } = nearestUppers(room, at) ?? host.uppers();
+    // In line with the upper it comes to, when it comes to one. A run's own depth has its doors in it, and says nothing here.
+    const stops = cornerFit(room, cabs, { ...at, depth, height, bottom }, host.metric())?.sides.map((s) => s.stop) ?? [];
+    return { depth: stops.find((s) => s.deep)?.deep ?? depth, height, bottom };
   };
   /** Its reach as the room has it now. @param {Corner} c */
   const fitted = (c) => {
@@ -109,20 +109,22 @@ export function createCorner(host) {
     // The strip goes at the free end, on what the planner already puts there.
     const end = hinge === "left" ? "right" : "left";
     let strip = whole.strips[end] + best.strip;
+    /** The nearest one to it that opens. @type {{ off: number, plan: Plan } | null} */
+    let near = null;
     for (let k = 0; k < TRIES; k++) {
       const a = await offer(best.strip > 0 ? { hinge, fillers: { ...ask.fillers, [end]: strip } } : { hinge });
       if ("why" in a) return { why: `${a.why}`, open: true, ...better };
       const real = a.leaves[0];
-      const off = a.leaves.length === 1 ? real.x1 - real.x0 - wide : NaN;
-      if (Math.abs(off) <= 1e-6) {
-        // The door as it will be cut, not the one that was looked for.
-        const s = swing(real, ask.front, q.things);
-        if (real.hinge === hinge && clears(s)) return { ...a, door: { wide, front: leaf.x1 - leaf.x0, hinge, swing: s, stops: swing(real, ask.front, q.pulls).hits } };
-        break;
-      }
-      if (!Number.isFinite(off) || best.strip <= 0) break;
-      strip += off;
+      if (a.leaves.length !== 1 || real.hinge !== hinge || real.x1 - real.x0 < NARROWEST - TOL) break;
+      // The door as it will be cut, not the one that was looked for.
+      const s = swing(real, ask.front, q.things);
+      const off = real.x1 - real.x0 - wide;
+      if (clears(s) && (!near || Math.abs(off) < Math.abs(near.off))) near = { off, plan: { ...a, door: { wide: real.x1 - real.x0, front: leaf.x1 - leaf.x0, hinge, swing: s, stops: swing(real, ask.front, q.pulls).hits } } };
+      if (best.strip <= 0 || (near && Math.abs(near.off) <= 1e-6)) break;
+      // Narrower than looked for and still not clear: on by a step, never back to where it was.
+      strip += off > 0 || near ? off : step(host.metric()) / 2;
     }
+    if (near) return near.plan;
     return { why: "No door was found that is sure to open here.", open: true, ...better };
   }
 

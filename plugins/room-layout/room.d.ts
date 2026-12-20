@@ -104,6 +104,8 @@ export interface Cab {
   sinkUnder?: boolean;
   /** An upper's pulls as drawn, in the model. */
   pulls?: { min: V3; max: V3 }[];
+  /** What stands in front of an upper's sides, in its own axes: its doors, and an end panel that comes out to them. */
+  fronts?: { min: V3; max: V3 }[];
   /** The kind of run it goes on, said and not read from its box (an appliance carried by Place). */
   kind?: RunKind;
 }

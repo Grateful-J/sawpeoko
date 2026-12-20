@@ -1,7 +1,7 @@
-import type { Cab, Corner, Room, V2 } from "./room.js";
+import type { Cab, Corner, Room, Run, V2 } from "./room.js";
 import type { Filler } from "./voidspace.js";
 /** Where a corner upper stops on one wall: what is there, how far from the corner it starts, and how much is left beside it (metres). */
-export interface Stop { name: string; at: number; spare: number }
+export interface Stop { name: string; at: number; spare: number; deep?: number }
 export interface Side { wall: number; stop: Stop; inWay: Cab[] }
 /** How far it reaches along both walls, each wall's stop, and what is left past it (0: nothing worth a cabinet). */
 export interface Fit { reach: number; sides: [Side, Side]; rest: [number, number] }
@@ -31,6 +31,8 @@ export function pullThings(cabs: Cab[], c: Pick<Corner, "bottom" | "height">, go
 export function swing(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing[]): Swing;
 export function clears(s: Swing): boolean;
 export function widestDoor(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing[], metric: boolean): { leaf: Leaf; strip: number; swing: Swing } | null;
+/** The run of uppers that starts nearest a corner on either wall, or null. */
+export function nearestUppers(room: Room, c: Pick<Corner, "wall" | "other" | "right">): Run | null;
 /** The cabinets that hang where a corner upper goes. */
 export function inPlace(room: Room, cabs: Cab[], c: Corner): Cab[];
 /** The corner a hung cabinet stands in, or null. */

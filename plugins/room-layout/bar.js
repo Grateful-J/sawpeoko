@@ -1,10 +1,11 @@
 // @ts-check
 // A seating edge belongs to one face only. All readings are planning dimensions.
 // See docs/research/peninsula-seating-hood-bench-sources.md for the maker comparison.
-import { alongRun, backOf, face, halfOf, isLine, membership, project, sSpan, TOL, tops } from "./room.js";
+import { alongRun, apply, backOf, face, halfOf, invert, isLine, membership, project, sSpan, TOL, tops } from "./room.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").Cab} Cab */
+/** @typedef {import("./room.js").V3} V3 */
 
 /** Depth of the actual side panels, excluding the moving door and the front edge band.
  * A rotated AABB cannot give an exact support line. Leave it unverified.
@@ -12,6 +13,24 @@ import { alongRun, backOf, face, halfOf, isLine, membership, project, sSpan, TOL
 export function sideDepth(axes, side) {
   const k = [0, 1].find((j) => Math.abs(Math.abs(axes[j][1]) - 1) < 1e-9);
   return side && k != null ? side.max[k] - side.min[k] : undefined;
+}
+
+/** What stands out in front of a cabinet's sides, in the cabinet's own axes: its doors, and an end panel that comes out to them, with the laminate
+ * glued on as its box has it (laminated.js). None when the sides do not say where that is (sideDepth): the cabinet's whole box then counts.
+ * @param {{ world: import("./room.js").Frame, min: V3, max: V3 }} f the cabinet as its parts have it @param {number | undefined} deep its sideDepth
+ * @param {{ min: V3, max: V3 }[]} parts in the model @param {readonly number[]} [glued] @returns {{ min: V3, max: V3 }[]} */
+export function ahead(f, deep, parts, glued = [0, 0, 0, 0]) {
+  if (!deep) return [];
+  const own = invert(f.world);
+  const [left, right, under, front] = glued;
+  return parts.flatMap((p) => {
+    const [a, b] = [apply(own, p.min), apply(own, p.max)];
+    const min = /** @type {V3} */ (a.map((v, k) => Math.min(v, b[k])));
+    const max = /** @type {V3} */ (a.map((v, k) => Math.max(v, b[k])));
+    if (min[1] >= f.max[1] - deep - TOL) return [];
+    const edge = [min[0] <= f.min[0] + TOL ? left : 0, max[0] >= f.max[0] - TOL ? right : 0];
+    return [{ min: [min[0] - edge[0], min[1] - front, min[2] - under], max: [max[0] + edge[1], max[1], max[2]] }];
+  });
 }
 
 /** Compare the continuous base footprint under a single slab, conditional on structural connection.

@@ -44,7 +44,7 @@ export const isLevel = (v) => typeof v === "string" && Object.hasOwn(LEVELS, v);
  * wall behind it. `u` is along it left to right as you face it from the room (the way a
  * cabinet's width runs). @typedef {{ i: WallKey, a: V2, b: V2, dir: V2, n: V2, u: V2, len: number, t: number }} Seg */
 /** A cabinet as the room sees it: its box in its own axes, where it stands, its name.
- * @typedef {{ id: number, sideDepth?: number, name: string, min: V3, max: V3, world: Frame, wood?: { min: V3, max: V3 }, under?: number, sink?: { min: V3, max: V3 }, sinkUnder?: boolean, pulls?: { min: V3, max: V3 }[], kind?: RunKind }} Cab `sink`: a farmhouse sink drawn in it, in the model; `pulls`: an upper's pulls, in the model. `kind`: the kind of run it goes on, said and not read from its box (an appliance carried by Place) */
+ * @typedef {{ id: number, sideDepth?: number, name: string, min: V3, max: V3, world: Frame, wood?: { min: V3, max: V3 }, under?: number, sink?: { min: V3, max: V3 }, sinkUnder?: boolean, pulls?: { min: V3, max: V3 }[], fronts?: { min: V3, max: V3 }[], kind?: RunKind }} Cab `sink`: a farmhouse sink drawn in it, in the model; `pulls`: an upper's pulls, in the model; `fronts`: what stands in front of its sides, in its own axes. `kind`: the kind of run it goes on, said and not read from its box (an appliance carried by Place) */
 
 import { readAppliances } from "./appliancekinds.js";
 
