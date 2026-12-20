@@ -1,5 +1,6 @@
 // First: a page opened over plain http on the network has no crypto.randomUUID until this runs.
 import "./lib/secureContext";
+import { haPanel } from "./haPanel";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 // Self-hosted fonts (the desktop app works offline): the mock's three families and weights.
@@ -34,7 +35,10 @@ try {
   /* no location in some hosts */
 }
 
-createRoot(document.getElementById("root")!).render(
+// A camera scan enters the same signed-in sidebar as the editor.
+const scan = haPanel()?.scan;
+if (scan) location.replace(new URL("P/" + scan, document.baseURI));
+else createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
   </StrictMode>,

@@ -1,3 +1,11 @@
+## 2026.12.19.1922
+
+Save and back up open projects before updating.
+
+- Print a sheet or one replacement sticker in Shop Mode. Scan a new label to open the exact saved part and update its bench status through Home Assistant.
+- Leave **Home Assistant hostname for labels** blank for the current address, or enter just your domain and restart Sawpeoko. No proxy changes. Reprint earlier test labels.
+- Includes the drawer face screw choices already in dev. Verify the fit and simulate before cutting. Not cut yet.
+
 ## 2026.12.19.1826
 
 Save open projects and back up Sawpeoko before updating. Update the existing app in Home Assistant.

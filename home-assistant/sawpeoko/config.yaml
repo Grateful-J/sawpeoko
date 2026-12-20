@@ -1,6 +1,6 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
 name: Sawpeoko
-version: "2026.12.19.1826"
+version: "2026.12.19.1922"
 url: "https://github.com/Grateful-J/sawpeoko/blob/main/docs/HOME-ASSISTANT.md"
 slug: sawpeoko
 description: Shapeoko cabinets, shared projects, B1 Pro labels and optional paired phone reports.
@@ -25,4 +25,4 @@ schema:
 ports:
   8080/tcp: 8765
 ports_description:
-  8080/tcp: Private phone port for /P/ links. Disabled until a hostname is set. Keep editor recovery off.
+  8080/tcp: Legacy phone links and editor recovery only. Leave unchanged.

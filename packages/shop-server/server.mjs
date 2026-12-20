@@ -14,7 +14,7 @@
 //   SAWPEOKO_DATA          where sent parts are kept (default: data beside this file; /data in Home Assistant)
 //
 // Part cards (parts.mjs): the sidebar port takes a job's parts (PUT /api/parts); both ports show
-// a part's card at /P/<label code>. Only paired browsers can submit bench reports.
+// a part's card at /P/<label code>. The sidebar and paired browsers can submit bench reports.
 import { randomBytes, randomInt } from "node:crypto";
 import { projectRoutes } from "./projects.mjs";
 import { createReadStream } from "node:fs";
@@ -31,13 +31,15 @@ const gzip = promisify(gzipCallback);
 /** @typedef {import("node:http").IncomingMessage} Req */
 /** @typedef {import("node:http").ServerResponse} Res */
 /** @typedef {(req: Req, res: Res) => unknown} Handler */
-/** @typedef {{ root: string; lan: number; ingress: number; from: string[]; data: string; phoneOrigin?: string | null; directEditor?: boolean }} Settings */
+/** @typedef {{ panel?: boolean; root: string; lan: number; ingress: number; from: string[]; data: string; phoneOrigin?: string | null; directEditor?: boolean }} Settings */
 /** @typedef {ReturnType<typeof partsStore>} Store */
-/** @typedef {{ phones?: ReturnType<typeof phoneAccess>; projects?: ReturnType<typeof projectRoutes>; parts?: Store | null; send?: boolean; phoneOrigin?: string | null; direct?: boolean; directEditor?: boolean }} Routes */
+/** @typedef {{ panel?: boolean; phones?: ReturnType<typeof phoneAccess>; projects?: ReturnType<typeof projectRoutes>; parts?: Store | null; send?: boolean; phoneOrigin?: string | null; direct?: boolean; directEditor?: boolean }} Routes */
 
 /** The largest send: about 5,000 parts. */
 export { MOST_BYTES };
 /** The phone card's own policy: no script, nothing loaded. */
+// Sent only in the signed-in form, never in a printed URL or a direct card.
+const panelForm = randomBytes(32).toString("hex");
 const CARD_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /** Content types by extension. Anything else goes as application/octet-stream. @type {Record<string, string>} */
@@ -104,10 +106,13 @@ function json(res, status, value) {
 }
 
 /** @param {Req} req @param {Res} res @param {number} status @param {string} html */
-function html(req, res, status, html, forms = false) {
+function html(req, res, status, html, forms = false, panel = false) {
+  let policy = CARD_POLICY;
+  if (panel) policy = policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+  if (forms) policy = policy.replace("form-action 'none'", "form-action 'self'");
   if (forms) res.setHeader("Referrer-Policy", "strict-origin");
   const body = Buffer.from(html);
-  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Length": body.length, "Cache-Control": "no-store", "Content-Security-Policy": forms ? CARD_POLICY.replace("form-action 'none'", "form-action 'self'") : CARD_POLICY });
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Length": body.length, "Cache-Control": "no-store", "Content-Security-Policy": policy });
   res.end(req.method === "HEAD" ? undefined : body);
 }
 
@@ -203,6 +208,7 @@ async function managePhones(req, res, parts, phones) {
  * @returns {Promise<boolean>}
  */
 async function partRoutes(req, res, pathname, o) {
+  const panel = !!(o.send && o.panel && !o.direct);
   const parts = o.parts;
   if (!parts) return false;
   const reads = req.method === "GET" || req.method === "HEAD";
@@ -215,13 +221,13 @@ async function partRoutes(req, res, pathname, o) {
     if (!reads) end(res, 405, { Allow: "GET, HEAD" });
     else if (o.phoneOrigin !== undefined) {
       // Only the administrator configures the QR destination. Ignore addresses in old jobs.
-      json(res, 200, { send: !!o.send && !!o.phoneOrigin, fixed: true, records: o.send || undefined, bench: o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
+      json(res, 200, { send: panel || (!!o.send && !!o.phoneOrigin), panel: panel || undefined, fixed: true, records: o.send || undefined, bench: !panel && o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
     } else json(res, 200, { send: !!o.send, ...(await parts.shop()) });
     return true;
   }
   if (pathname === "/api/parts") {
     if (req.method !== "PUT") end(res, 405, { Allow: "PUT" });
-    else if (o.phoneOrigin === null) say(res, 403, "Phone cards are off in Home Assistant.");
+    else if (!panel && o.phoneOrigin === null) say(res, 403, "Phone cards are off in Home Assistant.");
     else if (!o.send) say(res, 403, "Send from Sawpeoko in Home Assistant's sidebar.");
     else if (!/^application\/json\s*(?:;|$)/i.test(String(req.headers["content-type"] ?? ""))) say(res, 415, "Send the parts as JSON.");
     else {
@@ -235,6 +241,7 @@ async function partRoutes(req, res, pathname, o) {
         return say(res, 400, "The parts are not JSON."), true;
       }
       try {
+        if (panel && !o.phoneOrigin && input?.phone !== req.headers.origin) return say(res, 400, "Reload the Home Assistant sidebar before printing."), true;
         if (o.phoneOrigin && input?.phone !== o.phoneOrigin) return say(res, 400, "Reload to use the phone address set in Home Assistant."), true;
         json(res, 200, { parts: await parts.send(input) });
       } catch (e) {
@@ -250,27 +257,28 @@ async function partRoutes(req, res, pathname, o) {
   }
   const card = /^\/p(?:\/([^/]*))?\/?$/i.exec(pathname);
   if (card) {
-    if (o.phoneOrigin === null) return end(res, 404), true;
+    if (!panel && o.phoneOrigin === null) return end(res, 404), true;
     const access = o.direct && o.phoneOrigin && !o.directEditor ? o.phones : undefined;
-    if (!reads && (!access || req.method !== "POST")) return end(res, 405, { Allow: "GET, HEAD" }), true;
+    if (!reads && ((!access && !panel) || req.method !== "POST")) return end(res, 405, { Allow: "GET, HEAD" }), true;
     const scan = (card[1] ?? "").toUpperCase();
     const p = SCAN.test(scan) ? await parts.find(scan) : null;
-    if (!p) return html(req, res, 404, missingHtml()), true;
+    if (!p) return html(req, res, 404, missingHtml(), false, panel), true;
     const path = "/P/" + scan;
     if (access && reads && pathname !== path) return end(res, 302, { Location: path, "Cache-Control": "no-store" }), true;
-    if (!reads && access) {
-      if (req.headers.origin !== o.phoneOrigin || req.headers["content-type"] !== "application/x-www-form-urlencoded")
+    if (!reads) {
+      if ((!panel && req.headers.origin !== o.phoneOrigin) || req.headers["content-type"] !== "application/x-www-form-urlencoded")
         return end(res, 403), true;
       const size = Number(req.headers["content-length"]);
       if (!Number.isSafeInteger(size) || size < 1 || size > 4096) return end(res, 413), true;
       const data = new URLSearchParams((await readBody(req)).toString());
-      if (data.has("code")) {
+      if (panel && data.get("form") !== panelForm) return say(res, 403, "Scan again before saving."), true;
+      if (access && data.has("code")) {
         const token = access.pair(p.job, data.get("code") ?? "");
         if (!token) return say(res, 403, "Code incorrect or expired. Go back or request a new code."), true;
         res.setHeader("Set-Cookie", "sawbench=" + token + "; Path=/P/; HttpOnly; SameSite=Lax; Max-Age=28800" +
           (o.phoneOrigin?.startsWith("https:") ? "; Secure" : ""));
       } else {
-        if (access.mode(p.job, req.headers.cookie) !== "edit") return say(res, 403, "Pair this browser again."), true;
+        if (!panel && access?.mode(p.job, req.headers.cookie) !== "edit") return say(res, 403, "Pair this browser again."), true;
         try {
           await parts.report(p.job, scan, data.get("sent") ?? "", data.get("version") ?? "", data.get("state"), data.get("note"));
         } catch(e) {
@@ -278,13 +286,12 @@ async function partRoutes(req, res, pathname, o) {
           throw e;
         }
       }
-      return end(res, 303, { Location: path, "Cache-Control":"no-store" }), true;
+      return end(res, 303, { Location: panel ? "./" + scan : path, "Cache-Control":"no-store" }), true;
     }
-    const mode = access?.mode(p.job, req.headers.cookie) ?? "";
-    // A reverse proxy can return a successful HA login page for a missing route.
-    // Identify the requested card only after the lookup and host check succeed.
-    if (o.direct && mode !== "edit") res.setHeader("X-Sawpeoko-Card", scan);
-    html(req, res, 200, cardHtml(p, mode), !!mode);
+    const mode = panel ? "edit" : access?.mode(p.job, req.headers.cookie) ?? "";
+    // A login page can also return 200. Confirm the exact saved card.
+    if (o.send || (o.direct && mode !== "edit")) res.setHeader("X-Sawpeoko-Card", scan);
+    html(req, res, 200, cardHtml(p, mode, panel ? panelForm : ""), !!mode, panel);
     return true;
   }
   return false;
@@ -422,7 +429,9 @@ export function homeAssistantSettings(s, options) {
   const config = /** @type {{ phone_origin?: unknown; allow_direct_editor?: unknown }} */ (options);
   // Accept an origin pasted from the address bar. Never accept a dashboard
   // path, ingress token, credentials, query string or fragment.
-  if (typeof config.phone_origin !== "string" || !config.phone_origin.trim()) return disabled;
+  if (config.phone_origin === undefined || (typeof config.phone_origin === "string" && !config.phone_origin.trim()))
+    return { ...disabled, panel: true };
+  if (typeof config.phone_origin !== "string") return disabled;
   const entered = config.phone_origin.trim().toLowerCase().replace(/\/$/, "");
   const raw = entered.includes("://") ? entered : "https://" + entered;
   if (PHONE.test(raw)) {
@@ -430,12 +439,16 @@ export function homeAssistantSettings(s, options) {
       const url = new URL(raw);
       const host = url.hostname;
       const local = /\.(local|lan|home\.arpa)$/.test(host) || /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)\d+(?:\.\d+)*$/.test(host);
-      const canonical = raw.startsWith("https://") ? raw.replace(/:443$/, "") : raw;
+      const canonical = raw.startsWith("https://") ? raw.replace(/:443$/, "") : raw.replace(/:80$/, "");
       if (url.origin === canonical && url.port !== "0" &&
           host.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
-          (url.protocol === "https:" || local)) return {
-        ...s, lan: 8080, phoneOrigin: url.origin, directEditor: config.allow_direct_editor === true,
-      };
+          (url.protocol === "https:" || local || url.port !== "8765")) {
+        // Keep old printed links working on existing direct phone ports.
+        const direct = local && url.protocol === "http:" && !!url.port && url.port !== "8123";
+        const recovery = config.allow_direct_editor === true && (local || url.protocol === "https:");
+        return { ...s, panel: !direct && !recovery, lan: direct || recovery || url.protocol === "https:" ? 8080 : 0,
+          phoneOrigin: url.origin, directEditor: recovery };
+      }
     } catch { /* Invalid address. Keep the authenticated sidebar available. */ }
   }
   console.error("Phone cards are off. Enter your Home Assistant hostname without a path in phone_origin.");
@@ -453,7 +466,7 @@ export async function start(s) {
   const parts = partsStore(s.data);
   const phones = s.directEditor ? undefined : phoneAccess();
   const serve = shopHandler(s.root, { phones, parts, phoneOrigin: s.phoneOrigin, direct: s.phoneOrigin !== undefined, directEditor: s.directEditor });
-  const sidebar = shopHandler(s.root, { phones, projects: projectRoutes(s.data), parts, send: true, phoneOrigin: s.phoneOrigin });
+  const sidebar = shopHandler(s.root, { panel: s.panel, phones, projects: projectRoutes(s.data), parts, send: true, phoneOrigin: s.phoneOrigin });
   /** @param {Handler} handler @param {number} port @returns {Promise<import("node:http").Server>} */
   const listen = (handler, port) =>
     new Promise((done, fail) => {

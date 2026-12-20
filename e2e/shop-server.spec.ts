@@ -31,6 +31,7 @@ let lan = 0;
 let cards = 0;
 let ingress = 0;
 let sidebar = 0;
+let signedIngress = 0;
 
 async function freePort() {
   const s = createServer().listen(0, "127.0.0.1");
@@ -52,8 +53,14 @@ test.beforeAll(async () => {
   // /api/hassio_ingress/<token>/..., the app gets the rest of the path.
   const prefix = `/api/hassio_ingress/${TOKEN}`;
   const proxy = createServer((req, res) => {
-    if (!req.url?.startsWith(prefix + "/")) return void res.writeHead(404).end();
-    const up = request({ host: "127.0.0.1", port: ingress, path: req.url.slice(prefix.length), method: req.method, headers: { ...req.headers, "x-forwarded-prefix": prefix } }, (r) => {
+    if (signedIngress && req.url?.startsWith("/app/local_sawpeoko/P/")) {
+      res.writeHead(200,{"Content-Type":"text/html"}).end('<iframe style="width:380px;height:730px" src="'+prefix+'Signed/"></iframe>');
+      return;
+    }
+    const signed = signedIngress && req.url?.startsWith(prefix + "Signed/");
+    const mount = signed ? prefix + "Signed" : prefix;
+    if (!req.url?.startsWith(mount + "/")) return void res.writeHead(404).end();
+    const up = request({ host: "127.0.0.1", port: signed ? signedIngress : ingress, path: req.url.slice(mount.length), method: req.method, headers: { ...req.headers, "x-forwarded-prefix": prefix } }, (r) => {
       res.writeHead(r.statusCode ?? 502, r.headers);
       r.pipe(res);
     });
@@ -600,4 +607,22 @@ test("back up a shared revision without changing the editor, its unsaved work or
     await fresh.close();
   }
   expect(downloads).toHaveLength(1);
+});
+
+test("a scan opens the exact editable part in the authenticated HA frame", async ({page}) => {
+  const port = signedIngress = await freePort();
+  servers.push(...await start({ root, lan:0, ingress:port, from:["127.0.0.1"], data:path.join(data,"signed"), panel:true, phoneOrigin:null }));
+  const origin = "http://"+HOST+":"+sidebar;
+  const scan = "SHOP-"+"A".repeat(64);
+  const saved = await page.request.put("http://127.0.0.1:"+port+"/api/parts", {
+    headers:{origin},data:{v:1,job:"demo",phone:origin,parts:[{scan,name:"Pantry door",role:"A2-D",ref:"S15 #190",state:"Planned"}]},
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto(origin+"/app/local_sawpeoko/P/"+scan);
+  const card = page.frameLocator("iframe");
+  await expect(card.getByRole("heading",{name:"Pantry door"})).toBeVisible();
+  await expect(card.getByText("S15 #190",{exact:true})).toBeVisible();
+  await card.getByLabel("Bench status").selectOption("Complete");
+  await card.getByRole("button",{name:"Save status"}).click();
+  await expect(card.getByText("Bench · Complete")).toBeVisible();
 });

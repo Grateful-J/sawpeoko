@@ -61,7 +61,13 @@ it("finds a piece from a scanned link, and prints the link only when asked, leav
   expect(seen).toEqual([t.scan]);
   expect(Buffer.from(linked).equals(Buffer.from(plain))).toBe(false);
   expect(readPdf(linked).text[0]).toContain("I1-LS");
-  // The QR's alphanumeric mode takes no lower case: phoneLink is what keeps it there.
+  for (const path of ["/app/local_sawpeoko/P/", "/abcdef12_sawpeoko/P/"]) {
+    const url = "https://ha.example" + path + t.scan;
+    expect(findTickets(log,url)).toEqual([t]);
+    expect(findTickets(log,url+"F")).toEqual([]);
+    expect(()=>ticketPdf([t],"sixteenth",()=>url)).not.toThrow();
+  }
+  // Unrecognized paths do not silently change QR encoding.
   expect(()=>ticketPdf([t],"sixteenth",scan=>"http://box/p/"+scan)).toThrow();
 });
 

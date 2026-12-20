@@ -511,8 +511,9 @@ function assemblyHtml(book, cab, tag) {
  * A part's card: where it is first, then what it is.
  * @param {Part & { sent: string; book?: Book; report?: Report }} p
  * @param {string} [mode]
+ * @param {string} [panelForm]
  */
-export function cardHtml(p, mode = "") {
+export function cardHtml(p, mode = "", panelForm = "") {
   const rows = /** @type {[string, string | undefined][]} */ ([
     ["Part ID", p.role],
     ["Size", p.size],
@@ -529,6 +530,7 @@ export function cardHtml(p, mode = "") {
   const result = report ? `<p class="condition"><b>Bench · ${esc(report.state)}</b> · ${esc(report.at.slice(0,16).replace("T"," "))} UTC</p>` : "";
   const form = mode === "pair" ? `<form method="post"><label>Pair for this job<input name="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code" placeholder="8-digit sidebar code"></label><button>Pair phone</button></form>`
     : editable ? `<form method="post" id="report">
+      ${panelForm ? '<input type="hidden" name="form" value="' + esc(panelForm) + '">' : ""}
       <input type="hidden" name="sent" value="${esc(p.sent)}"><input type="hidden" name="version" value="${esc(report?.version ?? "")}">
       <label>Bench status<select name="state">${conditions.map(state=>`<option${state === report?.state ? " selected" : ""}>${state}</option>`).join("")}</select></label>
       <small>Complete means finished and ready for assembly.</small>
@@ -560,7 +562,7 @@ export function cardHtml(p, mode = "") {
   const help = !assembly && !held ? "<p>No matching steps sent. Check the signed-in project and assembly sheet.</p>" : "";
   const name = esc(p.name);
   const cabinet = p.cab ? `<h2>${esc(p.cab)}</h2>` : "";
-  const head = `<header><b>Sawpeoko</b><span>${mode === "edit" ? "Paired" : "Read only"}</span></header>`;
+  const head = `<header><b>Sawpeoko</b><span>${panelForm ? "Home Assistant" : mode === "edit" ? "Paired" : "Read only"}</span></header>`;
   const identity = `<div class="identity">${cabinet}${where}</div><h1>${name}</h1>${ref}${result}`;
   const data = `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(/** @type {string} */ (v))}</dd>`).join("")}</dl>${map}`;
   const links = assembly?.links ?? help;

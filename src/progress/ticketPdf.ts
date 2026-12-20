@@ -1,3 +1,4 @@
+import { labelQr } from "./labelQr";
 import qr from "qrcode-generator";
 import { fit, PdfDoc, type PdfPage } from "../cutlist/pdf";
 import type { Ticket } from "./tickets";
@@ -6,8 +7,7 @@ import { metres } from "./shape";
 
 function symbol(page:PdfPage, data:string, x:number, y:number) {
   const code=qr(0,"M");
-  code.addData(data,"Alphanumeric");
-  code.make();
+  labelQr(code,data);
   const n=code.getModuleCount(), pitch=78/(n+8);
   for(let r=0;r<n;r++) for(let i=0;i<n;) {
     if(!code.isDark(r,i)) {i++;continue;}

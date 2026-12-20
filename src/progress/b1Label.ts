@@ -1,3 +1,4 @@
+import { labelQr } from "./labelQr";
 import { getPrinterMetaByModel, PrinterModel } from "@mmote/niimbluelib";
 import { batchCode } from "../io/batch";
 import qr from "qrcode-generator";
@@ -41,8 +42,7 @@ export function renderLabel(t: Ticket, units: Units, phone: string | null, roll:
   ctx.fillStyle = "black";
 
   const symbol = qr(0, "M");
-  symbol.addData(item.code, "Alphanumeric");
-  symbol.make();
+  labelQr(symbol, item.code);
   const n = symbol.getModuleCount();
   const margin = 12;
   const inner = width - 2 * margin;

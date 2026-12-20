@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Home Assistant labels, 2026-12-19)
+
+- Sawpeoko 2026.12.19.1922 prints QR links for the saved part using the existing Home Assistant sidebar. A signed-in phone can update the bench status without pairing.
+
 ### Changed (Drawer face screws, 2026-12-19)
 
 - Newly matched drawer faces get four mounting screws on 36″ or wider cabinets and tall box fronts. Shallow, narrower drawers get a centered pair. The height cutoff starts at 6″ and is adjustable. Saved rows stay unchanged until switched. Not cut yet.
