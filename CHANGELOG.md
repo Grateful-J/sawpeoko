@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Turntables in corner uppers, 2026-12-19)
+
+- Holding tabs can hold a round part: four or more round its rim. Parts with straight edges keep the tabs they had.
+
 ### Added (Corner uppers, 2026-12-19)
 
 - The Cabinet generator can cut an upper across a corner: one deep box with one wide door, hung on both walls by its own 3/4 in backs. Floor fillers are unchanged. Not cut yet.

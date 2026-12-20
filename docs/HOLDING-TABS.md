@@ -16,7 +16,7 @@ A bridge of wood across the bit's slot, left at the **bottom** of the sheet by t
 In this order of importance:
 
 1. **The part holds.** Four tabs at least, spread along it and round its middle, so it cannot turn or tip. Every part has three separate ways through the tabs to the sheet's edge.
-2. **The trim router sits flat.** Tabs are on straight edges, 2 in from a corner to the tab's middle. A part too narrow for that (a 4 in stretcher's end) gets them 1 in from the corner, and the run sheet says which.
+2. **The trim router sits flat.** Tabs are on straight edges, 2 in from a corner to the tab's middle. A part too narrow for that (a 4 in stretcher's end) gets them 1 in from the corner, and the run sheet says which. A round part has no corners: its tabs go anywhere on its rim, and the bit's bearing follows the curve.
 3. **The bearing has an edge to ride.** Under a dado, at least 6 mm of clean edge is left between the dado's floor and the tab, or no tab goes there.
 4. **Edges that show are left alone.** Tabs go first on edges that end up inside a joint, then on back and end edges. A cabinet's front edges and a drawer's top edges get one only when the part cannot be held without it, and the run sheet says so. A door shows all round, so its tabs are trimmed and sanded like any door edge.
 5. **Parts side by side share tabs.** They are a bit's width apart, so a tab on one is opposite a tab on the next. Otherwise the second part's cut takes the first one's tab away.
