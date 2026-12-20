@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Slide-out trays in corner uppers, 2026-12-19)
+
+- A level of a cabinet cut to a space can hold a slide-out tray on Blum runners, the pantry cabinet's own. Its strips stand on the shelf against the posts, and the door's hinges move to miss them. The assembly sheet draws it and says how it goes in. Cabinets without one are unchanged. Not cut yet.
+
+- A corner upper's panel offers it for each level it fits, with its inside size. Where it would meet the microwave on its way out it is not offered, and the check names one that no longer can.
+
 ### Added (Design tip for corner uppers, 2026-12-19)
 
 - With **Tips** on, Room layout says when uppers stop short of a corner one more would fit, with its size. One button opens the corner upper's block there.

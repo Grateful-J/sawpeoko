@@ -142,7 +142,7 @@ export function cornerFit(room, cabs, c, metric) {
 /**
  * The question the Cabinet generator is asked for a corner upper: the corner's five-sided outline, its front first, as voidspace.js askFor has
  * a space on the floor. @param {Room} room @param {Corner} c its `depth` the box's, its doors in front of it
- * @param {{ hinge?: "left" | "right" | null, fillers?: { left: number | null, right: number | null }, replace?: number | null, inside?: ("shelf" | "turntable")[] | null }} [o] `inside`: what
+ * @param {{ hinge?: "left" | "right" | null, fillers?: { left: number | null, right: number | null }, replace?: number | null, inside?: ("shelf" | "turntable" | "tray")[] | null }} [o] `inside`: what
  * is on each level, the bottom's first
  */
 export function cornerAsk(room, c, o = {}) {
@@ -160,7 +160,7 @@ export function cornerAsk(room, c, o = {}) {
     outline, wall: [false, false, true, true, false], front: { at: a, dir: /** @type {V2} */ ([(e[0] - a[0]) / width, (e[1] - a[1]) / width]), width },
     turn: { left: Math.PI / 4, right: Math.PI / 4 }, by: "upper", shelves: c.shelves, hinge: o.hinge ?? null,
     fillers: o.fillers ?? { left: null, right: null }, replace: o.replace ?? null, hang: { bottom: c.bottom, height: c.height, ...(c.open ? { open: /** @type {const} */ (true) } : {}) },
-    ...(o.inside?.includes("turntable") ? { inside: o.inside } : {}),
+    ...(o.inside?.some((x) => x !== "shelf") ? { inside: o.inside } : {}),
   };
 }
 
@@ -251,6 +251,15 @@ export function swing(leaf, front, things) {
     }
   }
   return out;
+}
+
+/** What a tray meets on its way straight out, or comes nearer to than its room: its name, or "". @param {{ x0: number, x1: number, out: number }} slide from `x0` to `x1` across the
+ * front, `out` in front of it @param {{ at: V2, dir: V2 }} front @param {Thing[]} things in the room */
+export function inTheSlide({ x0, x1, out }, front, things) {
+  const [dx, dy] = front.dir;
+  const p = (/** @type {number} */ x, /** @type {number} */ y) => /** @type {V2} */ ([front.at[0] + dx * x + dy * y, front.at[1] + dy * x - dx * y]);
+  const way = [p(x0, 0), p(x1, 0), p(x1, out), p(x0, out)];
+  return things.find((t) => between(way, t.poly) <= Math.max(t.keep - 1e-9, 1e-9))?.name ?? "";
 }
 
 /** Whether a door that does so is safe to cut: it meets nothing, and keeps its room from every appliance. @param {Swing} s */

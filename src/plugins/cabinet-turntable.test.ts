@@ -140,7 +140,7 @@ describe("a turntable on a level of a corner upper", () => {
   });
 
   it("refuses what is not one for each level", () => {
-    for (const inside of [["turntable"], ["turntable", "shelf", "tray"], "turntable", null, [1, 2, 3]]) expect(() => readVoid(askOf(corner, { inside }))).toThrow("Say what is on each level.");
+    for (const inside of [["turntable"], ["turntable", "shelf", "drawer"], "turntable", null, [1, 2, 3]]) expect(() => readVoid(askOf(corner, { inside }))).toThrow("Say what is on each level.");
   });
 });
 

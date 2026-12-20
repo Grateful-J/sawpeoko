@@ -18,12 +18,12 @@ const IN = 0.0254;
 const print = (f: { bytes: Uint8Array }) => createHash("sha256").update(f.bytes).digest("hex");
 const AT = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] as [number, number, number] };
 /** The sample kitchen with two fillers in it, as the document holds them. */
-function withFillers(spaces: Space[] = [bay, blind], extra: object = {}): ReviewInput {
+function withFillers(spaces: Space[] = [bay, blind], extra: object = {}, stock: object = {}): ReviewInput {
   const input = lKitchen();
   const nodes: PacketNode[] = [...input.nodes];
   const voids: Record<string, unknown> = {};
   spaces.forEach((s, i) => {
-    const p = planMakeVoid(askOf(s, extra), { draft: defaults(false), project: project(), metric: false, others: [], fillers: [], taken: new Set() });
+    const p = planMakeVoid(askOf(s, extra), { draft: { ...defaults(false), ...stock }, project: project(), metric: false, others: [], fillers: [], taken: new Set() });
     const id = 500 + i * 50;
     const names = p.parts.flatMap((x) => x.copies.map((c) => c.name ?? x.name));
     const node = (n: number, name: string, parent: number | null): PacketNode => ({ id: n, kind: "instance", name, label: name, definition: n, parent, tag: null, visible: true, xform: AT });
@@ -89,6 +89,39 @@ describe("a void filler's sheet", () => {
     }
     const dir = process.env.SAWHORSE_PLANS_OUT;
     if (dir) { mkdirSync(dir, { recursive: true }); for (const f of planFiles(spun)) writeFileSync(`${dir}/turn ${f.name}`, f.bytes); }
+  });
+
+  it("slide-out trays are one rectangle between the two strips they run on, each strip with its letter, and how both go in", () => {
+    const of = (inside: string[]) => withFillers([corner], { inside }, { drawerThickness: 0.0116 });
+    const input = of(["tray", "tray", "turntable"]);
+    const [v] = voidFacts(input);
+    // A left one and a right one, for each tray.
+    const strips = v.parts.filter((p) => p.name === "Runner strip");
+    expect(strips.map((p) => p.copies.length)).toEqual([2, 2]);
+    const box = { x: MARGIN, y: 80, w: 300, h: 250 };
+    const shapes = topView(v, box);
+    const of2 = (k: "line" | "text", l: Shape[]) => l.filter((s) => s.k === k);
+    const letters = of2("text", shapes) as Extract<Shape, { k: "text" }>[];
+    const own = letters.filter((s) => s.tag === "letter Runner strip");
+    expect(own.map((s) => s.s)).toEqual(strips.map((p) => p.letter));
+    // No two letters on each other.
+    letters.forEach((a, i) => letters.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.tag} and ${b.tag}`).toBeGreaterThan(9)));
+    // One box and two strips more than with the turntable alone, whatever the number of trays.
+    const [alone] = voidFacts(of(["shelf", "shelf", "turntable"]));
+    expect(of2("line", shapes).length - of2("line", topView(alone, box)).length).toBe(12);
+    const pages = planPages(input).assembly.slice(planPages(lKitchen()).assembly.length);
+    const said = texts(pages).map((t) => t.s).join(" ");
+    expect(said).toContain("Circle: turntable. Rectangle: tray.");
+    expect(said).toContain("each against its post and level with the post's front");
+    expect(said).toContain("563H3810B");
+    const without = texts(planPages(of(["shelf", "shelf", "turntable"])).assembly).map((t) => t.s).join(" ");
+    expect(without).not.toMatch(/slide-out tray|runner strip/i);
+    for (const t of texts(pages)) {
+      expect(t.y).toBeLessThan(PAGE[1]);
+      if (t.align === "center") expect(t.x - (t.s.length * t.size) / 4).toBeGreaterThan(MARGIN - 1);
+    }
+    const dir = process.env.SAWHORSE_PLANS_OUT;
+    if (dir) { mkdirSync(dir, { recursive: true }); for (const f of planFiles(input)) writeFileSync(`${dir}/tray ${f.name}`, f.bytes); }
   });
 
   it("the view from above: each standing piece where it stands, and every letter inside the box", () => {

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planVoid, readVoid } from "../../plugins/cabinet-generator/voidbox.js";
-import { backsOn, BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inItsPlace, inPlace, isPlace, keepCorners, nearestUppers, piecesOf, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
+import { backsOn, BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inItsPlace, inPlace, inTheSlide, isPlace, keepCorners, nearestUppers, piecesOf, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
 import { IDENTITY, readRoom, type Cab, type Corner, type Room, type V2 } from "../../plugins/room-layout/room.js";
 import { elevation, studFindings, type Feature } from "../../plugins/room-layout/survey.js";
 import type { Filler } from "../../plugins/room-layout/voidspace.js";
@@ -250,5 +250,20 @@ describe("a door's swing", () => {
   });
   it("offers no door where none of 12 in would open", () => {
     expect(widestDoor(leaf, front, post(8, 0), false)).toBeNull();
+  });
+});
+
+describe("a tray straight out of the front", () => {
+  // The front runs at 45 degrees from (2, 1) in, its space up and to the left of it: out is down and to the right.
+  const d = Math.SQRT1_2;
+  const front = { at: [2 * IN, 1 * IN] as V2, dir: [d, d] as V2 };
+  const slide = { x0: 1 * IN, x1: 11 * IN, out: 15 * IN };
+  /** A 1 in square thing `x` along the front and `out` in front of it, at its near corner. */
+  const thing = (x: number, out: number, keep = 0) => ({ name: "it", keep, poly: ([[x, out], [x + 1, out], [x + 1, out + 1], [x, out + 1]] as V2[]).map(([u, v]): V2 => [(2 + d * u + d * v) * IN, (1 + d * u - d * v) * IN]) });
+  it("meets what is in its way and nothing beside, behind or past it; an appliance keeps its 1/4 in", () => {
+    for (const [x, out] of [[5, 3], [0.5, 10], [10.9, 14.9]]) expect(inTheSlide(slide, front, [thing(x, out)]), `${x}, ${out}`).toBe("it");
+    for (const [x, out] of [[11.01, 5], [-0.01, 5], [5, 15.01], [5, -1.01]]) expect(inTheSlide(slide, front, [thing(x, out)]), `${x}, ${out}`).toBe("");
+    expect(inTheSlide(slide, front, [thing(11.2, 5, 0.25 * IN)])).toBe("it");
+    expect(inTheSlide(slide, front, [thing(11.26, 5, 0.25 * IN)])).toBe("");
   });
 });

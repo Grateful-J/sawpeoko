@@ -23,13 +23,15 @@ export function cornerFit(room: Room, cabs: Cab[], c: Pick<Corner, "wall" | "oth
 export interface CornerAsk {
   outline: V2[]; wall: boolean[]; front: { at: V2; dir: V2; width: number }; turn: { left: number; right: number }; by: string; shelves: number;
   hinge: "left" | "right" | null; fillers: { left: number | null; right: number | null }; replace: number | null; hang: { bottom: number; height: number; open?: true };
-  inside?: ("shelf" | "turntable")[];
+  inside?: ("shelf" | "turntable" | "tray")[];
 }
-export function cornerAsk(room: Room, c: Corner, o?: { hinge?: "left" | "right" | null; fillers?: { left: number | null; right: number | null }; replace?: number | null; inside?: ("shelf" | "turntable")[] | null }): CornerAsk | null;
+export function cornerAsk(room: Room, c: Corner, o?: { hinge?: "left" | "right" | null; fillers?: { left: number | null; right: number | null }; replace?: number | null; inside?: ("shelf" | "turntable" | "tray")[] | null }): CornerAsk | null;
 export function doorThings(room: Room, cabs: Cab[], c: Corner, gone?: number[]): Thing[];
 /** The edge pulls on the uppers' shut doors. */
 export function pullThings(cabs: Cab[], c: Pick<Corner, "bottom" | "height">, gone?: number[]): Thing[];
 export function swing(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing[]): Swing;
+/** What a tray meets on its way straight out of the front, or "". */
+export function inTheSlide(slide: { x0: number; x1: number; out: number }, front: { at: V2; dir: V2 }, things: Thing[]): string;
 export function clears(s: Swing): boolean;
 export function widestDoor(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing[], metric: boolean): { leaf: Leaf; strip: number; swing: Swing } | null;
 /** The run of uppers that starts nearest a corner on either wall, or null. */

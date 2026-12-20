@@ -4,7 +4,7 @@
 // door is, from the Cabinet generator (voidbox.js), asked once for each question. The door is swung here past what stands round it, and is made
 // only as wide as opens: what is pressed is worked out again at the press, never taken from what was shown before. A corner upper is kept by the
 // Cabinet generator with the void fillers (voidblock.js reads them); the room keeps its place. Unit-tested in src/plugins/room-cornerblock.test.ts.
-import { clears, cornerAsk, cornerFit, cornerOf, doorThings, inItsPlace, inPlace, isPlace, likeBeside, NARROWEST, pullThings, sameCorner, step, supposed, swing, WIDEST, widestDoor, without } from "./cornerfit.js";
+import { clears, cornerAsk, cornerFit, cornerOf, doorThings, inItsPlace, inPlace, inTheSlide, isPlace, likeBeside, NARROWEST, pullThings, sameCorner, step, supposed, swing, WIDEST, widestDoor, without } from "./cornerfit.js";
 import { CABINETS } from "./fillrun.js";
 import { cornerProblem, TOL, wallName } from "./room.js";
 import { MAKE, OFFERS } from "./voidblock.js";
@@ -16,13 +16,13 @@ import { MAKE, OFFERS } from "./voidblock.js";
 /** @typedef {import("./voidspace.js").Filler} Filler */
 /** @typedef {import("./cornerfit.js").Leaf} Leaf */
 /** @typedef {import("./cornerfit.js").Swing} Swing */
-/** @typedef {"shelf" | "turntable"} Inside */
+/** @typedef {"shelf" | "turntable" | "tray"} Inside */
 /** What the block is about. `hinge` null: the side that leaves the widest door. `typed`: its reach was typed, so a deeper side does not move it.
  * `wall`: opened from a wall's own controls, and drawn there. `inside`: what was picked for each level, the bottom's first; a level with nothing
  * picked is worked out (insideOf). @typedef {{ c: Corner, hinge: "left" | "right" | null, edit: Filler | null, typed: boolean, wall: number | null, inside: (Inside | undefined)[] }} Target */
 /** What can be made: the question that makes it, its door and how that swings, or why nothing can; `reach` the one that would do, `open` open shelves would.
- * `rounds` how wide a turntable each level takes (0: none), `inside` what is made on each.
- * @typedef {{ ask: import("./cornerfit.js").CornerAsk & { instead: number[] }, rounds: number[], inside: Inside[], door: { wide: number, front: number, hinge: "left" | "right", swing: Swing, stops: Swing["hits"] } | null, goes: string, sheet: string, steps: string[], strips: { left: number, right: number } }} Plan */
+ * `rounds` how wide a turntable each level takes (0: none), `trays` the inside of the tray it takes (null: none) and `noTray` why none does, `inside` what is made on each.
+ * @typedef {{ ask: import("./cornerfit.js").CornerAsk & { instead: number[] }, rounds: number[], trays: ({ wide: number, deep: number } | null)[], noTray: string, inside: Inside[], door: { wide: number, front: number, hinge: "left" | "right", swing: Swing, stops: Swing["hits"] } | null, goes: string, sheet: string, steps: string[], strips: { left: number, right: number } }} Plan */
 /** @typedef {Plan | { why: string, reach?: number, open?: true }} Answer */
 
 const IN = 0.0254;
@@ -32,8 +32,12 @@ const OFF = "Enable Cabinet generator to make it.";
 const TRIES = 5;
 
 /** What goes on each level. Nothing picked: a turntable behind a door, where one fits, since the back of a deep corner is out of reach; a plain
- * shelf where none does, on open shelves, and on a level of a cabinet that stands, which had none. @param {Target} t @param {number[]} rounds @returns {Inside[]} */
-const insideOf = (t, rounds) => rounds.map((wide, i) => (wide > 0 && (t.inside[i] ?? (t.edit || t.c.open ? "shelf" : "turntable")) === "turntable" ? "turntable" : "shelf"));
+ * shelf where none does, on open shelves, and on a level of a cabinet that stands, which had none. A tray is only where it was picked.
+ * @param {Target} t @param {number[]} rounds @param {Plan["trays"]} trays @returns {Inside[]} */
+const insideOf = (t, rounds, trays) => rounds.map((wide, i) => {
+  const want = t.inside[i] ?? (t.edit || t.c.open ? "shelf" : "turntable");
+  return (want === "turntable" && wide > 0) || (want === "tray" && trays[i]) ? want : "shelf";
+});
 /** A level's name. @param {number} i */
 const levelName = (i) => (i ? `Level ${i + 1}` : "Bottom level");
 
@@ -64,7 +68,7 @@ export function createCorner(host) {
   let target = null;
   /** The corner upper selected in the model when it was last looked at. @type {number | null} */
   let chosen = null;
-  /** The levels last worked out: shown on while the next answer comes, so a choice does not go from under the pointer. @type {Pick<Plan, "rounds" | "inside"> | null} */
+  /** The levels last worked out: shown on while the next answer comes, so a choice does not go from under the pointer. @type {Pick<Plan, "rounds" | "trays" | "inside"> | null} */
   let levels = null;
   /** What each question came to; null while it is being worked out. @type {Map<string, Answer | null>} */
   const known = new Map();
@@ -86,7 +90,7 @@ export function createCorner(host) {
     const ask = problem ? null : cornerAsk(room, t.c, { hinge: t.hinge, replace: t.edit?.id ?? null });
     const fit = fitted(t.c);
     return {
-      problem, ask: ask && { ...ask, instead }, inside: Array.from({ length: t.c.shelves + 1 }, (_, i) => t.inside[i] ?? null), things: ask && !t.c.open ? doorThings(room, cabs, t.c, instead) : [], pulls: ask && !t.c.open ? pullThings(cabs, t.c, instead) : [],
+      problem, ask: ask && { ...ask, instead }, inside: Array.from({ length: t.c.shelves + 1 }, (_, i) => t.inside[i] ?? null), things: ask ? doorThings(room, cabs, t.c, instead) : [], pulls: ask && !t.c.open ? pullThings(cabs, t.c, instead) : [],
       reach: fit?.reach ?? 0, least: t.c.depth + NARROWEST / Math.SQRT2, by: fit ? fit.sides.reduce((a, b) => (b.stop.at - b.stop.spare < a.stop.at - a.stop.spare ? b : a)).stop.name : "", gone,
     };
   };
@@ -96,7 +100,7 @@ export function createCorner(host) {
   /** @param {Question} q @param {Target} t @returns {Promise<Answer>} */
   async function solve(q, t) {
     const a = await shell(q, t);
-    if ("why" in a || !a.inside.includes("turntable")) return a;
+    if ("why" in a || a.inside.every((x) => x === "shelf")) return a;
     // Its door and strips are settled: the same cabinet, with what goes on its levels.
     const ask = { ...a.ask, inside: a.inside };
     const got = await host.ask(CABINETS, OFFERS, { spaces: [ask] });
@@ -118,11 +122,23 @@ export function createCorner(host) {
       if (typeof x?.why === "string") return { why: /** @type {string} */ (x.why) };
       const num = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v);
       if (!x?.info || !num(x.info.strips?.left) || !num(x.info.strips?.right) || !Array.isArray(x.steps) || !Array.isArray(x.leaves) || !Array.isArray(x.rounds) || !x.rounds.every(num)) return { why: OFF };
-      return { ask: one, leaves: /** @type {Leaf[]} */ (x.leaves), strips: /** @type {{ left: number, right: number }} */ (x.info.strips), goes: `${x.goes ?? ""}`, sheet: `${x.sheet ?? ""}`, steps: /** @type {string[]} */ (x.steps.map(String)), rounds: /** @type {number[]} */ (x.rounds), inside: insideOf(t, x.rounds) };
+      return { ask: one, leaves: /** @type {Leaf[]} */ (x.leaves), strips: /** @type {{ left: number, right: number }} */ (x.info.strips), goes: `${x.goes ?? ""}`, sheet: `${x.sheet ?? ""}`, steps: /** @type {string[]} */ (x.steps.map(String)), rounds: /** @type {number[]} */ (x.rounds), ...traysOf(x, one.front), inside: /** @type {Inside[]} */ ([]) };
     };
+    /** The tray each level takes, when one slides out past what stands beside the front. @param {any} x @param {import("./cornerfit.js").CornerAsk["front"]} front */
+    function traysOf(x, front) {
+      const { trays, slide, noTray } = x;
+      const num = (/** @type {unknown} */ v) => typeof v === "number" && Number.isFinite(v);
+      const good = Array.isArray(trays) && trays.length === x.rounds.length && trays.every((b) => b === null || (num(b?.wide) && num(b?.deep))) && slide && [slide.x0, slide.x1, slide.out].every(num);
+      const met = good ? inTheSlide(slide, front, q.things) : "";
+      return {
+        trays: /** @type {Plan["trays"]} */ (good && !met ? trays : x.rounds.map(() => null)),
+        noTray: met ? `One would meet ${met} on its way out.` : typeof noTray === "string" ? noTray : "",
+      };
+    }
     const whole = await offer();
     if ("why" in whole) return { why: `${whole.why}`, ...better };
-    if (t.c.open) return { ...whole, door: null };
+    const filled = (/** @type {Omit<Plan, "door">} */ a) => ({ ...a, inside: insideOf(t, a.rounds, a.trays) });
+    if (t.c.open) return { ...filled(whole), door: null };
     // One door, as the whole front is for: a pair across a corner is two small ones.
     if (whole.leaves.length !== 1) return { why: `Its front is wider than one ${host.fmt(WIDEST)} door.`, ...better };
     const leaf = whole.leaves[0];
@@ -148,7 +164,7 @@ export function createCorner(host) {
       // The door as it will be cut, not the one that was looked for.
       const s = swing(real, ask.front, q.things);
       const off = real.x1 - real.x0 - wide;
-      if (clears(s) && (!near || Math.abs(off) < Math.abs(near.off))) near = { off, plan: { ...a, door: { wide: real.x1 - real.x0, front: leaf.x1 - leaf.x0, hinge, swing: s, stops: swing(real, ask.front, q.pulls).hits } } };
+      if (clears(s) && (!near || Math.abs(off) < Math.abs(near.off))) near = { off, plan: { ...filled(a), door: { wide: real.x1 - real.x0, front: leaf.x1 - leaf.x0, hinge, swing: s, stops: swing(real, ask.front, q.pulls).hits } } };
       if (best.strip <= 0 || (near && Math.abs(near.off) <= 1e-6)) break;
       // Narrower than looked for and still not clear: on by a step, never back to where it was.
       strip += off > 0 || near ? off : step(host.metric()) / 2;
@@ -234,6 +250,15 @@ export function createCorner(host) {
       const len = (/** @type {string} */ id, /** @type {string} */ label, /** @type {number} */ value) => ({ type: /** @type {const} */ ("number"), id, label, value, unit: /** @type {const} */ ("length"), min: 0 });
       const pick = (/** @type {string} */ id, /** @type {string} */ label, /** @type {string} */ value, /** @type {[string, string][]} */ options) => ({ type: /** @type {const} */ ("select"), id, label, value, options: options.map(([v, l]) => ({ value: v, label: l })) });
       const spare = ok?.door?.swing;
+      const eighth = (/** @type {number} */ v) => say(Math.floor(v / (step(host.metric()) / 2) + 1e-6) * (step(host.metric()) / 2));
+      /** What a level can hold. @param {number} wide @param {Plan["trays"][number]} tray @returns {[string, string][]} */
+      const onLevel = (wide, tray) => [
+        ...(wide > 0 ? [/** @type {[string, string]} */ (["turntable", `Turntable, ${say(wide)}`])] : []),
+        ...(tray ? [/** @type {[string, string]} */ (["tray", `Slide-out tray, ${eighth(tray.wide)} x ${eighth(tray.deep)}`])] : []),
+        ["shelf", wide > 0 || tray ? "Plain shelf" : "Plain shelf, too tight for more"],
+      ];
+      /** @param {Plan} a @returns {string[]} */
+      const trayWords = (a) => [a.inside.includes("tray") ? "A tray is a low drawer box. Its runners are on two strips that keep it clear of the open hinge." : "", a.noTray ? `No level takes a slide-out tray: ${a.noTray}` : ""].filter(Boolean);
       const strip = ok?.door ? ok.door.front - ok.door.wide : 0;
       const names = q.gone.map((x) => x.name.split(" · ")[0]);
       return [
@@ -244,13 +269,13 @@ export function createCorner(host) {
         ...(why?.open && !c.open ? [button("cornerOpenFix", "Open shelves instead")] : []),
         ...(ok?.door ? [note("cornerSays", `${say(ok.door.wide)} door, hinged on the ${ok.door.hinge}. ${spare && Number.isFinite(spare.gap) ? `It opens past ${spare.near} with ${say(spare.gap)} to spare.` : "Nothing is in its way."}`,
           [strip > TOL ? `The front is ${say(ok.door.front)}. The ${say(strip)} left is a strip at the free end: without it the door would meet ${spare?.near || "what is beside it"}.` : "",
-            "The door is swung to 110 degrees with its pull on, and keeps 1/4 in from an appliance. Hang a scrap door on the real hinge before you cut it.", ok.inside.includes("turntable") ? "Each turntable is as wide as turns without touching a post or a hinge, and still lifts out through the door." : "", ok.sheet ? `Cut from ${ok.sheet}.` : ""].filter(Boolean).join(" "))] : []),
-        ...(ok?.door?.stops ? [note("cornerStops", `It stops at ${Math.round(ok.door.stops.degrees)} degrees on ${ok.door.stops.name}. Hinge that door on the corner side.`, "", "warning")] : []),
-        ...(ok && !ok.door ? [note("cornerSays", `Open shelves across the corner.${ok.sheet ? ` Cut from ${ok.sheet}.` : ""}`)] : []),
+            "The door is swung to 110 degrees with its pull on, and keeps 1/4 in from an appliance. Hang a scrap door on the real hinge before you cut it.", ok.inside.includes("turntable") ? "Each turntable is as wide as turns without touching a post or a hinge, and still lifts out through the door." : "", ...trayWords(ok), ok.sheet ? `Cut from ${ok.sheet}.` : ""].filter(Boolean).join(" "))] : []),
+        ...(ok?.door?.stops ? [note("cornerStops", `It stops at ${Math.round(ok.door.stops.degrees)} degrees on ${ok.door.stops.name}. Hinge that door on the corner side.${ok.door.stops.degrees < 90 && ok.inside.includes("tray") ? " Its trays need it open to 90." : ""}`, "", "warning")] : []),
+        ...(ok && !ok.door ? [note("cornerSays", `Open shelves across the corner.${ok.sheet ? ` Cut from ${ok.sheet}.` : ""}`, trayWords(ok).join(" "))] : []),
         ...(supposed(host.now().room, c) ? [note("cornerSupposed", "No microwave is drawn over the range, so room is kept for one 30 in wide. Draw yours in Appliances.")] : []),
         len("cornerReach", "Along each wall", c.reach), len("cornerDepth", "Side depth", c.depth), len("cornerHeight", "Height", c.height), len("cornerBottom", "Bottom above floor", c.bottom),
         pick("cornerShelves", "Shelves", `${c.shelves}`, Array.from({ length: SHELVES + 1 }, (_, i) => /** @type {[string, string]} */ ([`${i}`, `${i}`]))),
-        ...(on?.rounds ?? []).map((wide, i) => pick(`cornerLevel_${i}`, levelName(i), on?.inside[i] ?? "shelf", wide > 0 ? [["turntable", `Turntable, ${say(wide)}`], ["shelf", "Plain shelf"]] : [["shelf", "Plain shelf, too tight for a turntable"]])),
+        ...(on?.rounds ?? []).map((wide, i) => pick(`cornerLevel_${i}`, levelName(i), on?.inside[i] ?? "shelf", onLevel(wide, on?.trays[i] ?? null))),
         ...(c.open ? [] : [pick("cornerHinge", "Hinge side", hinge ?? "auto", [["auto", "Widest door"], ["left", "Left"], ["right", "Right"]])]),
         button("cornerMake", edit ? "Update it" : names.length ? `Make it in place of ${listed(names)}` : "Make it", { primary: true, disabled: !ok }),
         ...(edit ? [] : [button("cornerCancel", "Cancel")]),
@@ -275,9 +300,9 @@ export function createCorner(host) {
       else if (id === "cornerShelves" && Number.isInteger(Number(v))) set({ shelves: Math.max(0, Math.min(SHELVES, Number(v))) });
       else if (id.startsWith("cornerLevel_")) {
         const inside = [...t.inside];
-        inside[Number(id.slice(12))] = v === "turntable" ? "turntable" : "shelf";
+        inside[Number(id.slice(12))] = v === "turntable" || v === "tray" ? v : "shelf";
         target = { ...t, inside };
-        if (levels) levels = { ...levels, inside: insideOf(target, levels.rounds) };
+        if (levels) levels = { ...levels, inside: insideOf(target, levels.rounds, levels.trays) };
       } else if (id === "cornerHinge") target = { ...t, hinge: v === "left" || v === "right" ? v : null };
       else if (num !== null && num > 0 && num <= 120 * IN) {
         if (id === "cornerReach") {
@@ -336,9 +361,11 @@ export function createCorner(host) {
         }
         const there = inItsPlace(f, pieces);
         if (there.length) out.push(leftThere(f.name, there));
-        const ask = !f.open && f.leaves?.length ? cornerAsk(room, c) : null;
+        const ask = f.slide || (!f.open && f.leaves?.length) ? cornerAsk(room, c) : null;
         if (!ask) continue;
         const things = doorThings(room, cabs, c);
+        const met = f.slide ? inTheSlide(f.slide, ask.front, things) : "";
+        if (met) out.push({ tone: "error", text: `${f.name}: its trays cannot slide out past ${met}. Select it and choose a turntable or a plain shelf there.` });
         const bad = (f.leaves ?? []).map((l) => swing(l, ask.front, things)).find((s) => !clears(s));
         const stops = bad ? null : (f.leaves ?? []).map((l) => swing(l, ask.front, pullThings(cabs, c)).hits).find(Boolean);
         // Short of square the shelves behind it cannot be reached: that is a fault, not a thing to know.
