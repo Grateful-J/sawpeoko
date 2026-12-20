@@ -672,6 +672,64 @@ A base cabinet cut to the shape of a space no square box fills: behind an angled
 
 **Finish on the saw** cannot cut the decks: a saw makes rectangles. The job sheet names them for the router's profile pass, and no Carbide Create file is written for a sheet that would leave one in it. Use the DXF, or turn that setting off.
 
+### Corner uppers
+
+A void filler that hangs: one deep cabinet across the corner of two rows of uppers, its front at 45 degrees. The same box, parts and build order as a void filler, with these differences:
+
+- **No toe kick.** Its bottom hangs where the uppers beside it do, and it is as tall as they are.
+- **Its backs are its hanging rails**: whole sheets of the cabinet's plywood behind every deck, from its bottom to its top. Screw through them into the studs.
+- **Short posts**, 4 in (100 mm) deep, so what turns or slides inside passes behind them.
+- **1/8 in (3 mm) at a wall**, a starting value: it is screwed to the wall, so only what a corner out of square takes.
+
+- **Open shelves** in place of its door, when asked: no strip, no hinges.
+
+**Turntables** (`turntable.js`, [sources](research/turntable-bearings.md)): each level is a plain shelf or has a turntable on it, cut from the cabinet's own sheet. All in one cabinet are one size, the largest that does both:
+
+- turns with 1/2 in to spare from the sides, the posts, the front and the hinges on either post;
+- goes out through the door opening, tilted, with 1/4 in to spare. So it can come out later without taking a shelf out.
+
+Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made for less. It stands on a bought 5/16 in bearing, 6 in square from 15 in up, else 4 in. No screw holes are cut for it, since bearings differ: the sheet says where its middle goes. Its edge is bare plywood.
+
+**Slide-out trays** (`voidtray.js`, [sources](research/pullout-pantry-sources.md)): a level can hold a low drawer box on Blum runners instead, the pantry cabinet's own tray with its sizes, runner and holes.
+
+- It is as wide as the door opening less the open hinge's room on both sides, and as deep as the space is square behind the opening, less what the next shorter runner leaves.
+- No side is beside it there, so each of its two strips stands on the level's deck, glued, and is screwed to its post. The door's hinges move to miss the strips.
+- All in one cabinet are one size. A level too low, too narrow or too shallow has none to pick, and the panel says why under **Why?**.
+- It comes straight out. Where it would meet the microwave or a cabinet beside the front, there is none to pick.
+- The drawer sheet must suit the runners: one that reads under 11.5 mm is refused, as it is for a drawer.
+
+**How far it reaches** (Room layout, `cornerfit.js`): along both walls to the nearest thing at its height, less what is left beside it, down to the quarter inch (5 mm). Where both walls are longer, 24 in; where what would be left is too little for another cabinet, all of it, as far as a 24 in door goes.
+
+| Left beside | Starts at | Notes |
+|---|---|---|
+| A microwave, a hood, an appliance | 1/2 in | A starting value. |
+| A window | 1 1/2 in | For its trim. A starting value: measure it. |
+
+**Its door** is swung open 110 degrees (a Blum 110 degree hinge) with its pull on, about three places over the hinge, since the hinge moves as it opens. It must meet nothing and keep 1/4 in from an appliance, a starting value. When it does not, a strip at its free end narrows it a quarter inch at a time. A range with no microwave or hood drawn over it is taken to have a 16 1/2 in deep microwave.
+
+**Make one.** Pick **Void** and click the floor in a corner, or pick the wall under **1 · Room** and press **Add corner upper**. The block says how far it reaches, how wide its door is and what that door opens past.
+
+| Control | What it does |
+|---|---|
+| Front | **One wide door**, **Open shelves**, or **Plan only, no parts** (the Diagonal and L-shaped planner). |
+| Along each wall | As big as fits until you type one. Too far is refused, with the reach that fits on a button. |
+| Bottom level, Level 2 ... | **Turntable** or **Slide-out tray**, each with its size, or **Plain shelf**. Behind a door each level with room for one starts with a turntable; open shelves start plain. |
+| Hinge side | **Widest door** tries both sides. |
+| Depth | In line with the upper it comes to, measured from the wall. With none beside it, the project's. |
+| Make it | Says which uppers it takes the place of. They go in the same step, so one undo brings them back. |
+
+Then the room keeps its place: the runs beside it are cut back to it, and what is left up to the window is offered for a cabinet, as any empty run is. Select it to change it. Delete it and **Free the corner** gives the space back.
+
+**The check holds it to the room.** A microwave moved or deeper, so that the door meets it or passes too near: an error, with **Make its door fit**. A neighbour's edge pull the door stops on: an error short of 90 degrees, else a warning, and the neighbour wants its hinges on the corner side. Pulls count only where they are drawn.
+
+Trays a microwave or a neighbour moved since would now stop: an error that names it. Pick a turntable or a plain shelf there.
+
+**Left where it hangs**: fillers, backs or anything else still standing there is named, as it may still be cut. One press selects it, unless it is in a group: then it says which, since selecting it would select the whole group.
+
+With the studs of both walls marked (**Wall measurements**), it is named when its two backs catch fewer than two between them.
+
+A floor filler and a corner upper can share a corner: neither is in the other's way, and no countertop goes over the upper. Not cut yet.
+
 ### Where it shows
 
 - **The model**: end panels, fillers and skins are parts of the cabinet, beside it; an opening is the gap.

@@ -1,3 +1,4 @@
+import type { Leaf } from "./cornerfit.js";
 import type { Cab, Room, V2 } from "./room.js";
 /** What stands beside a space: its outline anticlockwise, its front as someone facing it sees it (null: a half wall), whether it is scribed to as a wall is, and
  * how high a base cabinet's top is above the floor. */
@@ -8,6 +9,14 @@ export interface Filler {
   turn: { left: number; right: number }; fillers: { left: number | null; right: number | null }; shelves: number; hinge: "left" | "right" | null;
   /** Its top above the floor, and how far its doors stand in front of its box. */
   height: number; proud: number;
+  /** Its bottom above the floor, when it hangs on the wall. */
+  bottom?: number;
+  /** Then how tall it is, whether its front is open, and its doors as they swing. */
+  tall?: number; open?: boolean; leaves?: Leaf[];
+  /** What is on each of its levels, the bottom's first; left out, nothing on any. */
+  inside?: ("shelf" | "turntable" | "tray")[];
+  /** Where its trays go when pulled right out: from `x0` to `x1` across its front, `out` in front of it. Left out: it has none. */
+  slide?: { x0: number; x1: number; out: number };
 }
 export interface Space {
   outline: V2[]; wall: boolean[]; front: { at: V2; dir: V2; width: number }; turn: { left: number; right: number };
@@ -17,6 +26,7 @@ export interface Space {
 }
 export const MOST_FRONTS: number;
 export const VOID_BOTTOM: string;
+export function hangs(f: Filler): boolean;
 export function middle(p: V2[]): V2;
 export function besideOf(room: Room, cabs: Cab[], fillers?: Filler[]): Beside[];
 export function spacesAt(room: Room, beside: Beside[], seed: V2): { spaces: Space[]; error: string };

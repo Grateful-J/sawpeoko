@@ -16,7 +16,7 @@ export interface WallData {
   save: (value: unknown) => void;
 }
 const inch = 0.0254;
-const names = { vent:"Round vent", outlet:"Outlet", box:"Rectangle" };
+const names = { vent:"Round vent", outlet:"Outlet", box:"Rectangle", stud:"Stud" };
 type Wall = ReturnType<typeof elevation>;
 
 function Drawing({ wall:e, features, selected }: { wall:Wall; features:Feature[]; selected?:Feature }) {
@@ -40,8 +40,9 @@ function Drawing({ wall:e, features, selected }: { wall:Wall; features:Feature[]
         const b=bounds(f,e);
         return <g key={i} stroke={selected===f?"#ed762e":"#548dd1"} strokeWidth={mark/3} >
           <title>{f.label}</title>
-          {f.kind==="vent" ? <circle cx={b.x} cy={b.y} r={f.width/2}/> : <rect x={b.left} y={b.bottom} width={f.width} height={f.height}/>}
-          <path d={`M${b.x-mark} ${b.y}h${2*mark}M${b.x} ${b.y-mark}v${2*mark}`}/>
+          {f.kind==="stud" ? <rect x={b.left} y={0} width={f.width} height={e.h} fill={selected===f?"#ed762e":"#548dd1"} fillOpacity=".3"/>
+            : f.kind==="vent" ? <circle cx={b.x} cy={b.y} r={f.width/2}/> : <rect x={b.left} y={b.bottom} width={f.width} height={f.height}/>}
+          {f.kind!=="stud" && <path d={`M${b.x-mark} ${b.y}h${2*mark}M${b.x} ${b.y-mark}v${2*mark}`}/>}
         </g>;
       })}
     </g>
@@ -72,21 +73,28 @@ export default function WallSurvey({data,units,back}:{data:WallData;units:UnitSy
   const e=elevation(room,wall), h=readHeights(data.project);
   const here=items.filter(t=>t.wall===wall);
   const invalidIndex=items.findIndex(t=>t.wall>=count || !readSurvey({v:1,features:[t]}) || issue(t,elevation(room,t.wall)));
+  // A stud with no first edge has no place yet: its message is the required-dimensions one, not "keep it on the wall".
+  const unplaced=(t:Feature)=>t.kind==="stud" && !Number.isFinite(t.x);
   const trouble=invalidIndex<0?"":items[invalidIndex].wall>=count?"Choose a wall that still exists.":
-    issue(items[invalidIndex],elevation(room,items[invalidIndex].wall)) || "Enter a name and all required dimensions. For an unknown outlet plate leave both sizes blank.";
+    (unplaced(items[invalidIndex]) ? "" : issue(items[invalidIndex],elevation(room,items[invalidIndex].wall))) || "Enter a name and all required dimensions. For an unknown outlet plate leave both sizes blank.";
   const update=(patch:Partial<Feature>)=>{setError("");setItems(old=>old.map((v,i)=>i===index?{...v,...patch}:v));};
+  // A stud is stored from its smaller edge; with the second edge missing or equal, the width is 0 and it is not saved.
+  const setStud=(first:number,second:number)=>{
+    const both=Number.isFinite(first) && Number.isFinite(second);
+    update({x:both?Math.min(first,second):first,width:both?Math.abs(second-first):0});
+  };
   const add=(kind:Feature["kind"])=>{
     choose(items.length);
     setItems([...items,{kind,label:names[kind],wall,line:e.line,movable:false,width:0,height:0,
-      x:NaN,y:NaN,right:false,ceiling:false,across:0,up:kind==="vent"?-1:0}]);
+      x:NaN,y:kind==="stud"?0:NaN,right:false,ceiling:false,across:kind==="stud"?-1:0,up:kind==="vent"?-1:0}]);
   };
   const positions=(value:number,change:(n:number)=>void,label:string,labels:string[],locked=false)=>
     <label><span>{label}</span><select aria-label={label} value={value} disabled={locked || !!invalid} onChange={ev=>change(+ev.target.value)}>
       {labels.map((l,i)=><option key={i} value={i}>{l}</option>)}</select></label>;
-  const length=(label:string,v:number,set:(n:number)=>void,size=false)=>{
+  const length=(label:string,v:number,set:(n:number)=>void,size=false,off=false)=>{
     const shown=Number.isFinite(v) && (!size || v!==0)?number(v):"";
     return <label><span>{label}</span><input key={index+label+shown} aria-label={label} defaultValue={shown}
-      aria-invalid={invalid===label} disabled={!!invalid && invalid!==label} placeholder={size && f?.kind==="outlet"?"Unknown":"Required"}
+      aria-invalid={invalid===label} disabled={off || (!!invalid && invalid!==label)} placeholder={size && f?.kind==="outlet"?"Unknown":"Required"}
       onKeyDown={ev=>{if(ev.key==="Enter")ev.currentTarget.blur();}} onBlur={ev=>{
         const text=ev.currentTarget.value.trim();
         if(text===shown){setInvalid("");return;}
@@ -116,7 +124,7 @@ export default function WallSurvey({data,units,back}:{data:WallData;units:UnitSy
     <div className="cam-panel wall-editor">
       <div className="wall-tools">
         {items.map((v,i)=><button key={i} className="btn" aria-pressed={index===i} disabled={!!invalid} onClick={()=>choose(i)}>{v.wall+1} · {v.label}</button>)}
-        {(["vent","outlet","box"] as const).map(k=><button key={k} className="btn" disabled={!!invalid} onClick={()=>add(k)}>+ {names[k]}</button>)}
+        {(["vent","outlet","box","stud"] as const).map(k=><button key={k} className="btn" disabled={!!invalid} onClick={()=>add(k)}>+ {names[k]}</button>)}
       </div>
       <div className="wall-view">
         <Drawing wall={e} features={shown} selected={f}/>
@@ -124,7 +132,8 @@ export default function WallSurvey({data,units,back}:{data:WallData;units:UnitSy
           {positions(f?.wall??wall,i=>{pick(i);if(f)update({wall:i,line:elevation(room,i).line,preview:undefined});},"Facing",Array.from({length:count},(_,i)=>"Wall "+(i+1)+" · "+fmt(elevation(room,i).len)))}
           <p>Floor to ceiling {fmt(e.h)}. Measure as you face the wall.</p>
           {m && <p>Teal shows the proposed microwave and service bay. The dashed line marks the range center.</p>}
-          {b && <><b>Center · {fmt(b.x)} from left · {fmt(b.y)} up</b>
+          {b && f?.kind==="stud" && f.width>0 && <b>Center · {fmt(b.x)} from left · {fmt(f.width)} wide</b>}
+          {b && f?.kind!=="stud" && <><b>Center · {fmt(b.x)} from left · {fmt(b.y)} up</b>
             {f?.width ? <p>Across {fmt(b.left)} – {fmt(b.right)}<br/>Height {fmt(b.bottom)} – {fmt(b.top)}</p> : <p>Center only. Check plate and plug access.</p>}</>}
           {!f && <p>Add a feature above to start.</p>}
         </div>
@@ -132,19 +141,23 @@ export default function WallSurvey({data,units,back}:{data:WallData;units:UnitSy
       {f && <>
         <div className="cam-form">
           <label><span>Name</span><input key={"label"+index+f.label} aria-label="Name" defaultValue={f.label} maxLength={80} onBlur={ev=>update({label:ev.target.value})}/></label>
-          {f.kind==="vent"? length("Diameter",f.width,v=>update({width:v,height:v}),true) :
+          {f.kind==="stud" ? <>
+            {positions(+f.right,i=>update(rebase(f,e,{right:!!i,across:i?1:-1})),"Across from",["Left corner","Right corner"])}
+            {length("First edge",f.x,first=>setStud(first,f.width?f.x+f.width:NaN))}
+            {length("Second edge",f.width?f.x+f.width:NaN,second=>setStud(f.x,second),false,!Number.isFinite(f.x))}
+          </> : f.kind==="vent"? length("Diameter",f.width,v=>update({width:v,height:v}),true) :
             <>{length("Width",f.width,width=>update(width?{width}:{width,across:0}),true)}{length("Height",f.height,height=>update(height?{height}:{height,up:0}),true)}</>}
         </div>
-        <div className="cam-form">
+        {f.kind!=="stud" && <div className="cam-form">
           {length("Across",f.x,x=>update({x}))}
           {positions(+f.right,i=>update(rebase(f,e,{right:!!i})),"Across from",["Left corner","Right corner"])}
           {positions(f.across+1,i=>update(rebase(f,e,{across:i-1})),"Across to",["Left edge","Center","Right edge"],!f.width)}
           {length("Vertical",f.y,y=>update({y}))}
           {positions(+f.ceiling,i=>update(rebase(f,e,{ceiling:!!i})),"Vertical from",["Floor","Ceiling"])}
           {positions(f.up+1,i=>update(rebase(f,e,{up:i-1})),"Vertical to",["Bottom","Center","Top"],!f.height)}
-        </div>
+        </div>}
         <div className="wall-actions">
-          <label className="check"><input type="checkbox" checked={f.movable} onChange={ev=>update({movable:ev.target.checked})}/>Can be moved</label>
+          {f.kind!=="stud" && <label className="check"><input type="checkbox" checked={f.movable} onChange={ev=>update({movable:ev.target.checked})}/>Can be moved</label>}
           <button className="btn" onClick={()=>{choose(Math.max(0,index-1));setItems(items.filter((_,i)=>i!==index));setInvalid("");}}>Remove feature</button>
         </div>
         {f.wall===wall && !e.line.every((v,i)=>Math.abs(v-f.line[i])<1e-8) && <button className="btn" onClick={()=>update({line:e.line})}>Confirm this wall</button>}

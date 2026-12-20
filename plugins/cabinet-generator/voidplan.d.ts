@@ -9,6 +9,8 @@ export function dot(a: V2, b: V2): number;
 export function left(d: V2): V2;
 export function along(a: V2, b: V2, k: number): V2;
 export function edge(p: V2[], i: number): Line & { len: number };
+/** A line moved `k` to its left (into the space). */
+export function inset(l: Line, k: number): Line;
 export function area(p: V2[]): number;
 export function inside(p: V2[], x: V2, tol?: number): boolean;
 export function outlineProblem(p: V2[]): string;

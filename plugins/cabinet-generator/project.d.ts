@@ -99,7 +99,7 @@ export function facingPatch(facing: ProjectFacing): { band: true; bandCount: 1; 
 export function heightGrid(metric: boolean): number;
 export function shopPatch(project: { shopStep?: number } | null): { shopStep?: number };
 export function heightsOf(h: Heights, base: "toekick" | "frame", grid?: number): { cabinetTop: number; baseBox: number; upperTop: number; upperHeight: number; tallBox: number };
-export function heightKind(s: { top: string; nailers: string; height: number }): "base" | "wall" | "tall";
+export function heightKind(s: { top: string; nailers: string; height: number; hung?: true }): "base" | "wall" | "tall";
 export function projectHeight(project: { heights?: Heights | null; base: "toekick" | "frame"; grid?: number } | null, kind: "base" | "wall" | "tall"): number | null;
 export function ladderFor<T extends { height: number }>(draft: T, project: { heights?: Heights | null; base: "toekick" | "frame" } | null): T;
 export function ladderSheet<T extends { thickness: number; stock: string }>(draft: T, project: { stocks?: unknown[]; box?: number | null } | null, carcass: number | undefined, start: number): T;

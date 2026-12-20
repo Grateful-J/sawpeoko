@@ -16,6 +16,8 @@ Read 2026-12-03 and 2026-12-04. Trays with no faces, behind a door or in the ope
 
 **Starting values, not a maker's:** the number of trays and shelves, each section's height, and the height of the strip under a runner (twice as tall as the runner's screws are high, so they are in its middle).
 
+**A tray in a cabinet across a corner** has no side to hold its strips, so each stands on the shelf under it, glued along its bottom edge, and is screwed to the post at its front. That is Sawpeoko's own way: no source for it was found, and it has not been built. The strip is as tall as a pantry's, so the runner's screws are where they are there. It is as deep as the runner plus what the pantry leaves behind one.
+
 **The fixed shelf between two sections** is Sawpeoko's rule. No standard that asks for one was found. Retailers' answers about tall pantries describe one between the lower and the upper doors.
 
 ## Also read

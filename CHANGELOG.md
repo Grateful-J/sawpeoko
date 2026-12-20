@@ -4,6 +4,52 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Slide-out trays in corner uppers, 2026-12-19)
+
+- A level of a cabinet cut to a space can hold a slide-out tray on Blum runners, the pantry cabinet's own. Its strips stand on the shelf against the posts, and the door's hinges move to miss them. The assembly sheet draws it and says how it goes in. Cabinets without one are unchanged. Not cut yet.
+
+- A corner upper's panel offers it for each level it fits, with its inside size. Where it would meet the microwave on its way out it is not offered, and the check names one that no longer can.
+
+### Added (Design tip for corner uppers, 2026-12-19)
+
+- With **Tips** on, Room layout says when uppers stop short of a corner one more would fit, with its size. One button opens the corner upper's block there.
+
+### Added (Turntables in corner uppers, 2026-12-19)
+
+- A corner upper's panel has a choice for each level: a turntable, with its size, or a plain shelf. Behind a door every level that has room starts with a turntable. A corner upper already made keeps what it has.
+
+- A level of a cabinet cut to a space can hold a turntable. It is as wide as turns clear of the posts and hinges and still lifts out through the door, down to the quarter inch. The assembly sheet draws it, lists its bearing and says where its middle goes. Cabinets without one are unchanged. Not cut yet.
+
+- Holding tabs can hold a round part: four or more round its rim. Parts with straight edges keep the tabs they had.
+
+### Added (Corner uppers, 2026-12-19)
+
+- The Cabinet generator can cut an upper across a corner: one deep box with one wide door, hung on both walls by its own 3/4 in backs. Floor fillers are unchanged. Not cut yet.
+
+- Its front can be open shelves instead of a door.
+
+- Room layout works out how far it reaches to the window and the microwave, and swings its door past them. A door that would hit, or come within 1/4 in, is narrowed until it clears.
+
+- A corner upper can take the place of the uppers that hang there. They go in the same step, so one undo brings them back.
+
+- The room keeps a corner upper's place: the runs beside it are cut back to it, and the space left up to the window becomes a run to fill.
+
+- What **Void** asks is brought into view when the Room panel was scrolled down.
+
+- The room check finds a corner upper whose door no longer opens past the microwave, or stops on a neighbour's pull. One button makes the door fit.
+
+- Trim and backs left standing where a corner upper hangs are named in the room check, with where to delete them.
+
+- Click a corner with **Void**, or press **Add corner upper** on a wall, then **Make it**. Planning a corner without cutting it is now the choice **Plan only, no parts**.
+
+### Fixed (Home Assistant upgrades, 2026-12-19)
+
+- Sawpeoko 2026.12.19.2223 refreshes the label page after upgrades. A configured domain keeps its guest card link during editor recovery. Shop Mode verifies the phone card before revealing the preview QR.
+
+### Added (Wall studs, 2026-12-19)
+
+- **Wall measurements** take studs: type both edges from a corner. The room check then names each upper that catches too few, one in the middle of a row and two at its end. A corner upper counts the studs on both its walls.
+
 ### Fixed (Home Assistant labels, 2026-12-19)
 
 - Sawpeoko 2026.12.19.1922 prints QR links for the saved part using the existing Home Assistant sidebar. A signed-in phone can update the bench status without pairing. Entering the Home Assistant domain enables read-only guest cards for new labels.

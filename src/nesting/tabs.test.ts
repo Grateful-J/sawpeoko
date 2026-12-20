@@ -149,3 +149,44 @@ describe("a part that cannot be held", () => {
     expect(whyOf(sheet([part("7c", box(300, 300, 40, 40)), part("1", box(500, 500, 400, 400))]))).toEqual(["7c Part: no room for enough tabs clear of its corners, its cuts and the next part."]);
   });
 });
+
+describe("a round part", () => {
+  const round = (cx: number, cy: number, r: number, n = 120): P2[] => Array.from({ length: n }, (_, k) => [cx + r * Math.cos((2 * Math.PI * k) / n), cy + r * Math.sin((2 * Math.PI * k) / n)]);
+  const [R, C] = [206, [400, 500]] as const;
+
+  it("gets four or more on its rim, every way round its middle, none marked as near a corner", () => {
+    for (const ring of [round(C[0], C[1], R), [...round(C[0], C[1], R)].reverse(), round(C[0], C[1], 12 * 12.7)]) {
+      const r = Math.hypot(ring[0][0] - C[0], ring[0][1] - C[1]);
+      const tabs = tabsOf(sheet([part("1", ring, allEdges("shows"))]));
+      expect(tabs.length).toBeGreaterThanOrEqual(4);
+      for (const t of tabs) expect([Math.hypot(t.at[0] - C[0], t.at[1] - C[1]), t.tight, t.to]).toEqual([expect.closeTo(r, 6), false, null]);
+      // No gap round its middle of half a turn: it can neither turn nor tip.
+      const a = tabs.map((t) => Math.atan2(t.at[1] - C[1], t.at[0] - C[0])).sort((x, y) => x - y);
+      expect(Math.max(...a.map((x, i) => (i ? x - a[i - 1] : x + 2 * Math.PI - a[a.length - 1])))).toBeLessThan((150 * Math.PI) / 180);
+    }
+  });
+
+  it("beside a straight part a bit's width away: no tab of one is in the other's way", () => {
+    const ring = round(200 + R, 500, R);
+    const tabs = tabsOf(sheet([part("1", ring, allEdges("shows")), part("2", box(200 + 2 * R + GAP, 300, 400, 400))]));
+    for (const t of tabs) {
+      const other = t.part ? Math.hypot(t.at[0] - 200 - R, t.at[1] - 500) - R : 200 + 2 * R + GAP - t.at[0];
+      // Across the slot from each other, or clear of it.
+      if (t.to !== null) expect(tabs.some((u) => u.part === t.to && Math.hypot(u.at[0] - t.at[0], u.at[1] - t.at[1]) < GAP + 0.1)).toBe(true);
+      else expect(other).toBeGreaterThan(BIT + 4 - 0.5);
+    }
+    expect(on(tabs, 0).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("with a cut too deep all round its rim, or a neighbour on every side, it is refused by its tag", () => {
+    const deep = { box: { x0: 0, y0: 0, x1: 1219, y1: 1219 }, depth: 12 };
+    expect(whyOf(sheet([part("7", round(C[0], C[1], R), allEdges("shows"))], { cuts: [deep] }))).toEqual([expect.stringMatching(/^7 Part: no room for enough tabs/)]);
+    expect(tabsOf(sheet([part("7", round(C[0], C[1], R), allEdges("shows"))], { cuts: [{ ...deep, depth: 9 }] })).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("a shape with corners is not round, however many it has", () => {
+    // 24 sides of 54 mm: each is an edge of its own, its tab at the middle of it.
+    const ring = round(C[0], C[1], R, 24);
+    for (const t of tabsOf(sheet([part("1", ring)]))) expect(Math.hypot(t.at[0] - C[0], t.at[1] - C[1])).toBeLessThan(R - 0.5);
+  });
+});

@@ -1,12 +1,15 @@
 // A void filler (plugins/cabinet-generator/voidplan.js, voidbox.js): a base cabinet cut to the shape of a space. Its parts are read
 // back as solids from their meshes (void.testkit.ts) and held to what a person would check with a tape: no part in another, none at
 // a wall, every deck in its dados, the doors clear of the doors beside them. The sizes of two spaces are worked by hand below.
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { startPulls } from "../cam/project";
-import { besideGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
+import { V20 } from "../cam/v20Stock";
+import { besideGap, buildVoid, hungGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
+import { packVoid, planMakeVoid, unpackVoid } from "../../plugins/cabinet-generator/voidkeep.js";
 import { solidProblem, volumeOf } from "./solids.testkit";
-import { alcove, askOf, bay, bearing, besideCorner, blind, clashes, DEG, holds, IN, moved, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
+import { alcove, askOf, bay, bearing, besideCorner, blind, clashes, corner, DEG, holds, IN, mirror, moved, pieces, planned, project, random, type P2, type Space } from "./void.testkit";
 
 const T = 23 / 32;
 const names = (s: Space) => planned(s).parts.flatMap((p) => p.copies.map((c) => c.name));
@@ -26,7 +29,7 @@ function sound(s: Space, seed: number, over: object = {}, metric = false) {
   const list = pieces(p.parts);
   expect(clashes(list, random(seed)), "one part stands in another").toEqual([]);
   // Nothing at a wall, or at what stands beside the space, but its gap.
-  const gap = (i: number) => (i && s.wall[i] ? wallGap(metric) : besideGap(metric)) / IN;
+  const gap = (i: number) => (i && s.wall[i] ? (s.hang ? hungGap : wallGap)(metric) : besideGap(metric)) / IN;
   for (const q of list) for (const f of q.faces) for (const l of f) for (const [x, y] of l) {
     for (let i = 1; i < s.outline.length; i++) if (y >= 0) expect(inBy(s.outline, i, x, y), `${q.name} at edge ${i}`).toBeGreaterThan(gap(i) - 5e-4);
     if (y < -1e-6) expect(/door|filler/i.test(q.name), `${q.name} is in front`).toBe(true);
@@ -215,6 +218,101 @@ describe("worked by hand", () => {
   });
 });
 
+describe("one that hangs: an upper across the corner", () => {
+  const strip: Space = { ...corner, fillers: { right: 2.25 } };
+  it("closed, clear of itself, of the walls and of the doors beside it, in either hand and with a strip", () => {
+    for (const [k, s] of [corner, strip, mirror(strip), { ...corner, shelves: 0 }].entries()) sound(s, 60 + k);
+    sound(strip, 70, {}, true);
+    sound(strip, 71, { band: true });
+  }, 60_000);
+
+  it("in the thinnest and the thickest sheet on hand", () => {
+    for (const t of [V20.carcass, V20.front]) sound(strip, 72, { thickness: t, frontThickness: t });
+  }, 60_000);
+
+  it("has no toe kick, and hangs where it is asked: its sides and backs from its bottom to its top", () => {
+    const p = planned(strip);
+    const list = pieces(p.parts);
+    expect(list.some((q) => /kick/i.test(q.name))).toBe(false);
+    expect(p.steps.some((s) => s.kind === "kick")).toBe(false);
+    expect(p.frame.translation[2] / IN).toBeCloseTo(54, 9);
+    expect(p.name).toBe("Corner upper 1");
+    for (const q of list.filter((x) => /^Void (back|left post|right post)/.test(x.name))) expect([q.lo[2], q.hi[2]], q.name).toEqual([expect.closeTo(0, 6), expect.closeTo(39, 6)]);
+  });
+
+  it("worked by hand: two whole backs to screw to the walls, 1/8 in off them", () => {
+    const p = planned(strip);
+    const len = (n: string) => p.parts.find((x) => x.name === n)!.blank.map((v) => v / IN);
+    const at = (n: string) => pieces(p.parts).find((x) => x.name === n)!;
+    // A wall's back: 25 1/4 less 1/8 at the other wall and 1/16 and a sheet at its open end. One of the two gives up a sheet more to the other.
+    const whole = 25.25 - 0.125 - 1 / 16;
+    const backs = p.parts.filter((x) => x.name.startsWith("Void back")).map((x) => x.blank[0] / IN).sort((a, b) => b - a);
+    expect(backs).toHaveLength(4);
+    for (const b of backs.slice(0, 2)) { expect(b).toBeLessThanOrEqual(whole + 1e-6); expect(b).toBeGreaterThan(whole - 2 * T - 1e-6); }
+    for (const n of ["Void back 2", "Void back 3"]) expect(len(n)[2]).toBeCloseTo(39, 6);
+    // The corner of the space is 37 1/4 / sqrt 2 behind the front; 1/8 off each of two walls at 45 degrees is 1/8 sqrt 2 nearer.
+    expect(Math.max(at("Void back 2").hi[1], at("Void back 3").hi[1])).toBeCloseTo(37.25 / Math.SQRT2 - 0.125 * Math.SQRT2, 5);
+  });
+
+  it("says where its door is: its hinge side, its faces and its pull, as the meshes have them", () => {
+    for (const s of [strip, mirror(strip)]) for (const hinge of ["left", "right"] as const) {
+      const p = planVoid(readVoid(askOf(s, { hinge })), { draft: defaults(false), project: project(), metric: false });
+      const door = pieces(p.parts).find((q) => q.name === "Door")!;
+      expect(p.leaves).toHaveLength(1);
+      const l = p.leaves![0];
+      expect([l.x0, l.x1, -l.face, -l.back].map((v) => v / IN)).toEqual([door.lo[0], door.hi[0], door.lo[1], door.hi[1]].map((v) => expect.closeTo(v, 4)));
+      expect(l.hinge).toBe(hinge);
+      // The strip is at the other end's side of the door or its own, never over it.
+      const filler = pieces(p.parts).find((q) => /filler$/.test(q.name))!;
+      expect(Math.min(Math.abs(filler.lo[0] - door.hi[0]), Math.abs(door.lo[0] - filler.hi[0]))).toBeCloseTo(0.125, 4);
+    }
+    expect(planned(alcove)).not.toHaveProperty("leaves");
+  });
+
+  it("with no doors: open shelves between its posts, no strip, nothing in front", () => {
+    const { list, ...p } = sound({ ...corner, hang: { ...corner.hang!, open: true } }, 80);
+    expect(list.some((q) => /door|filler|cleat/i.test(q.name))).toBe(false);
+    expect(p.leaves).toEqual([]);
+    expect(p.steps.some((s) => s.kind === "door" || s.kind === "filler")).toBe(false);
+    expect(p.info.opening).toBeGreaterThan(planned(corner).info.opening - 1e-9);
+    const ask = readVoid(askOf({ ...corner, hang: { ...corner.hang!, open: true } }));
+    expect(unpackVoid({ ...packVoid(ask, p.from, false), frame: p.frame })!.ask.hang).toMatchObject({ open: true });
+    expect(thrown(() => readVoid({ ...askOf(corner), hang: { bottom: 1.4, height: 1, open: "yes" } }))).toMatch(/doors/);
+  });
+
+  it("stands clear of the floor: a base cabinet below it is no clash, one at its height is", () => {
+    const at = { draft: defaults(false), project: project(), metric: false, taken: new Set<string>(), fillers: [] };
+    const cab = (z: number, height: number) => ({ id: 1, name: "B1", width: 1, depth: 1, height: height * IN, world: { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [-0.3, 0, z * IN] } }) as never;
+    expect(planMakeVoid(askOf(strip), { ...at, others: [cab(0, 36)] }).name).toBe("Corner upper 1");
+    expect(thrown(() => planMakeVoid(askOf(strip), { ...at, others: [cab(54, 30)] }))).toMatch(/^B1 stands in this space/);
+    const foot = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as P2[];
+    expect(planMakeVoid(askOf(strip), { ...at, others: [], fillers: [{ name: "Void filler 1", foot, lo: 0, hi: 36 * IN }] }).name).toBe("Corner upper 1");
+    expect(thrown(() => planMakeVoid(askOf(strip), { ...at, others: [], fillers: [{ name: "Corner upper 1", foot, lo: 54 * IN, hi: 93 * IN }] }))).toMatch(/already in this space/);
+    expect(thrown(() => planMakeVoid(askOf(alcove), { ...at, others: [], fillers: [{ name: "Corner upper 1", foot, lo: 54 * IN, hi: 93 * IN }] }))).toBeNull();
+  });
+
+  it("is kept with where it hangs, and planned again the same", () => {
+    const ask = readVoid(askOf(strip));
+    const p = planVoid(ask, { draft: defaults(false), project: project(), metric: false });
+    const kept = packVoid(ask, p.from, false);
+    const back = unpackVoid({ ...kept, frame: p.frame })!;
+    expect(back.ask.hang).toEqual({ bottom: expect.closeTo(54 * IN, 6), height: expect.closeTo(39 * IN, 6) });
+    const again = buildVoid(back.ask, back.sizes, back.metric);
+    expect(pieces(again.parts).map((q) => [q.name, ...q.lo, ...q.hi].map((v) => (typeof v === "number" ? Math.round(v * 1e3) / 1e3 + 0 : v)))).toEqual(pieces(p.parts).map((q) => [q.name, ...q.lo, ...q.hi].map((v) => (typeof v === "number" ? Math.round(v * 1e3) / 1e3 + 0 : v))));
+    expect(unpackVoid({ ...kept, frame: p.frame, v: { ...kept.v, u: "54" } })).toBeNull();
+    expect(kept.v.u).toEqual([expect.closeTo(54 * IN, 6), expect.closeTo(39 * IN, 6)]);
+    expect(packVoid(readVoid(askOf(alcove)), planned(alcove).from, false).v).not.toHaveProperty("u");
+  });
+
+  it("refuses a height nobody could hang it at, and one that both hangs and stands", () => {
+    const ask = askOf(corner);
+    for (const hang of [null, {}, { bottom: 0, height: 1 }, { bottom: 54, height: 39 }, { bottom: 1.4, height: NaN }, { bottom: 1.4, height: 0 }, { bottom: "54", height: 1 }])
+      expect(thrown(() => readVoid({ ...ask, hang })), JSON.stringify(hang)).toBe("Say how high it hangs and how tall it is.");
+    expect(thrown(() => readVoid({ ...ask, top: 0.9 }))).toMatch(/not both/);
+    expect(thrown(() => planned({ ...corner, hang: { bottom: 54, height: 2 } }))).toMatch(/\.$/);
+  });
+});
+
 describe("what it is asked", () => {
   const ok = askOf(alcove);
   it("takes a good question, and turns it to where the space is", () => {
@@ -293,6 +391,30 @@ describe("what it is asked", () => {
       expect(door.blank).toEqual(plainDoor.blank);
     }
   });
+  it("one that hangs is opened from below, as any upper is, made, kept and planned again; one that stands from above", () => {
+    const { style: _style, ...before } = startPulls(false);
+    const pulls = { ...before, goldenwarm: { edgeSetback: 0.009, edgeDepth: 0.011, edgeDiameter: 0.0025 } };
+    const at = { draft: defaults(false), project: { ...project(), pulls }, metric: false };
+    // 5 ft tall too: that is a tall cabinet's height, and a tall one is pulled at its side.
+    for (const height of [39, 61]) {
+      const ask = readVoid(askOf({ ...corner, hang: { bottom: 30, height } }));
+      const p = planVoid(ask, at);
+      const kept = unpackVoid({ ...packVoid(ask, p.from, false), frame: p.frame })!;
+      for (const made of [p, buildVoid(kept.ask, kept.sizes, kept.metric)]) {
+        const door = made.parts.find((x) => /door$/i.test(x.name))!;
+        // The pilots, 9 mm up from the door's lower edge, 128 mm apart.
+        const rings = door.mesh.faces.flatMap((f) => f.slice(1)).map((ring) => [0, 2].map((k) => ring.map((i) => door.mesh.positions[i][k] * 1000)).map((v) => [(Math.min(...v) + Math.max(...v)) / 2, Math.max(...v) - Math.min(...v)]));
+        const pilots = rings.filter(([x]) => Math.abs(x[1] - 2.5) < 0.1).map(([x, z]) => [x[0], z[0]]).sort((a, b) => a[0] - b[0]);
+        expect(pilots.map((c) => c[1])).toEqual([expect.closeTo(9, 1), expect.closeTo(9, 1)]);
+        expect(pilots[1][0] - pilots[0][0]).toBeCloseTo(128, 1);
+        const [pull] = pieces(made.shown);
+        expect(pull.hi[2]).toBeLessThan(1);
+        expect(pull.hi[0] - pull.lo[0]).toBeCloseTo(150 / 25.4, 4);
+      }
+    }
+    const [low] = pieces(planVoid(readVoid(askOf(bay)), at).shown);
+    expect(low.lo[2]).toBeGreaterThan(20);
+  });
   it("its doors show the project's lower pulls, each on a door", () => {
     const pulls = { ...startPulls(false), style: { finish: "black" as const, upperDoor: "knob" as const, upperDrawer: "knob" as const, lowerDoor: "arch" as const, lowerDrawer: "cup" as const } };
     for (const s of [bay, blind]) {
@@ -309,5 +431,44 @@ describe("what it is asked", () => {
     const p = planVoid(readVoid(ok), { draft: over, project: project(), metric: false, taken: new Set(["Void filler 1"]) });
     expect(p.name).toBe("Void filler 2");
     expect(p.parts.map((x) => x.name).sort()).toEqual(planned(alcove).parts.map((x) => x.name).sort());
+  });
+});
+
+describe("one that stands on the floor", () => {
+  // Taken from the code before a filler could hang (dev at fcf26353), by this test run there: its parts, frames, steps and settings. A change
+  // here changes what the machine cuts for fillers already in people's kitchens: pin it again only when that is what was meant.
+  const PINNED: Record<string, string> = {
+    "alcove/frame/in": "8250d13c33dc140f",
+    "alcove/frame/mm": "9f7b310abc7b0aa1",
+    "alcove/toekick/in": "f4cd0ab1b72e647d",
+    "alcove/toekick/mm": "72e5342fc6af69d7",
+    "bay/frame/in": "81a12e7ba9fa7360",
+    "bay/frame/mm": "ecaa5992ff8f479d",
+    "bay/toekick/in": "78d45e5927c192fd",
+    "bay/toekick/mm": "7b0c7c4107013a84",
+    "blind end/frame/in": "5145ed0611622e5d",
+    "blind end/frame/mm": "0c5d7991100f0360",
+    "blind end/toekick/in": "054f66a765996e41",
+    "blind end/toekick/mm": "431f2a2a79b0ecd0",
+    "blind end, mirrored/frame/in": "b5da61e18c43f222",
+    "blind end, mirrored/frame/mm": "06fece58369495d8",
+    "blind end, mirrored/toekick/in": "bed7a48770012ca3",
+    "blind end, mirrored/toekick/mm": "ace947249e031ffb",
+    "bay, mirrored/frame/in": "0aeba4ca83788444",
+    "bay, mirrored/frame/mm": "625e4c531b985e98",
+    "bay, mirrored/toekick/in": "e23aa0e7a0d3e747",
+    "bay, mirrored/toekick/mm": "e730b8726cf00d07",
+  };
+  /** To a billionth of a metre: the last bit of a sine differs between processors. */
+  const steady = (_k: string, v: unknown) => (typeof v === "number" ? Math.round(v * 1e9 + 1 / 3) : v);
+  it("is byte for byte what it was before a filler could hang", () => {
+    const got: Record<string, string> = {};
+    for (const [k, s] of Object.entries(besideCorner)) for (const base of ["frame", "toekick"] as const) for (const metric of [false, true])
+      for (const [v, over] of Object.entries({ plain: {}, v20: { thickness: V20.carcass, frontThickness: V20.front }, band: { band: true } })) {
+        const p = planVoid(readVoid(askOf(s)), { draft: { ...defaults(metric), ...over }, project: project(base), metric });
+        const all = got[`${k}/${base}/${metric ? "mm" : "in"}`];
+        got[`${k}/${base}/${metric ? "mm" : "in"}`] = createHash("sha256").update((all ?? "") + v + JSON.stringify(p, steady)).digest("hex").slice(0, 16);
+      }
+    expect(got).toEqual(PINNED);
   });
 });

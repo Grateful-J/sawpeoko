@@ -391,7 +391,9 @@ export function planCabinet(s, metric) {
       return p.error ? p : { ...p, error: bad, parts: [], rows: [] };
     }
   }
-  const p = plan(narrowed || lift ? { ...s, width: s.width - lam.left - lam.right, height: s.height - lift } : s, metric);
+  // What hinges keep off is told from the finished cabinet's bottom, and the carcass is planned from its own.
+  const off = lift && s.keepOff ? { keepOff: s.keepOff.map((x) => ({ z0: x.z0 - lift, z1: x.z1 - lift })) } : {};
+  const p = plan(narrowed || lift ? { ...s, width: s.width - lam.left - lam.right, height: s.height - lift, ...off } : s, metric);
   if (p.error || (!trimUsed(s) && !lift)) return p;
   const t = trimParts(s, metric);
   if (t.error) return { ...p, error: t.error, parts: [], rows: [] };

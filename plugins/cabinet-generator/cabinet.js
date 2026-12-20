@@ -86,7 +86,7 @@ const MM = 0.001;
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
- *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
+ *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hung?: true, keepOff?: { z0: number, z1: number }[], hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
  *   faceMount?: boolean, faceRows?: boolean, facePairBelow?: number, faceReturn?: number, faceGap?: number, faceScrew?: number,
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
@@ -2621,6 +2621,8 @@ function build(s, metric) {
           const rl = rails.find((x) => !(zc + PLATE_HALF <= x.z - s.fit || zc - PLATE_HALF >= x.z + t + s.fit));
           if (rl) return `the ${railWord(rl.name)}`;
           if (strips.some((x) => zc + PLATE_HALF > x.z0 && zc - PLATE_HALF < x.z1)) return "a tray's runner strip";
+          // A cabinet cut to a space has its trays beside this plan, not in it (voidtray.js).
+          if (s.keepOff?.some((x) => zc + PLATE_HALF > x.z0 && zc - PLATE_HALF < x.z1)) return "a tray's runner strip";
           const hole = (/** @type {number} */ d) => ({ axis: /** @type {0} */ (0), at: inner, inward: /** @type {1 | -1} */ (which === "left" ? -1 : 1), center: /** @type {[number, number]} */ ([CUP.plateSetback * MM, zc + (d * CUP.plateSpacing * MM) / 2]), radius: (PLATE_HOLE.dia * MM) / 2, depth: PLATE_HOLE.depth * MM });
           if (overlay && ![-1, 1].every((d) => holeClear(sideSize, prisms, hole(d)))) return "a cut in the side";
           return null;

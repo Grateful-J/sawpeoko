@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { packVoid, planMakeVoid } from "../../plugins/cabinet-generator/voidkeep.js";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
-import { askOf, bay, blind, project, type Space } from "../plugins/void.testkit";
+import { askOf, bay, blind, corner, project, type Space } from "../plugins/void.testkit";
 import type { PacketNode, ReviewInput } from "../review/packet";
 import { checklistSections } from "./checklist";
 import { lKitchen } from "./sample.testkit";
@@ -18,12 +18,12 @@ const IN = 0.0254;
 const print = (f: { bytes: Uint8Array }) => createHash("sha256").update(f.bytes).digest("hex");
 const AT = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] as [number, number, number] };
 /** The sample kitchen with two fillers in it, as the document holds them. */
-function withFillers(spaces: Space[] = [bay, blind]): ReviewInput {
+function withFillers(spaces: Space[] = [bay, blind], extra: object = {}, stock: object = {}): ReviewInput {
   const input = lKitchen();
   const nodes: PacketNode[] = [...input.nodes];
   const voids: Record<string, unknown> = {};
   spaces.forEach((s, i) => {
-    const p = planMakeVoid(askOf(s), { draft: defaults(false), project: project(), metric: false, others: [], fillers: [], taken: new Set() });
+    const p = planMakeVoid(askOf(s, extra), { draft: { ...defaults(false), ...stock }, project: project(), metric: false, others: [], fillers: [], taken: new Set() });
     const id = 500 + i * 50;
     const names = p.parts.flatMap((x) => x.copies.map((c) => c.name ?? x.name));
     const node = (n: number, name: string, parent: number | null): PacketNode => ({ id: n, kind: "instance", name, label: name, definition: n, parent, tag: null, visible: true, xform: AT });
@@ -54,6 +54,74 @@ describe("a void filler's sheet", () => {
     expect(order).toContain(`Lay back ${lay.slice(-1)} (${facts[0].parts.find((p) => p.name === lay)!.letter}) down`);
     expect(order).toContain("Set it in before the cabinets beside it.");
     for (const n of Array.from({ length: facts[0].plan.steps.length }, (_, i) => `${i + 1}`)) expect(said).toContain(n);
+  });
+
+  it("one that hangs says how high, and no floor filler's sheet does", () => {
+    const said = (spaces: Space[]) => { const one = withFillers(spaces); return texts(planPages(one).assembly.slice(planPages(lKitchen()).assembly.length)).map((t) => t.s).join(" "); };
+    expect(said([corner])).toContain("Its bottom hangs 54 above the floor.");
+    expect(said([corner])).not.toContain("Toe kick");
+    expect(said([bay])).not.toContain("hangs");
+  });
+
+  it("turntables are one circle over the bottom, each with its letter, its bearing and where its middle goes; without one the sheet is as it was", () => {
+    const of = (extra: object = {}) => withFillers([corner], extra);
+    const spun = of({ inside: ["turntable", "turntable", "shelf"] });
+    const [v] = voidFacts(spun);
+    const disc = v.parts.find((p) => p.name === "Void turntable")!;
+    const shapes = topView(v, { x: MARGIN, y: 80, w: 300, h: 250 });
+    const letter = shapes.filter((s): s is Extract<Shape, { k: "text" }> => s.k === "text").filter((s) => s.tag === "letter Void turntable");
+    expect(letter.map((l) => l.s)).toEqual([disc.letter]);
+    // The circle: a line for each of its sides, once for both.
+    const [plain] = voidFacts(of());
+    const more = shapes.filter((s) => s.k === "line").length - topView(plain, { x: MARGIN, y: 80, w: 300, h: 250 }).filter((s) => s.k === "line").length;
+    expect(more).toBe(120);
+    const pages = planPages(spun).assembly.slice(planPages(lKitchen()).assembly.length);
+    const said = texts(pages).map((t) => t.s).join(" ");
+    expect(said).toContain(`Tilt turntable 1 (${disc.letter}) and turntable 2 (${disc.letter}) in through the door opening`);
+    expect(said).toContain("Lazy Susan bearing, 6 in square, 5/16 in thick, 500 lb");
+    expect(said).toContain("The circle is a turntable.");
+    expect(v.hardware.find((h) => h.item.startsWith("Lazy Susan"))!.qty).toBe(2);
+    expect(texts(planPages(of()).assembly).map((t) => t.s).join(" ")).not.toMatch(/turntable|circle/i);
+    for (const t of texts(pages)) {
+      expect(t.y).toBeLessThan(PAGE[1]);
+      // A centred line's two ends are on the page's print area: about half its size a letter.
+      if (t.align === "center") expect(t.x - (t.s.length * t.size) / 4).toBeGreaterThan(MARGIN - 1);
+    }
+    const dir = process.env.SAWHORSE_PLANS_OUT;
+    if (dir) { mkdirSync(dir, { recursive: true }); for (const f of planFiles(spun)) writeFileSync(`${dir}/turn ${f.name}`, f.bytes); }
+  });
+
+  it("slide-out trays are one rectangle between the two strips they run on, each strip with its letter, and how both go in", () => {
+    const of = (inside: string[]) => withFillers([corner], { inside }, { drawerThickness: 0.0116 });
+    const input = of(["tray", "tray", "turntable"]);
+    const [v] = voidFacts(input);
+    // A left one and a right one, for each tray.
+    const strips = v.parts.filter((p) => p.name === "Runner strip");
+    expect(strips.map((p) => p.copies.length)).toEqual([2, 2]);
+    const box = { x: MARGIN, y: 80, w: 300, h: 250 };
+    const shapes = topView(v, box);
+    const of2 = (k: "line" | "text", l: Shape[]) => l.filter((s) => s.k === k);
+    const letters = of2("text", shapes) as Extract<Shape, { k: "text" }>[];
+    const own = letters.filter((s) => s.tag === "letter Runner strip");
+    expect(own.map((s) => s.s)).toEqual(strips.map((p) => p.letter));
+    // No two letters on each other.
+    letters.forEach((a, i) => letters.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.tag} and ${b.tag}`).toBeGreaterThan(9)));
+    // One box and two strips more than with the turntable alone, whatever the number of trays.
+    const [alone] = voidFacts(of(["shelf", "shelf", "turntable"]));
+    expect(of2("line", shapes).length - of2("line", topView(alone, box)).length).toBe(12);
+    const pages = planPages(input).assembly.slice(planPages(lKitchen()).assembly.length);
+    const said = texts(pages).map((t) => t.s).join(" ");
+    expect(said).toContain("Circle: turntable. Rectangle: tray.");
+    expect(said).toContain("each against its post and level with the post's front");
+    expect(said).toContain("563H3810B");
+    const without = texts(planPages(of(["shelf", "shelf", "turntable"])).assembly).map((t) => t.s).join(" ");
+    expect(without).not.toMatch(/slide-out tray|runner strip/i);
+    for (const t of texts(pages)) {
+      expect(t.y).toBeLessThan(PAGE[1]);
+      if (t.align === "center") expect(t.x - (t.s.length * t.size) / 4).toBeGreaterThan(MARGIN - 1);
+    }
+    const dir = process.env.SAWHORSE_PLANS_OUT;
+    if (dir) { mkdirSync(dir, { recursive: true }); for (const f of planFiles(input)) writeFileSync(`${dir}/tray ${f.name}`, f.bytes); }
   });
 
   it("the view from above: each standing piece where it stands, and every letter inside the box", () => {
