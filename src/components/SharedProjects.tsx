@@ -10,7 +10,7 @@ type Props = {
   name: string;
   close: () => void;
   share: (name: string) => Promise<boolean>;
-  open: (source: SharedProject, assemble: boolean) => Promise<boolean>;
+  open: (source: SharedProject, destination: "editor" | "shop" | "assembly") => Promise<boolean>;
 };
 
 const explain = (e: unknown) => (e instanceof Error && !["TypeError", "TimeoutError"].includes(e.name) ? e.message : "Check the Home Assistant connection and refresh.");
@@ -184,10 +184,13 @@ export default function SharedProjects({ current, name, close, share, open }: Pr
             )}
           </div>
           <div className="project-actions">
-            <button className="btn" disabled={busy} onClick={() => void run(() => open(p, false))}>
+            <button className="btn" disabled={busy} onClick={() => void run(() => open(p, "editor"))}>
               Open
             </button>
-            <button className="btn" disabled={busy} onClick={() => void run(() => open(p, true))}>
+            <button className="btn primary" disabled={busy} onClick={() => void run(() => open(p, "shop"))}>
+              Shop Mode
+            </button>
+            <button className="btn" disabled={busy} onClick={() => void run(() => open(p, "assembly"))}>
               Assemble
             </button>
             <button className="btn" disabled={busy} onClick={() => void backUp(p)}>

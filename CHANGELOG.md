@@ -14,6 +14,16 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Project setup can fill the shop’s measured birch and finished front sizes. The 11.40 mm drawer sheet stays recorded with a TANDEM fit warning. Saved projects keep their existing measurements.
 
+### Changed (Shop Mode)
+
+- Configure phone links once in Home Assistant. Printing B1 Pro stickers or saving labels for Niimbell or PDF prepares the cards automatically. Scans open read-only on shop Wi-Fi.
+
+- Multi-sticker Niimbell files use less browser storage. The black dots in the print preview stay the same.
+
+- **Home Assistant projects → Shop Mode** opens the saved job on the print computer. Match the export code, step and CNC filename. Print one sheet, a batch in saved order or a single tag. Matching Nesting diagrams open their own labels.
+
+- Open B1 Pro and PDF labels from Nesting. Preview the selected sheet, connect a printer or save its stickers for Niimbell. **Check parts after cutting** explains how to record failures. Live sync setup and phone features are optional.
+
 ### Added (Screw holes, 2026-12-19)
 
 - **Project setup > Router > Screw holes in the waste**: each Carbide Create sheet gets a second file to run first, with holes for #8 screws over the MDF, clear of the T-tracks and every cut. Measure two T-tracks once to turn it on. The run sheet gives the screw's length, marks each hole with an S, and names the corners no screw can reach. The sheets' own files do not change. Not cut yet.

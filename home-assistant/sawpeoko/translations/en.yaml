@@ -1,0 +1,9 @@
+configuration:
+  phone_origin:
+    name: "Phone links on labels"
+    description: "For shop Wi-Fi, enter http://homeassistant.local:8765 and set the network port below to 8765. Use your own server name or LAN IP if needed. Save and restart. Anyone with a link on this network can read the card. Leave empty for plain part codes."
+  allow_direct_editor:
+    name: "Temporary editor recovery"
+    description: "Keep off for phone links. Turning this on exposes the editor without login on the phone port."
+network:
+  8080/tcp: "Phone links only. Use the port from the address above (usually 8765). Keep off the internet."

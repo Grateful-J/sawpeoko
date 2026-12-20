@@ -575,5 +575,5 @@ export function cardHtml(p, mode = "") {
 /** The card for a label this box has not been sent. */
 export function missingHtml() {
   return page("Not on this box · Sawpeoko",
-    `<p class="where none">Not on this box yet</p><p>Open Sawpeoko from Home Assistant's sidebar, then <b>Shop Mode › Parts &amp; labels › Send to phones</b>. Then scan again.</p>`);
+    `<p class="where none">Not on this box yet</p><p>Open Sawpeoko from Home Assistant's sidebar, then <b>Shop Mode › Parts &amp; labels</b> for this batch. Test or refresh the phone link and scan again.</p>`);
 }

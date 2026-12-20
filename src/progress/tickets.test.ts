@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { phoneLink } from "./phones";
-import { assignIds, findTickets, ticket } from "./tickets";
+import { assignIds, findTickets, labelName, ticket } from "./tickets";
 import { ticketPdf } from "./ticketPdf";
 import { readPdf } from "../cutlist/pdf";
 import { readLog, type CutLog, type LogSheet } from "./record";
@@ -63,4 +63,17 @@ it("finds a piece from a scanned link, and prints the link only when asked, leav
   expect(readPdf(linked).text[0]).toContain("I1-LS");
   // The QR's alphanumeric mode takes no lower case: phoneLink is what keeps it there.
   expect(()=>ticketPdf([t],"sixteenth",scan=>"http://box/p/"+scan)).toThrow();
+});
+
+it("isolates an exact tag reprint and keeps the batch, saved step and sheet in downloaded names",()=>{
+  const a=sample(15), b=sample(16);
+  a.file="15 birch - 1 of 10.c2d";
+  a.run={step:22,hash:null,grain:"none",labels:[],tools:[]};
+  b.parts[0].tag="60";
+  const log:CutLog={id:"r",v:1,top:16,rev:1,first:[],at:new Date().toISOString(),sheets:[a,b]};
+  const one=findTickets(log,"#6");
+  expect(one.map(t=>t.s.no)).toEqual([15]);
+  expect(findTickets(log,a.file)).toEqual(one);
+  expect(labelName(one)).toBe("Batch "+a.batch!.slice(0,8).toUpperCase()+" - Step 22 - Sheet 15 - Part 6 - 1 label");
+  expect(labelName(findTickets(log,""))).toBe("Multiple batches - 2 labels");
 });

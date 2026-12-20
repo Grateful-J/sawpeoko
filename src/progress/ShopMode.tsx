@@ -1,4 +1,4 @@
-import { lazy, useMemo, useState } from "react";
+import { lazy, useMemo, useRef, useState } from "react";
 import { Modal } from "../components/Modal";
 import { batchCode } from "../io/batch";
 import { exactU, type Units } from "../nesting/format";
@@ -15,7 +15,7 @@ const PilotReview = lazy(() => import("./PilotReview"));
 const Parts = lazy(() => import("./Parts"));
 const Unload = lazy(() => import("./Unload"));
 const Production = lazy(() => import("./Production"));
-type Props = ProgressProps & { log: CutLog; status: Status; onConfirm: NonNullable<ProgressProps["onConfirm"]>; close: () => void };
+type Props = ProgressProps & { startLabels?: boolean; log: CutLog; status: Status; onConfirm: NonNullable<ProgressProps["onConfirm"]>; close: () => void };
 const title = (s:LogSheet) => (s.kind==="board"?"Board":s.saw?"Track saw":"Sheet") + " #" + s.no;
 const code = (s:LogSheet) => s.batch ? batchCode(s.batch) : "No ID";
 
@@ -37,7 +37,7 @@ function Verify({log}:{log:CutLog}) {
       onChange={e=>{void check(Array.from(e.target.files ?? [])); e.target.value="";}} />
     <p role="status">{busy ? "Checking files…" : result[0]}</p>
     {result.slice(1).map(row=><p key={row} className={row.endsWith(" · Original")?"":"err"}>{row}</p>)}
-    <small>Original means identical bytes when checked. Review layout changes and cut status under Run.</small>
+    <small>Original means identical bytes when checked. Review layout changes and cut status under Sheet plan.</small>
   </section>;
 }
 
@@ -73,47 +73,62 @@ function Setup({sheet:s, units}:{sheet:LogSheet;units:Units}) {
 
 export default function ShopMode(p:Props) {
   const {log,status,close,onConfirm}=p;
-  const [tab,open]=useState("Run");
-  const [selected,pick]=useState<number>();
+  const [tab,setTab]=useState(p.startLabels ? "Parts & labels" : "Sheet plan");
+  const [labelsOpened,keepLabels]=useState(!!p.startLabels);
+  const [sending,wait]=useState(false);
+  const main=useRef<HTMLElement>(null);
+  function open(name:string) {
+    if(name==="Parts & labels") keepLabels(true);
+    setTab(name);
+    if(main.current) main.current.scrollTop=0;
+  }
+  const [selectionRequest,selectSheet]=useState(0);
+  const [selected,pick]=useState<number | undefined>(p.request?.sheet);
   const order=useMemo(()=>exportedRun(log),[log]);
   const ready = new Set(status.ready.map(r=>r.sheet.no));
   const next=order.find(s=>!s.cut);
   const last=[...status.cut].sort((a,b)=>b.cut!.localeCompare(a.cut!))[0];
-  const current=log.sheets.find(s=>s.no===(log.interrupted ?? selected)) ?? next;
+  const current=log.sheets.find(s=>s.no===(log.interrupted ?? selected)) ?? next ?? last ?? log.sheets[0];
   const blocked=!!(p.competing || p.problem || p.busy || status.stale.length || status.questions.length || p.unplaced);
   const pause=(no?:number)=>onConfirm(log,{...log,interrupted:no,rev:log.rev+1,at:new Date().toISOString()});
   return <Modal label="Shop Mode" className="shop-mode cuts" onCancel={close}>
-    <header><strong>Shop Mode</strong><span>{status.done.length} / {status.total} parts</span>
-      <button className="btn" onClick={()=>{close();p.onSave();}} disabled={!p.dirty}>Save project</button>
+    <header><strong>{p.project || "Shop Mode"}</strong><span>{status.done.length} / {status.total} parts cut</span>
+      {p.share && <button className="btn" disabled={sending} onClick={()=>{close();p.share?.();}}>Save to Home Assistant</button>}
+      <button className="btn" onClick={()=>{close();p.onSave();}} disabled={sending || !p.dirty}>Save project</button>
       <button className="btn" onClick={close}>Close</button></header>
-    <nav>{["Run","Verify","Unload","Parts & labels","Assemble","Pilot","Remnants"].map(t=><button key={t} className="btn" aria-pressed={tab===t} onClick={()=>open(t)}>{t}</button>)}</nav>
-    <main>
+    <nav>{["Sheet plan","Parts & labels","Check parts","Assemble","Verify files","Pilot","Remnants"].map(t=><button key={t} className="btn" disabled={sending} aria-pressed={tab===t} onClick={()=>open(t)}>{t}</button>)}</nav>
+    <main ref={main}>
     {blocked && <p className="cuts-stop" role="alert">Review layout, changes or conflicting marks in Progress before cutting.</p>}
     {log.interrupted && <div className="cuts-stop" role="alert">Interrupted #{log.interrupted}. Review stock and CAM before continuing. Never restart a partial sheet from this screen.
       <button className="btn" onClick={()=>pause()}>Reviewed · clear interruption</button></div>}
-    {tab==="Run" && <>
+    {tab==="Sheet plan" && <>
       {last && <p>Last confirmed · {title(last)} · {code(last)} {last.run?.tools.at(-1) && " · Final tool in file "+last.run.tools.at(-1)}</p>}
-      {!order.length && <p>No saved sequence. Choose Include batch index on the next export. For an existing run follow its printed guide.</p>}
+      {!order.length && <p>Use the printed guide for this job. For sheet order and labels, choose Include batch index in Nesting before exporting CNC or Carbide Create files.</p>}
       {order.length>0 && !next && <p>All recorded sheets confirmed. Check Progress for parts awaiting layout.</p>}
-      {next && <button className="btn primary" disabled={blocked || !!log.interrupted || !ready.has(next.no)} onClick={()=>pick(next.no)}>Resume · Step {next.run!.step} · {title(next)}</button>}
+      {order.length>0 && <p>Match the batch and filename to your run sheet. Print the labels, then check each part as it comes off.</p>}
+      {next && current!==next && <button className="btn" disabled={blocked || !!log.interrupted || !ready.has(next.no)} onClick={()=>pick(next.no)}>Back to next · Step {next.run!.step} · {title(next)}</button>}
       {order.length>0 && <select aria-label="Exported run" value={current?.no ?? ""} disabled={!!log.interrupted} onChange={e=>pick(Number(e.target.value))}>
         <option value="" disabled>Review a sheet</option>
-        {order.map(s=><option key={s.no} value={s.no}>{code(s)} · Step {s.run!.step} · {title(s)} · {s.cut?"Confirmed":ready.has(s.no)?s.stock:"Do not cut"}</option>)}
+        {order.map(s=><option key={s.no} value={s.no}>{code(s)} · Step {s.run!.step} · {title(s)} · {s.cut?"Confirmed":ready.has(s.no)?s.file ?? s.stock:"Do not cut"}</option>)}
       </select>}
-      {current && <section key={current.batch+"-"+current.no}>
+      {current?.run && order.includes(current) && <section key={current.batch+"-"+current.no}>
         <h3 title={current.batch}>Batch {code(current)} · {current.cut?"Already confirmed":!ready.has(current.no)?"Do not cut":"Step "+current.run?.step}</h3>
+        <button className="btn primary" onClick={()=>{pick(current.no);selectSheet(n=>n+1);open("Parts & labels");}}>Labels for {title(current)} · B1 Pro or PDF</button>
+        <button className="btn" onClick={()=>{pick(current.no);open("Check parts");}}>Check parts after cutting</button>
         {!current.cut && ready.has(current.no) && !log.interrupted && <button className="btn" onClick={()=>pause(current.no)}>Mark interrupted</button>}
-        <button className="btn" onClick={()=>{pick(current.no);open("Unload");}}>Review unload marks</button>
         <Setup sheet={current} units={p.units}/>
       </section>}
     </>}
-    {tab==="Parts & labels" && <Parts log={log} units={p.units} status={status} commit={onConfirm} book={p.phoneBook}/>}
+    {/* Keep the printer connected while checking parts or looking at the sheet plan. */}
+    {labelsOpened && <div hidden={tab!=="Parts & labels"}>
+      <Parts request={selectionRequest} order={order} busy={sending} wait={wait} initial={current?.no} choose={pick} log={log} units={p.units} status={status} commit={onConfirm} book={p.phoneBook}/>
+    </div>}
     {tab==="Remnants" && p.benchSource && <Remnants log={log} status={status} source={p.benchSource} commit={onConfirm} units={p.units}/>}
     {tab==="Pilot" && (!p.benchSource?.current || blocked || log.interrupted || status.cut.length || status.left.some(r=>r.sheet===null)
       ? <p>Track a fresh, complete uncut kitchen layout before importing.</p>
       : <PilotReview key={log.rev} bench={p.benchSource} log={log} commit={onConfirm} close={close}/>)}
-    {tab==="Verify" && <Verify log={log}/>}
-    {tab==="Unload" && <Unload log={log} status={status} initial={current?.no} commit={onConfirm}/>}
+    {tab==="Verify files" && <Verify log={log}/>}
+    {tab==="Check parts" && <Unload choose={pick} log={log} status={status} initial={current?.no} commit={onConfirm}/>}
     {tab==="Assemble" && p.benchSource && <Production log={log} status={status} source={p.benchSource} commit={onConfirm}/>}
     </main>
   </Modal>;

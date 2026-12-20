@@ -66,6 +66,7 @@ function main() {
   if (!published) fail("Expected a numeric release version in config.yaml.");
   const version = o.release ? published : versionAt(new Date());
   writeFileSync(join(out, "config.yaml"), config.replace(/^version: .*$/m, `version: "${version}"`));
+  cpSync(join(app, "translations"), join(out, "translations"), { recursive: true });
   for (const f of ["Dockerfile", "DOCS.md"]) cpSync(join(app, f), join(out, f));
   for (const f of ["server.mjs", "parts.mjs", "projects.mjs"]) cpSync(join(repo, "packages", "shop-server", f), join(out, f));
   cpSync(dist, join(out, "www"), { recursive: true });

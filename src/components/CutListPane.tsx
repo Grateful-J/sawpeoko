@@ -718,8 +718,8 @@ export function CutListPane(p: CutListPaneProps) {
           <button type="button" className="btn" disabled={!list || empty} onClick={p.onPrint} title="Print the cut list report">
             Print
           </button>
-          <button type="button" className="btn" disabled={!list || empty} onClick={p.onLabels} title="One label per row of this list, with its quantity (Avery 5160 size). For one per piece, with its number and cabinet: the PDF in Nesting">
-            Labels
+          <button type="button" className="btn" disabled={!list || empty} onClick={p.onLabels} title="One label per row of this list, with its quantity (Avery 5160 size). For individual stickers, use Shop Mode in Nesting">
+            Labels by row
           </button>
         </div>
         <div className="cut-controls">
