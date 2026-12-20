@@ -8,6 +8,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The phone card store is written through to the disk, and a send that cannot be kept leaves the read-only cards already on labels. Before, the old cards were removed first.
 
+- **Clear flag** in Phone updates puts a piece a phone marked Broken or Needs re-pass back to Open, from the computer. Its note stays and the change is in Report history.
+
 ### Fixed (Laminate under a corner upper, 2026-12-20)
 
 - The shopping list and the laminate sheets have the underside of a corner upper at its real size. Before, they had a strip 4 in deep, the size of the plain cabinet its door was planned with. No part and no cut changes, and a corner upper already in a room is put right the next time it is changed.

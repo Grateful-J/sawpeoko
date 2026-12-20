@@ -666,6 +666,28 @@ describe("phone reports", () => {
     expect((await call(cards,"POST",path,update,auth)).status).toBe(403);
   });
 
+  it("clears a flag from the sidebar back to Open, keeping its note and the history, and refuses what is not flagged", async () => {
+    const parts = partsStore(join(dir,"clear"));
+    const phoneOrigin = "http://shop.local:8765";
+    const phones = phoneAccess();
+    const sidebar = await serve(shopHandler(root,{parts,phones,send:true,phoneOrigin}));
+    const cards = await serve(shopHandler(root,{parts,phones,direct:true,phoneOrigin}));
+    await parts.send(job([part(1,{state:"Planned"})],{phone:phoneOrigin}));
+    await parts.send(job([part(2,{state:"Confirmed"})],{job:"Bath",phone:phoneOrigin}));
+    await parts.report("Kitchen",code(1),(await parts.find(code(1)))!.sent,"","Broken","Chipped edge");
+    const admin = (body: object) => call(sidebar,"POST","/api/bench",JSON.stringify(body));
+    const cleared = await admin({action:"clear",job:"Kitchen",scan:code(1)});
+    expect(cleared.status).toBe(200);
+    expect(JSON.parse(cleared.text).reports[code(1)]).toMatchObject({state:"Open",note:"Chipped edge"});
+    expect((await parts.find(code(1)))!.report!.state).toBe("Open");
+    expect(JSON.parse((await admin({action:"history",job:"Kitchen"})).text).entries.map((e: { state: string }) => e.state)).toEqual(["Open","Broken"]);
+    expect((await admin({action:"clear",job:"Bath",scan:code(1)})).status).toBe(409);
+    expect((await admin({action:"clear",job:"Bath",scan:code(2)})).status).toBe(409);
+    expect((await admin({action:"clear",job:"Kitchen",scan:"nope"})).status).toBe(409);
+    expect((await admin({action:"clear",job:"Kitchen"})).status).toBe(409);
+    expect((await call(cards,"POST","/api/bench",JSON.stringify({action:"clear",job:"Kitchen",scan:code(1)}))).status).toBe(404);
+  });
+
   it("preserves exact-piece reports on resend, rejects stale forms and never transfers a report to a replacement", async () => {
     const data = join(dir,"reports");
     const store = partsStore(data);

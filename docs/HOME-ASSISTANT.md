@@ -83,7 +83,7 @@ Older direct LAN links such as `http://homeassistant.local:8765` still use **Pho
 ### Recall a job
 
 1. Save the project with its indexed cut record using **File → Home Assistant projects…**. Open that same revision or a newer one with the same job on any signed-in device.
-2. Open **Shop Mode → Parts & labels → Phone reports → Phone updates**. Current reports load automatically. **Refresh reports** checks for later changes. **Report history** shows every saved status, note, time, part reference and rack for the job, newest first. Use **Older reports** for the next 50. This works with the phone port off.
+2. Open **Shop Mode → Parts & labels → Phone reports → Phone updates**. Current reports load automatically. **Refresh reports** checks for later changes. **Report history** shows every saved status, note, time, part reference and rack for the job, newest first. Use **Older reports** for the next 50. This works with the phone port off. **Clear flag** beside a broken piece or one that needs another pass puts it back to Open on every phone, with its note kept and the change in the history.
 3. Under **NIIMBOT B1 Pro**, choose **Save roll and layout**. Reopening the printer loads these choices for this job. Check the physical roll and reconnect the printer.
 
 The server keeps the 50 most recently sent jobs as active QR cards with their instructions. Use **Test phone link** on an older job to restore its cards. The same QR recalls its latest report. Old reports and printer choices survive card rotation. Copies of a project retaining the same job ID share its history and printer choices.
