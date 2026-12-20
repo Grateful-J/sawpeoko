@@ -3227,7 +3227,6 @@ function makeVoid(data) {
     }
     const name = old?.name ?? p.name;
     const batch = model.batch(old ? `Refit ${name}` : `Make ${name}`);
-    for (const c of gone) batch.delete({ node: c.id });
     const frame = compose(invert(await contextFrame()), p.frame);
     const parts = [...p.parts, ...p.shown];
     const items = addParts(batch, parts, frame, (await materialsToAdd())(sheetsOf(p.sizes)));
@@ -3238,6 +3237,8 @@ function makeVoid(data) {
       carryOver(batch, ref, old.node);
       batch.delete({ node: old.id });
     }
+    // Last, as a rebuilt cabinet's old one goes: deleted before the new parts are made, the step is refused.
+    for (const c of gone) batch.delete({ node: c.id });
     /** @type {import("sawhorse").BatchResult} */
     let result;
     try {

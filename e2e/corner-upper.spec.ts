@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clickPt, cutRows, drawRoom, fld, hint, note, q, roomAction, roomPanel, selectCabinet, solidsNow, start, topNames } from "./kitchen";
+import { clickPt, cutRows, drawRoom, drawRunA, fld, hint, note, q, roomAction, roomPanel, selectCabinet, solidsNow, start, topNames } from "./kitchen";
 
 // The whole flow of a corner upper in the app: a corner clicked with the Void tool, made from the block at the top of the Room panel, changed from
 // it, taken away and its place freed, and one opened from a wall's own button. Its shape is held in src/plugins/cabinet-void.test.ts, its
@@ -83,4 +83,37 @@ test("from a wall's own button, over one that was only planned", async ({ page }
   await page.keyboard.press("Escape");
   await roomAction(page, "diagonalLeft").click();
   await expect(roomAction(page, "cornerMake")).toHaveText("Update it");
+});
+
+test("in place of an upper that hangs in the corner, in one step: one undo brings it back", async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page, true);
+  await drawRoom(page, 72, 60);
+  await drawRunA(page, "20");
+  await page.keyboard.press("Escape");
+  await roomAction(page, "addUppers").click();
+  const fill = page.locator(`[data-panel="${roomPanel}"] [data-action^="fillRun_"]`).first();
+  await fill.click();
+  await expect(hint(page)).toContainText(/Run B: 1 cabinet/);
+  const upper = (await topNames(page)).find((n) => n.startsWith("B1"))!;
+  expect(upper).toBeTruthy();
+  const before = await cutRows(page);
+
+  await tool(page, "void").click();
+  await clickPt(page, [10, 10, 0]);
+  await expect(roomAction(page, "cornerMake")).toHaveText("Make it in place of B1");
+  await roomAction(page, "cornerMake").click();
+  await expect(hint(page)).toContainText("Made Corner upper 1.");
+  const names = await topNames(page);
+  expect(names).toContain("Corner upper 1");
+  expect(names.filter((n) => n.startsWith("B1"))).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath("in-place.png") });
+  // The room keeps its place in a step of its own, after the one that made it.
+  await page.keyboard.press("Escape");
+  await expect(async () => {
+    await page.keyboard.press("Control+z");
+    expect(await topNames(page)).toContain(upper);
+  }).toPass({ timeout: 10_000 });
+  expect(await topNames(page)).not.toContain("Corner upper 1");
+  expect(await cutRows(page)).toEqual(before);
 });

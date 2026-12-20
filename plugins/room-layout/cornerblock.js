@@ -201,7 +201,7 @@ export function createCorner(host) {
       const pick = (/** @type {string} */ id, /** @type {string} */ label, /** @type {string} */ value, /** @type {[string, string][]} */ options) => ({ type: /** @type {const} */ ("select"), id, label, value, options: options.map(([v, l]) => ({ value: v, label: l })) });
       const spare = ok?.door?.swing;
       const strip = ok?.door ? ok.door.front - ok.door.wide : 0;
-      const names = q.gone.map((x) => x.name);
+      const names = q.gone.map((x) => x.name.split(" · ")[0]);
       return [
         note("cornerHead", `${edit ? edit.name : "Corner upper"} · ${say(c.reach)} along ${walls}`),
         pick("cornerFront", "Front", c.open ? "open" : "door", [["door", "One wide door"], ["open", "Open shelves"], ...(edit ? [] : [/** @type {[string, string]} */ (["plan", "Plan only, no parts"])])]),
