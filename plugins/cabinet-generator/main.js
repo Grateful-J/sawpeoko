@@ -58,6 +58,7 @@ import { runUnder, solidBlocker, stripBox } from "./runfill.js";
 import { frameOver, overFridgeSpace } from "./overfridge.js";
 import { overRowOffer, selectedOf, standingIn } from "./overrowplan.js";
 import { planMake, runOffers } from "./runmake.js";
+import { buildVoid } from "./voidbox.js";
 import { footprint as voidFoot, packVoid, planMakeVoid, unpackVoid, voidOffers, VOIDS } from "./voidkeep.js";
 import { bareRanges, doorHit, openMicrowaves, frontLines, notChecked, obstaclesOf, pullRoom, pullsOf, roomWall, wholeAppliances } from "./clearance.js";
 
@@ -3197,7 +3198,7 @@ async function listVoids() {
   return list.map((v) => ({
     id: v.id, name: v.name, by: v.by, outline: v.foot, wall: v.ask.wall, width: v.ask.width, turn: v.ask.turn, fillers: v.ask.fillers, shelves: v.ask.shelves, hinge: v.ask.hinge,
     height: v.world.translation[2] + v.sizes.height, proud: doorThick(v.sizes) + doorStandOff(v.sizes),
-    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]], ...(v.ask.hang ? { bottom: v.world.translation[2] } : {}),
+    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]], ...(v.ask.hang ? { bottom: v.world.translation[2], tall: v.sizes.height, open: !!v.ask.hang.open, leaves: buildVoid(v.ask, v.sizes, v.metric).leaves ?? [] } : {}),
   }));
 }
 
@@ -3217,8 +3218,16 @@ function makeVoid(data) {
       if (extra.length) throw new Error(holdsText(old.name, extra, "delete the filler yourself"));
     }
     const p = planMakeVoid(data, { draft, project: snap.project, metric: metric(), others, fillers: list.filter((v) => v !== old), taken: new Set(snap.nodes.map((n) => n.name ?? n.label)) });
+    // Cabinets it takes the place of go in the same step, so one undo brings them back. One that holds something else is not ours to delete.
+    const gone = others.filter((c) => p.gone.some((g) => g.id === c.id));
+    for (const c of gone) {
+      if (c.node.parent != null || c.node.locked) throw new Error(`Unlock ${c.name} and take it out of its group first.`);
+      const extra = await strangersIn(snap, c.kept, c.owner, true);
+      if (extra.length) throw new Error(holdsText(c.name, extra, "delete the cabinet yourself"));
+    }
     const name = old?.name ?? p.name;
     const batch = model.batch(old ? `Refit ${name}` : `Make ${name}`);
+    for (const c of gone) batch.delete({ node: c.id });
     const frame = compose(invert(await contextFrame()), p.frame);
     const parts = [...p.parts, ...p.shown];
     const items = addParts(batch, parts, frame, (await materialsToAdd())(sheetsOf(p.sizes)));

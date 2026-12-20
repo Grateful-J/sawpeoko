@@ -102,23 +102,30 @@ export const footprint = (outline, world) => outline.map(([x, y]) => { const p =
 
 /**
  * "make-void": the filler for checked data, refused where a cabinet already stands in the space. `others` the cabinets in the model;
- * `fillers` the other fillers' places, and from where to where each is above the floor (left out: from the floor up). Throws the one line. @param {unknown} data
+ * The question may name cabinets it takes the place of (`instead`, their ids): the ones that stand in the space are `gone`, and any other still
+ * stops it. `fillers` the other fillers' places, and from where to where each is above the floor (left out: from the floor up). Throws the one line. @param {unknown} data
  * @param {{ draft: import("./cabinet.js").Sizes, project: import("./project.js").Project | null, metric: boolean, others: import("./row.js").Cab[], fillers: { name: string, foot: V2[], lo?: number, hi?: number }[], taken: Set<string> }} at
  */
 export function planMakeVoid(data, at) {
   const ask = readVoid(data);
   const made = planVoid(ask, at);
   const foot = footprint(ask.outline, ask.frame);
+  const instead = data && typeof data === "object" ? /** @type {{ instead?: unknown }} */ (data).instead ?? [] : [];
+  if (!Array.isArray(instead) || instead.length > MOST_ASKED || !instead.every((x) => Number.isSafeInteger(x))) throw new Error("Say which cabinets it takes the place of.");
+  /** @type {import("./row.js").Cab[]} */
+  const gone = [];
   const lo = ask.hang?.bottom ?? 0;
   const hi = lo + made.sizes.height;
   for (const c of at.others) {
     const z = c.world.translation[2];
     if (z >= hi - 1e-4 || z + c.height <= lo + 1e-4) continue;
     const box = /** @type {V2[]} */ ([[0, 0], [c.width, 0], [c.width, c.depth], [0, c.depth]]);
-    if (!clearBy(foot, footprint(box, c.world))) throw new Error(`${c.name} stands in this space. Move it, then click the space again.`);
+    if (clearBy(foot, footprint(box, c.world))) continue;
+    if (instead.includes(c.id)) gone.push(c);
+    else throw new Error(`${c.name} stands in this space. Move it, then click the space again.`);
   }
   for (const f of at.fillers) if ((f.lo ?? 0) < hi - 1e-4 && (f.hi ?? Infinity) > lo + 1e-4 && !clearBy(foot, f.foot)) throw new Error(`${f.name} is already in this space. Select it to change it.`);
-  return { ...made, ask, by: noteOf(data && typeof data === "object" ? /** @type {{ by?: unknown }} */ (data).by : "") };
+  return { ...made, ask, gone, by: noteOf(data && typeof data === "object" ? /** @type {{ by?: unknown }} */ (data).by : "") };
 }
 
 /** Two footprints apart, or touching within 1 mm: a space read off a cabinet's own side. @param {V2[]} p @param {V2[]} q */

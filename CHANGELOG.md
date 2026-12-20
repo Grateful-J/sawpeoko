@@ -12,6 +12,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Room layout works out how far it reaches to the window and the microwave, and swings its door past them. A door that would hit, or come within 1/4 in, is narrowed until it clears.
 
+- A corner upper can take the place of the uppers that hang there. They go in the same step, so one undo brings them back.
+
 ### Fixed (Home Assistant labels, 2026-12-19)
 
 - Sawpeoko 2026.12.19.1922 prints QR links for the saved part using the existing Home Assistant sidebar. A signed-in phone can update the bench status without pairing. Entering the Home Assistant domain enables read-only guest cards for new labels.
