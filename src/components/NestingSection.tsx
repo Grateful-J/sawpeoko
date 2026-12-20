@@ -20,6 +20,8 @@ import { minutesText } from "../nesting/cutTime";
 import { bitName, LAYER_ZERO, narrowestText, orderSummary, stepBefore, stepText, type JobSheet } from "../nesting/jobsheet";
 import type { Grain, NestAlgorithm, Nesting, NestSettings, Placement, StockPiece } from "../kernel/types";
 import { parseLength, type UnitSystem } from "../lib/units";
+import type { LogSheet } from "../progress/record";
+import { unit } from "../progress/shape";
 import type { Layout } from "../progress/useCuts";
 import { diagram } from "../nesting/diagram";
 import { handWorkLegend, KERF_MAX, nestProblems, type HandWork } from "../nesting/cnc";
@@ -32,6 +34,7 @@ import { exactU, ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU
 
 export interface NestingSectionProps {
   onReview?: () => void;
+  shop?: { sheets: LogSheet[]; open: (sheet?:number) => void };
   nesting: Nesting | null;
   focus?: CutFocus | null;
   defaultOrder?: import("../cam/project").CutOrder;
@@ -727,6 +730,23 @@ function FewerSheets({ n, on, set, busy }: { n: Nesting; on: boolean; set: (on: 
 export function NestingSection(p: NestingSectionProps) {
   const n = p.nesting;
   const browse = useDiagrams(p);
+  // An edited nest can reuse a number from a different export. Offer a direct
+  // shortcut only for the saved placement, with full eligibility checked in Shop.
+  const saved = useMemo(() => {
+    const indexed = p.shop?.sheets.filter(s=>s.batch) ?? [];
+    const byNo = new Map(indexed.map(s=>[s.no,s]));
+    const matching = new Set<number>();
+    for(const piece of p.nesting?.pieces ?? []) {
+      const s=byNo.get(piece.index);
+      if(s && piece.kind===s.kind && !!piece.saw===!!s.saw && piece.stock===s.stock &&
+         s.parts.length===piece.placements.length && piece.placements.every((q,i)=>{
+           const a=s.parts[i];
+           return a.tag===q.tag && [q.x,q.y,q.dx,q.dy].every((v,j)=>unit(v)===a.at[j]);
+         })) matching.add(s.no);
+    }
+    return {indexed:!!indexed.length,matching};
+  },[p.shop?.sheets,p.nesting]);
+  const indexBox = useRef<HTMLInputElement>(null);
   const [indexed, setIndexed] = useState(false);
   // The part last clicked in a diagram: its grain can be set under that diagram.
   const [picked, setPicked] = useState<string | null>(null);
@@ -771,6 +791,15 @@ export function NestingSection(p: NestingSectionProps) {
           </button>
         ) : null}
       </header>
+      {saved.indexed ? <div className="nest-unplaced">
+        <button type="button" className="btn primary" onClick={()=>p.shop?.open()}>B1 Pro & PDF labels</button>
+        <p className="note">Shop Mode uses the saved batch. Save the project to keep its sheet order and part IDs.</p>
+      </div> : n?.pieces.length && (p.onCnc || p.onC2d) ? <p className="note">
+        <button type="button" className="linkish" onClick={() => {
+          indexBox.current?.scrollIntoView({block:"center"});
+          indexBox.current?.focus();
+        }}>Set up Shop Mode labels</button> · For B1 Pro or PDF, include the batch index when saving CNC or Carbide Create files.
+      </p> : null}
       {p.layout ? (
         <label className="cut-find" data-testid="lay-out">
           Lay out
@@ -1026,6 +1055,9 @@ export function NestingSection(p: NestingSectionProps) {
                   {pieceYield(piece, r)}
                   {piece.guillotine ? "" : " · not all straight cuts"}
                 </small>
+                {saved.matching.has(piece.index) && <button type="button" className="linkish" onClick={()=>p.shop?.open(piece.index)}>
+                  Labels for {piece.kind==="board"?"board":"sheet"} {piece.index}
+                </button>}
                 {p.sheetTimeOf && piece.kind === "sheet" && !piece.saw ? <SheetTimeTag key={`${n.hash}:${piece.index}`} piece={piece} load={p.sheetTimeOf} /> : null}
                 {p.jobSheetOf && piece.kind === "sheet" && !piece.saw ? (
                   <button
@@ -1125,10 +1157,13 @@ export function NestingSection(p: NestingSectionProps) {
       )}
       {n?.pieces.length && (p.onCnc || p.onC2d) ? (
         <label className="check" title="Add a folder ID and list each part by cabinet, sheet and file for Carbide Create or CNC files.">
-          <input type="checkbox" checked={indexed} onChange={(e) => setIndexed(e.currentTarget.checked)} />
-          Include batch index
+          <input ref={indexBox} type="checkbox" checked={indexed} onChange={(e) => setIndexed(e.currentTarget.checked)} />
+          Include batch index · Shop Mode labels & sheet order
         </label>
       ) : null}
+      {saved.indexed && <button type="button" className="btn primary" onClick={()=>p.shop?.open()}>
+        Open saved batch · B1 Pro & PDF labels
+      </button>}
       {p.onSvg && p.onDxf && p.onPdf ? (
         <div className="btnrow" data-blocked={off ? "true" : undefined}>
           <button type="button" className="btn" disabled={off || !n || !n.pieces.length} onClick={() => p.onSvg?.(null)} title={why("Save every piece's cutting diagram as an SVG drawing (one file each, 1:1 in mm)")}>

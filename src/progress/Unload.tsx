@@ -6,7 +6,7 @@ import type { CutLog } from "./record";
 import type { Status } from "./status";
 import "./Unload.css";
 
-type Props = { initial?: number; log: CutLog; status: Status; commit: (was: CutLog, next: CutLog) => void };
+type Props = { choose?: (no:number)=>void; initial?: number; log: CutLog; status: Status; commit: (was: CutLog, next: CutLog) => void };
 type Plan = Awaited<ReturnType<typeof identity>>;
 type Link = { origin: string; key: string };
 const storeKey = (job: string) => "shop-unload-v1/" + job;
@@ -25,13 +25,17 @@ export default function Unload(p: Props) {
   return <Board {...p} plan={plan.data} key={plan.data.job} changing={p.log !== plan.log} />;
 }
 
-function Board({ initial, log, status, commit, plan, changing }: Props & { plan: Plan; changing: boolean }) {
+function Board({ initial, choose, log, status, commit, plan, changing }: Props & { plan: Plan; changing: boolean }) {
   const storage = storeKey(plan.job);
   const [book, setBook] = useState<Book | null>(null);
   const [error, setError] = useState("");
   const [link, setLink] = useState<Link | null>(null);
   const [sync, setSync] = useState("");
   const [at, setAt] = useState<number | undefined>(initial);
+  function select(no:number) {
+    setAt(no);
+    choose?.(no);
+  }
   const current = useRef<Book | null>(null);
 
   // One synchronous save holds both the displayed edit and its outgoing message.
@@ -49,7 +53,7 @@ function Board({ initial, log, status, commit, plan, changing }: Props & { plan:
     const changed = (e: StorageEvent) => {
       if (!e.key || e.key === storage) {
         setLink(null);
-        setError("Storage changed in another tab. Close and reopen Unload parts.");
+        setError("Storage changed in another tab. Close and reopen part checks.");
       }
     };
     window.addEventListener("storage", changed);
@@ -83,7 +87,7 @@ function Board({ initial, log, status, commit, plan, changing }: Props & { plan:
         const next = receive(b, data);
         if (next.cursor !== b.cursor || !b.origin) {
           try { save({ ...next, origin: link.origin }); }
-          catch { setError("Could not save shared marks. Check storage and reopen Unload parts."); return; }
+          catch { setError("Could not save shared marks. Check storage and reopen part checks."); return; }
         }
         if (next.pending.length || next.marks.length - b.marks.length === PAGE) {
           if (start.pending.length && next.cursor === start.cursor) throw new Error();
@@ -127,14 +131,14 @@ function Board({ initial, log, status, commit, plan, changing }: Props & { plan:
   const complete = canMark && count === marks.length && count > 0;
   function record(id: string, v: string) {
     try { save(tick(book!, id, v)); return true; }
-    catch { setError("Mark not saved. Check storage and reopen Unload parts."); return false; }
+    catch { setError("Mark not saved. Check storage and reopen part checks."); return false; }
   }
   function confirm() {
     if (!complete || current.current !== book) return;
     const next = confirmSheet(log, sheet, marks, new Date());
     if (!record(key + ".done", "!" + marks)) return;
     commit(log, next);
-    setAt(sheet.no);
+    select(sheet.no);
   }
   function publishChecked() {
     if (!sheet.cut || current.current !== book) return;
@@ -144,35 +148,15 @@ function Board({ initial, log, status, commit, plan, changing }: Props & { plan:
         if (marks[i] !== row.local[i]) b = tick(b, key + "." + i, row.local[i]);
       }
       save(tick(b, key + ".done", "!" + row.local));
-    } catch { setError("Correction not saved. Check storage and reopen Unload parts."); }
+    } catch { setError("Correction not saved. Check storage and reopen part checks."); }
   }
   const other = rows.filter(r => r.review || (!r.sheet.cut && r.signed));
   return <div className="cuts-now unload" data-testid="unload">
-    {link ? <div>Shop sync · On <button type="button" className="btn" onClick={() => { setLink(null); setSync(""); }}>Disconnect</button></div> :
-      <details>
-        <summary>Shop sync · Off{book.pending.length ? " · " + book.pending.length + " local" : ""}</summary>
-        <form onSubmit={e => {
-          e.preventDefault();
-          const form = new FormData(e.currentTarget);
-          try {
-            const origin = endpoint(String(form.get("origin")));
-            if (book.origin && book.origin !== origin) { setSync("Use the original Worker for this job."); return; }
-            const secret = String(form.get("secret")).trim();
-            if (secret.length < 32) throw new Error();
-            setSync("Connecting…");
-            setLink({ origin, key: secret });
-          } catch { setSync("Check the HTTPS origin and shop key (32 or more characters)."); }
-        }}>
-          <p>Share this job’s unload marks and confirmations while this panel is open. Both computers need the same saved plan.</p>
-          <label>Worker URL<input type="url" name="origin" required defaultValue={book.origin} /></label>
-          <label>Shop key<input type="password" name="secret" required autoComplete="off" /></label>
-          <button className="btn">Connect</button>
-        </form>
-      </details>}
-    {sync && <small role="status">{sync}</small>}
-    {link && <small> · {book.pending.length} pending</small>}
-    {other.length > 0 && <p role="alert">{other.map(r => <button type="button" key={r.key} className="linkish" onClick={() => setAt(r.sheet.no)}>#{r.sheet.no} · {r.label}</button>)}</p>}
-    <label>Unloading<select value={sheet.no} onChange={e => setAt(Number(e.target.value))}>
+    <h3>Check parts after cutting</h3>
+    <p>Match the batch and filename. As you take each piece off, mark it <b>Good</b> or <b>Failed</b>. Tap again to undo.</p>
+    <p>Confirm the sheet to record the cut and queue failed pieces for replacement. Save the project to keep the results.</p>
+    {other.length > 0 && <p role="alert">{other.map(r => <button type="button" key={r.key} className="linkish" onClick={() => select(r.sheet.no)}>#{r.sheet.no} · {r.label}</button>)}</p>}
+    <label>Sheet or board<select value={sheet.no} onChange={e => select(Number(e.target.value))}>
       {rows.map(r => <option key={r.key} value={r.sheet.no}>{r.sheet.kind === "board" ? "Board" : "Sheet"} {r.sheet.no} · {r.label} · {r.sheet.stock}</option>)}
     </select></label>
     <div className="cuts-file">{sheet.batch && "Batch " + batchCode(sheet.batch) + " · "}{sheet.file ?? sheet.stock}</div>
@@ -188,6 +172,39 @@ function Board({ initial, log, status, commit, plan, changing }: Props & { plan:
     </li>)}</ul>
     {sheet.cut && (review || !signed) && <button type="button" className="btn" onClick={publishChecked}>Share this project’s checked result</button>}
     {canMark && <button type="button" className="btn primary" disabled={!complete} onClick={confirm}>{review ? "Confirm reviewed sheet" : "Confirm sheet"}</button>}
-    <p className="note">Only local confirmation updates Progress and the recut queue. Save the project afterward.</p>
+    {canMark && <p className="note">Until you confirm, checks stay in this browser unless you connect below.</p>}
+    {link ? <div>Shop sync · On <button type="button" className="btn" onClick={() => { setLink(null); setSync(""); }}>Disconnect</button></div> :
+      <details>
+        <summary>Shop sync · Share live checks on two computers (optional)</summary>
+        <p>For a handoff, save the project after confirming and open that revision on the next device. Home Assistant projects work without this service.</p>
+        <details><summary>Set up a Cloudflare Worker</summary>
+          <ol>
+            <li>Install Wrangler and sign in to Cloudflare. In the repository’s <code>shop-sync</code> folder run <code>wrangler login</code> and <code>wrangler d1 create shop-marks</code>.</li>
+            <li>Copy <code>wrangler.example.toml</code> to <code>wrangler.toml</code>. Fill in the database ID and list the app origins in <code>SHOP_ORIGINS</code>, separated by commas. This window uses <code>{location.origin}</code>.</li>
+            <li>Run <code>wrangler d1 execute shop-marks --remote --file=./schema.sql</code>, then <code>wrangler deploy</code>.</li>
+            <li>Run <code>wrangler secret put SHOP_KEY</code>. Use at least 32 random letters and digits. Anyone with the key can submit marks for known jobs.</li>
+          </ol>
+          <p>Test with a spare project first. Verify the Worker address before entering the key. This browser remembers the first successful address for this job.</p>
+        </details>
+        <form onSubmit={e => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          try {
+            const origin = endpoint(String(form.get("origin")));
+            if (book.origin && book.origin !== origin) { setSync("Use the original Worker for this job."); return; }
+            const secret = String(form.get("secret")).trim();
+            if (secret.length < 32) throw new Error();
+            setSync("Connecting…");
+            setLink({ origin, key: secret });
+          } catch { setSync("Check the HTTPS origin and shop key (32 or more characters)."); }
+        }}>
+          <p>Open the same saved project on both computers. Enter the Worker’s HTTPS address without a path and the same shop key on each. Keep both panels open until the pending count is zero. Confirm locally on each computer.</p>
+          <label>Worker URL<input type="url" name="origin" required defaultValue={book.origin} /></label>
+          <label>Shop key<input type="password" name="secret" required autoComplete="off" /></label>
+          <button className="btn">Connect</button>
+        </form>
+      </details>}
+    {sync && <small role="status">{sync}</small>}
+    {link && <small> · {book.pending.length} pending</small>}
   </div>;
 }

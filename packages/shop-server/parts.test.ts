@@ -70,7 +70,7 @@ describe("part cards", () => {
     expect((await call(lan, "GET", "/p/" + code(1).toLowerCase())).status).toBe(200);
     expect((await call(lan, "GET", "/P/" + code(2))).text).toContain("No rack saved");
     const missing = await call(lan, "GET", "/P/" + code(3));
-    expect([missing.status, missing.text.includes("Send to phones")]).toEqual([404, true]);
+    expect([missing.status, missing.text.includes("Test or refresh")]).toEqual([404, true]);
     for (const path of ["/P/", "/P", "/P/SHOP-12", "/P/%3Cscript%3E"]) expect((await call(lan, "GET", path)).status).toBe(404);
     expect((await call(lan, "POST", "/P/" + code(1))).status).toBe(405);
   });

@@ -28,15 +28,17 @@ export const ticketsOf = (sheets:LogSheet[]) => sheets.flatMap(s=>s.parts.map(p=
 
 export function findTickets(log:CutLog, query:string, tickets=ticketsOf(log.sheets)) {
   const q=query.trim().toUpperCase();
-  // A label printed after Send to phones holds a link to its card (phones.ts): a scanner types that.
+  // A scanner may type a phone link (phones.ts) or a plain part code.
   const code=/^HTTPS?:\/\/[^/]+\/P\/(SHOP-[0-9A-F]+)$/.exec(q)?.[1] ?? (q.startsWith("SHOP-") ? q : "");
   const printed=/^(SHEET|BOARD)\s+(\d+)\s*·?\s*#(.+)$/.exec(q);
+  const tag=/^#([0-9]+[A-Z]*)$/.exec(q);
   const batch=/^BATCH ([0-9A-F]{8})$/.exec(q);
   return tickets.filter(t=>{
     if(code) return t.scan===code;
     if(printed) return (t.s.kind==="board")===(printed[1]==="BOARD") && t.s.no===Number(printed[2]) && t.p.tag.toUpperCase()===printed[3];
+    if(tag) return t.p.tag.toUpperCase()===tag[1];
     if(batch) return t.s.batch?.slice(0,8).toUpperCase()===batch[1];
-    return [t.ref,t.role,t.p.shop?.part,t.p.shop?.kit,t.p.cab,t.p.name,t.s.stock,t.p.material,log.places?.[t.key],log.places?.[t.bag]]
+    return [t.ref,t.role,t.s.file,t.p.shop?.part,t.p.shop?.kit,t.p.cab,t.p.name,t.s.stock,t.p.material,log.places?.[t.key],log.places?.[t.bag]]
       .some(v=>v?.toUpperCase().includes(q));
   });
 }
@@ -72,4 +74,14 @@ export function assignIds(sheets:LogSheet[], previous:LogSheet[], n:Nesting, own
       part.shop={kit,part:id,link};
     }
   }
+}
+
+// Derive download names only from validated IDs and numbers. User-entered
+// project, cabinet and file names need not be valid filesystem paths.
+export function labelName(rows:Ticket[]) {
+  const {s,p}=rows[0];
+  const batch=s.batch && rows.every(t=>t.s.batch===s.batch) ? "Batch "+batchCode(s.batch) : "Multiple batches";
+  const sheet=rows.every(t=>t.s===s) ? " - "+(s.run ? "Step "+s.run.step+" - " : "")+(s.kind==="board"?"Board ":"Sheet ")+s.no : "";
+  const tag=rows.length===1 && /^[a-z0-9]+$/i.test(p.tag) ? " - Part "+p.tag : "";
+  return batch+sheet+tag+" - "+rows.length+(rows.length===1?" label":" labels");
 }

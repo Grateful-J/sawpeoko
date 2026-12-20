@@ -127,7 +127,7 @@ test("the bookshelf's cut list: rows, totals, grain and stock, hidden parts, sel
   expect(pdf.name).toBe("Untitled cut list.pdf");
   expect(pdf.bytes.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
   expect(pdf.bytes.toString("latin1")).toContain("(Cut list: Untitled) Tj");
-  const labels = await save(page, "Labels");
+  const labels = await save(page, "Labels by row");
   expect(labels.name).toBe("Untitled labels.pdf");
   expect(labels.bytes.toString("latin1")).toContain("(3/4 \\327 11 1/4 \\327 71 1/4 in) Tj");
 
