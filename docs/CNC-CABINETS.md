@@ -683,6 +683,13 @@ A void filler that hangs: one deep cabinet across the corner of two rows of uppe
 
 - **Open shelves** in place of its door, when asked: no strip, no hinges.
 
+**Turntables** (`turntable.js`, [sources](research/turntable-bearings.md)): each level is a plain shelf or has a turntable on it, cut from the cabinet's own sheet. All in one cabinet are one size, the largest that does both:
+
+- turns with 1/2 in to spare from the sides, the posts, the front and the hinges on either post;
+- goes out through the door opening, tilted, with 1/4 in to spare. So it can come out later without taking a shelf out.
+
+Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made for less. It stands on a bought 5/16 in bearing, 6 in square from 15 in up, else 4 in. No screw holes are cut for it, since bearings differ: the sheet says where its middle goes. Its edge is bare plywood.
+
 **How far it reaches** (Room layout, `cornerfit.js`): along both walls to the nearest thing at its height, less what is left beside it, down to the quarter inch (5 mm). Where both walls are longer, 24 in; where what would be left is too little for another cabinet, all of it, as far as a 24 in door goes.
 
 | Left beside | Starts at | Notes |

@@ -6,6 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Turntables in corner uppers, 2026-12-19)
 
+- A level of a cabinet cut to a space can hold a turntable. It is as wide as turns clear of the posts and hinges and still lifts out through the door, down to the quarter inch. The assembly sheet draws it, lists its bearing and says where its middle goes. Cabinets without one are unchanged. Not cut yet.
+
 - Holding tabs can hold a round part: four or more round its rim. Parts with straight edges keep the tabs they had.
 
 ### Added (Corner uppers, 2026-12-19)
