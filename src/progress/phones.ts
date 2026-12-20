@@ -46,11 +46,14 @@ export async function findShop(base = document.baseURI): Promise<Shop | null> {
     if (!r.ok || !/^application\/json\b/.test(r.headers.get("content-type") ?? "")) return null;
     const v: unknown = await r.json();
     if (!v || typeof v !== "object") return null;
-    const { send, phone, parts, fixed, bench, records, panel, guest } = v as Record<string, unknown>;
+    const { send, phone, parts, fixed, bench, records, panel, guest, directCards } = v as Record<string, unknown>;
     if (typeof send !== "boolean" || !Number.isSafeInteger(parts)) return null;
     const route = panel === true && fixed === true && send ? haPanel()?.path : undefined;
     if (panel !== undefined && !route) return null;
     const address = route && phone === null ? phoneAddress(new URL(base).origin) : typeof phone === "string" ? phoneAddress(phone) : null;
+    // Never infer a bare /P/ link from a hostname or an older server response.
+    if (fixed && send && !route && (directCards !== true || !address?.startsWith("http://"))) return null;
+    if (route && phone !== null && guest !== true) return null;
     if (guest !== undefined && (guest !== true || !route || !phone)) return null;
     if (fixed !== undefined && (fixed !== true || send !== !!address)) return null;
     return { send, phone: address, ...(route ? { panel: route } : {}), ...(guest ? {guest:true} : {}), parts: parts as number, ...(fixed ? { fixed: true } : {}), ...(fixed && records === true ? { records: true } : {}),

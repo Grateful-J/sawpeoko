@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Home Assistant upgrades, 2026-12-19)
+
+- Sawpeoko 2026.12.19.2223 refreshes the label page after upgrades. A configured domain keeps its guest card link during editor recovery. Shop Mode verifies the phone card before revealing the preview QR.
+
 ### Added (Wall studs, 2026-12-19)
 
 - **Wall measurements** take studs: type both edges from a corner. The room check then names each upper that catches too few, one in the middle of a row and two at its end.

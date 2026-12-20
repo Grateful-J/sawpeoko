@@ -1,6 +1,6 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
 name: Sawpeoko
-version: "2026.12.19.1922"
+version: "2026.12.19.2223"
 url: "https://github.com/Grateful-J/sawpeoko/blob/main/docs/HOME-ASSISTANT.md"
 slug: sawpeoko
 description: Shapeoko cabinets, shared projects, B1 Pro labels and optional paired phone reports.
