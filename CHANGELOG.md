@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Plugins and files, 2026-12-20)
+
+- A plugin .zip that lists the same file twice is refused, with the file's name. Before, the second copy quietly replaced the first.
+
 ### Fixed (Laminate under a corner upper, 2026-12-20)
 
 - The shopping list and the laminate sheets have the underside of a corner upper at its real size. Before, they had a strip 4 in deep, the size of the plain cabinet its door was planned with. No part and no cut changes, and a corner upper already in a room is put right the next time it is changed.
