@@ -78,12 +78,14 @@ With matching assembly plans, the picture shows where the piece goes. Swipe for 
 
 **Complete** means ready for assembly. **Broken** and **Needs re-pass** flag the piece for inspection and hide the steps until resolved. **Open** clears the bench flag after review. A project hold still takes priority. These reports never confirm sheet progress, mark a cabinet assembled or create a toolpath.
 
+At the computer, Shop Mode shows **Phone reports · N to check** in its header on every tab while a piece is marked Broken or Needs re-pass. Press it for the list. The piece's row under **Parts & storage** carries the report and its note.
+
 Older direct LAN links such as `http://homeassistant.local:8765` still use **Phone updates → Pair a phone** for edits. Each paired browser can report on one job for eight hours. **Unpair all** revokes that job's codes and access. Restarting the server ends all pairings. Saved reports survive restarts. A replacement piece starts clean.
 
 ### Recall a job
 
 1. Save the project with its indexed cut record using **File → Home Assistant projects…**. Open that same revision or a newer one with the same job on any signed-in device.
-2. Open **Shop Mode → Parts & labels → Phone reports → Phone updates**. Current reports load automatically. **Refresh reports** checks for later changes. **Report history** shows every saved status, note, time, part reference and rack for the job, newest first. Use **Older reports** for the next 50. This works with the phone port off.
+2. Open **Shop Mode → Parts & labels → Phone reports → Phone updates**. Current reports load automatically. **Refresh reports** checks for later changes. **Report history** shows every saved status, note, time, part reference and rack for the job, newest first. Use **Older reports** for the next 50. This works with the phone port off. **Clear flag** beside a broken piece or one that needs another pass puts it back to Open on every phone, with its note kept and the change in the history.
 3. Under **NIIMBOT B1 Pro**, choose **Save roll and layout**. Reopening the printer loads these choices for this job. Check the physical roll and reconnect the printer.
 
 The server keeps the 50 most recently sent jobs as active QR cards with their instructions. Use **Test phone link** on an older job to restore its cards. The same QR recalls its latest report. Old reports and printer choices survive card rotation. Copies of a project retaining the same job ID share its history and printer choices.

@@ -4,6 +4,18 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Phone reports you can see and clear, 2026-12-20)
+
+- The phone card store is written through to the disk, and a send too big to keep is refused before any read-only card is removed. Before, the cards already on labels were removed first and the send then refused.
+
+- **Clear flag** in Phone updates puts a piece a phone marked Broken or Needs re-pass back to Open, from the computer. Its note stays and the change is in Report history.
+
+- Shop Mode's header shows **Phone reports · N to check** on every tab while a phone has a piece marked Broken or Needs re-pass, and one press opens the list. The piece's own row shows the report and its note. Before, reports were three folds deep in Parts & labels.
+
+- A phone on the shop's network that is not paired sees **Report this piece** on the card, which says where the pairing code comes from. Read-only guest cards are unchanged.
+
+- Parts & labels opens faster on a whole kitchen: it draws the first 100 pieces and **Show all** brings the rest. Search, printing and the count cover every piece as before.
+
 ### Fixed (Checks that misread a corner upper, 2026-12-20)
 
 - Project setup's Check, **Check assembly** and the review file no longer say a corner upper is not square to its run, overlaps its neighbour or makes the run too short. They read it as a cabinet standing off a run; the Room panel never did. No part and no cut changes.

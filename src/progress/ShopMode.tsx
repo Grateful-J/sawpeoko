@@ -1,4 +1,4 @@
-import { lazy, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "../components/Modal";
 import { batchCode } from "../io/batch";
 import { exactU, type Units } from "../nesting/format";
@@ -8,6 +8,9 @@ import type { Status } from "./status";
 import type { ProgressProps } from "./ProgressSection";
 import { exportedRun, inspectFolder } from "./run";
 import { Registration } from "./Registration";
+import { findShop } from "./phones";
+import { ticketsOf } from "./tickets";
+import { fetchFlags, flagged, type Flags } from "./phoneFlags";
 import "./ShopMode.css";
 
 const Remnants = lazy(() => import("./Remnants"));
@@ -77,6 +80,15 @@ export default function ShopMode(p:Props) {
   const [labelsOpened,keepLabels]=useState(!!p.startLabels);
   const [sending,wait]=useState(false);
   const main=useRef<HTMLElement>(null);
+  // Phones report to the shop server, not to this file: ask it here, so a flagged piece shows on every tab.
+  const [flags,setFlags]=useState<Flags|null>(null);
+  const [reportsRequest,askReports]=useState(0);
+  useEffect(()=>{
+    const stop=new AbortController();
+    void findShop().then(shop=>shop?.records ? fetchFlags(log.id,stop.signal) : null).then(found=>{ if(!stop.signal.aborted) setFlags(found); });
+    return ()=>stop.abort();
+  },[log.id]);
+  const toCheck=useMemo(()=>flagged(flags,ticketsOf(log.sheets).map(t=>t.scan)),[flags,log.sheets]);
   function open(name:string) {
     if(name==="Parts & labels") keepLabels(true);
     setTab(name);
@@ -93,6 +105,7 @@ export default function ShopMode(p:Props) {
   const pause=(no?:number)=>onConfirm(log,{...log,interrupted:no,rev:log.rev+1,at:new Date().toISOString()});
   return <Modal label="Shop Mode" className="shop-mode cuts" onCancel={close}>
     <header><strong>{p.project || "Shop Mode"}</strong><span>{status.done.length} / {status.total} parts cut</span>
+      {toCheck>0 && <button className="btn" disabled={sending} onClick={()=>{open("Parts & labels");askReports(n=>n+1);}}>Phone reports · {toCheck} to check</button>}
       {p.share && <button className="btn" disabled={sending} onClick={()=>{close();p.share?.();}}>Save to Home Assistant</button>}
       <button className="btn" onClick={()=>{close();p.onSave();}} disabled={sending || !p.dirty}>Save project</button>
       <button className="btn" onClick={close}>Close</button></header>
@@ -121,7 +134,7 @@ export default function ShopMode(p:Props) {
     </>}
     {/* Keep the printer connected while checking parts or looking at the sheet plan. */}
     {labelsOpened && <div hidden={tab!=="Parts & labels"}>
-      <Parts request={selectionRequest} order={order} busy={sending} wait={wait} initial={current?.no} choose={pick} log={log} units={p.units} status={status} commit={onConfirm} book={p.phoneBook}/>
+      <Parts request={selectionRequest} order={order} busy={sending} wait={wait} initial={current?.no} choose={pick} log={log} units={p.units} status={status} commit={onConfirm} book={p.phoneBook} flags={flags} onFlags={setFlags} reportsRequest={reportsRequest}/>
     </div>}
     {tab==="Remnants" && p.benchSource && <Remnants log={log} status={status} source={p.benchSource} commit={onConfirm} units={p.units}/>}
     {tab==="Pilot" && (!p.benchSource?.current || blocked || log.interrupted || status.cut.length || status.left.some(r=>r.sheet===null)
