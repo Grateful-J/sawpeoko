@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Phone cards, 2026-12-19)
+
+- The shop server keeps the phone card's page in its own file, packed with the app. Cards look the same.
+
 ### Released (Home Assistant, 2026-12-19)
 
 - Sawpeoko 2026.12.19.1826 includes saved run labels, B1 Pro printing from a local HTTP address, HTTPS phone links and the optional measured drawer fit. See the app changelog for upgrade steps.
