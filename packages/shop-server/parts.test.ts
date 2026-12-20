@@ -117,6 +117,15 @@ describe("part cards", () => {
     expect(JSON.parse((await call(sidebar, "GET", "/api/shop")).text).parts).toBe(0);
   });
 
+  it("tells an unpaired phone on the shop network where the code comes from, and nothing else", async () => {
+    const store = partsStore(join(dir, "how-to-pair"));
+    await store.send(job([part(1, { state: "Planned" })]));
+    const p = (await store.find(code(1)))!;
+    expect(cardHtml(p)).not.toContain("Report this piece");
+    expect(cardHtml(p, "", "", true)).toContain("Report this piece");
+    expect(cardHtml(p, "edit", "", true)).not.toContain("Report this piece");
+  });
+
   it("keeps only the fields it knows", () => {
     const s = sendable(job([{ ...part(1), extra: "<b>", map: { w: 2, h: 1, x: 0, y: 0, pw: 1, ph: 1, z: 9 } }]));
     expect(s.parts[0]).toEqual({ ...part(1), map: { w: 2, h: 1, x: 0, y: 0, pw: 1, ph: 1 } });
@@ -643,6 +652,7 @@ describe("phone reports", () => {
     const path = "/P/"+code(1);
     expect((await call(cards,"POST","/api/bench",'{}',form)).status).toBe(404);
     expect((await call(cards,"GET",path,undefined,form)).text).not.toContain("<form");
+    expect((await call(cards,"GET",path,undefined,form)).text).toContain("Report this piece");
     expect(JSON.parse((await call(sidebar,"GET","/api/shop")).text).bench).toBe(true);
     const recovery = await serve(shopHandler(root,{parts,send:true,phoneOrigin}));
     expect(JSON.parse((await call(recovery,"GET","/api/shop")).text).bench).toBeUndefined();

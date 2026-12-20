@@ -307,7 +307,7 @@ async function partRoutes(req, res, pathname, o) {
     const mode = panel ? "edit" : access?.mode(p.job, req.headers.cookie) ?? "";
     // A login page can also return 200. Confirm the exact saved card.
     if (o.send || (o.direct && mode !== "edit")) res.setHeader("X-Sawpeoko-Card", scan);
-    html(req, res, 200, cardHtml(p, mode, panel ? panelForm : ""), !!mode, panel);
+    html(req, res, 200, cardHtml(p, mode, panel ? panelForm : "", !!access && mode === ""), !!mode, panel);
     return true;
   }
   return false;

@@ -12,6 +12,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Shop Mode's header shows **Phone reports · N to check** on every tab while a phone has a piece marked Broken or Needs re-pass, and one press opens the list. The piece's own row shows the report and its note. Before, reports were three folds deep in Parts & labels.
 
+- A phone on the shop's network that is not paired sees **Report this piece** on the card, which says where the pairing code comes from. Read-only guest cards are unchanged.
+
 ### Fixed (Laminate under a corner upper, 2026-12-20)
 
 - The shopping list and the laminate sheets have the underside of a corner upper at its real size. Before, they had a strip 4 in deep, the size of the plain cabinet its door was planned with. No part and no cut changes, and a corner upper already in a room is put right the next time it is changed.
