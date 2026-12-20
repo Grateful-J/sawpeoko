@@ -28,7 +28,7 @@ export interface ProgressProps {
   project?: string;
   share?: () => void;
   clearRequest?: () => void;
-  /** Each cabinet's assembly for the phone cards (Shop Mode, Send to phones), made from the model when asked. */
+  /** Each cabinet's assembly for the phone cards in Shop Mode, made from the model when asked. */
   phoneBook?: MakeBook;
   competing?: CutLog | null;
   dirty: boolean;

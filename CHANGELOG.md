@@ -6,6 +6,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Changed (Shop Mode)
 
+- Configure phone links once in Home Assistant. Printing B1 Pro stickers or saving labels for Niimbell or PDF prepares the cards automatically. Scans open read-only on shop Wi-Fi.
+
 - Multi-sticker Niimbell files use less browser storage. The black dots in the print preview stay the same.
 
 - **Home Assistant projects → Shop Mode** opens the saved job on the print computer. Match the export code, step and CNC filename. Print one sheet, a batch in saved order or a single tag. Matching Nesting diagrams open their own labels.

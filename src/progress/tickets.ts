@@ -28,7 +28,7 @@ export const ticketsOf = (sheets:LogSheet[]) => sheets.flatMap(s=>s.parts.map(p=
 
 export function findTickets(log:CutLog, query:string, tickets=ticketsOf(log.sheets)) {
   const q=query.trim().toUpperCase();
-  // A label printed after Send to phones holds a link to its card (phones.ts): a scanner types that.
+  // A scanner may type a phone link (phones.ts) or a plain part code.
   const code=/^HTTPS?:\/\/[^/]+\/P\/(SHOP-[0-9A-F]+)$/.exec(q)?.[1] ?? (q.startsWith("SHOP-") ? q : "");
   const printed=/^(SHEET|BOARD)\s+(\d+)\s*·?\s*#(.+)$/.exec(q);
   const tag=/^#([0-9]+[A-Z]*)$/.exec(q);

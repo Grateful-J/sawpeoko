@@ -191,7 +191,7 @@ async function managePhones(req, res, parts, phones) {
   const reports = await parts.reports(input.job);
   if (input.action === "refresh") return json(res, 200, {reports:reports ?? {}});
   if (!phones) return end(res, 404);
-  if (!reports) return say(res, 404, "Send these parts to phones first.");
+  if (!reports) return say(res, 404, "Choose Test phone link or print a sticker first.");
   if (input.action === "revoke") phones.revoke(input.job);
   else if (input.action !== "invite") return end(res, 400);
   json(res, 200, { reports, code: input.action === "invite" ? phones.invite(input.job) : undefined });

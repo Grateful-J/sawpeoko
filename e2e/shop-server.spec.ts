@@ -201,17 +201,25 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await first.locator("summary").click();
   await first.getByLabel("Piece rack").fill("A3");
   await first.getByRole("button", { name: "Save location" }).first().click();
-  await mode.getByText("Phone cards & reports (optional)").click();
-  const address = mode.getByLabel("Phone address");
-  await expect(address).toHaveValue(`http://${HOST}:${cards}`);
-  await expect(address).not.toBeEditable();
-  await expect(mode).toContainText("Send, then print");
-  await mode.getByRole("button", { name: "Send to phones" }).click();
-  // The cabinet's steps go with the parts: the project open is the one the batch was cut from.
-  await expect(mode.getByRole("status").first()).toContainText(/^Sent \d+ parts with their assembly steps\./);
-  await expect(mode).toContainText(`Labels open on a phone at http://${HOST}:${cards}.`);
+  await expect(mode.getByLabel("Phone address")).toHaveCount(0);
+  await expect(mode.getByRole("button", {name:"Send to phones"})).toHaveCount(0);
+  await expect(mode.getByRole("button", {name:"Test phone link"})).toBeVisible();
+  // Never write a label pointing at a missing card on a failed publish.
+  await page.route("**/api/parts", route=>route.fulfill({status:503,body:"Card store offline"}),{times:1});
+  await mode.getByRole("button",{name:"Save for Niimbell"}).click();
+  await expect(mode).toContainText("Could not save for Niimbell. Card store offline");
+  const [stickers,published]=await Promise.all([
+    page.waitForEvent("download"),page.waitForResponse("**/api/parts"),
+    mode.getByRole("button",{name:/Save all .* for Niimbell/}).click(),
+  ]);
+  expect(published.ok()).toBe(true);
+  expect(JSON.parse(readFileSync(await stickers.path(),"utf8"))).toHaveLength((await published.json()).parts);
+  await expect(mode.getByRole("button",{name:"Refresh phone cards"})).toBeVisible();
+  await mode.getByText("Phone reports",{exact:true}).click();
   await expect(mode.getByAltText("Scan to test this part card")).toBeVisible();
+  const pdfCards=page.waitForResponse("**/api/parts");
   const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Save Letter PDF/ }).click()]);
+  expect((await pdfCards).ok()).toBe(true);
   expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
   await expect(mode.getByRole("status").first()).toContainText("each opening its card on a phone");
 
@@ -269,7 +277,13 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await card.getByRole("link", {name: "Back to label"}).click();
     await expect(card.locator(".where")).toBeInViewport();
     await card.setViewportSize({ width: 390, height: 844 });
+    await expect(card.locator("header")).toContainText("Read only");
     await expect(card.locator("form")).toHaveCount(0);
+    // Card CSP also blocks script requests. Check the server independently.
+    const guest=await phone.request.post(`http://127.0.0.1:${cards}/P/${racked.scan}`,{
+      headers:{host:`${HOST}:${cards}`,origin:`http://${HOST}:${cards}`},form:{state:"complete"},
+    });
+    expect(guest.status()).toBe(403);
     await mode.getByRole("button", {name:"Phone updates"}).click();
     await mode.getByRole("button", {name:"Pair a phone"}).click();
     const pin = await mode.getByLabel("Pairing code").innerText();
@@ -325,7 +339,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await card.goto(`http://${HOST}:${cards}/P/${other.scan}`);
     await expect(card.locator(".where")).toHaveText("No rack saved");
     expect((await card.goto(`http://${HOST}:${cards}/P/SHOP-${"0".repeat(64)}`))?.status()).toBe(404);
-    await expect(card.locator("body")).toContainText("Send to phones");
+    await expect(card.locator("body")).toContainText("Test or refresh");
     await mode.getByRole("button",{name:"Close",exact:true}).click();
     async function projects(pc:Page) {
       await pc.getByRole("button",{name:"File",exact:true}).click();
@@ -341,8 +355,11 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await expect(list).toContainText("Kitchen");
     // A second computer needs only the saved project, with camera links off.
     await card.route("**/api/shop", route=>route.fulfill({json:{fixed:true,send:false,records:true,phone:null,parts:0}}));
+    await card.route("**/api/shop", route=>route.abort(), {times:1});
     await list.getByRole("button",{name:"Shop Mode"}).click();
     const printJob=card.getByRole("dialog",{name:"Shop Mode"});
+    await expect(printJob.getByRole("button",{name:/Save Letter PDF/})).toBeDisabled();
+    await printJob.getByRole("button",{name:"Retry",exact:true}).click();
     await expect(printJob.getByAltText(/Sticker preview/)).toBeVisible({timeout:20000});
     await expect(printJob).toContainText("Kitchen · r1");
     await expect(printJob).not.toContainText("Phone cards are off");

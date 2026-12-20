@@ -7,14 +7,14 @@ import { niimbellLabel, renderLabel, rolls } from "./b1Label";
 import { connect, printRoll } from "./printRoll";
 
 type Props = {
-  job?: string; labels: Ticket[]; units: Units; phone: string | null;
+  job?: string; labels: Ticket[]; units: Units; phone: string | null; prepare?: () => Promise<boolean>;
   pdf: (ticket: Ticket) => void; busy: boolean; wait: (busy: boolean) => void;
 };
 
 const message = (e: unknown) => e instanceof Error ? e.message : "Check the printer.";
 const release = (device: NiimbotAbstractClient) => device.disconnect().catch(() => {});
 
-export default function B1Printer({ job, labels, units, phone, pdf, busy, wait }: Props) {
+export default function B1Printer({ job, labels, units, phone, prepare, pdf, busy, wait }: Props) {
   const [roll, select] = useState<typeof rolls[number]>(rolls[0]);
   const [idFirst, setIdFirst] = useState(false);
   const [loading, setLoading] = useState(!!job);
@@ -100,8 +100,13 @@ export default function B1Printer({ job, labels, units, phone, pdf, busy, wait }
     const job = new AbortController();
     printing.current = job;
     wait(true);
-    say("Checking roll…");
     try {
+      if (prepare) {
+        say("Preparing phone links…");
+        await prepare();
+        job.signal.throwIfAborted();
+      }
+      say("Checking roll…");
       await printRoll(client, roll, rows.length, i => {
         say("Sending " + (i + 1) + " of " + rows.length + " · " + rows[i].ref);
         return rows[i] === ticket ? preview.canvas : renderLabel(rows[i], units, phone, roll, idFirst);
@@ -123,6 +128,10 @@ export default function B1Printer({ job, labels, units, phone, pdf, busy, wait }
     try {
       const saved = await saveFileLate(labelName(rows)+".json",
         { description: "Niimbell labels", mime: "application/json", extensions: [".json"] }, undefined, {}, async () => {
+          if (prepare) {
+            say("Preparing phone links…");
+            await prepare();
+          }
           const items = [];
           for (const t of rows) {
             if (!mounted.current) throw new Error("Export cancelled.");

@@ -2393,7 +2393,7 @@ export function App() {
       shop: loadShop(),
     };
   }, [docName, units, cutRounding]);
-  /** Shop Mode › Send to phones: each cabinet's steps and hardware guides for the part cards, from the model now. Loads with
+  /** Shop Mode phone links: each cabinet's steps and hardware guides for the part cards, from the model now. Loads with
    * the plans, when first sent (AGENTS.md, Performance). */
   const phoneBook = useCallback(async () => {
     const input = await gatherReview();

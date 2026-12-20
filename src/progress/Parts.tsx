@@ -1,6 +1,6 @@
 import { lazy, useEffect, useMemo, useState } from "react";
 import { Deferred } from "../components/Deferred";
-import { saveFile } from "../io/files";
+import { saveFileLate } from "../io/files";
 import { type Units } from "../nesting/format";
 import { labelName, findTickets, ticketsOf, type Ticket } from "./tickets";
 import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type MakeBook, type Shop } from "./phones";
@@ -31,18 +31,22 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     say("");
   }
   // Served by the shop server (Home Assistant): the job's parts can go to phones.
-  const [shop,setShop]=useState<Shop|null>(null);
+  const [shop,setShop]=useState<Shop|null>();
+  const sidebar=location.pathname.includes("/api/hassio_ingress/");
+  const pending=sidebar && !shop;
+  const [attempt,retry]=useState(0);
   const [phone,setPhone]=useState("");
   const [sent,setSent]=useState<{log:CutLog;address:string}|null>(null);
   useEffect(()=>{
     let live=true;
     void findShop().then(found=>{
-      if(!live || !found) return;
+      if(!live) return;
       setShop(found);
+      if(!found) return;
       setPhone(found.phone ?? (found.fixed ? "" : guessPhone(location.hostname)));
     });
     return ()=>{live=false;};
-  },[]);
+  },[attempt]);
   // Keep every physical piece searchable, even older sheets without a saved step.
   const sheets=useMemo(()=>{
     const ordered=new Set(order);
@@ -59,32 +63,42 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
   const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":questions.has(p.id)?"Check piece":log.interrupted || stale.has(s.no)?"Do not cut":s.cut?"Confirmed":"Planned";
   // A saved server address does not mean this revision was sent.
   const linked=sent?.log===log && sent.address===phoneAddress(phone) ? sent.address : null;
+  // Opening a local project must never publish its contents. A configured
+  // sidebar prepares the cards when printing, saving or testing the QR.
+  const automatic=shop?.fixed && shop.send ? shop.phone : null;
+  const destination=automatic || linked;
   async function print(selected:Ticket[]) {
     wait(true);
     say("");
     try {
-      const {ticketPdf}=await import("./ticketPdf");
-      const link=linked ? (scan:string)=>phoneLink(linked,scan) : undefined;
-      const result=await saveFile(labelName(selected)+".pdf",ticketPdf(selected,units,link),{description:"Shop labels",mime:"application/pdf",extensions:[".pdf"]});
-      if(result) say("Saved "+selected.length+" labels"+(link ? ", each opening its card on a phone" : "")+". Check one on plain paper first.");
-    } catch { say("Could not save shop labels. Check the batch and try again."); }
+      const result=await saveFileLate(labelName(selected)+".pdf",
+        {description:"Shop labels",mime:"application/pdf",extensions:[".pdf"]},undefined,{},async()=>{
+          if (automatic) await publish();
+          const {ticketPdf}=await import("./ticketPdf");
+          const link=destination ? (scan:string)=>phoneLink(destination,scan) : undefined;
+          return ticketPdf(selected,units,link);
+        });
+      if(result) say("Saved "+selected.length+" labels"+(destination ? ", each opening its card on a phone" : "")+". Check one on plain paper first.");
+    } catch(e) { say("No PDF saved. "+(e instanceof Error ? e.message : "Check the batch and try again.")); }
     finally { wait(false); }
   }
+  async function publish() {
+    const address=phoneAddress(phone);
+    if(!address) throw new Error("Check the phone address in Home Assistant.");
+    const made=book ? await book().catch(()=>null) : null;
+    const fits=!!made?.book.cabinets.length && !log.interrupted && !stale.size && !status.questions.length && !status.failed.length &&
+      bookFits(tickets,made.book,made.tags,[...status.done,...status.left.map(l=>l.want)]);
+    await sendToPhones(address,log,tickets,units,stateOf,document.baseURI,fits ? made!.book : undefined);
+    setSent({log,address});
+    return !!fits;
+  }
   async function send() {
-    setSent(null);
     wait(true);
     say("");
     try {
-      // The steps go only when they were made from the nest these labels came from (bookFits).
-      const made=book ? await book().catch(()=>null) : null;
-      const fits=!!made?.book.cabinets.length && !log.interrupted && !stale.size && !status.questions.length && !status.failed.length &&
-        bookFits(tickets,made.book,made.tags,[...status.done,...status.left.map(l=>l.want)]);
-      const n=await sendToPhones(phone,log,tickets,units,stateOf,document.baseURI,fits ? made!.book : undefined);
-      const address=phoneAddress(phone);
-      if(address) setSent({log,address});
-      const why=!book || fits ? "" : !made ? " Steps not sent: open the original project and place every part." : " Steps not sent: check the batch for changed, failed or missing pieces before sending again.";
-      say("Sent "+n+" parts"+(fits ? " with their assembly steps" : "")+". Labels printed now open on a phone."+why);
-    } catch(e) { say(e instanceof Error ? e.message : "Could not send the parts."); }
+      const steps=await publish();
+      say("Scan the sticker preview on shop Wi-Fi."+(steps ? "" : " No matching assembly steps. Check the original project."));
+    } catch(e) { say(e instanceof Error ? e.message : "Could not prepare phone links."); }
     finally { wait(false); }
   }
   function place(ids:string[],value:string) {
@@ -159,15 +173,21 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
         <button className="btn" disabled={busy || at<=0} onClick={()=>selectSheet(String(run[at-1].no))}>Previous sheet</button>
         <button className="btn" disabled={busy || at+1>=run.length} onClick={()=>selectSheet(String(run[at+1].no))}>Next sheet</button>
       </div>}
-      <button className="btn" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Save Letter PDF ({labels.length})</button>
+      <button className="btn" disabled={!labels.length || busy || pending} onClick={()=>void print(labels)}>Save Letter PDF ({labels.length})</button>
     </div>
-    <p role="status">{problem || message || (labels.length+" of "+rows.length+" pieces selected. "+(linked ? "QR opens the phone card." : "Scan a QR into Find a piece to look it up."))}</p>
-    {printer && tickets.some(t=>t.scan) && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
-      <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={linked} pdf={ticket=>void print([ticket])} busy={busy} wait={wait}/>
+    <p role="status">{problem || message || (pending ? shop===null ? "Could not check phone links in Home Assistant." : "Checking phone links…" :
+      labels.length+" of "+rows.length+" pieces selected. "+(automatic ? "Printing or saving shares this job’s part cards with anyone on shop Wi-Fi who has a label link." :
+        linked ? "QR opens the phone card." : shop?.fixed ? "QR for Find a piece only. For camera links, use Sawpeoko → Configuration in Home Assistant." :
+        "Scan a QR into Find a piece to look it up."))}
+      {pending && shop===null && <button className="linkish" onClick={()=>{setShop(undefined);retry(n=>n+1);}}>Retry</button>}
+      {automatic && !!labels.length && <button className="linkish" disabled={busy} onClick={()=>void send()}>{linked ? "Refresh phone cards" : "Test phone link"}</button>}
+    </p>
+    {printer && !pending && tickets.some(t=>t.scan) && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
+      <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={destination} prepare={automatic ? publish : undefined} pdf={ticket=>void print([ticket])} busy={busy} wait={wait}/>
     </Deferred>}
     {shop && (!shop.fixed || shop.send || shop.records) && <details className="shop-phones">
-      <summary>{shop.fixed && !shop.send ? "Phone report history" : "Phone cards & reports (optional)"}</summary>
-      {(!shop.fixed || shop.send) && <div className="btnrow">
+      <summary>{shop.fixed ? "Phone reports" : "Phone cards & reports (optional)"}</summary>
+      {!shop.fixed && <div className="btnrow">
       <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} readOnly={shop.fixed} disabled={busy} onChange={e=>{setPhone(e.target.value);setSent(null);say("");}}/></label>
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
       <small>{!shop.send ? "Send from Sawpeoko in Home Assistant's sidebar." : linked ? "Labels open on a phone at "+linked+"." : "Send, then print: each label opens its card on a phone."}</small>
@@ -189,7 +209,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
         {p.shop && <p className="cuts-file">Kit {p.shop.kit} · Part {p.shop.part}</p>}
         <p>{p.material ?? s.stock} · {t.label?.face}</p>
         {t.label?.band && <p>Band · {t.label.band}</p>}
-        {printable(t) && <button className="btn" disabled={busy} onClick={()=>void print([t])}>Save this piece as PDF</button>}
+        {printable(t) && <button className="btn" disabled={busy || pending} onClick={()=>void print([t])}>Save this piece as PDF</button>}
         {key && store("Piece rack",[key])}
         {p.cab && store("Hardware bag",[bag])}
       </details>;

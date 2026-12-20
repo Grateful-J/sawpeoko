@@ -27,11 +27,15 @@ it("prints a run in the supplied order and reprints just the selected copy witho
     const part={id:no+":6",tag:"6",cab:"A1",name:"Door",material:null,at:[0,0,1,1] as [number,number,number,number],shape:{s:[1,1,1] as [number,number,number]}};
     return ticket({no,batch:"12345678-2222-4333-8444-555555555555",stock:"Birch",kind:"sheet",size:[1,1,1],material:null,parts:[part]},part);
   });
-  const props={units:"sixteenth" as const,phone:null,wait:vi.fn(),busy:false,pdf:vi.fn()};
+  const prepare=vi.fn(async()=>true).mockRejectedValueOnce(new Error("Phone cards unavailable"));
+  const props={prepare,units:"sixteenth" as const,phone:null,wait:vi.fn(),busy:false,pdf:vi.fn()};
   const {rerender}=render(<B1Printer {...props} labels={labels}/>);
   fireEvent.click(screen.getByRole("button",{name:"Connect USB"}));
   fireEvent.change(screen.getByLabelText("Sticker to reprint"),{target:{value:labels[1].key}});
   fireEvent.click(await screen.findByRole("button",{name:"Print all (3)"}));
+  await screen.findByText(/Phone cards unavailable/);
+  expect(jobs).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button",{name:"Print all (3)"}));
   await screen.findByText(/reported completion .*3 labels/);
   fireEvent.click(screen.getByRole("button",{name:"Print this sticker"}));
   await screen.findByText(/reported completion .*S24/);
