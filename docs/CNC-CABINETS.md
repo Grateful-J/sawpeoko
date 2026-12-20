@@ -692,6 +692,19 @@ A void filler that hangs: one deep cabinet across the corner of two rows of uppe
 
 **Its door** is swung open 110 degrees (a Blum 110 degree hinge) with its pull on, about three places over the hinge, since the hinge moves as it opens. It must meet nothing and keep 1/4 in from an appliance, a starting value. When it does not, a strip at its free end narrows it a quarter inch at a time. A range with no microwave or hood drawn over it is taken to have a 16 1/2 in deep microwave.
 
+**Make one.** Pick **Void** and click the floor in a corner, or pick the wall under **1 · Room** and press **Add corner upper**. The block says how far it reaches, how wide its door is and what that door opens past.
+
+| Control | What it does |
+|---|---|
+| Front | **One wide door**, **Open shelves**, or **Plan only, no parts** (the Diagonal and L-shaped planner). |
+| Along each wall | As big as fits until you type one. Too far is refused, with the reach that fits on a button. |
+| Hinge side | **Widest door** tries both sides. |
+| Make it | Says which uppers it takes the place of. They go in the same step, so one undo brings them back. |
+
+Then the room keeps its place: the runs beside it are cut back to it, and what is left up to the window is offered for a cabinet, as any empty run is. Select it to change it. Delete it and **Free the corner** gives the space back.
+
+**The check holds it to the room.** A microwave moved or deeper, so that the door meets it or passes too near: an error, with **Make its door fit**. A neighbour's edge pull the door stops on: an error short of 90 degrees, else a warning, and the neighbour wants its hinges on the corner side. Pulls count only where they are drawn.
+
 A floor filler and a corner upper can share a corner: neither is in the other's way, and no countertop goes over the upper. Not cut yet.
 
 ### Where it shows

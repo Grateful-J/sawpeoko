@@ -11,6 +11,7 @@ test("place a diagonal upper and edit it from the return wall", async ({ page })
   const before = await cutRows(page);
   await field("editWall").selectOption("0");
   await button("Left").click();
+  await field("cornerFront").selectOption("plan");
   const reach = field("diagonalReach");
   await reach.fill("65");
   await reach.press("Enter");
@@ -45,6 +46,7 @@ test("wrap a corner, mix storage levels and edit from either end without adding 
   const before = await cutRows(page);
   await field("editWall").selectOption("0");
   await press("Left");
+  await field("cornerFront").selectOption("plan");
   await field("diagonalShape").selectOption("wrap");
   await field("diagonalReturn").fill("46.75");
   await field("diagonalReturn").press("Enter");
@@ -92,6 +94,7 @@ test("review both hinge sides and split shelves at the return seam",async({page}
   const before=await cutRows(page);
   await fld(page,roomPanel,"editWall").selectOption("0");
   await press("Left");
+  await fld(page,roomPanel,"cornerFront").selectOption("plan");
   await field("Shape").selectOption("wrap");
   for (const [id,value] of [["Reach","22"],["Return","46.75"],["Depth","12.752"],["Stock","0.752"]]) {
     await field(id).fill(value);
@@ -132,6 +135,7 @@ test("a two-tier corner base can sit under an upper and be edited from either wa
   const before=await cutRows(page);
   await field("editWall").selectOption("0");
   await press("diagonalLeft");
+  await field("cornerFront").selectOption("plan");
   await press("diagonalApply");
   await expect(roomAction(page,"diagonalApply")).toHaveCount(0);
   const upper=(await solidsNow(page)).length;

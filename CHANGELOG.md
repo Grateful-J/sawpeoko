@@ -20,6 +20,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The room check finds a corner upper whose door no longer opens past the microwave, or stops on a neighbour's pull. One button makes the door fit.
 
+- Click a corner with **Void**, or press **Add corner upper** on a wall, then **Make it**. Planning a corner without cutting it is now the choice **Plan only, no parts**.
+
 ### Fixed (Home Assistant labels, 2026-12-19)
 
 - Sawpeoko 2026.12.19.1922 prints QR links for the saved part using the existing Home Assistant sidebar. A signed-in phone can update the bench status without pairing. Entering the Home Assistant domain enables read-only guest cards for new labels.
