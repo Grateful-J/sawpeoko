@@ -1,6 +1,6 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
 name: Sawpeoko
-version: "2026.12.19"
+version: "2026.12.19.1826"
 url: "https://github.com/Grateful-J/sawpeoko/blob/main/docs/HOME-ASSISTANT.md"
 slug: sawpeoko
 description: Shapeoko cabinets, shared projects, B1 Pro labels and optional paired phone reports.
@@ -17,11 +17,12 @@ panel_title: Sawpeoko
 # Keep the watchdog independent of optional phone access.
 watchdog: "tcp://[HOST]:8099"
 options:
+  phone_origin: ""
   allow_direct_editor: false
 schema:
   phone_origin: "str?"
   allow_direct_editor: bool
 ports:
-  8080/tcp: null
+  8080/tcp: 8765
 ports_description:
-  8080/tcp: Optional shop network. Anyone with a link can read the card. Pair to report. Keep allow_direct_editor off.
+  8080/tcp: Private phone port for /P/ links. Disabled until a hostname is set. Keep editor recovery off.

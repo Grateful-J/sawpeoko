@@ -181,7 +181,7 @@ describe("Cut list pane", () => {
     expect(p.onRounding).toHaveBeenCalledWith("thirty_second");
     fireEvent.click(screen.getByLabelText("Visible only"));
     expect(p.onVisibleOnly).toHaveBeenCalledWith(true);
-    for (const [name, fn] of [["CSV", p.onCsv], ["PDF", p.onPdf], ["Print", p.onPrint], ["Labels", p.onLabels]] as const) {
+    for (const [name, fn] of [["CSV", p.onCsv], ["PDF", p.onPdf], ["Print", p.onPrint], ["Labels by row", p.onLabels]] as const) {
       fireEvent.click(screen.getByRole("button", { name }));
       expect(fn).toHaveBeenCalledTimes(1);
     }

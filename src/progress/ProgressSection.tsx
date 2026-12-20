@@ -13,6 +13,8 @@ import type { BenchSource, Layout } from "./useCuts";
 import type { MakeBook } from "./phones";
 import { batchCode } from "../io/batch";
 import { CompareProgress } from "./CompareProgress";
+import { Modal } from "../components/Modal";
+import "../components/SharedProjects.css";
 import { Deferred } from "../components/Deferred";
 import "./ProgressSection.css";
 
@@ -22,7 +24,11 @@ const Unload = lazy(() => import("./Unload"));
 
 export interface ProgressProps {
   log: CutLog | null;
-  /** Each cabinet's assembly for the phone cards (Shop Mode, Send to phones), made from the model when asked. */
+  request?: { sheet?:number };
+  project?: string;
+  share?: () => void;
+  clearRequest?: () => void;
+  /** Each cabinet's assembly for the phone cards in Shop Mode, made from the model when asked. */
   phoneBook?: MakeBook;
   competing?: CutLog | null;
   dirty: boolean;
@@ -147,11 +153,18 @@ export function ProgressSection(p: ProgressProps) {
   const [unload, setUnload] = useState(false);
   const [loadError, setLoadError] = useState("");
   const last = useMemo(() => (s ? finishes(s) : new Map<number, string[]>()), [s]);
+  if (p.request && (!log || !s)) {
+    return <Modal label="Shop Mode" className="shared-projects" onCancel={()=>p.clearRequest?.()}>
+      <strong>{p.project}</strong>
+      <p role="status">{p.problem || (!log ? "No saved cut run. On the export computer, save the project to Home Assistant after exporting the cut files." : "Checking saved sheets against the project…")}</p>
+      <button className="btn" onClick={p.clearRequest}>Close</button>
+    </Modal>;
+  }
   if (!log) {
     return (
       <section className="cuts" data-testid="progress">
         <h4>Progress</h4>
-        <p className="note">Save the Carbide Create files in Nesting. That plan shows up here, to mark off as you cut.</p>
+        <p className="note">Save the Carbide Create files in Nesting. Labels and sheet order are included by default. Tracking alone lets you check parts without labels.</p>
         <button type="button" className="btn" disabled={!!p.startBlocked} title={p.startBlocked ?? undefined} onClick={p.onStart}>Track this layout without saving files</button>
         {p.offers.length ? (
           <details>
@@ -208,10 +221,10 @@ export function ProgressSection(p: ProgressProps) {
       </p>
       {handoff}
       {p.onConfirm && <button type="button" className="btn primary" onClick={() => { setLoadError(""); setShop(true); setUnload(false); setBoard(false); }}>Shop Mode</button>}
-      {shop && p.onConfirm && <Deferred what="Shop Mode" fallback={<p>Opening shop…</p>} fail={text => { setShop(false); setLoadError(text); }}>
-        <ShopMode key={log.id} {...p} log={log} status={s} onConfirm={p.onConfirm} close={() => setShop(false)} />
+      {(shop || p.request) && p.onConfirm && <Deferred what="Shop Mode" fallback={<p>Opening shop…</p>} fail={text => { p.clearRequest?.(); setShop(false); setLoadError(text); }}>
+        <ShopMode key={log.id} {...p} log={log} status={s} onConfirm={p.onConfirm} startLabels={!!p.request} close={() => { p.clearRequest?.(); setShop(false); }} />
       </Deferred>}
-      {p.onConfirm && <button type="button" className="btn" aria-expanded={unload} onClick={() => { setAt(null); setLoadError(""); setUnload(!unload); }}>{unload ? "Close unloading" : "Unload parts"}</button>}
+      {p.onConfirm && <button type="button" className="btn" aria-expanded={unload} onClick={() => { setAt(null); setLoadError(""); setUnload(!unload); }}>{unload ? "Close part checks" : "Check parts after cutting"}</button>}
       {p.benchSource && p.onConfirm && <button type="button" className="btn" aria-expanded={board} onClick={() => { setLoadError(""); setBoard(!board); }}>
         {board ? "Close production" : "Production board"}
       </button>}

@@ -1,0 +1,9 @@
+configuration:
+  phone_origin:
+    name: "Home Assistant hostname for labels"
+    description: "Enter only the hostname, such as ha.example.org. HTTPS is automatic. Your proxy must send /P/ links to port 8765 and keep Host. Save and restart. Anyone who can reach a label link can read the card. Leave blank for plain codes."
+  allow_direct_editor:
+    name: "Temporary editor recovery"
+    description: "Keep off for phone links. Turning this on exposes the editor without login on the phone port."
+network:
+  8080/tcp: "Phone links only. Use 8765 for the proxy backend or local Wi-Fi. Keep this port private."

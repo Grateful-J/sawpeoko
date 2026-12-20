@@ -108,7 +108,7 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   const address = phoneAddress(phone);
   if (!address) throw new Error("Give the phone address as http://name:port, like http://homeassistant.local:8765.");
   const parts = rows.filter((t) => t.scan).map((t) => phonePart(t, log, units, stateOf(t)));
-  if (!parts.length) throw new Error("No labelled parts: export with Include batch index first.");
+  if (!parts.length) throw new Error("No labelled parts: export with Save labels and sheet order first.");
   let r: Response;
   try {
     r = await fetch(new URL("api/parts", base), {
@@ -121,5 +121,17 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   if (!r.ok) throw new Error(((await r.text().catch(() => "")).trim().split("\n")[0] || `The box answered ${r.status}.`).slice(0, 200));
   const kept = ((await r.json().catch(() => null)) as { parts?: unknown } | null)?.parts;
   if (kept !== parts.length) throw new Error("The box gave an answer this app does not know: run npm run ha:app again.");
+  // A successful sidebar save alone cannot confirm the public /P/ route.
+  // Only test a same-origin proxy, never send the code to another host here.
+  const source = new URL(base);
+  if (source.protocol === "https:" && address === source.origin && source.pathname.startsWith("/api/hassio_ingress/")) {
+    const scan = parts[0].scan;
+    const card = await fetch(new URL(phoneLink(address, scan)).href, {
+      method: "HEAD", mode: "same-origin", credentials: "omit", redirect: "error",
+      referrerPolicy: "no-referrer", cache: "no-store", signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    if (!card?.ok || card.headers.get("X-Sawpeoko-Card") !== scan)
+      throw new Error("Phone link failed. Route /P/ to the Sawpeoko phone port in your proxy and preserve the original Host.");
+  }
   return parts.length;
 }

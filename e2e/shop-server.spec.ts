@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -184,35 +185,72 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await setup.getByRole("button", { name: "Done" }).click();
   await page.locator('[data-jump-to="progress"]').click();
   const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: { saw?: boolean; kind: string }[] };
-  await section.getByLabel("Include batch index").check();
+  await expect(section.getByLabel("Save labels and sheet order")).toBeChecked();
   await savedFiles(page, n.pieces.filter((p) => !p.saw && p.kind === "sheet").length + 3, async () => {
     await page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" }).click();
     await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: /^(Yes, cut|Save the Carbide Create files anyway)$/ }).first().click();
   });
 
-  await page.getByRole("button", { name: "Shop Mode" }).click();
+  await section.getByRole("button", { name: "B1 Pro & PDF labels", exact:true }).click();
   const mode = page.getByRole("dialog", { name: "Shop Mode" });
-  await mode.getByRole("button", { name: "Parts & labels" }).click();
+  await expect(mode.getByAltText(/Sticker preview/)).toBeVisible();
+  await expect(mode).toContainText("HTTPS for direct printing");
+  await expect(mode.getByRole("button",{name:"Save for Niimbell"})).toBeVisible();
+  await mode.getByLabel("Sheet or board").selectOption("");
   // A rack saved here is the first thing the phone shows.
-  const first = mode.locator("details").first();
+  const first = mode.locator("details.cuts-now").first();
   await first.locator("summary").click();
   await first.getByLabel("Piece rack").fill("A3");
   await first.getByRole("button", { name: "Save location" }).first().click();
-  const address = mode.getByLabel("Phone address");
-  await expect(address).toHaveValue(`http://${HOST}:${cards}`);
-  await expect(address).not.toBeEditable();
-  await expect(mode).toContainText("Send, then print");
-  await mode.getByRole("button", { name: "Send to phones" }).click();
-  // The cabinet's steps go with the parts: the project open is the one the batch was cut from.
-  await expect(mode.getByRole("status")).toContainText(/^Sent \d+ parts with their assembly steps\./);
-  await expect(mode).toContainText(`Labels open on a phone at http://${HOST}:${cards}.`);
+  await expect(mode.getByLabel("Phone address")).toHaveCount(0);
+  await expect(mode.getByRole("button", {name:"Send to phones"})).toHaveCount(0);
+  await expect(mode.getByRole("button", {name:"Test phone link"})).toBeVisible();
+  // Never write a label pointing at a missing card on a failed publish.
+  await page.route("**/api/parts", route=>route.fulfill({status:503,body:"Card store offline"}),{times:1});
+  await mode.getByRole("button",{name:"Save for Niimbell"}).click();
+  await expect(mode).toContainText("Could not save for Niimbell. Card store offline");
+  // On plain HTTP the printer is on the computer, outside the sidebar.
+  // Download a real job and open it with the network disabled.
+  await mode.getByLabel("White roll").selectOption("50");
+  await mode.getByLabel("Sticker to reprint").selectOption({index:1});
+  const [localJob]=await Promise.all([page.waitForEvent("download"),
+    mode.getByRole("button",{name:/Save B1 Pro print job/}).click()]);
+  expect(localJob.suggestedFilename()).toMatch(/labels\.html$/);
+  const localFile=path.join(data,"job.html");
+  await localJob.saveAs(localFile);
+  const html=readFileSync(localFile,"utf8");
+  expect(html).not.toContain(TOKEN);
+  expect(html).not.toContain("hassio_ingress");
+  const offline=await browser.newPage({offline:true,viewport:{width:375,height:700}});
+  try {
+    await offline.goto(pathToFileURL(localFile).href);
+    await expect(offline.getByRole("button",{name:"Connect USB"})).toBeVisible();
+    await expect(offline.getByRole("button",{name:"Print this sticker"})).toHaveCount(0);
+    const options=offline.getByLabel("Sticker to print");
+    await expect(options.locator("option")).toHaveCount(await mode.getByLabel("Sticker to reprint").locator("option").count());
+    await expect(offline.locator("img")).toHaveJSProperty("naturalWidth",560);
+    const firstImage=await offline.locator("img").getAttribute("src");
+    await expect(options).toHaveJSProperty("selectedIndex",1);
+    await options.selectOption({index:0});
+    await expect(offline.locator("img")).not.toHaveAttribute("src",firstImage!);
+    await expect(offline.locator("img")).toHaveJSProperty("naturalHeight",354);
+  } finally { await offline.close(); }
+  const [stickers,published]=await Promise.all([
+    page.waitForEvent("download"),page.waitForResponse("**/api/parts"),
+    mode.getByRole("button",{name:/Save all .* for Niimbell/}).click(),
+  ]);
+  expect(published.ok()).toBe(true);
+  expect(JSON.parse(readFileSync(await stickers.path(),"utf8"))).toHaveLength((await published.json()).parts);
+  await expect(mode.getByRole("button",{name:"Refresh phone cards"})).toBeVisible();
+  await mode.getByText("Phone reports",{exact:true}).click();
   await expect(mode.getByAltText("Scan to test this part card")).toBeVisible();
-  const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Print labels/ }).click()]);
+  const pdfCards=page.waitForResponse("**/api/parts");
+  const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Save Letter PDF/ }).click()]);
+  expect((await pdfCards).ok()).toBe(true);
   expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
-  await expect(mode.getByRole("status")).toContainText("each opening its card on a phone");
+  await expect(mode.getByRole("status").first()).toContainText("each opening its card on a phone");
 
-  const b1 = mode.getByRole("button", {name:"B1 Pro…"});
-  await b1.click();
+
   await expect(mode.getByAltText(/Sticker preview/)).toBeVisible();
   await expect(mode).toContainText("QR · Phone card");
   await expect(mode.getByRole("button", {name:"Save for Niimbell"})).toBeEnabled();
@@ -221,7 +259,6 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await mode.getByRole("combobox",{name:"Layout",exact:true}).selectOption("id");
   await mode.getByRole("button",{name:"Save roll and layout"}).click();
   await expect(mode).toContainText("Roll and layout saved");
-  await b1.click();
 
   const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; tag: string; role: string; name: string; cab: string; rack?: string }[]; book?: { cabinets: unknown[] } }> };
   expect(kept.phone).toBe(`http://${HOST}:${cards}`);
@@ -233,8 +270,8 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   // What the QR holds: a keyboard scanner types it into Find a piece.
   const link = `HTTP://${HOST.toUpperCase()}:${cards}/P/${racked.scan}`;
   await mode.getByLabel("Find a piece").fill(link);
-  await expect(mode.locator("details")).toHaveCount(1);
-  await expect(mode.locator("details summary").first()).toContainText(racked.role);
+  await expect(mode.locator("details.cuts-now")).toHaveCount(1);
+  await expect(mode.locator("details.cuts-now summary").first()).toContainText(racked.role);
 
   // A phone camera opens it on the network port.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -267,7 +304,13 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await card.getByRole("link", {name: "Back to label"}).click();
     await expect(card.locator(".where")).toBeInViewport();
     await card.setViewportSize({ width: 390, height: 844 });
+    await expect(card.locator("header")).toContainText("Read only");
     await expect(card.locator("form")).toHaveCount(0);
+    // Card CSP also blocks script requests. Check the server independently.
+    const guest=await phone.request.post(`http://127.0.0.1:${cards}/P/${racked.scan}`,{
+      headers:{host:`${HOST}:${cards}`,origin:`http://${HOST}:${cards}`},form:{state:"complete"},
+    });
+    expect(guest.status()).toBe(403);
     await mode.getByRole("button", {name:"Phone updates"}).click();
     await mode.getByRole("button", {name:"Pair a phone"}).click();
     const pin = await mode.getByLabel("Pairing code").innerText();
@@ -294,7 +337,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
       await mode.getByRole("button",{name:"Refresh reports"}).click();
       await expect(mode).toContainText(state==="Complete" ? "1 complete" : "1 needs review");
       if (state!=="Complete") {
-        await expect(mode.locator("fieldset")).toContainText(state);
+        await expect(mode.locator(".shop-phones fieldset")).toContainText(state);
         await expect(card.locator("li.this")).toHaveCount(0);
       } else await expect(card.locator("li.this")).not.toHaveCount(0);
     }
@@ -310,10 +353,10 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await mode.getByRole("button",{name:"Report history"}).click();
     const history = mode.getByRole("region",{name:"Report history"});
     for (const text of ["Complete","Needs re-pass","Broken","Look at edge","Rack A3"]) await expect(history).toContainText(text);
-    await b1.click();
+    await mode.getByRole("button",{name:"Sheet plan"}).click();
+    await mode.getByRole("button",{name:"Parts & labels"}).click();
     await expect(mode.getByLabel("White roll")).toHaveValue("50");
     await expect(mode.getByRole("combobox",{name:"Layout",exact:true})).toHaveValue("id");
-    await b1.click();
     await card.reload();
     await expect(card.locator("form")).toHaveCount(0);
     await expect(card.locator("body")).not.toContainText("Look at edge");
@@ -323,7 +366,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await card.goto(`http://${HOST}:${cards}/P/${other.scan}`);
     await expect(card.locator(".where")).toHaveText("No rack saved");
     expect((await card.goto(`http://${HOST}:${cards}/P/SHOP-${"0".repeat(64)}`))?.status()).toBe(404);
-    await expect(card.locator("body")).toContainText("Send to phones");
+    await expect(card.locator("body")).toContainText("Test or refresh");
     await mode.getByRole("button",{name:"Close",exact:true}).click();
     async function projects(pc:Page) {
       await pc.getByRole("button",{name:"File",exact:true}).click();
@@ -337,6 +380,27 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await open(card,`http://${HOST}:${sidebar}/api/hassio_ingress/${TOKEN}/?autosave=0&io=basic`);
     const list=await projects(card);
     await expect(list).toContainText("Kitchen");
+    // A second computer needs only the saved project, with camera links off.
+    await card.route("**/api/shop", route=>route.fulfill({json:{fixed:true,send:false,records:true,phone:null,parts:0}}));
+    await card.route("**/api/shop", route=>route.abort(), {times:1});
+    await list.getByRole("button",{name:"Shop Mode"}).click();
+    const printJob=card.getByRole("dialog",{name:"Shop Mode"});
+    await expect(printJob.getByRole("button",{name:/Save Letter PDF/})).toBeDisabled();
+    await printJob.getByRole("button",{name:"Retry",exact:true}).click();
+    await expect(printJob.getByAltText(/Sticker preview/)).toBeVisible({timeout:20000});
+    await expect(printJob).toContainText("Kitchen · r1");
+    await expect(printJob).not.toContainText("Phone cards are off");
+    await expect(printJob.getByRole("button",{name:"Send to phones"})).toHaveCount(0);
+    await expect(printJob.getByLabel("White roll")).toHaveValue("50");
+    await printJob.getByLabel("Sheet or board").selectOption("");
+    await expect(printJob.getByLabel("Sticker to reprint").locator("option")).toHaveCount(parts.length);
+    await printJob.getByLabel("Find a piece").fill(link);
+    await expect(printJob.getByLabel("Sticker to reprint").locator("option")).toHaveCount(1);
+    const [one]=await Promise.all([card.waitForEvent("download"),printJob.getByRole("button",{name:"Save for Niimbell"}).click()]);
+    expect(JSON.parse(readFileSync(await one.path(),"utf8")).title).toContain("#"+racked.tag);
+    await printJob.getByRole("button",{name:"Close",exact:true}).click();
+    await card.unroute("**/api/shop");
+    await projects(card);
     await list.getByRole("button",{name:"Assemble"}).click();
     const board=card.getByRole("dialog",{name:"Shared assembly"});
     const lookup = board.getByLabel("Find assembly");

@@ -151,6 +151,10 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   /** Mark where each hinge cup's two screws go (CUP_SCREW), and a bought trash pull-out's (TRASH_KITS `screws`). Absent: not marked. */
   hingeMarks?: boolean;
   valueLineMarks?: "checked" | "saved" | "review";
+  faceMount?: boolean;
+  faceReturn?: number;
+  faceGap?: number;
+  faceScrew?: number;
   drawerPull: DrawerPull;
   drawerPullFromTop: number;
   pullSpacing: number;
@@ -226,6 +230,7 @@ export function doorCore(s: { thickness: number; doorThickness?: number }): numb
 /** A finished door's thickness: its sheet and the laminate on both faces. */
 export function doorThick(s: { thickness: number; doorThickness?: number } & LamSizes): number;
 /** A finished drawer face's thickness: its sheet and the laminate on both faces. */
+export function faceFit(s: Sizes): { screw: number; depth: number; wood: number } | null;
 export function frontThick(s: { frontThickness: number } & LamSizes): number;
 export interface Part {
   name: string;

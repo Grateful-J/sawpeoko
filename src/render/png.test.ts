@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bytesToBase64, crc32, encodeGreyPng } from "./png";
+import { bytesToBase64, crc32, encodeGreyPng, encodeStickerPng } from "./png";
 import { cameraFor, passSize } from "./passes";
 import * as THREE from "three";
 
@@ -59,6 +59,15 @@ describe("PNG writer", () => {
     expect([png.width, png.height, png.depth]).toEqual([4, 3, 16]);
     expect(png.samples).toEqual(Array.from(data));
     expect(png.chunks).toEqual(["IHDR", "IDAT", "IEND"]);
+  });
+
+  it("packs sticker rows without reversing dots or losing the last byte", async () => {
+    const dots = new Uint8ClampedArray(16*2*4);
+    for(const x of [0,7,9,15,17,24]) dots[x*4]=255;
+    const png=await encodeStickerPng(16,2,dots);
+    expect(png[24]).toBe(1);
+    expect([...await inflate(png.subarray(41,41+u32(png,33)))]).toEqual([0,129,65,0,64,128]);
+    expect(()=>encodeStickerPng(15,2,dots)).toThrow(/raster/);
   });
 
   it("writes 8-bit greyscale", async () => {

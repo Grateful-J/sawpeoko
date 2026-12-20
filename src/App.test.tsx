@@ -270,7 +270,7 @@ describe("App shell", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Shop" }));
     const names = screen.getAllByRole("menuitem").map((m) => m.textContent);
-    expect(names.slice(0, 3)).toEqual(["Project setup…", "Stock…", "CNC setup…"]);
+    expect(names.slice(0, 5)).toEqual(["Shop Mode", "B1 Pro printer", "Project setup…", "Stock…", "CNC setup…"]);
   });
 
   it("without a render service: no Credits chip, no Render pane, and Settings says why in one line (lane 15)", async () => {

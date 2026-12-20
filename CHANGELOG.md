@@ -4,6 +4,34 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Released (Home Assistant, 2026-12-19)
+
+- Sawpeoko 2026.12.19.1826 includes saved run labels, B1 Pro printing from a local HTTP address, HTTPS phone links and the optional measured drawer fit. See the app changelog for upgrade steps.
+
+### Changed (Drawer measurements, 2026-12-19)
+
+- Matched drawer fronts follow measured pull reach, extra clearance and stock. Choose the shortest fitting #8 washer-head screw automatically or enter its actual length. The pilot follows the screw and the assembly guide lists the length for each cabinet.
+
+### Added (V20+ drawer fit, 2026-12-19)
+
+- Goldenwarm drawers can match blind face pilots to washer-head clearance holes through the box front. A straight lowered edge clears the 20 mm flange. The V20+ trial uses butt joints and #8 × 1 inch screws. Not cut yet.
+
+- Project setup can fill the shop’s measured birch and finished front sizes. The 11.40 mm drawer sheet stays recorded with a TANDEM fit warning. Saved projects keep their existing measurements.
+
+### Changed (Shop Mode)
+
+- Enter just the Home Assistant hostname for sticker and PDF links. HTTPS and the private phone port (8765) are preset. A blank hostname leaves the listener off. When the sidebar uses that same secure address, Sawpeoko checks one card without a login before printing. A proxy pointing to a login page stops the job.
+
+- Save labels and sheet order by default. Open **Shop → Shop Mode** for the saved run or **Shop → B1 Pro printer** to test a roll. Shop Mode stays open on the development server. From Home Assistant over local HTTP, save a B1 Pro print job and open it in Chrome or Edge to print one sticker or the batch.
+
+- Configure phone links once in Home Assistant. Printing B1 Pro stickers or saving labels for Niimbell or PDF prepares the cards automatically. Scans open read-only on shop Wi-Fi.
+
+- Multi-sticker Niimbell files use less browser storage. The black dots in the print preview stay the same.
+
+- **Home Assistant projects → Shop Mode** opens the saved job on the print computer. Match the export code, step and CNC filename. Print one sheet, a batch in saved order or a single tag. Matching Nesting diagrams open their own labels.
+
+- Open B1 Pro and PDF labels from Nesting. Preview the selected sheet, connect a printer or save its stickers for Niimbell. **Check parts after cutting** explains how to record failures. Live sync setup and phone features are optional.
+
 ### Added (Screw holes, 2026-12-19)
 
 - **Project setup > Router > Screw holes in the waste**: each Carbide Create sheet gets a second file to run first, with holes for #8 screws over the MDF, clear of the T-tracks and every cut. Measure two T-tracks once to turn it on. The run sheet gives the screw's length, marks each hole with an S, and names the corners no screw can reach. The sheets' own files do not change. Not cut yet.

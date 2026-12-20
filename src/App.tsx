@@ -205,6 +205,7 @@ const SharedProjects = lazy(() => import("./components/SharedProjects"));
 const SharedAssembly = lazy(() => import("./components/SharedAssembly"));
 type SharedProject = import("./io/sharedProjects").SharedProject;
 const StockDialog = lazy(() => import("./components/StockDialog").then((m) => ({ default: m.StockDialog })));
+const PrinterTest = lazy(() => import("./progress/PrinterTest"));
 const ProgressSection = lazy(() => import("./progress/ProgressSection").then((m) => ({ default: m.ProgressSection })));
 const NestingSection = lazy(() => import("./components/NestingSection").then((m) => ({ default: m.NestingSection })));
 const CncSetupDialog = lazy(() => import("./components/CncSetupDialog").then((m) => ({ default: m.CncSetupDialog })));
@@ -463,7 +464,7 @@ function dimLabelSize(text: string): [number, number] {
 // Only index the original checked files. Capture the graph before any async work on the export.
 async function addIndex(graph: ReturnType<typeof graphOf>, title: string, all: Nesting, files: JobFile[], tracked: SavedSheets, sheets: JobSheet[], sequence?: number[], runs?: RunSheet[]) {
   const { batchIndex, captureRun } = await import("./io/batchIndex").catch(() => {
-    throw new Error("The batch index could not load. Retry the export or uncheck Include batch index.");
+    throw new Error("Could not load part labels. Retry or uncheck Save labels and sheet order.");
   });
   const id = crypto.randomUUID();
   files.push(...batchIndex(id, title, all, files, tracked, assemblyIndex(graph)));
@@ -514,6 +515,8 @@ export function App() {
   const [docName, setDocName] = useState<string | null>(null);
   const [checkingBuild, setCheckingBuild] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [printerTest, setPrinterTest] = useState(false);
+  const [shopRequest, requestShop] = useState<{ sheet?: number }>();
   const [assembling, setAssembling] = useState(false);
   const [shared, setShared] = useState<SharedProject | null>(null);
   const sharedRef = useRef<SharedProject | null>(null);
@@ -523,6 +526,7 @@ export function App() {
   const changeTarget = useCallback((p: SharedProject | null, savedRevision = surveyRevision.current) => {
     savedSurveyRevision.current = savedRevision;
     documentEpoch.current++;
+    requestShop(undefined);
     if (!p) setAssembling(false);
     sharedRef.current = p;
     setShared(p);
@@ -2391,7 +2395,7 @@ export function App() {
       shop: loadShop(),
     };
   }, [docName, units, cutRounding]);
-  /** Shop Mode › Send to phones: each cabinet's steps and hardware guides for the part cards, from the model now. Loads with
+  /** Shop Mode phone links: each cabinet's steps and hardware guides for the part cards, from the model now. Loads with
    * the plans, when first sent (AGENTS.md, Performance). */
   const phoneBook = useCallback(async () => {
     const input = await gatherReview();
@@ -4740,6 +4744,14 @@ export function App() {
       Tools: [{ label: "Section Plane", title: "Cut the model with a plane (no default key)", checked: toolId === "section", onSelect: () => selectTool("section") }],
       // The owner's shop tools in one place; each calls what the same entry elsewhere calls.
       Shop: [
+        { label: "Shop Mode", onSelect: () => {
+          if (!cutLog.current) return setPrinterTest(true);
+          setCutVisibleOnly(false);
+          openProgress(true);
+          requestShop({});
+        } },
+        { label: "B1 Pro printer", onSelect: () => setPrinterTest(true) },
+        "-",
         { label: "Project setup…", title: "Your machine, sheets and bits", onSelect: () => setProjectOpen(true) },
         { label: "Stock…", title: "The sheets and boards parts are cut from", onSelect: () => setStockOpen(true) },
         { label: "CNC setup…", title: "The CNC's bits, feeds and depths", onSelect: () => setCncSetupOpen(true) },
@@ -4836,12 +4848,21 @@ export function App() {
             return {input:{...data,nesting:n},bases,measured,scene,router};
           }}/>
       </Deferred>}
+      {printerTest && <Deferred what="B1 Pro printer" fallback={<p>Opening printer…</p>}
+        fail={text=>{setPrinterTest(false);setMessage({text,error:true});}}>
+        <PrinterTest close={()=>setPrinterTest(false)} />
+      </Deferred>}
       {sharing && <Deferred what="Home Assistant projects" fallback={<p>Opening projects…</p>} fail={text=>{setSharing(false);setMessage({text,error:true});}}>
         <SharedProjects current={shared} name={docName ? stem(docName) : ""} close={()=>setSharing(false)}
           share={async name=>(await save(false,{share:name,report:true}))==="saved"}
-          open={async (project, board)=>{
+          open={async (project, destination)=>{
             if (!(await openBytes(project))) return false;
-            if (board) { setCutVisibleOnly(false); setAssembling(true); }
+            if (destination === "assembly") { setCutVisibleOnly(false); setAssembling(true); }
+            if (destination === "shop") {
+              setCutVisibleOnly(false);
+              openProgress(true);
+              requestShop({});
+            }
             return true;
           }}/>
       </Deferred>}
@@ -5071,6 +5092,7 @@ export function App() {
         capture={capture}
         focusRender={renderFocus}
         focusTags={focusTags}
+        focusShop={!!shopRequest}
         onPane={setPane}
         plan={{ steps: planSteps, onSetup: () => setProjectOpen(true), onPlans: () => void exportPlans() }}
         plugins={{ ...plugins.pane, pick: kitchenPick }}
@@ -5110,7 +5132,12 @@ export function App() {
           nesting: nestShown ? (focus) => (
             <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
+              testPrinter={()=>setPrinterTest(true)}
               onReview={()=>setCheckingBuild(true)}
+              shop={cuts.log ? {
+                sheets: cuts.log.sheets,
+                open: (sheet?: number) => { openProgress(true); requestShop({sheet}); },
+              } : undefined}
               defaultOrder={savedSetup?.cutOrder}
               focus={focus}
               assemblyOf={nestScene === scene ? assemblyOf : undefined}
@@ -5156,9 +5183,13 @@ export function App() {
           progressOpen,
           onProgress: () => openProgress(!progressOpen),
           progress: progressShown ? (
-            <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { openProgress(false); setMessage({ text, error: true }); }}>
+            <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { requestShop(undefined); openProgress(false); setMessage({ text, error: true }); }}>
               <ProgressSection
                 log={cuts.log}
+                request={shopRequest}
+                clearRequest={() => requestShop(undefined)}
+                project={shared ? shared.name + " · r" + shared.rev : cutTitle}
+                share={!shared && location.pathname.includes("/api/hassio_ingress/") ? () => setSharing(true) : undefined}
                 phoneBook={phoneBook}
                 dirty={dirty}
                 competing={cuts.competing}

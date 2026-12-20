@@ -65,6 +65,8 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   const n = await nest(page);
   const sheets = n.pieces.filter((p) => !p.saw && p.kind === "sheet");
   const parts = n.pieces.reduce((k, p) => k + p.placements.length, 0);
+  // An old-style first export can be followed by a labelled recut.
+  await section.getByLabel("Save labels and sheet order").uncheck();
   const first = await save(page, sheets.length + 1);
   const sum = page.getByTestId("cuts-sum");
   await expect(sum).toContainText(`0 of ${parts} parts cut`, { timeout: 20_000 });
@@ -101,7 +103,7 @@ test("a saved plan is marked off as it is cut, a failed part is laid out again, 
   await expect(figures).toHaveCount(1, { timeout: 20_000 });
   await expect(figures.first()).toHaveAttribute("data-piece", String(n.pieces.length + 1));
   await expect(figures.first().locator("g.part")).toHaveAttribute("data-tag", tag);
-  await section.getByLabel("Include batch index").check();
+  await section.getByLabel("Save labels and sheet order").check();
   const again = await save(page, 4);
   const replacement = JSON.parse(again.find((f) => f.name === "Batch.json")!.bytes.toString());
   expect(replacement.sheets).toHaveLength(1);
@@ -154,7 +156,7 @@ test("the project carries a failed part to a clean computer without local recove
   await panel.getByText("Why this sheet?").click();
   await expect(panel.getByText(/For the CAM order/)).toBeVisible();
   await panel.getByText(/Remaining sheets \(/).click();
-  await expect(panel.locator("[data-sheet] .cuts-file")).toHaveCount(n.pieces.length);
+  await expect(panel.locator("[data-sheet] div.cuts-file")).toHaveCount(n.pieces.length);
   await page.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
   await page.getByTestId("cuts-just").locator(".part").first().click();
   const counts = await page.getByTestId("cuts-sum").innerText();
@@ -215,8 +217,9 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
   test.setTimeout(180_000);
   const section = await shop(page);
   await page.locator('[data-jump-to="progress"]').click();
-  const box = section.getByLabel("Include batch index");
-  await expect(box).not.toBeChecked();
+  const box = section.getByLabel("Save labels and sheet order");
+  await expect(box).toBeChecked();
+  await expect(section.getByRole("button", {name:"Test B1 Pro"})).toBeVisible();
   const n = await nest(page);
   const count = n.pieces.filter((p) => !p.saw && p.kind === "sheet").length;
   const cnc = () => savedFiles(page, count + 1, async () => {
@@ -262,16 +265,17 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         expect(index).toContain(`S${sheet.no}  CNC/${f.name}`);
       }
       await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);
-      await page.getByRole("button", { name: "Shop Mode" }).click();
+      await page.getByRole("button", { name: "Shop Mode", exact:true }).click();
       const mode = page.getByRole("dialog", { name: "Shop Mode" });
-      await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeEnabled();
+      await expect(mode.getByRole("combobox", { name: "Exported run" })).toBeEnabled();
       await mode.getByRole("button", { name: "Mark interrupted" }).click();
-      await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeDisabled();
+      await expect(mode.getByRole("combobox", { name: "Exported run" })).toBeDisabled();
       await mode.getByRole("button", { name: "Parts & labels" }).click();
-      const b1 = mode.getByRole("button", { name: "B1 Pro…" });
-      await expect(b1).toBeDisabled();
+      await expect(mode).toContainText("Printing paused");
+      await expect(mode.getByRole("button", {name:/Save Letter PDF/})).toBeDisabled();
+      await expect(mode.getByRole("button", {name:"Save for Niimbell"})).toHaveCount(0);
       await mode.getByRole("button", { name: /clear interruption/ }).click();
-      const print = mode.getByRole("button", { name: /Print labels/ });
+      const print = mode.getByRole("button", { name: /Save Letter PDF/ });
       await expect(print).toBeEnabled();
       if (!i && exportJob !== cnc) {
         const [pdf] = await Promise.all([page.waitForEvent("download"), print.click()]);
@@ -281,18 +285,45 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         await page.evaluate(() => Object.defineProperty(navigator, "serial", { configurable: true, value: {
           requestPort: async () => { throw new DOMException("Cancelled", "NotFoundError"); },
         }}));
-        await b1.click();
+        await mode.getByRole("button", {name:"Close",exact:true}).click();
+        await page.getByRole("button",{name:"Shop",exact:true}).click();
+        await page.getByRole("menuitem",{name:"Shop Mode",exact:true}).click();
+        const scope = mode.getByRole("combobox",{name:"Sheet or board"});
+        const selected = await scope.inputValue();
+        expect(selected).not.toBe("");
+        const onSheet = n.pieces.find(p=>p.index===Number(selected))!;
+        await expect(print).toHaveText("Save Letter PDF ("+onSheet.placements.length+")");
+        expect(pdf.suggestedFilename()).toContain("Batch "+code);
+        await expect(mode.getByLabel("Export folder")).toHaveValue(id);
+        await mode.getByRole("button",{name:"Close",exact:true}).click();
+        const no=n.pieces[1].index;
+        await section.locator('[data-piece="'+no+'"]').getByRole("button",{name:/Labels for/}).click();
+        await expect(scope).toHaveValue(String(no));
+        const file=sheets.find((s:{no:number})=>s.no===no).path;
+        if(file) await expect(mode).toContainText(file);
+        await mode.getByRole("button", {name:"Check parts",exact:true}).click();
+        await expect(mode.getByRole("combobox",{name:"Sheet or board"})).toHaveValue(String(n.pieces[1].index));
+        await expect(mode).toContainText("queue failed pieces");
+        await mode.getByRole("button", {name:"Sheet plan"}).click();
+        await expect(mode.getByLabel("Exported run")).toHaveValue(String(n.pieces[1].index));
+        await mode.getByRole("button",{ name:/Labels for/ }).click();
+        await expect(scope).toHaveValue(String(n.pieces[1].index));
+        await scope.selectOption("");
         const preview = mode.getByAltText(/Sticker preview/);
         await expect(preview).toBeVisible();
-        await expect(mode.getByRole("button", { name: "Print this sticker" })).toBeDisabled();
+        await expect(mode.getByRole("button", { name: "Print this sticker" })).toHaveCount(0);
         await mode.getByRole("button", { name: "Connect USB" }).click();
-        await expect(mode).toContainText("No printer selected.");
+        await expect(mode).toContainText("No port selected.");
         const first = await preview.getAttribute("src");
         const layout = mode.getByRole("combobox", { name: "Layout", exact: true });
         await expect(layout).toHaveValue("name");
         await layout.selectOption("id");
         await expect(preview).not.toHaveAttribute("src", first!);
         await layout.selectOption("name");
+        await expect(preview).toHaveAttribute("src", first!);
+        await mode.getByLabel("Sticker to reprint").selectOption({index:1});
+        await expect(preview).not.toHaveAttribute("src", first!);
+        await mode.getByRole("button", { name: "Previous", exact: true }).click();
         await expect(preview).toHaveAttribute("src", first!);
         await mode.getByRole("button", { name: "Next", exact: true }).click();
         await expect(preview).not.toHaveAttribute("src", first!);
@@ -306,6 +337,24 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
           await expect(preview).toHaveAttribute("src", label.canvas.objects[0].src);
           await expect.poll(() => preview.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([width, height]);
         }
+        const [batch] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button",{name:/Save all .* for Niimbell/}).click()]);
+        const stickers = JSON.parse(readFileSync(await batch.path(), "utf8"));
+        expect(stickers.map((s:{title:string})=>s.title)).toEqual(await mode.locator("details summary .cuts-file").allTextContents());
+        const packed = stickers[1].canvas.objects[0].src;
+        expect(Buffer.from(packed.split(",")[1],"base64")[24]).toBe(1);
+        expect(await preview.evaluate(async (el: HTMLImageElement, src:string) => {
+          const saved = new Image();
+          saved.src=src;
+          await saved.decode();
+          const pixels=(img:HTMLImageElement)=>{
+            const canvas=window.document.createElement("canvas");
+            canvas.width=img.naturalWidth;
+            canvas.height=img.naturalHeight;
+            canvas.getContext("2d")!.drawImage(img,0,0);
+            return canvas.toDataURL();
+          };
+          return pixels(el)===pixels(saved);
+        }, packed)).toBe(true);
         const part = mode.locator("details").first();
         await part.locator("summary").click();
         await part.getByLabel("Piece rack").fill("Rack A");
@@ -344,19 +393,21 @@ test("two unload lists resolve offline marks before a local confirmation queues 
         for (const mark of marks) history.set(mark.id, mark);
         await route.fulfill({ json: { job, cursor: history.size, marks: [...history.values()].slice(cursor) } });
       });
-      await p.getByRole("button", { name: "Unload parts" }).click();
-      await expect(p.getByTestId("unload")).toContainText("Shop sync · Off");
+      await p.getByRole("button", { name: "Check parts after cutting" }).click();
+      await expect(p.getByTestId("unload")).toContainText("Shop sync · Share live checks");
     }
     const here = page.getByTestId("unload");
     const there = other.getByTestId("unload");
-    await here.getByText("Failed", { exact: true }).first().click();
-    await there.getByText("Good", { exact: true }).first().click();
+    await here.getByRole("button", { name:"Failed", exact:true }).first().click();
+    await there.getByRole("button", { name:"Good", exact:true }).first().click();
     expect(history.size).toBe(0);
-    await page.getByText("Close unloading").click();
-    await page.getByText("Unload parts").click();
-    await expect(here.getByText("Failed", { exact: true }).first()).toHaveAttribute("aria-pressed", "true");
+    await page.getByText("Close part checks").click();
+    await page.getByRole("button",{name:"Check parts after cutting"}).click();
+    await expect(here.getByRole("button", { name:"Failed", exact:true }).first()).toHaveAttribute("aria-pressed", "true");
     for (const panel of [here, there]) {
       await panel.getByText(/Shop sync/).click();
+      await panel.getByText("Set up a Cloudflare Worker").click();
+      await expect(panel.getByText("wrangler secret put SHOP_KEY")).toBeVisible();
       await panel.getByLabel("Worker URL").fill(origin);
       await panel.getByLabel("Shop key").fill(key);
       await panel.getByRole("button", { name: "Connect" }).click();
@@ -364,8 +415,8 @@ test("two unload lists resolve offline marks before a local confirmation queues 
     }
     await expect(there).toContainText("Marks disagree", { timeout: 12000 });
     await expect(there.getByRole("button", { name: /Confirm reviewed/ })).toBeDisabled();
-    await there.getByText("Failed", { exact: true }).first().click();
-    for (const b of (await there.getByText("Good", { exact: true }).all()).slice(1)) await b.click();
+    await there.getByRole("button", { name:"Failed", exact:true }).first().click();
+    for (const b of (await there.getByRole("button", { name:"Good", exact:true }).all()).slice(1)) await b.click();
     await expect(other.getByTestId("cuts-recut")).toHaveCount(0);
     await there.getByRole("button", { name: "Confirm sheet" }).click();
     await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
@@ -380,7 +431,7 @@ test("two unload lists resolve offline marks before a local confirmation queues 
     await expect(there).toContainText("Shared confirmation withdrawn", { timeout: 18000 });
     await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
     await here.getByText("Disconnect").click();
-    await expect(here).toContainText("Shop sync · Off");
+    await expect(here).toContainText("Shop sync · Share live checks");
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(key);
   } finally { await other.close(); }
 });
@@ -459,7 +510,7 @@ test("a confirmed pilot replaces the uncut plan only after every piece is checke
   const section = await shop(page);
   await page.locator('[data-jump-to="progress"]').click();
   const n = await nest(page);
-  await section.getByLabel("Include batch index").check();
+  await section.getByLabel("Save labels and sheet order").check();
   await save(page, n.pieces.filter(p => !p.saw && p.kind === "sheet").length + 3);
   for (const _s of n.pieces) {
     await page.getByTestId("cuts-next").getByRole("button", { name: "It is cut" }).click();
@@ -472,7 +523,7 @@ test("a confirmed pilot replaces the uncut plan only after every piece is checke
     await shop(target);
     await target.locator('[data-jump-to="progress"]').click();
     await target.getByRole("button", {name:"Track this layout without saving files"}).click();
-    await target.getByRole("button",{name:"Shop Mode"}).click();
+    await target.getByRole("button",{name:"Shop Mode",exact:true}).click();
     const mode=target.getByRole("dialog",{name:"Shop Mode"});
     await mode.getByRole("button",{name:"Remnants"}).click();
     await mode.getByLabel("ID",{exact:true}).fill("R1");

@@ -84,14 +84,15 @@ export function piecesOf(sheet: TestSheet): Part[] {
 }
 
 /** A sheet's Carbide Create file, as the app would save it. `asApp`: a probe too is held to the app's own rule. */
-export async function testFile(sheet: TestSheet, asApp = false): Promise<{ piece: StockPiece; made: SheetC2d }> {
-  const start = applyToShop(defaultShop(), { ...defaultSetup(), head: "spindle", spindleRpm: 18000, ...defaultBits("spindle"), owned: PROJECT_BITS.map((b) => b.id) });
+export async function testFile(sheet: TestSheet, asApp = false, trial?: { part: Part; quarterProfile: boolean }): Promise<{ piece: StockPiece; made: SheetC2d }> {
+  const start = applyToShop(defaultShop(), { ...defaultSetup(), head: "spindle", spindleRpm: 18000, ...defaultBits("spindle"),
+    ...(trial?.quarterProfile && { profile: "sharpro-compression-14" }), owned: PROJECT_BITS.map((b) => b.id) });
   const bits = sheet.probe && !asApp ? { ...start, tools: start.tools.map((t) => (t.id === "sharpro-compression-14" ? { ...t, upcutTol: 0.3 * MM } : t)) } : start;
   const stock = `Scrap ${sheet.thick}`;
   const shop = sheet.faced ? { ...bits, jobs: { ...bits.jobs, materials: { ...bits.jobs.materials, [stock]: "laminate-bb" as const } } } : bits;
   const bit = profileBit(shop)!;
   const [width, length] = sheet.scrap;
-  const { all, n, measured } = await partsNest(sheet.id, importOp(piecesOf(sheet), [0, 0, 0], "Hardware test", "Hardware test", materialsFor("", sheet.faced ? FACED : "")), false, { ...renestPatch(bit.diameter, false, 0), mix: true }, {
+  const { all, n, measured } = await partsNest(sheet.id, importOp(trial ? [trial.part] : piecesOf(sheet), [0, 0, 0], "Hardware test", "Hardware test", materialsFor("", sheet.faced ? FACED : "")), false, { ...renestPatch(bit.diameter, false, 0), mix: true }, {
     name: stock, kind: "sheet", width: width * IN, length: length * IN, thickness: sheet.thick * IN, nominal: null, grain: "none",
   });
   if (n.pieces.length !== 1) throw new Error(`${sheet.file}: ${n.pieces.length} pieces of scrap, not 1: ${JSON.stringify(n.pieces.map((p) => [p.stock, p.thickness, p.width, p.length, p.placements.map((q) => [q.name, q.dx, q.dy])]))}`);

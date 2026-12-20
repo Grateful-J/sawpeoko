@@ -1,11 +1,13 @@
 # Unload a sheet on two computers
 
-**Shop sync starts off.** You can use **Unload parts** on one computer without an account. The optional service shares part marks and sheet confirmations while the panel is open.
+**Shop sync starts off.** You can use **Check parts after cutting** on one computer without an account. The optional service shares part marks and sheet confirmations while the panel is open.
+
+If you use [Home Assistant projects](HOME-ASSISTANT.md#one-project-for-the-shop), confirm the sheet, save the project and open that revision on the next computer. The extra Cloudflare service is only for sharing live checks between open panels.
 
 ## Upstairs and in the shop
 
-1. Export once, preferably with **Include batch index**, then save the tracked project. Open copies of that same project on both computers. Starting two layouts creates separate records.
-2. Open **Cut list → Progress → Unload parts**. To share, expand **Shop sync** on each computer, enter the same Worker URL and shop key, then **Connect**. Check the time of the last sync and the pending count.
+1. Export once with **Save labels and sheet order** left on, then save the tracked project. Open copies of that same project on both computers. Starting two layouts creates separate records.
+2. Open **Cut list → Progress → Check parts after cutting**. To share, expand **Shop sync** on each computer, enter the same Worker URL and shop key, then **Connect**. Check the time of the last sync and the pending count.
 3. Match the batch, filename and printed labels. Tap **Good** or **Failed** on each piece. Tap the selected result again to clear it. While offline, keep using the same browser profile. Closing the panel disconnects it. Reconnect to send outstanding marks.
 4. Resolve any **Check** against the actual piece. When every piece has a result, press **Confirm sheet** and save the project. Only confirmation on this computer updates its cut record and [recut queue](PROGRESS.md#a-part-failed).
 5. On the other computer, **Confirmed elsewhere** means the sheet has already been handled. Review and confirm it locally to catch up. Do not run it again. If both machines were offline, let both finish syncing and check for disagreements first.

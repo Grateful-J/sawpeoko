@@ -4,7 +4,7 @@
 
 ## Check pieces as they come off
 
-After export, open **Unload parts** and match the filename and batch. Tap **Good** or **Failed** by label. Tap again to clear. When all pieces are checked, **Confirm sheet** records the sheet and its failures together. Save the project. Skip the separate **It is cut** step for that sheet.
+After export, open **Check parts after cutting** and match the filename and batch. Tap **Good** or **Failed** by label. Tap again to clear. When all pieces are checked, **Confirm sheet** records the sheet and its failures together. Save the project. Skip the separate **It is cut** step for that sheet.
 
 Partial marks stay in this browser. [Optional shop sync](SHOP-SYNC.md) shares marks with a second computer. Review any disagreements against the pieces before confirming.
 
@@ -38,7 +38,7 @@ Packing is independent of the cut and assembly checks. An incomplete bag prompts
 
 ## At the machine
 
-1. In **Nesting**, save the Carbide Create files (or CNC files). Tick [Include batch index](SHOP-HANDOFF.md#match-an-export-to-the-pieces-on-the-bench) to identify the folder for each sheet. Save the project after exporting to carry this record to another computer.
+1. In **Nesting**, save the Carbide Create files (or CNC files). Leave [Save labels and sheet order](SHOP-HANDOFF.md#match-an-export-to-the-pieces-on-the-bench) on to identify the folder for each sheet. Save the project after exporting to carry this record to another computer.
 2. **Next** suggests a sheet by cabinet. For CAM order, follow `Run sheet.txt`. Under **Remaining sheets**, match the full filename, then press **It is cut** on the sheet you actually cut. The number within a material can repeat. The Cut tick needs all sheets marked and all parts accounted for.
 3. Click any part that failed. Press **The whole sheet failed** if it did.
 4. **Cabinets** lists how far each one is. Tick **first** on the one you want done soonest and its sheets move up.
@@ -98,15 +98,30 @@ A record that cannot be read is never guessed at: nothing is marked cut, the app
 
 ## Shop Mode
 
-Choose **Include batch index** when exporting, save the project, then open **Progress → Shop Mode**. **Run** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. **Resume** selects a sheet for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
+Save the project after exporting with **Save labels and sheet order** on (the default), then open **Shop → Shop Mode**. **Sheet plan** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. The first unconfirmed step opens for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
 
-**Verify** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
+**Verify files** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
 
-**Mark interrupted** records a stop in the project. Save and inspect the stock, setup and any partial work before clearing it. Check unload marks before proceeding. **Unload** opens the selected sheet. Confirm the pieces that actually came off. **Assemble** opens the production board. Save the project to carry changes between devices.
+**Mark interrupted** records a stop in the project. Save and inspect the stock, setup and any partial work before clearing it. Check unload marks before proceeding. **Check parts** opens the selected sheet. Confirm the pieces that actually came off. **Assemble** opens the production board. Save the project to carry changes between devices.
 
 ### One-sided registration
 
 Use the [front-left square and optional edge guide](research/short-blanks.md#front-left-registration). Compare the straight edge with actual axis motion at separated points and check both axes. Check the machine separately with Test cuts. Enter measured usable travel from the stock corner for this setup only. The blank comparison uses stock length along X and width along Y, with [published travel](https://carbide3d.com/shapeoko/shapeoko5pro-specs/) as an upper bound. Limits and checkboxes clear on setup changes. Confirm workholding, travel, probing, tool changes and simulation independently. The indicator cannot detect obstacles.
+
+### Match the printer to the cutting computer
+
+From a matching Nesting diagram, choose **Labels for sheet** or **Labels for board**. On a [second computer](HOME-ASSISTANT.md#print-from-another-computer) open **Shop Mode** beside the saved Home Assistant project.
+
+Match **Export folder** to the batch code at the end of the job folder. Under **Sheet or board**, step numbers give the saved order, including the saw work. The sheet number identifies the physical layout even if the step differs. Match the full path under **CNC/** against the cutting computer. Board and track saw entries have no CNC file.
+
+| What you need | What to select |
+| --- | --- |
+| One sheet | Choose the file and clear the search. Check the piece count before **Print all**. |
+| A batch | Choose the batch and **Entire batch**. Only pieces still in this project and eligible to print are included. |
+| One replacement sticker | Select a part under **Sticker to reprint**, or type its exact tag like `#6` into **Find a piece**. Verify the batch and sheet, then **Print this sticker**. |
+| Next sheet | Use **Next sheet**. Moving through the list or printing never marks a sheet cut. |
+
+Use **Check parts** after cutting. The printer stays connected while you switch tabs inside Shop Mode. Use direct printing for a continuous run. Niimbell stores each imported sticker separately. Multi-sticker files use lossless one-bit PNGs to save browser space. If storage fills up, import one sheet at a time.
 
 ### IDs and staging
 
@@ -114,17 +129,19 @@ Use **Shop Mode → Parts & labels** to select a sheet or search by role, name, 
 
 An indexed export gives each assembly and its members IDs stored with the project. A surviving model link can carry them through a rename. A unique matching name can carry them through a rebuild. Duplicate names and changed links need review. The short role code (such as I1-LS) may repeat. Match the batch, sheet and tag on the label. A new export gives the physical copy a different QR even for the same design role. Its rack starts empty. Mark failed parts in Progress and set them aside.
 
-Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. The QR contains a local lookup key. After **Send to phones**, it links to the current part card instead. Scanning never changes progress or sends a machine command.
+Print the matching original pieces to a Letter PDF and check a plain-paper print before making labels. The miniature map shows the nested position viewed from above with the front at the bottom. The face and band information comes from the job. Use the assembly drawing for unverified edge directions. Scan into the search box with a keyboard scanner or paste decoded text. With [phone links configured in Home Assistant](HOME-ASSISTANT.md#phone-links-on-labels), printing and saving labels automatically prepare the cards. Scan a sticker on shop Wi-Fi to read the card without logging in. Otherwise the QR contains a local lookup key. Scanning never changes progress or sends a machine command.
 
 ### B1 Pro stickers
 
-1. Choose **Include batch index** when exporting. In **Progress → Shop Mode → Parts & labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
-2. Open **B1 Pro…** and match the white roll to **40 × 20 mm** or **50 × 30 mm**. The first number is across the head. Check the loaded roll yourself. The printer may not report its size. The default is gap labels, with black marks supported when reported.
-3. In Chrome or Edge on HTTPS or localhost, use **Connect Bluetooth** or **Connect USB** (Web Serial). Close other apps using the printer. Choose only the B1 Pro.
+To check the printer without a project, open **Shop → B1 Pro printer**. Connect, check the detected size against the roll and choose **Print one test sticker**. The full border should be visible.
+
+1. Save CNC or Carbide Create files with **Save labels and sheet order** on. In **Shop → Shop Mode** or **Nesting → B1 Pro & PDF labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
+2. Under **NIIMBOT B1 Pro**, match the white roll to **40 × 20 mm** or **50 × 30 mm**. The first number is across the head. Check the loaded roll yourself. The printer may not report its size. The default is gap labels, with black marks supported when reported.
+3. In Chrome or Edge on HTTPS or localhost, use **Connect Bluetooth** or **Connect USB** (Web Serial). Close other apps using the printer. Choose the B1 Pro (on Mac, look for `usbmodem`). On [Home Assistant over local HTTP](HOME-ASSISTANT.md#print-from-another-computer), choose **Save B1 Pro print job**, open the downloaded file in desktop Chrome or Edge and connect there.
 4. Use **Previous** and **Next** to find a sticker. **Print this sticker** sends one. Check alignment, batch, sheet and tag, then scan the QR. Long names may be shortened. Use the assembly drawing for edge details.
 5. **Print all** includes the test piece and every other printable match. **Stop sending** stops before the next sticker. The printer can finish stickers it has already received. Check the last printed tag before retrying.
 
-If the browser cannot reach the printer, **Save for Niimbell** saves the displayed sticker as a single image in a JSON label. In [Niimbell](https://github.com/Grateful-J/niimbell), choose the storage icon → **Import**, select the card, then **Load → Preview**. Check the roll before printing. Treat the file like a part label, including any phone link.
+If the browser cannot reach the printer, **Save for Niimbell** saves the displayed sticker as a JSON file. **Save all** puts the selected stickers in one file. Import once and load each sticker separately. In [Niimbell](https://github.com/Grateful-J/niimbell), choose the storage icon → **Import**, click the part tag below the download icon, then **Load → Preview**. Check the roll before printing. Treat the file like a part label, including any phone link.
 
 Example stickers for a sample piece, with a local lookup code. The images show the printable area.
 

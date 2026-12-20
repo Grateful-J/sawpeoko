@@ -90,6 +90,33 @@ export function renderLabel(t: Ticket, units: Units, phone: string | null, roll:
   line(item.size, margin + top + bottom * .28, inner, bottom * .4, true);
   line("Band · " + item.band, margin + top + bottom * .79, inner, bottom * .36, false, "Band · Check drawing");
 
+  return monochrome(canvas,ctx);
+}
+
+// Independent of a project or batch. Never put an actual part ID on a test.
+export function testSticker(roll: Roll) {
+  const { width, height } = raster(roll);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Cannot draw the test sticker.");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0,0,width,height);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(20,20,width-40,height-40);
+  ctx.fillStyle = "black";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 65px Arial, sans-serif";
+  ctx.fillText("TEST",width/2,height*.39);
+  ctx.font = "bold 28px Arial, sans-serif";
+  ctx.fillText("B1 Pro  /  "+roll.across+" × "+roll.feed+" mm",width/2,height*.68);
+  return monochrome(canvas,ctx);
+}
+
+function monochrome(canvas:HTMLCanvasElement, ctx:CanvasRenderingContext2D) {
+  const {width,height}=canvas;
   // The single-color encoder treats any non-white pixel as black. Threshold the
   // antialiased type once so the preview, exported image and print agree.
   const pixels = ctx.getImageData(0, 0, width, height);
@@ -101,12 +128,20 @@ export function renderLabel(t: Ticket, units: Units, phone: string | null, roll:
 
 // Niimbell's ExportedLabelTemplate. A single image keeps the QR on integer dots
 // and prevents project text from being interpreted as template variables.
-export function niimbellFile(title: string, canvas: HTMLCanvasElement) {
+export async function niimbellLabel(title: string, canvas: HTMLCanvasElement, compact: boolean) {
   const { width, height } = canvas;
-  return new TextEncoder().encode(JSON.stringify({
+  // Niimbell imports into browser storage. A kitchen's worth of ordinary
+  // canvas PNGs exceeded that storage even in an empty browser.
+  let src: string;
+  if (compact) {
+    const { bytesToBase64, encodeStickerPng } = await import("../render/png");
+    const pixels = canvas.getContext("2d")!.getImageData(0,0,width,height);
+    src = "data:image/png;base64," + bytesToBase64(await encodeStickerPng(width,height,pixels.data));
+  } else src = canvas.toDataURL();
+  return {
     title, label: { printDirection: "top", size: { width, height }, shape: "rect" },
     canvas: { version: "7.4.0", objects: [{
-      type: "Image", originX: "left", originY: "top", left: 0, top: 0, width, height, src: canvas.toDataURL(),
+      type: "Image", originX: "left", originY: "top", left: 0, top: 0, width, height, src,
     }] },
-  }));
+  };
 }
