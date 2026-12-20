@@ -1,0 +1,250 @@
+// The corner upper's block in the Room panel (plugins/room-layout/cornerblock.js), against a stand-in for the Cabinet generator that answers with
+// the real one's planning: what is shown for a corner, the door that is made, what a press asks, and what the check says of one that stands.
+// Every body is read by the app's own panel reader, which refuses a field it does not know.
+import { describe, expect, it } from "vitest";
+import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
+import { planMakeVoid, voidOffers } from "../../plugins/cabinet-generator/voidkeep.js";
+import { createCorner } from "../../plugins/room-layout/cornerblock.js";
+import { cornerFit, roomAfter } from "../../plugins/room-layout/cornerfit.js";
+import type { Cab, Corner, Room } from "../../plugins/room-layout/room.js";
+import { MAKE, OFFERS, type Field } from "../../plugins/room-layout/voidblock.js";
+import type { Filler } from "../../plugins/room-layout/voidspace.js";
+import { hung, kitchen, upper, type Hand } from "./corner.testkit";
+import { checkBody } from "./panel";
+import { project } from "./void.testkit";
+
+const IN = 0.0254;
+const say = (m: number) => `${Math.round((m / IN) * 100) / 100} in`;
+const settle = () => new Promise((r) => setTimeout(r, 0)).then(() => new Promise((r) => setTimeout(r, 0)));
+const UPPERS = { depth: 12 * IN, height: 39 * IN, bottom: 54 * IN };
+
+function stand(room: Room, cabs: Cab[] = [], on = true) {
+  const box = (c: Cab) => ({ ...c, width: c.max[0] - c.min[0], depth: c.max[1] - c.min[1], height: c.max[2] - c.min[2], world: { linear: c.world.linear, translation: c.min } });
+  const here = { room, cabs, hung: [] as Filler[] };
+  const asks: [string, Record<string, unknown>][] = [];
+  const notes: [string, string | undefined][] = [];
+  const planned: Corner[] = [];
+  const at = () => ({ draft: defaults(false), project: project(), metric: false, say, others: here.cabs.map(box) as never[], fillers: [], taken: new Set<string>() });
+  const c = createCorner({
+    ask: async (_plugin, request, data) => {
+      asks.push([request, data as Record<string, unknown>]);
+      if (!on) throw new Error("It is not enabled.");
+      if (request === OFFERS) return voidOffers(data, at());
+      const p = planMakeVoid(data, at());
+      const q = data as Filler & { front: { at: [number, number]; dir: [number, number]; width: number }; hang: { bottom: number; height: number; open?: true } };
+      here.cabs = here.cabs.filter((x) => !p.gone.some((g) => g.id === x.id));
+      here.hung = [{ id: 70, name: p.name, by: q.by, outline: q.outline, wall: q.wall, width: q.front.width, at: q.front.at, dir: q.front.dir, turn: q.turn, fillers: q.fillers, shelves: q.shelves, hinge: q.hinge,
+        height: q.hang.bottom + q.hang.height, proud: 0.02, bottom: q.hang.bottom, tall: q.hang.height, open: !!q.hang.open, leaves: p.leaves }];
+      return { id: 70, name: p.name, info: p.info };
+    },
+    notify: (t, k) => void notes.push([t, k]), fmt: say, redraw: () => {}, refresh: () => {}, metric: () => false, now: () => here, uppers: () => UPPERS,
+    after: async (x) => void (here.room = roomAfter(here.room, here.cabs, x, cornerFit(here.room, here.cabs, x, false)).room),
+    plan: (x) => void planned.push(x),
+  });
+  const fields = () => { const f = c.fields(); checkBody(f); return f; };
+  return { c, here, asks, notes, planned, fields, of: (id: string) => fields().find((f) => f.id === id) as Field };
+}
+const inches = (v: unknown) => (v as number) / IN;
+
+for (const hand of [1, -1] as Hand[]) describe(hand === 1 ? "a corner between a microwave and a window" : "the same corner in a mirror", () => {
+  const at = () => { const { wall, other, right } = upper(kitchen(hand)); return { wall, other, right }; };
+  // The door hinges at the window's end, away from the microwave: its right as you face the corner, or its left in the mirror.
+  const hinge = hand === 1 ? "right" : "left";
+
+  it("one press makes one cabinet with one 15 in door that opens past the microwave", async () => {
+    const { c, here, asks, notes, of, fields } = stand(kitchen(hand));
+    expect(c.start(at())).toBe("");
+    expect(of("cornerHead").text).toBe("Corner upper · 25.25 in along walls 1 and 2");
+    expect(of("cornerMake")).toMatchObject({ label: "Make it", primary: true, disabled: true });
+    await settle();
+    expect(of("cornerSays").text).toBe(`15 in door, hinged on the ${hinge}. It opens past the hood with 0.46 in to spare.`);
+    expect(of("cornerSays").more).toContain("The front is 17.36 in. The 2.36 in left is a strip at the free end");
+    expect(of("cornerMake").disabled).toBe(false);
+    const before = asks.length;
+    fields();
+    await settle();
+    // Drawn again without asking again.
+    expect(asks).toHaveLength(before);
+    await c.press("cornerMake");
+    expect(notes).toEqual([["Made Corner upper 1.", undefined]]);
+    const made = asks.filter((a) => a[0] === MAKE);
+    expect(made).toHaveLength(1);
+    const leaf = here.hung[0].leaves!;
+    expect(leaf).toHaveLength(1);
+    expect(inches(leaf[0].x1 - leaf[0].x0)).toBeCloseTo(15, 5);
+    expect(leaf[0].hinge).toBe(hinge);
+    expect(fields()).toEqual([]);
+    // It stands, and nothing is wrong with it or the room.
+    expect(c.findings(here.hung, true)).toEqual([]);
+  });
+
+  it("takes the place of the upper that hangs there, and says so on the button", async () => {
+    const { c, here, asks, of } = stand(kitchen(hand), [hung(hand, "Q1", 1.5, 19), hung(hand, "R1", 56, 20)]);
+    c.start(at());
+    await settle();
+    expect(of("cornerMake").label).toBe("Make it in place of Q1");
+    await c.press("cornerMake");
+    expect(asks.find((a) => a[0] === MAKE)![1].instead).toEqual([hung(hand, "Q1", 1.5, 19).id]);
+    expect(here.cabs.map((x) => x.name)).toEqual(["R1"]);
+  });
+
+  it("the microwave deeper or nearer later, the check says so, and one press makes the door fit", async () => {
+    const { c, here } = stand(kitchen(hand));
+    c.start(at());
+    await settle();
+    await c.press("cornerMake");
+    const a = here.room.appliances![0];
+    here.room = { ...here.room, appliances: [{ ...a, hood: { ...a.hood!, depth: 19 * IN } }] };
+    const [f] = c.findings(here.hung, true);
+    expect(f).toMatchObject({ tone: "error", fix: { kind: "corner", cab: 70 } });
+    expect(f.text).toMatch(/^Corner upper 1: its door (meets the hood at \d+ degrees|passes the hood by only [\d.]+ in)\.$/);
+    await c.refit(here.hung, 70);
+    const leaf = here.hung[0].leaves![0];
+    expect(inches(leaf.x1 - leaf.x0)).toBeLessThan(15);
+    expect(c.findings(here.hung, true)).toEqual([]);
+  });
+});
+
+describe("what the block lets be chosen", () => {
+  const room = kitchen(1);
+  const at = { wall: 0, other: 1, right: upper(room).right };
+
+  it("open shelves have no door to check; shelves, sizes and the hinge side are asked as chosen", async () => {
+    const { c, asks, of, fields } = stand(room);
+    c.start(at);
+    c.change("cornerFront", "open", null);
+    c.change("cornerShelves", "3", null);
+    await settle();
+    expect(of("cornerSays").text).toMatch(/^Open shelves across the corner\./);
+    expect(fields().some((f) => f.id === "cornerHinge")).toBe(false);
+    await c.press("cornerMake");
+    expect(asks[asks.length - 1]).toEqual([MAKE, expect.objectContaining({ shelves: 3, hang: expect.objectContaining({ open: true }) })]);
+  });
+
+  it("the other hinge side meets the microwave, whatever the width, or takes a narrower door: never one that does not open", async () => {
+    const { c, of } = stand(room);
+    c.start(at);
+    c.change("cornerHinge", "left", null);
+    await settle();
+    const says = of("cornerSays"), why = of("cornerWhy");
+    expect(!!says).not.toBe(!!why);
+    if (why) expect(of("cornerMake").disabled).toBe(true);
+    if (why) expect(of("cornerOpenFix").label).toBe("Open shelves instead");
+  });
+
+  it("a reach past the microwave is refused with the one that fits on a button", async () => {
+    const { c, asks, of } = stand(room);
+    c.start(at);
+    c.change("cornerReach", 30 * IN, 30 * IN);
+    await settle();
+    expect(of("cornerWhy").text).toBe("Leave room for the range hood.");
+    expect(of("cornerMake").disabled).toBe(true);
+    // A press that gets through anyway is refused too.
+    await c.press("cornerMake");
+    expect(asks.filter((a) => a[0] === MAKE)).toEqual([]);
+    expect(of("cornerReachFix").label).toBe("Reach 25.25 in");
+    await c.press("cornerReachFix");
+    await settle();
+    expect(of("cornerMake").disabled).toBe(false);
+    expect(of("cornerReach").value / IN).toBeCloseTo(25.25, 6);
+  });
+
+  it("where nothing stops it a typed reach past one door's width is brought back", async () => {
+    const { c, of } = stand({ ...room, appliances: [], openings: [] });
+    c.start(at);
+    c.change("cornerReach", 40 * IN, 40 * IN);
+    await settle();
+    expect(of("cornerWhy").text).toBe("Its front is wider than one 24 in door.");
+    expect(of("cornerReachFix").label).toBe("Reach 24 in");
+  });
+
+  it("too little wall for a door says so and offers open shelves", async () => {
+    const { c, of } = stand({ ...room, openings: [{ ...room.openings[0], from: 20 * IN }] });
+    c.start(at);
+    await settle();
+    expect(of("cornerWhy").text).toBe("There is 18.5 in to the window: one with a door needs 20.49 in.");
+    await c.press("cornerOpenFix");
+    await settle();
+    expect(of("cornerMake").disabled).toBe(false);
+  });
+
+  it("planned only, it goes to the room's own editor; not in a square corner, it says so; with the Cabinet generator off, too", async () => {
+    const { c, planned, fields } = stand(room);
+    c.start(at);
+    c.change("cornerFront", "plan", null);
+    expect(planned).toHaveLength(1);
+    expect(fields()).toEqual([]);
+    expect(c.start({ wall: 0, other: 2, right: at.right })).toBe("Choose a square inside corner with two connected walls.");
+    const off = stand(room, [], false);
+    off.c.start(at);
+    await settle();
+    expect(off.of("cornerWhy").text).toBe("Enable Cabinet generator to make it.");
+    expect(off.of("cornerMake").disabled).toBe(true);
+  });
+
+  it("with no microwave drawn it keeps room for one and says so", async () => {
+    const { c, of } = stand(kitchen(1, "nothing"));
+    c.start(at);
+    await settle();
+    expect(of("cornerSupposed").text).toContain("No microwave is drawn over the range");
+    expect(of("cornerSays").text).toContain("15 in door");
+  });
+});
+
+describe("one that stands", () => {
+  const room = kitchen(1);
+  const at = { wall: 0, other: 1, right: upper(room).right };
+  const made = async () => {
+    const s = stand(room);
+    s.c.start(at);
+    await settle();
+    await s.c.press("cornerMake");
+    return s;
+  };
+
+  it("selected, its block changes it in place; anything else selected puts the block away", async () => {
+    const { c, here, asks, notes, of, fields } = await made();
+    c.selected(here.hung, 70);
+    await settle();
+    expect(of("cornerHead").text).toMatch(/^Corner upper 1 · 25\.25 in along walls [12] and [12]$/);
+    expect(of("cornerMake")).toMatchObject({ label: "Update it", disabled: false });
+    expect(of("cornerFront").options).toHaveLength(2);
+    c.change("cornerShelves", "4", null);
+    await settle();
+    await c.press("cornerMake");
+    expect(asks[asks.length - 1]).toEqual([MAKE, expect.objectContaining({ replace: 70, shelves: 4 })]);
+    expect(notes[1][0]).toBe("Updated Corner upper 1.");
+    expect(here.room.corners).toHaveLength(1);
+    c.selected(here.hung, null);
+    c.selected(here.hung, 70);
+    expect(fields().length).toBeGreaterThan(0);
+    c.selected(here.hung, null);
+    expect(fields()).toEqual([]);
+  });
+
+  it("deleted, or its room's place lost, one button puts the room right; nothing is said while some are unknown", async () => {
+    const { c, here } = await made();
+    expect(c.findings([], true)).toEqual([expect.objectContaining({ fix: { kind: "corners", what: "Free the corner" } })]);
+    expect(c.findings([], false)).toEqual([]);
+    here.room = { ...here.room, corners: undefined };
+    expect(c.findings(here.hung, true)).toEqual([expect.objectContaining({ tone: "warning", fix: { kind: "corners", what: "Keep its place" } })]);
+    here.hung = [{ ...here.hung[0], outline: here.hung[0].outline.map(([x, y]) => [x + 0.1, y]) }];
+    expect(c.findings(here.hung, false)[0].text).toMatch(/^Corner upper 1 is in no corner of the room any more\./);
+  });
+
+  it("beside a door whose pull it turns on to, it says where it stops", async () => {
+    const { c, here } = await made();
+    // The sink wall's cabinet, its pull at its corner end: 26 in from the corner, 12 3/4 to 13 5/8 in out from the wall.
+    here.cabs = [{ ...hung(1, "K1", 25.25, 16.75), world: { linear: [[0, 0, 0], [0, 0, 0], [0, 0, 1]], translation: [0, 0, 0] }, min: [0, 0, 0], max: [0, 0, 0], pulls: [{ min: [12.75 * IN, 25.4 * IN, 55 * IN], max: [13.625 * IN, 26.4 * IN, 61 * IN] }] }];
+    const [f] = c.findings(here.hung, true);
+    // Its hinge is beside that pull: the door hardly opens, so it is an error.
+    expect(f.tone).toBe("error");
+    expect(f.text).toMatch(/^Corner upper 1: its door stops at \d+ degrees on K1's pull\. Hinge that door on the corner side\.$/);
+    expect(f.fix).toEqual({ kind: "hinge", cab: here.cabs[0].id, what: "K1" });
+    // Worked by hand: the pull's near corner is 0.60 out and 0.11 along from the hinge at (13.02, 25.29), 10.3 degrees round; the door is shut at -45.
+    expect(Math.abs(Number(/at (\d+) degrees/.exec(f.text)![1]) - 55.3)).toBeLessThan(3);
+    // Hinged on the corner side its pull is at the window's end, out of the way.
+    here.cabs[0].pulls = [{ min: [12.75 * IN, 40.8 * IN, 55 * IN], max: [13.625 * IN, 41.8 * IN, 61 * IN] }];
+    expect(c.findings(here.hung, true)).toEqual([]);
+  });
+});
