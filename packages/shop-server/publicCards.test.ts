@@ -66,3 +66,11 @@ it("accepts a hostname or the existing HTTP origin and bundles the restricted HA
   expect(policy).not.toMatch(/^\s*file,|\/homeassistant\/\*/m);
   expect(policy).toContain("/homeassistant/www/sawpeoko/SHOP-*.json");
 });
+
+it("keeps the HA hostname on guest cards even during temporary editor recovery",()=>{
+  for(const phone_origin of ["ha.example","https://ha.example","http://homeassistant.local:8080","http://192.168.1.2:8123"]) {
+    for(const allow_direct_editor of [false,true])
+      expect(homeAssistantSettings(settings({}),{phone_origin,allow_direct_editor})).toMatchObject({panel:true});
+  }
+  expect(homeAssistantSettings(settings({}),{phone_origin:"http://homeassistant.local:8765"})).toMatchObject({panel:false});
+});

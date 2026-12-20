@@ -176,15 +176,15 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
       </div>}
       <button className="btn" disabled={!labels.length || busy || pending} onClick={()=>void print(labels)}>Save Letter PDF ({labels.length})</button>
     </div>
-    <p role="status">{problem || message || (pending ? shop===null ? "Could not check phone links in Home Assistant." : "Checking phone links…" :
+    <p role="status">{problem || message || (pending ? shop===null ? "Could not verify label links. Reload Sawpeoko from the Home Assistant sidebar." : "Checking phone links…" :
       labels.length+" of "+rows.length+" pieces selected. "+(shop?.guest ? "Anyone with the QR can read this part. Sign in to edit." : shop?.panel ? "Scan to open this part in Home Assistant." : automatic ? "Anyone who can reach the phone address and has a label link can read its card." :
         linked ? "QR opens the phone card." : shop?.fixed ? "QR for Find a piece only. For camera links, use Sawpeoko → Configuration in Home Assistant." :
         "Scan a QR into Find a piece to look it up."))}
       {pending && shop===null && <button className="linkish" onClick={()=>{setShop(undefined);retry(n=>n+1);}}>Retry</button>}
-      {automatic && !!labels.length && <button className="linkish" disabled={busy} onClick={()=>void send()}>{linked ? "Refresh phone cards" : "Test phone link"}</button>}
+      {automatic && !!labels.length && (!shop?.panel || linked || !printer) && <button className="linkish" disabled={busy} onClick={()=>void send()}>{linked ? "Refresh phone cards" : "Test phone link"}</button>}
     </p>
     {printer && !pending && tickets.some(t=>t.scan) && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
-      <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={destination} prepare={automatic ? publish : undefined} pdf={ticket=>void print([ticket])} busy={busy} wait={wait}/>
+      <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={destination} testLink={shop?.panel && !linked ? send : undefined} prepare={automatic ? publish : undefined} pdf={ticket=>void print([ticket])} busy={busy} wait={wait}/>
     </Deferred>}
     {shop && (!shop.fixed || shop.send || shop.records) && <details className="shop-phones">
       <summary>{shop.fixed ? "Phone reports" : "Phone cards & reports (optional)"}</summary>
@@ -197,7 +197,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     {shop?.records && reports && <Deferred what="Phone updates" fallback={<p>Loading phone updates…</p>} fail={error=>{showReports(false);say(error);}}>
       <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{findScan(scan);showReports(false);}}/>
     </Deferred>}
-    {linked && labels[0] && <TestLabel address={destination ?? linked} ticket={labels[0]}/>}
+    {linked && !shop?.panel && labels[0] && <TestLabel address={destination ?? linked} ticket={labels[0]}/>}
     </details>}
     <h3>Parts & storage · {rows.length}</h3>
     {labels.length<rows.length && !!labels.length && <p>Only original pieces with a batch ID and a current layout can print. Check the other pieces in Progress.</p>}

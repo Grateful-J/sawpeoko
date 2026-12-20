@@ -7,13 +7,13 @@ import { niimbellLabel, renderLabel, rolls, testSticker } from "./b1Label";
 import { connect, printerMessage as message, printRoll } from "./printRoll";
 
 type Props = {
-  job?: string; labels: Ticket[]; units: Units; phone: string | null; prepare?: () => Promise<unknown>;
+  testLink?: () => Promise<void>; job?: string; labels: Ticket[]; units: Units; phone: string | null; prepare?: () => Promise<unknown>;
   busy: boolean; wait: (busy: boolean) => void;
 } & ({testOnly:true; pdf?:never} | {testOnly?:false; pdf:(ticket: Ticket) => void});
 
 const release = (device: NiimbotAbstractClient) => device.disconnect().catch(() => {});
 
-export default function B1Printer({ job, labels, units, phone, prepare, pdf, testOnly, busy, wait }: Props) {
+export default function B1Printer({ job, testLink, labels, units, phone, prepare, pdf, testOnly, busy, wait }: Props) {
   const [roll, select] = useState<typeof rolls[number]>(rolls[0]);
   const [idFirst, setIdFirst] = useState(false);
   const [loading, setLoading] = useState(!!job);
@@ -243,7 +243,13 @@ export default function B1Printer({ job, labels, units, phone, prepare, pdf, tes
           onChange={e=>{pick(e.target.value);say("");}}>
           {labels.map(t=><option key={t.key} value={t.key}>{t.ref} · {t.p.cab} · {t.p.name}</option>)}
         </select></label>
-        <img alt={"Sticker preview · " + ticket.ref} src={preview.src} style={{width:"100%",maxWidth:preview.canvas.width,borderRadius:6}}/>
+        <div style={{position:"relative",maxWidth:preview.canvas.width}}>
+          <img alt={"Sticker preview · " + ticket.ref} src={preview.src} style={{display:"block",width:"100%",borderRadius:6}}/>
+          {testLink && <button type="button" className="btn" disabled={busy} onClick={()=>void testLink()}
+            style={{position:"absolute",inset:"0 0 28% 58%",whiteSpace:"normal",height:"auto",background:"#10575a",color:"white"}}>
+            Test phone link
+          </button>}
+        </div>
         <div className="shop-fields">
           <button className="btn" disabled={busy || !index} onClick={() => {pick(labels[index-1].key);say("");}}>Previous</button>
           {index+1} / {labels.length}

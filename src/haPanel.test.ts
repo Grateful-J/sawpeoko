@@ -29,3 +29,21 @@ it("uses the exact HA panel, ignoring ingress session details and query strings"
   vi.stubGlobal("window",{get parent(){throw new Error("cross-origin");}});
   expect(haPanel()).toBeNull();
 });
+
+it("never guesses the legacy direct phone port for a configured HA domain", async()=>{
+  const base="http://ha.example/api/hassio_ingress/session/";
+  const phone="https://ha.example";
+  vi.stubGlobal("location",new URL(base));
+  vi.stubGlobal("window",{parent:{location:new URL("http://ha.example/1234abcd_sawpeoko")}});
+  function reply(fields:object){
+    vi.stubGlobal("fetch",async()=>Response.json({fixed:true,send:true,phone,parts:1,...fields}));
+  }
+  for(const old of [{},{directCards:true},{panel:true},{guest:true}]) {
+    reply(old);
+    expect(await findShop(base)).toBeNull();
+  }
+  reply({panel:true,guest:true});
+  expect(await findShop(base)).toMatchObject({phone,panel:"/1234abcd_sawpeoko",guest:true});
+  reply({phone:"http://shop.local:8765",directCards:true});
+  expect(await findShop(base)).toMatchObject({phone:"http://shop.local:8765"});
+});
