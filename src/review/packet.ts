@@ -14,7 +14,7 @@ import { applianceFindings } from "../../plugins/room-layout/appliances.js";
 import type { ProjectSetup } from "../cam/project";
 import type { Shop } from "../cam/store";
 import type { CutList, Nesting, StockLibrary } from "../kernel/types";
-import { asChecked, baseFramesOf, boxUnder, cabinetsOf, roomCabsOf, type Made, type PacketDefinition, type PacketNode } from "./cabinets";
+import { asChecked, baseFramesOf, boxUnder, cabinetsOf, roomCabsOf, voidNodeIds, type Made, type PacketDefinition, type PacketNode } from "./cabinets";
 import { compactJson } from "./json";
 import { planSummary } from "./plansummary";
 import { findRoom, roomSection } from "./roomsummary";
@@ -111,7 +111,7 @@ export function reviewPacket(input: ReviewInput) {
   const room: Room | null = found.room;
   const { made, notes: cabNotes } = cabinetsOf(nodes, defs, input.cabinetStore, metric);
   notes.push(...found.notes, ...cabNotes);
-  const rcabs = roomCabsOf(nodes, defs, found.group, made);
+  const rcabs = roomCabsOf(nodes, defs, found.group, made, voidNodeIds(input.voidStore, nodes));
 
   const on = new Map<number, { run: { id: string; kind: string }; t0: number; t1: number; label: string }>();
   let roomFindings: { tone: string; text: string }[] | null = null;

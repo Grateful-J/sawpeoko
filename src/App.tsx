@@ -4922,6 +4922,7 @@ export function App() {
               nodes: st?.graph.nodes ?? [],
               definitions: st?.graph.definitions,
               cabinets: pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "cabinets"),
+              voids: pluginsRef.current?.manager.doc.get(CABINET_PLUGIN, "voids"),
               rooms: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "rooms"),
               project: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "project"),
               raw: pluginsRef.current?.manager.doc.get(ROOM_PLUGIN, "wallSurvey"),

@@ -10,6 +10,7 @@ export interface WallData {
   nodes: PacketNode[];
   definitions?: PacketDefinition[];
   cabinets?: unknown;
+  voids?: unknown;
   rooms: unknown;
   project: unknown;
   raw: unknown;
