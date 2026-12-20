@@ -13,6 +13,8 @@ import type { BenchSource, Layout } from "./useCuts";
 import type { MakeBook } from "./phones";
 import { batchCode } from "../io/batch";
 import { CompareProgress } from "./CompareProgress";
+import { Modal } from "../components/Modal";
+import "../components/SharedProjects.css";
 import { Deferred } from "../components/Deferred";
 import "./ProgressSection.css";
 
@@ -22,7 +24,9 @@ const Unload = lazy(() => import("./Unload"));
 
 export interface ProgressProps {
   log: CutLog | null;
-  fromNesting?: boolean;
+  request?: { sheet?:number };
+  project?: string;
+  share?: () => void;
   clearRequest?: () => void;
   /** Each cabinet's assembly for the phone cards (Shop Mode, Send to phones), made from the model when asked. */
   phoneBook?: MakeBook;
@@ -149,6 +153,13 @@ export function ProgressSection(p: ProgressProps) {
   const [unload, setUnload] = useState(false);
   const [loadError, setLoadError] = useState("");
   const last = useMemo(() => (s ? finishes(s) : new Map<number, string[]>()), [s]);
+  if (p.request && (!log || !s)) {
+    return <Modal label="Shop Mode" className="shared-projects" onCancel={()=>p.clearRequest?.()}>
+      <strong>{p.project}</strong>
+      <p role="status">{p.problem || (!log ? "No saved cut run. On the export computer, save the project to Home Assistant after exporting with Include batch index." : "Checking saved sheets against the project…")}</p>
+      <button className="btn" onClick={p.clearRequest}>Close</button>
+    </Modal>;
+  }
   if (!log) {
     return (
       <section className="cuts" data-testid="progress">
@@ -210,8 +221,8 @@ export function ProgressSection(p: ProgressProps) {
       </p>
       {handoff}
       {p.onConfirm && <button type="button" className="btn primary" onClick={() => { setLoadError(""); setShop(true); setUnload(false); setBoard(false); }}>Shop Mode</button>}
-      {(shop || p.fromNesting) && p.onConfirm && <Deferred what="Shop Mode" fallback={<p>Opening shop…</p>} fail={text => { p.clearRequest?.(); setShop(false); setLoadError(text); }}>
-        <ShopMode key={log.id} {...p} log={log} status={s} onConfirm={p.onConfirm} startLabels={p.fromNesting} close={() => { p.clearRequest?.(); setShop(false); }} />
+      {(shop || p.request) && p.onConfirm && <Deferred what="Shop Mode" fallback={<p>Opening shop…</p>} fail={text => { p.clearRequest?.(); setShop(false); setLoadError(text); }}>
+        <ShopMode key={log.id} {...p} log={log} status={s} onConfirm={p.onConfirm} startLabels={!!p.request} close={() => { p.clearRequest?.(); setShop(false); }} />
       </Deferred>}
       {p.onConfirm && <button type="button" className="btn" aria-expanded={unload} onClick={() => { setAt(null); setLoadError(""); setUnload(!unload); }}>{unload ? "Close part checks" : "Check parts after cutting"}</button>}
       {p.benchSource && p.onConfirm && <button type="button" className="btn" aria-expanded={board} onClick={() => { setLoadError(""); setBoard(!board); }}>

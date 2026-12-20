@@ -2,19 +2,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { instantiateClient, type NiimbotAbstractClient } from "@mmote/niimbluelib";
 import { saveFile } from "../io/files";
 import type { Units } from "../nesting/format";
-import type { Ticket } from "./tickets";
+import { labelName, type Ticket } from "./tickets";
 import { niimbellLabel, renderLabel, rolls } from "./b1Label";
 import { connect, printRoll } from "./printRoll";
 
 type Props = {
   job?: string; labels: Ticket[]; units: Units; phone: string | null;
-  busy: boolean; wait: (busy: boolean) => void;
+  pdf: (ticket: Ticket) => void; busy: boolean; wait: (busy: boolean) => void;
 };
 
 const message = (e: unknown) => e instanceof Error ? e.message : "Check the printer.";
 const release = (device: NiimbotAbstractClient) => device.disconnect().catch(() => {});
 
-export default function B1Printer({ job, labels, units, phone, busy, wait }: Props) {
+export default function B1Printer({ job, labels, units, phone, pdf, busy, wait }: Props) {
   const [roll, select] = useState<typeof rolls[number]>(rolls[0]);
   const [idFirst, setIdFirst] = useState(false);
   const [loading, setLoading] = useState(!!job);
@@ -47,6 +47,8 @@ export default function B1Printer({ job, labels, units, phone, busy, wait }: Pro
   const ticket = labels[index];
   const [client, setClient] = useState<NiimbotAbstractClient>();
   const [status, say] = useState("");
+  // A successful job belongs to the selection that produced it.
+  useEffect(() => { say(""); }, [ticket?.key, labels.length, phone]);
   const printing = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -121,7 +123,7 @@ export default function B1Printer({ job, labels, units, phone, busy, wait }: Pro
     try {
       const items = rows.map(t => niimbellLabel(t.ref, t===ticket ? preview.canvas! : renderLabel(t,units,phone,roll,idFirst)));
       const data = new TextEncoder().encode(JSON.stringify(items.length===1 ? items[0] : items));
-      const saved = await saveFile("B1 Pro " + rows.length + (rows.length===1 ? " sticker" : " stickers") + ".json", data,
+      const saved = await saveFile(labelName(rows)+".json", data,
         { description: "Niimbell labels", mime: "application/json", extensions: [".json"] });
       if (saved) say("Saved for Niimbell. Import the JSON file, then load one sticker at a time.");
     } catch (e) { say("Could not save for Niimbell. " + message(e)); }
@@ -132,6 +134,14 @@ export default function B1Printer({ job, labels, units, phone, busy, wait }: Pro
   const bluetooth = window.isSecureContext && "bluetooth" in navigator && policy?.allowsFeature("bluetooth") !== false;
   const serial = window.isSecureContext && "serial" in navigator && policy?.allowsFeature("serial") !== false;
   const direct = bluetooth || serial;
+  const niimbell = preview.canvas && <div className="shop-import">
+      <div className="shop-fields">
+        <b>Print with Niimbell</b>
+        <button className={direct ? "btn" : "btn primary"} disabled={busy} onClick={() => void save([ticket])}>Save for Niimbell</button>
+        {labels.length>1 && <button className="btn" disabled={busy} onClick={() => void save(labels)}>Save all ({labels.length}) for Niimbell</button>}
+      </div>
+      <small>In Niimbell, connect the printer. Click the memory card icon → Import and choose the JSON file. Click a part tag, then Load → Preview → Print.</small>
+    </div>;
   return <fieldset className="shop-printer" disabled={loading}>
     <legend>NIIMBOT B1 Pro</legend>
     <div className="shop-split">
@@ -163,26 +173,25 @@ export default function B1Printer({ job, labels, units, phone, busy, wait }: Pro
           {serial && <button className="btn primary" disabled={busy} onClick={() => void pair("serial")}>Connect USB</button>}
         </> : <p>{!window.isSecureContext ? "This page needs HTTPS for direct printing." :
           "This browser or embedded window blocks direct printing."} Use Chrome or Edge on a computer over HTTPS, or print through Niimbell below.</p>}
+        {!direct && niimbell}
         <p role="status">{preview.error || status}</p>
       </div>
       {preview.canvas && <div>
+        <label>Sticker to reprint<select className="shop-piece" aria-label="Sticker to reprint" disabled={busy} value={ticket.key}
+          onChange={e=>{pick(e.target.value);say("");}}>
+          {labels.map(t=><option key={t.key} value={t.key}>{t.ref} · {t.p.cab} · {t.p.name}</option>)}
+        </select></label>
         <img alt={"Sticker preview · " + ticket.ref} src={preview.src} style={{width:"100%",maxWidth:preview.canvas.width,borderRadius:6}}/>
         <div className="shop-fields">
           <button className="btn" disabled={busy || !index} onClick={() => {pick(labels[index-1].key);say("");}}>Previous</button>
           {index+1} / {labels.length}
           <button className="btn" disabled={busy || index+1 === labels.length} onClick={() => {pick(labels[index+1].key);say("");}}>Next</button>
+          <button className="linkish" disabled={busy} onClick={()=>pdf(ticket)}>PDF for this sticker</button>
           <small>QR · {phone ? "Phone card" : "Part code"}</small>
         </div>
       </div>}
     </div>
-    {preview.canvas && <div className="shop-import">
-      <div className="shop-fields">
-        <b>Print with Niimbell</b>
-        <button className={direct ? "btn" : "btn primary"} disabled={busy} onClick={() => void save([ticket])}>Save for Niimbell</button>
-        {labels.length>1 && <button className="btn" disabled={busy} onClick={() => void save(labels)}>Save all ({labels.length}) for Niimbell</button>}
-      </div>
-      <small>In Niimbell, open Save/load → Import and choose the JSON file. Select a sticker, then Load → Preview → Print.</small>
-    </div>}
+    {direct && niimbell}
   </fieldset>;
 }
 

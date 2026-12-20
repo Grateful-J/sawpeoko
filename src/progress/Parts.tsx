@@ -2,24 +2,34 @@ import { lazy, useEffect, useMemo, useState } from "react";
 import { Deferred } from "../components/Deferred";
 import { saveFile } from "../io/files";
 import { type Units } from "../nesting/format";
-import { findTickets, ticketsOf, type Ticket } from "./tickets";
+import { labelName, findTickets, ticketsOf, type Ticket } from "./tickets";
 import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type MakeBook, type Shop } from "./phones";
-import type { CutLog } from "./record";
+import { batchCode } from "../io/batch";
+import type { CutLog, LogSheet } from "./record";
 import type { Status } from "./status";
 
 const B1Printer = lazy(() => import("./B1Printer"));
 
 const PhoneReports = lazy(() => import("./PhoneReports"));
 
-type Props = {initial?:number; choose:(no:number)=>void; log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
+type Props = {request:number; busy:boolean; wait:(value:boolean)=>void; order:LogSheet[]; initial?:number; choose:(no:number)=>void; log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
 
-export default function Parts({initial,choose,log,units,status,commit,book}:Props) {
+export default function Parts({request,busy,wait,order,initial,choose,log,units,status,commit,book}:Props) {
   const [reports,showReports]=useState(false);
   const [query,search]=useState("");
   const [scope,select]=useState(initial ? String(initial) : "");
+  const [batch,setBatch]=useState(()=>log.sheets.find(s=>s.no===initial)?.batch ?? "");
   const [message,say]=useState("");
   const [printer,showPrinter]=useState(true);
-  const [busy,wait]=useState(false);
+  // A new selection on the plan or check list follows us back to the printer.
+  const [previous,setPrevious]=useState({initial,request});
+  if(previous.initial!==initial || previous.request!==request) {
+    setPrevious({initial,request});
+    setBatch(log.sheets.find(s=>s.no===initial)?.batch ?? "");
+    select(initial ? String(initial) : "");
+    search("");
+    say("");
+  }
   // Served by the shop server (Home Assistant): the job's parts can go to phones.
   const [shop,setShop]=useState<Shop|null>(null);
   const [phone,setPhone]=useState("");
@@ -33,8 +43,15 @@ export default function Parts({initial,choose,log,units,status,commit,book}:Prop
     });
     return ()=>{live=false;};
   },[]);
-  const tickets=useMemo(()=>ticketsOf(log.sheets),[log.sheets]);
-  const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>!scope || String(t.s.no)===scope),[log,query,tickets,scope]);
+  // Keep every physical piece searchable, even older sheets without a saved step.
+  const sheets=useMemo(()=>{
+    const ordered=new Set(order);
+    return [...order,...log.sheets.filter(s=>!ordered.has(s))];
+  },[order,log.sheets]);
+  const batches=useMemo(()=>[...new Set(sheets.map(s=>s.batch).filter((b): b is string=>!!b))],[sheets]);
+  const run=useMemo(()=>sheets.filter(s=>!batch || s.batch===batch),[sheets,batch]);
+  const tickets=useMemo(()=>ticketsOf(sheets),[sheets]);
+  const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>(!batch || t.s.batch===batch) && (!scope || String(t.s.no)===scope)),[log,query,tickets,scope,batch]);
   const stale=useMemo(()=>new Set(status.stale.map(r=>r.sheet.no)),[status.stale]);
   const questions=useMemo(()=>new Set(status.questions.map(q=>q.part.id)),[status.questions]);
   const printable=(t:Ticket)=>!log.interrupted && !!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !questions.has(t.p.id);
@@ -48,7 +65,7 @@ export default function Parts({initial,choose,log,units,status,commit,book}:Prop
     try {
       const {ticketPdf}=await import("./ticketPdf");
       const link=linked ? (scan:string)=>phoneLink(linked,scan) : undefined;
-      const result=await saveFile("Shop labels.pdf",ticketPdf(selected,units,link),{description:"Shop labels",mime:"application/pdf",extensions:[".pdf"]});
+      const result=await saveFile(labelName(selected)+".pdf",ticketPdf(selected,units,link),{description:"Shop labels",mime:"application/pdf",extensions:[".pdf"]});
       if(result) say("Saved "+selected.length+" labels"+(link ? ", each opening its card on a phone" : "")+". Check one on plain paper first.");
     } catch { say("Could not save shop labels. Check the batch and try again."); }
     finally { wait(false); }
@@ -85,33 +102,68 @@ export default function Parts({initial,choose,log,units,status,commit,book}:Prop
     <label>{name} <input name="location" maxLength={60} defaultValue={ids.length===1?log.places?.[ids[0]]:""} /></label>
     <button className="btn" disabled={busy}>Save location</button>
   </form>;
-  const selected=log.sheets.find(s=>String(s.no)===scope);
+  const selected=run.find(s=>String(s.no)===scope);
+  const at=selected ? run.indexOf(selected) : -1;
+  function selectSheet(value:string) {
+    select(value);
+    if(value) choose(Number(value));
+    search("");
+    say("");
+  }
+  function findScan(value:string) {
+    setBatch("");
+    select("");
+    search(value);
+    say("");
+  }
   const problem=log.interrupted ? "Printing paused. Review the interrupted sheet above." :
-    !rows.length ? "No match. Check the search or choose All sheets." :
+    !rows.length ? "No match. Check the search or select the entire batch." :
     !rows.some(t=>t.scan) ? "These pieces have no batch ID. For new work, choose Include batch index in Nesting and save CNC or Carbide Create files." :
     !labels.length ? "No printable pieces. Review changed, failed or reassigned parts in Progress." : "";
   return <section>
     <div className="shop-selection">
-      <label>Sheet or board
-        <select disabled={busy} value={scope} onChange={e=>{
-          select(e.target.value);
-          if(e.target.value) choose(Number(e.target.value));
-          say("");
+      <label className="shop-batch">Export folder
+        <select disabled={busy} value={batch} onChange={e=>{
+          setBatch(e.target.value);
+          selectSheet("");
         }}>
-          <option value="">All sheets</option>
-          {log.sheets.map(s=><option key={s.no} value={s.no}>{s.kind==="board"?"Board":"Sheet"} {s.no} · {s.stock}</option>)}
+          <option value="">All batches</option>
+          {batches.map(b=><option key={b} value={b}>Batch {batchCode(b)}</option>)}
         </select>
       </label>
-      <label>Find a piece
-        <input type="search" disabled={busy} placeholder="Cabinet, part, rack or scan" maxLength={400} value={query}
-          onChange={e=>{search(e.target.value);say("");if(e.target.value.toUpperCase().includes("SHOP-")) select("");}}/>
+      <label className="shop-run">Sheet or board
+        <select disabled={busy} value={scope} onChange={e=>selectSheet(e.target.value)}>
+          <option value="">{batch ? "Entire batch" : "All sheets"} · {run.length} sheets & boards</option>
+          {run.map(s=><option key={s.no} value={s.no}>
+            {!batch && s.batch ? batchCode(s.batch)+" · " : ""}{s.run ? "Step "+s.run.step+" · " : ""}
+            {s.file ? "Sheet "+s.no+" · "+s.file : (s.kind==="board"?"Board ":s.saw?"Track saw ":"Sheet ")+s.no+" · "+s.stock}
+            {s.cut?" · Confirmed":stale.has(s.no)?" · Do not cut":""}
+          </option>)}
+        </select>
       </label>
+    </div>
+    {selected && <p className="cuts-file">
+      {selected.batch && "Batch "+batchCode(selected.batch)+" · "}
+      {selected.file ? "CNC/"+selected.file : (selected.kind==="board"?"Board ":"Sheet ")+selected.no+" · No CNC file"}
+    </p>}
+    <div className="shop-selection">
+      <label>Find a piece
+        <input type="search" disabled={busy} placeholder="Tag, part, cabinet, filename or QR" maxLength={400} value={query}
+          onChange={e=>{
+            const value=e.target.value;
+            if(value.toUpperCase().includes("SHOP-")) findScan(value);
+            else {search(value);say("");}
+          }}/>
+      </label>
+      {selected && <div>
+        <button className="btn" disabled={busy || at<=0} onClick={()=>selectSheet(String(run[at-1].no))}>Previous sheet</button>
+        <button className="btn" disabled={busy || at+1>=run.length} onClick={()=>selectSheet(String(run[at+1].no))}>Next sheet</button>
+      </div>}
       <button className="btn" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Save Letter PDF ({labels.length})</button>
     </div>
-    {selected?.file && <p className="cuts-file">{selected.file}</p>}
-    <p role="status">{problem || message || (labels.length+" of "+rows.length+" matching pieces can print. "+(linked ? "QR opens the phone card." : "Scan a QR into Find a piece to look it up."))}</p>
+    <p role="status">{problem || message || (labels.length+" of "+rows.length+" pieces selected. "+(linked ? "QR opens the phone card." : "Scan a QR into Find a piece to look it up."))}</p>
     {printer && tickets.some(t=>t.scan) && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
-      <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={linked} busy={busy} wait={wait}/>
+      <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={linked} pdf={ticket=>void print([ticket])} busy={busy} wait={wait}/>
     </Deferred>}
     {shop && (!shop.fixed || shop.send || shop.records) && <details className="shop-phones">
       <summary>{shop.fixed && !shop.send ? "Phone report history" : "Phone cards & reports (optional)"}</summary>
@@ -122,7 +174,7 @@ export default function Parts({initial,choose,log,units,status,commit,book}:Prop
     </div>}
     {shop?.records && <button className="btn" disabled={busy} aria-expanded={reports} onClick={()=>showReports(!reports)}>Phone updates</button>}
     {shop?.records && reports && <Deferred what="Phone updates" fallback={<p>Loading phone updates…</p>} fail={error=>{showReports(false);say(error);}}>
-      <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{select("");search(scan);showReports(false);}}/>
+      <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{findScan(scan);showReports(false);}}/>
     </Deferred>}
     {linked && labels[0] && <TestLabel address={linked} ticket={labels[0]}/>}
     </details>}

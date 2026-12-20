@@ -36,3 +36,14 @@ dialog.shop-mode{width:min(940px,95vw);max-width:96vw;height:min(820px,92vh);max
   .shop-mode main{padding:10px}
   .shop-mode .shop-printer{padding:8px}
 }
+.shop-selection .shop-batch{flex:0 1 178px}
+.shop-selection .shop-run{flex:1 1 350px}
+.shop-mode select.shop-piece{width:100%;margin:0 0 6px}
+.shop-mode header strong{overflow-wrap:anywhere;min-width:0}
+.shop-mode nav{flex-shrink:0}
+.shop-mode .shop-selection+.cuts-file{font-size:14px;font-weight:600;user-select:text}
+@media(max-width:600px){
+  .shop-mode header span{display:none}
+  .shop-selection .shop-batch{flex-grow:1}
+  .shop-selection .shop-run{flex-basis:100%}
+}

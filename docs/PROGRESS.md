@@ -108,6 +108,21 @@ Choose **Include batch index** when exporting, save the project, then open **Pro
 
 Use the [front-left square and optional edge guide](research/short-blanks.md#front-left-registration). Compare the straight edge with actual axis motion at separated points and check both axes. Check the machine separately with Test cuts. Enter measured usable travel from the stock corner for this setup only. The blank comparison uses stock length along X and width along Y, with [published travel](https://carbide3d.com/shapeoko/shapeoko5pro-specs/) as an upper bound. Limits and checkboxes clear on setup changes. Confirm workholding, travel, probing, tool changes and simulation independently. The indicator cannot detect obstacles.
 
+### Match the printer to the cutting computer
+
+From a matching Nesting diagram, choose **Labels for sheet** or **Labels for board**. On a [second computer](HOME-ASSISTANT.md#print-from-another-computer) open **Shop Mode** beside the saved Home Assistant project.
+
+Match **Export folder** to the batch code at the end of the job folder. Under **Sheet or board**, step numbers give the saved order, including the saw work. The sheet number identifies the physical layout even if the step differs. Match the full path under **CNC/** against the cutting computer. Board and track saw entries have no CNC file.
+
+| What you need | What to select |
+| --- | --- |
+| One sheet | Choose the file and clear the search. Check the piece count before **Print all**. |
+| A batch | Choose the batch and **Entire batch**. Only pieces still in this project and eligible to print are included. |
+| One replacement sticker | Select a part under **Sticker to reprint**, or type its exact tag like `#6` into **Find a piece**. Verify the batch and sheet, then **Print this sticker**. |
+| Next sheet | Use **Next sheet**. Moving through the list or printing never marks a sheet cut. |
+
+Use **Check parts** after cutting. The printer stays connected while you switch tabs inside Shop Mode. For large jobs use direct printing or the Letter PDF. Niimbell stores imported stickers in browser storage, which may fill up. Import one sheet at a time.
+
 ### IDs and staging
 
 Use **Shop Mode → Parts & labels** to select a sheet or search by role, name, kit or part ID, material, rack or hardware bag location. Enter the location on a piece and save the project. A cleared field removes the location. Compare progress reports location differences.

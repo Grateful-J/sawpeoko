@@ -339,6 +339,24 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await open(card,`http://${HOST}:${sidebar}/api/hassio_ingress/${TOKEN}/?autosave=0&io=basic`);
     const list=await projects(card);
     await expect(list).toContainText("Kitchen");
+    // A second computer needs only the saved project, with camera links off.
+    await card.route("**/api/shop", route=>route.fulfill({json:{fixed:true,send:false,records:true,phone:null,parts:0}}));
+    await list.getByRole("button",{name:"Shop Mode"}).click();
+    const printJob=card.getByRole("dialog",{name:"Shop Mode"});
+    await expect(printJob.getByAltText(/Sticker preview/)).toBeVisible({timeout:20000});
+    await expect(printJob).toContainText("Kitchen · r1");
+    await expect(printJob).not.toContainText("Phone cards are off");
+    await expect(printJob.getByRole("button",{name:"Send to phones"})).toHaveCount(0);
+    await expect(printJob.getByLabel("White roll")).toHaveValue("50");
+    await printJob.getByLabel("Sheet or board").selectOption("");
+    await expect(printJob.getByLabel("Sticker to reprint").locator("option")).toHaveCount(parts.length);
+    await printJob.getByLabel("Find a piece").fill(link);
+    await expect(printJob.getByLabel("Sticker to reprint").locator("option")).toHaveCount(1);
+    const [one]=await Promise.all([card.waitForEvent("download"),printJob.getByRole("button",{name:"Save for Niimbell"}).click()]);
+    expect(JSON.parse(readFileSync(await one.path(),"utf8")).title).toContain("#"+racked.tag);
+    await printJob.getByRole("button",{name:"Close",exact:true}).click();
+    await card.unroute("**/api/shop");
+    await projects(card);
     await list.getByRole("button",{name:"Assemble"}).click();
     const board=card.getByRole("dialog",{name:"Shared assembly"});
     const lookup = board.getByLabel("Find assembly");

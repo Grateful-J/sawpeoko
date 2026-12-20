@@ -514,6 +514,7 @@ export function App() {
   const [docName, setDocName] = useState<string | null>(null);
   const [checkingBuild, setCheckingBuild] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [shopRequest, requestShop] = useState<{ sheet?: number }>();
   const [assembling, setAssembling] = useState(false);
   const [shared, setShared] = useState<SharedProject | null>(null);
   const sharedRef = useRef<SharedProject | null>(null);
@@ -523,6 +524,7 @@ export function App() {
   const changeTarget = useCallback((p: SharedProject | null, savedRevision = surveyRevision.current) => {
     savedSurveyRevision.current = savedRevision;
     documentEpoch.current++;
+    requestShop(undefined);
     if (!p) setAssembling(false);
     sharedRef.current = p;
     setShared(p);
@@ -611,7 +613,6 @@ export function App() {
       return false;
     }
   });
-  const [shopJob, setShopJob] = useState<string>();
   const progressShown = assembling || (cutOpen && progressOpen);
   const nestWanted = nestShown || shopShown || stockOpen || progressShown;
   const [shopPrefs, setShopPrefsState] = useState<ShopPrefs>(() => loadShopPrefs(currencyForLocale(LOCALE)));
@@ -4840,9 +4841,14 @@ export function App() {
       {sharing && <Deferred what="Home Assistant projects" fallback={<p>Opening projects…</p>} fail={text=>{setSharing(false);setMessage({text,error:true});}}>
         <SharedProjects current={shared} name={docName ? stem(docName) : ""} close={()=>setSharing(false)}
           share={async name=>(await save(false,{share:name,report:true}))==="saved"}
-          open={async (project, board)=>{
+          open={async (project, destination)=>{
             if (!(await openBytes(project))) return false;
-            if (board) { setCutVisibleOnly(false); setAssembling(true); }
+            if (destination === "assembly") { setCutVisibleOnly(false); setAssembling(true); }
+            if (destination === "shop") {
+              setCutVisibleOnly(false);
+              openProgress(true);
+              requestShop({});
+            }
             return true;
           }}/>
       </Deferred>}
@@ -5072,6 +5078,7 @@ export function App() {
         capture={capture}
         focusRender={renderFocus}
         focusTags={focusTags}
+        focusShop={!!shopRequest}
         onPane={setPane}
         plan={{ steps: planSteps, onSetup: () => setProjectOpen(true), onPlans: () => void exportPlans() }}
         plugins={{ ...plugins.pane, pick: kitchenPick }}
@@ -5113,8 +5120,8 @@ export function App() {
             <NestingSection
               onReview={()=>setCheckingBuild(true)}
               shop={cuts.log ? {
-                indexed: cuts.log.sheets.some(s => s.batch),
-                open: cuts.status ? () => { openProgress(true); setShopJob(cuts.log!.id); } : undefined,
+                sheets: cuts.log.sheets,
+                open: (sheet?: number) => { openProgress(true); requestShop({sheet}); },
               } : undefined}
               defaultOrder={savedSetup?.cutOrder}
               focus={focus}
@@ -5161,11 +5168,13 @@ export function App() {
           progressOpen,
           onProgress: () => openProgress(!progressOpen),
           progress: progressShown ? (
-            <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { openProgress(false); setMessage({ text, error: true }); }}>
+            <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { requestShop(undefined); openProgress(false); setMessage({ text, error: true }); }}>
               <ProgressSection
                 log={cuts.log}
-                fromNesting={!!cuts.log && shopJob === cuts.log.id}
-                clearRequest={() => setShopJob(undefined)}
+                request={shopRequest}
+                clearRequest={() => requestShop(undefined)}
+                project={shared ? shared.name + " · r" + shared.rev : cutTitle}
+                share={!shared && location.pathname.includes("/api/hassio_ingress/") ? () => setSharing(true) : undefined}
                 phoneBook={phoneBook}
                 dirty={dirty}
                 competing={cuts.competing}

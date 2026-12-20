@@ -107,6 +107,7 @@ export interface SidePanelProps {
   tags: TagsPaneProps;
   /** Bumped to bring the Tags pane forward (a tag just created from elsewhere). */
   focusTags?: number;
+  focusShop?: boolean;
   cutlist: CutListPaneProps;
   materials: MaterialsPaneProps;
   styles: StylesPaneProps;
@@ -121,7 +122,7 @@ export interface SidePanelProps {
   onPane?: (pane: PaneId) => void;
 }
 
-export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, outliner, tags, focusTags = 0, cutlist, materials, styles, focusMaterials = 0, plugins, focusPlugins = 0, plan, onPane }: SidePanelProps) {
+export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, outliner, tags, focusTags = 0, focusShop, cutlist, materials, styles, focusMaterials = 0, plugins, focusPlugins = 0, plan, onPane }: SidePanelProps) {
   const [pane, setPane] = useState<PaneId>(storedPane);
   const [kitchenRequest, setKitchenRequest] = useState<PluginsPaneProps["request"]>();
   useEffect(() => {
@@ -135,6 +136,12 @@ export function SidePanel({ credits, renderOn = true, capture, focusRender = 0, 
     setPane("plugins");
   };
   const [bring, setBring] = useState<CutListPaneProps["bring"]>();
+  useEffect(() => {
+    if (focusShop && pane!=="cutlist") {
+      setPane("cutlist");
+      setBring({ section:"progress" });
+    }
+  }, [focusShop,pane]);
   const goStep = (step: PlanStepId) => {
     if (step === "setup") return plan?.onSetup();
     if (step === "plans") return plan?.onPlans();
