@@ -44,9 +44,11 @@ jobs:
           app=home-assistant/sawpeoko
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then app=dist-ha/sawpeoko; fi
           docker build -t sawpeoko-ha "$app"
-          mkdir -p "$RUNNER_TEMP/data"
-          echo '{"allow_direct_editor":false}' > "$RUNNER_TEMP/data/options.json"
-          docker run -d --name app -v "$RUNNER_TEMP/data:/data" -e SAWPEOKO_INGRESS_FROM=127.0.0.1 sawpeoko-ha
+          mkdir -p "$RUNNER_TEMP/data" "$RUNNER_TEMP/ha"
+          echo '{"phone_origin":"http://ha.example:8123","allow_direct_editor":false}' > "$RUNNER_TEMP/data/options.json"
+          echo fixture > "$RUNNER_TEMP/ha/other.yaml"
+          sudo apparmor_parser -a "$app/apparmor.txt"
+          docker run -d --name app --security-opt apparmor=sawpeoko -v "$RUNNER_TEMP/data:/data" -v "$RUNNER_TEMP/ha:/homeassistant" -e SAWPEOKO_INGRESS_FROM=127.0.0.1 sawpeoko-ha
           trap 'docker logs app' EXIT
           for i in {1..30}; do
             if docker logs app 2>&1 | grep -q 'Sawpeoko is up'; then break; fi
@@ -54,6 +56,21 @@ jobs:
           done
           docker exec app node --input-type=module -e '
             import assert from "node:assert/strict";
+            import { readFile, writeFile } from "node:fs/promises";
+            await assert.rejects(readFile("/homeassistant/other.yaml"), {code:"EACCES"});
+            await assert.rejects(writeFile("/homeassistant/other.yaml","blocked"), {code:"EACCES"});
+            await assert.rejects(writeFile("/homeassistant/www/outside.txt","blocked"), {code:"EACCES"});
+            const scan = "SHOP-"+"F".repeat(64);
+            const response = await fetch("http://127.0.0.1:8099/api/parts",{
+              method:"PUT", headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({v:1,job:"test",panel:"/app/local_sawpeoko",phone:"http://ha.example:8123",
+                parts:[{scan,name:"Door",role:"A2-D",state:"Planned"}]})
+            });
+            assert.equal(response.status,200,await response.text());
+            const card = JSON.parse(await readFile("/homeassistant/www/sawpeoko/"+scan+".json","utf8"));
+            assert.equal(card.scan,scan);
+            assert.match(card.html,/Read only/);
+            assert.doesNotMatch(card.html,/<form/);
             const page = await fetch("http://127.0.0.1:8099/");
             assert.equal(page.status, 200);
             assert.match(await page.text(), /<html/i);

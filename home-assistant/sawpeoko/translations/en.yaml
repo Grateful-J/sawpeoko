@@ -1,7 +1,7 @@
 configuration:
   phone_origin:
     name: "Home Assistant hostname for labels"
-    description: "Leave blank for the current address, or enter just your Home Assistant domain. HTTPS is automatic. For HTTP include http:// and the port. Save and restart Sawpeoko."
+    description: "Enter your Home Assistant domain for read-only guest scans. Anyone with the link can view that part. Sign in to edit. HTTPS is automatic. For HTTP include http:// and the port. Blank requires sign-in and removes guest cards on restart."
   allow_direct_editor:
     name: "Temporary editor recovery"
     description: "Keep off for phone links. Turning this on exposes the editor without login on the phone port."

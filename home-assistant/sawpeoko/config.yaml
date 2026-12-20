@@ -16,6 +16,10 @@ panel_icon: mdi:saw-blade
 panel_title: Sawpeoko
 # Keep the watchdog independent of optional phone access.
 watchdog: "tcp://[HOST]:8099"
+apparmor: true
+map:
+  - type: homeassistant_config
+    read_only: false
 options:
   phone_origin: ""
   allow_direct_editor: false

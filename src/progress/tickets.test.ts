@@ -61,7 +61,7 @@ it("finds a piece from a scanned link, and prints the link only when asked, leav
   expect(seen).toEqual([t.scan]);
   expect(Buffer.from(linked).equals(Buffer.from(plain))).toBe(false);
   expect(readPdf(linked).text[0]).toContain("I1-LS");
-  for (const path of ["/app/local_sawpeoko/P/", "/abcdef12_sawpeoko/P/"]) {
+  for (const path of ["/local/sawpeoko/card.html?", "/app/local_sawpeoko/P/", "/abcdef12_sawpeoko/P/"]) {
     const url = "https://ha.example" + path + t.scan;
     expect(findTickets(log,url)).toEqual([t]);
     expect(findTickets(log,url+"F")).toEqual([]);

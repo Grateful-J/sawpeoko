@@ -12,7 +12,7 @@ import type { Ticket } from "./tickets";
 /** Scheme, host and port only, as the shop server takes it (packages/shop-server/parts.mjs). */
 const PHONE = /^https?:\/\/[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
 
-export type Shop = { send: boolean; phone: string | null; fixed?: boolean; panel?: string; bench?: boolean; records?: boolean; parts: number };
+export type Shop = { send: boolean; phone: string | null; fixed?: boolean; panel?: string; guest?: boolean; bench?: boolean; records?: boolean; parts: number };
 /** Each cabinet's assembly for the phone cards, made from the model now (src/plans/phoneBook.ts); null with no model to make it from. */
 export type MakeBook = () => Promise<{ book: PhoneBook; tags: BookTags } | null>;
 
@@ -27,8 +27,11 @@ export function guessPhone(hostname: string): string {
   return phoneAddress(`http://${hostname}:8765`) ?? "";
 }
 
+export const PUBLIC_CARD = "/local/sawpeoko/card.html?";
+
 /** Only a validated HA panel can extend an origin. Keep legacy links compact. */
 export function phoneLink(phone: string, scan: string): string {
+  if (phone.endsWith(PUBLIC_CARD) && phoneAddress(phone.slice(0, -PUBLIC_CARD.length))) return phone + scan;
   const path = haPanel()?.path;
   if (path && phone.endsWith(path) && phoneAddress(phone.slice(0, -path.length))) return phone + "/P/" + scan;
   const base = phoneAddress(phone);
@@ -43,13 +46,14 @@ export async function findShop(base = document.baseURI): Promise<Shop | null> {
     if (!r.ok || !/^application\/json\b/.test(r.headers.get("content-type") ?? "")) return null;
     const v: unknown = await r.json();
     if (!v || typeof v !== "object") return null;
-    const { send, phone, parts, fixed, bench, records, panel } = v as Record<string, unknown>;
+    const { send, phone, parts, fixed, bench, records, panel, guest } = v as Record<string, unknown>;
     if (typeof send !== "boolean" || !Number.isSafeInteger(parts)) return null;
     const route = panel === true && fixed === true && send ? haPanel()?.path : undefined;
     if (panel !== undefined && !route) return null;
     const address = route && phone === null ? phoneAddress(new URL(base).origin) : typeof phone === "string" ? phoneAddress(phone) : null;
+    if (guest !== undefined && (guest !== true || !route || !phone)) return null;
     if (fixed !== undefined && (fixed !== true || send !== !!address)) return null;
-    return { send, phone: address, ...(route ? { panel: route } : {}), parts: parts as number, ...(fixed ? { fixed: true } : {}), ...(fixed && records === true ? { records: true } : {}),
+    return { send, phone: address, ...(route ? { panel: route } : {}), ...(guest ? {guest:true} : {}), parts: parts as number, ...(fixed ? { fixed: true } : {}), ...(fixed && records === true ? { records: true } : {}),
       ...(fixed && send && bench === true ? { bench: true } : {}) };
   } catch {
     return null;
@@ -118,7 +122,7 @@ export function sendableBook(book: PhoneBook, most = MOST_BOOK): { book: PhoneBo
 }
 
 /** Sends the job's labelled parts to the box, with the assembly `book` when given. Resolves to how many it kept; a refusal is its one line. */
-export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], units: Units, stateOf: (t: Ticket) => string, base = document.baseURI, book?: PhoneBook): Promise<number> {
+export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], units: Units, stateOf: (t: Ticket) => string, base = document.baseURI, book?: PhoneBook, panel?: string): Promise<number> {
   const address = phoneAddress(phone);
   if (!address) throw new Error("Give the phone address as http://name:port, like http://homeassistant.local:8765.");
   const parts = rows.filter((t) => t.scan).map((t) => phonePart(t, log, units, stateOf(t)));
@@ -127,7 +131,7 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   try {
     r = await fetch(new URL("api/parts", base), {
       method: "PUT", mode: "same-origin", redirect: "error", headers: { "Content-Type": "application/json" }, cache: "no-store",
-      body: JSON.stringify({ v: 1, job: log.id, phone: address, parts, ...(book ? { book } : {}) }),
+      body: JSON.stringify({ v: 1, job: log.id, phone: address, parts, panel, ...(book ? { book } : {}) }),
     });
   } catch {
     throw new Error("The box did not answer. Check Sawpeoko is started in Home Assistant.");
@@ -145,6 +149,23 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
     }).catch(() => null);
     if (!card?.ok || card.headers.get("X-Sawpeoko-Card") !== scan)
       throw new Error("Could not open the saved card. Reload Sawpeoko from the Home Assistant sidebar and retry.");
+  }
+  if (panel) {
+    const scan = parts[0].scan;
+    const check = async (path: string) => {
+      const r = await fetch(new URL(path,base), { cache:"no-store", mode:"same-origin", credentials:"omit",
+        redirect:"error", referrerPolicy:"no-referrer", signal:AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error();
+      return r;
+    };
+    try {
+      const page = await check(PUBLIC_CARD + scan);
+      if (!(await page.text()).includes("<title>Sawpeoko part card</title>")) throw new Error();
+      const card = await (await check("/local/sawpeoko/" + scan + ".json")).json();
+      if (card?.scan !== scan || card?.panel !== panel) throw new Error();
+    } catch {
+      throw new Error("Home Assistant could not open the read-only card. If this is the first use of www, restart Home Assistant once and try again.");
+    }
   }
   return parts.length;
 }

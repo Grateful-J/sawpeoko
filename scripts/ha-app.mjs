@@ -67,7 +67,7 @@ function main() {
   const version = o.release ? published : versionAt(new Date());
   writeFileSync(join(out, "config.yaml"), config.replace(/^version: .*$/m, `version: "${version}"`));
   cpSync(join(app, "translations"), join(out, "translations"), { recursive: true });
-  for (const f of ["Dockerfile", "DOCS.md"]) cpSync(join(app, f), join(out, f));
+  for (const f of ["Dockerfile", "DOCS.md", "apparmor.txt"]) cpSync(join(app, f), join(out, f));
   for (const f of SERVER_FILES) cpSync(join(repo, "packages", "shop-server", f), join(out, f));
   cpSync(dist, join(out, "www"), { recursive: true });
   console.log(`ha:app: made dist-ha/${SLUG}, version ${version}`);

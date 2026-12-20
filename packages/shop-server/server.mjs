@@ -16,6 +16,7 @@
 // Part cards (parts.mjs): the sidebar port takes a job's parts (PUT /api/parts); both ports show
 // a part's card at /P/<label code>. The sidebar and paired browsers can submit bench reports.
 import { randomBytes, randomInt } from "node:crypto";
+import { clearCards, prepareCards, PANEL } from "./publicCards.mjs";
 import { projectRoutes } from "./projects.mjs";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -31,7 +32,7 @@ const gzip = promisify(gzipCallback);
 /** @typedef {import("node:http").IncomingMessage} Req */
 /** @typedef {import("node:http").ServerResponse} Res */
 /** @typedef {(req: Req, res: Res) => unknown} Handler */
-/** @typedef {{ panel?: boolean; root: string; lan: number; ingress: number; from: string[]; data: string; phoneOrigin?: string | null; directEditor?: boolean }} Settings */
+/** @typedef {{ configRoot?: string; panel?: boolean; root: string; lan: number; ingress: number; from: string[]; data: string; phoneOrigin?: string | null; directEditor?: boolean }} Settings */
 /** @typedef {ReturnType<typeof partsStore>} Store */
 /** @typedef {{ panel?: boolean; phones?: ReturnType<typeof phoneAccess>; projects?: ReturnType<typeof projectRoutes>; parts?: Store | null; send?: boolean; phoneOrigin?: string | null; direct?: boolean; directEditor?: boolean }} Routes */
 
@@ -221,7 +222,7 @@ async function partRoutes(req, res, pathname, o) {
     if (!reads) end(res, 405, { Allow: "GET, HEAD" });
     else if (o.phoneOrigin !== undefined) {
       // Only the administrator configures the QR destination. Ignore addresses in old jobs.
-      json(res, 200, { send: panel || (!!o.send && !!o.phoneOrigin), panel: panel || undefined, fixed: true, records: o.send || undefined, bench: !panel && o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
+      json(res, 200, { send: panel || (!!o.send && !!o.phoneOrigin), panel: panel || undefined, guest: panel && o.phoneOrigin ? true : undefined, fixed: true, records: o.send || undefined, bench: !panel && o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
     } else json(res, 200, { send: !!o.send, ...(await parts.shop()) });
     return true;
   }
@@ -243,7 +244,10 @@ async function partRoutes(req, res, pathname, o) {
       try {
         if (panel && !o.phoneOrigin && input?.phone !== req.headers.origin) return say(res, 400, "Reload the Home Assistant sidebar before printing."), true;
         if (o.phoneOrigin && input?.phone !== o.phoneOrigin) return say(res, 400, "Reload to use the phone address set in Home Assistant."), true;
-        json(res, 200, { parts: await parts.send(input) });
+        const route = panel && o.phoneOrigin ? input?.panel : undefined;
+        if (panel && o.phoneOrigin && (typeof route !== "string" || !PANEL.test(route)))
+          return say(res, 400, "Open Sawpeoko from the Home Assistant sidebar before printing."), true;
+        json(res, 200, { parts: await parts.send(input, new Date(), route) });
       } catch (e) {
         if (e instanceof StoreUnavailable) throw e;
         if (e instanceof Refusal) say(res, 400, e.message);
@@ -463,7 +467,13 @@ export function homeAssistantSettings(s, options) {
 export async function start(s) {
   const index = await stat(join(s.root, "index.html")).catch(() => null);
   if (!index?.isFile()) throw new Error(`No built app in ${s.root}: build it with npm run ha:app.`);
-  const parts = partsStore(s.data);
+  if (s.configRoot && (!s.panel || !s.phoneOrigin))
+    await clearCards(s.configRoot).catch(() => console.error("Unable to clear old guest cards in www/sawpeoko."));
+  const cards = s.panel && s.phoneOrigin && s.configRoot ? await prepareCards(s.configRoot).catch(() => {
+    console.error("Unable to prepare www/sawpeoko for phone links. Check the Home Assistant app mount.");
+    return undefined;
+  }) : undefined;
+  const parts = partsStore(s.data, cards);
   const phones = s.directEditor ? undefined : phoneAccess();
   const serve = shopHandler(s.root, { phones, parts, phoneOrigin: s.phoneOrigin, direct: s.phoneOrigin !== undefined, directEditor: s.directEditor });
   const sidebar = shopHandler(s.root, { panel: s.panel, phones, projects: projectRoutes(s.data), parts, send: true, phoneOrigin: s.phoneOrigin });
@@ -494,7 +504,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       let raw;
       try { raw = JSON.parse(await readFile(options, "utf8")); }
       catch { console.error("Phone cards are off. Check Home Assistant app options and restart."); }
-      s = homeAssistantSettings(s, raw);
+      s = { ...homeAssistantSettings(s, raw), configRoot: "/homeassistant" };
     }
     const servers = await start(s);
     const ports = [s.lan && `${s.lan} for the network`, s.ingress && `${s.ingress} for Home Assistant`].filter(Boolean).join(", ");

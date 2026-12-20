@@ -57,9 +57,20 @@ Check your downloads for the revision number in the `.shz` filename. To restore 
 
 From the Home Assistant sidebar, choose the saved cut run and sheet under **Shop Mode → Parts & labels**. Printing or saving labels automatically saves the part cards. Scan one preview with **Test phone link** before printing a batch.
 
-**Home Assistant hostname for labels** is optional. Blank uses the address you opened. To print from a local IP and scan through your usual domain, enter only the domain in **Settings → Apps → Sawpeoko → Configuration**, save and restart Sawpeoko. A hostname uses HTTPS. For plain HTTP on trusted Wi-Fi, include the scheme and port, for example `http://homeassistant.local:8123`. Leave network ports and editor recovery alone.
+For **read-only guest scans**, go to **Settings → Apps → Sawpeoko → Configuration → Home Assistant hostname for labels**. Enter only the domain you already use for Home Assistant. Save and restart Sawpeoko. HTTPS is automatic. For local HTTP include the scheme and port, such as `http://homeassistant.local:8123`. Leave ports and editor recovery alone. No proxy changes are needed.
 
-Scan a new sticker with the phone camera. Sign in to Home Assistant if asked. Check the cabinet, sheet and tag. Tap a status to update that part. In **Phone reports → Phone updates**, choose **Refresh reports** to see changes. After a layout change, print again or choose **Refresh phone cards**. Older labels keep their original address. Reprint local test labels for the new address.
+Scan a new label. Anyone with the link can see that part, its rack, matching instructions and current status. Choose **Edit in Home Assistant** to sign in and update the part. The phone must be able to reach the address on the label. Use **Refresh phone cards** after project changes. Reprint earlier stickers to change their address.
+
+Leaving the hostname blank uses your current Home Assistant address and requires sign-in. Clearing it and restarting Sawpeoko removes generated guest cards. Previously downloaded copies may remain on phones.
+
+<details>
+<summary>Where the cards are stored</summary>
+
+Home Assistant serves the read-only pages from [its built-in /local/ path](https://www.home-assistant.io/integrations/http/#hosting-files). If Sawpeoko creates the first `www` folder, restart Home Assistant once so it picks it up. Check one preview before printing a batch.
+
+Home Assistant provides a writable configuration mount. The packaged AppArmor policy limits access there to creating the web directory and managing card files under `www/sawpeoko`. Keep protection mode on. Project files, login details and private notes stay out of the public cards. Clear the hostname and restart Sawpeoko before uninstalling to remove guest files.
+
+</details>
 
 ## Report a piece from its sticker
 
