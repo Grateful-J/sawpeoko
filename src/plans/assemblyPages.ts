@@ -42,6 +42,13 @@ export const partCols = (L: Lengths, w: number, labelled = false): Col[] => [
 export const idsOf = (parts: readonly { letter: string; copies: readonly unknown[] }[], pieces?: NestPiece[][][]): string[][] =>
   parts.map((p, i) => p.copies.map((_, k) => { const tags = labelsOf(pieces?.[i]?.[k] ?? []); return tags === "-" ? p.letter : tags; }));
 
+/** What is written on a piece of the cabinet, by its copy's name: for the labels on a step's picture. */
+export function labelOf(parts: Assembly["parts"], pieces?: NestPiece[][][]): (p: { name: string; letter: string }) => string {
+  const ids = idsOf(parts, pieces);
+  const label = new Map(parts.flatMap((p, i) => p.copies.map((c, k) => [c.name, ids[i][k]] as const)));
+  return (p) => label.get(p.name) ?? p.letter;
+}
+
 /** The parts table's rows: what is written on the part ("28a, 28b"; its letter with no nesting, or where the nest does not
  * place it), its name (and its copies' names when they differ), quantity, cut size and material. */
 export function partRows(a: Pick<Assembly, "parts">, L: Lengths, ids: string[][] = idsOf(a.parts)): string[][] {

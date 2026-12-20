@@ -18,6 +18,17 @@
 .production-item .btn{min-width:30px;min-height:30px}
 
 .production .bench-hit{color:var(--accent);font-weight:600}
+/* The phone card's pictures (packages/shop-server/card.mjs draws the same letters): on white in both themes, as paper is. */
+.production .step-pic{display:block;width:100%;max-width:24rem;background:#fff;border:1px solid var(--line);border-radius:6px;margin:6px 0}
+.step-pic path{stroke:#6e6e6e;stroke-width:.7;stroke-linejoin:round;fill-rule:evenodd}
+.step-pic .a{fill:#f8f8f6}.step-pic .b{fill:#e8e8e5}.step-pic :is(.c,.d){fill:#d6d6d2}
+.step-pic :is(.e,.f,.g){stroke:#191919;stroke-width:1.1}.step-pic .e{fill:#ffe2aa}.step-pic .f{fill:#facd82}.step-pic :is(.g,.h){fill:#ecb662}
+.step-pic :is(.d,.h,.k,.l){stroke:none}.step-pic .l{fill:#191919}.step-pic .m{fill:none;stroke:#191919;stroke-width:3}.step-pic .n{fill:#fff}.step-pic .o{fill:#facd82;stroke:#facd82}
+.step-pic :is(.i,.j){fill:none;stroke:#be3723;stroke-width:3}.step-pic .j{stroke-width:7}.step-pic .k{fill:#be3723}
+.step-pic .over{opacity:.82}
+.step-pic .mark rect{fill:#fff;stroke:#191919;stroke-width:1.5}.step-pic .mark text{font:700 30px system-ui,sans-serif;text-anchor:middle;fill:#191919}
+.step-pic .mine rect{fill:#173d3e;stroke:#173d3e}.step-pic .wrong rect{fill:#882f18;stroke:#882f18}.step-pic .mark:is(.mine,.wrong) text{fill:#fff}
+.production .step-key .wrong{color:var(--bad);font-weight:600}
 .production .step-links{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .production ol li:focus{outline:2px solid var(--accent);outline-offset:3px}
 .production .production-search{margin-bottom:8px}

@@ -88,7 +88,7 @@ Cards are read-only until you pair a browser. Use a trusted shop network. Anyone
 
 1. Print a linked label or choose **Test phone link** in the signed-in sidebar.
 2. Choose **Phone reports → Phone updates → Pair a phone**. Scan a sticker or reload its card, then enter the eight digits from the sidebar. Each code works once, for five minutes and up to five attempts. Get a fresh code for another phone. Pairing is unavailable during direct editor recovery.
-3. Tap a step to see where the part goes. **Update status** returns to the form. Choose the bench status, optionally add a short note, then **Save status**. Check the status and timestamp on the returned card. If another phone updated it first, scan again and review the newer report.
+3. The card opens with a picture of where the piece goes. Swipe for its steps. Tap **Complete**, **Broken**, **Needs re-pass** or **Open**: one tap saves it. For a note, open **Note** first. Check the status and time on the returned card. If another phone updated it first, scan again and review the newer report.
 4. In **Phone updates**, choose **Refresh reports**. Issues appear first. **Show all reports** includes finished pieces. Select a part to find its exact tag. Notes are visible only in the sidebar and on paired browsers.
 
 **Complete** means ready for assembly. **Broken** and **Needs re-pass** flag the piece for inspection and hide the steps until resolved. **Open** clears the bench flag after review. A project hold still takes priority. These reports never confirm sheet progress, mark a cabinet assembled or create a toolpath.

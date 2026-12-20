@@ -3,7 +3,7 @@ import { Deferred } from "../components/Deferred";
 import { saveFileLate } from "../io/files";
 import { type Units } from "../nesting/format";
 import { labelName, findTickets, ticketsOf, type Ticket } from "./tickets";
-import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendToPhones, type MakeBook, type Shop } from "./phones";
+import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendableBook, sendToPhones, type MakeBook, type Shop } from "./phones";
 import { batchCode } from "../io/batch";
 import type { CutLog, LogSheet } from "./record";
 import type { Status } from "./status";
@@ -88,16 +88,16 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     const made=book ? await book().catch(()=>null) : null;
     const fits=!!made?.book.cabinets.length && !log.interrupted && !stale.size && !status.questions.length && !status.failed.length &&
       bookFits(tickets,made.book,made.tags,[...status.done,...status.left.map(l=>l.want)]);
-    await sendToPhones(address,log,tickets,units,stateOf,document.baseURI,fits ? made!.book : undefined);
+    const ready=fits ? sendableBook(made!.book) : null;
+    await sendToPhones(address,log,tickets,units,stateOf,document.baseURI,ready?.book);
     setSent({log,address});
-    return !!fits;
+    return !ready ? " No matching assembly steps. Check the original project." : ready.pictures ? "" : " Steps are words only: too many pictures for one send.";
   }
   async function send() {
     wait(true);
     say("");
     try {
-      const steps=await publish();
-      say("Scan the sticker preview on shop Wi-Fi."+(steps ? "" : " No matching assembly steps. Check the original project."));
+      say("Scan the sticker preview on shop Wi-Fi."+await publish());
     } catch(e) { say(e instanceof Error ? e.message : "Could not prepare phone links."); }
     finally { wait(false); }
   }
