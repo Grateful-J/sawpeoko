@@ -214,6 +214,17 @@ describe("how high a space's cabinet is", () => {
   });
 });
 
+describe("one that hangs on the wall", () => {
+  const s = at([back, top], 14, 84).spaces[0];
+  const up: Filler = { ...asFiller(s), name: "Corner upper 1", bottom: 54 * IN, height: 93 * IN };
+  it("is nothing to the floor under it: the same space is there to fill, and no countertop goes over it", () => {
+    expect(besideOf(bay, [back, top], [up])).toEqual(besideOf(bay, [back, top]));
+    const topped = { ...bay, top: { ...bay.top, on: true } };
+    expect(fillerTops(topped, [up], [])).toEqual([]);
+    expect(fillerTops(topped, [asFiller(s), up], [])).toEqual(fillerTops(topped, [asFiller(s)], []));
+  });
+});
+
 describe("a filler and what moves round it", () => {
   const s = at([back, top], 14, 84).spaces[0];
   const f = asFiller(s);

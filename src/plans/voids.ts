@@ -92,7 +92,8 @@ export function voidPages(v: VoidFact, title: string, now: Date, L: Lengths, pie
   const { info, sizes, steps } = v.plan;
   const ids = idsOf(v.parts, pieces);
   const letters = new Map(v.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name ?? p.name, ids[i][k]])));
-  const sub = `Cut to its space: ${L.len(info.opening)} clear between its posts, ${L.len(info.deep)} deep, ${L.len(sizes.height)} high. ${v.goes}`.trim();
+  const up = v.plan.hung === undefined ? "" : ` Its bottom hangs ${L.len(v.plan.hung)} above the floor.`;
+  const sub = `Cut to its space: ${L.len(info.opening)} clear between its posts, ${L.len(info.deep)} deep, ${L.len(sizes.height)} high.${up} ${v.goes}`.trim();
   const first = framed(title, v.name, sub, now);
   const pages = [first];
   const say = (m: number) => `${L.len(m)} ${L.short}`;

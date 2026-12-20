@@ -148,6 +148,8 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   /** TIP-ON replaces door pulls with a magnetic latch. */
   hingeClose: HingeClose;
   zenyoung?: boolean;
+  /** It hangs on a wall with no nailers to say so: a corner upper, planned in voidbox.js and never kept. */
+  hung?: true;
   /** Mark where each hinge cup's two screws go (CUP_SCREW), and a bought trash pull-out's (TRASH_KITS `screws`). Absent: not marked. */
   hingeMarks?: boolean;
   valueLineMarks?: "checked" | "saved" | "review";

@@ -59,7 +59,7 @@ export interface Opening {
 export type CornerLevel = "shelf" | "susan" | "tray" | "glasses";
 export function hoodSwing(room: Room, c: Corner): {wall:number, degrees:number, microwave?:boolean} | null;
 export function cornerGaps(room: Room, c: Corner): {wall: number, name: string, gap: number}[];
-export type Corner = { wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, divider?: true, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean };
+export type Corner = { wall: number, other: number, right: boolean, reach: number, turn?: {model:"6472"|"custom", pivot:number, diameter:number, rise:number}, wrap?: { reach: number, levels: CornerLevel[], stock?: number, diameter?: number, divider?: true, rails?: (null | { pitch: number, drop: number, arms: { rows: number, start: number }[] })[] }, depth: number, bottom: number, height: number, shelves: number, open: boolean, cut?: true };
 export function cornerAt(walls: Walls, wall: number, right: boolean): { other: number, limit: number, point: (u:number, v:number) => V2 } | null;
 export function cornerBox(walls: Walls, c: Corner): { spans: {wall: number, from: number, to: number}[], poly: V2[], zones: V2[][], point: (u:number,v:number)=>V2, z0: number, z1: number, limit: number } | null;
 export function cornerIssue(walls: Walls, c: Corner): string;
@@ -102,6 +102,10 @@ export interface Cab {
   sink?: { min: V3; max: V3 };
   /** That sink is an undermount one: the countertop has a hole over its bowl, and not a notch from the front. */
   sinkUnder?: boolean;
+  /** An upper's pulls as drawn, in the model. */
+  pulls?: { min: V3; max: V3 }[];
+  /** What stands in front of an upper's sides, in its own axes: its doors, and an end panel that comes out to them. */
+  fronts?: { min: V3; max: V3 }[];
   /** The kind of run it goes on, said and not read from its box (an appliance carried by Place). */
   kind?: RunKind;
 }
@@ -118,7 +122,7 @@ export interface Finding {
   spot?: Spot;
   tone: "error" | "warning" | "info";
   text: string;
-  fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void" | "hang" | "turn"; run?: string; half?: number; to?: number; cab?: number; what?: string; wall?: WallKey; cabs?: number[] };
+  fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void" | "corner" | "corners" | "hinge" | "picks" | "hang" | "turn"; run?: string; half?: number; to?: number; cab?: number; what?: string; wall?: WallKey; cabs?: number[]; picks?: { kind: "instance" | "solid"; id: number }[] };
   /** Free space on a run a cabinet could stand in: from `a` to `b` from the run's left end, and where that is in words ("at its right end"). */
   fill?: { run: string; a: number; b: number; where: string };
 }

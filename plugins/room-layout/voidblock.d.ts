@@ -10,6 +10,10 @@ export type Field = { type: string; id?: string; text?: string; [k: string]: any
 export function createVoid(host: { ask: (plugin: string, request: string, data: unknown) => Promise<unknown>; notify: (text: string, kind?: "warning") => unknown; fmt: (m: number) => string; redraw: () => unknown; after?: () => Promise<unknown> }): {
   reset(): void;
   read(ids: number[]): Promise<void>;
+  hung(): Filler[];
+  sure(): boolean;
+  close(): void;
+  picked(): boolean;
   selected(room: Room, cabs: Cab[], id: number | null): void;
   hover(room: Room, cabs: Cab[], p: V2): { space: Space | null; error: string };
   click(room: Room, cabs: Cab[], p: V2): string;

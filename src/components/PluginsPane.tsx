@@ -18,6 +18,10 @@ import type { PanelField } from "../plugins/panel";
 const CabinetEditor = lazy(() => import("./CabinetEditor"));
 const RunBuilder = lazy(() => import("./RunBuilder"));
 export const DRAW_RUN = `plugin:${ROOM_PLUGIN}/run`;
+const VOID_TOOL = `plugin:${ROOM_PLUGIN}/void`;
+/** The notes that head a run to fill, drawn as a card of their own, and those that head the block for a space or a corner, drawn as they come. */
+const RUN_OFFERS = ["fillRun", "fillNext"];
+const BLOCKS = ["voidHead", "cornerHead"];
 const PLACE = `plugin:${ROOM_PLUGIN}/place`;
 
 export interface PluginsPaneProps {
@@ -228,7 +232,10 @@ export function PluginsPane(props: PluginsPaneProps) {
   };
   const { focusManage = 0, shown = true } = props;
   const run = room?.fields[0];
-  const offer = run?.type === "note" && (run.id === "fillRun" || run.id === "fillNext") ? run.text : null;
+  const asks = (ids: string[]) => (run?.type === "note" && ids.includes(run.id ?? "") ? run.text : null);
+  const offer = asks(RUN_OFFERS);
+  /** What the top of the room's panel asks now, brought into view when it is new. */
+  const asked = offer ?? asks(BLOCKS);
   const roomBody = useRef<HTMLDivElement>(null);
   const inspectingRoom = run?.id === "inspectBack";
   const reviewTarget = useRef<string | null>(null);
@@ -245,13 +252,13 @@ export function PluginsPane(props: PluginsPaneProps) {
   // Reveal each new measurement once. Redraws and visits to Cabinet keep their scroll position.
   const lastOffer = useRef<string | null>(null);
   useEffect(() => {
-    if (!shown || lastOffer.current === offer) return;
-    lastOffer.current = offer;
-    if (!offer || (props.toolId !== DRAW_RUN && here !== tasks.room.key)) return;
+    if (!shown || lastOffer.current === asked) return;
+    lastOffer.current = asked;
+    if (!asked || (props.toolId !== DRAW_RUN && props.toolId !== VOID_TOOL && here !== tasks.room.key)) return;
     setAppliances(false);
     go(tasks.room.key, false);
     if (roomBody.current) roomBody.current.scrollTop = 0;
-  }, [offer, shown, here, go, props.toolId]);
+  }, [asked, shown, here, go, props.toolId]);
   const retry = room?.fields.some(f => f.id === "fillRun_retry");
   useEffect(() => {
     if (retry && cabinet) void manager.panelEvent(tasks.room.key, "action", "fillRun_retry");

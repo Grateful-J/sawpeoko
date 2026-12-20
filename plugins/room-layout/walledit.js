@@ -151,7 +151,7 @@ export function standingOn(room, i, only = false) {
  * brings it back. "" when nothing stands on it, so no confirm is needed. @param {Room} room @param {number} i @param {boolean} [only] */
 export function goesLine(room, i, only = false) {
   const { runs, openings, corners } = standingOn(room, i, only);
-  const names = [...(corners ?? []).map(c => `the ${c.wrap ? "L-shaped" : "diagonal"} upper on walls ${wallName(c.wall)} and ${wallName(c.other)}`), ...runs.map((r) => `run ${r.id}`), ...openings.map((o) => `the ${o.kind} on wall ${wallName(o.wall)}`)];
+  const names = [...(corners ?? []).map(c => `the ${c.wrap ? "L-shaped" : c.cut ? "corner" : "diagonal"} upper on walls ${wallName(c.wall)} and ${wallName(c.other)}`), ...runs.map((r) => `run ${r.id}`), ...openings.map((o) => `the ${o.kind} on wall ${wallName(o.wall)}`)];
   if (!names.length) return "";
   const list = listOf(names);
   const many = names.length > 1;

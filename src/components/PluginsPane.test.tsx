@@ -6,10 +6,11 @@ import { MANAGE, PluginsPane, type PluginsPaneProps } from "./PluginsPane";
 
 afterEach(cleanup);
 
-function pane(panels: Pick<PanelState, "key" | "pluginName" | "title">[], entries: PluginEntry[] = [], more: Partial<PluginsPaneProps> = {}) {
+function pane(panels: Pick<PanelState, "key" | "pluginName" | "title">[], entries: PluginEntry[] = [], more: Partial<PluginsPaneProps> = {}, fields: PanelState["fields"] = []) {
   const manager = {
     list: () => entries,
-    panels: new Map(panels.map((p) => [p.key, { ...p, plugin: "x", id: p.key, fields: [] } as PanelState])),
+    panels: new Map(panels.map((p) => [p.key, { ...p, plugin: "x", id: p.key, fields } as PanelState])),
+    tools: new Map(),
     samplesPending: () => false,
     panelEvent: vi.fn(),
   } as unknown as PluginManager;
@@ -120,6 +121,24 @@ describe("the Kitchen tab's jump bar", () => {
     pane([]);
     expect(screen.queryByRole("navigation", { name: "Go to" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Plugins" })).toBeTruthy();
+  });
+});
+
+describe("what the room asks at the top of its panel", () => {
+  const tools = [CABINET_PLUGIN, ROOM_PLUGIN].map((id) => ({ id, name: id, status: "running", source: "bundled", errors: [], logs: [], pkg: { manifest: { permissions: [] } } } as unknown as PluginEntry));
+  const at = (id: string) => {
+    const out = pane([{ key: `${ROOM_PLUGIN}/room`, pluginName: "Room layout", title: "Room layout" }], tools, { toolId: `plugin:${ROOM_PLUGIN}/void` }, [
+      { type: "note", id, text: "Corner upper", tone: "info" }, { type: "note", id: "answer", text: "15 in door", tone: "info" }, { type: "button", id: "make", label: "Make it" }, { type: "note", id: "status", text: "No cabinets", tone: "info" },
+    ]);
+    return { ...out, body: out.container.querySelector<HTMLElement>(`[data-panel="${ROOM_PLUGIN}/room"]`)! };
+  };
+  it("a space's or a corner's block is drawn whole, its answer with it", () => {
+    for (const id of ["voidHead", "cornerHead"]) {
+      const { body, unmount } = at(id);
+      expect(body.querySelector('[data-note="answer"]')?.textContent).toContain("15 in door");
+      expect(body.querySelector('[data-action="make"]')).toBeTruthy();
+      unmount();
+    }
   });
 });
 
