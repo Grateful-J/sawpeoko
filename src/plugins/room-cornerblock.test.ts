@@ -36,7 +36,7 @@ function stand(room: Room, cabs: Cab[] = [], on = true, proj = project()) {
       const q = data as Filler & { front: { at: [number, number]; dir: [number, number]; width: number }; hang: { bottom: number; height: number; open?: true } };
       here.cabs = here.cabs.filter((x) => !p.gone.some((g) => g.id === x.id));
       here.hung = [{ id: 70, name: p.name, by: q.by, outline: q.outline, wall: q.wall, width: q.front.width, at: q.front.at, dir: q.front.dir, turn: q.turn, fillers: q.fillers, shelves: q.shelves, hinge: q.hinge,
-        height: q.hang.bottom + q.hang.height, proud: 0.02, bottom: q.hang.bottom, tall: q.hang.height, open: !!q.hang.open, leaves: p.leaves }];
+        height: q.hang.bottom + q.hang.height, proud: 0.02, bottom: q.hang.bottom, tall: q.hang.height, open: !!q.hang.open, leaves: p.leaves, ...(p.ask.inside ? { inside: p.ask.inside } : {}) }];
       return { id: 70, name: p.name, info: p.info };
     },
     notify: (t, k) => void notes.push([t, k]), fmt: say, redraw: () => {}, refresh: () => {}, metric: () => false, now: () => here, uppers: () => UPPERS,
@@ -300,5 +300,102 @@ describe("one that stands", () => {
     // Hinged on the corner side its pull is at the window's end, out of the way.
     here.cabs[0].pulls = [{ min: [12.75 * IN, 40.8 * IN, 55 * IN], max: [13.625 * IN, 41.8 * IN, 61 * IN] }];
     expect(c.findings(here.hung, true)).toEqual([]);
+  });
+});
+
+describe("what is on each level", () => {
+  const at = () => { const { wall, other, right } = upper(kitchen(1)); return { wall, other, right }; };
+  const inside = (asks: [string, Record<string, unknown>][]) => asks.filter((a) => a[0] === MAKE).at(-1)![1].inside;
+  const T = "turntable", S = "shelf";
+  const levels = (x: ReturnType<typeof stand>) => x.fields().filter((f) => f.id?.startsWith("cornerLevel_")).map((f) => f.value);
+
+  it("behind a door each starts with a turntable, as wide as fits; one press makes them", async () => {
+    const x = stand(kitchen(1));
+    x.c.start(at());
+    expect(levels(x)).toEqual([]);
+    await settle();
+    expect(x.of("cornerLevel_0")).toMatchObject({ label: "Bottom level", value: T, options: [{ value: T, label: "Turntable, 16.5 in" }, { value: S, label: "Plain shelf" }] });
+    expect(x.of("cornerLevel_2").label).toBe("Level 3");
+    expect(x.of("cornerSays").more).toContain("still lifts out through the door.");
+    expect(x.of("cornerSteps").more).toContain("Tilt turntable 1, turntable 2 and turntable 3 in through the door opening");
+    await x.c.press("cornerMake");
+    expect(inside(x.asks)).toEqual([T, T, T]);
+    expect(x.here.hung[0].inside).toEqual([T, T, T]);
+    expect(x.c.findings(x.here.hung, true)).toEqual([]);
+  });
+
+  it("the door is the one it has on plain shelves", async () => {
+    const x = stand(kitchen(1));
+    x.c.start(at());
+    await settle();
+    const says = x.of("cornerSays").text;
+    for (const i of [0, 1, 2]) x.c.change(`cornerLevel_${i}`, S, null);
+    // The choice stays put while the answer comes.
+    expect(levels(x)).toEqual([S, S, S]);
+    await settle();
+    expect(x.of("cornerSays").text).toBe(says);
+    expect(x.of("cornerSays").more).not.toContain("turntable");
+    await x.c.press("cornerMake");
+    // Plain shelves are asked for as they were before there were turntables.
+    expect("inside" in x.asks.at(-1)![1]).toBe(false);
+  });
+
+  it("open shelves start plain, and take one when it is picked", async () => {
+    const x = stand(kitchen(1));
+    x.c.start(at());
+    await settle();
+    x.c.change("cornerFront", "open", null);
+    await settle();
+    expect(levels(x)).toEqual([S, S, S]);
+    x.c.change("cornerLevel_1", T, null);
+    await settle();
+    await x.c.press("cornerMake");
+    expect(inside(x.asks)).toEqual([S, T, S]);
+  });
+
+  it("a level too tight for one says so, and is a plain shelf even if one was picked while it had room", async () => {
+    const x = stand(kitchen(1));
+    x.c.start(at());
+    await settle();
+    x.c.change("cornerLevel_0", T, null);
+    // Open, 20 in out and six shelves: 9.9 in between its posts, and 4.8 in from shelf to shelf.
+    x.c.change("cornerFront", "open", null);
+    x.c.change("cornerReach", null, 20 * IN);
+    x.c.change("cornerShelves", "6", null);
+    await settle();
+    const tight = x.of("cornerLevel_0");
+    expect([tight.value, tight.options]).toEqual([S, [{ value: S, label: "Plain shelf, too tight for a turntable" }]]);
+    expect(x.of("cornerMake").disabled).toBe(false);
+    await x.c.press("cornerMake");
+    expect("inside" in x.asks.at(-1)![1]).toBe(false);
+  });
+
+  it("one that stands keeps what is on its levels, and gets nothing it was not asked for", async () => {
+    const x = stand(kitchen(1));
+    x.c.start(at());
+    await settle();
+    x.c.change("cornerLevel_2", S, null);
+    await settle();
+    await x.c.press("cornerMake");
+    x.c.selected(x.here.hung, 70);
+    await settle();
+    expect(levels(x)).toEqual([T, T, S]);
+    // One more shelf: the new level is plain.
+    x.c.change("cornerShelves", "3", null);
+    await settle();
+    expect(levels(x)).toEqual([T, T, S, S]);
+    x.c.change("cornerShelves", "2", null);
+    await settle();
+    await x.c.press("cornerMake");
+    expect(inside(x.asks)).toEqual([T, T, S]);
+    // Its door made to fit again: the same levels.
+    await x.c.refit(x.here.hung, 70);
+    expect(inside(x.asks)).toEqual([T, T, S]);
+    // One from before there were turntables.
+    x.here.hung = x.here.hung.map(({ inside: _, ...f }) => f);
+    x.c.selected(x.here.hung, null);
+    x.c.selected(x.here.hung, 70);
+    await settle();
+    expect(levels(x)).toEqual([S, S, S]);
   });
 });

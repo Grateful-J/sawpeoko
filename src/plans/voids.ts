@@ -35,10 +35,12 @@ export function voidFacts(input: Pick<ReviewInput, "voidStore" | "nodes">): Void
 }
 
 type P2 = [number, number];
-/** A copy's outline on the floor, in the filler's axes (metres). A deck's is its own shape, every other piece's its blank. */
+/** A round shelf on a deck (turntable.js TURNTABLE). */
+const TURNS = /^Void turntable/;
+/** A copy's outline on the floor, in the filler's axes (metres). A deck's and a turntable's is its own shape, every other piece's its blank. */
 export function footOf(p: VoidPart, k = 0): P2[] {
   const c = p.copies[k];
-  const deck = /^Void (bottom|top|shelf)/.test(p.name);
+  const deck = /^Void (bottom|top|shelf)/.test(p.name) || TURNS.test(p.name);
   const own: P2[] = deck ? p.mesh.positions.slice(0, p.mesh.positions.length / 2).map((v): P2 => [v[0], v[1]]) : [[0, 0], [p.blank[0], 0], [p.blank[0], p.blank[1]], [0, p.blank[1]]];
   const t = c.turn ?? [[1, 0], [0, 1]];
   return own.map(([x, y]) => [t[0][0] * x + t[0][1] * y + c.at[0], t[1][0] * x + t[1][1] * y + c.at[1]]);
@@ -58,7 +60,7 @@ const LEAD = SIZE + 2;
 
 /** The view from above in a box: the bottom's outline and every standing piece, each with its letter. */
 export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: number }, ids: string[][] = idsOf(v.parts)): Shape[] {
-  const standingParts = v.parts.filter((p) => !/^Void (top|shelf)/.test(p.name));
+  const standingParts = v.parts.filter((p) => !/^Void (top|shelf)/.test(p.name) && !TURNS.test(p.name));
   const feet = standingParts.flatMap((p) => p.copies.map((_, k) => ({ p, id: ids[v.parts.indexOf(p)][k], foot: footOf(p, k) })));
   const all = feet.flatMap((f) => f.foot);
   const [x0, x1] = [Math.min(...all.map((a) => a[0])), Math.max(...all.map((a) => a[0]))];
@@ -72,6 +74,9 @@ export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: 
   const ring = (foot: P2[], width: number, rgb = INK, dash?: [number, number]) =>
     foot.forEach((a, i) => { const [p, q] = [at(a), at(foot[(i + 1) % foot.length])]; out.push(line(p[0], p[1], q[0], q[1], { width, rgb, ...(dash ? { dash } : {}) })); });
   const middle: P2 = [(x0 + x1) / 2, (y0 + y1) / 2];
+  // Turntables stand one over another: one faint circle, under every letter.
+  const round = v.parts.filter((p) => TURNS.test(p.name));
+  for (const p of round) ring(footOf(p), 0.7, FAINT);
   for (const { p, id, foot } of feet) {
     const deck = p.name === "Void bottom";
     const kick = p.name === "Toe kick";
@@ -83,6 +88,13 @@ export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: 
     const [px, py] = at(c);
     const [dx, dy] = deck ? [0, 0] : front ? [0, 12] : [((middle[0] - c[0]) / l) * 12, (-(middle[1] - c[1]) / l) * 12];
     out.push(text(px + dx, py + dy + 3, id, { size: 9, bold: true, align: "center", tag: `letter ${p.name}`, ...(deck ? { rgb: GRAY } : {}) }));
+  }
+  // Every turntable's letter in front of its middle, clear of the bottom's.
+  for (const p of round) {
+    const foot = footOf(p);
+    const [cx, cy] = middleOf(foot);
+    const [px, py] = at([cx, cy - p.blank[1] / 4]);
+    out.push(text(px, py + 3, [...new Set(ids[v.parts.indexOf(p)])].join(", "), { size: 9, bold: true, align: "center", tag: `letter ${p.name}` }));
   }
   return out;
 }
@@ -101,7 +113,7 @@ export function voidPages(v: VoidFact, title: string, now: Date, L: Lengths, pie
   let parts = v.parts.map((p, i) => [[...new Set(ids[i])].join(", "), p.copies.length > 1 || (p.copies[0].name ?? p.name) !== p.name ? `${p.name} (${p.copies.map((c) => c.name ?? p.name).join(", ")})` : p.name, `${p.copies.length}`, cutSize(p.blank, L), p.material]);
   let hw = v.hardware.map((h) => [h.item, h.sku ?? "", h.unit === "each" ? `${h.qty}` : `${h.qty} ${h.unit}`]);
   first.shapes.push(...topView(v, { x: MARGIN, y: TOP, w: LEFT_W, h: 250 }, ids));
-  first.shapes.push(text(MARGIN + LEFT_W / 2, TOP + 262, "From above, its front at the bottom. Top and shelves are the same shape as the bottom.", { size: SIZE, align: "center", rgb: GRAY }));
+  first.shapes.push(text(MARGIN + LEFT_W / 2, TOP + 262, v.parts.some((p) => TURNS.test(p.name)) ? "From above, its front at the bottom. The circle is a turntable." : "From above, its front at the bottom. Top and shelves are the same shape as the bottom.", { size: SIZE, align: "center", rgb: GRAY }));
   /** The build order from (x, y) down, as far as `maxY`. */
   const order = (p: Page, x: number, w: number, y0: number, maxY: number) => {
     if (!lines.length) return;

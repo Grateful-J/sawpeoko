@@ -4,6 +4,14 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Turntables in corner uppers, 2026-12-19)
+
+- A corner upper's panel has a choice for each level: a turntable, with its size, or a plain shelf. Behind a door every level that has room starts with a turntable. A corner upper already made keeps what it has.
+
+- A level of a cabinet cut to a space can hold a turntable. It is as wide as turns clear of the posts and hinges and still lifts out through the door, down to the quarter inch. The assembly sheet draws it, lists its bearing and says where its middle goes. Cabinets without one are unchanged. Not cut yet.
+
+- Holding tabs can hold a round part: four or more round its rim. Parts with straight edges keep the tabs they had.
+
 ### Added (Corner uppers, 2026-12-19)
 
 - The Cabinet generator can cut an upper across a corner: one deep box with one wide door, hung on both walls by its own 3/4 in backs. Floor fillers are unchanged. Not cut yet.

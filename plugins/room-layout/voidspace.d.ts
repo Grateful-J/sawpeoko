@@ -13,6 +13,8 @@ export interface Filler {
   bottom?: number;
   /** Then how tall it is, whether its front is open, and its doors as they swing. */
   tall?: number; open?: boolean; leaves?: Leaf[];
+  /** What is on each of its levels, the bottom's first; left out, nothing on any. */
+  inside?: ("shelf" | "turntable")[];
 }
 export interface Space {
   outline: V2[]; wall: boolean[]; front: { at: V2; dir: V2; width: number }; turn: { left: number; right: number };
