@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Broken on a phone, recut in one press, 2026-12-20)
+
+- A piece a phone marked Broken has **Recut** beside it in Shop Mode's phone reports. One press puts it in the recut queue, the same as marking it failed in Progress. It is offered once the piece's sheet is confirmed cut; before that the line names the sheet to confirm. The header's count leaves out pieces already queued.
+
 ### Fixed (Plugins and files, 2026-12-20)
 
 - A plugin .zip that lists the same file twice is refused, with the file's name. Before, the second copy quietly replaced the first.

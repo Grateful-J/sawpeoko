@@ -7,8 +7,9 @@ import { labelName, findTickets, ticketsOf, type Ticket } from "./tickets";
 import { PUBLIC_CARD, bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendableBook, sendToPhones, type MakeBook, type Shop } from "./phones";
 import { batchCode } from "../io/batch";
 import type { CutLog, LogSheet } from "./record";
+import { markBad } from "./record";
 import type { Status } from "./status";
-import { flagged, needsLook, type Flags } from "./phoneFlags";
+import { needsLook, toCheck as countToCheck, type Flags } from "./phoneFlags";
 
 const B1Printer = lazy(() => import("./B1Printer"));
 
@@ -65,7 +66,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
   const batches=useMemo(()=>[...new Set(sheets.map(s=>s.batch).filter((b): b is string=>!!b))],[sheets]);
   const run=useMemo(()=>sheets.filter(s=>!batch || s.batch===batch),[sheets,batch]);
   const tickets=useMemo(()=>ticketsOf(sheets),[sheets]);
-  const toCheck=flagged(flags,tickets.map(t=>t.scan));
+  const toCheck=countToCheck(flags,tickets);
   const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>(!batch || t.s.batch===batch) && (!scope || String(t.s.no)===scope)),[log,query,tickets,scope,batch]);
   const stale=useMemo(()=>new Set(status.stale.map(r=>r.sheet.no)),[status.stale]);
   const questions=useMemo(()=>new Set(status.questions.map(q=>q.part.id)),[status.questions]);
@@ -205,7 +206,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     </div>}
     {shop?.records && <button className="btn" disabled={busy} aria-expanded={reports} onClick={()=>showReports(!reports)}>Phone updates</button>}
     {shop?.records && reports && <Deferred what="Phone updates" fallback={<p>Loading phone updates…</p>} fail={error=>{showReports(false);say(error);}}>
-      <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{findScan(scan);showReports(false);}} onChange={onFlags}/>
+      <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{findScan(scan);showReports(false);}} onChange={onFlags} onRecut={ids=>commit(log,markBad(log,new Set(ids),true,new Date()))}/>
     </Deferred>}
     {linked && !shop?.panel && labels[0] && <TestLabel address={destination ?? linked} ticket={labels[0]}/>}
     </details>}
@@ -216,7 +217,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
       const state=stateOf(t);
       const flag=flags?.get(t.scan);
       return <details key={p.id} className="cuts-now" open={rows.length===1}>
-        <summary><b>{p.name} · {p.cab || "Loose"}</b> · {state} · {role} {log.places?.[key]}{needsLook(flag) && <b> · Phone · {flag.state}</b>}<div className="cuts-file">{ref}</div></summary>
+        <summary><b>{p.name} · {p.cab || "Loose"}</b> · {state} · {role} {log.places?.[key]}{needsLook(flag) && <b> · Phone · {flag.state}{p.bad ? " · in the recut queue" : ""}</b>}<div className="cuts-file">{ref}</div></summary>
         {flag && <p>Phone report · {flag.state} · {new Date(flag.at).toLocaleString()}{flag.note && " · "+flag.note}</p>}
         {p.originalTag && <p>Original pilot tag #{p.originalTag} · Relabel #{p.tag}</p>}
         {p.shop && <p className="cuts-file">Kit {p.shop.kit} · Part {p.shop.part}</p>}

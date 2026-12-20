@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Ticket } from "./tickets";
-import { bench, readFlags, type Flags } from "./phoneFlags";
+import { bench, readFlags, recutOf, type Flags } from "./phoneFlags";
 
 type Report = { state: string; note: string; at: string };
 type Row = { ticket: Ticket; report: Report };
@@ -30,9 +30,9 @@ function historyPage(data:History):History {
   return data;
 }
 
-type Props = {pair:boolean; job:string; tickets:Ticket[]; find:(scan:string)=>void; onChange?:(flags:Flags)=>void};
+type Props = {pair:boolean; job:string; tickets:Ticket[]; find:(scan:string)=>void; onChange?:(flags:Flags)=>void; onRecut?:(ids:string[])=>void};
 
-export default function PhoneReports({pair,job,tickets,find,onChange}:Props) {
+export default function PhoneReports({pair,job,tickets,find,onChange,onRecut}:Props) {
   const [busy,wait] = useState(false);
   const [code,setCode] = useState("");
   const [message,say] = useState("");
@@ -44,7 +44,7 @@ export default function PhoneReports({pair,job,tickets,find,onChange}:Props) {
     const timer = window.setTimeout(() => setCode(""), 5 * 60_000);
     return () => window.clearTimeout(timer);
   }, [code]);
-  const review = rows?.filter(r => r.report.state === "Broken" || r.report.state === "Needs re-pass");
+  const review = rows?.filter(r => (r.report.state === "Broken" || r.report.state === "Needs re-pass") && !r.ticket.p.bad);
   useEffect(() => {
     const controller = new AbortController();
     void manage("refresh",undefined,controller.signal);
@@ -104,7 +104,7 @@ export default function PhoneReports({pair,job,tickets,find,onChange}:Props) {
     <button className="btn" disabled={busy} onClick={()=>void manage("invite")}>Pair a phone</button>
     <button className="btn" disabled={busy} onClick={()=>void manage("revoke")}>Unpair all</button>
     {code && <p>Scan a sticker or reload its card and enter <strong aria-label="Pairing code">{code}</strong> within five minutes. One use per code.</p>}
-    <p><small>Trusted shop Wi-Fi only. A paired browser can update this job for eight hours. Check flagged pieces in Progress before deciding on a recut.</small></p>
+    <p><small>Trusted shop Wi-Fi only. A paired browser can update this job for eight hours. Look at a flagged piece before you press Recut: it goes to the recut queue in Progress.</small></p>
     </>}
     <div aria-live="polite">{message}</div>
     {history ? <section aria-label="Report history">
@@ -122,6 +122,9 @@ export default function PhoneReports({pair,job,tickets,find,onChange}:Props) {
         <button className="btn" onClick={()=>find(t.scan)}>{t.p.name} · {t.p.cab || "Loose"}</button>
         <b>{r.state}</b> · {t.ref} · {new Date(r.at).toLocaleString()}
         {r.note && <span> · {r.note}</span>}
+        {r.state==="Broken" && onRecut && recutOf(t)==="ready" && <button className="btn primary" disabled={busy} onClick={()=>onRecut([t.p.id])}>Recut</button>}
+        {r.state==="Broken" && recutOf(t)==="queued" && <b> · In the recut queue</b>}
+        {r.state==="Broken" && recutOf(t)==="confirm" && <small> · Confirm sheet {t.s.no} in Check parts, then press Recut</small>}
         {(r.state==="Broken" || r.state==="Needs re-pass") && <button className="btn" disabled={busy} onClick={()=>void clear(t.scan)}>Clear flag</button>}
       </p>)}
     </>}

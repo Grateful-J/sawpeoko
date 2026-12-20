@@ -44,3 +44,28 @@ export async function fetchFlags(job: string, signal?: AbortSignal): Promise<Fla
     return null;
   }
 }
+
+/** What can be done at the computer with a Broken report: its sheet is not confirmed cut yet, it is in the recut queue already, or it can go there. */
+export type Recut = "confirm" | "queued" | "ready";
+
+/** A label as these helpers need it (src/progress/tickets.ts gives more). */
+export interface Flagged {
+  scan: string;
+  s: { cut?: string };
+  p: { bad?: 1; was?: unknown };
+}
+
+/** Where a Broken piece stands. A piece taken for another part (`was`) is not this label's piece any more: nothing to recut. */
+export function recutOf(t: Flagged): Recut | null {
+  if (t.p.was) return null;
+  if (t.p.bad) return "queued";
+  return t.s.cut ? "ready" : "confirm";
+}
+
+/** How many of these labels still need someone to look: flagged by a phone and not in the recut queue already. */
+export function toCheck(flags: Flags | null | undefined, tickets: Iterable<Flagged>): number {
+  if (!flags) return 0;
+  let n = 0;
+  for (const t of tickets) if (t.scan && needsLook(flags.get(t.scan)) && !t.p.bad) n++;
+  return n;
+}
