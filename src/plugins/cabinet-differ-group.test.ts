@@ -34,6 +34,13 @@ describe("what differs from the project, once for all the cabinets it is true of
     expect(d.label).toBe("Make it 31.312 in tall");
   });
 
+  it("a cabinet over a microwave keeps its own height: no project height is offered for it", () => {
+    const project = readProject({ v: 1, stocks: [], base: "frame", facing: null, heights: { ceiling: 96 * IN, ceilingGap: 3 * IN, counter: 36 * IN, counterThickness: 0.03, ladder: 3.5 * IN, upperBottom: 54 * IN, ladderStock: "lumber" } }, false)!;
+    const s = { ...applyPreset(defaults(false), "base", false), base: "none" as const, height: 20 * IN };
+    expect(differences(s, project, String).some((d) => d.fix === "height")).toBe(true);
+    expect(differences({ ...s, otr: true }, project, String).some((d) => d.fix === "height")).toBe(false);
+  });
+
   it("an upper hung higher than the project's has its own height; a hair off, it is still compared", () => {
     const project = readProject({ v: 1, stocks: [], base: "frame", facing: null, heights: { ceiling: 96 * IN, ceilingGap: 3 * IN, counter: 36 * IN, counterThickness: 0.03, ladder: 3.5 * IN, upperBottom: 54 * IN, ladderStock: "lumber" } }, false)!;
     const wall = applyPreset(defaults(false), "wall", false), base = applyPreset(defaults(false), "base", false);

@@ -8,6 +8,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Project setup's Check, **Check assembly** and the review file no longer say a corner upper is not square to its run, overlaps its neighbour or makes the run too short. They read it as a cabinet standing off a run; the Room panel never did. No part and no cut changes.
 - Project setup's Check writes its room lines in the model's units, as the Room panel does: "16 3/4 in", not "16.75 in".
+- A cabinet with **A microwave over the range hangs under this cabinet** ticked is no longer listed under "Differs from Project setup" with a button that would make it as tall as a base cabinet.
 
 ### Fixed (Laminate under a corner upper, 2026-12-20)
 
