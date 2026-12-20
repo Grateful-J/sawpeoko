@@ -101,12 +101,12 @@ export function renderLabel(t: Ticket, units: Units, phone: string | null, roll:
 
 // Niimbell's ExportedLabelTemplate. A single image keeps the QR on integer dots
 // and prevents project text from being interpreted as template variables.
-export function niimbellFile(title: string, canvas: HTMLCanvasElement) {
+export function niimbellLabel(title: string, canvas: HTMLCanvasElement) {
   const { width, height } = canvas;
-  return new TextEncoder().encode(JSON.stringify({
+  return {
     title, label: { printDirection: "top", size: { width, height }, shape: "rect" },
     canvas: { version: "7.4.0", objects: [{
       type: "Image", originX: "left", originY: "top", left: 0, top: 0, width, height, src: canvas.toDataURL(),
     }] },
-  }));
+  };
 }

@@ -216,6 +216,8 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
   const section = await shop(page);
   await page.locator('[data-jump-to="progress"]').click();
   const box = section.getByLabel("Include batch index");
+  await section.getByText("Set up Shop Mode labels").click();
+  await expect(box).toBeFocused();
   await expect(box).not.toBeChecked();
   const n = await nest(page);
   const count = n.pieces.filter((p) => !p.saw && p.kind === "sheet").length;
@@ -262,16 +264,17 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         expect(index).toContain(`S${sheet.no}  CNC/${f.name}`);
       }
       await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);
-      await page.getByRole("button", { name: "Shop Mode" }).click();
+      await page.getByRole("button", { name: "Shop Mode", exact:true }).click();
       const mode = page.getByRole("dialog", { name: "Shop Mode" });
-      await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeEnabled();
+      await expect(mode.getByRole("combobox", { name: "Exported run" })).toBeEnabled();
       await mode.getByRole("button", { name: "Mark interrupted" }).click();
-      await expect(mode.getByRole("button", { name: /Resume · Step 1/ })).toBeDisabled();
+      await expect(mode.getByRole("combobox", { name: "Exported run" })).toBeDisabled();
       await mode.getByRole("button", { name: "Parts & labels" }).click();
-      const b1 = mode.getByRole("button", { name: "B1 Pro…" });
-      await expect(b1).toBeDisabled();
+      await expect(mode).toContainText("Printing paused");
+      await expect(mode.getByRole("button", {name:/Save Letter PDF/})).toBeDisabled();
+      await expect(mode.getByRole("button", {name:"Save for Niimbell"})).toHaveCount(0);
       await mode.getByRole("button", { name: /clear interruption/ }).click();
-      const print = mode.getByRole("button", { name: /Print labels/ });
+      const print = mode.getByRole("button", { name: /Save Letter PDF/ });
       await expect(print).toBeEnabled();
       if (!i && exportJob !== cnc) {
         const [pdf] = await Promise.all([page.waitForEvent("download"), print.click()]);
@@ -281,10 +284,25 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         await page.evaluate(() => Object.defineProperty(navigator, "serial", { configurable: true, value: {
           requestPort: async () => { throw new DOMException("Cancelled", "NotFoundError"); },
         }}));
-        await b1.click();
+        await mode.getByRole("button", {name:"Close",exact:true}).click();
+        await section.getByRole("button",{name:"B1 Pro & PDF labels",exact:true}).click();
+        const scope = mode.getByLabel("Sheet or board");
+        const selected = await scope.inputValue();
+        expect(selected).not.toBe("");
+        const onSheet = n.pieces.find(p=>p.index===Number(selected))!;
+        await expect(print).toHaveText("Save Letter PDF ("+onSheet.placements.length+")");
+        await scope.selectOption(String(n.pieces[1].index));
+        await mode.getByRole("button", {name:"Check parts",exact:true}).click();
+        await expect(mode.getByLabel("Sheet or board")).toHaveValue(String(n.pieces[1].index));
+        await expect(mode).toContainText("queue failed pieces");
+        await mode.getByRole("button", {name:"Sheet plan"}).click();
+        await expect(mode.getByLabel("Exported run")).toHaveValue(String(n.pieces[1].index));
+        await mode.getByRole("button",{ name:/Labels for/ }).click();
+        await expect(scope).toHaveValue(String(n.pieces[1].index));
+        await scope.selectOption("");
         const preview = mode.getByAltText(/Sticker preview/);
         await expect(preview).toBeVisible();
-        await expect(mode.getByRole("button", { name: "Print this sticker" })).toBeDisabled();
+        await expect(mode.getByRole("button", { name: "Print this sticker" })).toHaveCount(0);
         await mode.getByRole("button", { name: "Connect USB" }).click();
         await expect(mode).toContainText("No printer selected.");
         const first = await preview.getAttribute("src");
@@ -306,6 +324,10 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
           await expect(preview).toHaveAttribute("src", label.canvas.objects[0].src);
           await expect.poll(() => preview.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([width, height]);
         }
+        const [batch] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button",{name:/Save all .* for Niimbell/}).click()]);
+        const stickers = JSON.parse(readFileSync(await batch.path(), "utf8"));
+        expect(stickers.map((s:{title:string})=>s.title)).toEqual(await mode.locator("details summary .cuts-file").allTextContents());
+        await expect(preview).toHaveAttribute("src",stickers[1].canvas.objects[0].src);
         const part = mode.locator("details").first();
         await part.locator("summary").click();
         await part.getByLabel("Piece rack").fill("Rack A");
@@ -344,19 +366,21 @@ test("two unload lists resolve offline marks before a local confirmation queues 
         for (const mark of marks) history.set(mark.id, mark);
         await route.fulfill({ json: { job, cursor: history.size, marks: [...history.values()].slice(cursor) } });
       });
-      await p.getByRole("button", { name: "Unload parts" }).click();
-      await expect(p.getByTestId("unload")).toContainText("Shop sync · Off");
+      await p.getByRole("button", { name: "Check parts after cutting" }).click();
+      await expect(p.getByTestId("unload")).toContainText("Shop sync · Share live checks");
     }
     const here = page.getByTestId("unload");
     const there = other.getByTestId("unload");
-    await here.getByText("Failed", { exact: true }).first().click();
-    await there.getByText("Good", { exact: true }).first().click();
+    await here.getByRole("button", { name:"Failed", exact:true }).first().click();
+    await there.getByRole("button", { name:"Good", exact:true }).first().click();
     expect(history.size).toBe(0);
-    await page.getByText("Close unloading").click();
-    await page.getByText("Unload parts").click();
-    await expect(here.getByText("Failed", { exact: true }).first()).toHaveAttribute("aria-pressed", "true");
+    await page.getByText("Close part checks").click();
+    await page.getByRole("button",{name:"Check parts after cutting"}).click();
+    await expect(here.getByRole("button", { name:"Failed", exact:true }).first()).toHaveAttribute("aria-pressed", "true");
     for (const panel of [here, there]) {
       await panel.getByText(/Shop sync/).click();
+      await panel.getByText("Set up a Cloudflare Worker").click();
+      await expect(panel.getByText("wrangler secret put SHOP_KEY")).toBeVisible();
       await panel.getByLabel("Worker URL").fill(origin);
       await panel.getByLabel("Shop key").fill(key);
       await panel.getByRole("button", { name: "Connect" }).click();
@@ -364,8 +388,8 @@ test("two unload lists resolve offline marks before a local confirmation queues 
     }
     await expect(there).toContainText("Marks disagree", { timeout: 12000 });
     await expect(there.getByRole("button", { name: /Confirm reviewed/ })).toBeDisabled();
-    await there.getByText("Failed", { exact: true }).first().click();
-    for (const b of (await there.getByText("Good", { exact: true }).all()).slice(1)) await b.click();
+    await there.getByRole("button", { name:"Failed", exact:true }).first().click();
+    for (const b of (await there.getByRole("button", { name:"Good", exact:true }).all()).slice(1)) await b.click();
     await expect(other.getByTestId("cuts-recut")).toHaveCount(0);
     await there.getByRole("button", { name: "Confirm sheet" }).click();
     await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
@@ -380,7 +404,7 @@ test("two unload lists resolve offline marks before a local confirmation queues 
     await expect(there).toContainText("Shared confirmation withdrawn", { timeout: 18000 });
     await expect(other.getByTestId("cuts-recut")).toContainText("1 failed");
     await here.getByText("Disconnect").click();
-    await expect(here).toContainText("Shop sync · Off");
+    await expect(here).toContainText("Shop sync · Share live checks");
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(key);
   } finally { await other.close(); }
 });
@@ -472,7 +496,7 @@ test("a confirmed pilot replaces the uncut plan only after every piece is checke
     await shop(target);
     await target.locator('[data-jump-to="progress"]').click();
     await target.getByRole("button", {name:"Track this layout without saving files"}).click();
-    await target.getByRole("button",{name:"Shop Mode"}).click();
+    await target.getByRole("button",{name:"Shop Mode",exact:true}).click();
     const mode=target.getByRole("dialog",{name:"Shop Mode"});
     await mode.getByRole("button",{name:"Remnants"}).click();
     await mode.getByLabel("ID",{exact:true}).fill("R1");

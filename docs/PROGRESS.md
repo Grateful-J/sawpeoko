@@ -4,7 +4,7 @@
 
 ## Check pieces as they come off
 
-After export, open **Unload parts** and match the filename and batch. Tap **Good** or **Failed** by label. Tap again to clear. When all pieces are checked, **Confirm sheet** records the sheet and its failures together. Save the project. Skip the separate **It is cut** step for that sheet.
+After export, open **Check parts after cutting** and match the filename and batch. Tap **Good** or **Failed** by label. Tap again to clear. When all pieces are checked, **Confirm sheet** records the sheet and its failures together. Save the project. Skip the separate **It is cut** step for that sheet.
 
 Partial marks stay in this browser. [Optional shop sync](SHOP-SYNC.md) shares marks with a second computer. Review any disagreements against the pieces before confirming.
 
@@ -98,11 +98,11 @@ A record that cannot be read is never guessed at: nothing is marked cut, the app
 
 ## Shop Mode
 
-Choose **Include batch index** when exporting, save the project, then open **Progress → Shop Mode**. **Run** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. **Resume** selects a sheet for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
+Choose **Include batch index** when exporting, save the project, then open **Progress → Shop Mode**. **Sheet plan** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. The first unconfirmed step opens for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
 
-**Verify** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
+**Verify files** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
 
-**Mark interrupted** records a stop in the project. Save and inspect the stock, setup and any partial work before clearing it. Check unload marks before proceeding. **Unload** opens the selected sheet. Confirm the pieces that actually came off. **Assemble** opens the production board. Save the project to carry changes between devices.
+**Mark interrupted** records a stop in the project. Save and inspect the stock, setup and any partial work before clearing it. Check unload marks before proceeding. **Check parts** opens the selected sheet. Confirm the pieces that actually came off. **Assemble** opens the production board. Save the project to carry changes between devices.
 
 ### One-sided registration
 
@@ -118,13 +118,13 @@ Print the matching original pieces to a Letter PDF and check a plain-paper print
 
 ### B1 Pro stickers
 
-1. Choose **Include batch index** when exporting. In **Progress → Shop Mode → Parts & labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
-2. Open **B1 Pro…** and match the white roll to **40 × 20 mm** or **50 × 30 mm**. The first number is across the head. Check the loaded roll yourself. The printer may not report its size. The default is gap labels, with black marks supported when reported.
+1. Choose **Include batch index** when exporting. In **Nesting → B1 Pro & PDF labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
+2. Under **NIIMBOT B1 Pro**, match the white roll to **40 × 20 mm** or **50 × 30 mm**. The first number is across the head. Check the loaded roll yourself. The printer may not report its size. The default is gap labels, with black marks supported when reported.
 3. In Chrome or Edge on HTTPS or localhost, use **Connect Bluetooth** or **Connect USB** (Web Serial). Close other apps using the printer. Choose only the B1 Pro.
 4. Use **Previous** and **Next** to find a sticker. **Print this sticker** sends one. Check alignment, batch, sheet and tag, then scan the QR. Long names may be shortened. Use the assembly drawing for edge details.
 5. **Print all** includes the test piece and every other printable match. **Stop sending** stops before the next sticker. The printer can finish stickers it has already received. Check the last printed tag before retrying.
 
-If the browser cannot reach the printer, **Save for Niimbell** saves the displayed sticker as a single image in a JSON label. In [Niimbell](https://github.com/Grateful-J/niimbell), choose the storage icon → **Import**, select the card, then **Load → Preview**. Check the roll before printing. Treat the file like a part label, including any phone link.
+If the browser cannot reach the printer, **Save for Niimbell** saves the displayed sticker as a JSON file. **Save all** puts the selected stickers in one file. Import once and load each sticker separately. In [Niimbell](https://github.com/Grateful-J/niimbell), choose the storage icon → **Import**, click the part tag below the download icon, then **Load → Preview**. Check the roll before printing. Treat the file like a part label, including any phone link.
 
 Example stickers for a sample piece, with a local lookup code. The images show the printable area.
 

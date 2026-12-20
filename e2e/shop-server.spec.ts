@@ -190,29 +190,32 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: /^(Yes, cut|Save the Carbide Create files anyway)$/ }).first().click();
   });
 
-  await page.getByRole("button", { name: "Shop Mode" }).click();
+  await section.getByRole("button", { name: "B1 Pro & PDF labels", exact:true }).click();
   const mode = page.getByRole("dialog", { name: "Shop Mode" });
-  await mode.getByRole("button", { name: "Parts & labels" }).click();
+  await expect(mode.getByAltText(/Sticker preview/)).toBeVisible();
+  await expect(mode).toContainText("HTTPS for direct printing");
+  await expect(mode.getByRole("button",{name:"Save for Niimbell"})).toBeVisible();
+  await mode.getByLabel("Sheet or board").selectOption("");
   // A rack saved here is the first thing the phone shows.
-  const first = mode.locator("details").first();
+  const first = mode.locator("details.cuts-now").first();
   await first.locator("summary").click();
   await first.getByLabel("Piece rack").fill("A3");
   await first.getByRole("button", { name: "Save location" }).first().click();
+  await mode.getByText("Phone cards & reports (optional)").click();
   const address = mode.getByLabel("Phone address");
   await expect(address).toHaveValue(`http://${HOST}:${cards}`);
   await expect(address).not.toBeEditable();
   await expect(mode).toContainText("Send, then print");
   await mode.getByRole("button", { name: "Send to phones" }).click();
   // The cabinet's steps go with the parts: the project open is the one the batch was cut from.
-  await expect(mode.getByRole("status")).toContainText(/^Sent \d+ parts with their assembly steps\./);
+  await expect(mode.getByRole("status").first()).toContainText(/^Sent \d+ parts with their assembly steps\./);
   await expect(mode).toContainText(`Labels open on a phone at http://${HOST}:${cards}.`);
   await expect(mode.getByAltText("Scan to test this part card")).toBeVisible();
-  const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Print labels/ }).click()]);
+  const [pdf] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Save Letter PDF/ }).click()]);
   expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
-  await expect(mode.getByRole("status")).toContainText("each opening its card on a phone");
+  await expect(mode.getByRole("status").first()).toContainText("each opening its card on a phone");
 
-  const b1 = mode.getByRole("button", {name:"B1 Pro…"});
-  await b1.click();
+
   await expect(mode.getByAltText(/Sticker preview/)).toBeVisible();
   await expect(mode).toContainText("QR · Phone card");
   await expect(mode.getByRole("button", {name:"Save for Niimbell"})).toBeEnabled();
@@ -221,7 +224,6 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await mode.getByRole("combobox",{name:"Layout",exact:true}).selectOption("id");
   await mode.getByRole("button",{name:"Save roll and layout"}).click();
   await expect(mode).toContainText("Roll and layout saved");
-  await b1.click();
 
   const kept = JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as { phone: string; jobs: Record<string, { parts: { scan: string; tag: string; role: string; name: string; cab: string; rack?: string }[]; book?: { cabinets: unknown[] } }> };
   expect(kept.phone).toBe(`http://${HOST}:${cards}`);
@@ -233,8 +235,8 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   // What the QR holds: a keyboard scanner types it into Find a piece.
   const link = `HTTP://${HOST.toUpperCase()}:${cards}/P/${racked.scan}`;
   await mode.getByLabel("Find a piece").fill(link);
-  await expect(mode.locator("details")).toHaveCount(1);
-  await expect(mode.locator("details summary").first()).toContainText(racked.role);
+  await expect(mode.locator("details.cuts-now")).toHaveCount(1);
+  await expect(mode.locator("details.cuts-now summary").first()).toContainText(racked.role);
 
   // A phone camera opens it on the network port.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -294,7 +296,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
       await mode.getByRole("button",{name:"Refresh reports"}).click();
       await expect(mode).toContainText(state==="Complete" ? "1 complete" : "1 needs review");
       if (state!=="Complete") {
-        await expect(mode.locator("fieldset")).toContainText(state);
+        await expect(mode.locator(".shop-phones fieldset")).toContainText(state);
         await expect(card.locator("li.this")).toHaveCount(0);
       } else await expect(card.locator("li.this")).not.toHaveCount(0);
     }
@@ -310,10 +312,10 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await mode.getByRole("button",{name:"Report history"}).click();
     const history = mode.getByRole("region",{name:"Report history"});
     for (const text of ["Complete","Needs re-pass","Broken","Look at edge","Rack A3"]) await expect(history).toContainText(text);
-    await b1.click();
+    await mode.getByRole("button",{name:"Sheet plan"}).click();
+    await mode.getByRole("button",{name:"Parts & labels"}).click();
     await expect(mode.getByLabel("White roll")).toHaveValue("50");
     await expect(mode.getByRole("combobox",{name:"Layout",exact:true})).toHaveValue("id");
-    await b1.click();
     await card.reload();
     await expect(card.locator("form")).toHaveCount(0);
     await expect(card.locator("body")).not.toContainText("Look at edge");

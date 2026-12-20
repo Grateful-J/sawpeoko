@@ -22,6 +22,8 @@ const Unload = lazy(() => import("./Unload"));
 
 export interface ProgressProps {
   log: CutLog | null;
+  fromNesting?: boolean;
+  clearRequest?: () => void;
   /** Each cabinet's assembly for the phone cards (Shop Mode, Send to phones), made from the model when asked. */
   phoneBook?: MakeBook;
   competing?: CutLog | null;
@@ -151,7 +153,7 @@ export function ProgressSection(p: ProgressProps) {
     return (
       <section className="cuts" data-testid="progress">
         <h4>Progress</h4>
-        <p className="note">Save the Carbide Create files in Nesting. That plan shows up here, to mark off as you cut.</p>
+        <p className="note">Save the Carbide Create files in Nesting. Choose Include batch index for Shop Mode labels and sheet order. Tracking alone lets you check parts without labels.</p>
         <button type="button" className="btn" disabled={!!p.startBlocked} title={p.startBlocked ?? undefined} onClick={p.onStart}>Track this layout without saving files</button>
         {p.offers.length ? (
           <details>
@@ -208,10 +210,10 @@ export function ProgressSection(p: ProgressProps) {
       </p>
       {handoff}
       {p.onConfirm && <button type="button" className="btn primary" onClick={() => { setLoadError(""); setShop(true); setUnload(false); setBoard(false); }}>Shop Mode</button>}
-      {shop && p.onConfirm && <Deferred what="Shop Mode" fallback={<p>Opening shop…</p>} fail={text => { setShop(false); setLoadError(text); }}>
-        <ShopMode key={log.id} {...p} log={log} status={s} onConfirm={p.onConfirm} close={() => setShop(false)} />
+      {(shop || p.fromNesting) && p.onConfirm && <Deferred what="Shop Mode" fallback={<p>Opening shop…</p>} fail={text => { p.clearRequest?.(); setShop(false); setLoadError(text); }}>
+        <ShopMode key={log.id} {...p} log={log} status={s} onConfirm={p.onConfirm} startLabels={p.fromNesting} close={() => { p.clearRequest?.(); setShop(false); }} />
       </Deferred>}
-      {p.onConfirm && <button type="button" className="btn" aria-expanded={unload} onClick={() => { setAt(null); setLoadError(""); setUnload(!unload); }}>{unload ? "Close unloading" : "Unload parts"}</button>}
+      {p.onConfirm && <button type="button" className="btn" aria-expanded={unload} onClick={() => { setAt(null); setLoadError(""); setUnload(!unload); }}>{unload ? "Close part checks" : "Check parts after cutting"}</button>}
       {p.benchSource && p.onConfirm && <button type="button" className="btn" aria-expanded={board} onClick={() => { setLoadError(""); setBoard(!board); }}>
         {board ? "Close production" : "Production board"}
       </button>}

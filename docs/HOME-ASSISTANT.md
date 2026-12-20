@@ -43,7 +43,7 @@ Check your downloads for the revision number in the `.shz` filename. To restore 
 
 ## QR cards are snapshots
 
-After a change, reopen the current project, resolve any failed or changed pieces and use **Shop Mode → Parts & labels → Send to phones** again. Check one label against its cabinet and rack. If a label or part no longer matches, the card can show the part without assembly steps. Use the signed-in project to record progress.
+After a change, reopen the current project, resolve any failed or changed pieces and use **Shop Mode → Parts & labels → Phone cards & reports → Send to phones** again. Check one label against its cabinet and rack. If a label or part no longer matches, the card can show the part without assembly steps. Use the signed-in project to record progress.
 
 ## Report a piece from its sticker
 
@@ -61,8 +61,8 @@ Each browser pairs with one job at a time for eight hours. **Unpair all** revoke
 ### Recall a job
 
 1. Save the project with its indexed cut record using **File → Home Assistant projects…**. Open that same revision or a newer one with the same job on any signed-in device.
-2. Open **Progress → Shop Mode → Parts & labels → Phone updates**. Current reports load automatically. **Refresh reports** checks for later changes. **Report history** shows every saved status, note, time, part reference and rack for the job, newest first. Use **Older reports** for the next 50. This works with the phone port off.
-3. In **B1 Pro…**, choose **Save roll and layout**. Reopening the printer loads these choices for this job. Check the physical roll and reconnect the printer. Use **Send to phones** before printing linked stickers again.
+2. Open **Progress → Shop Mode → Parts & labels → Phone cards & reports → Phone updates**. Current reports load automatically. **Refresh reports** checks for later changes. **Report history** shows every saved status, note, time, part reference and rack for the job, newest first. Use **Older reports** for the next 50. This works with the phone port off.
+3. Under **NIIMBOT B1 Pro**, choose **Save roll and layout**. Reopening the printer loads these choices for this job. Check the physical roll and reconnect the printer. Use **Send to phones** before printing linked stickers again.
 
 The server keeps the 50 most recently sent jobs as active QR cards with their instructions. Resend an older job from the current project to restore its cards. The same QR recalls its latest report. Old reports and printer choices survive card rotation. Copies of a project retaining the same job ID share its history and printer choices.
 

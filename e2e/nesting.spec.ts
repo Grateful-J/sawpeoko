@@ -482,7 +482,7 @@ test("a glued row's note stays out of the cut list's CSV, PDF, labels and print"
     await page.evaluate(() => document.body.classList.remove("print-cutlist"));
     return html;
   };
-  const all = async () => ({ csv: await saved("CSV"), pdf: await saved("PDF"), labels: await saved("Labels"), print: await printed() });
+  const all = async () => ({ csv: await saved("CSV"), pdf: await saved("PDF"), labels: await saved("Labels by row"), print: await printed() });
   await expect(note).not.toContainText("glued");
   const closed = await all();
   await page.getByRole("button", { name: "Nesting ›" }).click();

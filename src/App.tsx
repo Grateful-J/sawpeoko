@@ -611,6 +611,7 @@ export function App() {
       return false;
     }
   });
+  const [shopJob, setShopJob] = useState<string>();
   const progressShown = assembling || (cutOpen && progressOpen);
   const nestWanted = nestShown || shopShown || stockOpen || progressShown;
   const [shopPrefs, setShopPrefsState] = useState<ShopPrefs>(() => loadShopPrefs(currencyForLocale(LOCALE)));
@@ -5111,6 +5112,10 @@ export function App() {
             <Deferred what="Nesting" fallback={<p className="note">Loading diagrams…</p>} fail={(text) => { setNestOpen(false); setMessage({ text, error: true }); }}>
             <NestingSection
               onReview={()=>setCheckingBuild(true)}
+              shop={cuts.log ? {
+                indexed: cuts.log.sheets.some(s => s.batch),
+                open: cuts.status ? () => { openProgress(true); setShopJob(cuts.log!.id); } : undefined,
+              } : undefined}
               defaultOrder={savedSetup?.cutOrder}
               focus={focus}
               assemblyOf={nestScene === scene ? assemblyOf : undefined}
@@ -5159,6 +5164,8 @@ export function App() {
             <Deferred what="Progress" fallback={<p className="note">Loading…</p>} fail={(text) => { openProgress(false); setMessage({ text, error: true }); }}>
               <ProgressSection
                 log={cuts.log}
+                fromNesting={!!cuts.log && shopJob === cuts.log.id}
+                clearRequest={() => setShopJob(undefined)}
                 phoneBook={phoneBook}
                 dirty={dirty}
                 competing={cuts.competing}

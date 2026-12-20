@@ -11,14 +11,14 @@ const B1Printer = lazy(() => import("./B1Printer"));
 
 const PhoneReports = lazy(() => import("./PhoneReports"));
 
-type Props = {log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
+type Props = {initial?:number; choose:(no:number)=>void; log:CutLog; units:Units; status:Status; commit:(was:CutLog, next:CutLog)=>void; book?:MakeBook};
 
-export default function Parts({log,units,status,commit,book}:Props) {
+export default function Parts({initial,choose,log,units,status,commit,book}:Props) {
   const [reports,showReports]=useState(false);
   const [query,search]=useState("");
-  const [scope,select]=useState("");
+  const [scope,select]=useState(initial ? String(initial) : "");
   const [message,say]=useState("");
-  const [printer,showPrinter]=useState(false);
+  const [printer,showPrinter]=useState(true);
   const [busy,wait]=useState(false);
   // Served by the shop server (Home Assistant): the job's parts can go to phones.
   const [shop,setShop]=useState<Shop|null>(null);
@@ -35,10 +35,11 @@ export default function Parts({log,units,status,commit,book}:Props) {
   },[]);
   const tickets=useMemo(()=>ticketsOf(log.sheets),[log.sheets]);
   const rows=useMemo(()=>findTickets(log,query,tickets).filter(t=>!scope || String(t.s.no)===scope),[log,query,tickets,scope]);
-  const stale=new Set(status.stale.map(r=>r.sheet.no));
-  const printable=(t:Ticket)=>!log.interrupted && !!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !status.questions.some(q=>q.part.id===t.p.id);
+  const stale=useMemo(()=>new Set(status.stale.map(r=>r.sheet.no)),[status.stale]);
+  const questions=useMemo(()=>new Set(status.questions.map(q=>q.part.id)),[status.questions]);
+  const printable=(t:Ticket)=>!log.interrupted && !!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !questions.has(t.p.id);
   const labels=rows.filter(printable);
-  const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":status.questions.some(q=>q.part.id===p.id)?"Check piece":log.interrupted || stale.has(s.no)?"Do not cut":s.cut?"Confirmed":"Planned";
+  const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":questions.has(p.id)?"Check piece":log.interrupted || stale.has(s.no)?"Do not cut":s.cut?"Confirmed":"Planned";
   // A saved server address does not mean this revision was sent.
   const linked=sent?.log===log && sent.address===phoneAddress(phone) ? sent.address : null;
   async function print(selected:Ticket[]) {
@@ -84,21 +85,37 @@ export default function Parts({log,units,status,commit,book}:Props) {
     <label>{name} <input name="location" maxLength={60} defaultValue={ids.length===1?log.places?.[ids[0]]:""} /></label>
     <button className="btn" disabled={busy}>Save location</button>
   </form>;
+  const selected=log.sheets.find(s=>String(s.no)===scope);
+  const problem=log.interrupted ? "Printing paused. Review the interrupted sheet above." :
+    !rows.length ? "No match. Check the search or choose All sheets." :
+    !rows.some(t=>t.scan) ? "These pieces have no batch ID. For new work, choose Include batch index in Nesting and save CNC or Carbide Create files." :
+    !labels.length ? "No printable pieces. Review changed, failed or reassigned parts in Progress." : "";
   return <section>
-    <h3>Find a piece · {rows.length} matches</h3>
-    <input type="search" disabled={busy} aria-label="Find a piece" placeholder="Scan, ID, rack or part" maxLength={400} value={query}
-      onChange={e=>{search(e.target.value);say("");if(e.target.value.toUpperCase().includes("SHOP-")) select("");}}/>
-    <select disabled={busy} aria-label="Label sheet" value={scope} onChange={e=>select(e.target.value)}>
-      <option value="">All sheets</option>
-      {log.sheets.map(s=><option key={s.no} value={s.no}>#{s.no} · {s.stock}</option>)}
-    </select>
-    <button className="btn primary" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Print labels ({labels.length}) · PDF</button>
-    <button className="btn" disabled={busy || (!printer && !labels.length)} aria-expanded={printer}
-      onClick={()=>{showPrinter(!printer);say("");}}>B1 Pro…</button>
-    {printer && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
+    <div className="shop-selection">
+      <label>Sheet or board
+        <select disabled={busy} value={scope} onChange={e=>{
+          select(e.target.value);
+          if(e.target.value) choose(Number(e.target.value));
+          say("");
+        }}>
+          <option value="">All sheets</option>
+          {log.sheets.map(s=><option key={s.no} value={s.no}>{s.kind==="board"?"Board":"Sheet"} {s.no} · {s.stock}</option>)}
+        </select>
+      </label>
+      <label>Find a piece
+        <input type="search" disabled={busy} placeholder="Cabinet, part, rack or scan" maxLength={400} value={query}
+          onChange={e=>{search(e.target.value);say("");if(e.target.value.toUpperCase().includes("SHOP-")) select("");}}/>
+      </label>
+      <button className="btn" disabled={!labels.length || busy} onClick={()=>void print(labels)}>Save Letter PDF ({labels.length})</button>
+    </div>
+    {selected?.file && <p className="cuts-file">{selected.file}</p>}
+    <p role="status">{problem || message || (labels.length+" of "+rows.length+" matching pieces can print. "+(linked ? "QR opens the phone card." : "Scan a QR into Find a piece to look it up."))}</p>
+    {printer && tickets.some(t=>t.scan) && <Deferred what="B1 Pro printing" fallback={<p>Loading printer…</p>} fail={error=>{showPrinter(false);say(error);}}>
       <B1Printer key={log.id} job={shop?.records ? log.id : undefined} labels={labels} units={units} phone={linked} busy={busy} wait={wait}/>
     </Deferred>}
-    {shop?.fixed && !shop.send ? <small>Phone cards are off in Home Assistant. Labels hold the part code.</small> : shop && <div className="btnrow">
+    {shop && (!shop.fixed || shop.send || shop.records) && <details className="shop-phones">
+      <summary>{shop.fixed && !shop.send ? "Phone report history" : "Phone cards & reports (optional)"}</summary>
+      {(!shop.fixed || shop.send) && <div className="btnrow">
       <label>Phone address <input aria-label="Phone address" placeholder="http://homeassistant.local:8765" size={34} maxLength={270} value={phone} readOnly={shop.fixed} disabled={busy} onChange={e=>{setPhone(e.target.value);setSent(null);say("");}}/></label>
       <button className="btn" disabled={!shop.send || busy || !tickets.some(t=>t.scan) || !phoneAddress(phone)} onClick={()=>void send()}>Send to phones</button>
       <small>{!shop.send ? "Send from Sawpeoko in Home Assistant's sidebar." : linked ? "Labels open on a phone at "+linked+"." : "Send, then print: each label opens its card on a phone."}</small>
@@ -108,8 +125,9 @@ export default function Parts({log,units,status,commit,book}:Props) {
       <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{select("");search(scan);showReports(false);}}/>
     </Deferred>}
     {linked && labels[0] && <TestLabel address={linked} ticket={labels[0]}/>}
-    <p role="status">{message || (!rows.length ? "No match. Check the project and batch." : "Scan with a keyboard scanner or paste the QR text. Scans never mark a part cut.")}</p>
-    <small>{tickets.some(t=>t.scan) ? "Only original indexed pieces with current layouts print. Match the batch and tag for identical parts." : "Choose Include batch index on export to enable part labels."}</small>
+    </details>}
+    <h3>Parts & storage · {rows.length}</h3>
+    {labels.length<rows.length && !!labels.length && <p>Only original pieces with a batch ID and a current layout can print. Check the other pieces in Progress.</p>}
     {rows.map(t=>{
       const {s,p,ref,role,key,bag}=t;
       const state=stateOf(t);
@@ -119,7 +137,7 @@ export default function Parts({log,units,status,commit,book}:Props) {
         {p.shop && <p className="cuts-file">Kit {p.shop.kit} · Part {p.shop.part}</p>}
         <p>{p.material ?? s.stock} · {t.label?.face}</p>
         {t.label?.band && <p>Band · {t.label.band}</p>}
-        {printable(t) && <button className="btn" disabled={busy} onClick={()=>void print([t])}>Reprint this piece</button>}
+        {printable(t) && <button className="btn" disabled={busy} onClick={()=>void print([t])}>Save this piece as PDF</button>}
         {key && store("Piece rack",[key])}
         {p.cab && store("Hardware bag",[bag])}
       </details>;

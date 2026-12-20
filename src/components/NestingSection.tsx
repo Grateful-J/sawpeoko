@@ -32,6 +32,7 @@ import { exactU, ALGORITHMS, cutBody, dimsU, SAW_CUT_NOTES, sawAfterScore, fineU
 
 export interface NestingSectionProps {
   onReview?: () => void;
+  shop?: { indexed: boolean; open?: () => void };
   nesting: Nesting | null;
   focus?: CutFocus | null;
   defaultOrder?: import("../cam/project").CutOrder;
@@ -727,6 +728,7 @@ function FewerSheets({ n, on, set, busy }: { n: Nesting; on: boolean; set: (on: 
 export function NestingSection(p: NestingSectionProps) {
   const n = p.nesting;
   const browse = useDiagrams(p);
+  const indexBox = useRef<HTMLInputElement>(null);
   const [indexed, setIndexed] = useState(false);
   // The part last clicked in a diagram: its grain can be set under that diagram.
   const [picked, setPicked] = useState<string | null>(null);
@@ -771,6 +773,15 @@ export function NestingSection(p: NestingSectionProps) {
           </button>
         ) : null}
       </header>
+      {p.shop?.indexed ? <div className="nest-unplaced">
+        <button type="button" className="btn primary" disabled={!p.shop.open} onClick={p.shop.open}>B1 Pro & PDF labels</button>
+        <p className="note">Shop Mode uses the saved batch. Save the project to keep its sheet order and part IDs.</p>
+      </div> : n?.pieces.length && (p.onCnc || p.onC2d) ? <p className="note">
+        <button type="button" className="linkish" onClick={() => {
+          indexBox.current?.scrollIntoView({block:"center"});
+          indexBox.current?.focus();
+        }}>Set up Shop Mode labels</button> · For B1 Pro or PDF, include the batch index when saving CNC or Carbide Create files.
+      </p> : null}
       {p.layout ? (
         <label className="cut-find" data-testid="lay-out">
           Lay out
@@ -1125,10 +1136,13 @@ export function NestingSection(p: NestingSectionProps) {
       )}
       {n?.pieces.length && (p.onCnc || p.onC2d) ? (
         <label className="check" title="Add a folder ID and list each part by cabinet, sheet and file for Carbide Create or CNC files.">
-          <input type="checkbox" checked={indexed} onChange={(e) => setIndexed(e.currentTarget.checked)} />
-          Include batch index
+          <input ref={indexBox} type="checkbox" checked={indexed} onChange={(e) => setIndexed(e.currentTarget.checked)} />
+          Include batch index · Shop Mode labels & sheet order
         </label>
       ) : null}
+      {p.shop?.indexed && <button type="button" className="btn primary" disabled={!p.shop.open} onClick={p.shop.open}>
+        Open saved batch · B1 Pro & PDF labels
+      </button>}
       {p.onSvg && p.onDxf && p.onPdf ? (
         <div className="btnrow" data-blocked={off ? "true" : undefined}>
           <button type="button" className="btn" disabled={off || !n || !n.pieces.length} onClick={() => p.onSvg?.(null)} title={why("Save every piece's cutting diagram as an SVG drawing (one file each, 1:1 in mm)")}>
