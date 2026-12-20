@@ -361,7 +361,7 @@ const drawn = () => {
   const [cab] = b.cabinets;
   cab.pics = [["aM10 10l100 0 0 100z"], ["eM10 10l50 0 0 50z"], ["bM0 0h9v9h-9z", "jM5 5L9 9", "kM1 1l4 0 0 4z"]];
   cab.whole = 0;
-  cab.places = [{ tags: ["2b"], name: "Shelf 2", pic: 1, at: [40, 30] }];
+  cab.places = [{ tags: ["2b"], name: "Shelf 2", pic: 1, at: [40, 30], fit: { pic: 2, marks: [[90, 80, "front"]], says: "2 hinge plates", guides: ["runners"] } }];
   Object.assign(b.cabinets[0].steps[0], { pic: 2, marks: [[300, 200, "1a"]] });
   Object.assign(b.cabinets[0].steps[1], { pic: 2, guides: ["runners"] });
   return b;
@@ -383,6 +383,12 @@ describe("pictures", () => {
     expect(rail).toContain('<a href="#guide-runners">Drawer runners</a>');
     expect(html).toContain('<details id="guide-runners">');
     expect(html).not.toContain('id="hardware"');
+    // Between the two: what goes on it.
+    const fit = rail.slice(rail.indexOf('id="fit"'), rail.indexOf('id="step-2"'));
+    expect(rail.indexOf('id="fit"')).toBeGreaterThan(rail.indexOf('id="where"'));
+    expect(fit).toContain("<b>2 hinge plates</b>");
+    expect(fit).toContain(">front</text>");
+    expect(fit).toContain('href="#guide-runners"');
   });
 
   it("are kept apart from parts.json, once, and go when no job has them", async () => {
@@ -431,6 +437,11 @@ describe("pictures", () => {
     expect(spoiled((c) => { c.steps[0].marks = [[1, 1, "a\nb"]]; })).toThrow(/picture's label/);
     expect(spoiled((c) => { c.steps[0].guides = ["pins"]; })).toThrow(/names a hardware guide that was not sent/);
     expect(spoiled((c) => { c.places = [{ tags: ["2b"], name: "Shelf", pic: 1, at: [1] }]; })).toThrow(/has no place in its cabinet's picture/);
+    const fit = (over: object) => spoiled((c) => { c.places = [{ tags: ["2b"], name: "Shelf", pic: 1, at: [1, 1], fit: { pic: 1, marks: [], says: "1 pull", guides: [], ...over } }]; });
+    expect(fit({ pic: 9 })).toThrow(/names a picture that was not sent/);
+    expect(fit({ marks: [[1, 1]] })).toThrow(/label has no place on it/);
+    expect(fit({ says: "" })).toThrow(/piece's hardware/);
+    expect(fit({ guides: ["pins"] })).toThrow(/names a hardware guide that was not sent/);
     expect(spoiled((c) => { c.places = [{ tags: ["<b>"], name: "Shelf", pic: 1, at: [1, 1] }]; })).toThrow(/piece's label is not a label/);
   });
 

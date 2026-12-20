@@ -8,6 +8,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A scanned card opens with a picture: the whole cabinet in grey and this piece in amber where it goes. Swipe sideways for the steps that use it, with a line of words. Bench status is one tap. Size, every step and the hardware are folded underneath.
 
+- A card also shows what goes on the piece: hinge plates, runners, hinges, pulls and shelf pins at their drilled holes, with the front or the top edge named.
+
 - The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.
 
 - Sending to phones sends the assembly sheets' step pictures. A kitchen too large for one send goes with its steps in words, and Shop Mode says so.

@@ -14,7 +14,7 @@
 export const PIC_W = 680;
 export const PIC_H = 600;
 /** One shape of a picture: a letter for how it is drawn (the style below), then an outline of moves, lines and numbers only. */
-export const SHAPE = /^[a-k]M[MLlhvz\d -]{3,8000}$/;
+export const SHAPE = /^[a-l]M[MLlhvz\d -]{3,8000}$/;
 
 /** The bench's words for a piece, each with the sign on its button. */
 export const CONDITIONS = /** @type {const} */ ({ Open: "○", Complete: "✓", Broken: "✕", "Needs re-pass": "↻" });
@@ -57,7 +57,7 @@ svg{width:100%;display:block}
 .pic .a{fill:#f8f8f6}.pic .b{fill:#e8e8e5}.pic .c,.pic .d{fill:#d6d6d2}
 .pic .e,.pic .f,.pic .g{stroke:#191919;stroke-width:1.1}
 .pic .e{fill:#ffe2aa}.pic .f{fill:#facd82}.pic .g,.pic .h{fill:#ecb662}
-.pic .d,.pic .h,.pic .k{stroke:none}
+.pic .d,.pic .h,.pic .k,.pic .l{stroke:none}.pic .l{fill:#191919}
 .pic .i,.pic .j{fill:none;stroke:#be3723;stroke-width:3}.pic .j{stroke-width:7}.pic .k{fill:#be3723}
 .over{opacity:.82}
 .mark rect{fill:#fff;stroke:#191919;stroke-width:1.5}.mark text{font:700 30px system-ui,sans-serif;text-anchor:middle}
@@ -73,7 +73,7 @@ input{width:100%;min-height:46px;font:inherit;border:1px solid #8d908b;border-ra
 details{background:#fff;border:1px solid #d3ddd6;border-radius:.6rem;margin:.5rem 0 0;padding:0 .7rem;scroll-margin-top:.6rem}
 summary{font-weight:650;color:#10575a;cursor:pointer;min-height:46px;display:flex;align-items:center}
 summary::before{content:"›";font-size:1.4rem;width:1.1rem;line-height:1}details[open]>summary::before{content:"⌄"}
-details[open]{padding-bottom:.6rem}
+details[open]{padding-bottom:.6rem}details:target{padding-bottom:.6rem}details:target::details-content{content-visibility:visible;block-size:auto}
 details details{border-color:#e4e9e5}
 .all{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 .all figure{padding:.3rem .4rem .5rem;font-size:.85rem;line-height:1.25}.all b{font-size:.95rem}
@@ -132,6 +132,9 @@ function stepPicture(s, pics, tag) {
 const stepTags = (s, tag) => s.pic !== undefined && !s.marks?.length && s.tags.length > 1 && s.tags.length <= 12
   ? `<p class="chips">${s.tags.map(t => `<span${t === tag ? ' class="me"' : ""}>${esc(t)}</span>`).join("")}</p>` : "";
 
+/** A button to each guide, further down the card. @param {Guide[]} guides */
+const guideLinks = (guides) => guides.length ? `<p class="chips">${guides.map(g => `<a href="#guide-${g.id}">${esc(g.title)}</a>`).join("")}</p>` : "";
+
 /** @param {string} name @param {string[]} items @param {"ul" | "ol"} list */
 const listHtml = (name, items, list) => items.length ? `<h3>${name}</h3><${list}>${items.map(x => `<li>${esc(x)}</li>`).join("")}</${list}>` : "";
 
@@ -147,22 +150,28 @@ const guideHtml = (g) => `<details id="guide-${g.id}"><summary>${esc(g.title)}</
 function assemblyHtml(book, cab, pics, tag, size) {
   const place = tag === undefined ? undefined : cab.places?.find(q => q.tags.includes(tag));
   const whole = cab.whole === undefined ? undefined : pics[cab.whole];
+  const guides = cab.guides.flatMap(id => book.guides.filter(g => g.id === id));
   const figures = [];
   if (place && whole && pics[place.pic]) {
     const [x, y] = place.at;
     figures.push(`<figure id="where">${picture(`${shapes(whole)}<g class="over">${shapes(pics[place.pic])}</g>${mark(x, y, place.tags.join(", "), true)}`, `${place.name} in ${cab.cab}`)}` +
       `<figcaption><span class="n">Where it goes</span>${size ? `<b>${esc(size)}</b>` : ""}</figcaption></figure>`);
   }
+  const fit = place?.fit;
+  if (fit && pics[fit.pic]) {
+    const how = fit.guides.flatMap(id => guides.filter(g => g.id === id));
+    figures.push(`<figure id="fit">${picture(shapes(pics[fit.pic]) + fit.marks.map(([x, y, t]) => mark(x, y, t, false)).join(""), `${fit.says} on ${place.name}`)}` +
+      `<figcaption><span class="n">Goes on it</span><b>${esc(fit.says)}</b>${guideLinks(how)}</figcaption></figure>`);
+  }
   const count = cab.steps.length;
   const mine = cab.steps.map((s, i) => ({ s, i })).filter(({ s }) => tag !== undefined && s.tags.includes(tag));
-  const guides = cab.guides.flatMap(id => book.guides.filter(g => g.id === id));
-  const near = guides.filter(g => mine.some(({ s }) => s.guides?.includes(g.id)));
+  const near = guides.filter(g => fit?.guides.includes(g.id) || mine.some(({ s }) => s.guides?.includes(g.id)));
   const rest = guides.filter(g => !near.includes(g));
   for (const { s, i } of mine) {
     const how = near.filter(g => s.guides?.includes(g.id));
     figures.push(`<figure id="step-${i + 1}">${stepPicture(s, pics, tag)}<figcaption><span class="n">Step ${i + 1} of ${count}<progress value="${i + 1}" max="${count}"></progress></span>` +
       `<b>${esc(s.title)}</b><p>${esc(s.text)}</p>${stepTags(s, tag)}` +
-      (how.length ? `<p class="chips">${how.map(g => `<a href="#guide-${g.id}">${esc(g.title)}</a>`).join("")}</p>` : "") + `</figcaption></figure>`);
+      `${guideLinks(how)}</figcaption></figure>`);
   }
   const rail = figures.length ? `<section class="rail" tabindex="0" aria-label="Where it goes and its steps, swipe sideways">${figures.join("")}</section>` : "";
   const overview = mine.length ? "" : "<p>No step names this piece. Match it to the assembly sheet.</p>";

@@ -14,7 +14,7 @@ export { cardHtml, missingHtml } from "./card.mjs";
 /** @typedef {{ scan: string; role: string; name: string; cab?: string; tag?: string; ref?: string; size?: string; stock?: string; face?: string; band?: string; grain?: string; rack?: string; bag?: string; state?: string; map?: SheetMap }} Part */
 /** @typedef {[x: number, y: number, label: string]} Mark */
 /** @typedef {{ title: string; text: string; tags: string[]; pic?: number; marks?: Mark[]; guides?: string[] }} Step */
-/** @typedef {{ tags: string[]; name: string; pic: number; at: [number, number] }} Place */
+/** @typedef {{ tags: string[]; name: string; pic: number; at: [number, number]; fit?: { pic: number; marks: Mark[]; says: string; guides: string[] } }} Place */
 /** @typedef {{ cab: string; steps: Step[]; guides: string[]; whole?: number; places?: Place[]; pics?: string[][] }} Cabinet */
 /** @typedef {{ id: string; title: string; what: string; tools: string[]; screws: string[]; steps: string[]; right: string[]; source: string }} Guide */
 /** @typedef {{ cabinets: Cabinet[]; guides: Guide[] }} Book */
@@ -107,6 +107,12 @@ function tagsOf(v, what, one) {
   return v.map((t) => typeof t === "string" && /^[A-Za-z0-9.+-]{1,24}$/.test(t) ? t : refuse(one));
 }
 
+/** The labels on a picture, each with its place. @param {unknown} v @returns {Mark[]} */
+function marksOf(v) {
+  if (!Array.isArray(v) || v.length > MOST_MARKS) return refuse(`A picture's labels are not a list of ${MOST_MARKS} at most.`);
+  return v.map((m) => Array.isArray(m) && m.length === 3 && whole(m[0], PIC_W) && whole(m[1], PIC_H) ? [m[0], m[1], plain(m[2], "picture's label")] : refuse("A picture's label has no place on it."));
+}
+
 /** One cabinet's pictures, every shape an outline of numbers (card.mjs). @param {unknown} v @returns {string[][]} */
 export function picturesOf(v) {
   if (!Array.isArray(v) || v.length > MOST_PICS) return refuse(`A cabinet's pictures are not a list of ${MOST_PICS} at most.`);
@@ -154,19 +160,17 @@ export function bookable(input) {
     // The pictures are kept apart from the steps once sent (partsStore), so a kept book names ones it does not hold.
     const pics = c.pics === undefined ? undefined : picturesOf(c.pics);
     const picture = (/** @type {unknown} */ v) => whole(v, (pics?.length ?? MOST_PICS) - 1) ? v : refuse("The assembly names a picture that was not sent.");
+    const named = (/** @type {unknown} */ v, /** @type {string} */ what) => Array.isArray(v) && v.length <= MOST_GUIDES && v.every((id) => ids.has(id)) ? v : refuse(`A ${what} names a hardware guide that was not sent.`);
     const steps = stepList.map((st) => {
       if (!st || typeof st !== "object" || Array.isArray(st)) return refuse("A step is not a step.");
       const s = /** @type {Record<string, unknown>} */ (st);
-      const markList = s.marks;
-      if (markList !== undefined && (!Array.isArray(markList) || markList.length > MOST_MARKS)) return refuse(`A picture's labels are not a list of ${MOST_MARKS} at most.`);
-      const how = s.guides;
-      if (how !== undefined && (!Array.isArray(how) || !how.every((id) => ids.has(id)))) return refuse("A step names a hardware guide that was not sent.");
+      const how = s.guides === undefined ? undefined : named(s.guides, "step");
       return /** @type {Step} */ ({
         title: plain(s.title, "step's title"),
         text: long(s.text, "step's text"),
         tags: tagsOf(s.tags, "step", "A step's label is not a label."),
         ...(s.pic === undefined ? {} : { pic: picture(s.pic) }),
-        ...(markList === undefined ? {} : { marks: markList.map((m) => Array.isArray(m) && m.length === 3 && whole(m[0], PIC_W) && whole(m[1], PIC_H) ? [m[0], m[1], plain(m[2], "picture's label")] : refuse("A picture's label has no place on it.")) }),
+        ...(s.marks === undefined ? {} : { marks: marksOf(s.marks) }),
         ...(how === undefined ? {} : { guides: how }),
       });
     });
@@ -176,14 +180,18 @@ export function bookable(input) {
       const q = /** @type {Record<string, unknown>} */ (raw && typeof raw === "object" ? raw : {});
       const at = q.at;
       if (!Array.isArray(at) || at.length !== 2 || !whole(at[0], PIC_W) || !whole(at[1], PIC_H)) return refuse("A piece has no place in its cabinet's picture.");
-      return /** @type {Place} */ ({ tags: tagsOf(q.tags, "piece", "A piece's label is not a label."), name: plain(q.name, "piece's name"), pic: picture(q.pic), at: [at[0], at[1]] });
+      const f = /** @type {Record<string, unknown> | undefined} */ (q.fit && typeof q.fit === "object" ? q.fit : undefined);
+      return /** @type {Place} */ ({
+        tags: tagsOf(q.tags, "piece", "A piece's label is not a label."), name: plain(q.name, "piece's name"), pic: picture(q.pic), at: [at[0], at[1]],
+        ...(f ? { fit: { pic: picture(f.pic), marks: marksOf(f.marks), says: plain(f.says, "piece's hardware"), guides: named(f.guides, "piece") } } : {}),
+      });
     });
     const guideRefs = c.guides;
     if (!Array.isArray(guideRefs)) return refuse("A cabinet's hardware guides are not a list.");
     if (guideRefs.length > MOST_GUIDES) return refuse(`Too many hardware guides in one cabinet (${MOST_GUIDES} at most).`);
-    const named = guideRefs.map((id) => typeof id === "string" && ids.has(id) ? id : refuse("A cabinet names a hardware guide that was not sent."));
+    const own = guideRefs.map((id) => typeof id === "string" && ids.has(id) ? id : refuse("A cabinet names a hardware guide that was not sent."));
     return /** @type {Cabinet} */ ({
-      cab, steps, guides: named,
+      cab, steps, guides: own,
       ...(c.whole === undefined ? {} : { whole: picture(c.whole) }),
       ...(places ? { places } : {}),
       ...(pics ? { pics } : {}),
