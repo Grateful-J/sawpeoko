@@ -8,6 +8,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A cabinet cut to a space that hangs can have a pull-out under its door: one front with two open levels behind it, on Blum runners. Its shelf goes through the back, so nothing is turned over on the router. The other cabinets are unchanged. Not cut yet.
 
+- A corner upper's panel has it as a front: **Pull-out below, door above**. The line between the two starts level with the top of the microwave beside it. Both are made as wide as opens clear, and a height that cannot be made offers the nearest that can. The room check names one that no longer comes out, and **Make its door fit** fixes it.
+
 ### Added (Slide-out trays in corner uppers, 2026-12-19)
 
 - A level of a cabinet cut to a space can hold a slide-out tray on Blum runners, the pantry cabinet's own. Its strips stand on the shelf against the posts, and the door's hinges move to miss them. The assembly sheet draws it and says how it goes in. Cabinets without one are unchanged. Not cut yet.

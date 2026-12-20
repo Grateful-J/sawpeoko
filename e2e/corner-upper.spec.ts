@@ -73,6 +73,31 @@ test("click a corner, hang one cabinet across it, change it, take it away and fr
   expect(q(open, "Runner strip")).toBe(2);
   expect((await topNames(page)).filter((n) => n.startsWith("Corner"))).toEqual(["Corner upper 1"]);
 
+  // A pull-out under its door: a height that cannot be made offers the nearest that can, and one press makes it.
+  await fld(page, roomPanel, "cornerFront").selectOption("pull");
+  await expect(note(page, roomPanel, "cornerSays")).toContainText("over a pull-out");
+  await expect(fld(page, roomPanel, "cornerLevel_0")).toHaveCount(0);
+  await fld(page, roomPanel, "cornerPull").fill("4");
+  await fld(page, roomPanel, "cornerPull").press("Enter");
+  await expect(note(page, roomPanel, "cornerWhy")).toContainText("The pull-out is too short");
+  await expect(roomAction(page, "cornerMake")).toBeDisabled();
+  await roomAction(page, "cornerLineFix").click();
+  await expect(note(page, roomPanel, "cornerWhy")).toHaveCount(0);
+  await fld(page, roomPanel, "cornerPull").fill("15");
+  await fld(page, roomPanel, "cornerPull").press("Enter");
+  await expect(note(page, roomPanel, "cornerSays")).toContainText("over a pull-out");
+  await expect(roomAction(page, "cornerMake")).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath("pull-out-block.png") });
+  await roomAction(page, "cornerMake").click();
+  // The line at the bottom already says Updated, from the time before: the cut list tells.
+  await expect.poll(async () => q(await cutRows(page), "Drawer front")).toBe(1);
+  const pulls = await cutRows(page);
+  for (const [name, n] of [["Door", 1], ["Drawer front", 1], ["Drawer side", 2], ["Drawer sub-front", 1], ["Drawer back", 1], ["Drawer bottom", 1], ["Drawer shelf", 1], ["Drawer rail", 2], ["Void shelf", 2]] as const) expect(q(pulls, name), name).toBe(n);
+  // It is kept: selected again, the block still has it, as typed.
+  await expect(fld(page, roomPanel, "cornerFront")).toHaveValue("pull");
+  await expect(fld(page, roomPanel, "cornerPull")).toHaveValue(/^15$/);
+  await page.screenshot({ path: test.info().outputPath("pull-out.png") });
+
   // Taken away, the room still keeps its place: said, with the button that frees it.
   await selectCabinet(page, "Corner upper 1");
   await page.keyboard.press("Delete");

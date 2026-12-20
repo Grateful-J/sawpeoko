@@ -44,6 +44,8 @@ export const step = (/** @type {boolean} */ metric) => (metric ? 5 * MM : IN / 4
 export const KEEP = 0.25 * IN;
 /** How far a door opens: a Blum 110 degree hinge (docs/research/upper-storage.md). */
 export const OPEN = 110;
+/** How high a pull-out's front is under the door when nothing beside it says: a starting value. It is never more than half the cabinet. */
+const PULL_OUT = 18 * IN;
 /** A microwave over a range when the room has none drawn: the Samsung ME19CB704112 (docs/research/wall-survey.md), centred in its 30 in opening. */
 const MICROWAVE = { width: 30 * IN, depth: 16.5 * IN };
 
@@ -75,6 +77,14 @@ function unseen(room, wall, z0, z1) {
 
 /** Whether the room has a range by this corner with nothing drawn over it, so a microwave was supposed there. @param {Room} room @param {Pick<Corner, "wall" | "other">} c */
 export const supposed = (room, c) => [c.wall, c.other].some((w) => unseen(room, w, 0, Infinity).length > 0);
+
+/** How high over a corner upper's bottom the line between a pull-out's front and the door over it goes: level with the top of the microwave or
+ * hood beside it when that is in the cabinet's middle third, so the line runs on, else a starting value. @param {Room} room @param {Corner} c @param {boolean} metric */
+export function pullLine(room, c, metric) {
+  const tops = (room.appliances ?? []).flatMap((a) => { const h = a.hood ? hoodBox(room, a) : null; return h && (h.wall === c.wall || h.wall === c.other) ? [h.z1 - c.bottom] : []; });
+  const level = tops.find((z) => z >= c.height / 3 - TOL && z <= (c.height * 2) / 3 + TOL);
+  return level === undefined ? Math.floor((Math.min(PULL_OUT, c.height / 2) + 1e-9) / step(metric)) * step(metric) : tidy(level);
+}
 
 /**
  * What a corner upper between `bottom` and `bottom + height` can reach. Openings, hoods, microwaves, tall things and the wall's end stop it; a
@@ -142,8 +152,8 @@ export function cornerFit(room, cabs, c, metric) {
 /**
  * The question the Cabinet generator is asked for a corner upper: the corner's five-sided outline, its front first, as voidspace.js askFor has
  * a space on the floor. @param {Room} room @param {Corner} c its `depth` the box's, its doors in front of it
- * @param {{ hinge?: "left" | "right" | null, fillers?: { left: number | null, right: number | null }, replace?: number | null, inside?: ("shelf" | "turntable" | "tray")[] | null }} [o] `inside`: what
- * is on each level, the bottom's first
+ * @param {{ hinge?: "left" | "right" | null, fillers?: { left: number | null, right: number | null }, replace?: number | null, inside?: ("shelf" | "turntable" | "tray" | "pullout")[] | null, pull?: number | null }} [o] `inside`: what
+ * is on each level, the bottom's first; `pull`: a pull-out on the bottom one, its front this high
  */
 export function cornerAsk(room, c, o = {}) {
   const b = cornerBox(room.walls, { ...c, wrap: undefined });
@@ -156,11 +166,12 @@ export function cornerAsk(room, c, o = {}) {
   const outline = turn > 0 ? ring : [ring[1], ring[0], ring[4], ring[3], ring[2]];
   const [a, e] = outline;
   const width = Math.hypot(...sub(e, a));
+  const inside = o.pull ? Array.from({ length: c.shelves + 1 }, (_, i) => (i ? o.inside?.[i] ?? "shelf" : /** @type {const} */ ("pullout"))) : o.inside;
   return {
     outline, wall: [false, false, true, true, false], front: { at: a, dir: /** @type {V2} */ ([(e[0] - a[0]) / width, (e[1] - a[1]) / width]), width },
     turn: { left: Math.PI / 4, right: Math.PI / 4 }, by: "upper", shelves: c.shelves, hinge: o.hinge ?? null,
-    fillers: o.fillers ?? { left: null, right: null }, replace: o.replace ?? null, hang: { bottom: c.bottom, height: c.height, ...(c.open ? { open: /** @type {const} */ (true) } : {}) },
-    ...(o.inside?.some((x) => x !== "shelf") ? { inside: o.inside } : {}),
+    fillers: o.fillers ?? { left: null, right: null }, replace: o.replace ?? null, hang: { bottom: c.bottom, height: c.height, ...(c.open ? { open: /** @type {const} */ (true) } : {}), ...(o.pull ? { pull: o.pull } : {}) },
+    ...(inside?.some((x) => x !== "shelf") ? { inside } : {}),
   };
 }
 
@@ -253,7 +264,7 @@ export function swing(leaf, front, things) {
   return out;
 }
 
-/** What a tray meets on its way straight out, or comes nearer to than its room: its name, or "". @param {{ x0: number, x1: number, out: number }} slide from `x0` to `x1` across the
+/** What a tray or a pull-out meets on its way straight out, or comes nearer to than its room: its name, or "". @param {{ x0: number, x1: number, out: number }} slide from `x0` to `x1` across the
  * front, `out` in front of it @param {{ at: V2, dir: V2 }} front @param {Thing[]} things in the room */
 export function inTheSlide({ x0, x1, out }, front, things) {
   const [dx, dy] = front.dir;
@@ -268,18 +279,20 @@ export const clears = (s) => !s.hits && s.gap >= KEEP - 1e-9;
 /**
  * The widest door that opens: the door as planned, or with a strip at its free end, a step wider each time, until it clears. Null when none of
  * at least NARROWEST does. `strip` is added to what is there. @param {Leaf} leaf @param {{ at: V2, dir: V2 }} front @param {Thing[]} things @param {boolean} metric
+ * @param {number} [out] a pull-out's front as wide as the door is under it, and comes this far out: it must clear too
  * @returns {{ leaf: Leaf, strip: number, swing: Swing } | null}
  */
-export function widestDoor(leaf, front, things, metric) {
+export function widestDoor(leaf, front, things, metric, out = 0) {
   const by = step(metric);
   const wide = leaf.x1 - leaf.x0;
   const whole = swing(leaf, front, things);
-  if (clears(whole)) return { leaf, strip: 0, swing: whole };
+  const slides = (/** @type {Leaf} */ l) => !out || !inTheSlide({ x0: l.x0, x1: l.x1, out }, front, things);
+  if (clears(whole) && slides(leaf)) return { leaf, strip: 0, swing: whole };
   // A narrowed door is cut to a whole step: the first strip takes the odd part.
   for (let w = Math.floor((wide + 1e-9) / by) * by; w >= NARROWEST - 1e-9; w -= by) {
     const l = leaf.hinge === "left" ? { ...leaf, x1: leaf.x0 + w } : { ...leaf, x0: leaf.x1 - w };
     const s = swing(l, front, things);
-    if (clears(s)) return { leaf: l, strip: wide - w, swing: s };
+    if (clears(s) && slides(l)) return { leaf: l, strip: wide - w, swing: s };
   }
   return null;
 }
