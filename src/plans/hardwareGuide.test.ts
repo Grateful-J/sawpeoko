@@ -190,3 +190,13 @@ it("separates a screw estimate from an order and waits for a fitted drawer", () 
   expect(guide.steps.join(" ")).toContain("After the drawer slides");
   expect(JSON.stringify(guide)).not.toMatch(/two at each end|12 in from|each end, one high/);
 });
+
+it("uses the existing blind pilots on matched faces and distinguishes unbored pairs", () => {
+  const a = assembly(alone("drawers", { drawerPull:"goldenwarm", edgeSetback:.008, edgeDiameter:.004, edgeDepth:.004,
+    faceMount:true, faceScrew:.026, faceReturn:.020, faceGap:.005, frontThickness:.0198, drawerThickness:.0116, backThickness:.0054 }));
+  const steps = (as: Assembly[]) => guidesFor(as,L).find(g=>g.id==="faces")!.steps.join(" ");
+  expect(guidesFor([a],L).find(g=>g.id==="faces")!.screws.join(" ")).toContain("#8 × 26 mm");
+  expect(steps([a])).toContain("existing blind pilots");
+  expect(steps([a])).not.toContain("drill shallow pilots");
+  expect(steps([a,assembly(alone("drawers"))])).toContain("On unbored pairs only");
+});

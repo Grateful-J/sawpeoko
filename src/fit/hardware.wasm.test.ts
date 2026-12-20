@@ -10,6 +10,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaults, normalize, plan } from "../../plugins/cabinet-generator/cabinet.js";
 import { decodeC2d, type C2dModel, type C2dToolpath } from "../c2d/model";
+import { V20 } from "../cam/v20Stock";
 import { pkg } from "../nesting/cabinetNest.testkit";
 import { cutOut } from "../nesting/cutout.testkit";
 import { TAB_LEAST } from "../nesting/tabs";
@@ -237,4 +238,54 @@ describe("the hardware against the planner", () => {
     expect(p.error).toBeTruthy();
     expect(p.error).toMatch(/drawer/i);
   });
+});
+
+
+// Just the two mating pieces, no box or runners. A separate opt-in probe folder keeps
+// this trial out of the earlier hardware-board files. The repeat reading is provisional.
+run("V20+ drawer front probe", () => {
+  it("cuts clearance through the box and drills the matching blind pilots only from the back", async () => {
+    const s = normalize({
+      base: "none", layout: "drawers", drawers: 1, drawerFronts: "equal", runner: 533,
+      width: .254, height: .2032, depth: .59055, thickness: V20.carcass, drawerThickness: V20.boxRecheck,
+      backThickness: V20.back, frontThickness: V20.front, doorThickness: V20.front, dealerFronts: true,
+      doorStock: "Double-faced", drawerPull: "goldenwarm", edgeSetback: .008,
+      edgeDiameter: .004, edgeDepth: .004, faceMount: true, band: false,
+    }, false);
+    const p = plan(s, false);
+    expect(p.error).toBeNull();
+    for (const box of [true, false]) {
+      const part = p.parts.find(x => x.name === (box ? "Drawer sub-front" : "Drawer front"))!;
+      const file = box ? "Box front 11.60 mm" : "Applied face 19.80 mm";
+      const sheet: TestSheet = {
+        id: box ? "drawer" : "door", file, thick: part.blank[1] / .0254, scrap: [12, 14],
+        fits: [part.blank[1] / .0254, part.blank[1] / .0254], ...(!box && { faced: true }),
+      };
+      if (!box) {
+        // The next standard screw at 12 + 19.8 needs a 16.575 mm pilot.
+        // The selected 15 mm cutter must stop this file at export.
+        const deep = plan({ ...s, drawerThickness: .012 }, false);
+        expect(deep.error).toBeNull();
+        const front = deep.parts.find(x=>x.name==="Drawer front")!;
+        await expect(testFile(sheet, true, { part: front, quarterProfile: false })).rejects.toThrow(/flutes|cutting length/);
+      }
+      const { made } = await testFile(sheet, true, { part, quarterProfile: box });
+      const m = decodeC2d(made.file);
+      expect(made.check.problems).toEqual([]);
+      expect(m.unreadable).toEqual([]);
+      expect(m.thickness).toBeCloseTo(box ? 11.6 : 19.8, 4);
+      const [piece] = parts(m);
+      const mounts = box ? pick(piece, 6.35, 12.1) : pick(piece, 3.175, 13.8);
+      expect(mounts).toHaveLength(4);
+      for (const {tp} of mounts) {
+        expect(tp.toolDiameter).toBeCloseTo(3.175, 3);
+        expect(tp.type).toBe(box ? "pocket_toolpath" : "drilling_toolpath");
+      }
+      const pulls = pick(piece, 4, 4);
+      expect(pulls).toHaveLength(box ? 0 : 2);
+      only(piece, mounts, pulls);
+      const folder = process.env.V20_PROBE;
+      if (folder) writeFileSync(path.join(folder, file + ".c2d"), made.file);
+    }
+  }, 60000);
 });
