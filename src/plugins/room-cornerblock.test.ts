@@ -441,7 +441,8 @@ describe("what is on each level", () => {
   });
 });
 
-describe("a pull-out under the door", () => {
+// Each plans whole cabinets over and over: under a second here, and over three on a busy GitHub runner.
+describe("a pull-out under the door", { timeout: 20_000 }, () => {
   const at = (room: Room) => { const { wall, other, right } = upper(room); return { wall, other, right }; };
   const started = async (room: Room, cabs: Cab[] = [], line?: number) => {
     const x = stand(room, cabs);
@@ -500,8 +501,8 @@ describe("a pull-out under the door", () => {
     expect(x.of("cornerMake").disabled).toBe(false);
   });
 
-  it("a height that cannot be made says why, with the nearest that can on a button", async () => {
-    for (const [line, why, fix] of [[4, /^The pull-out is too short/, 5.5], [27, /pull hole .* fixed shelf/, 26], [38, /^No room is left for a door/, 30], [60, /^Say how tall/, 30]] as [number, RegExp, number][]) {
+  for (const [line, why, fix] of [[4, /^The pull-out is too short/, 5.5], [27, /pull hole .* fixed shelf/, 26], [38, /^No room is left for a door/, 30], [60, /^Say how tall/, 30]] as [number, RegExp, number][])
+    it(`${line} in high cannot be made: it says why, with the nearest that can on a button`, async () => {
       const x = await started(kitchen(1), [], line);
       expect(x.of("cornerWhy").text).toMatch(why);
       expect(x.of("cornerMake").disabled).toBe(true);
@@ -510,8 +511,7 @@ describe("a pull-out under the door", () => {
       await settle();
       expect(x.of("cornerWhy")).toBeUndefined();
       expect(x.of("cornerMake").disabled).toBe(false);
-    }
-  });
+    });
 
   it("where no height can be made, one press makes it one wide door", async () => {
     // Its half inch sheet is thinner than the runners take.
