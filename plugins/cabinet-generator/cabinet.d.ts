@@ -152,6 +152,8 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   hung?: true;
   /** Heights no hinge plate may stand at: a tray's runner strip is there (voidtray.js). Never kept. */
   keepOff?: { z0: number; z1: number }[];
+  /** A tall pull-out behind its lowest drawer front, its runners on strips, this much room behind the front. Never saved: a cabinet cut to a space asks for it. */
+  pullOut?: { deep: number };
   /** Mark where each hinge cup's two screws go (CUP_SCREW), and a bought trash pull-out's (TRASH_KITS `screws`). Absent: not marked. */
   hingeMarks?: boolean;
   valueLineMarks?: "checked" | "saved" | "review";

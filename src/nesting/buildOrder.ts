@@ -18,7 +18,7 @@ interface Choice {
 // Generator row names, not individual copy names ("Drawer 1 left", etc.).
 // Count shelves (a divider can be structural), backs, trim and unfamiliar parts
 // conservatively. Never infer an upper from its depth or treat a pantry as a base.
-const separate = /^(?:Left door|Right door|Door|Drawer front|Drawer side|Drawer back|Drawer sub-front|Drawer bottom|Tray side|Tray back|Tray bottom|Tray front|Bin frame)$/;
+const separate = /^(?:Left door|Right door|Door|Drawer front|Drawer side|Drawer back|Drawer sub-front|Drawer bottom|Tray side|Tray back|Tray bottom|Tray front|Bin frame|Drawer shelf|Drawer rail)$/;
 const lower = /^(?:(?:Drawer |Blind |Sink |Pan )?base|Trash|Lower)(?: \d+)?$/i;
 const upper = /^(?:Wall|Upper|Spice rack|Corner upper (?:left|right))(?: \d+)?$/i;
 const position = /^(([A-Z]{1,2})\d{1,3}) · /;

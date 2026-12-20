@@ -37,8 +37,10 @@ export function voidFacts(input: Pick<ReviewInput, "voidStore" | "nodes">): Void
 type P2 = [number, number];
 /** A round shelf on a deck (turntable.js TURNTABLE). */
 const TURNS = /^Void turntable/;
-/** A slide-out tray's box, and the strips it runs on (voidtray.js). */
+/** A slide-out tray's box, a pull-out's but for its front (pullout.js), and the strips either runs on (voidtray.js). */
 const TRAY = /^Tray /;
+const PULL = /^Drawer (?!front$)/;
+const PULL_FRONT = /^Drawer front$/;
 const STRIP = /^Runner strip$/;
 /** A copy's outline on the floor, in the filler's axes (metres). A deck's and a turntable's is its own shape, every other piece's its blank. */
 export function footOf(p: VoidPart, k = 0): P2[] {
@@ -63,7 +65,7 @@ const LEAD = SIZE + 2;
 
 /** The view from above in a box: the bottom's outline and every standing piece, each with its letter. */
 export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: number }, ids: string[][] = idsOf(v.parts)): Shape[] {
-  const standingParts = v.parts.filter((p) => ![/^Void (top|shelf)/, TURNS, TRAY, STRIP].some((re) => re.test(p.name)));
+  const standingParts = v.parts.filter((p) => ![/^Void (top|shelf)/, TURNS, TRAY, PULL, STRIP].some((re) => re.test(p.name)));
   const feet = standingParts.flatMap((p) => p.copies.map((_, k) => ({ p, id: ids[v.parts.indexOf(p)][k], foot: footOf(p, k) })));
   const all = feet.flatMap((f) => f.foot);
   const [x0, x1] = [Math.min(...all.map((a) => a[0])), Math.max(...all.map((a) => a[0]))];
@@ -80,14 +82,15 @@ export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: 
   // Turntables stand one over another: one faint circle, under every letter.
   const round = v.parts.filter((p) => TURNS.test(p.name));
   for (const p of round) ring(footOf(p), 0.7, FAINT);
-  // So do trays: the lowest one's box as one faint rectangle between its two strips.
-  const tray = v.parts.filter((p) => TRAY.test(p.name)).flatMap((p) => p.copies.flatMap((c, k) => (/^Tray 1 /.test(c.name ?? p.name) ? footOf(p, k) : [])));
+  // So do trays, over a pull-out when there is one: the lowest one's box as one faint rectangle between its two strips.
+  const lowest = v.parts.some((p) => PULL.test(p.name)) ? /^Pull-out / : /^Tray 1 /;
+  const tray = v.parts.filter((p) => TRAY.test(p.name) || PULL.test(p.name)).flatMap((p) => p.copies.flatMap((c, k) => (lowest.test(c.name ?? p.name) ? footOf(p, k) : [])));
   if (tray.length) {
     const [a0, a1, b0, b1] = [Math.min(...tray.map((a) => a[0])), Math.max(...tray.map((a) => a[0])), Math.min(...tray.map((a) => a[1])), Math.max(...tray.map((a) => a[1]))];
     ring([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], 0.7, FAINT);
   }
   for (const p of v.parts.filter((q) => STRIP.test(q.name))) p.copies.forEach((c, k) => {
-    if (!/^Tray 1 /.test(c.name ?? p.name)) return;
+    if (!lowest.test(c.name ?? p.name)) return;
     const foot = footOf(p, k);
     ring(foot, 0.7, FAINT);
     // Beside it, toward the middle, near its front: the post's own letter is at its middle.
@@ -95,7 +98,10 @@ export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: 
     const [px, py] = at([cx, cy - p.blank[1] / 3]);
     out.push(text(px + (cx < middle[0] ? 12 : -12), py + 3, ids[v.parts.indexOf(p)][k], { size: 9, bold: true, align: "center", tag: `letter ${p.name}` }));
   });
+  // A pull-out's front is right under the door: the two are one line from above, lettered together.
+  const under = feet.find((f) => PULL_FRONT.test(f.p.name));
   for (const { p, id, foot } of feet) {
+    if (p === under?.p) continue;
     const deck = p.name === "Void bottom";
     const kick = p.name === "Toe kick";
     ring(foot, deck ? 0.5 : 0.9, deck ? GRAY : kick ? FAINT : INK, deck || kick ? [3, 2] : undefined);
@@ -105,7 +111,7 @@ export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: 
     const l = Math.hypot(middle[0] - c[0], middle[1] - c[1]) || 1;
     const [px, py] = at(c);
     const [dx, dy] = deck ? [0, 0] : front ? [0, 12] : [((middle[0] - c[0]) / l) * 12, (-(middle[1] - c[1]) / l) * 12];
-    out.push(text(px + dx, py + dy + 3, id, { size: 9, bold: true, align: "center", tag: `letter ${p.name}`, ...(deck ? { rgb: GRAY } : {}) }));
+    out.push(text(px + dx, py + dy + 3, under && /door$/i.test(p.name) ? `${id} over ${under.id}` : id, { size: 9, bold: true, align: "center", tag: `letter ${p.name}`, ...(deck ? { rgb: GRAY } : {}) }));
   }
   // Every turntable's letter in front of its middle, clear of the bottom's.
   for (const p of round) {
@@ -119,8 +125,9 @@ export function topView(v: VoidFact, box: { x: number; y: number; w: number; h: 
 
 /** What the view from above says under it. */
 function captionOf(parts: VoidPart[]): string {
-  const [turns, trays] = [TURNS, TRAY].map((re) => parts.some((p) => re.test(p.name)));
-  const what = turns && trays ? "Circle: turntable. Rectangle: tray." : turns ? "The circle is a turntable." : trays ? "The rectangle is a slide-out tray." : "Top and shelves are the same shape as the bottom.";
+  const [turns, trays, pull] = [TURNS, TRAY, PULL].map((re) => parts.some((p) => re.test(p.name)));
+  const box = pull ? (trays ? "pull-out, tray over it" : "pull-out") : "tray";
+  const what = turns && (trays || pull) ? `Circle: turntable. Rectangle: ${box}.` : turns ? "The circle is a turntable." : pull ? `The rectangle is a ${box}.` : trays ? "The rectangle is a slide-out tray." : "Top and shelves are the same shape as the bottom.";
   return `From above, its front at the bottom. ${what}`;
 }
 
