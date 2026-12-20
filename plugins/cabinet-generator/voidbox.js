@@ -10,7 +10,7 @@
 //
 // Asked to hang (`hang`), it is a corner upper: the same box with no toe kick, its backs the hanging rails (they are whole sheets of the
 // cabinet's plywood behind every deck), its wall gap smaller. A filler on the floor never reads `hang`.
-import { frontLam, lamStrips, pieceItem, sheetOf, stripItems, underLam } from "./laminate.js";
+import { frontLam, lamStrips, pieceItem, readPiece, sheetOf, stripItems, underLam } from "./laminate.js";
 import { bandFor, bandList, bandPart, doorCore, doorStandOff, doorThick, grainFor } from "./cabinet.js";
 import { blindStile } from "./blind.js";
 import { pullsOf } from "./clearance.js";
@@ -23,7 +23,7 @@ import { planCabinet } from "./trim.js";
 import { fillerStart } from "./trimsizes.js";
 import { BEARING, disc, HINGE, TURNTABLE, turntableItems, turntables } from "./turntable.js";
 import { squareDepth, trayFor, traysOn } from "./voidtray.js";
-import { along, area, dot, edge, inset, layout, left, mouth, outlineProblem, plate, reach, seated, squareSides, sub, uprightsOf } from "./voidplan.js";
+import { along, area, blankOf, corners, dot, edge, inset, layout, left, mouth, outlineProblem, plate, reach, seated, squareSides, sub, uprightsOf } from "./voidplan.js";
 
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
 /** @typedef {import("./cabinet.js").Part} Part */
@@ -349,6 +349,10 @@ export function buildVoid(ask, s, metric, tell = false) {
       moved(sideL, posts.left, ownL ? "Void left side" : "Void left post"),
       moved(one(R, "Right side"), posts.left, ownR ? "Void right side" : "Void right post"),
     ];
+    // The laminate under it covers the whole floor between its backs, and both posts: not the plain cabinet's bottom the front was planned with.
+    const lam = underLam(s);
+    const floor = () => blankOf([...corners(shape, t, posts), [posts.left, 0], [posts.left, deepL], [posts.right, 0], [posts.right, deepR]], [[1, 0], ...uprights.map((u) => u.dir)]);
+    const covered = (/** @type {import("./cabinet.js").BomItem[]} */ bom) => bom.map((b) => (lam && readPiece(b.item)?.what === "underside" ? pieceItem(lam, "underside", ...floor()) : b));
     // The decks: where the planner put its rails, with its front edge, tongues and notches, in the space's shape.
     const rails = decksOf(L);
     /** What each rail's outline is, for which uprights it reaches. @type {{ deck: V2[], deep: number }[]} */
@@ -359,7 +363,7 @@ export function buildVoid(ask, s, metric, tell = false) {
       decks.push({ deck, deep: a[0] });
       const kind = p.name === "Bottom" ? VOID_BOTTOM : `Void ${p.name.toLowerCase()}`;
       const { mesh, blank, at: lo } = plate(kind, deck, p.blank[2]);
-      parts.push({ name: kind, material: p.material, blank, copies: [{ at: [lo[0], lo[1], a[2]], name: n === "Bottom" ? VOID_BOTTOM : `Void ${n.toLowerCase()}` }], mesh, grain: grainFor(s, p.name, blank), ...(p.bom ? { bom: p.bom } : {}) });
+      parts.push({ name: kind, material: p.material, blank, copies: [{ at: [lo[0], lo[1], a[2]], name: n === "Bottom" ? VOID_BOTTOM : `Void ${n.toLowerCase()}` }], mesh, grain: grainFor(s, p.name, blank), ...(p.bom ? { bom: n === "Bottom" ? covered(p.bom) : p.bom } : {}) });
     }
     // The space's own uprights, each with the decks' dados run right across it: both their ends are out of sight.
     const high = s.height;

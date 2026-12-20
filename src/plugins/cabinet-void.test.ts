@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
+import { readPiece } from "../../plugins/cabinet-generator/laminate.js";
 import { startPulls } from "../cam/project";
 import { V20 } from "../cam/v20Stock";
 import { besideGap, buildVoid, hungGap, MAX_SHELVES, planVoid, readVoid, VOID_BOTTOM, wallGap } from "../../plugins/cabinet-generator/voidbox.js";
@@ -228,6 +229,41 @@ describe("one that hangs: an upper across the corner", () => {
 
   it("in the thinnest and the thickest sheet on hand", () => {
     for (const t of [V20.carcass, V20.front]) sound(strip, 72, { thickness: t, frontThickness: t });
+  }, 60_000);
+
+  it("lists the laminate under it as big as the floor between its backs, and one that stands lists none", () => {
+    const L = 0.9;
+    const lam = { lamName: "Test blue", lamThick: L / 1000, lamUnder: "same" };
+    /** What is left to see from below, found on the meshes: the bottom's and the posts' undersides where no back is. */
+    const seen = (s: Space) => {
+      const every = pieces(planned(s, lam).parts);
+      const backs = every.filter((p) => /^Void back/.test(p.name));
+      const up = every.filter((p) => /^Void (bottom|left|right)/.test(p.name) && Math.abs(p.lo[2] - L / 25.4) < 1e-6);
+      expect(up.length).toBe(3);
+      const at: [number, number][] = [];
+      for (let x = -12; x < 40; x += 0.103) for (let y = 0.011; y < 34; y += 0.103)
+        if (up.some((p) => holds(p, [x, y, p.lo[2] + 0.01])) && !backs.some((p) => holds(p, [x, y, 0.02]))) at.push([x, y]);
+      const sizes = Array.from({ length: 90 }, (_, k) => {
+        const [c, n] = [Math.cos(k * DEG), Math.sin(k * DEG)];
+        const span = (f: (p: [number, number]) => number) => at.reduce(([a, b], p) => [Math.min(a, f(p)), Math.max(b, f(p))], [1e9, -1e9]);
+        const [u, v] = [span(([x, y]) => x * c + y * n), span(([x, y]) => y * c - x * n)].map(([a, b]) => b - a);
+        return [Math.max(u, v), Math.min(u, v)];
+      });
+      return sizes.reduce((a, b) => (b[0] * b[1] < a[0] * a[1] ? b : a));
+    };
+    const listed = (s: Space, over: object = lam) => planned(s, over).parts.flatMap((p) => (p.bom ?? []).flatMap((b) => readPiece(b.item) ?? [])).filter((p) => p.what === "underside");
+    for (const s of [corner, strip, mirror(strip), { ...corner, hang: { ...corner.hang!, open: true as const } }, { ...alcove, hang: corner.hang }]) {
+      const got = listed(s);
+      expect(got.length).toBe(1);
+      const [long, short] = [got[0].along / IN, got[0].across / IN].sort((a, b) => b - a);
+      const need = seen(s);
+      for (const [a, b] of [[long, need[0]], [short, need[1]]]) {
+        expect(a).toBeGreaterThan(b - 0.01);
+        expect(a).toBeLessThan(b + 0.3);
+      }
+    }
+    expect(listed(corner, {})).toEqual([]);
+    expect(listed(alcove)).toEqual([]);
   }, 60_000);
 
   it("has no toe kick, and hangs where it is asked: its sides and backs from its bottom to its top", () => {
