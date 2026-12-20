@@ -10,6 +10,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A card also shows what goes on the piece: hinge plates, runners, hinges, pulls and shelf pins at their drilled holes, with the front or the top edge named.
 
+- The hardware guides on a card open with the paper's drawing: the locking devices, the drawer faces and the runner hook. A drawer's box front and bottom show how the locking devices lie, with the wrong screw crossed out in red.
+
 - The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.
 
 - On the assembly sheets, **Screw the hardware on** draws the hinge plates and runners in place. It was an empty cabinet.

@@ -14,9 +14,9 @@ export { cardHtml, missingHtml } from "./card.mjs";
 /** @typedef {{ scan: string; role: string; name: string; cab?: string; tag?: string; ref?: string; size?: string; stock?: string; face?: string; band?: string; grain?: string; rack?: string; bag?: string; state?: string; map?: SheetMap }} Part */
 /** @typedef {[x: number, y: number, label: string]} Mark */
 /** @typedef {{ title: string; text: string; tags: string[]; pic?: number; marks?: Mark[]; guides?: string[] }} Step */
-/** @typedef {{ tags: string[]; name: string; pic: number; at: [number, number]; fit?: { pic: number; marks: Mark[]; says: string; guides: string[] } }} Place */
+/** @typedef {{ tags: string[]; name: string; pic: number; at: [number, number]; fit?: { pic: number; marks: Mark[]; says: string; guides: string[] }; how?: string[] }} Place */
 /** @typedef {{ cab: string; steps: Step[]; guides: string[]; whole?: number; places?: Place[]; pics?: string[][] }} Cabinet */
-/** @typedef {{ id: string; title: string; what: string; tools: string[]; screws: string[]; steps: string[]; right: string[]; source: string }} Guide */
+/** @typedef {{ id: string; title: string; what: string; tools: string[]; screws: string[]; steps: string[]; right: string[]; source: string; drawing?: { pic: string[]; marks: Mark[]; key: string[]; wrong: number[] } }} Guide */
 /** @typedef {{ cabinets: Cabinet[]; guides: Guide[] }} Book */
 /** @typedef {{ job: string; phone: string; parts: Part[]; book?: Book }} Sent */
 /** @typedef {{ state: string; note: string; at: string; version: string }} Report */
@@ -119,6 +119,14 @@ export function picturesOf(v) {
   return v.map((pic) => Array.isArray(pic) && pic.length <= MOST_SHAPES && pic.every((s) => typeof s === "string" && SHAPE.test(s)) ? pic : refuse("A picture in the assembly is not a drawing."));
 }
 
+/** A hardware guide's drawing, with what its numbers are. @param {unknown} v */
+function drawingOf(v) {
+  const d = /** @type {Record<string, unknown>} */ (v && typeof v === "object" ? v : {});
+  const key = lines(d.key, "drawing");
+  if (!Array.isArray(d.wrong) || !d.wrong.every((n) => whole(n, key.length) && n > 0)) return refuse("A hardware guide's drawing marks a number it does not have.");
+  return { pic: picturesOf([d.pic])[0], marks: marksOf(d.marks), key, wrong: /** @type {number[]} */ (d.wrong) };
+}
+
 /**
  * The assembly sent with a job, checked: its cabinets with their steps, and the hardware guides they name.
  * @param {unknown} input
@@ -148,6 +156,7 @@ export function bookable(input) {
       steps: lines(g.steps, "steps"),
       right: lines(g.right, "right when list"),
       source: long(g.source, "hardware guide's source"),
+      ...(g.drawing === undefined ? {} : { drawing: drawingOf(g.drawing) }),
     });
   });
   const cabinets = cabinetList.map((raw) => {
@@ -184,6 +193,7 @@ export function bookable(input) {
       return /** @type {Place} */ ({
         tags: tagsOf(q.tags, "piece", "A piece's label is not a label."), name: plain(q.name, "piece's name"), pic: picture(q.pic), at: [at[0], at[1]],
         ...(f ? { fit: { pic: picture(f.pic), marks: marksOf(f.marks), says: plain(f.says, "piece's hardware"), guides: named(f.guides, "piece") } } : {}),
+        ...(q.how === undefined ? {} : { how: named(q.how, "piece") }),
       });
     });
     const guideRefs = c.guides;

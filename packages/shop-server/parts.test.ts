@@ -391,6 +391,48 @@ describe("pictures", () => {
     expect(fit).toContain('href="#guide-runners"');
   });
 
+  /** The book with a drawing for its guide, on a piece nothing is drilled in. */
+  const guided = (over: object = {}) => {
+    const b = drawn();
+    Object.assign(b.guides[0], { drawing: { pic: ["bM10 10h50v20h-50z", "mM5 5L9 9", "nM0 0h9v9h-9z"], marks: [[40, 30, "1"], [90, 80, "2"]], key: ["The rail: flat on the side", "Not this: never up into the <bottom>"], wrong: [2], ...over } });
+    b.cabinets[0].places = [{ tags: ["2b"], name: "Shelf 2", pic: 1, at: [40, 30], how: ["runners"] }];
+    return b;
+  };
+
+  it("show hardware nothing is drilled for by its guide's drawing, with what not to do in red", async () => {
+    const store = partsStore(join(dir, "guide-drawing"));
+    await store.send(job([part(1, { tag: "2b" })], { book: guided() }));
+    const html = cardHtml((await store.find(code(1)))!);
+    const figure = html.slice(html.indexOf('id="how-runners"'), html.indexOf('id="step-2"'));
+    expect(html.indexOf('id="how-runners"')).toBeGreaterThan(html.indexOf('id="where"'));
+    expect(figure).toContain('<path class="m" d="M5 5L9 9"/>');
+    expect(figure).toMatch(/<g class="mark wrong">.*?>2<\/text>/);
+    expect(figure).toContain("<span><b>1</b> The rail</span>");
+    expect(figure).toContain('<span class="no"><b>2</b> Not this: never up into the &#60;bottom&#62;</span>');
+    expect(figure).toContain('<a href="#guide-runners">How</a>');
+    // It goes on the built piece: after a step that names no guide, before the first that does.
+    const b = guided();
+    Object.assign(b.cabinets[0].steps[0], { tags: ["2b"] });
+    await store.send(job([part(1, { tag: "2b" })], { book: b }));
+    expect([...cardHtml((await store.find(code(1)))!).matchAll(/<figure id="([^"]+)"/g)].map((m) => m[1])).toEqual(["where", "step-1", "how-runners", "step-2"]);
+    // The guide itself opens with the drawing and every line of its key.
+    const guide = html.slice(html.indexOf('<details id="guide-runners">'));
+    expect(guide.indexOf("<svg")).toBeLessThan(guide.indexOf("<h3>Do</h3>"));
+    expect(guide).toContain("<li>The rail: flat on the side</li>");
+  });
+
+  it("of a guide that are not a drawing, or mark a number without a line, are refused", () => {
+    expect(() => sendable(job([part(1)], { book: guided() }))).not.toThrow();
+    expect(refusal(guided({ pic: ['mM1 1"/><script>'] }))).toThrow(/A picture in the assembly is not a drawing/);
+    expect(refusal(guided({ pic: "x" }))).toThrow(/A picture in the assembly is not a drawing/);
+    expect(refusal(guided({ marks: [[1, 1]] }))).toThrow(/label has no place on it/);
+    expect(refusal(guided({ key: [5] }))).toThrow(/line in a hardware guide's drawing/);
+    for (const wrong of [[3], [0], [1.5], 2, undefined]) expect(refusal(guided({ wrong })), String(wrong)).toThrow(/marks a number it does not have/);
+    const b = guided();
+    (b.cabinets[0].places as Record<string, unknown>[])[0].how = ["pins"];
+    expect(refusal(b)).toThrow(/names a hardware guide that was not sent/);
+  });
+
   it("are kept apart from parts.json, once, and go when no job has them", async () => {
     const data = join(dir, "picture-files");
     const store = partsStore(data);

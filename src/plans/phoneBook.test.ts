@@ -123,11 +123,31 @@ describe("phoneBook", () => {
     expect(fit.text).toBe("Runners to the sides, in the holes already drilled. Locking devices under each drawer's front.");
   });
 
-  it("sends the job's guides, without drawings, and each cabinet names only those", () => {
-    expect(book.guides.map((g) => g.id)).toEqual(guidesFor(cabinets.map((c) => c.a), L).map((g) => g.id));
-    for (const g of book.guides) expect(Object.keys(g).sort()).toEqual(["id", "right", "screws", "source", "steps", "title", "tools", "what"]);
+  it("sends the job's guides, the ones the paper draws with their drawings, and each cabinet names only those", () => {
+    const paper = guidesFor(cabinets.map((c) => c.a), L);
+    expect(book.guides.map((g) => g.id)).toEqual(paper.map((g) => g.id));
+    for (const [i, g] of book.guides.entries()) {
+      const { drawing, ...words } = g;
+      expect(Object.keys(words).sort()).toEqual(["id", "right", "screws", "source", "steps", "title", "tools", "what"]);
+      expect(!!drawing).toBe(!!paper[i].drawing);
+      if (!drawing) continue;
+      for (const s of drawing.pic) expect(s).toMatch(/^[a-n]M[MLlhvz\d -]{3,8000}$/);
+      const numbers = drawing.marks.map(([, , t]) => t).filter((t) => /^\d+$/.test(t));
+      expect(numbers).toEqual(drawing.key.map((_, n) => String(n + 1)));
+      for (const [x, y] of drawing.marks) expect(x >= 0 && x <= PIC_W && y >= 0 && y <= PIC_H).toBe(true);
+    }
     const ids = new Set(book.guides.map((g) => g.id));
     for (const c of book.cabinets) for (const id of c.guides) expect(ids.has(id)).toBe(true);
+  });
+
+  it("shows the locking devices on the two pieces they lie against, and the wrong screw as wrong", () => {
+    const places = book.cabinets.flatMap((c) => c.places ?? []);
+    const how = places.filter((p) => p.how);
+    expect(how.length).toBeGreaterThan(0);
+    for (const p of how) expect([p.how, / (sub-front|bottom)$/.test(p.name)]).toEqual([["locks"], true]);
+    for (const p of places) if (/^Drawer \d+ (sub-front|bottom)$/.test(p.name)) expect(p.how).toEqual(["locks"]);
+    const { drawing } = book.guides.find((g) => g.id === "locks")!;
+    expect(drawing!.wrong.map((n) => drawing!.key[n - 1])).toEqual(["Not this: never a screw up into the bottom"]);
   });
 
   it("never sends a line the shop server would refuse", () => {

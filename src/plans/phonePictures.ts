@@ -4,6 +4,8 @@
 // the picture, for the card to mark the piece in the hand. Nothing is cut from them. Pure and read only.
 import type { Piece } from "../fit/pieces";
 import type { Shape } from "./shapes";
+import { guideDrawing } from "./guideDrawings";
+import type { DrawingId } from "./hardwareGuide";
 import { faceView, placeView, stepView, type Look } from "./stepView";
 import type { Spot } from "./hardwareSpots";
 import type { BuildStep } from "./steps";
@@ -19,7 +21,7 @@ const LOOK: Look = { mark: 15, arrow: 2.2 };
 
 /** A shape's letter, by its tag and which way its face looks (the top, the front, the side): parts.mjs, PIC_STYLE. */
 const FACES: Record<string, string> = { there: "abc", new: "efg" };
-const LETTER: Record<string, string> = { "there-under": "d", "new-under": "h", diagonal: "i", fit: "f", hole: "l" };
+const LETTER: Record<string, string> = { "there-under": "d", "new-under": "h", diagonal: "i", fit: "f", hole: "l", wood: "b", "wood-dark": "c", gap: "n", ink: "m" };
 /** The faces' greys and ambers, lightest first, as stepView.ts fills them: the top, the front, the side. */
 const tone = (fill: readonly number[] | undefined, tag: string): number => {
   const red = fill?.[0] ?? 0;
@@ -60,9 +62,9 @@ export function pictureOf(shapes: readonly Shape[]): string[] {
       const d = s.rings.map(ring);
       // A face whose outline is too small to see takes its holes with it.
       if (letter && d[0]) out.push(letter + d.join(""));
-    } else if (s.k === "line" && (tag === "arrow" || tag === "diagonal")) {
+    } else if (s.k === "line" && (tag === "arrow" || LETTER[tag])) {
       const [x1, y1, x2, y2] = [s.x1, s.y1, s.x2, s.y2].map((v) => Math.round(v * FINE));
-      out.push(`${tag === "arrow" ? "j" : "i"}M${x1} ${y1}L${x2} ${y2}`);
+      out.push(`${LETTER[tag] ?? "j"}M${x1} ${y1}L${x2} ${y2}`);
     } else if (s.k === "rect" && !tag) {
       // The back of the box, for its diagonals; what the two read is a label.
       const [x, y, w, h] = [s.x, s.y, s.w, s.h].map((v) => Math.round(v * FINE));
@@ -92,6 +94,13 @@ export function stepPicture(step: BuildStep, idOf: (p: Piece) => string): { pic:
 export function fitPicture(p: Piece, spots: readonly Spot[]): { pic: string[]; marks: Mark[] } {
   const shapes = faceView(p, spots, BOX, LOOK.mark);
   return { pic: pictureOf(shapes), marks: marksOf(shapes) };
+}
+
+/** A hardware guide's drawing: its numbered labels, what each number is, and the numbers that show what not to do. */
+export function guidePicture(id: DrawingId): { pic: string[]; marks: Mark[]; key: string[]; wrong: number[] } {
+  const shapes = guideDrawing(id, BOX, true);
+  const key = shapes.flatMap((s) => (s.k === "text" && s.tag?.startsWith("key:") ? [s] : []));
+  return { pic: pictureOf(shapes), marks: marksOf(shapes), key: key.map((s) => s.s), wrong: key.flatMap((s, i) => (s.tag === "key:no" ? [i + 1] : [])) };
 }
 
 /** The whole cabinet, and for each of its pieces the outline to lay over it in amber with the middle of it. */

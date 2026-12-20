@@ -10,7 +10,7 @@ import { factsOf } from "./facts";
 import { guidesFor, type GuideId } from "./hardwareGuide";
 import { matchPieces, nestPieces, stepTags } from "./nestmatch";
 import { spotsOf, spotWords } from "./hardwareSpots";
-import { fitPicture, placePictures, stepPicture, type Mark } from "./phonePictures";
+import { fitPicture, guidePicture, placePictures, stepPicture, type Mark } from "./phonePictures";
 import { buildSteps, type GuideRefs } from "./steps";
 import { lengths } from "./units";
 
@@ -34,6 +34,8 @@ export interface PhonePlace {
   at: [number, number];
   /** The hardware that goes on it, where its holes are: the picture of that face, its labels, what it is and the guides. */
   fit?: { pic: number; marks: Mark[]; says: string; guides: GuideId[] };
+  /** The guides for hardware that goes on it where nothing is drilled: the locking devices under a drawer's front. */
+  how?: GuideId[];
 }
 export interface PhoneCabinet {
   /** The cabinet's name as the nest gives it: the name a part's label carries. */
@@ -55,6 +57,8 @@ export interface PhoneGuide {
   steps: string[];
   right: string[];
   source: string;
+  /** Its drawing: numbered labels, what each is, and the numbers that show what not to do. */
+  drawing?: { pic: string[]; marks: Mark[]; key: string[]; wrong: number[] };
 }
 export interface PhoneBook {
   cabinets: PhoneCabinet[];
@@ -146,11 +150,14 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
       const { pic, marks } = fitPicture(p, spots);
       return spots.length && pic.length ? { pic: keep(pic), marks, says: spotWords(spots), guides: guideIds.filter((id) => spots.some((x) => x.guide === id)) } : undefined;
     };
+    /** The two pieces a locking device lies against: the drawer's bottom, and its box's front. */
+    const locked = (p: Piece) => guideIds.includes("locks") && /^(Drawer|Tray) \d+ (sub-front|bottom|front)$/i.test(p.name) &&
+      !(/ front$/i.test(p.name) && pieces3d.some((q) => q.group === p.group && /sub-front$/i.test(q.name)));
     const places = pieces3d.flatMap((p): PhonePlace[] => {
       const its = copyTags.get(p.name) ?? [];
       const { pic, at } = whole.of(p);
       const fit = its.length ? fitOf(p) : undefined;
-      return its.length && pic.length ? [{ tags: its, name: plain(p.name, SHORT), pic: keep(pic), at, ...(fit ? { fit } : {}) }] : [];
+      return its.length && pic.length ? [{ tags: its, name: plain(p.name, SHORT), pic: keep(pic), at, ...(fit ? { fit } : {}), ...(locked(p) ? { how: ["locks" as const] } : {}) }] : [];
     });
     out.push({
       cab: cab || "Cabinet", steps, guides: guideIds,
@@ -158,7 +165,7 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
       ...(pics.length ? { pics } : {}),
     });
   }
-  const guides = all.map(({ id, title, what, tools, screws, steps, right, source }): PhoneGuide => ({
+  const guides = all.map(({ id, title, what, tools, screws, steps, right, source, drawing }): PhoneGuide => ({
     id,
     title: plain(title, SHORT),
     what: plain(what, LONG),
@@ -167,6 +174,7 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
     steps: steps.map((t) => plain(t, LONG)),
     right: right.map((t) => plain(t, LONG)),
     source: plain(source, LONG),
+    ...(drawing ? { drawing: guidePicture(drawing) } : {}),
   }));
   return { book: { cabinets: out.slice(0, MOST_CABINETS), guides }, tags };
 }

@@ -14,7 +14,7 @@
 export const PIC_W = 680;
 export const PIC_H = 600;
 /** One shape of a picture: a letter for how it is drawn (the style below), then an outline of moves, lines and numbers only. */
-export const SHAPE = /^[a-l]M[MLlhvz\d -]{3,8000}$/;
+export const SHAPE = /^[a-n]M[MLlhvz\d -]{3,8000}$/;
 
 /** The bench's words for a piece, each with the sign on its button. */
 export const CONDITIONS = /** @type {const} */ ({ Open: "○", Complete: "✓", Broken: "✕", "Needs re-pass": "↻" });
@@ -57,11 +57,11 @@ svg{width:100%;display:block}
 .pic .a{fill:#f8f8f6}.pic .b{fill:#e8e8e5}.pic .c,.pic .d{fill:#d6d6d2}
 .pic .e,.pic .f,.pic .g{stroke:#191919;stroke-width:1.1}
 .pic .e{fill:#ffe2aa}.pic .f{fill:#facd82}.pic .g,.pic .h{fill:#ecb662}
-.pic .d,.pic .h,.pic .k,.pic .l{stroke:none}.pic .l{fill:#191919}
+.pic .d,.pic .h,.pic .k,.pic .l{stroke:none}.pic .l{fill:#191919}.pic .m{fill:none;stroke:#191919;stroke-width:3}.pic .n{fill:#fff}
 .pic .i,.pic .j{fill:none;stroke:#be3723;stroke-width:3}.pic .j{stroke-width:7}.pic .k{fill:#be3723}
 .over{opacity:.82}
 .mark rect{fill:#fff;stroke:#191919;stroke-width:1.5}.mark text{font:700 30px system-ui,sans-serif;text-anchor:middle}
-.mine rect{fill:#173d3e;stroke:#173d3e}.mine text{fill:#fff}
+.mine rect{fill:#173d3e;stroke:#173d3e}.mine text{fill:#fff}.wrong rect{fill:#882f18;stroke:#882f18}.wrong text{fill:#fff}
 form{margin:.7rem 0 0}
 .st{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 button{min-height:50px;font:650 1rem system-ui,sans-serif;border-radius:.55rem;border:1.5px solid #8d908b;background:#fff;color:#182d2d;width:100%}
@@ -81,7 +81,9 @@ details details{border-color:#e4e9e5}
 .all .this{border:3px solid #173d3e}
 dl{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);gap:.3rem .9rem;margin:.3rem 0 .7rem}
 dt{color:#5b574f}dd{margin:0;font-weight:600}
-ul,ol{padding-left:1.3rem;margin:.2rem 0}
+ul,ol{padding-left:1.3rem;margin:.2rem 0}li{margin:.15rem 0}
+.yes{list-style:"✓ "}.no{color:#882f18;font-weight:700}.key{font-size:.92rem;margin-top:.4rem}
+.names{display:flex;flex-wrap:wrap;gap:.15rem .8rem;font-size:.92rem}.names b{display:inline;font-size:inherit}
 footer{margin-top:1rem;color:#5b574f;font-size:.8rem}`;
 
 /** @param {string} title @param {string} body */
@@ -109,12 +111,13 @@ export function cabinetFor(p) {
 /** A picture's shapes. @param {string[] | undefined} pic */
 const shapes = (pic) => (pic ?? []).map(s => `<path class="${s[0]}" d="${s.slice(1)}"/>`).join("");
 
-/** A label on a picture, kept inside it; the piece in the hand's own is dark. @param {number} x @param {number} y @param {string} label @param {boolean} mine */
-function mark(x, y, label, mine) {
+/** A label on a picture, kept inside it; the piece in the hand's own is dark, and one that shows
+ * what not to do red. @param {number} x @param {number} y @param {string} label @param {boolean} mine @param {boolean} [wrong] */
+function mark(x, y, label, mine, wrong = false) {
   const w = Math.max(44, label.length * 17 + 18);
   const cx = Math.min(Math.max(x, w / 2 + 2), PIC_W - w / 2 - 2);
   const cy = Math.min(Math.max(y, 22), PIC_H - 22);
-  return `<g class="mark${mine ? " mine" : ""}"><rect x="${cx - w / 2}" y="${cy - 20}" width="${w}" height="40" rx="8"/><text x="${cx}" y="${cy + 11}">${esc(label)}</text></g>`;
+  return `<g class="mark${mine ? " mine" : wrong ? " wrong" : ""}"><rect x="${cx - w / 2}" y="${cy - 20}" width="${w}" height="40" rx="8"/><text x="${cx}" y="${cy + 11}">${esc(label)}</text></g>`;
 }
 
 /** @param {string} inner @param {string} says */
@@ -135,13 +138,24 @@ const stepTags = (s, tag) => s.pic !== undefined && !s.marks?.length && s.tags.l
 /** A button to each guide, further down the card. @param {Guide[]} guides */
 const guideLinks = (guides) => guides.length ? `<p class="chips">${guides.map(g => `<a href="#guide-${g.id}">${esc(g.title)}</a>`).join("")}</p>` : "";
 
-/** @param {string} name @param {string[]} items @param {"ul" | "ol"} list */
-const listHtml = (name, items, list) => items.length ? `<h3>${name}</h3><${list}>${items.map(x => `<li>${esc(x)}</li>`).join("")}</${list}>` : "";
+/** @param {string} name @param {string[]} items @param {"ul" | "ol"} list @param {string} [look] */
+const listHtml = (name, items, list, look) => items.length ? `<h3>${name}</h3><${list}${look ? ` class="${look}"` : ""}>${items.map(x => `<li>${esc(x)}</li>`).join("")}</${list}>` : "";
 
-/** @param {Guide} g */
+/** A guide's drawing. @param {NonNullable<Guide["drawing"]>} d @param {string} title */
+const drawingSvg = (d, title) => picture(shapes(d.pic) + d.marks.map(([x, y, t]) => mark(x, y, t, false, d.wrong.includes(Number(t)))).join(""), title);
+
+/** What its numbers are; the ones that show what not to do in red. @param {NonNullable<Guide["drawing"]>} d */
+const keyHtml = (d) => `<ol class="key">${d.key.map((k, i) => `<li${d.wrong.includes(i + 1) ? ' class="no"' : ""}>${esc(k)}</li>`).join("")}</ol>`;
+
+/** The same in one run of short names, under a picture: each line up to its first stop, the warnings whole.
+ * @param {NonNullable<Guide["drawing"]>} d */
+const namesHtml = (d) => `<p class="names">${d.key.map((k, i) => d.wrong.includes(i + 1) ? `<span class="no"><b>${i + 1}</b> ${esc(k)}</span>` : `<span><b>${i + 1}</b> ${esc(k.split(/[:,]/)[0])}</span>`).join(" ")}</p>`;
+
+/** The drawing first, then what to do and what right looks like; what it is and who says so, folded. @param {Guide} g */
 const guideHtml = (g) => `<details id="guide-${g.id}"><summary>${esc(g.title)}</summary>` +
-  listHtml("Steps", g.steps, "ol") + listHtml("Right when", g.right, "ul") + listHtml("Tools", g.tools, "ul") + listHtml("Screws", g.screws, "ul") +
-  `<p>${esc(g.what)}</p><p><small>Who says so: ${esc(g.source)}</small></p></details>`;
+  (g.drawing ? drawingSvg(g.drawing, g.title) + keyHtml(g.drawing) : "") +
+  listHtml("Do", g.steps, "ol") + listHtml("Right when", g.right, "ul", "yes") + listHtml("Have ready", [...g.tools, ...g.screws].filter(x => x !== "None"), "ul") +
+  `<details><summary>About it</summary><p>${esc(g.what)}</p><p><small>Who says so: ${esc(g.source)}</small></p></details></details>`;
 
 /**
  * A cabinet on a part's card: where the part ends up, the steps that use it, then every step and the hardware, folded.
@@ -165,14 +179,21 @@ function assemblyHtml(book, cab, pics, tag, size) {
   }
   const count = cab.steps.length;
   const mine = cab.steps.map((s, i) => ({ s, i })).filter(({ s }) => tag !== undefined && s.tags.includes(tag));
-  const near = guides.filter(g => fit?.guides.includes(g.id) || mine.some(({ s }) => s.guides?.includes(g.id)));
+  // Hardware nothing is drilled for has no place on the piece to show: its guide's own drawing says how it lies. It goes on
+  // the glued box, so it stands after the steps that build it and before the first that names a guide (the drawers going in).
+  const bare = guides.filter(g => place?.how?.includes(g.id));
+  const lies = bare.flatMap(g => g.drawing ? [`<figure id="how-${g.id}">${drawingSvg(g.drawing, g.title)}<figcaption><span class="n">Goes on it</span><b>${esc(g.title)}</b>` +
+    `${namesHtml(g.drawing)}<p class="chips"><a href="#guide-${g.id}">How</a></p></figcaption></figure>`] : []);
+  const near = guides.filter(g => fit?.guides.includes(g.id) || bare.includes(g) || mine.some(({ s }) => s.guides?.includes(g.id)));
   const rest = guides.filter(g => !near.includes(g));
   for (const { s, i } of mine) {
     const how = near.filter(g => s.guides?.includes(g.id));
+    if (how.length) figures.push(...lies.splice(0));
     figures.push(`<figure id="step-${i + 1}">${stepPicture(s, pics, tag)}<figcaption><span class="n">Step ${i + 1} of ${count}<progress value="${i + 1}" max="${count}"></progress></span>` +
       `<b>${esc(s.title)}</b><p>${esc(s.text)}</p>${stepTags(s, tag)}` +
       `${guideLinks(how)}</figcaption></figure>`);
   }
+  figures.push(...lies);
   const rail = figures.length ? `<section class="rail" tabindex="0" aria-label="Where it goes and its steps, swipe sideways">${figures.join("")}</section>` : "";
   const overview = mine.length ? "" : "<p>No step names this piece. Match it to the assembly sheet.</p>";
   const all = cab.steps.map((s, i) => `<figure${mine.some(m => m.i === i) ? ' class="this"' : ""}>${stepPicture(s, pics, tag)}<figcaption><b>${i + 1} · ${esc(s.title)}</b>${esc(s.text)}${stepTags(s, tag)}</figcaption></figure>`);
