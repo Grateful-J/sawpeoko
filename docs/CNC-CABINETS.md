@@ -681,6 +681,17 @@ A void filler that hangs: one deep cabinet across the corner of two rows of uppe
 - **Short posts**, 4 in (100 mm) deep, so what turns or slides inside passes behind them.
 - **1/8 in (3 mm) at a wall**, a starting value: it is screwed to the wall, so only what a corner out of square takes.
 
+- **Open shelves** in place of its door, when asked: no strip, no hinges.
+
+**How far it reaches** (Room layout, `cornerfit.js`): along both walls to the nearest thing at its height, less what is left beside it, down to the quarter inch (5 mm). Where both walls are longer, 24 in; where what would be left is too little for another cabinet, all of it, as far as a 24 in door goes.
+
+| Left beside | Starts at | Notes |
+|---|---|---|
+| A microwave, a hood, an appliance | 1/2 in | A starting value. |
+| A window | 1 1/2 in | For its trim. A starting value: measure it. |
+
+**Its door** is swung open 110 degrees (a Blum 110 degree hinge) with its pull on, about three places over the hinge, since the hinge moves as it opens. It must meet nothing and keep 1/4 in from an appliance, a starting value. When it does not, a strip at its free end narrows it a quarter inch at a time. A range with no microwave or hood drawn over it is taken to have a 16 1/2 in deep microwave.
+
 A floor filler and a corner upper can share a corner: neither is in the other's way, and no countertop goes over the upper. Not cut yet.
 
 ### Where it shows

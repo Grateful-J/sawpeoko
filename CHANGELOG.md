@@ -8,6 +8,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The Cabinet generator can cut an upper across a corner: one deep box with one wide door, hung on both walls by its own 3/4 in backs. Floor fillers are unchanged. Not cut yet.
 
+- Its front can be open shelves instead of a door.
+
+- Room layout works out how far it reaches to the window and the microwave, and swings its door past them. A door that would hit, or come within 1/4 in, is narrowed until it clears.
+
 ### Fixed (Home Assistant labels, 2026-12-19)
 
 - Sawpeoko 2026.12.19.1922 prints QR links for the saved part using the existing Home Assistant sidebar. A signed-in phone can update the bench status without pairing. Entering the Home Assistant domain enables read-only guest cards for new labels.

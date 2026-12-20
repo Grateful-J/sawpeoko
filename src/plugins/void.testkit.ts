@@ -10,12 +10,12 @@ export type P2 = [number, number];
 type P3 = [number, number, number];
 
 /** A space in inches in the filler's own axes: its front on y = 0 from the opening's left end, then round anticlockwise. */
-export interface Space { outline: P2[]; wall: boolean[]; width: number; turn?: { left?: number; right?: number }; shelves?: number; fillers?: { left?: number | null; right?: number | null }; hang?: { bottom: number; height: number } }
+export interface Space { outline: P2[]; wall: boolean[]; width: number; turn?: { left?: number; right?: number }; shelves?: number; fillers?: { left?: number | null; right?: number | null }; hang?: { bottom: number; height: number; open?: true } }
 export const askOf = (s: Space, extra: object = {}) => ({
   outline: s.outline.map((p) => p.map((v) => v * IN)), wall: s.wall, front: { at: [0, 0], dir: [1, 0], width: s.width * IN },
   turn: { left: (s.turn?.left ?? 0) * DEG, right: (s.turn?.right ?? 0) * DEG }, shelves: s.shelves ?? 1,
   ...(s.fillers ? { fillers: { left: s.fillers.left == null ? null : s.fillers.left * IN, right: s.fillers.right == null ? null : s.fillers.right * IN } } : {}),
-  ...(s.hang ? { hang: { bottom: s.hang.bottom * IN, height: s.hang.height * IN } } : {}), ...extra,
+  ...(s.hang ? { hang: { ...s.hang, bottom: s.hang.bottom * IN, height: s.hang.height * IN } } : {}), ...extra,
 });
 /** A project with the heights an 8 ft room takes, on a 3 1/2 in ladder. */
 export const project = (base: "toekick" | "frame" = "frame"): Project => readProject({ v: 1, stocks: [], base, facing: null, box: null, back: null,

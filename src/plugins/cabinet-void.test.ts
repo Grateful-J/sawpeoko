@@ -253,6 +253,32 @@ describe("one that hangs: an upper across the corner", () => {
     expect(Math.max(at("Void back 2").hi[1], at("Void back 3").hi[1])).toBeCloseTo(37.25 / Math.SQRT2 - 0.125 * Math.SQRT2, 5);
   });
 
+  it("says where its door is: its hinge side, its faces and its pull, as the meshes have them", () => {
+    for (const s of [strip, mirror(strip)]) for (const hinge of ["left", "right"] as const) {
+      const p = planVoid(readVoid(askOf(s, { hinge })), { draft: defaults(false), project: project(), metric: false });
+      const door = pieces(p.parts).find((q) => q.name === "Door")!;
+      expect(p.leaves).toHaveLength(1);
+      const l = p.leaves![0];
+      expect([l.x0, l.x1, -l.face, -l.back].map((v) => v / IN)).toEqual([door.lo[0], door.hi[0], door.lo[1], door.hi[1]].map((v) => expect.closeTo(v, 4)));
+      expect(l.hinge).toBe(hinge);
+      // The strip is at the other end's side of the door or its own, never over it.
+      const filler = pieces(p.parts).find((q) => /filler$/.test(q.name))!;
+      expect(Math.min(Math.abs(filler.lo[0] - door.hi[0]), Math.abs(door.lo[0] - filler.hi[0]))).toBeCloseTo(0.125, 4);
+    }
+    expect(planned(alcove)).not.toHaveProperty("leaves");
+  });
+
+  it("with no doors: open shelves between its posts, no strip, nothing in front", () => {
+    const { list, ...p } = sound({ ...corner, hang: { ...corner.hang!, open: true } }, 80);
+    expect(list.some((q) => /door|filler|cleat/i.test(q.name))).toBe(false);
+    expect(p.leaves).toEqual([]);
+    expect(p.steps.some((s) => s.kind === "door" || s.kind === "filler")).toBe(false);
+    expect(p.info.opening).toBeGreaterThan(planned(corner).info.opening - 1e-9);
+    const ask = readVoid(askOf({ ...corner, hang: { ...corner.hang!, open: true } }));
+    expect(unpackVoid({ ...packVoid(ask, p.from, false), frame: p.frame })!.ask.hang).toMatchObject({ open: true });
+    expect(thrown(() => readVoid({ ...askOf(corner), hang: { bottom: 1.4, height: 1, open: "yes" } }))).toMatch(/doors/);
+  });
+
   it("stands clear of the floor: a base cabinet below it is no clash, one at its height is", () => {
     const at = { draft: defaults(false), project: project(), metric: false, taken: new Set<string>(), fillers: [] };
     const cab = (z: number, height: number) => ({ id: 1, name: "B1", width: 1, depth: 1, height: height * IN, world: { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [-0.3, 0, z * IN] } }) as never;
