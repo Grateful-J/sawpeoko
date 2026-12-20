@@ -316,9 +316,11 @@ export function sheetsMatch(s, facing) {
  * own settings (a preset's fields or a built cabinet's; the same rule for both). A cabinet whose
  * top is two stretchers is a base; nailers on its top or a height of 1.5 m or more is a tall one;
  * nailers top and bottom a wall one; any other is a base (open shelves, a ladder base's cabinet).
- * @param {{ top: string, nailers: string, height: number }} s @returns {"base" | "wall" | "tall"}
+ * A corner upper has no nailers, as its backs hold it: it says itself that it hangs (voidbox.js).
+ * @param {{ top: string, nailers: string, height: number, hung?: true }} s @returns {"base" | "wall" | "tall"}
  */
 export function heightKind(s) {
+  if (s.hung) return "wall";
   if (s.top === "stretchers") return "base";
   if (s.nailers === "top" || s.height >= 1.5) return "tall";
   return s.nailers === "both" ? "wall" : "base";

@@ -390,6 +390,30 @@ describe("what it is asked", () => {
       expect(door.blank).toEqual(plainDoor.blank);
     }
   });
+  it("one that hangs is opened from below, as any upper is, made, kept and planned again; one that stands from above", () => {
+    const { style: _style, ...before } = startPulls(false);
+    const pulls = { ...before, goldenwarm: { edgeSetback: 0.009, edgeDepth: 0.011, edgeDiameter: 0.0025 } };
+    const at = { draft: defaults(false), project: { ...project(), pulls }, metric: false };
+    // 5 ft tall too: that is a tall cabinet's height, and a tall one is pulled at its side.
+    for (const height of [39, 61]) {
+      const ask = readVoid(askOf({ ...corner, hang: { bottom: 30, height } }));
+      const p = planVoid(ask, at);
+      const kept = unpackVoid({ ...packVoid(ask, p.from, false), frame: p.frame })!;
+      for (const made of [p, buildVoid(kept.ask, kept.sizes, kept.metric)]) {
+        const door = made.parts.find((x) => /door$/i.test(x.name))!;
+        // The pilots, 9 mm up from the door's lower edge, 128 mm apart.
+        const rings = door.mesh.faces.flatMap((f) => f.slice(1)).map((ring) => [0, 2].map((k) => ring.map((i) => door.mesh.positions[i][k] * 1000)).map((v) => [(Math.min(...v) + Math.max(...v)) / 2, Math.max(...v) - Math.min(...v)]));
+        const pilots = rings.filter(([x]) => Math.abs(x[1] - 2.5) < 0.1).map(([x, z]) => [x[0], z[0]]).sort((a, b) => a[0] - b[0]);
+        expect(pilots.map((c) => c[1])).toEqual([expect.closeTo(9, 1), expect.closeTo(9, 1)]);
+        expect(pilots[1][0] - pilots[0][0]).toBeCloseTo(128, 1);
+        const [pull] = pieces(made.shown);
+        expect(pull.hi[2]).toBeLessThan(1);
+        expect(pull.hi[0] - pull.lo[0]).toBeCloseTo(150 / 25.4, 4);
+      }
+    }
+    const [low] = pieces(planVoid(readVoid(askOf(bay)), at).shown);
+    expect(low.lo[2]).toBeGreaterThan(20);
+  });
   it("its doors show the project's lower pulls, each on a door", () => {
     const pulls = { ...startPulls(false), style: { finish: "black" as const, upperDoor: "knob" as const, upperDrawer: "knob" as const, lowerDoor: "arch" as const, lowerDrawer: "cup" as const } };
     for (const s of [bay, blind]) {

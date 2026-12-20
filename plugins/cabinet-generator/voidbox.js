@@ -277,7 +277,7 @@ export function buildVoid(ask, s, metric) {
     const width = posts.right - posts.left;
     /** The front as a plain cabinet, its sides `depth` deep. @param {number} depth */
     const front = (depth) => {
-      const p = planCabinet({ ...s, width, depth, toeSetback }, metric);
+      const p = planCabinet({ ...s, width, depth, toeSetback, ...(ask.hang ? { hung: /** @type {const} */ (true) } : {}) }, metric);
       return p.error ? refuse(p.error) : p;
     };
     const { parts: L, grips = [] } = front(deepL);
