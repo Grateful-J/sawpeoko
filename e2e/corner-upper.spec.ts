@@ -92,8 +92,10 @@ test("in place of an upper that hangs in the corner, in one step: one undo bring
   await drawRunA(page, "20");
   await page.keyboard.press("Escape");
   await roomAction(page, "addUppers").click();
-  const fill = page.locator(`[data-panel="${roomPanel}"] [data-action^="fillRun_"]`).first();
-  await fill.click();
+  // Until they stand the block is still about the run below, whose first button is Lowers: no fill.
+  await expect(hint(page)).toContainText("Uppers B 20 in");
+  await expect(roomAction(page, "fillRun_mode_base")).toHaveCount(0);
+  await roomAction(page, "fillRun_1").click();
   await expect(hint(page)).toContainText(/Run B: 1 cabinet/);
   const upper = (await topNames(page)).find((n) => n.startsWith("B1"))!;
   expect(upper).toBeTruthy();
