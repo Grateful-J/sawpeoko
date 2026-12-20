@@ -87,7 +87,7 @@ const MM = 0.001;
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
  *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
- *   faceMount?: boolean, faceReturn?: number, faceGap?: number, faceScrew?: number,
+ *   faceMount?: boolean, faceRows?: boolean, facePairBelow?: number, faceReturn?: number, faceGap?: number, faceScrew?: number,
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
  *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
@@ -940,6 +940,7 @@ export function normalize(saved, metric) {
     hingeClose: pick("hingeClose", /** @type {const} */ (["soft", "self", "push"])),
     drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "goldenwarm", "none"])),
     ...(s.faceMount === true && (s.layout === "drawers" || s.layout === "mixed") && s.drawerPull === "goldenwarm" ? {
+      ...(s.faceRows === true ? { faceRows: true } : { facePairBelow: measurement("facePairBelow", 6 * IN) }),
       faceMount: true, faceReturn: measurement("faceReturn", 20 * MM),
       faceGap: measurement("faceGap", 5 * MM), faceScrew: measurement("faceScrew", 0),
     } : {}),
@@ -1263,6 +1264,8 @@ export function validate(s, metric) {
   if (s.faceMount) {
     if (!s.hardware || s.drawerPull !== "goldenwarm" || (s.layout !== "drawers" && s.layout !== "mixed"))
       return "Matched face holes need Goldenwarm drawers with hardware drilling on.";
+    if (!s.faceRows && !(Number.isFinite(s.facePairBelow) && (s.facePairBelow ?? 0) > 0))
+      return "Enter a positive box front height for the two-screw cutoff.";
     if (s.drawerCorner === "step") return "Choose butt joints for matched fronts so the lowered top leaves no open step.";
     if (frontLam(s)) return "Use a finished sheet for matched face pilots. Loose laminate would cover them.";
     if (!((s.faceReturn ?? 0) > (s.edgeSetback ?? 0) + (s.edgeDiameter ?? 0) / 2 && (s.faceGap ?? 0) > 0))
@@ -2954,23 +2957,30 @@ function build(s, metric) {
         subH = Math.min(boxH, shopDown(top - drop, step));
         const low = gz[1] + IN;
         const high = subH - IN;
-        if (high - low < IN / 2 + WEB) throw new Error(`Drawer ${n} needs more height above the groove for two rows of washer heads. Increase the front height.`);
+        // Owner's 36 in cabinet rule takes priority. Use the actual lowered box wall
+        // for height. Pair spacing is a shop starting value (hardware-install-sources §7).
+        const pair = !s.faceRows && s.width < 36 * IN - 1e-9 && subH < (s.facePairBelow ?? 0) - 1e-9;
+        if (pair && subH / 2 - gz[1] < IN / 4 + WEB)
+          throw new Error(`Drawer ${n} needs more height for the centered washer heads to clear the bottom groove. Increase the front height.`);
+        if (!pair && high - low < IN / 2 + WEB) throw new Error(`Drawer ${n} needs more height above the groove for two rows of washer heads. Increase the front height.`);
         // fitPull has already placed the two rear pilots per pull. The flange extends
         // (150 - 128) / 2 mm past each pilot toward the side.
         if (top - boxH < drop && fHoles.some(h => Math.abs(fb.x0 + h.center[0] - left - inside / 2) + 11 * MM + WEB > inside / 2))
           throw new Error(`Drawer ${n} has a pull too close to a box side. Use a wider drawer or one centered pull.`);
         const { screw, depth } = /** @type {NonNullable<ReturnType<typeof faceFit>>} */ (faceFit(s));
-        const span = inside - 3 * IN;
-        const spaces = Math.ceil(span / (12 * IN));
+        const span = pair ? Math.min(inside / 2, 12 * IN) : inside - 3 * IN;
+        const spaces = s.faceRows ? Math.ceil(span / (12 * IN)) : 1;
+        const heights = pair ? [subH / 2] : [low, high];
         if (!(spaces >= 1 && span / spaces >= IN / 2 + WEB))
           throw new Error(`Drawer ${n} needs more width between washer heads. Increase the cabinet width.`);
-        for (let j = 0; j <= spaces; j++) for (const up of [low, high]) {
-          const x = 1.5 * IN + j * span / spaces;
+        for (let j = 0; j <= spaces; j++) for (const up of heights) {
+          const x = (pair ? (inside - span) / 2 : 1.5 * IN) + j * span / spaces;
           const center = /** @type {[number, number]} */ ([left + x - fb.x0, z0 + up - fb.z0]);
           subHoles.push({axis: 1, at: ds, inward: -1, center: [x, up], radius: IN / 8, depth: ds, through: true});
           fHoles.push(placeHole("Drawer front", fSize, fPrisms, {axis: 1, at: tf, inward: -1, center, radius: IN / 16, depth}, "mounting pilot"));
         }
-        note(`Drawer ${n} sub-front`, `${subHoles.length} clearance holes from inside. Top ${fmtMm(top - subH)} below the finished face top`, "6.35 mm", "through", "CNC");
+        const pairNote = pair ? ` Centered, ${fmtMm(span)} apart and ${fmtMm(subH / 2)} up.` : "";
+        note(`Drawer ${n} sub-front`, `${subHoles.length} clearance holes from inside.${pairNote} Top ${fmtMm(top - subH)} below the finished face top`, "6.35 mm", "through", "CNC");
         note(`Drawer ${n} front`, `${subHoles.length} matching pilots on the back for #8 × ${+(screw / MM).toFixed(3)} mm washer heads. Fit the pull first`, "3.175 mm", `${+(depth / MM).toFixed(3)} mm blind`, "CNC");
         if (ds < 12 * MM && s.catalog === "us") note("Drawer box", "Below the 12 mm US runner table. Verify the measured sheet and runner fit before production.", "-", "-", "Check");
       }
