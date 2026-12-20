@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Wall studs, 2026-12-19)
+
+- **Wall measurements** take studs: type both edges from a corner. The room check then names each upper that catches too few, one in the middle of a row and two at its end.
+
 ### Fixed (Home Assistant labels, 2026-12-19)
 
 - Sawpeoko 2026.12.19.1922 prints QR links for the saved part using the existing Home Assistant sidebar. A signed-in phone can update the bench status without pairing. Entering the Home Assistant domain enables read-only guest cards for new labels.
