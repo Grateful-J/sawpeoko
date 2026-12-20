@@ -14,7 +14,7 @@ import { apart } from "./voidplan.js";
 /** @typedef {import("./voidplan.js").V2} V2 */
 /** @typedef {import("./row.js").Frame} Frame */
 /** A filler as kept: `o` its outline, `w` its walls (one letter an edge, "1" a wall), `x` the opening, `t` the turns, `f` the strips asked for, `s` the shelves,
- * `h` the hinge side, `u` how high it hangs and how tall it is (an upper), `c` its front when it has no doors, `i` what is on its levels (one letter each from the bottom, "t" a turntable), `by` how the room chose its front (the room's own words, kept for it); its settings (keep.js pack), frame and parts.
+ * `h` the hinge side, `u` how high it hangs and how tall it is (an upper), `c` its front when it has no doors, `i` what is on its levels (one letter each from the bottom, LETTER), `by` how the room chose its front (the room's own words, kept for it); its settings (keep.js pack), frame and parts.
  * @typedef {{ o: V2[], w: string, x: number, t: [number, number], f?: [number | null, number | null], s: number, h?: "left" | "right", u?: [number, number], c?: "open", i?: string, by?: string }} KeptSpace */
 /** @typedef {import("./keep.js").Kept & { v: KeptSpace }} KeptVoid */
 
@@ -24,6 +24,8 @@ export const VOIDS = "voids";
 export const MOST_ASKED = 6;
 /** The longest note the room may leave with one. */
 const BY_MAX = 80;
+/** What is on a level, in one letter. @type {Record<import("./voidbox.js").Inside, string>} */
+const LETTER = { shelf: "s", turntable: "t", tray: "p" };
 const IDENTITY = { at: [0, 0], dir: [1, 0] };
 /** To a micrometre. @param {number} v */
 const um = (v) => Math.round(v * 1e6) / 1e6;
@@ -38,7 +40,7 @@ export function packVoid(ask, sizes, metric, by = "") {
   const v = {
     o: ask.outline.map(([x, y]) => [um(x), um(y)]), w: ask.wall.map((w) => (w ? "1" : "0")).join(""), x: um(ask.width), t: [um(ask.turn.left), um(ask.turn.right)], s: ask.shelves,
     ...(left === null && right === null ? {} : { f: [left, right] }), ...(ask.hinge ? { h: ask.hinge } : {}), ...(ask.hang ? { u: /** @type {[number, number]} */ ([um(ask.hang.bottom), um(ask.hang.height)]), ...(ask.hang.open ? { c: /** @type {const} */ ("open") } : {}) } : {}),
-    ...(ask.inside ? { i: ask.inside.map((x) => (x === "turntable" ? "t" : "s")).join("") } : {}), ...(by ? { by } : {}),
+    ...(ask.inside ? { i: ask.inside.map((x) => LETTER[x]).join("") } : {}), ...(by ? { by } : {}),
   };
   return { v, ...pack(sizes, metric) };
 }
@@ -54,7 +56,7 @@ export function unpackVoid(kept) {
   if (!sizes || !at) return null;
   try {
     const ask = readVoid({ outline: v.o, wall: [...v.w].map((c) => c === "1"), front: { ...IDENTITY, width: v.x }, turn: { left: v.t[0], right: v.t[1] }, fillers: Array.isArray(v.f) ? { left: v.f[0], right: v.f[1] } : undefined, shelves: v.s, hinge: v.h, ...(v.u === undefined ? {} : { hang: Array.isArray(v.u) ? { bottom: v.u[0], height: v.u[1], ...(v.c === "open" ? { open: true } : {}) } : null }),
-      ...(v.i === undefined ? {} : { inside: typeof v.i === "string" ? [...v.i].map((c) => (c === "t" ? "turntable" : c === "s" ? "shelf" : null)) : null }) });
+      ...(v.i === undefined ? {} : { inside: typeof v.i === "string" ? [...v.i].map((c) => Object.entries(LETTER).find(([, l]) => l === c)?.[0] ?? null) : null }) });
     return { ask: { ...ask, frame: at }, sizes, metric, by: noteOf(v.by) };
   } catch {
     return null;
@@ -85,14 +87,14 @@ export function standing(store, nodes) {
 
 /** "void-offers": for each space, what would be made in it or the one line that says why nothing is. @param {unknown} data
  * @param {{ draft: import("./cabinet.js").Sizes, project: import("./project.js").Project | null, metric: boolean, say: (m: number) => string }} at `say` writes a length
- * @returns {({ info: import("./voidbox.js").VoidInfo, height: number, goes: string, sheet: string, steps: string[], leaves?: import("./voidbox.js").Leaf[], rounds?: number[] } | { why: string })[]} `sheet`: what the box is cut from, `leaves`: the doors of one that hangs, as they swing, `rounds`: how wide a turntable each of its levels takes (0: none) */
+ * @returns {({ info: import("./voidbox.js").VoidInfo, height: number, goes: string, sheet: string, steps: string[], leaves?: import("./voidbox.js").Leaf[], rounds?: number[], trays?: ({ wide: number, deep: number } | null)[], noTray?: string, slide?: { x0: number, x1: number, out: number } } | { why: string })[]} `sheet`: what the box is cut from, `leaves`: the doors of one that hangs, as they swing, `rounds`: how wide a turntable each of its levels takes (0: none) */
 export function voidOffers(data, at) {
   const list = data && typeof data === "object" ? /** @type {{ spaces?: unknown }} */ (data).spaces : null;
   if (!Array.isArray(list) || !list.length || list.length > MOST_ASKED) throw new Error(`Ask about 1 to ${MOST_ASKED} spaces.`);
   return list.map((x) => {
     try {
-      const p = planVoid(readVoid(x), at);
-      return { info: p.info, height: p.sizes.height, goes: goesLine(p.info.goes), sheet: `${p.from.stock || "plywood"}, ${at.say(p.from.thickness)}`, steps: stepLines(p.steps, p.info, at.say), ...(p.leaves ? { leaves: p.leaves } : {}), ...(p.rounds ? { rounds: p.rounds } : {}) };
+      const p = planVoid(readVoid(x), { ...at, tell: true });
+      return { info: p.info, height: p.sizes.height, goes: goesLine(p.info.goes), sheet: `${p.from.stock || "plywood"}, ${at.say(p.from.thickness)}`, steps: stepLines(p.steps, p.info, at.say), ...(p.leaves ? { leaves: p.leaves } : {}), ...(p.rounds ? { rounds: p.rounds } : {}), ...(p.trays ? { trays: p.trays } : {}), ...(p.noTray ? { noTray: p.noTray } : {}), ...(p.slide ? { slide: p.slide } : {}) };
     } catch (e) {
       return { why: e instanceof Error ? e.message : String(e) };
     }

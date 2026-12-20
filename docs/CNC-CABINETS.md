@@ -690,6 +690,13 @@ A void filler that hangs: one deep cabinet across the corner of two rows of uppe
 
 Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made for less. It stands on a bought 5/16 in bearing, 6 in square from 15 in up, else 4 in. No screw holes are cut for it, since bearings differ: the sheet says where its middle goes. Its edge is bare plywood.
 
+**Slide-out trays** (`voidtray.js`, [sources](research/pullout-pantry-sources.md)): a level can hold a low drawer box on Blum runners instead, the pantry cabinet's own tray with its sizes, runner and holes.
+
+- It is as wide as the door opening less the open hinge's room on both sides, and as deep as the space is square behind the opening, less what the next shorter runner leaves.
+- No side is beside it there, so each of its two strips stands on the level's deck, glued, and is screwed to its post. The door's hinges move to miss the strips.
+- All in one cabinet are one size. A level too low, too narrow or too shallow has none to pick, and the panel says why under **Why?**.
+- The drawer sheet must suit the runners: one that reads under 11.5 mm is refused, as it is for a drawer.
+
 **How far it reaches** (Room layout, `cornerfit.js`): along both walls to the nearest thing at its height, less what is left beside it, down to the quarter inch (5 mm). Where both walls are longer, 24 in; where what would be left is too little for another cabinet, all of it, as far as a 24 in door goes.
 
 | Left beside | Starts at | Notes |

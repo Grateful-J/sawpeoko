@@ -21,6 +21,7 @@ import { freeName } from "./row.js";
 import { planCabinet } from "./trim.js";
 import { fillerStart } from "./trimsizes.js";
 import { BEARING, disc, HINGE, TURNTABLE, turntableItems, turntables } from "./turntable.js";
+import { squareDepth, trayFor, traysOn } from "./voidtray.js";
 import { along, area, dot, edge, inset, layout, left, mouth, outlineProblem, plate, reach, seated, squareSides, sub, uprightsOf } from "./voidplan.js";
 
 /** @typedef {import("./cabinet.js").Sizes} Sizes */
@@ -28,7 +29,7 @@ import { along, area, dot, edge, inset, layout, left, mouth, outlineProblem, pla
 /** @typedef {import("./row.js").Frame} Frame */
 /** @typedef {import("./voidplan.js").V2} V2 */
 /** @typedef {[number, number, number]} V3 */
-/** What stands on a level: nothing but the shelf itself, or a turntable. @typedef {"shelf" | "turntable"} Inside */
+/** What stands on a level: nothing but the shelf itself, a turntable, or a slide-out tray. @typedef {"shelf" | "turntable" | "tray"} Inside */
 /** What the room asks for, checked. `outline` in the cabinet's own axes (voidplan.js), `wall[i]` whether edge i is a wall, `turn` how far the
  * front beside each end turns in toward this one (radians, 0 in line), `fillers` the strips asked for (null: worked out here).
  * @typedef {{ outline: V2[], wall: boolean[], width: number, frame: Frame, turn: { left: number, right: number },
@@ -43,8 +44,8 @@ import { along, area, dot, edge, inset, layout, left, mouth, outlineProblem, pla
 /** One step of putting it together: the pieces (by name) that go on together, and the way they come from (a direction in the cabinet's axes, null for
  * the first, laid down). `pass`: how far the decks go past the right and left ends of the piece they are set in (less than 0: stop short of it),
  * facing its dados; `to`: the piece the end of this one meets.
- * @typedef {{ kind: "lay" | "decks" | "upright" | "post" | "kick" | "filler" | "turntable" | "door", pieces: string[], from: V3 | null, pass?: { right: number, left: number }, to?: string,
- *   mid?: { back: number, over: number }, on?: string[] }} VoidStep `mid`: a turntable's middle, back from the decks' front edge and over from the left post's inner face;
+ * @typedef {{ kind: "lay" | "decks" | "upright" | "post" | "kick" | "filler" | "strips" | "tray" | "turntable" | "door", pieces: string[], from: V3 | null, pass?: { right: number, left: number }, to?: string,
+ *   mid?: { back: number, over: number }, on?: string[], gap?: number }} VoidStep `gap`: how far apart a tray's two strips stand; `mid`: a turntable's middle, back from the decks' front edge and over from the left post's inner face;
  * `on`: the level each stands on. It goes in from the front tilted */
 
 const IN = 0.0254;
@@ -130,14 +131,14 @@ export function readVoid(data) {
   if (hang !== undefined && !(plain(hang) && finite(hang.bottom) && hang.bottom > 0 && hang.bottom < HUNG_MOST && finite(hang.height) && hang.height > 0 && hang.height < HUNG_MOST)) return refuse("Say how high it hangs and how tall it is.");
   if (hang !== undefined && plain(hang) && hang.open !== undefined && typeof hang.open !== "boolean") return refuse("Say whether it has doors.");
   if (hang !== undefined && top !== undefined) return refuse("It hangs on the wall or stands on the floor, not both.");
-  if (inside !== undefined && !(Array.isArray(inside) && inside.length === n + 1 && inside.every((x) => x === "shelf" || x === "turntable"))) return refuse("Say what is on each level.");
+  if (inside !== undefined && !(Array.isArray(inside) && inside.length === n + 1 && inside.every((x) => x === "shelf" || x === "turntable" || x === "tray"))) return refuse("Say what is on each level.");
   const up = hang === undefined ? null : /** @type {{ bottom: number, height: number, open?: boolean }} */ (hang);
   return {
     outline: own, wall: /** @type {boolean[]} */ (wall), width: front.width,
     frame: { linear: [[x[0], -x[1], 0], [x[1], x[0], 0], [0, 0, 1]], translation: [at[0], at[1], up ? up.bottom : 0] },
     turn: { left: side("left"), right: side("right") }, fillers: { left: strip("left"), right: strip("right") },
     shelves: n, hinge: hinge ?? null, replace: /** @type {number | null} */ (replace ?? null), ...(top === undefined ? {} : { top: /** @type {number} */ (top) }), ...(up ? { hang: { bottom: up.bottom, height: up.height, ...(up.open ? { open: /** @type {const} */ (true) } : {}) } } : {}),
-    ...(Array.isArray(inside) && inside.includes("turntable") ? { inside: /** @type {Inside[]} */ (inside) } : {}),
+    ...(Array.isArray(inside) && inside.some((x) => x !== "shelf") ? { inside: /** @type {Inside[]} */ (inside) } : {}),
   };
 }
 
@@ -201,8 +202,8 @@ function endOf({ turn, strip, own, reach: r, start, side, td, gap, metric, open:
 const moved = (p, x, name = p.name) => ({ ...p, name, mesh: { ...p.mesh, name }, copies: p.copies.map((c) => ({ ...c, at: /** @type {V3} */ ([c.at[0] + x, c.at[1], c.at[2]]), name: name === p.name ? c.name : name })) });
 
 /** The filler for a checked question, named and planned as a new one. @param {VoidAsk} ask
- * @param {{ draft: Sizes, project: import("./project.js").Project | null, metric: boolean, taken?: Set<string> }} at */
-export const planVoid = (ask, at) => buildVoid(ask, frontSizes(at.draft, at.project, at.metric, ask, freeName(ask.hang ? CORNER_NAME : VOID_NAME, at.taken ?? new Set())), at.metric);
+ * @param {{ draft: Sizes, project: import("./project.js").Project | null, metric: boolean, taken?: Set<string>, tell?: boolean }} at `tell`: say which levels take a tray too */
+export const planVoid = (ask, at) => buildVoid(ask, frontSizes(at.draft, at.project, at.metric, ask, freeName(ask.hang ? CORNER_NAME : VOID_NAME, at.taken ?? new Set())), at.metric, at.tell);
 
 /** A door as it swings, finished: from `x0` to `x1` along the front, its faces `back` and `face` in front of the box, its pull `pull` past its face.
  * @typedef {{ hinge: "left" | "right", x0: number, x1: number, back: number, face: number, pull: number }} Leaf */
@@ -215,6 +216,17 @@ function leavesOf(doors, x, s) {
   });
 }
 
+/** A deck's name, from the planner's for the same rail. @param {string} n */
+const deckName = (n) => (n === "Bottom" ? VOID_BOTTOM : `Void ${n.toLowerCase()}`);
+/** What it makes, or the line that stops it. @template T @param {() => T} make @returns {T | string} */
+function attempt(make) {
+  try {
+    return make();
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
 /** Whether a piece can leave in a straight line past edges with these inward normals, and so come in by it. @param {V2[]} normals */
 function wayOut(normals) {
   const ways = normals.flatMap((n) => /** @type {V2[]} */ ([n, [-n[1], n[0]], [n[1], -n[0]]]));
@@ -224,11 +236,11 @@ function wayOut(normals) {
 /**
  * The filler with the settings its front is planned with (frontSizes; kept in the document, so it is planned again the same). Throws the
  * one line that says what stops it.
- * @param {VoidAsk} ask @param {Sizes} s @param {boolean} metric
- * @returns {{ name: string, sizes: Sizes, from: Sizes, parts: Part[], shown: Part[], frame: Frame, hung?: number, leaves?: Leaf[], rounds?: number[], info: VoidInfo, steps: VoidStep[] }} `hung` how high its bottom hangs, `leaves` its doors as they swing, `rounds` how wide a turntable each level takes (the bottom's first, 0 for none); `sizes` as built (its front's width and its
+ * @param {VoidAsk} ask @param {Sizes} s @param {boolean} metric @param {boolean} [tell] say which levels take a tray, whatever is asked for
+ * @returns {{ name: string, sizes: Sizes, from: Sizes, parts: Part[], shown: Part[], frame: Frame, hung?: number, leaves?: Leaf[], rounds?: number[], trays?: ({ wide: number, deep: number } | null)[], noTray?: string, slide?: { x0: number, x1: number, out: number }, info: VoidInfo, steps: VoidStep[] }} `hung` how high its bottom hangs, `leaves` its doors as they swing, `rounds` how wide a turntable each level takes (the bottom's first, 0 for none); `sizes` as built (its front's width and its
  * toe kick's setback worked out), `from` the settings given, to keep; `shown` what is bought and only drawn (the doors' edge pulls)
  */
-export function buildVoid(ask, s, metric) {
+export function buildVoid(ask, s, metric, tell = false) {
   const name = s.name;
   const t = s.thickness;
   const gaps = ask.outline.map((_, i) => (i && ask.wall[i] ? (ask.hang ? hungGap(metric) : wallGap(metric)) : besideGap(metric)));
@@ -282,13 +294,15 @@ export function buildVoid(ask, s, metric) {
     if (Math.min(deepL, deepR) < least - 1e-6) return refuse("The space is too shallow for a cabinet with doors.");
     const toeSetback = Math.min(s.toeSetback, Math.min(deepL, deepR) / 2 - t - CLEAR / 2);
     const width = posts.right - posts.left;
-    /** The front as a plain cabinet, its sides `depth` deep. @param {number} depth */
-    const front = (depth) => {
-      const p = planCabinet({ ...s, width, depth, toeSetback, ...(ask.hang ? { hung: /** @type {const} */ (true) } : {}) }, metric);
+    /** The front as a plain cabinet, its sides `depth` deep. @param {number} depth @param {{ z0: number, z1: number }[]} [keepOff] the trays' strips */
+    const front = (depth, keepOff) => {
+      const p = planCabinet({ ...s, width, depth, toeSetback, ...(ask.hang ? { hung: /** @type {const} */ (true) } : {}), ...(keepOff ? { keepOff } : {}) }, metric);
       return p.error ? refuse(p.error) : p;
     };
-    const { parts: L, grips = [] } = front(deepL);
-    const R = Math.abs(deepL - deepR) < 1e-9 ? L : front(deepR).parts;
+    // The trays stand on the decks, and the decks are where they are with none: the front is planned again only for its hinges to miss them.
+    const slid = (ask.hang && tell) || ask.inside?.includes("tray") ? traysOf(front(deepL).parts) : null;
+    const { parts: L, grips = [] } = front(deepL, slid?.off);
+    const R = Math.abs(deepL - deepR) < 1e-9 ? L : front(deepR, slid?.off).parts;
     /** @param {Part[]} parts @param {string} n */
     const one = (parts, n) => parts.find((p) => p.name === n) ?? refuse(`The planner made no ${n.toLowerCase()}.`);
     const sideL = one(L, "Left side");
@@ -345,15 +359,16 @@ export function buildVoid(ask, s, metric) {
     for (const [strip, right] of /** @type {const} */ ([[stripL, false], [stripR, true]]))
       if (strip && door) parts.push(stripPart(s, metric, s.dealerFronts ? sideL.material : door.material, [strip.width, s.dealerFronts ? t : doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, s.dealerFronts ? -td+doorThick(s)-t : -td, z0], right ? "Void right filler" : "Void left filler"));
     const rounds = ask.hang || ask.inside ? roundsOf() : null;
-    const spin = ask.inside && rounds ? spun(rounds) : null;
+    const spin = ask.inside?.includes("turntable") && rounds ? spun(rounds) : null;
     if (spin) parts.push(spin.part);
+    if (slid?.parts) parts.push(...slid.parts);
     const normals = ask.outline.map((p, i) => ({ n: left(edge(ask.outline, i).d), wall: i > 0 && ask.wall[i] })).slice(1);
     // Behind a blind end the neighbour stands in front of it.
     /** @type {VoidInfo["goes"]} */
     const goes = !wayOut(normals.filter((x) => x.wall).map((x) => x.n)) ? "built" : wayOut([...normals.map((x) => x.n), ...(shut.left || shut.right ? [/** @type {V2} */ ([0, 1])] : [])]) ? "any" : "first";
     return {
-      steps: stepsOf(round, decks[0], parts, { posts: [...(ownR ? [] : ["Void right post"]), ...(ownL ? [] : ["Void left post"])], spin: spin?.step }),
-      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, shown: gripParts(grips).map((g) => moved(g, posts.left)), frame: ask.frame, ...(ask.hang ? { hung: ask.hang.bottom, leaves: leavesOf(doors, posts.left, s), rounds: rounds?.wide } : {}),
+      steps: stepsOf(round, decks[0], parts, { posts: [...(ownR ? [] : ["Void right post"]), ...(ownL ? [] : ["Void left post"])], spin: spin?.step, slide: slid?.steps }),
+      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, shown: gripParts(grips).map((g) => moved(g, posts.left)), frame: ask.frame, ...(ask.hang ? { hung: ask.hang.bottom, leaves: leavesOf(doors, posts.left, s), rounds: rounds?.wide, ...(slid ? { trays: slid.takes, ...(slid.why ? { noTray: slid.why } : {}), ...(slid.slide ? { slide: slid.slide } : {}) } : {}) } : {}),
       info: {
         doors: doors.length, opening: width - 2 * t, deep: Math.max(...ask.outline.map((p) => p[1])), floor: area(ask.outline),
         goes,
@@ -361,6 +376,37 @@ export function buildVoid(ask, s, metric) {
       },
     };
 
+    /** The tray each level takes, and the trays asked for. @param {Part[]} plain the front's parts with no tray in it */
+    function traysOf(plain) {
+      const z = plain.filter((p) => p.name === "Bottom" || p.name === "Top" || p.name === "Shelf").flatMap((p) => p.copies.map((c) => ({ z: c.at[2], name: deckName(c.name ?? p.name) }))).sort((a, b) => a.z - b.z);
+      const deep = squareDepth(uprights.map((u) => inset({ q: u.start, d: u.dir }, t)), posts.left + t, posts.right - t);
+      /** Levels one height take one tray. @type {Map<number, import("./voidtray.js").Tray | string>} */
+      const known = new Map();
+      const each = z.slice(1).map((d, i) => {
+        const high = d.z - z[i].z - t;
+        const key = Math.round(high * 1e6);
+        if (!known.has(key)) known.set(key, attempt(() => trayFor(s, { width, deep, high, metric })));
+        return /** @type {import("./voidtray.js").Tray | string} */ (known.get(key));
+      });
+      const takes = each.map((x) => (typeof x === "string" ? null : x.inside));
+      const one = /** @type {import("./voidtray.js").Tray | undefined} */ (each.find((x) => typeof x !== "string"));
+      const slide = one && { ...one.slide, x0: one.slide.x0 + posts.left, x1: one.slide.x1 + posts.left };
+      // Why none does, when none does.
+      const why = one ? "" : `${each[0]}`;
+      const on = (ask.inside ?? []).flatMap((x, i) => (x === "tray" ? [i] : []));
+      if (!on.length) return { takes, slide, why };
+      for (const i of on) if (typeof each[i] === "string") return refuse(`Level ${i + 1} from the bottom takes no slide-out tray. ${each[i]}`);
+      const tray = /** @type {import("./voidtray.js").Tray} */ (each[on[0]]);
+      const floors = on.map((i) => z[i].z + t);
+      const made = traysOn(tray, posts.left, floors);
+      const names = made.flatMap((p) => p.copies.map((c) => c.name ?? p.name));
+      /** @type {VoidStep[]} */
+      const steps = [
+        { kind: "strips", pieces: names.filter((n) => / strip$/.test(n)), from: [0, -1, 0], on: on.map((i) => z[i].name), gap: tray.gap },
+        { kind: "tray", pieces: names.filter((n) => !/ strip$/.test(n)), from: [0, -1, 0] },
+      ];
+      return { takes, slide, why, parts: made, steps, off: floors.map((f) => ({ z0: f, z1: f + tray.strip })) };
+    }
     /** The turntable each level takes, and where its middle is. */
     function roundsOf() {
       // Either post may carry the hinges: the hinge side can be changed later.
@@ -381,7 +427,7 @@ export function buildVoid(ask, s, metric) {
     }
     /** The decks from the bottom up: where each is, and its name. */
     function levels() {
-      return rails.map((d) => ({ z: d.at[2], name: d.n === "Bottom" ? VOID_BOTTOM : `Void ${d.n.toLowerCase()}` })).sort((a, b) => a.z - b.z);
+      return rails.map((d) => ({ z: d.at[2], name: deckName(d.n) })).sort((a, b) => a.z - b.z);
     }
     /** The turntables asked for: one size, the least of theirs, so one fits where another did. @param {{ at: V2, wide: number[] }} o */
     function spun({ at, wide }) {
@@ -410,10 +456,10 @@ export function buildVoid(ask, s, metric) {
  * from it. A post slides in from the front, its dados open at the back; then the kick, the filler strips and the doors. No step needs a
  * piece bent, tilted or left out until later (tested: each piece moved in along its way, past every piece already there).
  * @param {{ u: import("./voidplan.js").Upright, name: string }[]} round @param {{ deck: V2[], deep: number }} d a deck, and how far behind the uprights' outer faces its edge is
- * @param {Part[]} parts @param {{ posts: string[], spin?: VoidStep }} o `spin` the turntables' step: the one piece that is tilted, and the one that comes out again
+ * @param {Part[]} parts @param {{ posts: string[], spin?: VoidStep, slide?: VoidStep[] }} o `spin` the turntables' step: the one piece that is tilted, and the one that comes out again; `slide` the trays' steps
  * @returns {VoidStep[]}
  */
-function stepsOf(round, d, parts, { posts, spin }) {
+function stepsOf(round, d, parts, { posts, spin, slide = [] }) {
   const names = (/** @type {RegExp} */ re) => parts.flatMap((p) => p.copies.map((c) => c.name ?? p.name)).filter((n) => re.test(n));
   const backs = round.filter((r) => r.name.startsWith("Void back"));
   const first = (backs.length ? backs : round).reduce((a, b) => (b.u.length > a.u.length + 1e-9 ? b : a));
@@ -437,11 +483,14 @@ function stepsOf(round, d, parts, { posts, spin }) {
     ...names(/^Toe kick$/).map((n) => /** @type {VoidStep} */ ({ kind: "kick", pieces: [n], from: FRONT })),
     // A strip and its cleat are one piece by then, screwed together on the bench.
     ...names(/^Void (left|right) filler$/).map((n) => /** @type {VoidStep} */ ({ kind: "filler", pieces: [n, ...names(new RegExp(`^${n.replace("filler", "cleat")}$`))], from: FRONT })),
+    ...slide,
     ...(spin ? [spin] : []),
     ...names(/door$/i).map((n) => /** @type {VoidStep} */ ({ kind: "door", pieces: [n], from: FRONT })),
   ];
 }
 
+/** "a", "a and b", "a, b and c". @param {string[]} l */
+const listed = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
 /** A piece as a sentence names it: "back 2", "right post". @param {string} n */
 const short = (n) => { const x = n.replace(/^Void /, ""); return `${x[0].toLowerCase()}${x.slice(1)}`; };
 
@@ -470,7 +519,14 @@ export function stepLines(steps, info, say, letter = () => "") {
     else if (s.kind === "kick") out.push(`Glue the ${what[0]} in between, under the bottom.`);
     else if (s.kind === "filler" && what[1]) out.push(`Screw the ${what[1]} to the back of the ${what[0]}, level with it at the door. Slide them in against the post and screw through the post into the cleat.`);
     else if (s.kind === "filler") out.push(`Screw the ${what[0]} on from inside, through the upright behind it.`);
-    else if (s.kind === "turntable") {
+    else if (s.kind === "strips") {
+      const on = (s.on ?? []).map(said);
+      out.push(`Glue ${listed(what)} down on ${listed(on.map((x) => `the ${x}`))}, each against its post and level with the post's front. Screw each to its post, and up through what it stands on near its back end. A pair stands ${say(s.gap ?? 0)} apart, front and back.`);
+    } else if (s.kind === "tray") {
+      const n = new Set(s.pieces.map((p) => /^Tray \d+/.exec(p)?.[0])).size;
+      out.push(`Put ${n > 1 ? "each tray" : "the tray"} together on the bench: its sides on its front, the bottom in from behind, the back on it.`);
+      out.push(`Screw the runners to the strips in the holes there, and a locking device under each front corner of ${n > 1 ? "each" : "the"} tray. Pull the runners out, set ${n > 1 ? "each" : "the"} tray on them and push it closed.`);
+    } else if (s.kind === "turntable") {
       const many = what.length > 1;
       const on = (s.on ?? []).map(said);
       out.push(`Screw a bearing to the middle of ${many ? "each turntable's" : `the ${what[0]}'s`} underside. Over one corner hole of its other plate, drill a hole through the turntable your screwdriver fits in.`);
