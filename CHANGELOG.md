@@ -22,6 +22,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Sending to phones sends the assembly sheets' step pictures. A kitchen too large for one send goes with its steps in words, and Shop Mode says so.
 
+### Changed (Drawer face screws, 2026-12-19)
+
+- Newly matched drawer faces get four mounting screws on 36″ or wider cabinets and tall box fronts. Shallow, narrower drawers get a centered pair. The height cutoff starts at 6″ and is adjustable. Saved rows stay unchanged until switched. Not cut yet.
+
 ### Released (Home Assistant, 2026-12-19)
 
 - Sawpeoko 2026.12.19.1826 includes saved run labels, B1 Pro printing from a local HTTP address, HTTPS phone links and the optional measured drawer fit. See the app changelog for upgrade steps.

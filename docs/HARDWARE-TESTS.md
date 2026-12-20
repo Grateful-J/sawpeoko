@@ -28,6 +28,8 @@ For the 71B3550 in 19.80 mm doors, a 35 × 13 mm cup leaves 6.80 mm at the face.
 
 For a Goldenwarm drawer, choose **Hardware → Match drawer faces** on each applicable cabinet. Confirm actual box thickness first. The setting requires butt joints. The sub-front drops by the measured rear reach including screw heads plus the extra gap, rounded down in height for shop sizes. A shorter box stays shorter. The V20+ trial starts at 20 + 5 mm.
 
+**Screw count** follows each box front after pull clearance. Start with four corner screws for cabinets at least 36″ wide or box fronts at least 6″ tall. For other drawers the pair is centered vertically on the box front and horizontally about its midpoint. The center spacing is half the inside width, capped at 12″. In Hardware, adjust **Two screws below height**. On a previously matched cabinet clear **Keep original screw rows** to switch, then regenerate both pieces together. The two pull screws stay separate.
+
 Leave length at zero to choose the shortest of 1″, 1⅛″ and 1¼″ leaving ⅛″ to ¼″ at the show face. To use a measured #8 washer head, enter the length under the head. Check the displayed pilot depth and remaining wood each time the stock changes. For instance, a 12 mm box and 19.80 mm face would select 1⅛″ and require a 16.575 mm deep pilot. The listed 15 mm cutter cannot reach it. Align the bottom groove with the side grooves when squaring the box. The applied front keeps its full height.
 
 1. Check the **cutting diameter** and confirm the ⅛″ tool is center-cutting and rated to plunge to the pilot depth. The two-piece probe has separate 12 × 14 inch sheets at 11.60 and 19.80 mm. Simulate first. Check tabs and use the correct profile bit for each thickness.
