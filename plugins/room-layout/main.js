@@ -18,7 +18,7 @@
 // nesting: Nesting cuts every cabinet in the model and never a wall. Its sizes are kept in the
 // document by the group's id, so an undo brings back the room it undid with its sizes.
 import { createCorner } from "./cornerblock.js";
-import { cornerFit, cornerNear, cornerOf, keepCorners, roomAfter, sameCorner } from "./cornerfit.js";
+import { backsOn, cornerFit, cornerNear, cornerOf, keepCorners, roomAfter, sameCorner } from "./cornerfit.js";
 import { createVoid } from "./voidblock.js";
 import { VOID_BOTTOM } from "./voidspace.js";
 import { events, model, plugin, storage, ui, units } from "sawhorse";
@@ -1561,7 +1561,7 @@ function refresh() {
       const odd = look.odd.length ? await oddSelected(look.odd) : null;
       voids.selected(room, lastCabs, odd);
       corner.selected(voids.hung(), odd);
-      findings = [...insideFindings(room), ...sketchFindings(room, fmtU), ...voids.findings(room, lastCabs), ...corner.findings(voids.hung(), voids.sure()), ...check(room, lastCabs, fmtU, proj, lastFrames), ...applianceFindings(room, lastCabs, fmtU), ...surveyFindings(room, lastCabs, survey, fmtU)];
+      findings = [...insideFindings(room), ...sketchFindings(room, fmtU), ...voids.findings(room, lastCabs), ...corner.findings(voids.hung(), voids.sure()), ...check(room, lastCabs, fmtU, proj, lastFrames), ...applianceFindings(room, lastCabs, fmtU), ...surveyFindings(room, lastCabs, survey, fmtU, voids.hung().flatMap((f) => { const c = cornerOf(room, f); return c ? [{ name: f.name, spans: backsOn(room, c) }] : []; }))];
       // A run with no cabinet on it says so, with the fill's button (not the run the block at the top is asking about already).
       const asking = fill.shown(room, lastCabs, editRun);
       for (const s of emptySpans(room, lastCabs)) if (s.run !== asking) findings.push({ tone: "info", text: emptyLine(s, fmtU), fill: s });

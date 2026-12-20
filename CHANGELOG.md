@@ -24,7 +24,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Wall studs, 2026-12-19)
 
-- **Wall measurements** take studs: type both edges from a corner. The room check then names each upper that catches too few, one in the middle of a row and two at its end.
+- **Wall measurements** take studs: type both edges from a corner. The room check then names each upper that catches too few, one in the middle of a row and two at its end. A corner upper counts the studs on both its walls.
 
 ### Fixed (Home Assistant labels, 2026-12-19)
 

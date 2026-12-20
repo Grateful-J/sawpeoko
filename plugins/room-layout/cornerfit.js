@@ -282,6 +282,12 @@ export function cornerOf(room, f) {
   return null;
 }
 
+/** Where a corner upper's backs lie on its two walls, from each wall's left end as you face it, for its studs (survey.js). @param {Room} room @param {Corner} c */
+export const backsOn = (room, c) => [{ wall: c.wall, right: c.right }, { wall: c.other, right: !c.right }].map(({ wall, right }) => {
+  const { len } = seg(room.walls, wall);
+  return right ? { wall, from: len - c.reach, to: len } : { wall, from: 0, to: c.reach };
+});
+
 /** Whether two corners are the same one, read from either wall; a Lazy Susan base's place is no upper's. @param {Corner} a @param {Pick<Corner, "wall" | "other">} b */
 export const sameCorner = (a, b) => !a.turn && ((a.wall === b.wall && a.other === b.other) || (a.wall === b.other && a.other === b.wall));
 

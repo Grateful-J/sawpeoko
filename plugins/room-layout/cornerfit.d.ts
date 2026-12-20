@@ -35,6 +35,8 @@ export function widestDoor(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing
 export function inPlace(room: Room, cabs: Cab[], c: Corner): Cab[];
 /** The corner a hung cabinet stands in, or null. */
 export function cornerOf(room: Room, f: Filler): Corner | null;
+/** Where its backs lie on its two walls, from each wall's left end as you face it. */
+export function backsOn(room: Room, c: Corner): { wall: number; from: number; to: number }[];
 export function sameCorner(a: Corner, b: Pick<Corner, "wall" | "other">): boolean;
 /** The room with this corner free. */
 export function without(room: Room, c: Pick<Corner, "wall" | "other">): Room;

@@ -4,13 +4,15 @@
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planVoid, readVoid } from "../../plugins/cabinet-generator/voidbox.js";
-import { BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inPlace, isPlace, keepCorners, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
+import { backsOn, BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inPlace, isPlace, keepCorners, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
 import { IDENTITY, readRoom, type Cab, type Corner, type Room, type V2 } from "../../plugins/room-layout/room.js";
+import { elevation, studFindings, type Feature } from "../../plugins/room-layout/survey.js";
 import type { Filler } from "../../plugins/room-layout/voidspace.js";
 import { hung, kitchen, upper } from "./corner.testkit";
 import { project } from "./void.testkit";
 
 const IN = 0.0254;
+const say = (m: number) => `${Math.round((m / IN) * 100) / 100} in`;
 for (const hand of [1, -1] as const) describe(hand === 1 ? "a corner, the range on the left as you face it" : "the same corner in a mirror", () => {
   const room = kitchen(hand);
   const c = upper(room);
@@ -136,6 +138,20 @@ for (const hand of [1, -1] as const) describe(hand === 1 ? "the room round a cor
     const at = cornerNear(room, [hand * 14 * IN, 10 * IN])!;
     expect([at.wall, at.other].sort()).toEqual([0, 1]);
     expect(cornerNear(room, [hand * 60 * IN, 60 * IN])).toBeNull();
+  });
+
+  it("its backs lie along both walls from the corner, and the studs behind them are counted together", () => {
+    const spans = backsOn(room, c);
+    // The room lies at +x, +y: facing the microwave's wall you look along -y, with +x on your left, so the corner is at its right end.
+    // Facing the window's you look along -x, with the corner on your left. In the mirror it is the other way round.
+    const at = (wall: number) => { const s = spans.find((x) => x.wall === wall)!; return [s.from / IN, s.to / IN].map((v) => +v.toFixed(4)); };
+    const [range, sink] = hand === 1 ? [[94.75, 120], [0, 25.25]] : [[0, 25.25], [114.75, 140]];
+    expect([at(0), at(1)].map((x) => x.join())).toEqual([range, sink].map((x) => x.join()));
+    // A stud `u` from the corner to its centre, measured from that end of the wall.
+    const stud = (wall: number, u: number): Feature => ({ kind: "stud", label: "Stud", wall, line: elevation(room, wall).line, movable: false, width: 1.5 * IN, height: 0, x: (u - 0.75) * IN, y: 0, right: at(wall)[0] !== 0, ceiling: false, across: -1, up: 0 });
+    const said = (...studs: Feature[]) => studFindings(room, [], studs, say, [{ name: "Corner upper 1", spans }]).map((f) => f.text);
+    expect(said(stud(0, 10), stud(1, 10))).toEqual([]);
+    expect(said(stud(0, 10), stud(1, 40))).toEqual(["Corner upper 1 catches 1 stud and needs 2. Add blocking in the wall behind it."]);
   });
 
   it("the uppers that hang there are the ones it takes the place of", () => {
