@@ -3198,14 +3198,14 @@ async function listVoids() {
   return list.map((v) => ({
     id: v.id, name: v.name, by: v.by, outline: v.foot, wall: v.ask.wall, width: v.ask.width, turn: v.ask.turn, fillers: v.ask.fillers, shelves: v.ask.shelves, hinge: v.ask.hinge,
     height: v.world.translation[2] + v.sizes.height, proud: doorThick(v.sizes) + doorStandOff(v.sizes),
-    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]], ...(v.ask.hang ? { bottom: v.world.translation[2], tall: v.sizes.height, open: !!v.ask.hang.open, ...(v.ask.inside ? { inside: v.ask.inside } : {}), ...doorsAndTrays(v) } : {}),
+    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]], ...(v.ask.hang ? { bottom: v.world.translation[2], tall: v.sizes.height, open: !!v.ask.hang.open, ...(v.ask.inside ? { inside: v.ask.inside } : {}), ...(v.ask.hang.pull ? { pull: v.ask.hang.pull } : {}), ...doorsAndTrays(v) } : {}),
   }));
 }
 
 /** What of one that hangs swings or slides out past what stands beside it. @param {Pick<Awaited<ReturnType<typeof voidsIn>>["list"][number], "ask" | "sizes" | "metric">} v */
 function doorsAndTrays(v) {
   const p = buildVoid(v.ask, v.sizes, v.metric);
-  return { leaves: p.leaves ?? [], ...(p.slide ? { slide: p.slide } : {}) };
+  return { leaves: p.leaves ?? [], ...(p.slide ? { slide: p.slide } : {}), ...(p.pulled ? { pulled: p.pulled } : {}) };
 }
 
 /** "make-void": one new filler, or (`replace`) one of ours made again in its place, with its name. @param {unknown} data */

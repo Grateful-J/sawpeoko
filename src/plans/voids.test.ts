@@ -124,6 +124,35 @@ describe("a void filler's sheet", () => {
     if (dir) { mkdirSync(dir, { recursive: true }); for (const f of planFiles(input)) writeFileSync(`${dir}/tray ${f.name}`, f.bytes); }
   });
 
+  it("a pull-out is one rectangle between its two strips, its front lettered with the door over it, and how it goes in", () => {
+    const pulling: Space = { ...corner, hang: { ...corner.hang!, pull: 18 } };
+    const of = (inside: string[], space = pulling) => withFillers([space], { inside }, { drawerThickness: 0.0116 });
+    const box = { x: MARGIN, y: 80, w: 300, h: 250 };
+    for (const [inside, under] of [[["pullout", "turntable", "shelf"], "Circle: turntable. Rectangle: pull-out."], [["pullout", "tray", "shelf"], "The rectangle is a pull-out, tray over it."], [["pullout", "shelf", "shelf"], "The rectangle is a pull-out."]] as const) {
+      const input = of([...inside]);
+      const [v] = voidFacts(input);
+      const letter = (n: string) => v.parts.find((p) => p.name === n)!.letter;
+      const shapes = topView(v, box);
+      const letters = shapes.filter((s): s is Extract<Shape, { k: "text" }> => s.k === "text");
+      expect(letters.map((l) => l.s)).toContain(`${letter("Door")} over ${letter("Drawer front")}`);
+      expect(letters.filter((s) => s.tag === "letter Runner strip")).toHaveLength(2);
+      expect(letters.filter((s) => /letter (Drawer|Tray)/.test(s.tag ?? ""))).toEqual([]);
+      letters.forEach((a, i) => letters.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.tag} and ${b.tag}`).toBeGreaterThan(9)));
+      const pages = planPages(input).assembly.slice(planPages(lKitchen()).assembly.length);
+      const said = texts(pages).map((t) => t.s).join(" ");
+      expect(said).toContain(under);
+      // Every piece is in the parts list, and how the pull-out goes together, in and last its front.
+      for (const n of ["Drawer side", "Drawer sub-front", "Drawer back", "Drawer bottom", "Drawer shelf", "Drawer rail", "Drawer front"]) expect(said, n).toContain(n);
+      expect(said).toContain("Put the pull-out together on the bench");
+      expect(said).toContain("563H3810B");
+      for (const t of texts(pages)) expect(t.y).toBeLessThan(PAGE[1]);
+      const dir = process.env.SAWHORSE_PLANS_OUT;
+      if (dir) { mkdirSync(dir, { recursive: true }); for (const f of planFiles(input)) writeFileSync(`${dir}/pull ${inside[1]} ${f.name}`, f.bytes); }
+    }
+    const without = texts(planPages(of(["shelf", "shelf", "turntable"], corner)).assembly).map((t) => t.s).join(" ");
+    expect(without).not.toMatch(/Put the pull-out together|ectangle|[A-Z] over [A-Z]/);
+  });
+
   it("the view from above: each standing piece where it stands, and every letter inside the box", () => {
     for (const v of facts) {
       const box = { x: MARGIN, y: 80, w: 300, h: 250 };

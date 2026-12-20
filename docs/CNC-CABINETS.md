@@ -698,6 +698,15 @@ Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made f
 - It comes straight out. Where it would meet the microwave or a cabinet beside the front, there is none to pick.
 - The drawer sheet must suit the runners: one that reads under 11.5 mm is refused, as it is for a drawer.
 
+**Pull-out below, door above** (`pullout.js`, the same [runner sources](research/pullout-pantry-sources.md)): the bottom level comes straight out on a front of its own, as wide as the door over it and cut from the same sheet, with the usual gap between them.
+
+- The line between the two fronts is in the middle of the shelf between them. It starts level with the top of the microwave or hood beside it, or with the bottom of a cabinet hung higher beside it, when that is in the cabinet's middle third. Else it starts at 18 in and at most half the cabinet, a starting value.
+- Behind the front is the trash pull-out's drawer box with a shelf where that has its bins: two open levels, reached from both sides, with a lip along each. Its sides are 2 1/2 in (65 mm) tall and each level at least 5 in, both starting values; with less height there is one level.
+- It runs on two strips on the cabinet's bottom, as a slide-out tray does, with the same limits: the drawer sheet must suit the runners.
+- Its front has the project's drawer pull: an edge pull on its top edge, or holes near its top. Behind an edge pull the box stops 25 mm under the front's top: the 20 mm the shop measured on the pull's rear flange and 5 mm for handling, a starting value.
+- The shelf goes in a dado in the sub-front and through a slot in the back, so no part is turned over on the router.
+- The fronts are narrowed together until the door swings clear and the pull-out comes out clear.
+
 **How far it reaches** (Room layout, `cornerfit.js`): along both walls to the nearest thing at its height, less what is left beside it, down to the quarter inch (5 mm). Where both walls are longer, 24 in; where what would be left is too little for another cabinet, all of it, as far as a 24 in door goes.
 
 | Left beside | Starts at | Notes |
@@ -711,9 +720,10 @@ Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made f
 
 | Control | What it does |
 |---|---|
-| Front | **One wide door**, **Open shelves**, or **Plan only, no parts** (the Diagonal and L-shaped planner). |
+| Front | **One wide door**, **Pull-out below, door above**, **Open shelves**, or **Plan only, no parts** (the Diagonal and L-shaped planner). |
 | Along each wall | As big as fits until you type one. Too far is refused, with the reach that fits on a button. |
 | Bottom level, Level 2 ... | **Turntable** or **Slide-out tray**, each with its size, or **Plain shelf**. Behind a door each level with room for one starts with a turntable; open shelves start plain. |
+| Pull-out's front, high | With a pull-out: how high over the cabinet's bottom its front ends. A height that cannot be made says why, with the nearest that can on a button. |
 | Hinge side | **Widest door** tries both sides. |
 | Depth | In line with the upper it comes to, measured from the wall. With none beside it, the project's. |
 | Make it | Says which uppers it takes the place of. They go in the same step, so one undo brings them back. |
@@ -722,7 +732,7 @@ Then the room keeps its place: the runs beside it are cut back to it, and what i
 
 **The check holds it to the room.** A microwave moved or deeper, so that the door meets it or passes too near: an error, with **Make its door fit**. A neighbour's edge pull the door stops on: an error short of 90 degrees, else a warning, and the neighbour wants its hinges on the corner side. Pulls count only where they are drawn.
 
-Trays a microwave or a neighbour moved since would now stop: an error that names it. Pick a turntable or a plain shelf there.
+Trays a microwave or a neighbour moved since would now stop: an error that names it. Pick a turntable or a plain shelf there. A pull-out is held the same way, and **Make its door fit** narrows it with its door.
 
 **Left where it hangs**: fillers, backs or anything else still standing there is named, as it may still be cut. One press selects it, unless it is in a group: then it says which, since selecting it would select the whole group.
 
