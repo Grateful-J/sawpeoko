@@ -493,7 +493,7 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
               </li>}
               {p.wallData?.rooms != null && <li>
                 <Deferred what="Room checks" fallback={<span>Checking room…</span>} fail={setNotice}>
-                  <ProjectRoomCheck data={p.wallData} metric={metric} />
+                  <ProjectRoomCheck data={p.wallData} metric={metric} rounding={p.rounding} />
                 </Deferred>{" "}
                 <button type="button" className="linkish" onClick={() => showWalls(true)}>Check wall measurements</button></li>}
               {s.cnc && <li>Confirm the installed tools and workholding. Simulate in Carbide Create before cutting.</li>}
