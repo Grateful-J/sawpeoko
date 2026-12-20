@@ -1,7 +1,7 @@
 import type { Cab, Corner, Room, Run, V2 } from "./room.js";
 import type { Filler } from "./voidspace.js";
 /** Where a corner upper stops on one wall: what is there, how far from the corner it starts, and how much is left beside it (metres). */
-export interface Stop { name: string; at: number; spare: number; deep?: number }
+export interface Stop { name: string; at: number; spare: number; row?: true; deep?: number }
 export interface Side { wall: number; stop: Stop; inWay: Cab[] }
 /** How far it reaches along both walls, each wall's stop, and what is left past it (0: nothing worth a cabinet). */
 export interface Fit { reach: number; sides: [Side, Side]; rest: [number, number] }
@@ -34,6 +34,8 @@ export function clears(s: Swing): boolean;
 export function widestDoor(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing[], metric: boolean): { leaf: Leaf; strip: number; swing: Swing } | null;
 /** The run of uppers that starts nearest a corner on either wall, or null. */
 export function nearestUppers(room: Room, c: Pick<Corner, "wall" | "other" | "right">): Run | null;
+/** The depth, height and bottom an upper in a corner starts from: the uppers beside it, else `uppers`. */
+export function likeBeside(room: Room, cabs: Cab[], at: Pick<Corner, "wall" | "other" | "right">, uppers: { depth: number; height: number; bottom: number }, metric: boolean): { depth: number; height: number; bottom: number };
 /** Something in the model that is no cabinet and no part of the room. */
 export interface Piece { kind: "instance" | "solid"; id: number; name: string; inside?: string; boxes: { min: number[]; max: number[] }[] }
 export function piecesOf(nodes: { id: number; kind: string; name?: string | null; label: string; parent?: number | null; tag?: string | null }[], solids: { id: number; name?: string | null; parent?: number | null; visible: boolean; tag?: string | null; min: number[]; max: number[] }[], ours: Set<number | null>, tags: string[]): Piece[];

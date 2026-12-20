@@ -4,7 +4,7 @@
 // door is, from the Cabinet generator (voidbox.js), asked once for each question. The door is swung here past what stands round it, and is made
 // only as wide as opens: what is pressed is worked out again at the press, never taken from what was shown before. A corner upper is kept by the
 // Cabinet generator with the void fillers (voidblock.js reads them); the room keeps its place. Unit-tested in src/plugins/room-cornerblock.test.ts.
-import { clears, cornerAsk, cornerFit, cornerOf, doorThings, inItsPlace, inPlace, isPlace, NARROWEST, nearestUppers, pullThings, sameCorner, step, supposed, swing, WIDEST, widestDoor, without } from "./cornerfit.js";
+import { clears, cornerAsk, cornerFit, cornerOf, doorThings, inItsPlace, inPlace, isPlace, likeBeside, NARROWEST, pullThings, sameCorner, step, supposed, swing, WIDEST, widestDoor, without } from "./cornerfit.js";
 import { CABINETS } from "./fillrun.js";
 import { cornerProblem, TOL, wallName } from "./room.js";
 import { MAKE, OFFERS } from "./voidblock.js";
@@ -70,14 +70,7 @@ export function createCorner(host) {
   const known = new Map();
 
   /** The numbers a corner upper starts from: the uppers already beside it, else the project's. @param {Pick<Corner, "wall" | "other" | "right">} at */
-  const beside = (at) => {
-    const { room, cabs } = host.now();
-    const { depth } = host.uppers();
-    const { height, bottom } = nearestUppers(room, at) ?? host.uppers();
-    // In line with the upper it comes to, when it comes to one. A run's own depth has its doors in it, and says nothing here.
-    const stops = cornerFit(room, cabs, { ...at, depth, height, bottom }, host.metric())?.sides.map((s) => s.stop) ?? [];
-    return { depth: stops.find((s) => s.deep)?.deep ?? depth, height, bottom };
-  };
+  const beside = (at) => likeBeside(host.now().room, host.now().cabs, at, host.uppers(), host.metric());
   /** Its reach as the room has it now. @param {Corner} c */
   const fitted = (c) => {
     const { room, cabs } = host.now();
