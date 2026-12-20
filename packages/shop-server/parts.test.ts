@@ -391,6 +391,21 @@ describe("pictures", () => {
     expect(fit).toContain('href="#guide-runners"');
   });
 
+  it("show a piece's banded edges and laminate between its place and its hardware, and refuse work with no name", async () => {
+    const trimmed = (over: object = {}) => {
+      const b = drawn();
+      Object.assign((b.cabinets[0].places as Record<string, unknown>[])[0], { trim: { pic: 1, marks: [[20, 30, "front"]], says: ["Edge band on the front edge", "After assembly: laminate the <outer> face"], ...over } });
+      return b;
+    };
+    const store = partsStore(join(dir, "trim"));
+    await store.send(job([part(1, { tag: "2b" })], { book: trimmed() }));
+    const html = cardHtml((await store.find(code(1)))!);
+    expect([...html.matchAll(/<figure id="([^"]+)"/g)].map((m) => m[1])).toEqual(["where", "trim", "fit", "step-2"]);
+    expect(html).toContain("<b>Edge band on the front edge</b><p>After assembly: laminate the &#60;outer&#62; face</p>");
+    for (const says of [[], "x", [5], [""], Array(6).fill("a")]) expect(refusal(trimmed({ says })), JSON.stringify(says)).toThrow(/piece's edges/);
+    expect(refusal(trimmed({ pic: 9 }))).toThrow(/names a picture that was not sent/);
+  });
+
   /** The book with a drawing for its guide, on a piece nothing is drilled in. */
   const guided = (over: object = {}) => {
     const b = drawn();

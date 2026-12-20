@@ -12,6 +12,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The hardware guides on a card open with the paper's drawing: the locking devices, the drawer faces and the runner hook. A drawer's box front and bottom show how the locking devices lie, with the wrong screw crossed out in red.
 
+- A banded or laminated piece shows its edges and faces in amber, and says when a side is laminated only after assembly.
+
 - **Assembly steps** in Shop Mode show the same pictures: where the found piece goes, each step, and the hardware drawings.
 
 - The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.

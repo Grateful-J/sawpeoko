@@ -2,15 +2,16 @@
 // line of words, where each of its pieces ends up, the nest labels of the pieces each step puts in, and the hardware guides,
 // for a scanned part's card. Made from the same input and the same functions as Assembly sheets.pdf, so the phone and the
 // paper show the same. Pure and read only.
-import { piecesOf, type Piece } from "../fit/pieces";
+import { pieceBounds, piecesOf, type Piece } from "../fit/pieces";
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
 import { labelOf } from "./assemblyPages";
+import { edgeWork } from "./edgeWork";
 import { factsOf } from "./facts";
 import { guidesFor, type GuideId } from "./hardwareGuide";
 import { matchPieces, nestPieces, stepTags } from "./nestmatch";
 import { spotsOf, spotWords } from "./hardwareSpots";
-import { fitPicture, guidePicture, placePictures, stepPicture, type Mark } from "./phonePictures";
+import { fitPicture, guidePicture, placePictures, stepPicture, trimPicture, type Mark } from "./phonePictures";
 import { buildSteps, type GuideRefs } from "./steps";
 import { lengths } from "./units";
 
@@ -32,6 +33,8 @@ export interface PhonePlace {
   name: string;
   pic: number;
   at: [number, number];
+  /** Its edge bands and laminate: the picture of the face to look at, its labels, and the work in words. */
+  trim?: { pic: number; marks: Mark[]; says: string[] };
   /** The hardware that goes on it, where its holes are: the picture of that face, its labels, what it is and the guides. */
   fit?: { pic: number; marks: Mark[]; says: string; guides: GuideId[] };
   /** The guides for hardware that goes on it where nothing is drilled: the locking devices under a drawer's front. */
@@ -148,6 +151,15 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
       const { pic, marks } = fitPicture(p, spots);
       return spots.length && pic.length ? { pic: keep(pic), marks, says: spotWords(spots), guides: guideIds.filter((id) => spots.some((x) => x.guide === id)) } : undefined;
     };
+    const bounds = pieces3d.map(pieceBounds);
+    const middle = [0, 1, 2].map((n) => (Math.min(...bounds.map((b) => b.lo[n])) + Math.max(...bounds.map((b) => b.hi[n]))) / 2);
+    const trimOf = (p: Piece): PhonePlace["trim"] => {
+      const part = fact.plan!.parts.find((x) => x.copies.some((c) => (c.name ?? x.name) === p.name));
+      const work = part && edgeWork(p, part, fact.sizes!, middle);
+      if (!work) return undefined;
+      const { pic, marks } = trimPicture(p, work.trim);
+      return pic.length ? { pic: keep(pic), marks, says: work.says } : undefined;
+    };
     /** The two pieces a locking device lies against: the drawer's bottom, and its box's front. */
     const locked = (p: Piece) => guideIds.includes("locks") && /^(Drawer|Tray) \d+ (sub-front|bottom|front)$/i.test(p.name) &&
       !(/ front$/i.test(p.name) && pieces3d.some((q) => q.group === p.group && /sub-front$/i.test(q.name)));
@@ -155,7 +167,8 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
       const its = copyTags.get(p.name) ?? [];
       const { pic, at } = whole.of(p);
       const fit = its.length ? fitOf(p) : undefined;
-      return its.length && pic.length ? [{ tags: its, name: plain(p.name, SHORT), pic: keep(pic), at, ...(fit ? { fit } : {}), ...(locked(p) ? { how: ["locks" as const] } : {}) }] : [];
+      const trim = its.length ? trimOf(p) : undefined;
+      return its.length && pic.length ? [{ tags: its, name: plain(p.name, SHORT), pic: keep(pic), at, ...(trim ? { trim } : {}), ...(fit ? { fit } : {}), ...(locked(p) ? { how: ["locks" as const] } : {}) }] : [];
     });
     out.push({
       cab: cab || "Cabinet", steps, guides: guideIds,

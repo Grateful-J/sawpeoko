@@ -14,7 +14,7 @@ export { cardHtml, missingHtml } from "./card.mjs";
 /** @typedef {{ scan: string; role: string; name: string; cab?: string; tag?: string; ref?: string; size?: string; stock?: string; face?: string; band?: string; grain?: string; rack?: string; bag?: string; state?: string; map?: SheetMap }} Part */
 /** @typedef {[x: number, y: number, label: string]} Mark */
 /** @typedef {{ title: string; text: string; tags: string[]; pic?: number; marks?: Mark[]; guides?: string[] }} Step */
-/** @typedef {{ tags: string[]; name: string; pic: number; at: [number, number]; fit?: { pic: number; marks: Mark[]; says: string; guides: string[] }; how?: string[] }} Place */
+/** @typedef {{ tags: string[]; name: string; pic: number; at: [number, number]; trim?: { pic: number; marks: Mark[]; says: string[] }; fit?: { pic: number; marks: Mark[]; says: string; guides: string[] }; how?: string[] }} Place */
 /** @typedef {{ cab: string; steps: Step[]; guides: string[]; whole?: number; places?: Place[]; pics?: string[][] }} Cabinet */
 /** @typedef {{ id: string; title: string; what: string; tools: string[]; screws: string[]; steps: string[]; right: string[]; source: string; drawing?: { pic: string[]; marks: Mark[]; key: string[]; wrong: number[] } }} Guide */
 /** @typedef {{ cabinets: Cabinet[]; guides: Guide[] }} Book */
@@ -190,8 +190,10 @@ export function bookable(input) {
       const at = q.at;
       if (!Array.isArray(at) || at.length !== 2 || !whole(at[0], PIC_W) || !whole(at[1], PIC_H)) return refuse("A piece has no place in its cabinet's picture.");
       const f = /** @type {Record<string, unknown> | undefined} */ (q.fit && typeof q.fit === "object" ? q.fit : undefined);
+      const t = /** @type {Record<string, unknown> | undefined} */ (q.trim && typeof q.trim === "object" ? q.trim : undefined);
       return /** @type {Place} */ ({
         tags: tagsOf(q.tags, "piece", "A piece's label is not a label."), name: plain(q.name, "piece's name"), pic: picture(q.pic), at: [at[0], at[1]],
+        ...(t ? { trim: { pic: picture(t.pic), marks: marksOf(t.marks), says: Array.isArray(t.says) && t.says.length && t.says.length <= 5 ? t.says.map((x) => plain(x, "piece's edges")) : refuse("A piece's edges and faces are not named.") } } : {}),
         ...(f ? { fit: { pic: picture(f.pic), marks: marksOf(f.marks), says: plain(f.says, "piece's hardware"), guides: named(f.guides, "piece") } } : {}),
         ...(q.how === undefined ? {} : { how: named(q.how, "piece") }),
       });

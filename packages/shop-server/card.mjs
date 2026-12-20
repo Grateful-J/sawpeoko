@@ -14,7 +14,7 @@
 export const PIC_W = 680;
 export const PIC_H = 600;
 /** One shape of a picture: a letter for how it is drawn (the style below), then an outline of moves, lines and numbers only. */
-export const SHAPE = /^[a-n]M[MLlhvz\d -]{3,8000}$/;
+export const SHAPE = /^[a-o]M[MLlhvz\d -]{3,8000}$/;
 
 /** The bench's words for a piece, each with the sign on its button. */
 export const CONDITIONS = /** @type {const} */ ({ Open: "○", Complete: "✓", Broken: "✕", "Needs re-pass": "↻" });
@@ -57,7 +57,7 @@ svg{width:100%;display:block}
 .pic .a{fill:#f8f8f6}.pic .b{fill:#e8e8e5}.pic .c,.pic .d{fill:#d6d6d2}
 .pic .e,.pic .f,.pic .g{stroke:#191919;stroke-width:1.1}
 .pic .e{fill:#ffe2aa}.pic .f{fill:#facd82}.pic .g,.pic .h{fill:#ecb662}
-.pic .d,.pic .h,.pic .k,.pic .l{stroke:none}.pic .l{fill:#191919}.pic .m{fill:none;stroke:#191919;stroke-width:3}.pic .n{fill:#fff}
+.pic .d,.pic .h,.pic .k,.pic .l{stroke:none}.pic .l{fill:#191919}.pic .m{fill:none;stroke:#191919;stroke-width:3}.pic .n{fill:#fff}.pic .o{fill:#facd82;stroke:#facd82}
 .pic .i,.pic .j{fill:none;stroke:#be3723;stroke-width:3}.pic .j{stroke-width:7}.pic .k{fill:#be3723}
 .over{opacity:.82}
 .mark rect{fill:#fff;stroke:#191919;stroke-width:1.5}.mark text{font:700 30px system-ui,sans-serif;text-anchor:middle}
@@ -170,6 +170,12 @@ function assemblyHtml(book, cab, pics, tag, size) {
     const [x, y] = place.at;
     figures.push(`<figure id="where">${picture(`${shapes(whole)}<g class="over">${shapes(pics[place.pic])}</g>${mark(x, y, place.tags.join(", "), true)}`, `${place.name} in ${cab.cab}`)}` +
       `<figcaption><span class="n">Where it goes</span>${size ? `<b>${esc(size)}</b>` : ""}</figcaption></figure>`);
+  }
+  const trim = place?.trim;
+  if (trim && pics[trim.pic]) {
+    const [first, ...more] = trim.says;
+    figures.push(`<figure id="trim">${picture(shapes(pics[trim.pic]) + trim.marks.map(([x, y, t]) => mark(x, y, t, false)).join(""), `${trim.says.join(". ")}: ${place.name}`)}` +
+      `<figcaption><span class="n">Edges and faces</span><b>${esc(first ?? "")}</b>${more.map(m => `<p>${esc(m)}</p>`).join("")}</figcaption></figure>`);
   }
   const fit = place?.fit;
   if (fit && pics[fit.pic]) {

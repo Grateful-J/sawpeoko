@@ -61,7 +61,7 @@ describe("phoneBook", () => {
         }
       }
       for (const shape of c.pics!.flat()) {
-        const at = /^[a-l]M(-?\d+)[ ]?(-?\d+)/.exec(shape)!;
+        const at = /^[a-o]M(-?\d+)[ ]?(-?\d+)/.exec(shape)!;
         expect(Number(at[1]) >= 0 && Number(at[1]) <= PIC_W && Number(at[2]) >= 0 && Number(at[2]) <= PIC_H, shape).toBe(true);
       }
     }
@@ -131,13 +131,24 @@ describe("phoneBook", () => {
       expect(Object.keys(words).sort()).toEqual(["id", "right", "screws", "source", "steps", "title", "tools", "what"]);
       expect(!!drawing).toBe(!!paper[i].drawing);
       if (!drawing) continue;
-      for (const s of drawing.pic) expect(s).toMatch(/^[a-n]M[MLlhvz\d -]{3,8000}$/);
+      for (const s of drawing.pic) expect(s).toMatch(/^[a-o]M[MLlhvz\d -]{3,8000}$/);
       const numbers = drawing.marks.map(([, , t]) => t).filter((t) => /^\d+$/.test(t));
       expect(numbers).toEqual(drawing.key.map((_, n) => String(n + 1)));
       for (const [x, y] of drawing.marks) expect(x >= 0 && x <= PIC_W && y >= 0 && y <= PIC_H).toBe(true);
     }
     const ids = new Set(book.guides.map((g) => g.id));
     for (const c of book.cabinets) for (const id of c.guides) expect(ids.has(id)).toBe(true);
+  });
+
+  it("shows a piece's banded edges and laminate, and nothing for one with neither", () => {
+    expect(book.cabinets.some((c) => c.places?.some((p) => p.trim))).toBe(false);
+    const banded = phoneBook(nestedKitchen({ band: true, endLeft: "laminate", endLaminate: 0.0009 })).book;
+    const [base2] = banded.cabinets.filter((c) => c.cab === "Base 2");
+    const says = Object.fromEntries(base2.places!.flatMap((p) => (p.trim ? [[p.name, p.trim.says]] : [])));
+    expect(says["Left side"]).toEqual(["Edge band on the front edge", "After assembly: laminate the outer face"]);
+    expect(says["Right side"]).toEqual(["Edge band on the front edge"]);
+    expect(says.Back).toBeUndefined();
+    for (const p of base2.places!) if (p.trim) expect(base2.pics![p.trim.pic].some((s) => s.startsWith("g"))).toBe(true);
   });
 
   it("shows the locking devices on the two pieces they lie against, and the wrong screw as wrong", () => {

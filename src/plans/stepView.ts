@@ -185,12 +185,24 @@ export function placeView(all: Piece[], box: Box): { shapes: Shape[]; of: (p: Pi
 const DOT = 0.009;
 const dot = ([u, v]: P2, dia: number): P2[] => Array.from({ length: 12 }, (_, i): P2 => [u + (Math.max(dia, DOT) / 2) * Math.cos((i * Math.PI) / 6), v + (Math.max(dia, DOT) / 2) * Math.sin((i * Math.PI) / 6)]);
 
+/** What is glued on a piece besides hardware (edgeWork.ts): the face to look at, its edge bands as boxes, and whether the face
+ * is laminated. */
+export interface Trim {
+  axis: 0 | 1 | 2;
+  toward: 1 | -1;
+  bands: readonly Piece["solids"][number][];
+  faced: boolean;
+}
+/** A band is a millimetre thick: drawn this wide, so it is seen. In points. */
+const BAR = 4;
+
 /** One face of a piece, square on and with its top up, as someone holding it sees it: its cuts, the hardware that goes on it
  * in amber with the holes drilled for it, each kind named once, and the edge that faces the front of the cabinet (the top
- * edge of a door or a front, which has no front edge). Every spot must be on the one face. */
-export function faceView(p: Piece, spots: readonly Spot[], box: Box, size: number): Shape[] {
-  if (!spots.length) return [];
-  const { axis, toward } = spots[0];
+ * edge of a door or a front, which has no front edge). Every spot must be on the one face. With `trim`, that face with its
+ * banded edges, and itself when it is laminated, in amber. */
+export function faceView(p: Piece, spots: readonly Spot[], box: Box, size: number, trim?: Trim): Shape[] {
+  if (!spots.length && !trim) return [];
+  const { axis, toward } = trim ?? spots[0];
   const [u, v] = across(axis);
   // Looking at the face, its first axis runs to the right or the left: at a side's inside, a door's back, a bottom's top.
   const way = axis === 1 ? -toward : toward;
@@ -206,14 +218,35 @@ export function faceView(p: Piece, spots: readonly Spot[], box: Box, size: numbe
   const at = ([x, y]: P2): P2 => [box.x + box.w / 2 + way * (x - mid[0]) * k, box.y + box.h / 2 - (y - mid[1]) * k];
   const area = (r: V3[]) => r.reduce((n, q, i) => { const next = r[(i + 1) % r.length]; return n + q[u] * next[v] - next[u] * q[v]; }, 0);
   // Newell's normal along the face's axis is this area, its sign turned for the middle axis.
-  const faces = mesh.faces.flatMap((f) => {
+  const all = mesh.faces.flatMap((f) => {
     const rings = f.map((r) => r.map((i) => points[i]));
     if (!rings[0].every((q) => Math.abs(q[axis] - rings[0][0][axis]) < 1e-7) || Math.sign(area(rings[0])) !== (axis === 1 ? -toward : toward)) return [];
     const big = (r: V3[]) => [u, v].some((n) => Math.max(...r.map((q) => q[n])) - Math.min(...r.map((q) => q[n])) >= HOLE_MIN);
-    return big(rings[0]) ? [{ c: rings[0][0][axis] * toward, rings: rings.filter(big) }] : [];
+    return [{ c: rings[0][0][axis] * toward, small: !big(rings[0]), rings: rings.filter((r, i) => !i || big(r)) }];
   }).sort((x, y) => x.c - y.c);
-  const top = Math.max(...faces.map((f) => f.c));
-  const out: Shape[] = faces.map((f) => poly(f.rings.map((r) => r.map((q) => at([q[u], q[v]]))), { fill: f.c > top - 1e-6 ? THERE[0] : THERE[2], stroke: GRAY, width: 0.3, tag: "there" }));
+  const top = Math.max(...all.map((f) => f.c));
+  // A small face below the top is the floor of a drilled hole, drawn with its hardware; one level with it is a corner of the face.
+  const faces = all.filter((f) => !f.small || f.c > top - 1e-6);
+  const flat = (f: (typeof faces)[number]) => f.rings.map((r) => r.map((q) => at([q[u], q[v]])));
+  // A laminated face is one sheet: the outline of all its parts first, then each in amber over it, so that the seams where the
+  // mesh is divided (at the dadoes of its other side) do not show as cuts.
+  const [sheet, rest] = [faces.filter((f) => trim?.faced && f.c > top - 1e-6), faces.filter((f) => !trim?.faced || f.c <= top - 1e-6)];
+  const out: Shape[] = [
+    ...rest.map((f) => poly(flat(f), { fill: f.c > top - 1e-6 ? THERE[0] : THERE[2], stroke: GRAY, width: 0.3, tag: "there" })),
+    ...sheet.map((f) => poly(flat(f), { stroke: INK, width: 1.5, tag: "ink" })),
+    ...sheet.map((f) => poly(flat(f), { fill: NEW[1], stroke: NEW[1], width: 0.5, tag: "faced" })),
+  ];
+  for (const { mesh: band, at: from } of trim?.bands ?? []) {
+    const span = (n: number) => { const q = band.positions.map((r) => r[n] + from[n]); return [Math.min(...q), Math.max(...q)]; };
+    const [a, c] = [at([span(u)[0], span(v)[0]]), at([span(u)[1], span(v)[1]])];
+    const [x0, x1, y0, y1] = [Math.min(a[0], c[0]), Math.max(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[1], c[1])];
+    // Wider outward only, off the wood: the side of the picture's middle it is on says which way that is.
+    const tall = x1 - x0 < y1 - y0;
+    const [cx, cy] = at(mid as P2);
+    const [l, r] = tall ? (x0 < cx ? [x1 - BAR, x1] : [x0, x0 + BAR]) : [x0, x1];
+    const [t, d] = tall ? [y0, y1] : y0 < cy ? [y1 - BAR, y1] : [y0, y0 + BAR];
+    out.push(poly([[[l, t], [r, t], [r, d], [l, d]]], { fill: NEW[2], stroke: INK, width: 0.5, tag: "band" }));
+  }
   const taken: Box[] = [];
   const label = (words: string, [x, y]: P2) => {
     const tw = textWidth(words, size, true) + size * 0.7;

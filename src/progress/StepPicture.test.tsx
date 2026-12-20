@@ -24,7 +24,7 @@ describe("StepPicture", () => {
     const card = readFileSync("packages/shop-server/card.mjs", "utf8");
     const app = readFileSync("src/progress/Production.css", "utf8");
     const letters = (css: string, each: RegExp) => [...new Set([...css.matchAll(each)].map((m) => m[1]))].sort().join("");
-    expect(letters(app, /\.([a-z])(?=[{,)])/g)).toBe("abcdefghijklmn");
-    expect(letters(card, /\.pic \.([a-z])(?=[{,)])/g)).toBe("abcdefghijklmn");
+    expect(letters(app, /\.([a-z])(?=[{,)])/g)).toBe("abcdefghijklmno");
+    expect(letters(card, /\.pic \.([a-z])(?=[{,)])/g)).toBe("abcdefghijklmno");
   });
 });
