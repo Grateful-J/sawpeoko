@@ -4,6 +4,38 @@ What hardware was tried against what the files cut, how it went, and what was do
 
 **2026-12-16:** the owner cut the [hardware board](#the-hardware-board) and laid the hardware on it: "everything looks locked in and good". No sizes were sent back, so a line passed on that board is a fit, not a measurement.
 
+## V20+ stock
+
+Owner’s caliper readings on 2026-12-19. In Project setup → Stock choose **Use V20+ birch measurements**. Check the sheet in hand before applying. Saved projects retain their previous measurements until edited.
+
+| Use | Measured mm |
+|---|---:|
+| ¾″ plain birch | 18.45 |
+| ¾″ laminated on both faces, total | 19.80 |
+| Loose laminate, per sheet | 1.00–1.05 |
+| ½″ birch | 11.40 |
+| ¼″ birch | 5.40 |
+
+Measure the actual loose laminate. The two finished sheets have independent readings. Adding two skins to 18.45 would oversize the front. The [563H table](research/dado-vs-dowel-sources.md) stops at 12 mm. The second reading was about 11.60 mm. At 11.40 mm the US drawer and tray planner refuses the sides. At 11.60 mm the planner allows a trial, but the #214 leaves too little wood for tabs. Check the ¼″ compression profile on box stock and verify runner fit separately. Do not substitute a rounded thickness to generate cuts.
+
+### Offcut check on 2026-12-19
+
+The 0.759″ scrap used a 1/16″ cutter in a 1/8″ toolpath. A 5 mm pocket then comes out about 3.41 mm across. Keep the plate bores at 5 mm. Verify the cutting diameter and zero Z on the stock. The owner preferred square relief to the dog bone. The 20 mm rear pull flange cleared the lowered area. The original E/F alignment holes did not make a usable joint.
+
+For the 71B3550 in 19.80 mm doors, a 35 × 13 mm cup leaves 6.80 mm at the face. The two 4 × 2 mm marks locate the screws. Seat the hinge and finish the 2.5 × 10 mm pilots by hand. Each 173L8100 uses the two preinstalled system screws in straight 5 × 11.5 mm holes, leaving 6.95 mm in the side. Measure the 37 mm setback from the finished front edge. See [Blum drawings](research/hardware-install-sources.md). Confirm the gap with a neighboring front in place and swing through the full intended opening on scrap.
+
+### Matched front trial
+
+For a Goldenwarm drawer, choose **Hardware → Match drawer faces · #8 × 1 in** on each applicable cabinet. Confirm actual box thickness first. The setting requires butt joints. The whole sub-front sits at least 25 mm below the finished face top. Align the bottom groove with the side grooves when squaring the box. The applied front keeps its full height.
+
+1. Check the **cutting diameter** and confirm the ⅛″ tool is center-cutting and rated to plunge to the pilot depth. The two-piece probe has separate 12 × 14 inch sheets at 11.60 and 19.80 mm. Simulate first. Check tabs and use the correct profile bit for each thickness.
+2. Fit the pull to the rear 4 × 4 mm holes at 128 mm centers. Check the actual pull screws against the face first.
+3. Put the plain side of the box front against the back of the face with its groove at the bottom facing you. Start #8 × 1″ screws with ½″ washer heads through the 6.35 mm holes into the 3.175 mm blind pilots. Use shims, check both ends for equal reveal, then snug the screws. Check for a bulge, poor grip or trapped pull hardware.
+
+The [screw layout and limits](research/hardware-install-sources.md#v20-paired-fronts-2026-12-19) are for a trial. No physical fit result yet. A 1⅛″ screw would leave only 2.825 mm at this stack, below the ⅛″ reserve. The pull, hinge and locking device use their own fasteners.
+
+The V20 refit pantry doors A1 and A2 use 6.5 mm boring distance, placing the cup 24 mm from the finished edge. The other hinged doors use 5 mm, placing it 22.5 mm from that edge. Use the matching saved setting on each cabinet.
+
 ## The log
 
 | Hardware | What the file cuts | Tried | Result | Cause, and what was done |

@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (V20+ drawer fit, 2026-12-19)
+
+- Goldenwarm drawers can match blind face pilots to washer-head clearance holes through the box front. A straight lowered edge clears the 20 mm flange. This option uses butt joints and #8 × 1 inch screws. Not cut yet.
+
+- Project setup can fill the shop’s measured birch and finished front sizes. The 11.40 mm drawer sheet stays recorded with a TANDEM fit warning. Saved projects keep their existing measurements.
+
 ### Added (Screw holes, 2026-12-19)
 
 - **Project setup > Router > Screw holes in the waste**: each Carbide Create sheet gets a second file to run first, with holes for #8 screws over the MDF, clear of the T-tracks and every cut. Measure two T-tracks once to turn it on. The run sheet gives the screw's length, marks each hole with an S, and names the corners no screw can reach. The sheets' own files do not change. Not cut yet.

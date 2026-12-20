@@ -56,3 +56,37 @@ test("project hardware changes a selected cabinet on request and the next one at
   await page.waitForTimeout(350);
   await page.locator("#cv").screenshot({path:test.info().outputPath("front.png")});
 });
+
+test("V20+ measurements and matched drawer holes are explicit choices", async ({page}) => {
+  await start(page);
+  await generateAny(page);
+  const dlg = await openProjectSetup(page);
+  await dlg.locator('[data-field="pulls-on"]').check();
+  await dlg.locator('[data-field="pull-upperDoor"]').selectOption("edge");
+  await dlg.locator('[data-action="pull-same"]').click();
+  for (const [field,value] of [["edgeSetback","8 mm"],["edgeDiameter","4 mm"],["edgeDepth","4 mm"]]) {
+    const input=dlg.locator(`[data-field="${field}"]`);
+    await input.fill(value);
+    await input.press("Enter");
+  }
+  await dlg.getByRole("tab",{name:/Stock/}).click();
+  await dlg.getByRole("button",{name:/Use V20/}).click();
+  await expect(dlg.locator('[data-field="dealer-fronts"]')).toBeChecked();
+  await expect(dlg).toContainText("11.40 to about 11.60");
+  const box=dlg.locator('[data-field="t-box"]');
+  await box.fill("11.60 mm");
+  await box.press("Enter");
+  await dlg.getByRole("tab",{name:/Check/}).click();
+  await dlg.locator('[data-action="project-apply"]').click();
+  await page.getByRole("tab",{name:"Kitchen"}).click();
+  await empty(page);
+  await fld(page,panel,"preset").selectOption("drawers");
+  await openSection(page,"secHardware");
+  await expect(fld(page,panel,"faceMount")).not.toBeChecked();
+  await fld(page,panel,"faceMount").click();
+  await expect(fld(page,panel,"faceMount")).toBeChecked();
+  await openSection(page,"secCuts");
+  const table=page.locator(`[data-panel="${panel}"] [data-table="holes"]`);
+  await expect(table).toContainText("13.8 mm blind");
+  await expect(table).toContainText("clearance holes from inside");
+});

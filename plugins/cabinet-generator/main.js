@@ -919,6 +919,10 @@ function details() {
   } else if (view === "secHardware") {
     out.push({ type: "checkbox", id: "hardware", label: "Drill hinge, runner and pull holes", value: s.hardware });
     if (builtDrawers()) {
+      if ((s.layout === "drawers" || s.layout === "mixed") && s.drawerPull === "goldenwarm") {
+        out.push({ type: "checkbox", id: "faceMount", label: "Match drawer faces · #8 × 1 in", value: !!s.faceMount });
+        out.push(help("Straight box front at least 25 mm below the face top. Through holes inside, blind pilots on the face.", "For a 20 mm Goldenwarm flange and butt joints. Fit the pull first. Test the ⅛ inch pilot and ½ inch washer head on scrap before assembly."));
+      }
       out.push(heading("Drawer runners"));
       out.push(pick("slides", "Runners", s.slides, [["tandem", "Blum TANDEM"], ["movento", "Blum MOVENTO"]]));
       out.push(pick("catalog", "Catalogue", s.catalog, [["us", "Blum Inc. (US, inch lengths)"], ["eu", "Blum Europe (mm lengths)"]]));

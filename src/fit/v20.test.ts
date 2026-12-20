@@ -1,0 +1,126 @@
+import { expect, it } from "vitest";
+import { normalize, plan, type Part } from "../../plugins/cabinet-generator/cabinet.js";
+import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
+import { withProjectBits, cabinetDraft, defaultSetup, readSetup, setupProblem } from "../cam/project";
+import { V20, v20Stock } from "../cam/v20Stock";
+
+const setup = () => readSetup({ ...defaultSetup(), ...v20Stock(defaultSetup()) });
+const cabinet = (patch: object) => normalize({
+  ...cabinetDraft(setup(), []), base: "none", shelves: 0, width: .4572, height: .7953375, depth: .59,
+  hingeMarks: true, doors: "one", shopStep: .0254 / 32, band: true, band1Size: "custom",
+  band1Thick: .001, band1Name: "Sheet", lamThick: .001, lamName: "Sheet", lamEdges: true, ...patch,
+}, false);
+const drawer = (patch: object = {}) => cabinet({
+  drawerThickness: V20.boxRecheck, layout: "drawers", drawers: 3, drawerFronts: "equal", runner: 533,
+  drawerPull: "goldenwarm", edgeSetback: .008, edgeDiameter: .004, edgeDepth: .004, faceMount: true, ...patch,
+});
+
+// Read mouths at their assembled positions straight from the cut mesh, in mm.
+function holes(p: Part, at: number[], axis: 0 | 1, face: number) {
+  return p.mesh.faces.flatMap(f => f.slice(1)).flatMap(ring => {
+    const pts = ring.map(i => p.mesh.positions[i]);
+    if (!pts.every(a => Math.abs(a[axis] - face) < 1e-7)) return [];
+    const mid = (i: number) => (at[i] + (Math.min(...pts.map(a => a[i])) + Math.max(...pts.map(a => a[i]))) / 2) * 1000;
+    const zs = pts.map(a => a[2]);
+    return [{ x: mid(1-axis), z: mid(2), d: +((Math.max(...zs) - Math.min(...zs)) * 1000).toFixed(3) }];
+  });
+}
+
+it("retains the two independent readings and leaves loose laminate unguessed", () => {
+  const s = setup();
+  expect(s.thickness).toEqual({carcass:.01845, box:.01140, back:.0054});
+  expect(s.dealer?.thickness).toBe(.0198);
+  expect(s.facing).toBeNull();
+  expect(setupProblem(s, withProjectBits([]))).toBeNull();
+  for (const thickness of [.001,.00105,.002]) {
+    const f = v20Stock({...s, facing:{name:"Sheet",thickness}}).facing;
+    expect(f?.thickness).toBe(thickness === .002 ? null : thickness);
+  }
+  expect(plan(drawer({drawerThickness:s.thickness.box}),false).error).toMatch(/drawer sides/);
+});
+
+for (const k of [5, 6.5]) for (const t of V20.laminate) for (const hingeSide of ["left","right"]) {
+  it(`matches the ${hingeSide} plate at K=${k} to both cup and screw marks with ${t*1000} mm edges`, () => {
+    const s = cabinet({layout:"doors",hingeSide,cupDistance:k/1000,band1Thick:t,lamThick:t,doorPull:"none"});
+    const p = plan(s,false);
+    expect(p.error).toBeNull();
+    const door = p.parts.find(x=>x.name==="Door")!;
+    const left = hingeSide==="left";
+    const side = p.parts.find(x=>x.name===(left?"Left side":"Right side"))!;
+    const at = door.copies[0].at;
+    expect(door.blank[1]).toBe(.0198);
+    expect(side.blank[0]).toBe(.01845);
+    expect(door.offset![0]).toBeCloseTo(t,7);
+    const edge = (at[0]-door.offset![0]+(left?0:door.finished![0]))*1000;
+    const all = holes(door,at,1,.0198);
+    const plates = holes(side,side.copies[0].at,0,left ? .01845 : 0).filter(h=>h.d===5);
+    const cups = all.filter(h=>h.d===35);
+    const adjustment = (left ? .01845*1000-edge : edge-(s.width-.01845)*1000) - (11+k);
+    expect(Math.abs(adjustment)).toBeLessThan(2);
+    const hardware = p.parts.flatMap(x=>x.bom??[]).map(b=>b.sku);
+    expect(hardware).toContain("71B3550");
+    expect(hardware).toContain("173L8100");
+    expect(cups.length).toBeGreaterThanOrEqual(2);
+    expect(plates).toHaveLength(2*cups.length);
+    for (const cup of cups) {
+      expect(Math.abs(cup.x-edge)).toBeCloseTo(17.5+k,5);
+      for (const sign of [-1,1]) {
+        expect(all.some(m=>m.d===4 && Math.abs(Math.abs(m.x-edge)-(27+k))<.001 && Math.abs(m.z-cup.z-sign*22.5)<.001)).toBe(true);
+        expect(plates.some(m=>Math.abs(m.x-37)<.001 && Math.abs(m.z-cup.z-sign*16)<.001)).toBe(true);
+      }
+    }
+    expect(door.mesh.positions.some(x=>Math.abs(x[1]-.0068)<1e-8)).toBe(true);
+    expect(side.mesh.positions.some(x=>Math.abs(x[0]-(left ? .00695 : .0115))<1e-8)).toBe(true);
+    expect(plan({...s,gap:.0015},false).error).toMatch(/gap/);
+  });
+}
+
+for (const width of [.4572,.8128,.9144]) for (const t of V20.laminate) {
+  it(`aligns all three drawers across ${width*1000} mm with ${t*1000} mm edges`, () => {
+    const s = drawer({width,band1Thick:t,lamThick:t});
+    const p = plan(s,false);
+    expect(p.error).toBeNull();
+    expect(unpack(pack(s,false),false)).toEqual(s);
+    const parts = p.parts.flatMap(part=>part.copies.map(c=>({part,...c})));
+    for (const i of [1,2,3]) {
+      const box = parts.find(c=>c.name===`Drawer ${i} sub-front`)!;
+      const face = parts.find(c=>c.name===`Drawer ${i} front`)!;
+      const top = face.at[2]+face.part.blank[2]+t;
+      expect(top-box.at[2]-box.part.blank[2]).toBeGreaterThanOrEqual(.025-1e-8);
+      const back = holes(face.part,face.at,1,.0198);
+      const pilots = back.filter(h=>h.d===3.175);
+      const pull = back.filter(h=>h.d===4);
+      expect(pull).toHaveLength(2);
+      for (const h of pull) expect(1000*top-h.z).toBeCloseTo(8,5);
+      expect(pilots).toHaveLength(width<.5?4:8);
+      expect(holes(face.part,face.at,1,0)).toEqual([]);
+      expect(face.part.mesh.positions.some(x=>Math.abs(x[1]-.006)<1e-8)).toBe(true);
+      for (const y of [0,.0116]) {
+        const through = holes(box.part,box.at,1,y);
+        expect(through).toHaveLength(pilots.length);
+        for (const h of through) {
+          expect(h.d).toBe(6.35);
+          expect(pilots.some(k=>Math.hypot(k.x-h.x,k.z-h.z)<.001)).toBe(true);
+          expect(h.z-1000*box.at[2]).toBeGreaterThan(38);
+          expect(1000*top-h.z).toBeGreaterThan(49);
+        }
+      }
+    }
+  });
+}
+
+it("refuses unsafe mountings and keeps the original geometry when disabled", () => {
+  for (const patch of [{hardware:false},{drawerThickness:.012},{frontThickness:.015},{width:.23},{drawerCorner:"step"},{height:.3}]) {
+    const p=plan(drawer(patch),false);
+    expect(p.error,JSON.stringify(patch)).toBeTruthy();
+    expect(p.parts).toEqual([]);
+  }
+  const narrowPair = plan(drawer({width:.385,drawerTwoAt:.3}),false);
+  expect(narrowPair.error).toMatch(/box side/);
+  const paired = plan(drawer({width:.8128, drawerTwoAt:.6}),false);
+  expect(paired.error).toBeNull();
+  expect(paired.grips).toHaveLength(6);
+  const old=drawer({faceMount:undefined});
+  expect(plan(drawer({faceMount:false}),false)).toEqual(plan(old,false));
+  expect("faceMount" in old).toBe(false);
+});

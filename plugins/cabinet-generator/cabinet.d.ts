@@ -151,6 +151,7 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   /** Mark where each hinge cup's two screws go (CUP_SCREW), and a bought trash pull-out's (TRASH_KITS `screws`). Absent: not marked. */
   hingeMarks?: boolean;
   valueLineMarks?: "checked" | "saved" | "review";
+  faceMount?: boolean;
   drawerPull: DrawerPull;
   drawerPullFromTop: number;
   pullSpacing: number;

@@ -87,7 +87,7 @@ const MM = 0.001;
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
  *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
- *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
+ *   faceMount?: boolean, drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
  *   edgeSetback?: number, edgeDepth?: number, edgeDiameter?: number,
  *   pullHole: number, drawerTwoAt: number, doorLook: import("./pullstyle.js").Look | "", drawerLook: import("./pullstyle.js").Look | "", pullFinish: import("./pullstyle.js").PullFinish, ownPulls: boolean, ownShared: boolean,
@@ -935,6 +935,7 @@ export function normalize(saved, metric) {
       ? { valueLineMarks: s.valueLineMarks === "checked" || s.valueLineMarks === "saved" ? s.valueLineMarks : /** @type {const} */ ("review") } : {}),
     hingeClose: pick("hingeClose", /** @type {const} */ (["soft", "self", "push"])),
     drawerPull: oldPull ?? pick("drawerPull", /** @type {const} */ (["center", "top", "notch", "goldenwarm", "none"])),
+    ...(s.faceMount === true && (s.layout === "drawers" || s.layout === "mixed") && s.drawerPull === "goldenwarm" ? { faceMount: true } : {}),
     drawerPullFromTop: num("drawerPullFromTop"),
     pullSpacing: num("pullSpacing"),
     notchWidth: num("notchWidth"),
@@ -1240,6 +1241,15 @@ export function binRoom(s, metric) {
 /** @param {Sizes} s @param {boolean} metric */
 export function validate(s, metric) {
   const t = s.thickness;
+  if (s.faceMount) {
+    if (!s.hardware || s.drawerPull !== "goldenwarm" || (s.layout !== "drawers" && s.layout !== "mixed"))
+      return "Matched face holes need Goldenwarm drawers with hardware drilling on.";
+    if (s.drawerCorner === "step") return "Choose butt joints for matched fronts so the lowered top leaves no open step.";
+    if (frontLam(s)) return "Use a finished sheet for matched face pilots. Loose laminate would cover them.";
+    const wood = s.drawerThickness + frontThick(s) - IN;
+    if (!(wood >= IN / 8 - 1e-9 && wood <= IN / 4 + 1e-9))
+      return "A #8 × 1 inch drawer screw must stop ⅛ to ¼ inch short of the show face. Check the stock or turn off matched holes.";
+  }
   if (s.dealerFronts && s.lamFronts) return "The dealer already faced the fronts. Choose edges only.";
   const td = doorThick(s);
   /** A least value in the document's units: inches (with its text) or millimetres.
@@ -2912,6 +2922,38 @@ function build(s, metric) {
       const pulls = s.drawerPull === "goldenwarm"
         ? fitPull(s, fSize, "top", undefined, [fb.x0, fb.y, fb.z0], fHoles, grips, rows, `Drawer ${n} front`)
         : pullBom(s.drawerPull === "center" || s.drawerPull === "top", s.pullSpacing, tf, drawerPullCount(fw), s.drawerLook);
+      // The back of the face and the grooved face of the sub-front are both machined from +Y.
+      // Keep the joint and bottom datum, lower only the sub-front. Dimensions and trial allowances
+      // in docs/research/hardware-install-sources.md, V20+ paired fronts.
+      let subH = boxH;
+      /** @type {Hole[]} */
+      const subHoles = [];
+      if (s.faceMount) {
+        const left = x0 + ds;
+        const top = fb.z1 - z0;
+        subH = Math.min(boxH, shopDown(top - 25 * MM, step));
+        const low = gz[1] + IN;
+        const high = subH - IN;
+        if (high - low < IN / 2 + WEB) throw new Error(`Drawer ${n} needs more height above the groove for two rows of washer heads. Increase the front height.`);
+        // fitPull has already placed the two rear pilots per pull. The flange extends
+        // (150 - 128) / 2 mm past each pilot toward the side.
+        if (top - boxH < 25 * MM && fHoles.some(h => Math.abs(fb.x0 + h.center[0] - left - inside / 2) + 11 * MM + WEB > inside / 2))
+          throw new Error(`Drawer ${n} has a pull too close to a box side. Use a wider drawer or one centered pull.`);
+        const depth = IN - ds;
+        const span = inside - 3 * IN;
+        const spaces = Math.ceil(span / (12 * IN));
+        if (!(spaces >= 1 && span / spaces >= IN / 2 + WEB && depth > 0 && depth <= 15 * MM))
+          throw new Error(`Drawer ${n} needs room for washer heads and a pilot within the 15 mm flute. Check drawer width and stock.`);
+        for (let j = 0; j <= spaces; j++) for (const up of [low, high]) {
+          const x = 1.5 * IN + j * span / spaces;
+          const center = /** @type {[number, number]} */ ([left + x - fb.x0, z0 + up - fb.z0]);
+          subHoles.push({axis: 1, at: ds, inward: -1, center: [x, up], radius: IN / 8, depth: ds, through: true});
+          fHoles.push(placeHole("Drawer front", fSize, fPrisms, {axis: 1, at: tf, inward: -1, center, radius: IN / 16, depth}, "mounting pilot"));
+        }
+        note(`Drawer ${n} sub-front`, `${subHoles.length} clearance holes from inside. Top ${fmtMm(top - subH)} below the finished face top`, "6.35 mm", "through", "CNC");
+        note(`Drawer ${n} front`, `${subHoles.length} matching pilots on the back for #8 × 1 inch washer heads. Fit the pull first`, "3.175 mm", fmtMm(depth) + " blind", "CNC");
+        if (ds < 12 * MM && s.catalog === "us") note("Drawer box", "Below the 12 mm US runner table. Verify the measured sheet and runner fit before production.", "-", "-", "Check");
+      }
       drawDrawerPulls([fb.x0, fb.y, fb.z0], fw, fh);
       add("Drawer front", frontsName, fSize, fPrisms, fHoles, { at: [fb.x0, fb.y, fb.z0], name: `Drawer ${n} front` }, [...drawerBom, ...binBom, ...pulls], edgesIn(bandFronts, FRONT_EDGES));
 
@@ -3005,7 +3047,7 @@ function build(s, metric) {
         const which = spec && lay.cut ? ` for ${spec.label} bins, long side ${lay.turn ? "front to back" : "across"} (the drawing's minimum opening ${lay.cut.join(" x ")} in, plus 1/32 in each side)` : "";
         note("Bin frame", `${centres.length} bin cutout${centres.length === 1 ? "" : "s"} ${both(W)} x ${both(L)}${which}; the frame's top ${both(frameTop)} above the tray floor${spec ? ` (the rim sits ${spec.drop} in above it, the bin 1/4 in off the floor)` : ""}: in a dado in the sub-front, its tongue through a slot in the back (so the back is cut from one face)`, "-", "through", "CNC (inside profile)");
       }
-      add("Drawer sub-front", MATERIALS.box.name, [inside + 2 * stepD, ds, boxH], [{ min: [0, ds - gd, gz[0]], max: [inside + 2 * stepD, ds, gz[1]] }, ...subFrame, ...subNotch], [], { at: [x0 + ds - stepD, y0, z0], name: `Drawer ${n} sub-front` });
+      add("Drawer sub-front", MATERIALS.box.name, [inside + 2 * stepD, ds, subH], [{ min: [0, ds - gd, gz[0]], max: [inside + 2 * stepD, ds, gz[1]] }, ...subFrame, ...subNotch], subHoles, { at: [x0 + ds - stepD, y0, z0], name: `Drawer ${n} sub-front` });
       // Shop sizes: the back's top comes down to the step; it stands on the bottom, so its hook holes do not move.
       const backH = shopDown(boxH - gz[1], step);
       /** @type {Hole[]} */
