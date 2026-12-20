@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -90,6 +90,23 @@ describe("shop server", () => {
     expect(head.status).toBe(200);
     expect(head.body.length).toBe(0);
     expect(Number(head.headers["content-length"])).toBe(big.length);
+  });
+
+  it("revalidates the sidebar after a same-size upgrade with identical ZIP timestamps", async () => {
+    async function release(name:string) {
+      const folder=join(dir,name);
+      mkdirSync(folder);
+      const index=join(folder,"index.html");
+      writeFileSync(index, '<script src="./assets/'+name+'.js"></script>');
+      utimesSync(index,946684800,946684800);
+      return serve(shopHandler(folder));
+    }
+    const first=await get(await release("old"),"/");
+    const current=await release("new");
+    const next=await get(current,"/",{headers:{"if-none-match":String(first.headers.etag)}});
+    expect(next.status).toBe(200);
+    expect(next.body.toString()).toContain("new.js");
+    expect((await get(current,"/",{headers:{"if-none-match":String(next.headers.etag)}})).status).toBe(304);
   });
 
   it("only reads", async () => {

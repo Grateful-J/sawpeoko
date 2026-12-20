@@ -222,7 +222,7 @@ async function partRoutes(req, res, pathname, o) {
     if (!reads) end(res, 405, { Allow: "GET, HEAD" });
     else if (o.phoneOrigin !== undefined) {
       // Only the administrator configures the QR destination. Ignore addresses in old jobs.
-      json(res, 200, { send: panel || (!!o.send && !!o.phoneOrigin), panel: panel || undefined, guest: panel && o.phoneOrigin ? true : undefined, fixed: true, records: o.send || undefined, bench: !panel && o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
+      json(res, 200, { send: panel || (!!o.send && !!o.phoneOrigin), panel: panel || undefined, guest: panel && o.phoneOrigin ? true : undefined, directCards: !panel && o.phoneOrigin ? true : undefined, fixed: true, records: o.send || undefined, bench: !panel && o.phones && o.send && o.phoneOrigin ? true : undefined, phone: o.phoneOrigin, parts: (await parts.shop()).parts });
     } else json(res, 200, { send: !!o.send, ...(await parts.shop()) });
     return true;
   }
@@ -246,7 +246,7 @@ async function partRoutes(req, res, pathname, o) {
         if (o.phoneOrigin && input?.phone !== o.phoneOrigin) return say(res, 400, "Reload to use the phone address set in Home Assistant."), true;
         const route = panel && o.phoneOrigin ? input?.panel : undefined;
         if (panel && o.phoneOrigin && (typeof route !== "string" || !PANEL.test(route)))
-          return say(res, 400, "Open Sawpeoko from the Home Assistant sidebar before printing."), true;
+          return say(res, 400, "Reload Sawpeoko from the Home Assistant sidebar to update label links."), true;
         json(res, 200, { parts: await parts.send(input, new Date(), route) });
       } catch (e) {
         if (e instanceof StoreUnavailable) throw e;
@@ -311,6 +311,9 @@ async function partRoutes(req, res, pathname, o) {
  */
 export function shopHandler(root, o = {}) {
   const base = resolve(root);
+  // Reproducible release ZIPs share timestamps and often HTML lengths.
+  // Revalidate the entry page once per server start, even across upgrades.
+  const generation = randomBytes(12).toString("hex");
   const directHost = o.direct && o.phoneOrigin ? new URL(o.phoneOrigin).host : null;
   /** @type {Map<string, { tag: string; body: Promise<Buffer> }>} */
   const squeezed = new Map();
@@ -348,7 +351,7 @@ export function shopHandler(root, o = {}) {
       }
       if (!file || !info?.isFile()) return end(res, 404);
       const ext = extname(file).toLowerCase();
-      const tag = `W/"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`;
+      const tag = `W/"${ext === ".html" ? generation + "-" : ""}${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`;
       /** @type {import("node:http").OutgoingHttpHeaders} */
       const headers = {
         "Content-Type": TYPES[ext] ?? "application/octet-stream",
@@ -448,9 +451,9 @@ export function homeAssistantSettings(s, options) {
           host.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
           (url.protocol === "https:" || local || url.port !== "8765")) {
         // Keep old printed links working on existing direct phone ports.
-        const direct = local && url.protocol === "http:" && !!url.port && url.port !== "8123";
+        const direct = local && url.protocol === "http:" && url.port === "8765";
         const recovery = config.allow_direct_editor === true && (local || url.protocol === "https:");
-        return { ...s, panel: !direct && !recovery, lan: direct || recovery || url.protocol === "https:" ? 8080 : 0,
+        return { ...s, panel: !direct, lan: direct || recovery || url.protocol === "https:" || (local && !!url.port && url.port !== "8123") ? 8080 : 0,
           phoneOrigin: url.origin, directEditor: recovery };
       }
     } catch { /* Invalid address. Keep the authenticated sidebar available. */ }
