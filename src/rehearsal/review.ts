@@ -15,7 +15,7 @@ import { buildSteps } from "../plans/steps";
 import { lengths } from "../plans/units";
 import { installPlan } from "../plans/walls";
 import { kindOf } from "../../plugins/room-layout/room.js";
-import { asChecked, cabinetsOf, roomCabsOf } from "../review/cabinets";
+import { asChecked, cabinetsOf, roomCabsOf, voidNodeIds } from "../review/cabinets";
 import type { ReviewInput } from "../review/packet";
 import { checkBores, localBores } from "./bores";
 import { laddersOf } from "./ladders";
@@ -107,7 +107,7 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
   const matched = new Set(ladders.sticks.flatMap((s) => s.cuts.map((c) => c.tag)));
   let holes = 0,
     joints = 0;
-  const kinds = new Map(roomCabsOf(input.nodes, input.definitions, f.group, made).map((c) => [c.id, kindOf(c)]));
+  const kinds = new Map(roomCabsOf(input.nodes, input.definitions, f.group, made, voidNodeIds(input.voidStore, input.nodes)).map((c) => [c.id, kindOf(c)]));
   const roots = input.nodes.filter((a) => a.parent == null && a.id !== f.group && !ladders.ids.includes(a.id) && !made.some((b) => b.id === a.id));
   const counters = roots.filter((a) => /counter|worktop/i.test(a.label));
   const counter: Step = {

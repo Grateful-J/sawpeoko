@@ -329,7 +329,7 @@ function pictureFiles(dir) {
       const file = join(folder, id + ".json.gz");
       if (await stat(file).catch(() => null)) return id;
       await mkdir(folder, { recursive: true });
-      await writeFile(file + ".tmp", await squeeze(text), { mode: 0o600 });
+      await writeFile(file + ".tmp", await squeeze(text), { mode: 0o600, flush: true });
       await rename(file + ".tmp", file);
       return id;
     },
@@ -357,8 +357,9 @@ function pictureFiles(dir) {
  * The parts sent to this box, kept in `dir`/parts.json, written whole and renamed into place.
  * @param {string} dir
  * @param {Awaited<ReturnType<typeof import("./publicCards.mjs").prepareCards>>} [cards]
+ * @param {number} [most] the most the store may hold, in bytes (the tests give a small one)
  */
-export function partsStore(dir, cards) {
+export function partsStore(dir, cards, most = MAX_STORE) {
   const file = join(dir, "parts.json");
   const pictures = pictureFiles(dir);
   /** @type {Promise<Kept> | undefined} */
@@ -420,12 +421,16 @@ export function partsStore(dir, cards) {
   }
   // Share the first read, including failure. Only a successful rename replaces the snapshot.
   const load = () => snapshot ??= restore();
-  /** @param {Kept} next */
-  async function save(next) {
+  /** The store as it is written; one too big to keep is refused here, before anything is changed. @param {Kept} next */
+  function written(next) {
     const data = JSON.stringify(next);
-    if (Buffer.byteLength(data) > MAX_STORE) refuse("The card store is full. Send fewer parts.");
+    if (Buffer.byteLength(data) > most) refuse("The card store is full. Send fewer parts.");
+    return data;
+  }
+  /** @param {Kept} next @param {string} [data] `written(next)`, when the caller has it already */
+  async function save(next, data = written(next)) {
     await mkdir(dir, { recursive: true });
-    await writeFile(file + ".tmp", data, { mode: 0o600 });
+    await writeFile(file + ".tmp", data, { mode: 0o600, flush: true });
     await rename(file + ".tmp", file);
     snapshot = Promise.resolve(next);
     reindex(next);
@@ -530,11 +535,14 @@ export function partsStore(dir, cards) {
         /** @type {Kept} */
         const next = { ...k, phone: s.phone, jobs };
         if (panel && (!cards || !PANEL.test(panel))) return refuse("Home Assistant cannot publish cards. Check the Sawpeoko app log.");
+        // Refused before anything is removed: a send too big to keep leaves the cards people already scan. The cards go before
+        // the store is written, as before: a disk error then leaves a store that still lists them, and sending again puts them back.
+        const data = written(next);
         if (cards) for (const [job, old] of Object.entries(k.jobs)) {
           if (!old.panel || (job !== s.job && Object.hasOwn(jobs,job))) continue;
           for (const part of old.parts) if (!panel || !incoming.has(part.scan)) await cards.remove(part.scan);
         }
-        await save(next);
+        await save(next, data);
         if (panel) for (const scan of incoming) await publish(jobs[s.job], scan);
         await pictures.prune(new Set(Object.values(jobs).flatMap((j) => j.pictures ?? [])));
         return s.parts.length;

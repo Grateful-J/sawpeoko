@@ -16,6 +16,8 @@ export interface KitchenState {
   setup: boolean;
   rooms: unknown;
   cabinets: unknown;
+  /** The cabinet generator's cabinets cut to a space (its "voids" record): corner uppers and void fillers. */
+  voids?: unknown;
   /** The model's groups and components. */
   nodes: readonly { id: number }[];
   /** The layout of the model as it is now; null with none, or with an older one. */
@@ -44,7 +46,7 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export function kitchenPlan(k: KitchenState): PlanStep[] | null {
   const nodes = new Set(k.nodes.map((n) => n.id));
   const room = standing(k.rooms, nodes).some(hasWalls);
-  const cabinets = standing(k.cabinets, nodes).length;
+  const cabinets = standing(k.cabinets, nodes).length + standing(k.voids, nodes).length;
   if (!room && !cabinets) return null;
   const cut = k.log ? k.log.sheets.filter((s) => s.cut).length : 0;
   const off = k.sheets?.unplaced ?? 0;

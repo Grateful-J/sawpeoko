@@ -10,6 +10,25 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Buying render credits in the browser opens the checkout only at an https address (or this computer's own, for a development service). Anything else from the service is not opened.
 
+### Added (Phone reports you can see and clear, 2026-12-20)
+
+- The phone card store is written through to the disk, and a send too big to keep is refused before any read-only card is removed. Before, the cards already on labels were removed first and the send then refused.
+
+- **Clear flag** in Phone updates puts a piece a phone marked Broken or Needs re-pass back to Open, from the computer. Its note stays and the change is in Report history.
+
+- Shop Mode's header shows **Phone reports · N to check** on every tab while a phone has a piece marked Broken or Needs re-pass, and one press opens the list. The piece's own row shows the report and its note. Before, reports were three folds deep in Parts & labels.
+
+- A phone on the shop's network that is not paired sees **Report this piece** on the card, which says where the pairing code comes from. Read-only guest cards are unchanged.
+
+- Parts & labels opens faster on a whole kitchen: it draws the first 100 pieces and **Show all** brings the rest. Search, printing and the count cover every piece as before.
+
+### Fixed (Checks that misread a corner upper, 2026-12-20)
+
+- Project setup's Check, **Check assembly** and the review file no longer say a corner upper is not square to its run, overlaps its neighbour or makes the run too short. They read it as a cabinet standing off a run; the Room panel never did. No part and no cut changes.
+- Project setup's Check writes its room lines in the model's units, as the Room panel does: "16 3/4 in", not "16.75 in".
+- A cabinet with **A microwave over the range hangs under this cabinet** ticked is no longer listed under "Differs from Project setup" with a button that would make it as tall as a base cabinet.
+- The plan strip counts a corner upper as a cabinet: a kitchen with 21 cabinets and one corner upper says 22.
+
 ### Fixed (Laminate under a corner upper, 2026-12-20)
 
 - The shopping list and the laminate sheets have the underside of a corner upper at its real size. Before, they had a strip 4 in deep, the size of the plain cabinet its door was planned with. No part and no cut changes, and a corner upper already in a room is put right the next time it is changed.

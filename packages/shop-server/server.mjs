@@ -194,6 +194,18 @@ async function managePhones(req, res, parts, phones) {
       throw e;
     }
   }
+  // Looked at, at the computer: the piece goes back to Open, its note kept, and the change is in the history like any other.
+  if (input.action === "clear") {
+    const scan = typeof input.scan === "string" ? input.scan.toUpperCase() : "";
+    const p = SCAN.test(scan) ? await parts.find(scan) : null;
+    if (!p || p.job !== input.job || !p.report) return say(res, 409, "No report on this piece now. Refresh.");
+    try { await parts.report(p.job, scan, p.sent, p.report.version, "Open", p.report.note); }
+    catch(e) {
+      if (e instanceof Refusal) return say(res, 409, e.message);
+      throw e;
+    }
+    return json(res, 200, { reports: await parts.reports(input.job) ?? {} });
+  }
   const reports = await parts.reports(input.job);
   if (input.action === "refresh") return json(res, 200, {reports:reports ?? {}});
   if (!phones) return end(res, 404);
@@ -295,7 +307,7 @@ async function partRoutes(req, res, pathname, o) {
     const mode = panel ? "edit" : access?.mode(p.job, req.headers.cookie) ?? "";
     // A login page can also return 200. Confirm the exact saved card.
     if (o.send || (o.direct && mode !== "edit")) res.setHeader("X-Sawpeoko-Card", scan);
-    html(req, res, 200, cardHtml(p, mode, panel ? panelForm : ""), !!mode, panel);
+    html(req, res, 200, cardHtml(p, mode, panel ? panelForm : "", !!access && mode === ""), !!mode, panel);
     return true;
   }
   return false;
