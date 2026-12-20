@@ -139,6 +139,22 @@ describe("part cards", () => {
     expect(await again.find(code(100 + MOST_JOBS + 1))).not.toBeNull();
   });
 
+  it("keeps the new send before it removes the guest cards of the old one", async () => {
+    const data = join(dir, "order");
+    const removed: { scan: string; kept: boolean }[] = [];
+    const cards = {
+      async write() {},
+      async remove(scan: string) {
+        removed.push({ scan, kept: readFileSync(join(data, "parts.json"), "utf8").includes(code(2)) });
+      },
+    };
+    const store = partsStore(data, cards);
+    const panel = "/abc_sawpeoko";
+    await store.send(job([part(1)]), new Date(1000), panel);
+    await store.send(job([part(2)]), new Date(2000), panel);
+    expect(removed).toEqual([{ scan: code(1), kept: true }]);
+  });
+
   it("sends wait their turn, so none is lost", async () => {
     const store = partsStore(join(dir, "e"));
     await Promise.all(Array.from({ length: 20 }, (_, i) => store.send(job([part(i)], { job: "J" + i }))));

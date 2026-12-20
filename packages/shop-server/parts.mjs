@@ -329,7 +329,7 @@ function pictureFiles(dir) {
       const file = join(folder, id + ".json.gz");
       if (await stat(file).catch(() => null)) return id;
       await mkdir(folder, { recursive: true });
-      await writeFile(file + ".tmp", await squeeze(text), { mode: 0o600 });
+      await writeFile(file + ".tmp", await squeeze(text), { mode: 0o600, flush: true });
       await rename(file + ".tmp", file);
       return id;
     },
@@ -425,7 +425,7 @@ export function partsStore(dir, cards) {
     const data = JSON.stringify(next);
     if (Buffer.byteLength(data) > MAX_STORE) refuse("The card store is full. Send fewer parts.");
     await mkdir(dir, { recursive: true });
-    await writeFile(file + ".tmp", data, { mode: 0o600 });
+    await writeFile(file + ".tmp", data, { mode: 0o600, flush: true });
     await rename(file + ".tmp", file);
     snapshot = Promise.resolve(next);
     reindex(next);
@@ -530,11 +530,12 @@ export function partsStore(dir, cards) {
         /** @type {Kept} */
         const next = { ...k, phone: s.phone, jobs };
         if (panel && (!cards || !PANEL.test(panel))) return refuse("Home Assistant cannot publish cards. Check the Sawpeoko app log.");
+        // Kept first: a send that cannot be kept must leave the cards people already scan.
+        await save(next);
         if (cards) for (const [job, old] of Object.entries(k.jobs)) {
           if (!old.panel || (job !== s.job && Object.hasOwn(jobs,job))) continue;
           for (const part of old.parts) if (!panel || !incoming.has(part.scan)) await cards.remove(part.scan);
         }
-        await save(next);
         if (panel) for (const scan of incoming) await publish(jobs[s.job], scan);
         await pictures.prune(new Set(Object.values(jobs).flatMap((j) => j.pictures ?? [])));
         return s.parts.length;
