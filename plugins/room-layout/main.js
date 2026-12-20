@@ -1053,7 +1053,7 @@ function faceLabel(g) {
 }
 /** The check's findings, as last shown (the fix buttons act on them). @type {import("./room.js").Finding[]} */
 let findings = [];
-/** The design tips for the room as last checked, when the Tips switch is on (else none): worked out with the check, never on a pointer move. @type {{ text: string, more: string }[]} */
+/** The design tips for the room as last checked, when the Tips switch is on (else none): worked out with the check, never on a pointer move. @type {ReturnType<typeof tips>} */
 let tipList = [];
 /** @type {Cab[]} */
 let lastCabs = [];
@@ -1266,7 +1266,7 @@ function body() {
   findings.slice(0,12).forEach((f,k)=>findingFields(out,f,k));
   if (settings.tipsOn && hasPlan()) {
     out.push({ type: "note", id: "tipsHead", text: !tipList.length ? "Tips: none for this room." : tipList.length > MOST ? `Tips (first ${MOST} of ${tipList.length})` : "Tips", tone: "info" });
-    tipList.slice(0, MOST).forEach((t, k) => out.push(help(t.text, t.more, `tip${k}`)));
+    tipList.slice(0, MOST).forEach((t, k) => out.push(help(t.text, t.more, `tip${k}`), ...(t.corner ? [{ type: "button", id: `tip${k}Corner`, label: "Hang an upper in this corner" }] : [])));
   }
 
   out.push({ type: "checkbox", id: "snapOn", label: "Snap", value: settings.snapOn }, length("snapNear", "Catch within", settings.snapNear));
@@ -1575,7 +1575,7 @@ function refresh() {
       tipList = [];
       if (settings.tipsOn)
         try {
-          tipList = tips(room, lastCabs, fmtU, proj);
+          tipList = tips(room, lastCabs, fmtU, proj, { ...settings.wall, metric: metric() });
         } catch (e) {
           console.error("Room layout: the design tips could not be worked out:", e instanceof Error ? e.message : String(e));
         }
@@ -2017,9 +2017,11 @@ panel = await ui.registerPanel({
       return refresh();
     }
     if (/^void[A-Z]/.test(id)) return voids.press(id);
-    if (id === "cornerOver" && overhead) {
+    const told = /^tip(\d+)Corner$/.exec(id);
+    const there = told ? tipList[Number(told[1])]?.corner : id === "cornerOver" ? overhead : null;
+    if (there) {
       voids.close();
-      const no = corner.start(overhead);
+      const no = corner.start(there);
       if (no) await ui.notify(no, { kind: "warning" });
       return panel?.setBody(body());
     }

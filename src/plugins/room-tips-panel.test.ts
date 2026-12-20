@@ -6,7 +6,7 @@ import { check, emptyRoom, frameOnRun, runEnds, type Cab, type Run } from "../..
 
 type Raw = { type: string; id?: string; text?: string; more?: string; tone?: string; value?: unknown; label?: string };
 const IN = 0.0254;
-const st = vi.hoisted(() => ({ cfg: undefined as undefined | { onChange(id: string, values: Record<string, unknown>): Promise<void> }, body: [] as Raw[], app: new Map<string, unknown>(), doc: new Map<string, unknown>(), nodes: [] as unknown[], defs: [] as unknown[] }));
+const st = vi.hoisted(() => ({ cfg: undefined as undefined | { onChange(id: string, values: Record<string, unknown>): Promise<void>; onAction(id: string): Promise<void> }, body: [] as Raw[], app: new Map<string, unknown>(), doc: new Map<string, unknown>(), nodes: [] as unknown[], defs: [] as unknown[] }));
 
 vi.mock("sawhorse", () => {
   const any = (): unknown => new Proxy(function () {}, { get: (_t, k) => (k === "then" ? undefined : any()), apply: () => any() });
@@ -87,6 +87,28 @@ describe("the Tips switch in the room panel", () => {
     await cfg.onChange("tips", { tips: false });
     expect(JSON.stringify(st.body.filter((f) => !SWITCH.has(f.id ?? "")))).toBe(offJson);
     expect(st.body.find((f) => f.id === "tips")).toMatchObject({ value: false });
+  });
+
+  it("a corner the uppers stop short of has a button that opens its block there; the other tips have none", async () => {
+    const { rm } = kitchen();
+    const run: Run = { id: "U", wall: 0, from: 0, to: 144 * IN, kind: "wall", depth: 12.75 * IN, height: 39 * IN, bottom: 54 * IN };
+    const box = { min: [0, -0.75 * IN, 0] as [number, number, number], max: [40 * IN, 12 * IN, 39 * IN] as [number, number, number] };
+    st.doc.set("rooms", { g1: { ...rm, runs: [...rm.runs, run] } });
+    // 30 in to the corner of walls 1 and 2, whichever end of the run that is.
+    const world = frameOnRun(rm, run, box, runEnds(rm, run).forward ? 74 * IN : 30 * IN, 54 * IN);
+    st.nodes = [...st.nodes, { ...(st.nodes[1] as object), id: 3, label: "U1 · Upper", name: "U1 · Upper", definition: 11, transform: world }];
+    st.defs = [...st.defs, { id: 11, ...box }];
+    const cfg = await drive();
+    await cfg.onChange("tips", { tips: true });
+    const at = st.body.findIndex((f) => f.text?.startsWith("Corner of walls 1 and 2: the uppers stop short of it."));
+    expect(st.body[at + 1]).toMatchObject({ type: "button", label: "Hang an upper in this corner" });
+    expect(st.body.filter((f) => /^tip\d+Corner$/.test(f.id ?? "")).length).toBe(st.body.filter((f) => f.text?.includes("the uppers stop short of it")).length);
+    expect(st.body.some((f) => f.id === "cornerHead")).toBe(false);
+    await cfg.onAction(st.body[at + 1].id!);
+    expect(st.body.find((f) => f.id === "cornerHead")?.text).toMatch(/^Corner upper · 2\d.* in along walls (1 and 2|2 and 1)$/);
+    await cfg.onAction("cornerCancel");
+    await cfg.onChange("tips", { tips: false });
+    expect(st.body.some((f) => /^tip\d/.test(f.id ?? ""))).toBe(false);
   });
 
   it("keeps the switch in the app's settings, and shows none-found when there is nothing to say", async () => {

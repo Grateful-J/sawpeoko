@@ -132,4 +132,12 @@ test("in place of an upper that hangs in the corner, in one step: one undo bring
   }).toPass({ timeout: 10_000 });
   expect(await topNames(page)).not.toContain("Corner upper 1");
   expect(await cutRows(page)).toEqual(before);
+
+  // It stops short of the wall's other corner: with the tips on that is said, once, and the button opens the block there.
+  await fld(page, roomPanel, "tips").click();
+  await expect(inPanel(page, /the uppers stop short of it. One upper fits there, 24 in along both walls/)).toBeVisible();
+  await page.locator(`[data-panel="${roomPanel}"]`).getByRole("button", { name: "Hang an upper in this corner" }).click();
+  await expect(note(page, roomPanel, "cornerHead")).toContainText("Corner upper · 24 in along walls");
+  await expect(roomAction(page, "cornerMake")).toHaveText("Make it");
+  await expect(roomAction(page, "cornerMake")).toBeEnabled();
 });
