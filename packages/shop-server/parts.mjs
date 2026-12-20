@@ -6,7 +6,8 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
-import { cabinetFor, CONDITIONS, PIC_H, PIC_W, SHAPE } from "./card.mjs";
+import { PANEL } from "./publicCards.mjs";
+import { cardHtml, cabinetFor, CONDITIONS, PIC_H, PIC_W, SHAPE } from "./card.mjs";
 
 export { cardHtml, missingHtml } from "./card.mjs";
 
@@ -20,7 +21,7 @@ export { cardHtml, missingHtml } from "./card.mjs";
 /** @typedef {{ cabinets: Cabinet[]; guides: Guide[] }} Book */
 /** @typedef {{ job: string; phone: string; parts: Part[]; book?: Book }} Sent */
 /** @typedef {{ state: string; note: string; at: string; version: string }} Report */
-/** @typedef {{ sent: string; parts: Part[]; book?: Book; pictures?: string; reports?: Record<string, Report> }} Snapshot */
+/** @typedef {{ panel?: string; sent: string; parts: Part[]; book?: Book; pictures?: string; reports?: Record<string, Report> }} Snapshot */
 /** @typedef {Report & { scan:string; name:string; cab:string; ref:string; rack:string }} Entry */
 /** @typedef {{ across:40|50; idFirst:boolean }} Layout */
 /** @typedef {{ entries:Entry[]; layout?:Layout }} Archive */
@@ -355,8 +356,9 @@ function pictureFiles(dir) {
 /**
  * The parts sent to this box, kept in `dir`/parts.json, written whole and renamed into place.
  * @param {string} dir
+ * @param {Awaited<ReturnType<typeof import("./publicCards.mjs").prepareCards>>} [cards]
  */
-export function partsStore(dir) {
+export function partsStore(dir, cards) {
   const file = join(dir, "parts.json");
   const pictures = pictureFiles(dir);
   /** @type {Promise<Kept> | undefined} */
@@ -395,7 +397,8 @@ export function partsStore(dir) {
         if (kept !== undefined && (typeof kept !== "string" || !PICTURES.test(kept))) throw new Error();
         const checked = sendable({ v: 1, job, phone: raw.phone, parts }).parts;
         const reports = restoreReports(/** @type {Snapshot} */ (j), checked);
-        jobs[job] = { sent, parts: checked, reports, ...(book === undefined ? {} : { book: bookable(book) }), ...(kept === undefined ? {} : { pictures: kept }) };
+        const panel = typeof j.panel === "string" && PANEL.test(j.panel) ? j.panel : undefined;
+        jobs[job] = { sent, panel, parts: checked, reports, ...(book === undefined ? {} : { book: bookable(book) }), ...(kept === undefined ? {} : { pictures: kept }) };
       }
       const k = /** @type {Kept} */ ({ v: 1, phone: raw.phone, jobs, archive: restoreArchive(raw.archive) });
       reindex(k);
@@ -404,6 +407,17 @@ export function partsStore(dir) {
       throw new StoreUnavailable("Cannot read saved cards. Restore parts.json from backup and restart Sawpeoko.");
     }
   };
+  /** Publish only this part's rendered read-only view. Never serialize a job, book or private report.
+   * @param {Snapshot} saved @param {string} scan */
+  async function publish(saved, scan) {
+    const part = index.get(scan);
+    if (!part || !saved.panel || !cards) return;
+    const cab = part.pictures && cabinetFor(part);
+    const pics = part.pictures && cab ? await pictures.of(part.pictures, part.book?.cabinets.indexOf(cab) ?? -1) : undefined;
+    const report = part.report && { ...part.report, note:"" };
+    const html = cardHtml({ ...part, report, pics });
+    await cards.write(scan, saved.panel, html);
+  }
   // Share the first read, including failure. Only a successful rename replaces the snapshot.
   const load = () => snapshot ??= restore();
   /** @param {Kept} next */
@@ -480,6 +494,7 @@ export function partsStore(dir) {
         const entry = { ...report, scan, name:p.name, cab:p.cab ?? "", ref:p.ref || p.role, rack:p.rack ?? "" };
         const archive = { ...k.archive, [job]: { ...previous, entries:[...previous.entries,entry] } };
         await save({ ...k, archive, jobs: { ...k.jobs, [job]: { ...saved, reports } } });
+        await publish(saved, scan);
       });
       queue = run.catch(() => undefined);
       return run;
@@ -488,9 +503,10 @@ export function partsStore(dir) {
      * Keeps a job's parts in place of what was sent for it before. Sends wait their turn.
      * @param {unknown} input
      * @param {Date} [now]
+     * @param {string} [panel]
      * @returns {Promise<number>} the parts kept for the job
      */
-    send(input, now = new Date()) {
+    send(input, now = new Date(), panel) {
       const s = sendable(input);
       const run = queue.then(async () => {
         const k = await load();
@@ -508,12 +524,18 @@ export function partsStore(dir) {
         const kept = s.book && await pictures.keep(s.book.cabinets.map((c) => c.pics ?? []));
         const book = s.book && { ...s.book, cabinets: s.book.cabinets.map(({ pics: _, ...c }) => c) };
         /** @type {Kept["jobs"]} */
-        const jobs = { ...k.jobs, [s.job]: { sent: now.toISOString(), parts: s.parts, reports, ...(book ? { book } : {}), ...(kept ? { pictures: kept } : {}) } };
+        const jobs = { ...k.jobs, [s.job]: { panel, sent: now.toISOString(), parts: s.parts, reports, ...(book ? { book } : {}), ...(kept ? { pictures: kept } : {}) } };
         const order = Object.keys(jobs).sort((a, b) => jobs[b].sent.localeCompare(jobs[a].sent));
         for (const old of order.slice(MOST_JOBS)) delete jobs[old];
         /** @type {Kept} */
         const next = { ...k, phone: s.phone, jobs };
+        if (panel && (!cards || !PANEL.test(panel))) return refuse("Home Assistant cannot publish cards. Check the Sawpeoko app log.");
+        if (cards) for (const [job, old] of Object.entries(k.jobs)) {
+          if (!old.panel || (job !== s.job && Object.hasOwn(jobs,job))) continue;
+          for (const part of old.parts) if (!panel || !incoming.has(part.scan)) await cards.remove(part.scan);
+        }
         await save(next);
+        if (panel) for (const scan of incoming) await publish(jobs[s.job], scan);
         await pictures.prune(new Set(Object.values(jobs).flatMap((j) => j.pictures ?? [])));
         return s.parts.length;
       });

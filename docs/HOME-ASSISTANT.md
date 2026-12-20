@@ -6,7 +6,7 @@ Use [Home Assistant OS](https://www.home-assistant.io/apps/) on 64-bit ARM or x8
 
 1. [Add the Sawpeoko repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FGrateful-J%2Fsawpeoko). Confirm your Home Assistant address and choose **Add**.
 2. Go to **Settings → Apps → Install app**. Find **Sawpeoko** under the Sawpeoko repository and choose **Install**. The first build can take a few minutes.
-3. Keep **Protection mode** on and **Temporary editor recovery** off. For camera scanning, set up [Phone links on labels](#phone-links-on-labels). Otherwise leave the hostname blank.
+3. Keep **Protection mode** on and **Temporary editor recovery** off. See [Phone links on labels](#phone-links-on-labels) to use a different hostname for scans.
 4. Enable **Start on boot** and **Show in sidebar**, then choose **Start**. Open **Sawpeoko** from the sidebar on your trusted network. Use HTTPS when available.
 
 **Adding it manually?** Under **Install app → ⋮ → Repositories**, paste `https://github.com/Grateful-J/sawpeoko` and choose **Add**. Use **⋮ → Check for updates** and refresh if the app is missing. For a failed install, check **Settings → System → Logs → Supervisor** for `sawpeoko`.
@@ -55,51 +55,30 @@ Check your downloads for the revision number in the `.shz` filename. To restore 
 
 ## Phone links on labels
 
-In **Settings → Apps → Sawpeoko → Configuration**, enter just your hostname under **Home Assistant hostname for labels** (`phone_origin`), for example `ha.example.org`. Save and restart Sawpeoko. HTTPS is automatic. Keep **Temporary editor recovery** off. Leave the hostname blank to keep the phone service off.
+From the Home Assistant sidebar, choose the saved cut run and sheet under **Shop Mode → Parts & labels**. Printing or saving labels automatically saves the part cards. Scan one preview with **Test phone link** before printing a batch.
 
-The default [network mapping](https://contributors.home-assistant.io/apps/reference/configuration/) is **8080/tcp → 8765**. If an upgrade kept a blank mapping, set it to 8765. The phone port serves cards only. Keep it private.
+For **read-only guest scans**, go to **Settings → Apps → Sawpeoko → Configuration → Home Assistant hostname for labels**. Enter only the domain you already use for Home Assistant. Save and restart Sawpeoko. HTTPS is automatic. For local HTTP include the scheme and port, such as `http://homeassistant.local:8123`. Leave ports and editor recovery alone. No proxy changes are needed.
 
-**One route on your reverse proxy** lets guests read a card without a Home Assistant login. On your existing HTTPS hostname, forward GET and HEAD for `/P/SHOP-…` to the Home Assistant machine over HTTP on port 8765. Keep the original Host header and path. Leave every other request on the normal Home Assistant route. Restrict card access to shop Wi-Fi. Anyone who can reach a full label link can read that card.
+Scan a new label. Anyone with the link can see that part, its rack, matching instructions and current status. Choose **Edit in Home Assistant** to sign in and update the part. The phone must be able to reach the address on the label. Use **Refresh phone cards** after project changes. Reprint earlier stickers to change their address.
+
+Leaving the hostname blank uses your current Home Assistant address and requires sign-in. Clearing it and restarting Sawpeoko removes generated guest cards. Previously downloaded copies may remain on phones.
 
 <details>
-<summary>Example for NGINX</summary>
+<summary>Where the cards are stored</summary>
 
-Within the existing HTTPS server, replace `homeassistant.local` with the internal Home Assistant host that your proxy can reach. Keep the existing shop network access rules. This read-only route excludes pairing and updates. See [NGINX proxy headers](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header).
+Home Assistant serves the read-only pages from [its built-in /local/ path](https://www.home-assistant.io/integrations/http/#hosting-files). If Sawpeoko creates the first `www` folder, restart Home Assistant once so it picks it up. Check one preview before printing a batch.
 
-```nginx
-location ~ "^/P/SHOP-[A-F0-9]{64}$" {
-    limit_except GET { deny all; }
-    proxy_set_header Host $http_host;
-    proxy_set_header Cookie "";
-    proxy_set_header Authorization "";
-    proxy_pass http://homeassistant.local:8765;
-}
-```
+Home Assistant provides a writable configuration mount. The packaged AppArmor policy limits access there to creating the web directory and managing card files under `www/sawpeoko`. Keep protection mode on. Project files, login details and private notes stay out of the public cards. Clear the hostname and restart Sawpeoko before uninstalling to remove guest files.
 
 </details>
 
-In the **Home Assistant sidebar**, printing or saving labels prepares the cards. With the same HTTPS address for the sidebar and labels, Sawpeoko checks a card without login cookies before printing. Choose **Test phone link** and scan the preview on the phone's Wi-Fi to confirm **Read only**. The base address alone does not open a card.
-
-For direct local HTTP without a proxy, enter the full address such as `http://homeassistant.local:8765`. Use only on a trusted network. HTTP is unencrypted.
-
-A card opens with the whole cabinet in grey and this piece in amber: where it ends up. Swipe sideways for the steps that use it, drawn as on the assembly sheets, its own label dark. Size, every step of the cabinet and the hardware are folded underneath.
-
-Cards show a snapshot. After changes, open the latest project and print again or use **Test phone link** or **Refresh phone cards**. Check the time, batch and rack. An older plain part code still works in **Find a piece**. Reprint it for camera access.
-
-To turn links off, clear the hostname and restart. Plain codes and printing still work.
-
 ## Report a piece from its sticker
 
-Cards are read-only until you pair a browser. Use a trusted shop network. Anyone with a label link on that network can see the card and its current status. HTTP carries pairing codes, cookies and notes without encryption. Prefer a trusted HTTPS address and keep the phone port off the internet.
-
-1. Print a linked label or choose **Test phone link** in the signed-in sidebar.
-2. Choose **Phone reports → Phone updates → Pair a phone**. Scan a sticker or reload its card, then enter the eight digits from the sidebar. Each code works once, for five minutes and up to five attempts. Get a fresh code for another phone. Pairing is unavailable during direct editor recovery.
-3. Tap **Complete**, **Broken**, **Needs re-pass** or **Open**. One tap saves it. For a note, open **Note**, type it, then tap a status or **Save note**. Check the status and time on the returned card. If another phone updated it first, scan again and review the newer report.
-4. In **Phone updates**, choose **Refresh reports**. Issues appear first. **Show all reports** includes finished pieces. Select a part to find its exact tag. Notes are visible only in the sidebar and on paired browsers.
+With matching assembly plans, the picture shows where the piece goes. Swipe for its steps. Tap **Complete**, **Broken**, **Needs re-pass** or **Open** to save. For a note, open **Note** first. If another phone saved first, scan again and check the newer report.
 
 **Complete** means ready for assembly. **Broken** and **Needs re-pass** flag the piece for inspection and hide the steps until resolved. **Open** clears the bench flag after review. A project hold still takes priority. These reports never confirm sheet progress, mark a cabinet assembled or create a toolpath.
 
-Each browser pairs with one job at a time for eight hours. **Unpair all** revokes that job's codes and access. Restarting the server ends all pairings. Saved reports survive restarts. A replacement piece starts clean.
+Older direct LAN links such as `http://homeassistant.local:8765` still use **Phone updates → Pair a phone** for edits. Each paired browser can report on one job for eight hours. **Unpair all** revokes that job's codes and access. Restarting the server ends all pairings. Saved reports survive restarts. A replacement piece starts clean.
 
 ### Recall a job
 

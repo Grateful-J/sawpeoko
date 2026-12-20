@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import { zipSync } from "fflate";
 
 /** The server's own files, as they are copied into the app and packed for a release. */
-export const SERVER_FILES = ["card.mjs", "parts.mjs", "projects.mjs", "server.mjs"];
+export const SERVER_FILES = ["card.mjs", "parts.mjs", "projects.mjs", "publicCards.mjs", "server.mjs"];
 
 /** Package only the runtime, with stable order and no host file metadata. @param {string} out */
 export function releaseArchive(out) {

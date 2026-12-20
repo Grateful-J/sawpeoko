@@ -20,10 +20,10 @@ it("packages only the runtime and refuses private build paths", () => {
   const dir = mkdtempSync(join(tmpdir(), "ha-package-"));
   try {
     mkdirSync(join(dir, "www"));
-    for (const name of ["LICENSE", "card.mjs", "parts.mjs", "projects.mjs", "server.mjs", "config.yaml", "www/index.html", "private.shz"])
+    for (const name of ["LICENSE", "card.mjs", "parts.mjs", "projects.mjs", "publicCards.mjs", "server.mjs", "config.yaml", "www/index.html", "private.shz"])
       writeFileSync(join(dir, name), name);
     const bytes = releaseArchive(dir);
-    expect(Object.keys(unzipSync(bytes))).toEqual(["LICENSE", "card.mjs", "parts.mjs", "projects.mjs", "server.mjs", "www/index.html"]);
+    expect(Object.keys(unzipSync(bytes))).toEqual(["LICENSE", "card.mjs", "parts.mjs", "projects.mjs", "publicCards.mjs", "server.mjs", "www/index.html"]);
     expect(releaseArchive(dir)).toEqual(bytes);
     for (const path of ["/Users/example/src", "/home/runner/src /home/example/src", "C:\\Users\\example"]) {
       writeFileSync(join(dir, "www/kernel.wasm"), path);

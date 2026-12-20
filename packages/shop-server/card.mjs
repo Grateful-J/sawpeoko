@@ -229,10 +229,10 @@ function sheetHtml(p) {
     `<text x="0" y="${(h * s + 16).toFixed(1)}" font-size="12">On the sheet</text></svg>`;
 }
 
-/** One tap saves: each button is a status. Enter in the note keeps the status there is. @param {Part & { sent: string; report?: Report }} p */
-function statusHtml(p) {
+/** One tap saves: each button is a status. Enter in the note keeps the status there is. @param {Part & { sent: string; report?: Report }} p @param {string} panelForm */
+function statusHtml(p, panelForm) {
   const now = p.report?.state ?? "Open";
-  return `<form method="post" id="report"><input type="hidden" name="sent" value="${esc(p.sent)}"><input type="hidden" name="version" value="${esc(p.report?.version ?? "")}">` +
+  return `<form method="post" id="report">${panelForm ? '<input type="hidden" name="form" value="' + esc(panelForm) + '">' : ""}<input type="hidden" name="sent" value="${esc(p.sent)}"><input type="hidden" name="version" value="${esc(p.report?.version ?? "")}">` +
     `<button class="vh" name="state" value="${esc(now)}" tabindex="-1" aria-hidden="true">Keep</button>` +
     `<div class="st">${Object.entries(CONDITIONS).map(([state, sign]) => `<button class="${state.split(" ")[0]}" name="state" value="${state}"${p.report && state === now ? ' aria-current="true"' : ""}>${sign} ${state}</button>`).join("")}</div>` +
     `<details${p.report?.note ? " open" : ""}><summary>Note</summary><input name="note" maxlength="200" value="${esc(p.report?.note ?? "")}" aria-label="Note for the shop" placeholder="What needs attention?"><button class="go" name="state" value="${esc(now)}">Save note</button></details></form>`;
@@ -244,8 +244,9 @@ const PAIR = `<form method="post"><label>Pair for this job<input name="code" typ
  * A part's card. `pics`: its cabinet's pictures; without them the steps are words, as older sends are.
  * @param {Part & { sent: string; book?: Book; report?: Report; pics?: string[][] }} p
  * @param {string} [mode]
+ * @param {string} [panelForm]
  */
-export function cardHtml(p, mode = "") {
+export function cardHtml(p, mode = "", panelForm = "") {
   const report = p.report;
   const problem = report?.state === "Broken" || report?.state === "Needs re-pass";
   const held = heldForReview(p) || problem;
@@ -262,7 +263,7 @@ export function cardHtml(p, mode = "") {
     ["Label", p.ref],
     ["Part ID", p.role],
   ]).filter(([, v]) => v);
-  const stamp = `<div class="stamp"><span>Cut · ${esc(p.state || "Check status")}</span><time datetime="${esc(p.sent)}">Sent ${esc(p.sent.slice(0, 16).replace("T", " "))} UTC</time><span>${mode === "edit" ? "Paired" : "Read only"}</span></div>`;
+  const stamp = `<div class="stamp"><span>Cut · ${esc(p.state || "Check status")}</span><time datetime="${esc(p.sent)}">Sent ${esc(p.sent.slice(0, 16).replace("T", " "))} UTC</time><span>${panelForm ? "Home Assistant" : mode === "edit" ? "Paired" : "Read only"}</span></div>`;
   const warning = held ? '<p class="hold">Set this piece aside. Check it before using it.</p>' : "";
   const where = p.rack ? `<span class="where">Rack ${esc(p.rack)}</span>` : `<span class="where none">No rack saved</span>`;
   const label = p.tag || p.ref;
@@ -270,7 +271,7 @@ export function cardHtml(p, mode = "") {
     `<p class="sub">${p.cab ? `<span>${esc(p.cab)}</span>` : ""}${where}</p>`;
   const result = report ? `<p class="condition${problem ? " bad" : ""}"><b>${CONDITIONS[/** @type {keyof typeof CONDITIONS} */ (report.state)] ?? ""} Bench · ${esc(report.state)}</b> <small>${esc(report.at.slice(0, 16).replace("T", " "))} UTC</small></p>` : "";
   const help = !assembly && !held ? "<p>No steps sent for this piece. Use the assembly sheet.</p>" : "";
-  const form = mode === "pair" ? PAIR : editable ? statusHtml(p) : "";
+  const form = mode === "pair" ? PAIR : editable ? statusHtml(p, panelForm) : "";
   const size = `<details${assembly ? "" : " open"}><summary>${p.size && !assembly?.sized ? `Size · ${esc(p.size)}` : "Label and sheet"}</summary><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(/** @type {string} */ (v))}</dd>`).join("")}</dl>${held ? "" : sheetHtml(p)}</details>`;
   return page(`${assembly?.name ?? p.name} · ${p.cab || p.role}`, stamp + warning + identity + result + (assembly?.rail ?? help) + form + size + (assembly?.folds ?? "") +
     `<footer>A snapshot. After changes, send again from Shop Mode.</footer>`);

@@ -742,3 +742,32 @@ describe("phone reports", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+describe("Home Assistant part lookup", () => {
+  it("uses the current HA origin with no setting and confines status changes to the signed-in card", async () => {
+    const origin = "http://ha.example:8123";
+    const auto = homeAssistantSettings(settings({}),{phone_origin:""});
+    expect(auto).toMatchObject({panel:true,lan:0,phoneOrigin:null});
+    const parts = partsStore(join(dir,"ha-card"));
+    const port = await serve(shopHandler(root,{parts,send:true,panel:auto.panel,phoneOrigin:auto.phoneOrigin}));
+    expect(JSON.parse((await call(port,"GET","/api/shop")).text)).toMatchObject({panel:true,send:true,phone:null});
+    const body = JSON.stringify(job([part(1,{state:"Planned"})],{phone:origin}));
+    expect((await call(port,"PUT","/api/parts",body,{origin:"https://other.example"})).status).toBe(400);
+    expect((await call(port,"PUT","/api/parts",body,{origin})).status).toBe(200);
+    const path = "/P/" + code(1);
+    const card = await call(port,"GET",path);
+    expect(card.headers["content-security-policy"]).toContain("frame-ancestors 'self'");
+    expect(card.headers["x-sawpeoko-card"]).toBe(code(1));
+    const form = /name="form" value="([a-f0-9]+)"/.exec(card.text)?.[1];
+    expect(form).toBeTruthy();
+    const headers = {origin,"content-type":"application/x-www-form-urlencoded"};
+    const change = new URLSearchParams({sent:(await parts.find(code(1)))!.sent,state:"Complete"});
+    expect((await call(port,"POST",path,String(change),headers)).status).toBe(403);
+    change.set("form",form!);
+    const saved = await call(port,"POST",path,String(change),headers);
+    expect(saved.status).toBe(303);
+    expect(saved.headers.location).toBe("./"+code(1));
+    expect((await call(port,"GET",path)).text).toContain("Bench · Complete");
+    expect((await call(port,"POST",path,String(change),headers)).status).toBe(409);
+  });
+});

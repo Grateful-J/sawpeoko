@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Home Assistant labels, 2026-12-19)
+
+- Sawpeoko 2026.12.19.1922 prints QR links for the saved part using the existing Home Assistant sidebar. A signed-in phone can update the bench status without pairing. Entering the Home Assistant domain enables read-only guest cards for new labels.
+
 ### Changed (Phone cards, 2026-12-19)
 
 - A scanned card opens with a picture: the whole cabinet in grey and this piece in amber where it goes. Swipe sideways for the steps that use it, with a line of words. Bench status is one tap. Size, every step and the hardware are folded underneath.

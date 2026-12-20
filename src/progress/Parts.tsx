@@ -1,9 +1,10 @@
+import { labelQr } from "./labelQr";
 import { lazy, useEffect, useMemo, useState } from "react";
 import { Deferred } from "../components/Deferred";
 import { saveFileLate } from "../io/files";
 import { type Units } from "../nesting/format";
 import { labelName, findTickets, ticketsOf, type Ticket } from "./tickets";
-import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendableBook, sendToPhones, type MakeBook, type Shop } from "./phones";
+import { PUBLIC_CARD, bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendableBook, sendToPhones, type MakeBook, type Shop } from "./phones";
 import { batchCode } from "../io/batch";
 import type { CutLog, LogSheet } from "./record";
 import type { Status } from "./status";
@@ -66,7 +67,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
   // Opening a local project must never publish its contents. A configured
   // sidebar prepares the cards when printing, saving or testing the QR.
   const automatic=shop?.fixed && shop.send ? shop.phone : null;
-  const destination=automatic || linked;
+  const destination=automatic && shop?.panel ? automatic+(shop.guest ? PUBLIC_CARD : shop.panel) : automatic || linked;
   async function print(selected:Ticket[]) {
     wait(true);
     say("");
@@ -89,7 +90,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     const fits=!!made?.book.cabinets.length && !log.interrupted && !stale.size && !status.questions.length && !status.failed.length &&
       bookFits(tickets,made.book,made.tags,[...status.done,...status.left.map(l=>l.want)]);
     const ready=fits ? sendableBook(made!.book) : null;
-    await sendToPhones(address,log,tickets,units,stateOf,document.baseURI,ready?.book);
+    await sendToPhones(address,log,tickets,units,stateOf,document.baseURI,ready?.book,shop?.guest ? shop.panel : undefined);
     setSent({log,address});
     return !ready ? " No matching assembly steps. Check the original project." : ready.pictures ? "" : " Steps are words only: too many pictures for one send.";
   }
@@ -97,7 +98,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     wait(true);
     say("");
     try {
-      say("Scan the sticker preview on shop Wi-Fi."+await publish());
+      say("Scan the sticker preview with your phone."+await publish());
     } catch(e) { say(e instanceof Error ? e.message : "Could not prepare phone links."); }
     finally { wait(false); }
   }
@@ -176,7 +177,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
       <button className="btn" disabled={!labels.length || busy || pending} onClick={()=>void print(labels)}>Save Letter PDF ({labels.length})</button>
     </div>
     <p role="status">{problem || message || (pending ? shop===null ? "Could not check phone links in Home Assistant." : "Checking phone links…" :
-      labels.length+" of "+rows.length+" pieces selected. "+(automatic ? "Anyone who can reach the phone address and has a label link can read its card." :
+      labels.length+" of "+rows.length+" pieces selected. "+(shop?.guest ? "Anyone with the QR can read this part. Sign in to edit." : shop?.panel ? "Scan to open this part in Home Assistant." : automatic ? "Anyone who can reach the phone address and has a label link can read its card." :
         linked ? "QR opens the phone card." : shop?.fixed ? "QR for Find a piece only. For camera links, use Sawpeoko → Configuration in Home Assistant." :
         "Scan a QR into Find a piece to look it up."))}
       {pending && shop===null && <button className="linkish" onClick={()=>{setShop(undefined);retry(n=>n+1);}}>Retry</button>}
@@ -196,7 +197,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     {shop?.records && reports && <Deferred what="Phone updates" fallback={<p>Loading phone updates…</p>} fail={error=>{showReports(false);say(error);}}>
       <PhoneReports pair={!!shop.bench} key={log.id+"-"+log.rev} job={log.id} tickets={tickets} find={scan=>{findScan(scan);showReports(false);}}/>
     </Deferred>}
-    {linked && labels[0] && <TestLabel address={linked} ticket={labels[0]}/>}
+    {linked && labels[0] && <TestLabel address={destination ?? linked} ticket={labels[0]}/>}
     </details>}
     <h3>Parts & storage · {rows.length}</h3>
     {labels.length<rows.length && !!labels.length && <p>Only original pieces with a batch ID and a current layout can print. Check the other pieces in Progress.</p>}
@@ -225,8 +226,7 @@ function TestLabel({address,ticket}:{address:string;ticket:Ticket}) {
     let active=true;
     void import("qrcode-generator").then(({default:qr})=>{
       const symbol=qr(0,"M");
-      symbol.addData(link,"Alphanumeric");
-      symbol.make();
+      labelQr(symbol,link);
       if(active) setCode({link,image:symbol.createDataURL(4)});
     }).catch(()=>{if(active) setCode({link,image:""});});
     return ()=>{active=false;};

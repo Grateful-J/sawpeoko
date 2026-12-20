@@ -1,0 +1,39 @@
+#include <tunables/global>
+
+profile sawpeoko flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  network inet stream,
+  network inet6 stream,
+  network unix,
+  signal,
+  capability chown,
+  capability setuid,
+  capability setgid,
+  capability fowner,
+  capability dac_override,
+  capability kill,
+
+  # S6 overlay, Alpine and Node. No general file rule.
+  / r,
+  /init rix,
+  /{bin,sbin,usr,lib,command,package}/{,**} rmix,
+  /etc/{,**} r,
+  /etc/{services.d,cont-init.d,cont-finish.d,s6-overlay}/{,**} rwix,
+  /run/{,**} rwk,
+  /run/{s6,s6-rc*,service}/** ix,
+  /dev/tty rw,
+  /dev/shm/{,**} rwk,
+  /proc/{,**} r,
+  /sys/{,**} r,
+  /tmp/{,**} rwk,
+  /app/{,**} r,
+  /data/{,**} rwk,
+
+  # Permit creation of the www directory itself. No other HA files or
+  # directories are granted, including siblings under www.
+  /homeassistant/www/ rw,
+  /homeassistant/www/sawpeoko/ rw,
+  /homeassistant/www/sawpeoko/card.html{,.*.tmp} rw,
+  /homeassistant/www/sawpeoko/SHOP-*.json{,.*.tmp} rw,
+}

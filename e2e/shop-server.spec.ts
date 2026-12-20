@@ -31,6 +31,7 @@ let lan = 0;
 let cards = 0;
 let ingress = 0;
 let sidebar = 0;
+let signedIngress = 0;
 
 async function freePort() {
   const s = createServer().listen(0, "127.0.0.1");
@@ -52,8 +53,21 @@ test.beforeAll(async () => {
   // /api/hassio_ingress/<token>/..., the app gets the rest of the path.
   const prefix = `/api/hassio_ingress/${TOKEN}`;
   const proxy = createServer((req, res) => {
-    if (!req.url?.startsWith(prefix + "/")) return void res.writeHead(404).end();
-    const up = request({ host: "127.0.0.1", port: ingress, path: req.url.slice(prefix.length), method: req.method, headers: { ...req.headers, "x-forwarded-prefix": prefix } }, (r) => {
+    if (signedIngress && req.url?.startsWith("/local/sawpeoko/")) {
+      const name = new URL(req.url, "http://example.test").pathname.split("/").pop()!;
+      if (req.method !== "GET" || !/^(card\.html|SHOP-[0-9A-F]{64}\.json)$/.test(name)) return void res.writeHead(404).end();
+      const content = readFileSync(path.join(data,"www","sawpeoko",name));
+      res.writeHead(200,{"Content-Type":name.endsWith(".html")?"text/html":"application/json","Cache-Control":"public, max-age=2678400"}).end(content);
+      return;
+    }
+    if (signedIngress && req.url?.startsWith("/app/local_sawpeoko/P/")) {
+      res.writeHead(200,{"Content-Type":"text/html"}).end('<iframe style="width:380px;height:730px" src="'+prefix+'Signed/"></iframe>');
+      return;
+    }
+    const signed = signedIngress && req.url?.startsWith(prefix + "Signed/");
+    const mount = signed ? prefix + "Signed" : prefix;
+    if (!req.url?.startsWith(mount + "/")) return void res.writeHead(404).end();
+    const up = request({ host: "127.0.0.1", port: signed ? signedIngress : ingress, path: req.url.slice(mount.length), method: req.method, headers: { ...req.headers, "x-forwarded-prefix": prefix } }, (r) => {
       res.writeHead(r.statusCode ?? 502, r.headers);
       r.pipe(res);
     });
@@ -606,4 +620,33 @@ test("back up a shared revision without changing the editor, its unsaved work or
     await fresh.close();
   }
   expect(downloads).toHaveLength(1);
+});
+
+test("a public scan is read-only and opens the exact editable part in the authenticated HA frame", async ({page}) => {
+  const port = signedIngress = await freePort();
+  const origin = "http://"+HOST+":"+sidebar;
+  servers.push(...await start({ root, lan:0, ingress:port, from:["127.0.0.1"], data:path.join(data,"signed"), panel:true, phoneOrigin:origin, configRoot:data }));
+  const scan = "SHOP-"+"A".repeat(64);
+  const saved = await page.request.put("http://127.0.0.1:"+port+"/api/parts", {
+    headers:{origin},data:{v:1,job:"demo",phone:origin,panel:"/app/local_sawpeoko",parts:[{scan,name:"Pantry door",role:"A2-D",ref:"S15 #190",state:"Planned"}]},
+  });
+  expect(saved.ok()).toBe(true);
+  const url = origin+"/local/sawpeoko/card.html?"+scan;
+  await page.goto(url);
+  const card = page.frameLocator("iframe");
+  await expect(card.getByText("Read only")).toBeVisible();
+  await expect(card.locator("form")).toHaveCount(0);
+  await expect(card.locator(".tag")).toHaveText("S15 #190");
+  await page.getByRole("link",{name:"Edit in Home Assistant"}).click();
+  await expect(page).toHaveURL(origin+"/app/local_sawpeoko/P/"+scan);
+  await expect(card.getByRole("heading",{name:"Pantry door"})).toBeVisible();
+  await expect(card.locator(".tag")).toHaveText("S15 #190");
+  await card.getByRole("button",{name:/Complete/}).click();
+  await expect(card.getByText("Bench · Complete")).toBeVisible();
+  await page.goto(url);
+  await expect(card.getByText("Bench · Complete")).toBeVisible();
+  await expect(card.locator("form")).toHaveCount(0);
+  await page.goto(url+"&extra");
+  await expect(page.getByText(/Part unavailable/)).toBeVisible();
+  await expect(page.locator("a")).toBeHidden();
 });
