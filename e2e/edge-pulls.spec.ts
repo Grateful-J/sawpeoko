@@ -85,8 +85,15 @@ test("V20+ measurements and matched drawer holes are explicit choices", async ({
   await expect(fld(page,panel,"faceMount")).not.toBeChecked();
   await fld(page,panel,"faceMount").click();
   await expect(fld(page,panel,"faceMount")).toBeChecked();
+  for (const [key, value] of [["faceReturn","27 mm"], ["faceGap","3 mm"], ["faceScrew","26 mm"]]) {
+    const input = fld(page,panel,key);
+    await input.fill(value);
+    await input.press("Enter");
+  }
+  await expect(page.locator(`[data-panel="${panel}"]`)).toContainText("14.4 mm deep");
+
   await openSection(page,"secCuts");
   const table=page.locator(`[data-panel="${panel}"] [data-table="holes"]`);
-  await expect(table).toContainText("13.8 mm blind");
+  await expect(table).toContainText("14.4 mm blind");
   await expect(table).toContainText("clearance holes from inside");
 });

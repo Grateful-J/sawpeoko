@@ -2,6 +2,7 @@
 // for each kind the project's cabinets take, in the order they are fitted. Every step is the maker's (or a trade source's)
 // own, from docs/research/hardware-install-sources.md; a source is named in words, never by a research key. Pure: it reads
 // the cabinets' assembly data and changes nothing.
+import { faceFit } from "../../plugins/cabinet-generator/cabinet.js";
 import type { Assembly } from "./assembly";
 import type { Lengths } from "./units";
 
@@ -216,22 +217,27 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
       drawing: "locks",
     });
 
-  const matched = cabinets.some(a => !a.error && a.fact.sizes?.faceMount);
-  const manual = cabinets.some(a => !a.fact.sizes?.faceMount && facePairs([a]).length);
+  const matched = cabinets.flatMap(a => {
+    const s = a.fact.sizes;
+    const fit = !a.error && s?.faceMount ? faceFit(s) : null;
+    return fit && s ? [`${s.name} · #8 × ${+(fit.screw * 1000).toFixed(3)} mm washer heads`] : [];
+  });
+  const unbored = facePairs(cabinets.filter(a => !a.fact.sizes?.faceMount));
+  const manual = unbored.length > 0;
   if (f.pairs.length)
     out.push({
       id: "faces",
       title: "Faces onto the drawer boxes",
       what: "The box front is part of the drawer. The finished face is the panel you see when it closes. Attach it from inside the box.",
       tools: ["Shims for the gaps between faces", ...(manual ? ["Scrap backing, clearance bit and depth stop for the pilot bit"] : [])],
-      screws: [`Estimate only. ${faceScrewText(f.pairs, L)}`, "Measure both parts and check how far the screw enters the face before buying."],
+      screws: [...matched, ...(manual ? [`Estimate only. ${faceScrewText(unbored, L)}`] : []), "Measure both parts and check how far the screw enters the face before buying."],
       steps: [
         "After the drawer slides freely, hold the face in position with shims. Check that it sits flat and clears its neighbors.",
         "Check the mounting method for your hardware. Keep screws clear of the bottom groove, locks and pull. Edge pulls attach only to the face.",
-        ...(matched ? ["For CNC-matched fronts, fit the edge pull first. Pair each numbered face with its box. Start #8 × 1 inch washer-head screws loosely through the box into the existing blind pilots."] : []),
+        ...(matched.length ? ["For CNC-matched fronts, fit the edge pull first. Pair each numbered face with its box. Start the listed washer-head screws loosely through the box into the existing blind pilots."] : []),
         ...(manual ? [
-        (matched ? "On unbored pairs only, " : "For washer-head screws, ") + "make clearance holes through the box front only. Use scrap behind it. Check that the heads cover the holes after adjustment.",
-        "With the face aligned, mark its back through the holes. Remove the face and drill shallow pilots to suit the screws.",
+          (matched.length ? "On unbored pairs only, " : "For washer-head screws, ") + "make clearance holes through the box front only. Use scrap behind it. Check that the heads cover the holes after adjustment.",
+          "With the face aligned, mark its back through the holes. Remove the face and drill shallow pilots to suit the screws.",
         ] : []),
         "Fasten from inside. Adjust the gaps and tighten.",
       ],

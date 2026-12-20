@@ -261,6 +261,14 @@ run("V20+ drawer front probe", () => {
         id: box ? "drawer" : "door", file, thick: part.blank[1] / .0254, scrap: [12, 14],
         fits: [part.blank[1] / .0254, part.blank[1] / .0254], ...(!box && { faced: true }),
       };
+      if (!box) {
+        // The next standard screw at 12 + 19.8 needs a 16.575 mm pilot.
+        // The selected 15 mm cutter must stop this file at export.
+        const deep = plan({ ...s, drawerThickness: .012 }, false);
+        expect(deep.error).toBeNull();
+        const front = deep.parts.find(x=>x.name==="Drawer front")!;
+        await expect(testFile(sheet, true, { part: front, quarterProfile: false })).rejects.toThrow(/flutes|cutting length/);
+      }
       const { made } = await testFile(sheet, true, { part, quarterProfile: box });
       const m = decodeC2d(made.file);
       expect(made.check.problems).toEqual([]);

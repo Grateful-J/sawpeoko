@@ -110,7 +110,7 @@ for (const width of [.4572,.8128,.9144]) for (const t of V20.laminate) {
 }
 
 it("refuses unsafe mountings and keeps the original geometry when disabled", () => {
-  for (const patch of [{hardware:false},{drawerThickness:.012},{frontThickness:.015},{width:.23},{drawerCorner:"step"},{height:.3}]) {
+  for (const patch of [{hardware:false},{drawerThickness:.012,faceScrew:.0254},{frontThickness:.015},{width:.23},{drawerCorner:"step"},{height:.3}]) {
     const p=plan(drawer(patch),false);
     expect(p.error,JSON.stringify(patch)).toBeTruthy();
     expect(p.parts).toEqual([]);
@@ -123,4 +123,24 @@ it("refuses unsafe mountings and keeps the original geometry when disabled", () 
   const old=drawer({faceMount:undefined});
   expect(plan(drawer({faceMount:false}),false)).toEqual(plan(old,false));
   expect("faceMount" in old).toBe(false);
+});
+
+it("uses measured pull reach, extra gap and screw length on the saved cabinet", () => {
+  const s = drawer({faceReturn:.027, faceGap:.003, faceScrew:.026, drawerThickness:.012, shopStep:0});
+  const saved = unpack(pack(s,false),false)!;
+  const p = plan(saved,false);
+  expect(p.error).toBeNull();
+  const parts = p.parts.flatMap(part=>part.copies.map(c=>({part,...c})));
+  for (const face of parts.filter(c=>c.part.name==="Drawer front")) {
+    const box=parts.find(c=>c.name===face.name!.replace(" front"," sub-front"))!;
+    const top=face.at[2]-face.part.offset![2]+face.part.finished![2];
+    expect(top-box.at[2]-box.part.blank[2]).toBeCloseTo(.030,7);
+    expect(face.part.mesh.positions.some(x=>Math.abs(x[1]-.0058)<1e-8)).toBe(true);
+  }
+  const thicker = plan(drawer({drawerThickness:.014,frontThickness:.0198}),false);
+  expect(thicker.error).toBeNull();
+  expect(thicker.rows.some(r=>r[1].includes("28.575 mm") && r[3]==="14.575 mm blind")).toBe(true);
+  for (const patch of [{faceScrew:.028575},{faceScrew:-1},{faceReturn:.009},{faceReturn:NaN},{faceGap:0},{faceGap:-1},{faceScrew:"bad"}]) {
+    expect(plan(drawer(patch),false).error,JSON.stringify(patch)).toBeTruthy();
+  }
 });

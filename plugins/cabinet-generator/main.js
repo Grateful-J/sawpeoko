@@ -22,7 +22,7 @@ import { MICRO_FINISHES, MICRO_KINDS, MICROS, microFinishes, microFitted, microF
 import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, SINK_DRAIN, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
-import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, faceFit, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { savedMarks } from "./valueLine.js";
 import { stayHidden } from "./hidden.js";
 import { BUDGET, cabinetSaves, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
@@ -920,8 +920,15 @@ function details() {
     out.push({ type: "checkbox", id: "hardware", label: "Drill hinge, runner and pull holes", value: s.hardware });
     if (builtDrawers()) {
       if ((s.layout === "drawers" || s.layout === "mixed") && s.drawerPull === "goldenwarm") {
-        out.push({ type: "checkbox", id: "faceMount", label: "Match drawer faces · #8 × 1 in", value: !!s.faceMount });
-        out.push(help("Straight box front at least 25 mm below the face top. Through holes inside, blind pilots on the face.", "For a 20 mm Goldenwarm flange and butt joints. Fit the pull first. Test the ⅛ inch pilot and ½ inch washer head on scrap before assembly."));
+        out.push({ type: "checkbox", id: "faceMount", label: "Match drawer faces", value: !!s.faceMount });
+        if (s.faceMount) {
+          out.push(len("faceReturn", "Pull reach on back", s.faceReturn ?? 0), len("faceGap", "Extra gap", s.faceGap ?? 0),
+            len("faceScrew", "#8 length (0 auto)", s.faceScrew ?? 0));
+          const fit = faceFit(s);
+          const mm = (/** @type {number} */ m) => +(m / MM).toFixed(3);
+          if (fit) out.push(help(`#8 × ${mm(fit.screw)} mm · pilot ${mm(fit.depth)} mm deep · ${mm(fit.wood)} mm left`,
+            "Measure down to the lowest metal including screw heads. The straight box front clears that by the extra gap. Use butt joints. Zero chooses the shortest fitting listed screw. Verify length under the washer head, flute reach and grip on scrap."));
+        }
       }
       out.push(heading("Drawer runners"));
       out.push(pick("slides", "Runners", s.slides, [["tandem", "Blum TANDEM"], ["movento", "Blum MOVENTO"]]));
@@ -1796,7 +1803,7 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner", "faceMount", "faceScrew"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {

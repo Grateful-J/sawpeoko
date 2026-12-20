@@ -26,7 +26,9 @@ For the 71B3550 in 19.80 mm doors, a 35 × 13 mm cup leaves 6.80 mm at the face.
 
 ### Matched front trial
 
-For a Goldenwarm drawer, choose **Hardware → Match drawer faces · #8 × 1 in** on each applicable cabinet. Confirm actual box thickness first. The setting requires butt joints. The whole sub-front sits at least 25 mm below the finished face top. Align the bottom groove with the side grooves when squaring the box. The applied front keeps its full height.
+For a Goldenwarm drawer, choose **Hardware → Match drawer faces** on each applicable cabinet. Confirm actual box thickness first. The setting requires butt joints. The sub-front drops by the measured rear reach including screw heads plus the extra gap, rounded down in height for shop sizes. A shorter box stays shorter. The V20+ trial starts at 20 + 5 mm.
+
+Leave length at zero to choose the shortest of 1″, 1⅛″ and 1¼″ leaving ⅛″ to ¼″ at the show face. To use a measured #8 washer head, enter the length under the head. Check the displayed pilot depth and remaining wood each time the stock changes. For instance, a 12 mm box and 19.80 mm face would select 1⅛″ and require a 16.575 mm deep pilot. The listed 15 mm cutter cannot reach it. Align the bottom groove with the side grooves when squaring the box. The applied front keeps its full height.
 
 1. Check the **cutting diameter** and confirm the ⅛″ tool is center-cutting and rated to plunge to the pilot depth. The two-piece probe has separate 12 × 14 inch sheets at 11.60 and 19.80 mm. Simulate first. Check tabs and use the correct profile bit for each thickness.
 2. Fit the pull to the rear 4 × 4 mm holes at 128 mm centers. Check the actual pull screws against the face first.
