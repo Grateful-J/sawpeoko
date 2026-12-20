@@ -95,5 +95,12 @@ test("V20+ measurements and matched drawer holes are explicit choices", async ({
   await openSection(page,"secCuts");
   const table=page.locator(`[data-panel="${panel}"] [data-table="holes"]`);
   await expect(table).toContainText("14.4 mm blind");
-  await expect(table).toContainText("clearance holes from inside");
+  await expect(table).toContainText("4 clearance holes from inside");
+  await openSection(page,"secHardware");
+  const cutoff = fld(page,panel,"facePairBelow");
+  await cutoff.fill("300 mm");
+  await cutoff.press("Enter");
+  await openSection(page,"secCuts");
+  await expect(table).toContainText("2 clearance holes from inside. Centered");
+  await expect(table).toContainText("2 matching pilots on the back");
 });

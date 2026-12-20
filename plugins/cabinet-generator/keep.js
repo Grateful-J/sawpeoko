@@ -44,9 +44,12 @@ export function pack(s, metric) {
  * @param {Kept | null | undefined} kept @param {boolean} metric @returns {Sizes | null} */
 export function unpack(kept, metric) {
   if (!kept || typeof kept !== "object") return null;
-  if (kept.d && typeof kept.d === "object" && !Array.isArray(kept.d)) return normalize({ ...(kept.m === 1 ? BASELINE.mm : BASELINE.in), ...kept.d }, metric);
-  if (kept.sizes && typeof kept.sizes === "object") return normalize(kept.sizes, metric);
-  return null;
+  const saved = kept.d && typeof kept.d === "object" && !Array.isArray(kept.d)
+    ? { ...(kept.m === 1 ? BASELINE.mm : BASELINE.in), ...kept.d }
+    : kept.sizes && typeof kept.sizes === "object" ? kept.sizes : null;
+  if (!saved) return null;
+  // Matched fronts saved before the height cutoff had two full rows.
+  return normalize(saved.faceMount === true && !("facePairBelow" in saved) ? { ...saved, faceRows:true } : saved, metric);
 }
 
 /** A frame read from a document, or null when it is not one: three rows of three finite

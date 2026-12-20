@@ -152,6 +152,8 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   hingeMarks?: boolean;
   valueLineMarks?: "checked" | "saved" | "review";
   faceMount?: boolean;
+  faceRows?: boolean;
+  facePairBelow?: number;
   faceReturn?: number;
   faceGap?: number;
   faceScrew?: number;

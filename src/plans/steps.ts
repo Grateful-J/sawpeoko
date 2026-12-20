@@ -7,6 +7,7 @@ import { buildOrder, waysOut, type Way } from "../fit/order";
 import { piecesOf, pieceBounds, type Piece } from "../fit/pieces";
 import type { Assembly } from "./assembly";
 import type { GuideId } from "./hardwareGuide";
+import { spotsOf, type Spot } from "./hardwareSpots";
 import { squareText, type Lengths } from "./units";
 
 export interface BuildStep {
@@ -24,6 +25,8 @@ export interface BuildStep {
   each?: Piece[][];
   /** What goes in whole (drawers): one mark each in place of one on every piece. */
   whole?: { piece: Piece; mark: string }[];
+  /** The hardware that is screwed on at this step, where its drilled holes are; none where nothing is drilled. */
+  fit?: Spot[];
   /** A check of the box's two diagonals: its width, its height and what both read. */
   square?: { width: number; height: number; reads: string };
 }
@@ -256,7 +259,11 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
       ? [`Locking devices under each ${boxes.some((g) => whatOf(g).startsWith("Drawer")) ? "drawer" : "tray"}'s front: ${guide.locks ? `${guide.locks}.` : "see By hand on this cabinet's first page."}`]
       : []),
   ];
-  if (bits.length) add(OUT, "Screw the hardware on", bits, [], null, false);
+  if (bits.length) {
+    add(OUT, "Screw the hardware on", bits, [], null, false);
+    const fit = there.flatMap((p) => spotsOf(p, s, a.fact.plan!.runner ? a.fact.plan!.runner.nl / 1000 : null)).filter((x) => x.kind === "plate" || x.kind === "runner");
+    if (fit.length) steps[steps.length - 1].fit = fit;
+  }
   const whole = (gs: Piece[][]) => gs.map((g) => ({ piece: g.find((p) => /^(Front|Sub-front)$/.test(short(p))) ?? g[0], mark: whatOf(g) }));
   const slide = (gs: Piece[][], text: string) => {
     if (!gs.length) return;

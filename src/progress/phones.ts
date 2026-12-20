@@ -1,6 +1,7 @@
 // Part cards on phones (docs/HOME-ASSISTANT.md): the job's parts go to the shop server, and a
 // label printed after that carries a link a phone camera opens. Only when the app itself is
 // served by the shop server: anywhere else there is no box to send to and labels are as before.
+import { haPanel } from "../haPanel";
 import { exactU, type Units } from "../nesting/format";
 import type { Want } from "./status";
 import { metres, sameShape } from "./shape";
@@ -11,7 +12,7 @@ import type { Ticket } from "./tickets";
 /** Scheme, host and port only, as the shop server takes it (packages/shop-server/parts.mjs). */
 const PHONE = /^https?:\/\/[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
 
-export type Shop = { send: boolean; phone: string | null; fixed?: boolean; bench?: boolean; records?: boolean; parts: number };
+export type Shop = { send: boolean; phone: string | null; fixed?: boolean; panel?: string; guest?: boolean; bench?: boolean; records?: boolean; parts: number };
 /** Each cabinet's assembly for the phone cards, made from the model now (src/plans/phoneBook.ts); null with no model to make it from. */
 export type MakeBook = () => Promise<{ book: PhoneBook; tags: BookTags } | null>;
 
@@ -26,11 +27,13 @@ export function guessPhone(hostname: string): string {
   return phoneAddress(`http://${hostname}:8765`) ?? "";
 }
 
-/**
- * The link a label's QR holds. Upper case on purpose: the QR stays in alphanumeric mode, as small
- * as the plain code, and names, schemes and the card's path do not care about case.
- */
+export const PUBLIC_CARD = "/local/sawpeoko/card.html?";
+
+/** Only a validated HA panel can extend an origin. Keep legacy links compact. */
 export function phoneLink(phone: string, scan: string): string {
+  if (phone.endsWith(PUBLIC_CARD) && phoneAddress(phone.slice(0, -PUBLIC_CARD.length))) return phone + scan;
+  const path = haPanel()?.path;
+  if (path && phone.endsWith(path) && phoneAddress(phone.slice(0, -path.length))) return phone + "/P/" + scan;
   const base = phoneAddress(phone);
   if (!base) throw new Error("Give the phone address as http://name:port.");
   return `${base}/P/${scan}`.toUpperCase();
@@ -43,11 +46,14 @@ export async function findShop(base = document.baseURI): Promise<Shop | null> {
     if (!r.ok || !/^application\/json\b/.test(r.headers.get("content-type") ?? "")) return null;
     const v: unknown = await r.json();
     if (!v || typeof v !== "object") return null;
-    const { send, phone, parts, fixed, bench, records } = v as Record<string, unknown>;
+    const { send, phone, parts, fixed, bench, records, panel, guest } = v as Record<string, unknown>;
     if (typeof send !== "boolean" || !Number.isSafeInteger(parts)) return null;
-    const address = typeof phone === "string" ? phoneAddress(phone) : null;
+    const route = panel === true && fixed === true && send ? haPanel()?.path : undefined;
+    if (panel !== undefined && !route) return null;
+    const address = route && phone === null ? phoneAddress(new URL(base).origin) : typeof phone === "string" ? phoneAddress(phone) : null;
+    if (guest !== undefined && (guest !== true || !route || !phone)) return null;
     if (fixed !== undefined && (fixed !== true || send !== !!address)) return null;
-    return { send, phone: address, parts: parts as number, ...(fixed ? { fixed: true } : {}), ...(fixed && records === true ? { records: true } : {}),
+    return { send, phone: address, ...(route ? { panel: route } : {}), ...(guest ? {guest:true} : {}), parts: parts as number, ...(fixed ? { fixed: true } : {}), ...(fixed && records === true ? { records: true } : {}),
       ...(fixed && send && bench === true ? { bench: true } : {}) };
   } catch {
     return null;
@@ -103,8 +109,20 @@ export function bookFits(rows: readonly Ticket[], book: PhoneBook, tags: BookTag
   return true;
 }
 
+/** Most of a book the box takes in one send, in characters of plain text: its limit is 4 MB, parts included (parts.mjs, MOST_BYTES). */
+const MOST_BOOK = 3.5 * 1024 * 1024;
+
+/** The book as it can be sent: whole, or with its steps in words alone when its pictures are too many for one send. */
+export function sendableBook(book: PhoneBook, most = MOST_BOOK): { book: PhoneBook; pictures: boolean } {
+  if (new Blob([JSON.stringify(book)]).size <= most) return { book, pictures: true };
+  return {
+    pictures: false,
+    book: { ...book, cabinets: book.cabinets.map(({ cab, guides, steps }) => ({ cab, guides, steps: steps.map(({ title, text, tags, guides: how }) => ({ title, text, tags, ...(how ? { guides: how } : {}) })) })) },
+  };
+}
+
 /** Sends the job's labelled parts to the box, with the assembly `book` when given. Resolves to how many it kept; a refusal is its one line. */
-export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], units: Units, stateOf: (t: Ticket) => string, base = document.baseURI, book?: PhoneBook): Promise<number> {
+export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], units: Units, stateOf: (t: Ticket) => string, base = document.baseURI, book?: PhoneBook, panel?: string): Promise<number> {
   const address = phoneAddress(phone);
   if (!address) throw new Error("Give the phone address as http://name:port, like http://homeassistant.local:8765.");
   const parts = rows.filter((t) => t.scan).map((t) => phonePart(t, log, units, stateOf(t)));
@@ -113,7 +131,7 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   try {
     r = await fetch(new URL("api/parts", base), {
       method: "PUT", mode: "same-origin", redirect: "error", headers: { "Content-Type": "application/json" }, cache: "no-store",
-      body: JSON.stringify({ v: 1, job: log.id, phone: address, parts, ...(book ? { book } : {}) }),
+      body: JSON.stringify({ v: 1, job: log.id, phone: address, parts, panel, ...(book ? { book } : {}) }),
     });
   } catch {
     throw new Error("The box did not answer. Check Sawpeoko is started in Home Assistant.");
@@ -121,17 +139,33 @@ export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], u
   if (!r.ok) throw new Error(((await r.text().catch(() => "")).trim().split("\n")[0] || `The box answered ${r.status}.`).slice(0, 200));
   const kept = ((await r.json().catch(() => null)) as { parts?: unknown } | null)?.parts;
   if (kept !== parts.length) throw new Error("The box gave an answer this app does not know: run npm run ha:app again.");
-  // A successful sidebar save alone cannot confirm the public /P/ route.
-  // Only test a same-origin proxy, never send the code to another host here.
-  const source = new URL(base);
-  if (source.protocol === "https:" && address === source.origin && source.pathname.startsWith("/api/hassio_ingress/")) {
+  // Check the saved card inside the same authenticated session. Never send
+  // the session URL or a part lookup to the optional configured hostname.
+  if (new URL(base).pathname.startsWith("/api/hassio_ingress/")) {
     const scan = parts[0].scan;
-    const card = await fetch(new URL(phoneLink(address, scan)).href, {
-      method: "HEAD", mode: "same-origin", credentials: "omit", redirect: "error",
+    const card = await fetch(new URL("P/" + scan, base).href, {
+      method: "HEAD", mode: "same-origin", credentials: "same-origin", redirect: "error",
       referrerPolicy: "no-referrer", cache: "no-store", signal: AbortSignal.timeout(8000),
     }).catch(() => null);
     if (!card?.ok || card.headers.get("X-Sawpeoko-Card") !== scan)
-      throw new Error("Phone link failed. Route /P/ to the Sawpeoko phone port in your proxy and preserve the original Host.");
+      throw new Error("Could not open the saved card. Reload Sawpeoko from the Home Assistant sidebar and retry.");
+  }
+  if (panel) {
+    const scan = parts[0].scan;
+    const check = async (path: string) => {
+      const r = await fetch(new URL(path,base), { cache:"no-store", mode:"same-origin", credentials:"omit",
+        redirect:"error", referrerPolicy:"no-referrer", signal:AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error();
+      return r;
+    };
+    try {
+      const page = await check(PUBLIC_CARD + scan);
+      if (!(await page.text()).includes("<title>Sawpeoko part card</title>")) throw new Error();
+      const card = await (await check("/local/sawpeoko/" + scan + ".json")).json();
+      if (card?.scan !== scan || card?.panel !== panel) throw new Error();
+    } catch {
+      throw new Error("Home Assistant could not open the read-only card. If this is the first use of www, restart Home Assistant once and try again.");
+    }
   }
   return parts.length;
 }

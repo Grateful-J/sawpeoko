@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { Row } from "./bench";
 import type { Guide, Review } from "./phonePlans";
+import { StepPicture } from "./StepPicture";
 import type { Status } from "./status";
 import type { BenchSource } from "./useCuts";
 
@@ -28,6 +29,7 @@ function Directions({ review, source, status, row, tag }: InstructionProps) {
       say("Could not load steps. Check the assembly sheet.");
     }
   }
+  const place = tag ? plan?.places.get(tag) : undefined;
   const matches = tag && plan ? plan.steps.flatMap((s, i) => (s.tags.includes(tag) ? [i] : [])) : [];
   return (
     <details
@@ -40,6 +42,7 @@ function Directions({ review, source, status, row, tag }: InstructionProps) {
         <>
           {tag && (
             <div className="step-links">
+              {place && <StepPicture pic={plan.whole} over={place.pic} marks={[place.mark]} mine={tag} says={`Where ${place.name} goes`} />}
               <b>{plan.pieces.get(tag)}</b>
               {matches.length
                 ? matches.map((i) => (
@@ -59,13 +62,24 @@ function Directions({ review, source, status, row, tag }: InstructionProps) {
                 : " · No specific step. Check the assembly sheet."}
             </div>
           )}
-          <p>Check the assembly sheet for drawings and hand work.</p>
           {plan.hardware.length > 0 && (
             <details className="bench-hardware">
               <summary>Hardware guides ({plan.hardware.length})</summary>
               {plan.hardware.map((g) => (
                 <details key={g.id}>
                   <summary>{g.title}</summary>
+                  {g.picture && (
+                    <>
+                      <StepPicture pic={g.picture.pic} marks={g.picture.marks} wrong={g.picture.wrong} says={g.title} />
+                      <ol className="step-key">
+                        {g.picture.key.map((say, i) => (
+                          <li key={i} className={g.picture?.wrong.includes(i + 1) ? "wrong" : undefined}>
+                            {say}
+                          </li>
+                        ))}
+                      </ol>
+                    </>
+                  )}
                   <p>{g.what}</p>
                   {g.tools.length > 0 && (
                     <p>
@@ -103,6 +117,7 @@ function Directions({ review, source, status, row, tag }: InstructionProps) {
           <ol aria-label="Assembly order" ref={steps}>
             {plan.steps.map((s, i) => (
               <li key={i} tabIndex={-1}>
+                <StepPicture pic={s.pic} marks={s.marks} mine={tag} says={s.title} />
                 <b>{s.title}</b>
                 {tag && s.tags.includes(tag) && <strong className="bench-hit"> · #{tag}</strong>}
                 <p>{s.lines.join(" ")}</p>

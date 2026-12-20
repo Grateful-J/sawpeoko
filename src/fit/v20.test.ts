@@ -92,7 +92,7 @@ for (const width of [.4572,.8128,.9144]) for (const t of V20.laminate) {
       const pull = back.filter(h=>h.d===4);
       expect(pull).toHaveLength(2);
       for (const h of pull) expect(1000*top-h.z).toBeCloseTo(8,5);
-      expect(pilots).toHaveLength(width<.5?4:8);
+      expect(pilots).toHaveLength(4);
       expect(holes(face.part,face.at,1,0)).toEqual([]);
       expect(face.part.mesh.positions.some(x=>Math.abs(x[1]-.006)<1e-8)).toBe(true);
       for (const y of [0,.0116]) {
@@ -142,5 +142,70 @@ it("uses measured pull reach, extra gap and screw length on the saved cabinet", 
   expect(thicker.rows.some(r=>r[1].includes("28.575 mm") && r[3]==="14.575 mm blind")).toBe(true);
   for (const patch of [{faceScrew:.028575},{faceScrew:-1},{faceReturn:.009},{faceReturn:NaN},{faceGap:0},{faceGap:-1},{faceScrew:"bad"}]) {
     expect(plan(drawer(patch),false).error,JSON.stringify(patch)).toBeTruthy();
+  }
+});
+
+function mountingPattern(p: ReturnType<typeof plan>, n: number) {
+  expect(p.error).toBeNull();
+  const parts = p.parts.flatMap(part => part.copies.map(c => ({part, ...c})));
+  const box = parts.find(c => c.name === `Drawer ${n} sub-front`)!;
+  const face = parts.find(c => c.name === `Drawer ${n} front`)!;
+  const pilots = holes(face.part, face.at, 1, face.part.blank[1]).filter(h => h.d === 3.175);
+  for (const y of [0, box.part.blank[1]]) {
+    const through = holes(box.part, box.at, 1, y);
+    expect(through).toHaveLength(pilots.length);
+    for (const h of through) {
+      expect(h.d).toBe(6.35);
+      expect(pilots.some(k => Math.hypot(k.x - h.x, k.z - h.z) < .001)).toBe(true);
+    }
+  }
+  const [w,,h] = box.part.blank;
+  const offsets = pilots.map(k => ({
+    x: k.x - 1000 * (box.at[0] + w / 2), z: k.z - 1000 * (box.at[2] + h / 2),
+  })).sort((a,b) => a.x - b.x);
+  return { w, h, offsets };
+}
+
+for (const band of V20.laminate) {
+  it(`centers the shallow pair, keeps four on deeper fronts and honors the width boundary at ${band} m edges`, () => {
+    const graduated = (width: number) => drawer({ width, drawerFronts:"graduated", top:"stretchers", fit:.000381,
+      endLeft:"laminate", endLaminate:band, band1Thick:band, lamThick:band });
+    const s = graduated(.8128);
+    const p = plan(s,false);
+    const fronts = [1,2,3].map(n => mountingPattern(p,n));
+    expect(fronts.map(f=>f.offsets.length)).toEqual([4,4,2]);
+    const top = fronts[2];
+    expect(top.h).toBeLessThan(.1524);
+    expect(top.offsets.map(k=>+k.x.toFixed(3))).toEqual([-152.4,152.4]);
+    for (const k of top.offsets) expect(k.z).toBeCloseTo(0,5);
+    for (const f of fronts.slice(0,2)) for (const k of f.offsets)
+      expect(f.w * 500 - Math.abs(k.x)).toBeCloseTo(38.1,5);
+    const narrow = mountingPattern(plan(graduated(.4572),false),3);
+    for (const k of narrow.offsets) {
+      expect(Math.abs(k.x)).toBeCloseTo(narrow.w * 250,5);
+      expect(k.z).toBeCloseTo(0,5);
+    }
+    expect(mountingPattern(plan(graduated(.9144),false),3).offsets).toHaveLength(4);
+    expect(mountingPattern(plan(graduated(.9143),false),3).offsets).toHaveLength(2);
+    const cutoff = drawer({...s,facePairBelow:top.h});
+    expect(mountingPattern(plan(unpack(pack(cutoff,false),false)!,false),3).offsets).toHaveLength(4);
+    expect(mountingPattern(plan(drawer({...s,facePairBelow:top.h+.0001}),false),3).offsets).toHaveLength(2);
+  });
+}
+
+it("keeps saved rows and refuses bad height readings and interference with the groove", () => {
+  const s = drawer({width:.9144});
+  const old = pack(s,false);
+  delete old.d!.facePairBelow;
+  const saved = unpack(old,false)!;
+  expect(mountingPattern(plan(saved,false),1).offsets).toHaveLength(8);
+  expect(unpack(pack(saved,false),false)).toEqual(saved);
+  const pinched = plan(drawer({drawers:1, height:.14, faceReturn:.055}),false);
+  expect(pinched.error).toMatch(/washer heads.*groove/);
+  expect(pinched.parts).toEqual([]);
+  for (const facePairBelow of [0,-.002,NaN,"six"]) {
+    const p=plan(drawer({facePairBelow}),false);
+    expect(p.error).toMatch(/height/i);
+    expect(p.parts).toEqual([]);
   }
 });

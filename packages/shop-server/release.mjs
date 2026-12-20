@@ -2,9 +2,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { zipSync } from "fflate";
 
+/** The server's own files, as they are copied into the app and packed for a release. */
+export const SERVER_FILES = ["card.mjs", "parts.mjs", "projects.mjs", "publicCards.mjs", "server.mjs"];
+
 /** Package only the runtime, with stable order and no host file metadata. @param {string} out */
 export function releaseArchive(out) {
-  const names = ["LICENSE", "parts.mjs", "projects.mjs", "server.mjs"];
+  const names = ["LICENSE", ...SERVER_FILES];
   for (const file of readdirSync(join(out, "www"), { recursive: true, withFileTypes: true })) {
     if (file.name.startsWith(".")) throw new Error("Unexpected release file: " + file.name);
     if (file.isDirectory()) continue;

@@ -276,7 +276,14 @@ run("V20+ drawer front probe", () => {
       expect(m.thickness).toBeCloseTo(box ? 11.6 : 19.8, 4);
       const [piece] = parts(m);
       const mounts = box ? pick(piece, 6.35, 12.1) : pick(piece, 3.175, 13.8);
-      expect(mounts).toHaveLength(4);
+      expect(mounts).toHaveLength(2);
+      // 254 cabinet less two 18.45 sides and 42 runner deduction. The pair spans half that width.
+      const [a, b] = mounts;
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(87.55, 2);
+      if (box) {
+        expect(a.x + b.x).toBeCloseTo(piece.x0 + piece.x1, 2);
+        expect(a.y + b.y).toBeCloseTo(piece.y0 + piece.y1, 2);
+      }
       for (const {tp} of mounts) {
         expect(tp.toolDiameter).toBeCloseTo(3.175, 3);
         expect(tp.type).toBe(box ? "pocket_toolpath" : "drilling_toolpath");

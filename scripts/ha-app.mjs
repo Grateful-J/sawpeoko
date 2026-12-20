@@ -5,7 +5,7 @@
 //   npm run ha:app                                build, then make dist-ha/sawpeoko
 //   npm run ha:app -- --to /Volumes/local_apps    and copy it into Home Assistant's local apps share
 //   npm run ha:app -- --no-build                  use the dist/ already built
-import { releaseArchive } from "../packages/shop-server/release.mjs";
+import { releaseArchive, SERVER_FILES } from "../packages/shop-server/release.mjs";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -67,8 +67,8 @@ function main() {
   const version = o.release ? published : versionAt(new Date());
   writeFileSync(join(out, "config.yaml"), config.replace(/^version: .*$/m, `version: "${version}"`));
   cpSync(join(app, "translations"), join(out, "translations"), { recursive: true });
-  for (const f of ["Dockerfile", "DOCS.md"]) cpSync(join(app, f), join(out, f));
-  for (const f of ["server.mjs", "parts.mjs", "projects.mjs"]) cpSync(join(repo, "packages", "shop-server", f), join(out, f));
+  for (const f of ["Dockerfile", "DOCS.md", "apparmor.txt"]) cpSync(join(app, f), join(out, f));
+  for (const f of SERVER_FILES) cpSync(join(repo, "packages", "shop-server", f), join(out, f));
   cpSync(dist, join(out, "www"), { recursive: true });
   console.log(`ha:app: made dist-ha/${SLUG}, version ${version}`);
 
