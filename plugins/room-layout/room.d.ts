@@ -122,7 +122,7 @@ export interface Finding {
   spot?: Spot;
   tone: "error" | "warning" | "info";
   text: string;
-  fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void" | "corner" | "corners" | "hinge" | "hang" | "turn"; run?: string; half?: number; to?: number; cab?: number; what?: string; wall?: WallKey; cabs?: number[] };
+  fix?: { kind: "pack" | "shorten" | "relabel" | "lower" | "place" | "change" | "heights" | "close" | "tops" | "floor" | "run" | "runs" | "tall" | "depth" | "void" | "corner" | "corners" | "hinge" | "picks" | "hang" | "turn"; run?: string; half?: number; to?: number; cab?: number; what?: string; wall?: WallKey; cabs?: number[]; picks?: { kind: "instance" | "solid"; id: number }[] };
   /** Free space on a run a cabinet could stand in: from `a` to `b` from the run's left end, and where that is in words ("at its right end"). */
   fill?: { run: string; a: number; b: number; where: string };
 }

@@ -20,6 +20,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The room check finds a corner upper whose door no longer opens past the microwave, or stops on a neighbour's pull. One button makes the door fit.
 
+- Trim and backs left standing where a corner upper hangs are named in the room check, with where to delete them.
+
 - Click a corner with **Void**, or press **Add corner upper** on a wall, then **Make it**. Planning a corner without cutting it is now the choice **Plan only, no parts**.
 
 ### Added (Wall studs, 2026-12-19)

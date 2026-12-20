@@ -18,7 +18,7 @@
 // nesting: Nesting cuts every cabinet in the model and never a wall. Its sizes are kept in the
 // document by the group's id, so an undo brings back the room it undid with its sizes.
 import { createCorner } from "./cornerblock.js";
-import { backsOn, cornerFit, cornerNear, cornerOf, keepCorners, roomAfter, sameCorner } from "./cornerfit.js";
+import { backsOn, cornerFit, cornerNear, cornerOf, keepCorners, roomAfter, sameCorner, piecesOf } from "./cornerfit.js";
 import { createVoid } from "./voidblock.js";
 import { VOID_BOTTOM } from "./voidspace.js";
 import { events, model, plugin, storage, ui, units } from "sawhorse";
@@ -340,7 +340,7 @@ async function laminated() {
 
 /** The cabinets, and the base frames (ladders) standing at the top of the model, in one read: a
  * cabinet's floor is its frame's top (room.js floorFor). `ids`: every node in the model, shown or not. `solids`: every solid as read.
- * @returns {Promise<{ cabs: Cab[], frames: import("./room.js").FrameBox[], ids: Set<number>, solids: import("sawhorse").Solid[], odd: number[] }>} `odd`: the void fillers */
+ * @returns {Promise<{ cabs: Cab[], frames: import("./room.js").FrameBox[], ids: Set<number>, solids: import("sawhorse").Solid[], odd: number[], pieces: import("./cornerfit.js").Piece[] }>} `odd`: the void fillers, `pieces`: what else there is, read only with one */
 async function scan() {
   const [nodes, defs, solids, laminate] = await Promise.all([model.nodes(), model.definitions(), model.solids(), laminated()]);
   const byDef = new Map(defs.map((d) => [d.id, d]));
@@ -400,7 +400,8 @@ async function scan() {
     const fronts = kind === "wall" ? ahead(f, deep, mine, by) : [];
     out.push({ id: n.id, name: n.name ?? n.label, min, max, world: f.world, ...(pulls.length ? { pulls } : {}), ...(fronts.length ? { fronts } : {}), ...(by ? { wood: { min: f.min, max: f.max }, under: by[2] } : {}), sideDepth: deep, node: n, ...(sink ? { sink } : {}), ...(under.length ? { sinkUnder: true } : {}), ...(kind ? { kind } : {}) });
   }
-  return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)), solids, odd };
+  const pieces = odd.length ? piecesOf(nodes, solids, new Set([groupId, ...odd, ...out.map((c) => c.id), ...frames.map((f) => f.id)]), ["Test cuts", WALLS_TAG, RUNS_TAG, TOPS_TAG]) : [];
+  return { cabs: out, frames, ids: new Set(nodes.map((n) => n.id)), solids, odd, pieces };
 }
 
 /** Name each run's cabinets by their place, and take the place off loose ones. @param {import("sawhorse").FollowBatch} b @param {Cab[]} cabs @param {Room} r */
@@ -793,7 +794,7 @@ const voids = createVoid({ ask: (id, request, data) => plugin.ask(id, request, d
 /** The corner upper's block (cornerblock.js): opened by the Void tool or a wall's own button, and by selecting one. */
 const corner = createCorner({
   ask: (id, request, data) => plugin.ask(id, request, data), notify: (text, kind) => ui.notify(text, kind ? { kind } : undefined), fmt: fmtU, redraw: () => panel?.setBody(body()), refresh: () => refresh(),
-  metric, now: () => ({ room, cabs: lastCabs }), uppers: () => settings.wall, after: fitCorner, plan: planCorner,
+  metric, now: () => ({ room, cabs: lastCabs, pieces: lastPieces }), uppers: () => settings.wall, after: fitCorner, plan: planCorner,
 });
 /** The corner over the space the Void tool clicked last. @type {ReturnType<typeof cornerNear>} */
 let overhead = null;
@@ -1056,6 +1057,8 @@ let findings = [];
 let tipList = [];
 /** @type {Cab[]} */
 let lastCabs = [];
+/** What else stands in the model, read while there is a void filler or a corner upper (cornerfit.js). @type {import("./cornerfit.js").Piece[]} */
+let lastPieces = [];
 /** The base frames standing in the model, read with the cabinets: a cabinet's floor is one's top (room.js floorFor). @type {import("./room.js").FrameBox[]} */
 let lastFrames = [];
 /** What "Add to run" offers for the cabinets on no run: a button each, or a line saying why not. @type {{ offers: { cab: Cab, run: Run }[], none: Cab[] }} */
@@ -1147,7 +1150,7 @@ function rowMembers(run, both, byRun) {
 function findingFields(out,f,k) {
   out.push({ type: "note", id: `f${k}`, text: f.text, tone: f.tone });
   if (f.fill) out.push({ type: "button", id: `gap${k}`, label: `Fill the ${fmtU(f.fill.b - f.fill.a)}` });
-  if (f.fix) out.push({ type: "button", id: `fix${k}`, label: f.fix.kind === "void" ? `Refit ${f.fix.what}` : f.fix.kind === "corner" ? "Make its door fit" : f.fix.kind === "corners" ? f.fix.what ?? "Fit the room to it" : f.fix.kind === "hinge" ? `Select ${f.fix.what}` : f.fix.kind === "pack" ? `Close gaps in run ${f.fix.run}` : f.fix.kind === "shorten" ? (f.fix.half != null ? `Stop run ${f.fix.run} at half wall H${f.fix.half}` : `Stop run ${f.fix.run} at the ${f.fix.what ?? "door"}`) : f.fix.kind === "place" ? "Place it" : f.fix.kind === "change" ? `Change run ${f.fix.run}` : f.fix.kind === "lower" ? `Make H${f.fix.half} ${fmtU(f.fix.to ?? 0)} high` : f.fix.kind === "heights" ? "Set runs and top to the project's heights" : f.fix.kind === "close" ? "Close the room" : f.fix.kind === "turn" ? "Put the room inside" : f.fix.kind === "tops" ? "Fit the countertops to the cabinets" : f.fix.kind === "run" ? `Make run ${f.fix.run} for them` : f.fix.kind === "runs" ? "Put them on runs" : f.fix.kind === "floor" ? (f.fix.what === "frame" ? "Put it on its base frame" : "Put it on the floor") : f.fix.kind === "depth" ? `Make run ${f.fix.run} ${fmtU(f.fix.to ?? 0)} deep` : f.fix.kind === "tall" ? tallButton(f.fix.what ?? "it") : f.fix.kind === "hang" ? `Hang it at ${fmtU(f.fix.to ?? 0)}` : "Label cabinets", primary: f.tone === "error" });
+  if (f.fix) out.push({ type: "button", id: `fix${k}`, label: f.fix.kind === "void" ? `Refit ${f.fix.what}` : f.fix.kind === "corner" ? "Make its door fit" : f.fix.kind === "corners" ? f.fix.what ?? "Fit the room to it" : f.fix.kind === "hinge" || f.fix.kind === "picks" ? `Select ${f.fix.what}` : f.fix.kind === "pack" ? `Close gaps in run ${f.fix.run}` : f.fix.kind === "shorten" ? (f.fix.half != null ? `Stop run ${f.fix.run} at half wall H${f.fix.half}` : `Stop run ${f.fix.run} at the ${f.fix.what ?? "door"}`) : f.fix.kind === "place" ? "Place it" : f.fix.kind === "change" ? `Change run ${f.fix.run}` : f.fix.kind === "lower" ? `Make H${f.fix.half} ${fmtU(f.fix.to ?? 0)} high` : f.fix.kind === "heights" ? "Set runs and top to the project's heights" : f.fix.kind === "close" ? "Close the room" : f.fix.kind === "turn" ? "Put the room inside" : f.fix.kind === "tops" ? "Fit the countertops to the cabinets" : f.fix.kind === "run" ? `Make run ${f.fix.run} for them` : f.fix.kind === "runs" ? "Put them on runs" : f.fix.kind === "floor" ? (f.fix.what === "frame" ? "Put it on its base frame" : "Put it on the floor") : f.fix.kind === "depth" ? `Make run ${f.fix.run} ${fmtU(f.fix.to ?? 0)} deep` : f.fix.kind === "tall" ? tallButton(f.fix.what ?? "it") : f.fix.kind === "hang" ? `Hang it at ${fmtU(f.fix.to ?? 0)}` : "Label cabinets", primary: f.tone === "error" });
 }
 
 /** @param {number} index */
@@ -1559,6 +1562,7 @@ function refresh() {
       // As the model has it (an undo or the Tags pane may have changed it).
       const walls = solids.filter((x) => x.tag === WALLS_TAG);
       wallsMode = !walls.length || walls.some((x) => x.visible) ? "full" : solids.some((x) => x.tag === LOW_TAG && x.visible) ? "low" : "hidden";
+      lastPieces = look.pieces;
       await voids.read(look.odd);
       const odd = look.odd.length ? await oddSelected(look.odd) : null;
       voids.selected(room, lastCabs, odd);
@@ -2032,6 +2036,7 @@ panel = await ui.registerPanel({
       else if (f?.kind === "corner" && f.cab != null) await corner.refit(voids.hung(), f.cab);
       // Its hinge side is the Cabinet generator's: selected, its button to turn the door is there.
       else if (f?.kind === "hinge" && f.cab != null) await model.select([{ kind: "instance", id: f.cab }]);
+      else if (f?.kind === "picks" && f.picks) await model.select(f.picks);
       else if (f?.kind === "corners") await build(keepCorners(room, voids.hung().flatMap((x) => cornerOf(room, x) ?? [])), f.what ?? "Fit the room to the corner upper");
       else if (f?.kind === "pack" && f.run) await packRun(f.run);
       else if (f?.kind === "shorten" && f.run) await shortenRun(f.run);

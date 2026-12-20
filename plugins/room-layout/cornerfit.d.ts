@@ -33,6 +33,11 @@ export function clears(s: Swing): boolean;
 export function widestDoor(leaf: Leaf, front: { at: V2; dir: V2 }, things: Thing[], metric: boolean): { leaf: Leaf; strip: number; swing: Swing } | null;
 /** The run of uppers that starts nearest a corner on either wall, or null. */
 export function nearestUppers(room: Room, c: Pick<Corner, "wall" | "other" | "right">): Run | null;
+/** Something in the model that is no cabinet and no part of the room. */
+export interface Piece { kind: "instance" | "solid"; id: number; name: string; inside?: string; boxes: { min: number[]; max: number[] }[] }
+export function piecesOf(nodes: { id: number; kind: string; name?: string | null; label: string; parent?: number | null; tag?: string | null }[], solids: { id: number; name?: string | null; parent?: number | null; visible: boolean; tag?: string | null; min: number[]; max: number[] }[], ours: Set<number | null>, tags: string[]): Piece[];
+/** The pieces that stand where a corner upper hangs. */
+export function inItsPlace(f: Filler, pieces: Piece[]): Piece[];
 /** The cabinets that hang where a corner upper goes. */
 export function inPlace(room: Room, cabs: Cab[], c: Corner): Cab[];
 /** The corner a hung cabinet stands in, or null. */

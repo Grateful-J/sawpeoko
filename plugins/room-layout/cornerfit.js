@@ -11,6 +11,9 @@ import { applianceBox, cornerAt, cornerBox, footprint, hoodBox, kindOf, membersh
 /** @typedef {import("./room.js").Cab} Cab */
 /** @typedef {import("./room.js").Corner} Corner */
 /** @typedef {import("./room.js").Run} Run */
+/** @typedef {import("./voidspace.js").Filler} Filler */
+/** Something in the model that is no cabinet and no part of the room: what is selected for it, and the box of each solid in it.
+ * `inside`: the group it is in. Selecting it from outside selects that whole group. @typedef {{ kind: "instance" | "solid", id: number, name: string, inside?: string, boxes: { min: number[], max: number[] }[] }} Piece */
 /** Where a corner upper stops on one wall: what is there, how far from the corner it starts, and how much is left beside it.
  * `deep`: an upper in line with it, how far the front of its sides stands from the wall. @typedef {{ name: string, at: number, spare: number, deep?: number }} Stop */
 /** One wall of the corner: its stop, and the cabinets that hang where the corner upper goes. @typedef {{ wall: number, stop: Stop, inWay: Cab[] }} Side */
@@ -26,6 +29,8 @@ const MM = 0.001;
 /** Left beside an appliance or a microwave, and beside a window for its trim. Starting values: the owner measures both. */
 export const BESIDE = 0.5 * IN;
 export const TRIM = 1.5 * IN;
+/** How far a piece must come into a corner upper to be in it: less is two faces that touch. */
+const IN_IT = MM;
 /** A corner upper's usual reach along each wall, and the widest door across it: 24 in both. Starting values. */
 export const REACH = 24 * IN;
 export const WIDEST = 24 * IN;
@@ -269,6 +274,45 @@ export function nearestUppers(room, c) {
   if (!corner) return null;
   const off = (/** @type {Run} */ r) => { const g = seg(room.walls, /** @type {number} */ (r.wall)); return Math.hypot(...sub(g.a, corner)) <= TOL ? r.from : g.len - r.to; };
   return room.runs.filter((r) => r.kind === "wall" && (r.wall === c.wall || r.wall === c.other)).sort((a, b) => off(a) - off(b))[0] ?? null;
+}
+
+/** What the model holds besides its cabinets and the room, each as a person would pick it up: the whole component a solid is in, else the solid.
+ * @param {{ id: number, kind: string, name?: string | null, label: string, parent?: number | null, tag?: string | null }[]} nodes @param {{ id: number, name?: string | null, parent?: number | null, visible: boolean, tag?: string | null, min: number[], max: number[] }[]} solids
+ * @param {Set<number | null>} ours the top of the model that is the room's, a cabinet's or a filler's @param {string[]} tags and what is on these is left out @returns {Piece[]} */
+export function piecesOf(nodes, solids, ours, tags) {
+  const byNode = new Map(nodes.map((n) => [n.id, n]));
+  /** @type {Map<string, Piece>} */
+  const out = new Map();
+  for (const s of solids) {
+    if (!s.visible) continue;
+    let [skip, whole] = [tags.includes(s.tag ?? ""), /** @type {(typeof nodes)[number] | null} */ (null)];
+    for (let up = s.parent, hops = 0; up != null && hops < 64; hops++) {
+      const n = byNode.get(up);
+      if (ours.has(up) || tags.includes(n?.tag ?? "")) skip = true;
+      if (n?.kind === "instance") whole = n;
+      up = n?.parent;
+    }
+    if (skip) continue;
+    const held = byNode.get(/** @type {number} */ ((whole ?? s).parent));
+    const key = whole ? `n${whole.id}` : `s${s.id}`;
+    const had = out.get(key);
+    const box = { min: [s.min[0], s.min[1], s.min[2]], max: [s.max[0], s.max[1], s.max[2]] };
+    if (had) had.boxes.push(box);
+    else out.set(key, { kind: whole ? "instance" : "solid", id: whole?.id ?? s.id, name: (whole ? whole.name ?? whole.label : s.name) || "A part", ...(held ? { inside: held.name ?? held.label } : {}), boxes: [box] });
+  }
+  return [...out.values()];
+}
+
+/** The pieces that stand where a corner upper hangs, its shut door with it: the trim, say, of an upper it took the place of. Touching it is not
+ * in it. @param {Filler} f @param {Piece[]} pieces @returns {Piece[]} */
+export function inItsPlace(f, pieces) {
+  if (f.bottom === undefined) return [];
+  const [dx, dy] = f.dir;
+  const far = /** @type {V2} */ ([f.at[0] + dx * f.width, f.at[1] + dy * f.width]);
+  const out = (/** @type {V2} */ p) => /** @type {V2} */ ([p[0] + dy * f.proud, p[1] - dx * f.proud]);
+  const shapes = [f.outline, ...(f.open ? [] : [[f.at, far, out(far), out(f.at)]])];
+  const [z0, z1] = [f.bottom, f.height];
+  return pieces.filter((p) => p.boxes.some(({ min, max }) => min[2] < z1 - IN_IT && max[2] > z0 + IN_IT && shapes.some((s) => overlaps(flat(min, max), s, IN_IT))));
 }
 
 /** The cabinets that hang where a corner upper goes, which it takes the place of. @param {Room} room @param {Cab[]} cabs @param {Corner} c @returns {Cab[]} */

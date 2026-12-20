@@ -6,7 +6,7 @@ import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planMakeVoid, voidOffers } from "../../plugins/cabinet-generator/voidkeep.js";
 import { readProject } from "../../plugins/cabinet-generator/project.js";
 import { createCorner } from "../../plugins/room-layout/cornerblock.js";
-import { cornerFit, roomAfter } from "../../plugins/room-layout/cornerfit.js";
+import { cornerFit, roomAfter, type Piece } from "../../plugins/room-layout/cornerfit.js";
 import type { Cab, Corner, Room } from "../../plugins/room-layout/room.js";
 import { MAKE, OFFERS, type Field } from "../../plugins/room-layout/voidblock.js";
 import type { Filler } from "../../plugins/room-layout/voidspace.js";
@@ -22,7 +22,7 @@ const UPPERS = { depth: 12 * IN, height: 39 * IN, bottom: 54 * IN };
 
 function stand(room: Room, cabs: Cab[] = [], on = true, proj = project()) {
   const box = (c: Cab) => ({ ...c, width: c.max[0] - c.min[0], depth: c.max[1] - c.min[1], height: c.max[2] - c.min[2], world: { linear: c.world.linear, translation: c.min } });
-  const here = { room, cabs, hung: [] as Filler[] };
+  const here = { room, cabs, hung: [] as Filler[], pieces: [] as Piece[] };
   const asks: [string, Record<string, unknown>][] = [];
   const notes: [string, string | undefined][] = [];
   const planned: Corner[] = [];
@@ -102,6 +102,23 @@ for (const hand of [1, -1] as Hand[]) describe(hand === 1 ? "a corner between a 
     // Past the window it is not beside it; with no window it is.
     expect(deep(room, q1, k1(85))).toBeCloseTo(12, 6);
     expect(deep({ ...room, openings: [] }, q1, { ...k1(40), sideDepth: 11.75 * IN })).toBeCloseTo(12.25, 6);
+  });
+
+  it("the trim of the upper it took the place of is pointed out, with one press to select it when nothing else would be", async () => {
+    const { c, here } = stand(kitchen(hand));
+    c.start(at());
+    await settle();
+    await c.press("cornerMake");
+    const piece = (id: number, name: string): Piece => ({ kind: "instance", id, name, boxes: [{ min: [hand === 1 ? 2 * IN : -3 * IN, 10 * IN, 54 * IN], max: [hand === 1 ? 3 * IN : -2 * IN, 12 * IN, 93 * IN] }] });
+    here.pieces = [piece(1, "Q1 side filler")];
+    expect(c.findings(here.hung, true)).toEqual([{ tone: "warning", text: "Q1 side filler stands where Corner upper 1 hangs, and may still be cut. Select it, then delete or move it.", fix: { kind: "picks", what: "it", picks: [{ kind: "instance", id: 1 }] } }]);
+    here.pieces = ["A", "B", "C", "D", "E", "A"].map((n, k) => piece(k, n));
+    expect(c.findings(here.hung, true)).toMatchObject([{ text: "A, B, C and 2 more stand where Corner upper 1 hangs, and may still be cut. Select them, then delete or move them.", fix: { what: "them", picks: { length: 6 } } }]);
+    // In a group: selected from outside it, all of the group would be, and Delete would take the other cabinets' trim too. No button does that.
+    here.pieces = [piece(1, "A"), { ...piece(2, "B"), inside: "Trim" }];
+    expect(c.findings(here.hung, true)).toEqual([{ tone: "warning", text: 'A and B stand where Corner upper 1 hangs, and may still be cut. Delete or move them in the Outliner, in "Trim".' }]);
+    here.pieces = [];
+    expect(c.findings(here.hung, true)).toEqual([]);
   });
 
   it("the microwave deeper or nearer later, the check says so, and one press makes the door fit", async () => {

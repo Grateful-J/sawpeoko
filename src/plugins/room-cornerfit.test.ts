@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { planVoid, readVoid } from "../../plugins/cabinet-generator/voidbox.js";
-import { backsOn, BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inPlace, isPlace, keepCorners, nearestUppers, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
+import { backsOn, BESIDE, clears, cornerAsk, cornerFit, cornerNear, cornerOf, doorThings, inItsPlace, inPlace, isPlace, keepCorners, nearestUppers, piecesOf, pullThings, roomAfter, supposed, swing, TRIM, widestDoor, type Leaf } from "../../plugins/room-layout/cornerfit.js";
 import { IDENTITY, readRoom, type Cab, type Corner, type Room, type V2 } from "../../plugins/room-layout/room.js";
 import { elevation, studFindings, type Feature } from "../../plugins/room-layout/survey.js";
 import type { Filler } from "../../plugins/room-layout/voidspace.js";
@@ -174,6 +174,28 @@ for (const hand of [1, -1] as const) describe(hand === 1 ? "the room round a cor
     const said = (...studs: Feature[]) => studFindings(room, [], studs, say, [{ name: "Corner upper 1", spans }]).map((f) => f.text);
     expect(said(stud(0, 10), stud(1, 10))).toEqual([]);
     expect(said(stud(0, 10), stud(1, 40))).toEqual(["Corner upper 1 catches 1 stud and needs 2. Add blocking in the wall behind it."]);
+  });
+
+  it("finds what stands where it hangs: trim by its own piece, nothing that only touches, nothing below or past it", () => {
+    const a = cornerAsk(room, c)!;
+    const f: Filler = { id: 7, name: "Corner upper 1", by: "upper", outline: a.outline, wall: a.wall, width: a.front.width, at: a.front.at, dir: a.front.dir, turn: a.turn, fillers: a.fillers, shelves: 2, hinge: null,
+      height: 93 * IN, proud: 0.75 * IN, bottom: 54 * IN, tall: 39 * IN, open: false, leaves: [] };
+    const box = (u: [number, number], v: [number, number], z: [number, number] = [54, 93]) => ({ min: [Math.min(...u.map((x) => hand * x)), v[0], z[0]].map((x) => x * IN), max: [Math.max(...u.map((x) => hand * x)), v[1], z[1]].map((x) => x * IN) });
+    const nodes = [{ id: 1, kind: "group", label: "Room" }, { id: 2, kind: "group", name: "Trim", label: "Trim" }, { id: 3, kind: "instance", name: "Q1 side filler", label: "Filler", parent: 2 }, { id: 4, kind: "instance", name: "Rail", label: "Rail", parent: 2 },
+      { id: 5, kind: "instance", name: "R1", label: "R1" }, { id: 6, kind: "instance", name: "Test", label: "Test", tag: "Test cuts" }, { id: 8, kind: "instance", label: "Screw", parent: 3 }];
+    const solid = (id: number, parent: number | null, b: ReturnType<typeof box>, over: object = {}) => ({ id, name: `s${id}`, parent, visible: true, ...b, ...over });
+    const inside = box([2, 3], [10, 12]);
+    const solids = [solid(10, 3, inside), solid(11, 8, inside), solid(12, 4, box([2, 3], [10, 12], [93, 95])), solid(13, 1, inside), solid(14, 5, inside), solid(15, 6, inside), solid(16, 2, inside), solid(17, null, box([25.25, 27], [0, 5])),
+      solid(18, 2, inside, { visible: false }), solid(19, null, inside, { tag: "Walls" })];
+    const pieces = piecesOf(nodes, solids, new Set([1, 5, null]), ["Test cuts", "Walls"]);
+    expect(pieces.map((p) => [p.kind, p.id, p.name, p.inside, p.boxes.length])).toEqual([["instance", 3, "Q1 side filler", "Trim", 2], ["instance", 4, "Rail", "Trim", 1], ["solid", 16, "s16", "Trim", 1], ["solid", 17, "s17", undefined, 1]]);
+    expect(inItsPlace(f, pieces).map((p) => p.id)).toEqual([3, 16]);
+    // In front of the box, where its shut door is: the middle of the front is (12 + 25.25) / 2 out along each wall, the door 3/4 in past it.
+    const m = 37.25 / 2 + 0.3;
+    const front = piecesOf([], [solid(20, null, box([m, m + 0.1], [m, m + 0.1]))], new Set(), []);
+    expect(inItsPlace(f, front)).toHaveLength(1);
+    expect(inItsPlace({ ...f, open: true }, front)).toEqual([]);
+    expect(inItsPlace({ ...f, bottom: undefined }, pieces)).toEqual([]);
   });
 
   it("starts from the uppers nearest the corner, not the higher ones over the range", () => {

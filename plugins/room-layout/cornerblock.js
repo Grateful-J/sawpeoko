@@ -4,7 +4,7 @@
 // door is, from the Cabinet generator (voidbox.js), asked once for each question. The door is swung here past what stands round it, and is made
 // only as wide as opens: what is pressed is worked out again at the press, never taken from what was shown before. A corner upper is kept by the
 // Cabinet generator with the void fillers (voidblock.js reads them); the room keeps its place. Unit-tested in src/plugins/room-cornerblock.test.ts.
-import { clears, cornerAsk, cornerFit, cornerOf, doorThings, inPlace, isPlace, NARROWEST, nearestUppers, pullThings, sameCorner, step, supposed, swing, WIDEST, widestDoor, without } from "./cornerfit.js";
+import { clears, cornerAsk, cornerFit, cornerOf, doorThings, inItsPlace, inPlace, isPlace, NARROWEST, nearestUppers, pullThings, sameCorner, step, supposed, swing, WIDEST, widestDoor, without } from "./cornerfit.js";
 import { CABINETS } from "./fillrun.js";
 import { cornerProblem, TOL, wallName } from "./room.js";
 import { MAKE, OFFERS } from "./voidblock.js";
@@ -30,11 +30,25 @@ const TRIES = 5;
 
 /** @param {string[]} names */
 const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+/** How many pieces in its way are named, before "and 2 more". */
+const NAMED = 3;
+
+/** What is said of pieces left where a corner upper hangs. They are selected with one press only when just they would be: from outside a group a
+ * piece in it selects the whole group, and Delete would take all of it. @param {string} name @param {import("./cornerfit.js").Piece[]} there @returns {Finding} */
+function leftThere(name, there) {
+  const [names, groups] = [[...new Set(there.map((p) => p.name))], [...new Set(there.flatMap((p) => p.inside ?? []))]];
+  const one = names.length === 1;
+  const it = one ? "it" : "them";
+  const said = `${listed(names.length > NAMED ? [...names.slice(0, NAMED), `${names.length - NAMED} more`] : names)} ${one ? "stands" : "stand"} where ${name} hangs, and may still be cut.`;
+  if (groups.length) return { tone: "warning", text: `${said} Delete or move ${it} in the Outliner, in ${listed(groups.map((g) => `"${g}"`))}.` };
+  return { tone: "warning", text: `${said} Select ${it}, then delete or move ${it}.`, fix: { kind: "picks", what: it, picks: there.map(({ kind, id }) => ({ kind, id })) } };
+}
+
 /**
  * @param {{ ask: (plugin: string, request: string, data: unknown) => Promise<unknown>, notify: (text: string, kind?: "warning") => unknown, fmt: (m: number) => string,
- *   redraw: () => unknown, refresh: () => unknown, metric: () => boolean, now: () => { room: Room, cabs: Cab[] }, uppers: () => { depth: number, height: number, bottom: number },
+ *   redraw: () => unknown, refresh: () => unknown, metric: () => boolean, now: () => { room: Room, cabs: Cab[], pieces?: import("./cornerfit.js").Piece[] }, uppers: () => { depth: number, height: number, bottom: number },
  *   after: (c: Corner) => Promise<unknown>, plan: (c: Corner) => unknown }} host
- * `uppers`: the project's wall cabinets; `after`: what the room does once one is made; `plan`: plan the corner only (the Diagonal and L-shaped editor)
+ * `now`: the room as last read, `pieces` what else is in the model; `uppers`: the project's wall cabinets; `after`: what the room does once one is made; `plan`: plan the corner only (the Diagonal and L-shaped editor)
  */
 export function createCorner(host) {
   /** @type {Target | null} */
@@ -287,7 +301,7 @@ export function createCorner(host) {
     /** The check's lines: a corner upper whose door no longer opens, one in no corner, and the room's places that are not where they hang.
      * @param {Filler[]} hung @param {boolean} sure every one in the model is known @returns {Finding[]} */
     findings(hung, sure) {
-      const { room, cabs } = host.now();
+      const { room, cabs, pieces = [] } = host.now();
       /** @type {Finding[]} */
       const out = [];
       const at = hung.map((f) => ({ f, c: cornerOf(room, f) }));
@@ -296,6 +310,8 @@ export function createCorner(host) {
           out.push({ tone: "error", text: `${f.name} is in no corner of the room any more. Delete it, then make it again with Void.` });
           continue;
         }
+        const there = inItsPlace(f, pieces);
+        if (there.length) out.push(leftThere(f.name, there));
         const ask = !f.open && f.leaves?.length ? cornerAsk(room, c) : null;
         if (!ask) continue;
         const things = doorThings(room, cabs, c);

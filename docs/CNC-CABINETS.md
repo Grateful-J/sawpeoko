@@ -706,6 +706,8 @@ Then the room keeps its place: the runs beside it are cut back to it, and what i
 
 **The check holds it to the room.** A microwave moved or deeper, so that the door meets it or passes too near: an error, with **Make its door fit**. A neighbour's edge pull the door stops on: an error short of 90 degrees, else a warning, and the neighbour wants its hinges on the corner side. Pulls count only where they are drawn.
 
+**Left where it hangs**: fillers, backs or anything else still standing there is named, as it may still be cut. One press selects it, unless it is in a group: then it says which, since selecting it would select the whole group.
+
 With the studs of both walls marked (**Wall measurements**), it is named when its two backs catch fewer than two between them.
 
 A floor filler and a corner upper can share a corner: neither is in the other's way, and no countertop goes over the upper. Not cut yet.
