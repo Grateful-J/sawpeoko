@@ -5,6 +5,7 @@ import type { Way } from "../fit/order";
 import { pieceBounds, type Piece } from "../fit/pieces";
 import { GRAY, INK, MIN_PT, line, poly, rect, text, type RGB, type Shape } from "./shapes";
 import { textWidth } from "../cutlist/pdf";
+import { across, type Spot } from "./hardwareSpots";
 import type { Box } from "./labels";
 import type { BuildStep } from "./steps";
 
@@ -180,6 +181,68 @@ export function placeView(all: Piece[], box: Box): { shapes: Shape[]; of: (p: Pi
   };
 }
 
+/** A hole drawn no smaller than this across, so its place can be seen: its size is not read off a picture. In metres. */
+const DOT = 0.009;
+const dot = ([u, v]: P2, dia: number): P2[] => Array.from({ length: 12 }, (_, i): P2 => [u + (Math.max(dia, DOT) / 2) * Math.cos((i * Math.PI) / 6), v + (Math.max(dia, DOT) / 2) * Math.sin((i * Math.PI) / 6)]);
+
+/** One face of a piece, square on and with its top up, as someone holding it sees it: its cuts, the hardware that goes on it
+ * in amber with the holes drilled for it, each kind named once, and the edge that faces the front of the cabinet (the top
+ * edge of a door or a front, which has no front edge). Every spot must be on the one face. */
+export function faceView(p: Piece, spots: readonly Spot[], box: Box, size: number): Shape[] {
+  if (!spots.length) return [];
+  const { axis, toward } = spots[0];
+  const [u, v] = across(axis);
+  // Looking at the face, its first axis runs to the right or the left: at a side's inside, a door's back, a bottom's top.
+  const way = axis === 1 ? -toward : toward;
+  const { mesh, at: stands } = p.solids[0];
+  const points = mesh.positions.map((q): V3 => [q[0] + stands[0], q[1] + stands[1], q[2] + stands[2]]);
+  const b = pieceBounds(p);
+  const [w, h] = [b.hi[u] - b.lo[u], b.hi[v] - b.lo[v]];
+  // Room round the piece for the word at its front or top edge, which never covers a hole.
+  const edge = axis === 1 ? "top" : "front";
+  const [padX, padY] = axis === 0 ? [textWidth(edge, size, true) + size * 1.4, size] : [size, size * 2];
+  const k = Math.min((box.w - 2 * padX) / w, (box.h - 2 * padY) / h);
+  const mid = [(b.lo[u] + b.hi[u]) / 2, (b.lo[v] + b.hi[v]) / 2];
+  const at = ([x, y]: P2): P2 => [box.x + box.w / 2 + way * (x - mid[0]) * k, box.y + box.h / 2 - (y - mid[1]) * k];
+  const area = (r: V3[]) => r.reduce((n, q, i) => { const next = r[(i + 1) % r.length]; return n + q[u] * next[v] - next[u] * q[v]; }, 0);
+  // Newell's normal along the face's axis is this area, its sign turned for the middle axis.
+  const faces = mesh.faces.flatMap((f) => {
+    const rings = f.map((r) => r.map((i) => points[i]));
+    if (!rings[0].every((q) => Math.abs(q[axis] - rings[0][0][axis]) < 1e-7) || Math.sign(area(rings[0])) !== (axis === 1 ? -toward : toward)) return [];
+    const big = (r: V3[]) => [u, v].some((n) => Math.max(...r.map((q) => q[n])) - Math.min(...r.map((q) => q[n])) >= HOLE_MIN);
+    return big(rings[0]) ? [{ c: rings[0][0][axis] * toward, rings: rings.filter(big) }] : [];
+  }).sort((x, y) => x.c - y.c);
+  const top = Math.max(...faces.map((f) => f.c));
+  const out: Shape[] = faces.map((f) => poly(f.rings.map((r) => r.map((q) => at([q[u], q[v]]))), { fill: f.c > top - 1e-6 ? THERE[0] : THERE[2], stroke: GRAY, width: 0.3, tag: "there" }));
+  const taken: Box[] = [];
+  const label = (words: string, [x, y]: P2) => {
+    const tw = textWidth(words, size, true) + size * 0.7;
+    const th = size * 1.4;
+    const b2 = { x: Math.min(Math.max(x - tw / 2, box.x + 1), box.x + box.w - tw - 1), y: Math.min(Math.max(y - th / 2, box.y + 1), box.y + box.h - th - 1), w: tw, h: th };
+    // Out of another's way: down while there is room, else up.
+    const hit = () => taken.some((t) => b2.x < t.x + t.w && t.x < b2.x + b2.w && b2.y < t.y + t.h && t.y < b2.y + b2.h);
+    const first = b2.y;
+    while (hit() && b2.y + th < box.y + box.h - size) b2.y += size / 2;
+    if (hit()) for (b2.y = first; hit() && b2.y > box.y + size; ) b2.y -= size / 2;
+    taken.push(b2);
+    out.push(text(b2.x + tw / 2, b2.y + size * 1.06, words, { size, bold: true, align: "center", tag: `id:${words}` }));
+  };
+  for (const s of spots) if (s.outline.length) out.push(poly([s.outline.map(at)], { fill: NEW[1], stroke: INK, width: 0.5, tag: "fit" }));
+  // A hole as large as its hardware (a hinge's cup) is the amber itself.
+  for (const s of spots) for (const hole of s.holes) if (hole.dia < HOLE_MIN) out.push(poly([dot(hole.mid, hole.dia).map(at)], { fill: INK, tag: "hole" }));
+  const half = (textWidth(edge, size, true) + size * 0.7) / 2;
+  const [ex, ey] = at(axis === 1 ? [mid[0], b.hi[v]] : axis === 0 ? [b.lo[1], mid[1]] : [mid[0], b.lo[1]]);
+  label(edge, axis === 1 ? [ex, ey - size] : axis === 0 ? [ex - way * (half + size * 0.3), ey] : [ex, ey + size]);
+  const said = new Set<string>();
+  for (const s of spots) {
+    if (said.has(s.kind)) continue;
+    said.add(s.kind);
+    const pts = (s.outline.length ? s.outline : s.holes.map((x) => x.mid)).map(at);
+    label(s.name[spots.filter((x) => x.kind === s.kind).length > 1 ? 1 : 0], [(Math.min(...pts.map((q) => q[0])) + Math.max(...pts.map((q) => q[0]))) / 2, Math.max(...pts.map((q) => q[1])) + size]);
+  }
+  return out;
+}
+
 /** The step drawn inside `box`; `idOf` gives what is written on a piece. */
 export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string, look: Look = PAPER): Shape[] {
   if (step.square) return squareView(step.square, box);
@@ -193,6 +256,11 @@ export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string, 
   if (!solids.length) return [];
   const at = fitted(solids, box);
   const shapes: Shape[] = backToFront(solids).flatMap((s) => drawn(s, at));
+  // The hardware that goes on at this step, over the wood: what is inside a side shows too, as it must to be found.
+  for (const f of step.fit ?? []) {
+    const [u, v] = across(f.axis);
+    shapes.push(poly([f.outline.map((q) => { const p: V3 = [0, 0, 0]; p[f.axis] = f.at; p[u] = q[0]; p[v] = q[1]; return at(pose(step.lying)(p)); })], { fill: NEW[1], stroke: INK, width: 0.5, tag: "fit" }));
+  }
   if (way) {
     // One arrow, from the new piece toward where it goes.
     const b = step.added.map(pieceBounds);

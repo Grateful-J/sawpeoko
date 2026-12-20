@@ -61,7 +61,7 @@ describe("phoneBook", () => {
         }
       }
       for (const shape of c.pics!.flat()) {
-        const at = /^[a-k]M(-?\d+)[ ]?(-?\d+)/.exec(shape)!;
+        const at = /^[a-l]M(-?\d+)[ ]?(-?\d+)/.exec(shape)!;
         expect(Number(at[1]) >= 0 && Number(at[1]) <= PIC_W && Number(at[2]) >= 0 && Number(at[2]) <= PIC_H, shape).toBe(true);
       }
     }
@@ -81,6 +81,31 @@ describe("phoneBook", () => {
     expect(two[1]).toBeGreaterThan(three[1]);
     expect(one[0]).toBe(three[0]);
     expect(one[0]).toBeGreaterThan(drawers.places!.find((q) => q.name === "Drawer 1 left")!.at[0]);
+  });
+
+  it("shows what goes on a side, a door and a drawer's back, and nothing on a plain piece", () => {
+    const at = (name: string) => book.cabinets.flatMap((c) => c.places!.filter((q) => q.name === name && q.fit).map((q) => ({ c, fit: q.fit! })));
+    const [drawerSide] = at("Left side").filter(({ c }) => c.places!.some((q) => q.name === "Drawer 1 left"));
+    expect(drawerSide.fit.says).toBe("3 runners");
+    expect(drawerSide.fit.guides).toEqual(["runners"]);
+    expect(drawerSide.fit.marks.map((m) => m[2])).toEqual(["front", "runners"]);
+    // The left side's inside has the cabinet's front at its left: its word stands left of the piece.
+    expect(drawerSide.fit.marks[0][0]).toBeLessThan(PIC_W / 2);
+    const right = drawerSide.c.places!.find((q) => q.name === "Right side")!.fit!;
+    expect(right.marks[0][0]).toBeGreaterThan(PIC_W / 2);
+    expect(at("Drawer 1 back")[0].fit.says).toBe("2 runner hooks");
+    expect(at("Door")[0].fit.says).toMatch(/2 hinges/);
+    for (const name of ["Toe kick", "Drawer 1 bottom", "Shelf"]) expect(at(name), name).toEqual([]);
+  });
+
+  it("draws the plates and the runners in the step that screws them on", () => {
+    for (const c of book.cabinets) {
+      const step = c.steps.find((s) => s.title === "Screw the hardware on")!;
+      const sides = c.places!.filter((q) => /(left|right) side$/i.test(q.name) && q.fit).map((q) => q.fit!.says);
+      const want = sides.reduce((n, says) => n + [...says.matchAll(/(\d+) (?:hinge plates?|runners?)/gi)].reduce((m, x) => m + Number(x[1]), 0), 0);
+      expect(want).toBeGreaterThan(0);
+      expect(c.pics![step.pic!].filter((shape) => shape[0] === "f"), c.cab).toHaveLength(want);
+    }
   });
 
   it("fits a kitchen five times this one in one send", () => {

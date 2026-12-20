@@ -9,7 +9,8 @@ import { idsOf } from "./assemblyPages";
 import { factsOf } from "./facts";
 import { guidesFor, type GuideId } from "./hardwareGuide";
 import { matchPieces, nestPieces, stepTags } from "./nestmatch";
-import { placePictures, stepPicture, type Mark } from "./phonePictures";
+import { spotsOf, spotWords } from "./hardwareSpots";
+import { fitPicture, placePictures, stepPicture, type Mark } from "./phonePictures";
 import { buildSteps, type GuideRefs } from "./steps";
 import { lengths } from "./units";
 
@@ -31,6 +32,8 @@ export interface PhonePlace {
   name: string;
   pic: number;
   at: [number, number];
+  /** The hardware that goes on it, where its holes are: the picture of that face, its labels, what it is and the guides. */
+  fit?: { pic: number; marks: Mark[]; says: string; guides: GuideId[] };
 }
 export interface PhoneCabinet {
   /** The cabinet's name as the nest gives it: the name a part's label carries. */
@@ -132,13 +135,25 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
     const pieces3d = built.length ? piecesOf(fact.plan!.parts) : [];
     const whole = placePictures(pieces3d);
     const copyTags = new Map((pieces ?? []).flatMap((copies, i) => copies.map((qs, k) => [a.parts[i].copies[k].name, qs.map((q) => q.p.tag)] as const)));
+    const guideIds = guidesFor([a], L).map((g) => g.id);
+    const runner = fact.plan!.runner ? fact.plan!.runner.nl / 1000 : null;
+    /** What goes on a piece: the face with the most of it, as a piece is laid down once. */
+    const fitOf = (p: Piece): PhonePlace["fit"] => {
+      const all = spotsOf(p, fact.sizes!, runner);
+      const face = (x: (typeof all)[number]) => x.axis * 2 + (x.toward > 0 ? 1 : 0);
+      const most = [...new Set(all.map(face))].sort((x, y) => all.filter((q) => face(q) === y).length - all.filter((q) => face(q) === x).length)[0];
+      const spots = all.filter((x) => face(x) === most);
+      const { pic, marks } = fitPicture(p, spots);
+      return spots.length && pic.length ? { pic: keep(pic), marks, says: spotWords(spots), guides: guideIds.filter((id) => spots.some((x) => x.guide === id)) } : undefined;
+    };
     const places = pieces3d.flatMap((p): PhonePlace[] => {
       const its = copyTags.get(p.name) ?? [];
       const { pic, at } = whole.of(p);
-      return its.length && pic.length ? [{ tags: its, name: plain(p.name, SHORT), pic: keep(pic), at }] : [];
+      const fit = its.length ? fitOf(p) : undefined;
+      return its.length && pic.length ? [{ tags: its, name: plain(p.name, SHORT), pic: keep(pic), at, ...(fit ? { fit } : {}) }] : [];
     });
     out.push({
-      cab: cab || "Cabinet", steps, guides: guidesFor([a], L).map((g) => g.id),
+      cab: cab || "Cabinet", steps, guides: guideIds,
       ...(places.length ? { whole: keep(whole.pic), places } : {}),
       ...(pics.length ? { pics } : {}),
     });

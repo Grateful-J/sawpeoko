@@ -12,6 +12,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.
 
+- On the assembly sheets, **Screw the hardware on** draws the hinge plates and runners in place. It was an empty cabinet.
+
 - Sending to phones sends the assembly sheets' step pictures. A kitchen too large for one send goes with its steps in words, and Shop Mode says so.
 
 ### Released (Home Assistant, 2026-12-19)

@@ -4,7 +4,8 @@
 // the picture, for the card to mark the piece in the hand. Nothing is cut from them. Pure and read only.
 import type { Piece } from "../fit/pieces";
 import type { Shape } from "./shapes";
-import { placeView, stepView, type Look } from "./stepView";
+import { faceView, placeView, stepView, type Look } from "./stepView";
+import type { Spot } from "./hardwareSpots";
 import type { BuildStep } from "./steps";
 
 /** The drawing's box, and how many whole steps the sheet has to each of its units: fine enough that no edge is seen to move. */
@@ -18,7 +19,7 @@ const LOOK: Look = { mark: 15, arrow: 2.2 };
 
 /** A shape's letter, by its tag and which way its face looks (the top, the front, the side): parts.mjs, PIC_STYLE. */
 const FACES: Record<string, string> = { there: "abc", new: "efg" };
-const LETTER: Record<string, string> = { "there-under": "d", "new-under": "h", diagonal: "i" };
+const LETTER: Record<string, string> = { "there-under": "d", "new-under": "h", diagonal: "i", fit: "f", hole: "l" };
 /** The faces' greys and ambers, lightest first, as stepView.ts fills them: the top, the front, the side. */
 const tone = (fill: readonly number[] | undefined, tag: string): number => {
   const red = fill?.[0] ?? 0;
@@ -84,6 +85,12 @@ function marksOf(shapes: readonly Shape[]): Mark[] {
 /** A step's picture and its labels. No picture for a step that draws nothing. */
 export function stepPicture(step: BuildStep, idOf: (p: Piece) => string): { pic: string[]; marks: Mark[] } {
   const shapes = stepView(step, BOX, idOf, LOOK);
+  return { pic: pictureOf(shapes), marks: marksOf(shapes) };
+}
+
+/** One face of a piece with what goes on it: the hardware in amber, its drilled holes black, its labels. */
+export function fitPicture(p: Piece, spots: readonly Spot[]): { pic: string[]; marks: Mark[] } {
+  const shapes = faceView(p, spots, BOX, LOOK.mark);
   return { pic: pictureOf(shapes), marks: marksOf(shapes) };
 }
 
