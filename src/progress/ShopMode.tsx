@@ -10,7 +10,7 @@ import { exportedRun, inspectFolder } from "./run";
 import { Registration } from "./Registration";
 import { findShop } from "./phones";
 import { ticketsOf } from "./tickets";
-import { fetchFlags, flagged, type Flags } from "./phoneFlags";
+import { fetchFlags, toCheck as countToCheck, type Flags } from "./phoneFlags";
 import "./ShopMode.css";
 
 const Remnants = lazy(() => import("./Remnants"));
@@ -88,7 +88,7 @@ export default function ShopMode(p:Props) {
     void findShop().then(shop=>shop?.records ? fetchFlags(log.id,stop.signal) : null).then(found=>{ if(!stop.signal.aborted) setFlags(found); });
     return ()=>stop.abort();
   },[log.id]);
-  const toCheck=useMemo(()=>flagged(flags,ticketsOf(log.sheets).map(t=>t.scan)),[flags,log.sheets]);
+  const toCheck=useMemo(()=>countToCheck(flags,ticketsOf(log.sheets)),[flags,log.sheets]);
   function open(name:string) {
     if(name==="Parts & labels") keepLabels(true);
     setTab(name);

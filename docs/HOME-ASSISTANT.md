@@ -80,6 +80,8 @@ With matching assembly plans, the picture shows where the piece goes. Swipe for 
 
 At the computer, Shop Mode shows **Phone reports · N to check** in its header on every tab while a piece is marked Broken or Needs re-pass. Press it for the list. The piece's row under **Parts & storage** carries the report and its note.
 
+A Broken piece has **Recut** beside it once its sheet is confirmed cut: one press puts it in the recut queue in Progress, as marking it failed there does. Until the sheet is confirmed the line says which sheet to confirm in **Check parts**. Nothing is queued without the press.
+
 Older direct LAN links such as `http://homeassistant.local:8765` still use **Phone updates → Pair a phone** for edits. Each paired browser can report on one job for eight hours. **Unpair all** revokes that job's codes and access. Restarting the server ends all pairings. Saved reports survive restarts. A replacement piece starts clean.
 
 ### Recall a job
