@@ -86,7 +86,7 @@ const MM = 0.001;
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
- *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
+ *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hung?: true, hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
  *   faceMount?: boolean, faceRows?: boolean, facePairBelow?: number, faceReturn?: number, faceGap?: number, faceScrew?: number,
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,

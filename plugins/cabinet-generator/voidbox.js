@@ -7,9 +7,13 @@
 // kick and the two sides the hinge plates screw to are that cabinet's own parts. Where a side of the space is square to the front,
 // that side is the space's. Where it is not, the two sides are posts and the space's own uprights stand behind them. Only the
 // uprights and the decks (bottom, top, shelves) are worked out here, from voidplan.js. Tested in src/plugins/cabinet-void.test.ts.
+//
+// Asked to hang (`hang`), it is a corner upper: the same box with no toe kick, its backs the hanging rails (they are whole sheets of the
+// cabinet's plywood behind every deck), its wall gap smaller. A filler on the floor never reads `hang`.
 import { frontLam, lamStrips, pieceItem, sheetOf, stripItems } from "./laminate.js";
 import { bandFor, bandList, bandPart, doorStandOff, doorThick, grainFor } from "./cabinet.js";
 import { blindStile } from "./blind.js";
+import { pullsOf } from "./clearance.js";
 import { gripParts } from "./handles.js";
 import { partMesh } from "./mesh.js";
 import { startedOver } from "./overrowplan.js";
@@ -26,8 +30,9 @@ import { along, area, dot, edge, layout, left, mouth, outlineProblem, plate, rea
 /** What the room asks for, checked. `outline` in the cabinet's own axes (voidplan.js), `wall[i]` whether edge i is a wall, `turn` how far the
  * front beside each end turns in toward this one (radians, 0 in line), `fillers` the strips asked for (null: worked out here).
  * @typedef {{ outline: V2[], wall: boolean[], width: number, frame: Frame, turn: { left: number, right: number },
- *   fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null, replace: number | null, top?: number }} VoidAsk `top`: how high the
- * cabinets beside it are above the floor; left out, the project's height */
+ *   fillers: { left: number | null, right: number | null }, shelves: number, hinge: "left" | "right" | null, replace: number | null, top?: number,
+ *   hang?: { bottom: number, height: number, open?: true } }} VoidAsk `top`: how high the
+ * cabinets beside it are above the floor; left out, the project's height. `hang`: an upper, its bottom above the floor and how tall it is, `open` its shelves with no doors */
 /** What a planned filler is, for the room to say: its doors, how wide they open, its floor (m²), and how it goes in: "any" time, "first" (before what stands
  * beside it), or "built" (no straight way in past the walls: put together where it stands).
  * @typedef {{ doors: number, opening: number, deep: number, floor: number, goes: "any" | "first" | "built", strips: { left: number, right: number } }} VoidInfo */
@@ -41,12 +46,17 @@ const IN = 0.0254;
 const MM = 0.001;
 /** The first name a filler takes. */
 export const VOID_NAME = "Void filler 1";
+/** The first name one that hangs takes. */
+export const CORNER_NAME = "Corner upper 1";
 /** The name of its bottom: what tells the room (and this plugin) one of these from a square cabinet. */
 export const VOID_BOTTOM = "Void bottom";
 /** The most shelves one takes. */
 export const MAX_SHELVES = 6;
 /** Left at a wall, to scribe to: the room's own allowance (room-layout fillrun.js scribeRoom). A starting value. @param {boolean} metric */
 export const wallGap = (metric) => (metric ? 12 * MM : IN / 2);
+/** Left at a wall behind one that hangs: it is screwed to the wall, so only what a corner out of square takes. A starting value: no
+ * maker's figure was found. @param {boolean} metric */
+export const hungGap = (metric) => (metric ? 3 * MM : IN / 8);
 /** Left at a cabinet or an appliance, to slide in by. A starting value: no maker's figure was found. @param {boolean} metric */
 export const besideGap = (metric) => (metric ? 1.5 * MM : IN / 16);
 /** The room between a deck and a post it passes, and between a post and an upright. A starting value, the planner's own panel gap. */
@@ -62,6 +72,8 @@ const IN_LINE = Math.PI / 180;
 const SAME_TOP = 0.0001;
 /** No base cabinet is this high: a wrong number, not a height. */
 const HIGHEST = 2;
+/** No upper hangs from higher than this, or is taller: a wrong number. */
+const HUNG_MOST = 3;
 
 /** @param {string} line @returns {never} */
 const refuse = (line) => {
@@ -77,7 +89,7 @@ const point = (v) => Array.isArray(v) && v.length === 2 && v.every((x) => finite
 /** The room's question, checked and in the cabinet's own axes. Throws the one line. @param {unknown} data @returns {VoidAsk} */
 export function readVoid(data) {
   if (!plain(data)) return refuse("Say what shape the space is.");
-  const { outline, wall, front, turn, fillers, shelves, hinge, replace, top } = data;
+  const { outline, wall, front, turn, fillers, shelves, hinge, replace, top, hang } = data;
   if (!Array.isArray(outline) || outline.length < 3 || outline.length > 12 || !outline.every(point)) return refuse("The space needs 3 to 12 corners.");
   if (!Array.isArray(wall) || wall.length !== outline.length || !wall.every((w) => typeof w === "boolean")) return refuse("Say which sides of the space are walls.");
   if (!plain(front) || !point(front.at) || !point(front.dir) || !finite(front.width) || !(front.width > 0)) return refuse("Say where the front of the space is.");
@@ -110,11 +122,15 @@ export function readVoid(data) {
   if (hinge !== undefined && hinge !== null && hinge !== "left" && hinge !== "right") return refuse("A door hinges on its left or its right.");
   if (replace !== undefined && replace !== null && !(typeof replace === "number" && Number.isSafeInteger(replace) && replace >= 0)) return refuse("Say which filler to replace.");
   if (top !== undefined && !(finite(top) && top > 0 && top < HIGHEST)) return refuse("Say how high the cabinets beside the space are.");
+  if (hang !== undefined && !(plain(hang) && finite(hang.bottom) && hang.bottom > 0 && hang.bottom < HUNG_MOST && finite(hang.height) && hang.height > 0 && hang.height < HUNG_MOST)) return refuse("Say how high it hangs and how tall it is.");
+  if (hang !== undefined && plain(hang) && hang.open !== undefined && typeof hang.open !== "boolean") return refuse("Say whether it has doors.");
+  if (hang !== undefined && top !== undefined) return refuse("It hangs on the wall or stands on the floor, not both.");
+  const up = hang === undefined ? null : /** @type {{ bottom: number, height: number, open?: boolean }} */ (hang);
   return {
     outline: own, wall: /** @type {boolean[]} */ (wall), width: front.width,
-    frame: { linear: [[x[0], -x[1], 0], [x[1], x[0], 0], [0, 0, 1]], translation: [at[0], at[1], 0] },
+    frame: { linear: [[x[0], -x[1], 0], [x[1], x[0], 0], [0, 0, 1]], translation: [at[0], at[1], up ? up.bottom : 0] },
     turn: { left: side("left"), right: side("right") }, fillers: { left: strip("left"), right: strip("right") },
-    shelves: n, hinge: hinge ?? null, replace: /** @type {number | null} */ (replace ?? null), ...(top === undefined ? {} : { top: /** @type {number} */ (top) }),
+    shelves: n, hinge: hinge ?? null, replace: /** @type {number | null} */ (replace ?? null), ...(top === undefined ? {} : { top: /** @type {number} */ (top) }), ...(up ? { hang: { bottom: up.bottom, height: up.height, ...(up.open ? { open: /** @type {const} */ (true) } : {}) } } : {}),
   };
 }
 
@@ -127,6 +143,10 @@ function frontSizes(draft, project, metric, ask, name) {
   const sheets = project?.stocks ?? [];
   const named = !sheets.length || sheets.some((x) => x.name === draft.stock && Math.abs(x.thickness - draft.thickness) < 1e-9);
   const sheet = named ? {} : { stock: sheets[0].name, thickness: sheets[0].thickness, frontThickness: sheets[0].thickness, doorThickness: 0, doorStock: "" };
+  if (ask.hang) {
+    const u = startedOver({ ...draft, ...sheet, ...clean }, "wall", project, metric, name, ask.width, null);
+    return { ...u, ...clean, ...(ask.hang.open ? { layout: /** @type {const} */ ("shelves") } : {}), base: "none", height: ask.hang.height, shelves: ask.shelves, hingeSide: ask.hinge ?? u.hingeSide };
+  }
   const s = startedOver({ ...draft, ...sheet, ...clean }, "base", project, metric, name, ask.width, null);
   const ladder = s.base === "toekick" ? null : project?.heights?.ladder ?? s.toeKick;
   const own = ladder === null ? s.height : s.height + ladder;
@@ -146,13 +166,14 @@ const clean = /** @type {const} */ ({
  * One end of the front: where its post's outer face goes, the filler strip beside it, and the cleat behind the strip. Worked from that end
  * inward. A strip spans from the fronts beside it to the doors, with nothing behind it but what is put there: at a blind end the shut
  * front's own upright, at any other a cleat that fills the way from the side to the post.
- * @param {{ turn: number, strip: number | null, own: number | null, reach: number, start: number, side: number | null, td: number, gap: number, metric: boolean }} e `start` the
+ * @param {{ turn: number, strip: number | null, own: number | null, reach: number, start: number, side: number | null, td: number, gap: number, metric: boolean, open?: boolean }} e `open` no doors to make room for, `start` the
  * first place a front may be (a wall's gap, an angled wall's at the doors' faces), `own` the side's outer face when
  * the side is square to the front, `reach` how far that end's upright comes into the opening, `side` how far it does in the
  * first thickness behind the front (null at a blind end)
  * @returns {{ post: number, strip: { from: number, width: number } | null, cleat: { from: number, width: number } | null }}
  */
-function endOf({ turn, strip, own, reach: r, start, side, td, gap, metric }) {
+function endOf({ turn, strip, own, reach: r, start, side, td, gap, metric, open: none = false }) {
+  if (none) return { post: Math.max(start, r + CLEAR, own ?? 0), strip: null, cleat: null };
   if (turn > MOST_TURN) return refuse("The front beside this space closes over it: give it more room, or another front.");
   const inLine = turn < IN_LINE;
   // Beside a front that turns in, the two doors' faces meet this far along: their thickness at half the turn.
@@ -174,7 +195,18 @@ const moved = (p, x, name = p.name) => ({ ...p, name, mesh: { ...p.mesh, name },
 
 /** The filler for a checked question, named and planned as a new one. @param {VoidAsk} ask
  * @param {{ draft: Sizes, project: import("./project.js").Project | null, metric: boolean, taken?: Set<string> }} at */
-export const planVoid = (ask, at) => buildVoid(ask, frontSizes(at.draft, at.project, at.metric, ask, freeName(VOID_NAME, at.taken ?? new Set())), at.metric);
+export const planVoid = (ask, at) => buildVoid(ask, frontSizes(at.draft, at.project, at.metric, ask, freeName(ask.hang ? CORNER_NAME : VOID_NAME, at.taken ?? new Set())), at.metric);
+
+/** A door as it swings, finished: from `x0` to `x1` along the front, its faces `back` and `face` in front of the box, its pull `pull` past its face.
+ * @typedef {{ hinge: "left" | "right", x0: number, x1: number, back: number, face: number, pull: number }} Leaf */
+/** The doors of a front planned as a plain cabinet whose left side is at `x`. @param {Part[]} doors @param {number} x @param {Sizes} s @returns {Leaf[]} */
+function leavesOf(doors, x, s) {
+  return doors.map((p) => {
+    const x0 = p.copies[0].at[0] - (p.offset?.[0] ?? 0) + x;
+    const hinge = /^left/i.test(p.name) ? "left" : /^right/i.test(p.name) ? "right" : s.hingeSide === "right" ? "right" : "left";
+    return { hinge, x0, x1: x0 + (p.finished ?? p.blank)[0], back: doorStandOff(s), face: doorStandOff(s) + doorThick(s), pull: pullsOf(s).door };
+  });
+}
 
 /** Whether a piece can leave in a straight line past edges with these inward normals, and so come in by it. @param {V2[]} normals */
 function wayOut(normals) {
@@ -186,13 +218,13 @@ function wayOut(normals) {
  * The filler with the settings its front is planned with (frontSizes; kept in the document, so it is planned again the same). Throws the
  * one line that says what stops it.
  * @param {VoidAsk} ask @param {Sizes} s @param {boolean} metric
- * @returns {{ name: string, sizes: Sizes, from: Sizes, parts: Part[], shown: Part[], frame: Frame, info: VoidInfo, steps: VoidStep[] }} `sizes` as built (its front's width and its
+ * @returns {{ name: string, sizes: Sizes, from: Sizes, parts: Part[], shown: Part[], frame: Frame, hung?: number, leaves?: Leaf[], info: VoidInfo, steps: VoidStep[] }} `hung` how high its bottom hangs, `leaves` its doors as they swing; `sizes` as built (its front's width and its
  * toe kick's setback worked out), `from` the settings given, to keep; `shown` what is bought and only drawn (the doors' edge pulls)
  */
 export function buildVoid(ask, s, metric) {
   const name = s.name;
   const t = s.thickness;
-  const gaps = ask.outline.map((_, i) => (i && ask.wall[i] ? wallGap(metric) : besideGap(metric)));
+  const gaps = ask.outline.map((_, i) => (i && ask.wall[i] ? (ask.hang ? hungGap(metric) : wallGap(metric)) : besideGap(metric)));
   const shape = { outline: ask.outline, width: ask.width, gaps, t };
   const sq = squareSides(shape);
   const td = doorThick(s) + doorStandOff(s);
@@ -203,8 +235,11 @@ export function buildVoid(ask, s, metric) {
   const sides = reach(shape, t);
   const starts = { left: Math.max(m0.left, ask.wall[n - 1] ? m1.left : 0), right: ask.width - Math.min(m0.right, ask.wall[1] ? m1.right : ask.width) };
   // The posts are as deep as the planner's toe kick needs, or less where the space is shallower, with the kick set back less.
-  const full = 2 * (s.toeSetback + t) + CLEAR;
   const least = blindStile(metric);
+  // One that hangs has no kick, and its posts stay short: what turns or slides inside passes behind them.
+  const full = ask.hang ? least : 2 * (s.toeSetback + t) + CLEAR;
+  const kick = s.base === "toekick" ? s.toeKick : 0;
+  const open = !!ask.hang?.open;
   /** @type {Error | null} */
   let why = null;
   for (let depth = Math.max(full, least); depth >= least - 1e-9; depth = depth > least && depth - IN / 2 < least ? least : depth - IN / 2) {
@@ -213,8 +248,8 @@ export function buildVoid(ask, s, metric) {
     let r;
     try {
       const in_ = reach(shape, depth);
-      l = endOf({ turn: ask.turn.left, strip: ask.fillers.left, own: sq.left, reach: in_.left, start: starts.left, side: shut.left ? null : sides.left, td, gap: s.gap, metric });
-      r = endOf({ turn: ask.turn.right, strip: ask.fillers.right, own: sq.right === null ? null : ask.width - sq.right, reach: ask.width - in_.right, start: starts.right, side: shut.right ? null : ask.width - sides.right, td, gap: s.gap, metric });
+      l = endOf({ turn: ask.turn.left, strip: ask.fillers.left, own: sq.left, reach: in_.left, start: starts.left, side: shut.left ? null : sides.left, td, gap: s.gap, metric, open });
+      r = endOf({ turn: ask.turn.right, strip: ask.fillers.right, own: sq.right === null ? null : ask.width - sq.right, reach: ask.width - in_.right, start: starts.right, side: shut.right ? null : ask.width - sides.right, td, gap: s.gap, metric, open });
       posts = { left: l.post, right: ask.width - r.post, depth };
       if (!(posts.right - posts.left > 4 * t)) return refuse("The front is too narrow for a door once its ends are clear: choose another front, or leave it open.");
       const set = { ...shape, tongue: 0, notch: 0, front: 0, clear: CLEAR, least: LEAST_DECK, posts };
@@ -242,7 +277,7 @@ export function buildVoid(ask, s, metric) {
     const width = posts.right - posts.left;
     /** The front as a plain cabinet, its sides `depth` deep. @param {number} depth */
     const front = (depth) => {
-      const p = planCabinet({ ...s, width, depth, toeSetback }, metric);
+      const p = planCabinet({ ...s, width, depth, toeSetback, ...(ask.hang ? { hung: /** @type {const} */ (true) } : {}) }, metric);
       return p.error ? refuse(p.error) : p;
     };
     const { parts: L, grips = [] } = front(deepL);
@@ -291,24 +326,24 @@ export function buildVoid(ask, s, metric) {
     });
     parts.push(...L.filter((p) => p.name === "Toe kick").map((p) => moved(p, posts.left)));
     // The filler strips stand in line with the doors, as tall as they are.
-    const door = doors[0];
-    const z0 = door.copies[0].at[2] - (door.offset?.[2] ?? 0);
-    const tall = (door.finished ?? door.blank)[2];
+    const door = open ? null : doors[0];
+    const z0 = door ? door.copies[0].at[2] - (door.offset?.[2] ?? 0) : 0;
+    const tall = door ? (door.finished ?? door.blank)[2] : 0;
     for (const [cleat, right] of /** @type {const} */ ([[endL.cleat, false], [endR.cleat, true]])) {
       if (!cleat) continue;
       const n = right ? "Void right cleat" : "Void left cleat";
-      const size = /** @type {V3} */ ([cleat.width, t, s.height - s.toeKick]);
-      parts.push({ name: n, material: sideL.material, blank: size, copies: [{ at: [right ? ask.width - cleat.from - cleat.width : cleat.from, 0, s.toeKick], name: n }], mesh: partMesh(n, size), grain: grainFor(s, "Blind stile", size) });
+      const size = /** @type {V3} */ ([cleat.width, t, s.height - kick]);
+      parts.push({ name: n, material: sideL.material, blank: size, copies: [{ at: [right ? ask.width - cleat.from - cleat.width : cleat.from, 0, kick], name: n }], mesh: partMesh(n, size), grain: grainFor(s, "Blind stile", size) });
     }
     for (const [strip, right] of /** @type {const} */ ([[stripL, false], [stripR, true]]))
-      if (strip) parts.push(stripPart(s, metric, s.dealerFronts ? sideL.material : door.material, [strip.width, s.dealerFronts ? t : doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, s.dealerFronts ? -td+doorThick(s)-t : -td, z0], right ? "Void right filler" : "Void left filler"));
+      if (strip && door) parts.push(stripPart(s, metric, s.dealerFronts ? sideL.material : door.material, [strip.width, s.dealerFronts ? t : doorThick(s), tall], [right ? ask.width - strip.from - strip.width : strip.from, s.dealerFronts ? -td+doorThick(s)-t : -td, z0], right ? "Void right filler" : "Void left filler"));
     const normals = ask.outline.map((p, i) => ({ n: left(edge(ask.outline, i).d), wall: i > 0 && ask.wall[i] })).slice(1);
     // Behind a blind end the neighbour stands in front of it.
     /** @type {VoidInfo["goes"]} */
     const goes = !wayOut(normals.filter((x) => x.wall).map((x) => x.n)) ? "built" : wayOut([...normals.map((x) => x.n), ...(shut.left || shut.right ? [/** @type {V2} */ ([0, 1])] : [])]) ? "any" : "first";
     return {
       steps: stepsOf(round, decks[0], parts, { posts: [...(ownR ? [] : ["Void right post"]), ...(ownL ? [] : ["Void left post"])] }),
-      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, shown: gripParts(grips).map((g) => moved(g, posts.left)), frame: ask.frame,
+      name, from: s, sizes: { ...s, width, depth: Math.max(...ask.outline.map((p) => p[1])), toeSetback }, parts, shown: gripParts(grips).map((g) => moved(g, posts.left)), frame: ask.frame, ...(ask.hang ? { hung: ask.hang.bottom, leaves: leavesOf(doors, posts.left, s) } : {}),
       info: {
         doors: doors.length, opening: width - 2 * t, deep: Math.max(...ask.outline.map((p) => p[1])), floor: area(ask.outline),
         goes,

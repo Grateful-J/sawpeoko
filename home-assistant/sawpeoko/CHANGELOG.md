@@ -2,7 +2,7 @@
 
 - Save open projects before updating. Reopen Sawpeoko in the Home Assistant sidebar after the update. The browser now checks for a new label page even when two releases have the same file size and timestamp.
 - Your configured Home Assistant hostname opens the read-only part card. In Shop Mode choose **Test phone link** on the sticker to prepare it before scanning. Printing and saving still prepare the cards automatically. Recreate earlier PDFs or saved print jobs to replace old links.
-- Includes the wall stud checks already merged into dev.
+- Includes wall stud checks and the corner upper cabinet. The new cabinet has not been cut yet.
 
 ## 2026.12.19.1922
 

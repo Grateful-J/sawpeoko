@@ -19,7 +19,7 @@ import { softened } from "./drawn.js";
  * @param {Room} room @param {import("./room.js").Corner} c @returns {Item[]} */
 function cornerItems(room, c) {
   const b = cornerBox(room.walls, c);
-  if (!b || cornerIssue(room.walls, c)) return [];
+  if (!b || c.cut || cornerIssue(room.walls, c)) return [];
   if (c.wrap) return wrapItems(c, b);
   const { point: p, z0, z1 } = b;
   const { reach: r, depth: d } = c;

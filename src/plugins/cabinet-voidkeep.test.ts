@@ -67,6 +67,16 @@ describe("what the room asks", () => {
     const foot = footprint(readVoid(ask).outline, readVoid(ask).frame);
     expect(thrown(() => planMakeVoid(ask, at({ fillers: [{ name: "Void filler 1", foot }] })))).toMatch(/^Void filler 1 is already/);
   });
+  it("takes the place of the cabinets it is told of, the ones that stand there and no other", () => {
+    const box = (id: number, x: number, z = 0) => ({ id, name: `Wall ${id}`, width: 24 * IN, depth: 12 * IN, height: 31 * IN, world: { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [x * IN, 0, z * IN] as [number, number, number] } });
+    const others = [box(1, -2), box(2, 20), box(3, 60), box(4, 5, 54)];
+    const named = (instead: unknown) => () => planMakeVoid({ ...askOf(alcove), instead }, at({ others }));
+    // 3 stands elsewhere and 4 hangs above: named or not, they stay.
+    expect(named([1, 2, 3, 4])().gone.map((c) => c.id)).toEqual([1, 2]);
+    expect(thrown(named([1]))).toBe("Wall 2 stands in this space. Move it, then click the space again.");
+    expect(planMakeVoid(askOf(alcove), at({ others: [box(3, 60)] })).gone).toEqual([]);
+    for (const bad of ["1", [1.5], [null], {}, Array(MOST_ASKED + 1).fill(1)]) expect(thrown(named(bad))).toBe("Say which cabinets it takes the place of.");
+  });
   it("leaves the settings of the panel's next cabinet as they were", () => {
     const draft = Object.freeze({ ...applyPreset(defaults(false), "drawers", false) });
     expect(() => planMakeVoid(askOf(alcove), at({ draft }))).not.toThrow();
