@@ -12,6 +12,9 @@ const eps = 1e-8;
 const inch = 0.0254;
 // Diamond Cabinets guide, PDF page 5: wall screw holes "no closer than 2” to any vertical edge" (docs/research/wall-survey.md).
 const studEdge = 2*inch;
+// Starting value, not from a source: a screw is as far from an edge of wider framing (studs side by side, at a window) as it is in the middle of
+// one 1 1/2 in stud.
+const inFraming = 0.75*inch;
 // Starting value, not from a source: another cabinet's end within 1/2 in of a cabinet's end makes it a neighbour.
 const neighbourGap = 0.5*inch;
 /** @param {Room} room @param {number} wall */
@@ -93,13 +96,13 @@ export function microwave(p,r) {
 const short = (name,n,need) => name+" catches "+(n ? n+" stud" : "no stud")+" and needs "+need+". Add blocking in the wall behind it.";
 
 /** Stud findings: each wall cabinet on a wall with studs catches enough of them, and each thing in `more` (a shelf, a rail)
- * catches two across its spans. A wall with no stud marked gives nothing. Studs whose centres are at least 2 in inside a
- * cabinet's ends count. A cabinet with another cabinet's end within 1/2 in of each of its ends is in the middle of a run (1 stud), else at an end (2).
+ * catches two across its spans. A wall with no stud marked gives nothing. A stud counts when its centre, or for wider framing some place 3/4 in
+ * inside its edges, is at least 2 in inside a cabinet's ends. A cabinet with another cabinet's end within 1/2 in of each of its ends is in the middle of a run (1 stud), else at an end (2).
  * @param {Room} room @param {import("./room.js").Cab[]} cabs @param {Feature[]} features @param {(n:number)=>string} fmt @param {Hung[]} [more]
  * @returns {import("./room.js").Finding[]} */
 export function studFindings(room,cabs,features,fmt,more=[]) {
   const count = wallCount(room.walls);
-  /** @type {Map<number, number[]>} the centre of each valid stud on a wall, from its left end */
+  /** @type {Map<number, [number, number][]>} where a screw can go in each valid stud on a wall, from its left end: its centre, or so far along wider framing */
   const studs = new Map();
   /** @type {Map<number, ReturnType<typeof elevation>>} */
   const elev = new Map();
@@ -108,14 +111,15 @@ export function studFindings(room,cabs,features,fmt,more=[]) {
     const e = elevation(room,f.wall);
     if (issue(f,e)) continue;
     elev.set(f.wall, e);
-    studs.set(f.wall, [...(studs.get(f.wall) ?? []), bounds(f,e).x]);
+    const b = bounds(f,e), half = Math.max(0, f.width/2-inFraming);
+    studs.set(f.wall, [...(studs.get(f.wall) ?? []), [b.x-half, b.x+half]]);
   }
-  /** @param {number[]} centres @param {number} from @param {number} to */
-  const catches = (centres, from, to) => centres.filter(c => c >= from+studEdge-eps && c <= to-studEdge+eps).length;
+  /** @param {[number, number][]} places @param {number} from @param {number} to */
+  const catches = (places, from, to) => places.filter(([a,b]) => Math.max(a, from+studEdge) <= Math.min(b, to-studEdge)+eps).length;
   const {byRun} = membership(room,cabs);
   /** @type {import("./room.js").Finding[]} */
   const out = [];
-  for (const [wall, centres] of studs) {
+  for (const [wall, places] of studs) {
     const e = /** @type {ReturnType<typeof elevation>} */ (elev.get(wall));
     /** @type {{label:string,t0:number,t1:number}[]} */
     const wallCabs = [];
@@ -126,7 +130,7 @@ export function studFindings(room,cabs,features,fmt,more=[]) {
     for (const c of wallCabs) {
       const near = ends(c);
       const at = (/** @type {number} */ p) => near.some(q => Math.abs(q-p) <= neighbourGap+eps);
-      const middle = at(c.t0) && at(c.t1), need = middle ? 1 : 2, n = catches(centres, c.t0, c.t1);
+      const middle = at(c.t0) && at(c.t1), need = middle ? 1 : 2, n = catches(places, c.t0, c.t1);
       if (n < need) out.push({tone:"warning",text:short(c.label,n,need)});
     }
   }

@@ -49,7 +49,7 @@ import { facesOf, lengthOf, pickFrom, pickOf, pickStatus, wallUnder } from "./pi
 import { measureWindow, underWindow, windowOnWall } from "./window.js";
 import { runsAlong } from "./runalong.js";
 import { planPicture } from "./plan.js";
-import { locate, overlapSize, problemAt } from "./inspect.js";
+import { locate, overlapSize, problemAt, shown } from "./inspect.js";
 import { drawPlan } from "./planimage.js";
 import { sayArea, topAreas, topCost, topFinish, topsStale } from "./countertops.js";
 import { readLaminated, withLaminateOn } from "./laminated.js";
@@ -1053,6 +1053,8 @@ function faceLabel(g) {
 }
 /** The check's findings, as last shown (the fix buttons act on them). @type {import("./room.js").Finding[]} */
 let findings = [];
+/** Whether the lines past the first ones are shown too (the "Show more" button). */
+let allLines = false;
 /** The design tips for the room as last checked, when the Tips switch is on (else none): worked out with the check, never on a pointer move. @type {ReturnType<typeof tips>} */
 let tipList = [];
 /** @type {Cab[]} */
@@ -1263,7 +1265,9 @@ function body() {
   out.push(...besideSection(besideNow));
   out.push({ type: "checkbox", id: "tips", label: "Tips", value: settings.tipsOn }, help("Tips from kitchen guidelines, woodwork standards and makers; Why? says who. Off: nothing changes.", undefined, "tipsNote"));
   if (planNow) out.push({ type: "image", id: "plan", src: planNow, alt: "The room from above: walls solid, half walls dotted, invisible walls dashed, runs filled", width: 276 });
-  findings.slice(0,12).forEach((f,k)=>findingFields(out,f,k));
+  const { lines, more } = shown(findings, allLines);
+  for (const { f, k } of lines) findingFields(out, f, k);
+  if (more) out.push({ type: "button", id: "moreLines", label: allLines ? "Show fewer" : `Show ${more} more` });
   if (settings.tipsOn && hasPlan()) {
     out.push({ type: "note", id: "tipsHead", text: !tipList.length ? "Tips: none for this room." : tipList.length > MOST ? `Tips (first ${MOST} of ${tipList.length})` : "Tips", tone: "info" });
     tipList.slice(0, MOST).forEach((t, k) => out.push(help(t.text, t.more, `tip${k}`), ...(t.corner ? [{ type: "button", id: `tip${k}Corner`, label: "Hang an upper in this corner" }] : [])));
@@ -2009,6 +2013,10 @@ panel = await ui.registerPanel({
       if (problem) return ui.notify(problem, { kind: "warning" });
       if (await build(next, (remove ? "Remove " : "Place ") + (c.turn ? "Lazy Susan base" : "corner upper"))) diagonal = null;
       return refresh();
+    }
+    if (id === "moreLines") {
+      allLines = !allLines;
+      return panel?.setBody(body());
     }
     if (id === "fitRuns") {
       const cabs = await cabinets();

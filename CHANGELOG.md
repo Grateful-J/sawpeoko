@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Wall studs and the room check, 2026-12-20)
+
+- Framing wider than one stud, such as the studs beside a window, counts for an upper wherever a screw fits in it, not only at its middle. A single stud counts as before.
+
+- The room check shows its errors and warnings first when it has more than twelve lines, and **Show more** opens the rest. Before, the lines past the twelfth were left out without a word, a stud warning among them.
+
 ### Added (Pull-out under the door of a corner upper, 2026-12-19)
 
 - A cabinet cut to a space that hangs can have a pull-out under its door: one front with two open levels behind it, on Blum runners. Its shelf goes through the back, so nothing is turned over on the router. The other cabinets are unchanged. Not cut yet.
