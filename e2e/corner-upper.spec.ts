@@ -23,8 +23,11 @@ test("click a corner, hang one cabinet across it, change it, take it away and fr
   await expect(note(page, roomPanel, "cornerHead")).toBeInViewport();
   await expect(note(page, roomPanel, "cornerSays")).toContainText("door, hinged on the");
   await expect(roomAction(page, "cornerMake")).toBeEnabled();
-  // Every level starts with a turntable, as wide as fits: the top one is made a plain shelf.
+  // Every level starts with a turntable, as wide as fits: the middle one is made a slide-out tray, the top one a plain shelf.
   await expect(fld(page, roomPanel, "cornerLevel_0")).toHaveValue("turntable");
+  await expect(fld(page, roomPanel, "cornerLevel_1").locator("option", { hasText: "Slide-out tray" })).toHaveCount(1);
+  await fld(page, roomPanel, "cornerLevel_1").selectOption("tray");
+  await expect(roomAction(page, "cornerMake")).toBeEnabled();
   await fld(page, roomPanel, "cornerLevel_2").selectOption("shelf");
   await expect(roomAction(page, "cornerMake")).toBeEnabled();
   await page.screenshot({ path: test.info().outputPath("block.png") });
@@ -32,20 +35,24 @@ test("click a corner, hang one cabinet across it, change it, take it away and fr
   await expect(hint(page)).toContainText("Made Corner upper 1.");
   expect(await topNames(page)).toContain("Corner upper 1");
   const made = await cutRows(page);
-  for (const [name, n] of [["Void bottom", 1], ["Void top", 1], ["Void shelf", 2], ["Void turntable", 2], ["Door", 1]] as const) expect(q(made, name), name).toBe(n);
+  for (const [name, n] of [["Void bottom", 1], ["Void top", 1], ["Void shelf", 2], ["Void turntable", 1], ["Tray side", 2], ["Tray front", 1], ["Tray back", 1], ["Tray bottom", 1], ["Runner strip", 2], ["Door", 1]] as const) expect(q(made, name), name).toBe(n);
   // It hangs: nothing of it is under its bottom, and it ends 24 in out along both walls (its doors turn in from there).
-  const flat = (await solidsNow(page)).filter((x) => x.min[2] > 40 && x.max[2] - x.min[2] < 1 && x.max[0] < 30 && x.max[1] < 30 && x.max[0] - x.min[0] > 13);
+  const thick = (x: { min: number[]; max: number[] }) => x.max[2] - x.min[2];
+  const flat = (await solidsNow(page)).filter((x) => x.min[2] > 40 && thick(x) > 0.5 && thick(x) < 1 && x.max[0] < 30 && x.max[1] < 30 && x.max[0] - x.min[0] > 13);
   const its = flat.filter((x) => x.max[0] - x.min[0] > 20);
   expect(its).toHaveLength(4);
-  // The turntables: 15 in across, each a bearing's 5/16 in over its own level, the bottom and the first shelf.
+  // The turntable: 15 in across, a bearing's 5/16 in over its own level, the bottom.
   const turns = flat.filter((x) => !its.includes(x)).sort((a, b) => a.min[2] - b.min[2]);
   const decks = [...its].sort((a, b) => a.min[2] - b.min[2]);
-  expect(turns).toHaveLength(2);
+  expect(turns).toHaveLength(1);
   turns.forEach((x, i) => {
     for (const k of [0, 1]) expect(x.max[k] - x.min[k]).toBeLessThan(15.01);
     expect(x.volume).toBeCloseTo(Math.PI * 7.5 ** 2 * (x.max[2] - x.min[2]), 0);
     expect(x.min[2] - decks[i].max[2]).toBeCloseTo(5 / 16, 4);
   });
+  // The tray's strips stand on the level over it, 2 13/16 in or so tall: on it exactly, and under the next.
+  const strips = (await solidsNow(page)).filter((x) => Math.abs(x.min[2] - decks[1].max[2]) < 1e-4 && thick(x) > 2 && thick(x) < 4 && x.max[0] < 30 && x.max[1] < 30);
+  expect(strips).toHaveLength(2);
   for (const x of its) for (const k of [0, 1]) {
     expect(x.min[k]).toBeGreaterThan(0.1);
     expect(x.max[k]).toBeLessThan(24);
@@ -61,7 +68,9 @@ test("click a corner, hang one cabinet across it, change it, take it away and fr
   await expect(roomAction(page, "cornerMake")).toBeEnabled();
   await roomAction(page, "cornerMake").click();
   await expect(hint(page)).toContainText("Updated Corner upper 1.");
-  expect(q(await cutRows(page), "Door")).toBe(0);
+  const open = await cutRows(page);
+  expect(q(open, "Door")).toBe(0);
+  expect(q(open, "Runner strip")).toBe(2);
   expect((await topNames(page)).filter((n) => n.startsWith("Corner"))).toEqual(["Corner upper 1"]);
 
   // Taken away, the room still keeps its place: said, with the button that frees it.

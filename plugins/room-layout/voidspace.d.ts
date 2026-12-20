@@ -14,7 +14,9 @@ export interface Filler {
   /** Then how tall it is, whether its front is open, and its doors as they swing. */
   tall?: number; open?: boolean; leaves?: Leaf[];
   /** What is on each of its levels, the bottom's first; left out, nothing on any. */
-  inside?: ("shelf" | "turntable")[];
+  inside?: ("shelf" | "turntable" | "tray")[];
+  /** Where its trays go when pulled right out: from `x0` to `x1` across its front, `out` in front of it. Left out: it has none. */
+  slide?: { x0: number; x1: number; out: number };
 }
 export interface Space {
   outline: V2[]; wall: boolean[]; front: { at: V2; dir: V2; width: number }; turn: { left: number; right: number };

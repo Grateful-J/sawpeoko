@@ -695,6 +695,7 @@ Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made f
 - It is as wide as the door opening less the open hinge's room on both sides, and as deep as the space is square behind the opening, less what the next shorter runner leaves.
 - No side is beside it there, so each of its two strips stands on the level's deck, glued, and is screwed to its post. The door's hinges move to miss the strips.
 - All in one cabinet are one size. A level too low, too narrow or too shallow has none to pick, and the panel says why under **Why?**.
+- It comes straight out. Where it would meet the microwave or a cabinet beside the front, there is none to pick.
 - The drawer sheet must suit the runners: one that reads under 11.5 mm is refused, as it is for a drawer.
 
 **How far it reaches** (Room layout, `cornerfit.js`): along both walls to the nearest thing at its height, less what is left beside it, down to the quarter inch (5 mm). Where both walls are longer, 24 in; where what would be left is too little for another cabinet, all of it, as far as a 24 in door goes.
@@ -712,7 +713,7 @@ Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made f
 |---|---|
 | Front | **One wide door**, **Open shelves**, or **Plan only, no parts** (the Diagonal and L-shaped planner). |
 | Along each wall | As big as fits until you type one. Too far is refused, with the reach that fits on a button. |
-| Bottom level, Level 2 ... | **Turntable**, with its size, or **Plain shelf**. Behind a door each level with room for one starts with a turntable; open shelves start plain. |
+| Bottom level, Level 2 ... | **Turntable** or **Slide-out tray**, each with its size, or **Plain shelf**. Behind a door each level with room for one starts with a turntable; open shelves start plain. |
 | Hinge side | **Widest door** tries both sides. |
 | Depth | In line with the upper it comes to, measured from the wall. With none beside it, the project's. |
 | Make it | Says which uppers it takes the place of. They go in the same step, so one undo brings them back. |
@@ -720,6 +721,8 @@ Then down to 1/4 in (5 mm). Under 12 in there is none: no bearing read is made f
 Then the room keeps its place: the runs beside it are cut back to it, and what is left up to the window is offered for a cabinet, as any empty run is. Select it to change it. Delete it and **Free the corner** gives the space back.
 
 **The check holds it to the room.** A microwave moved or deeper, so that the door meets it or passes too near: an error, with **Make its door fit**. A neighbour's edge pull the door stops on: an error short of 90 degrees, else a warning, and the neighbour wants its hinges on the corner side. Pulls count only where they are drawn.
+
+Trays a microwave or a neighbour moved since would now stop: an error that names it. Pick a turntable or a plain shelf there.
 
 **Left where it hangs**: fillers, backs or anything else still standing there is named, as it may still be cut. One press selects it, unless it is in a group: then it says which, since selecting it would select the whole group.
 

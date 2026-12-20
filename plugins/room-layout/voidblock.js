@@ -33,10 +33,12 @@ export function readFillers(a) {
   const point = (/** @type {unknown} */ v) => Array.isArray(v) && v.length === 2 && v.every(num);
   const leaf = (/** @type {any} */ l) => l && (l.hinge === "left" || l.hinge === "right") && [l.x0, l.x1, l.back, l.face, l.pull].every(num) && l.x1 > l.x0;
   /** What is on its levels, when it says so; anything else is another shape than is known here. @param {any} f */
-  const levels = (f) => f.inside === undefined || (Array.isArray(f.inside) && f.inside.length === f.shelves + 1 && f.inside.every((/** @type {unknown} */ x) => x === "shelf" || x === "turntable"));
+  const levels = (f) => f.inside === undefined || (Array.isArray(f.inside) && f.inside.length === f.shelves + 1 && f.inside.every((/** @type {unknown} */ x) => x === "shelf" || x === "turntable" || x === "tray"));
+  /** Where its trays go when they are out. @param {any} s */
+  const slide = (s) => s === undefined || (s && [s.x0, s.x1, s.out].every(num) && s.x1 > s.x0 && s.out > 0);
   if (!Array.isArray(a)) return [];
   return a.filter((f) => f && typeof f === "object" && Number.isSafeInteger(f.id) && typeof f.name === "string" && Array.isArray(f.outline) && f.outline.length >= 3 && f.outline.every(point) &&
-    Array.isArray(f.wall) && f.wall.length === f.outline.length && num(f.width) && point(f.at) && point(f.dir) && num(f.turn?.left) && num(f.turn?.right) && num(f.shelves) && levels(f) && num(f.height) && num(f.proud) && (f.bottom === undefined || (num(f.bottom) && num(f.tall) && typeof f.open === "boolean" && Array.isArray(f.leaves) && f.leaves.every(leaf))))
+    Array.isArray(f.wall) && f.wall.length === f.outline.length && num(f.width) && point(f.at) && point(f.dir) && num(f.turn?.left) && num(f.turn?.right) && num(f.shelves) && levels(f) && num(f.height) && num(f.proud) && (f.bottom === undefined || (num(f.bottom) && num(f.tall) && typeof f.open === "boolean" && Array.isArray(f.leaves) && f.leaves.every(leaf) && slide(f.slide))))
     .map((f) => ({ ...f, by: typeof f.by === "string" ? f.by : "", hinge: f.hinge === "left" || f.hinge === "right" ? f.hinge : null, fillers: { left: num(f.fillers?.left) ? f.fillers.left : null, right: num(f.fillers?.right) ? f.fillers.right : null } }));
 }
 

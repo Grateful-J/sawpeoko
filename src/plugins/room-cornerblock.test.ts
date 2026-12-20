@@ -36,7 +36,7 @@ function stand(room: Room, cabs: Cab[] = [], on = true, proj = project()) {
       const q = data as Filler & { front: { at: [number, number]; dir: [number, number]; width: number }; hang: { bottom: number; height: number; open?: true } };
       here.cabs = here.cabs.filter((x) => !p.gone.some((g) => g.id === x.id));
       here.hung = [{ id: 70, name: p.name, by: q.by, outline: q.outline, wall: q.wall, width: q.front.width, at: q.front.at, dir: q.front.dir, turn: q.turn, fillers: q.fillers, shelves: q.shelves, hinge: q.hinge,
-        height: q.hang.bottom + q.hang.height, proud: 0.02, bottom: q.hang.bottom, tall: q.hang.height, open: !!q.hang.open, leaves: p.leaves, ...(p.ask.inside ? { inside: p.ask.inside } : {}) }];
+        height: q.hang.bottom + q.hang.height, proud: 0.02, bottom: q.hang.bottom, tall: q.hang.height, open: !!q.hang.open, leaves: p.leaves, ...(p.ask.inside ? { inside: p.ask.inside } : {}), ...(p.slide ? { slide: p.slide } : {}) }];
       return { id: 70, name: p.name, info: p.info };
     },
     notify: (t, k) => void notes.push([t, k]), fmt: say, redraw: () => {}, refresh: () => {}, metric: () => false, now: () => here, uppers: () => UPPERS,
@@ -314,7 +314,7 @@ describe("what is on each level", () => {
     x.c.start(at());
     expect(levels(x)).toEqual([]);
     await settle();
-    expect(x.of("cornerLevel_0")).toMatchObject({ label: "Bottom level", value: T, options: [{ value: T, label: "Turntable, 16.5 in" }, { value: S, label: "Plain shelf" }] });
+    expect(x.of("cornerLevel_0")).toMatchObject({ label: "Bottom level", value: T, options: [{ value: T, label: "Turntable, 16.5 in" }, { value: "tray", label: "Slide-out tray, 10.5 in x 14 in" }, { value: S, label: "Plain shelf" }] });
     expect(x.of("cornerLevel_2").label).toBe("Level 3");
     expect(x.of("cornerSays").more).toContain("still lifts out through the door.");
     expect(x.of("cornerSteps").more).toContain("Tilt turntable 1, turntable 2 and turntable 3 in through the door opening");
@@ -364,10 +364,51 @@ describe("what is on each level", () => {
     x.c.change("cornerShelves", "6", null);
     await settle();
     const tight = x.of("cornerLevel_0");
-    expect([tight.value, tight.options]).toEqual([S, [{ value: S, label: "Plain shelf, too tight for a turntable" }]]);
+    expect([tight.value, tight.options]).toEqual([S, [{ value: S, label: "Plain shelf, too tight for more" }]]);
     expect(x.of("cornerMake").disabled).toBe(false);
     await x.c.press("cornerMake");
     expect("inside" in x.asks.at(-1)![1]).toBe(false);
+  });
+
+  it("a slide-out tray where it is picked, beside a turntable and a plain shelf, kept with the cabinet", async () => {
+    const x = stand(kitchen(1));
+    x.c.start(at());
+    await settle();
+    expect(x.of("cornerSays").more).not.toContain("tray");
+    x.c.change("cornerLevel_0", "tray", null);
+    x.c.change("cornerLevel_2", S, null);
+    expect(levels(x)).toEqual(["tray", T, S]);
+    await settle();
+    expect(x.of("cornerSays").more).toContain("A tray is a low drawer box.");
+    expect(x.of("cornerSteps").more).toContain("Screw the runners to the strips");
+    await x.c.press("cornerMake");
+    expect(inside(x.asks)).toEqual(["tray", T, S]);
+    expect(x.here.hung[0].slide!.out / IN).toBeCloseTo(15, 6);
+    expect(x.c.findings(x.here.hung, true)).toEqual([]);
+    // Open shelves have no strip by the microwave: a tray straight out would meet it, so there is none to pick, and why is said.
+    x.c.selected(x.here.hung, 70);
+    x.c.change("cornerFront", "open", null);
+    await settle();
+    expect(levels(x)).toEqual([S, T, S]);
+    expect(x.of("cornerLevel_0").options!.map((o: { value: string }) => o.value)).not.toContain("tray");
+    expect(x.of("cornerSays").more).toBe("No level takes a slide-out tray: One would meet the hood on its way out.");
+    // With no range by the corner they do.
+    x.here.room = { ...x.here.room, appliances: [] };
+    x.fields();
+    await settle();
+    expect(levels(x)).toEqual(["tray", T, S]);
+  });
+
+  it("the check finds a tray that can no longer slide out, as a microwave is hung deeper than it was", async () => {
+    const x = stand(kitchen(1));
+    x.c.start(at());
+    await settle();
+    x.c.change("cornerLevel_0", "tray", null);
+    await settle();
+    await x.c.press("cornerMake");
+    expect(x.c.findings(x.here.hung, true)).toEqual([]);
+    x.here.room = { ...x.here.room, appliances: x.here.room.appliances!.map((a) => ({ ...a, hood: a.hood && { ...a.hood, depth: 27 * IN } })) };
+    expect(x.c.findings(x.here.hung, true).map((f) => f.text)).toContain("Corner upper 1: its trays cannot slide out past the hood. Select it and choose a turntable or a plain shelf there.");
   });
 
   it("one that stands keeps what is on its levels, and gets nothing it was not asked for", async () => {
