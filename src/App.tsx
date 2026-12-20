@@ -3436,7 +3436,7 @@ export function App() {
   const planSteps = useMemo(() => {
     const doc = pluginsRef.current?.manager.doc;
     const now = nesting && !nestProblem && nestScene === scene ? { sheets: nesting.totals.sheets, boards: nesting.totals.boards, unplaced: nesting.unplaced.length } : null;
-    return kitchenPlan({ setup: !!savedSetup, rooms: doc?.get(ROOM_PLUGIN, "rooms"), cabinets: doc?.get(CABINET_PLUGIN, "cabinets"), nodes: scene?.state.graph.nodes ?? [], sheets: now, log: cuts.log, partsComplete: !!cuts.status?.total && !cuts.status.left.length && !cuts.unplaced });
+    return kitchenPlan({ setup: !!savedSetup, rooms: doc?.get(ROOM_PLUGIN, "rooms"), cabinets: doc?.get(CABINET_PLUGIN, "cabinets"), voids: doc?.get(CABINET_PLUGIN, "voids"), nodes: scene?.state.graph.nodes ?? [], sheets: now, log: cuts.log, partsComplete: !!cuts.status?.total && !cuts.status.left.length && !cuts.unplaced });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedSetup, scene, projectOpen, plugins.version, nesting, nestProblem, nestScene, cuts.log, cuts.status, cuts.unplaced]);
 
