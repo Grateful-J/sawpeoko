@@ -20,5 +20,6 @@ Source: [Diamond Cabinets, Installation and Cabinet Care & Maintenance Guide](ht
 How the app uses them:
 
 - A stud counts for a cabinet when its centre is at least 2 in (0.0508 m, from the page 5 edge rule) inside both ends of the cabinet. Needed: 1 in the middle of a run, 2 at an end (page 4).
+- Wider framing (studs side by side, at a window or a doorway) counts when a place in it at least 3/4 in from its edges is at least 2 in inside both ends. The 3/4 in is a starting value, not from a source: the middle of one 1 1/2 in stud is as far from its edges. It counts as one stud, however wide.
 - Starting value, not from a source: a neighbour whose end is within 1/2 in (0.0127 m) of each end of a cabinet makes that cabinet "in the middle". The guide does not say how close a neighbour must be.
 - Walls with no stud marked give no finding. Things hung on walls that are not in a run need 2 studs across all their spans, and are reported only when every wall they hang on has studs marked.

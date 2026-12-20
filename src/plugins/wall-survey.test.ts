@@ -137,6 +137,23 @@ it("counts a stud by its centre, at least 2 in inside each end of a cabinet", ()
   expect(studFindings(room, cabs, [stud(50)], fmt)).toHaveLength(1);
 });
 
+it("counts wider framing where a screw goes at least 3/4 in inside its edges, and one stud by its centre as before", () => {
+  const { room, cabs } = row([40]);
+  // Framing from `a` to `b`, inches from the left corner. U1 is 40 to 70 in: its screws go from 42 to 68.
+  const framing = (a: number, b: number): Feature => ({ ...stud(0), width: (b - a) * IN, x: a * IN });
+  const one = "U1 catches 1 stud and needs 2. Add blocking in the wall behind it.";
+  // 4 in wide, its middle past the last screw at both ends: 67.25 and 42.75 in are in it and in reach.
+  expect(studFindings(room, cabs, [stud(50), framing(66.5, 70.5)], fmt)).toEqual([]);
+  expect(studFindings(room, cabs, [stud(50), framing(39.5, 43.5)], fmt)).toEqual([]);
+  // Its first place for a screw on the last one that is allowed, and 0.01 in past it.
+  expect(studFindings(room, cabs, [stud(50), framing(67.25, 71.25)], fmt)).toEqual([]);
+  expect(texts(studFindings(room, cabs, [stud(50), framing(67.26, 71.26)], fmt))).toEqual([one]);
+  // Wide framing is one place to hang from, however wide; a stud narrower than 1 1/2 in is still its centre.
+  expect(texts(studFindings(room, cabs, [framing(50, 56)], fmt))).toEqual([one]);
+  expect(studFindings(room, cabs, [stud(50), framing(67.5, 68.5)], fmt)).toEqual([]);
+  expect(texts(studFindings(room, cabs, [stud(50), framing(67.6, 68.6)], fmt))).toEqual([one]);
+});
+
 it("needs one stud in the middle of a run and two at an end", () => {
   const { room, cabs } = row([0, 30, 60, 90]);
   const fmt = (m: number) => (m / IN).toFixed(4);
