@@ -4,7 +4,7 @@
 
 const FILE = "What each tip means, and the documents with links: docs/DESIGN-TIPS.md.";
 
-/** @type {Record<"wallEnd" | "deadSpace" | "corner" | "aisle" | "walkway" | "sink" | "cooktop" | "fridge" | "dishwasher", string>} */
+/** @type {Record<"wallEnd" | "deadSpace" | "corner" | "upperCorner" | "aisle" | "walkway" | "sink" | "cooktop" | "fridge" | "dishwasher", string>} */
 export const WHY = {
   wallEnd: [
     `Barker Cabinets, a frameless cabinet maker, on its base cabinet filler page: "Anytime you have a run of cabinets that dies off into a wall, you would use a filler to effectively space the cabinet away from the wall by at least 2" (2" is the most common filler width)."`,
@@ -22,6 +22,12 @@ export const WHY = {
     `The Architectural Woodwork Standards, 2nd edition (2014), the North American standard architects specify cabinetwork to, Section 10 Casework, page 285: "CORNERS created by tall, wall, or base casework will create non usable space."`,
     `The Journal of Light Construction, a builders' trade magazine, in "Setting Kitchen Cabinets" (2014), under "Corner drawers or appliances": "use filler strips to provide at least 2 1/2 inches of clearance in each direction".`,
     `The National Kitchen & Bath Association's Kitchen Planning Guidelines (2022), the kitchen trade's own planning rules, Guideline 29, page 33: "At least one corner cabinet should include a functional storage device." and "This guideline does not apply if there are no cabinets located in corners."`,
+    FILE,
+  ].join("\n"),
+  upperCorner: [
+    "The size is what the room has free there now. Its door is checked against what stands beside it once you press the button.",
+    `The Architectural Woodwork Standards, 2nd edition (2014), the North American standard architects specify cabinetwork to, Section 10 Casework, page 285: "CORNERS created by tall, wall, or base casework will create non usable space."`,
+    `The National Kitchen & Bath Association's Kitchen Planning Guidelines (2022), the kitchen trade's own planning rules, Guideline 29, page 33: "At least one corner cabinet should include a functional storage device."`,
     FILE,
   ].join("\n"),
   aisle: [`The National Kitchen & Bath Association's Kitchen Planning Guidelines (2022), the kitchen trade's own planning rules, Guideline 6, page 6: "The width of a work aisle should be at least 42″ (1067 mm) for one cook and at least 48″ (1219 mm) for multiple cooks. Measure between the counter frontage, tall cabinets, and/or appliances."`, FILE].join("\n"),

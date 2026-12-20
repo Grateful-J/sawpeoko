@@ -15,7 +15,8 @@ import { applianceBox, cornerAt, cornerBox, footprint, hoodBox, kindOf, membersh
 /** Something in the model that is no cabinet and no part of the room: what is selected for it, and the box of each solid in it.
  * `inside`: the group it is in. Selecting it from outside selects that whole group. @typedef {{ kind: "instance" | "solid", id: number, name: string, inside?: string, boxes: { min: number[], max: number[] }[] }} Piece */
 /** Where a corner upper stops on one wall: what is there, how far from the corner it starts, and how much is left beside it.
- * `deep`: an upper in line with it, how far the front of its sides stands from the wall. @typedef {{ name: string, at: number, spare: number, deep?: number }} Stop */
+ * `row`: it is one of the uppers along this wall: a cabinet hung there (not one whose end comes to it round a corner), or a hood or a microwave with one on the same wall. `deep`: one in line with it, how far the front of its sides stands from the wall.
+ * @typedef {{ name: string, at: number, spare: number, row?: true, deep?: number }} Stop */
 /** One wall of the corner: its stop, and the cabinets that hang where the corner upper goes. @typedef {{ wall: number, stop: Stop, inWay: Cab[] }} Side */
 /** The fit: how far it reaches along both walls, each wall, and what is left past it (`rest`, metres; 0 when nothing worth a cabinet is).
  * @typedef {{ reach: number, sides: [Side, Side], rest: [number, number] }} Fit */
@@ -99,16 +100,18 @@ export function cornerFit(room, cabs, c, metric) {
     /** @type {Stop[]} */
     const stops = [{ name: "the end of the wall", at: g.len, spare: 0 }];
     for (const o of room.openings) if (o.wall === wall && o.sill < z1 - TOL && o.head > z0 + TOL) stops.push({ name: `the ${o.kind}`, at: far(o.from, o.to), spare: TRIM });
-    for (const u of unseen(room, wall, z0, z1)) stops.push({ name: u.name, at: far(u.from, u.to), spare: BESIDE });
+    /** @type {Stop[]} */
+    const hoods = unseen(room, wall, z0, z1).map((u) => ({ name: u.name, at: far(u.from, u.to), spare: BESIDE }));
     for (const a of room.appliances ?? []) {
       const h = a.hood ? hoodBox(room, a) : null;
       const b = applianceBox(room, a)?.box;
       for (const x of [h && { ...h, name: a.hood?.microwave ? "the microwave" : "the hood" }, b && { ...b, name: a.name.toLowerCase() }]) {
         if (!x || x.z0 >= z1 - TOL || x.z1 <= z0 + TOL) continue;
         const at = onWall(x.poly, c.depth);
-        if (at !== null) stops.push({ name: x.name, at, spare: BESIDE });
+        if (at !== null) (x.z0 > TOL ? hoods : stops).push({ name: x.name, at, spare: BESIDE });
       }
     }
+    stops.push(...hoods);
     /** @type {Cab[]} */
     const inWay = [];
     for (const cab of cabs) {
@@ -120,10 +123,12 @@ export function cornerFit(room, cabs, c, metric) {
       if (at < least && kindOf(cab) === "wall") inWay.push(cab);
       else {
         const back = Math.min(...f.corners.map((p) => (p[0] - g.a[0]) * g.n[0] + (p[1] - g.a[1]) * g.n[1]));
-        stops.push({ name: cab.name, at, spare: 0, ...(cab.sideDepth && kindOf(cab) === "wall" && Math.abs(f.z0 - z0) <= TOL ? { deep: back + cab.sideDepth } : {}) });
+        const along = Math.abs(cab.world.linear[0][0] * g.dir[0] + cab.world.linear[1][0] * g.dir[1]) > 0.9;
+        stops.push({ name: cab.name, at, spare: 0, ...(along && kindOf(cab) === "wall" ? { row: /** @type {const} */ (true) } : {}), ...(cab.sideDepth && kindOf(cab) === "wall" && Math.abs(f.z0 - z0) <= TOL ? { deep: back + cab.sideDepth } : {}) });
       }
     }
-    return { wall, inWay, stop: stops.reduce((a, b) => (b.at - b.spare < a.at - a.spare - TOL ? b : a)) };
+    const stop = stops.reduce((a, b) => (b.at - b.spare < a.at - a.spare - TOL ? b : a));
+    return { wall, inWay, stop: hoods.includes(stop) && stops.some((s) => s.row) ? { ...stop, row: /** @type {const} */ (true) } : stop };
   }));
   const free = sides.map((s) => s.stop.at - s.stop.spare);
   const room_ = Math.min(...free);
@@ -276,6 +281,15 @@ export function nearestUppers(room, c) {
   if (!corner) return null;
   const off = (/** @type {Run} */ r) => { const g = seg(room.walls, /** @type {number} */ (r.wall)); return Math.hypot(...sub(g.a, corner)) <= TOL ? r.from : g.len - r.to; };
   return room.runs.filter((r) => r.kind === "wall" && (r.wall === c.wall || r.wall === c.other)).sort((a, b) => off(a) - off(b))[0] ?? null;
+}
+
+/** The numbers an upper in a corner starts from: the uppers already beside it, else the project's (`uppers`). In line with the upper it comes to, when it
+ * comes to one. A run's own depth has its doors in it, and says nothing here. @param {Room} room @param {Cab[]} cabs @param {Pick<Corner, "wall" | "other" | "right">} at
+ * @param {{ depth: number, height: number, bottom: number }} uppers @param {boolean} metric */
+export function likeBeside(room, cabs, at, uppers, metric) {
+  const { height, bottom } = nearestUppers(room, at) ?? uppers;
+  const stops = cornerFit(room, cabs, { ...at, depth: uppers.depth, height, bottom }, metric)?.sides.map((s) => s.stop) ?? [];
+  return { depth: stops.find((s) => s.deep)?.deep ?? uppers.depth, height, bottom };
 }
 
 /** What the model holds besides its cabinets and the room, each as a person would pick it up: the whole component a solid is in, else the solid.

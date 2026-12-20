@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Design tip for corner uppers, 2026-12-19)
+
+- With **Tips** on, Room layout says when uppers stop short of a corner one more would fit, with its size. One button opens the corner upper's block there.
+
 ### Added (Turntables in corner uppers, 2026-12-19)
 
 - A corner upper's panel has a choice for each level: a turntable, with its size, or a plain shelf. Behind a door every level that has room starts with a turntable. A corner upper already made keeps what it has.

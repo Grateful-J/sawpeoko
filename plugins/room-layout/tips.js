@@ -13,6 +13,7 @@ import { dishwasherTips, fridgeTips } from "./tipsapp.js";
 import { aisles } from "./tipsaisle.js";
 import { cornerTips, wallEnds } from "./tipsends.js";
 import { cooktopTips, sinkTips } from "./tipsland.js";
+import { upperTips } from "./tipsupper.js";
 
 /** @typedef {import("./room.js").Room} Room */
 /** @typedef {import("./room.js").Cab} Cab */
@@ -22,10 +23,12 @@ export const MOST = 6;
 
 /** Every tip for the room, with dishwasher access first so a crowded plan cannot bury it under filler tips.
  * All of them (the panel shows the first MOST). `project` is the app's project settings (unused: the tips quote standards, not
- * the project's own heights). @param {Room} room @param {Cab[]} cabs @param {(m: number) => string} fmt @param {unknown} [project]
- * @returns {{ text: string, more: string }[]} */
-export function tips(room, cabs, fmt, project = null) {
+ * the project's own heights). `uppers` is the project's uppers, for the tip about a corner they stop short of: its `corner` is where one fits.
+ * @param {Room} room @param {Cab[]} cabs @param {(m: number) => string} fmt @param {unknown} [project]
+ * @param {import("./tipsupper.js").Uppers & { metric: boolean } | null} [uppers]
+ * @returns {{ text: string, more: string, corner?: Pick<import("./room.js").Corner, "wall" | "other" | "right"> }[]} */
+export function tips(room, cabs, fmt, project = null, uppers = null) {
   if (!room.runs.length) return [];
   const x = context(room, cabs, fmt);
-  return [...dishwasherTips(x), ...wallEnds(x), ...cornerTips(x), ...aisles(x), ...sinkTips(x), ...cooktopTips(x), ...fridgeTips(x)];
+  return [...dishwasherTips(x), ...wallEnds(x), ...cornerTips(x), ...(uppers ? upperTips(room, cabs, fmt, uppers, uppers.metric) : []), ...aisles(x), ...sinkTips(x), ...cooktopTips(x), ...fridgeTips(x)];
 }
