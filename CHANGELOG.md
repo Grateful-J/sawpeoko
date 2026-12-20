@@ -8,6 +8,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Newly matched drawer faces get four mounting screws on 36″ or wider cabinets and tall box fronts. Shallow, narrower drawers get a centered pair. The height cutoff starts at 6″ and is adjustable. Saved rows stay unchanged until switched. Not cut yet.
 
+### Released (Home Assistant, 2026-12-19)
+
+- Sawpeoko 2026.12.19.1826 includes saved run labels, B1 Pro printing from a local HTTP address, HTTPS phone links and the optional measured drawer fit. See the app changelog for upgrade steps.
+
 ### Changed (Drawer measurements, 2026-12-19)
 
 - Matched drawer fronts follow measured pull reach, extra clearance and stock. Choose the shortest fitting #8 washer-head screw automatically or enter its actual length. The pilot follows the screw and the assembly guide lists the length for each cabinet.
