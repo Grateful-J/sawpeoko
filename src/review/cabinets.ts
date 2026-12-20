@@ -146,19 +146,36 @@ export function asChecked(m: Made & { sizes: Sizes }) {
 }
 
 /**
+ * The top-level nodes that are cabinets cut to a space (corner uppers, void fillers): the cabinet generator keeps each under
+ * "n<id>" in its "voids" record. The room plugin holds these to their space by themselves and never reads one as a cabinet on a
+ * run (plugins/room-layout/main.js `scan`, its `odd` list), so the room's check must not be given them either.
+ */
+export function voidNodeIds(store: unknown, nodes: PacketNode[]): Set<number> {
+  const out = new Set<number>();
+  if (!store || typeof store !== "object" || Array.isArray(store)) return out;
+  const top = new Set(nodes.filter((n) => n.kind === "instance" && n.parent == null).map((n) => n.id));
+  for (const key of Object.keys(store)) {
+    const id = /^n(\d+)$/.exec(key)?.[1];
+    if (id !== undefined && top.has(Number(id))) out.add(Number(id));
+  }
+  return out;
+}
+
+/**
  * What the room plugin counts as a cabinet: an instance at the top of the model, shown, not a
  * test cut, a base frame or part of the room. Its frame and box are its transform and its
  * component's box, except for a cabinet of the generator's (`made`, from `cabinetsOf`): the
  * generator builds one beside a neighbour already turned, under an unturned transform, and its
  * kept frame says how, so the room's frame is the kept one and the box is read in it (the room
  * plugin reads the same from the cabinet's parts: plugins/room-layout/main.js `cabinets`).
+ * `skip`: the cabinets cut to a space (`voidNodeIds`), which stand on no run.
  */
-export function roomCabsOf(nodes: PacketNode[], defs: PacketDefinition[], roomGroup: number | null, made: Made[] = []): RoomCab[] {
+export function roomCabsOf(nodes: PacketNode[], defs: PacketDefinition[], roomGroup: number | null, made: Made[] = [], skip: ReadonlySet<number> = new Set()): RoomCab[] {
   const byDef = new Map(defs.map((d) => [d.id, d]));
   const kept = new Map(made.map((m) => [m.id, m]));
   const out: RoomCab[] = [];
   for (const n of nodes) {
-    if (n.kind !== "instance" || n.parent != null || !n.visible || n.id === roomGroup || !finiteFrame(n.xform)) continue;
+    if (n.kind !== "instance" || n.parent != null || !n.visible || n.id === roomGroup || skip.has(n.id) || !finiteFrame(n.xform)) continue;
     if (n.tag === "Test cuts" || n.tag === "Room walls" || n.tag === "Room runs" || n.tag === "Room tops" || /^Base frame\b/.test(n.label)) continue;
     const d = n.definition == null ? undefined : byDef.get(n.definition);
     if (!d || !(d.max[0] > d.min[0] && d.max[1] > d.min[1] && d.max[2] > d.min[2])) continue;

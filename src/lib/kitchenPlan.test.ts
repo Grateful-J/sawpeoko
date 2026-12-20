@@ -25,6 +25,8 @@ describe("where a kitchen stands", () => {
     expect(said(of({ cabinets: { n7: { sizes: {} }, n8: { sizes: {} }, n99: { sizes: {} } } }))[2]).toBe("✓ 2 cabinets");
     expect(said(of({ cabinets: { n7: {} } }))[2]).toBe("✓ 1 cabinet");
     expect(said(of({ cabinets: { n99: {} } }))[2]).toBe("Cabinets");
+    expect(said(of({ cabinets: { n7: {} }, voids: { n8: {}, n99: {} } }))[2]).toBe("✓ 2 cabinets");
+    expect(said(of({ voids: { n8: {} } }))[2]).toBe("✓ 1 cabinet");
   });
 
   it("sheets: done when every part is on one; parts left off are named and stay next", () => {

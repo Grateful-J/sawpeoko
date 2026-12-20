@@ -8,7 +8,7 @@ import { pack } from "../../plugins/cabinet-generator/keep.js";
 import { IDENTITY } from "../../plugins/cabinet-generator/row.js";
 import { base, IN } from "./kitchen.testkit";
 import { emptyRoom, footprint, frameOnRun, labelled, membership, type Room } from "../../plugins/room-layout/room.js";
-import { boxUnder, cabinetsOf, roomCabsOf, type PacketDefinition, type PacketNode } from "./cabinets";
+import { boxUnder, cabinetsOf, roomCabsOf, voidNodeIds, type PacketDefinition, type PacketNode } from "./cabinets";
 
 const move = (x: number, y: number, z = 0) => ({ linear: IDENTITY.linear, translation: [x, y, z] as [number, number, number] });
 const node = (id: number, over: Partial<PacketNode> = {}): PacketNode => ({ id, kind: "instance", name: `N${id}`, label: `N${id}`, definition: id, parent: null, tag: null, visible: true, xform: move(0, 0), ...over });
@@ -88,6 +88,16 @@ describe("roomCabsOf", () => {
     expect(roomCabsOf(nodes, defs, 1).map((c) => c.id)).toEqual([10]);
     const c = roomCabsOf(nodes, defs, 1)[0];
     expect(c).toMatchObject({ name: "N10", min: [0, -0.01, 0], max: [0.6, 0.56, 0.87] });
+  });
+
+  it("leaves out the cabinets cut to a space: they stand on no run", () => {
+    const nodes = [node(1, { kind: "group", definition: null }), node(10), node(20), node(21, { parent: 20 })];
+    const defs = [10, 20, 21].map(def);
+    expect(roomCabsOf(nodes, defs, 1).map((c) => c.id)).toEqual([10, 20]);
+    const skip = voidNodeIds({ n20: { v: {} }, n21: { v: {} }, n99: { v: {} }, x20: {}, n: {} }, nodes);
+    expect([...skip]).toEqual([20]);
+    expect(roomCabsOf(nodes, defs, 1, [], skip).map((c) => c.id)).toEqual([10]);
+    for (const junk of [null, undefined, 3, "n20", [{ n20: 1 }]]) expect(voidNodeIds(junk, nodes).size).toBe(0);
   });
 
   it("boxUnder takes the eight corners under a turn", () => {

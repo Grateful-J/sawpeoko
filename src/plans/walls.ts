@@ -6,7 +6,7 @@ import { blindOn } from "../../plugins/cabinet-generator/blind.js";
 import { face, halfOf, membership, obstacleCabs, runEnds, spansLeft, wallName, type Room, type Run, type WallKey } from "../../plugins/room-layout/room.js";
 import type { Appliance } from "../../plugins/room-layout/appliancekinds.js";
 import { isMetric } from "../../plugins/cabinet-generator/cabinet.js";
-import { cabinetsOf, roomCabsOf } from "../review/cabinets";
+import { cabinetsOf, roomCabsOf, voidNodeIds } from "../review/cabinets";
 import type { ReviewInput } from "../review/packet";
 import type { Fact, Facts } from "./facts";
 import { wallMarks } from "./levels";
@@ -119,7 +119,7 @@ export function installPlan(input: ReviewInput, f: Facts): InstallPlan {
   // The generator's kept frames: a cabinet it built beside a turned neighbour stands under an
   // unturned transform, and only its kept frame says which way it faces (review/cabinets.ts).
   const { made } = cabinetsOf(input.nodes, input.definitions, input.cabinetStore, isMetric(input.units));
-  const rcabs = roomCabsOf(input.nodes, input.definitions, f.group, made);
+  const rcabs = roomCabsOf(input.nodes, input.definitions, f.group, made, voidNodeIds(input.voidStore, input.nodes));
   const { byRun } = membership(room, rcabs);
   const ours = (id: string) => (byRun.get(id) ?? []).flatMap((m) => (byId.has(m.cab.id) ? [{ m, fact: byId.get(m.cab.id)! }] : []));
   // A wall is in the plan when one of its runs has a cabinet of ours.
