@@ -922,6 +922,13 @@ function details() {
       if ((s.layout === "drawers" || s.layout === "mixed") && s.drawerPull === "goldenwarm") {
         out.push({ type: "checkbox", id: "faceMount", label: "Match drawer faces", value: !!s.faceMount });
         if (s.faceMount) {
+          if (s.faceRows) {
+            out.push({ type: "checkbox", id: "faceRows", label: "Keep original screw rows", value: true },
+              help("Clear to switch this cabinet to two or four screws by size."));
+          } else {
+            out.push(len("facePairBelow", "Two screws below height", s.facePairBelow ?? 0),
+              help("Four screws for cabinets 36″ wide or wider and for taller box fronts.", "Below this box front height, a narrower drawer gets a centered pair spaced half the inside width apart, up to 12″. Check each drawer under Cuts and holes."));
+          }
           out.push(len("faceReturn", "Pull reach on back", s.faceReturn ?? 0), len("faceGap", "Extra gap", s.faceGap ?? 0),
             len("faceScrew", "#8 length (0 auto)", s.faceScrew ?? 0));
           const fit = faceFit(s);
@@ -1803,7 +1810,7 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner", "faceMount", "faceScrew"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner", "faceMount", "faceScrew", "faceRows"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {

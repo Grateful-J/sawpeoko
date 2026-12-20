@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Drawer face screws, 2026-12-19)
+
+- Newly matched drawer faces get four mounting screws on 36″ or wider cabinets and tall box fronts. Shallow, narrower drawers get a centered pair. The height cutoff starts at 6″ and is adjustable. Saved rows stay unchanged until switched. Not cut yet.
+
 ### Changed (Drawer measurements, 2026-12-19)
 
 - Matched drawer fronts follow measured pull reach, extra clearance and stock. Choose the shortest fitting #8 washer-head screw automatically or enter its actual length. The pilot follows the screw and the assembly guide lists the length for each cabinet.
