@@ -19,6 +19,7 @@ type Props = {request:number; busy:boolean; wait:(value:boolean)=>void; order:Lo
 export default function Parts({request,busy,wait,order,initial,choose,log,units,status,commit,book,flags,onFlags,reportsRequest}:Props) {
   const [reports,showReports]=useState(false);
   const [phonesOpen,openPhones]=useState(false);
+  const [shown,setShown]=useState(100);
   const [query,search]=useState("");
   const [scope,select]=useState(initial ? String(initial) : "");
   const [batch,setBatch]=useState(()=>log.sheets.find(s=>s.no===initial)?.batch ?? "");
@@ -210,7 +211,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     </details>}
     <h3>Parts & storage · {rows.length}</h3>
     {labels.length<rows.length && !!labels.length && <p>Only original pieces with a batch ID and a current layout can print. Check the other pieces in Progress.</p>}
-    {rows.map(t=>{
+    {rows.slice(0,shown).map(t=>{
       const {s,p,ref,role,key,bag}=t;
       const state=stateOf(t);
       const flag=flags?.get(t.scan);
@@ -226,6 +227,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
         {p.cab && store("Hardware bag",[bag])}
       </details>;
     })}
+    {rows.length>shown && <button className="btn" onClick={()=>setShown(rows.length)}>Show all {rows.length} pieces</button>}
   </section>;
 }
 
