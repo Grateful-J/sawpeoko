@@ -6,7 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (Phone reports you can see and clear, 2026-12-20)
 
-- The phone card store is written through to the disk, and a send that cannot be kept leaves the read-only cards already on labels. Before, the old cards were removed first.
+- The phone card store is written through to the disk, and a send too big to keep is refused before any read-only card is removed. Before, the cards already on labels were removed first and the send then refused.
 
 - **Clear flag** in Phone updates puts a piece a phone marked Broken or Needs re-pass back to Open, from the computer. Its note stays and the change is in Report history.
 

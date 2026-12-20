@@ -148,20 +148,22 @@ describe("part cards", () => {
     expect(await again.find(code(100 + MOST_JOBS + 1))).not.toBeNull();
   });
 
-  it("keeps the new send before it removes the guest cards of the old one", async () => {
+  it("refuses a send too big to keep before it removes a guest card, and removes the old cards when it is kept", async () => {
     const data = join(dir, "order");
-    const removed: { scan: string; kept: boolean }[] = [];
-    const cards = {
-      async write() {},
-      async remove(scan: string) {
-        removed.push({ scan, kept: readFileSync(join(data, "parts.json"), "utf8").includes(code(2)) });
-      },
-    };
-    const store = partsStore(data, cards);
+    const removed: string[] = [];
+    const cards = { async write() {}, async remove(scan: string) { removed.push(scan); } };
+    // Room for one small job, not for forty parts.
+    const store = partsStore(data, cards, 4000);
     const panel = "/abc_sawpeoko";
     await store.send(job([part(1)]), new Date(1000), panel);
-    await store.send(job([part(2)]), new Date(2000), panel);
-    expect(removed).toEqual([{ scan: code(1), kept: true }]);
+    await expect(store.send(job(Array.from({ length: 40 }, (_, i) => part(10 + i))), new Date(2000), panel)).rejects.toThrow(/card store is full/);
+    expect(removed).toEqual([]);
+    expect(await store.find(code(1))).not.toBeNull();
+    expect(readFileSync(join(data, "parts.json"), "utf8")).toContain(code(1));
+    await store.send(job([part(2)]), new Date(3000), panel);
+    expect(removed).toEqual([code(1)]);
+    expect(await store.find(code(1))).toBeNull();
+    expect(await store.find(code(2))).not.toBeNull();
   });
 
   it("sends wait their turn, so none is lost", async () => {
