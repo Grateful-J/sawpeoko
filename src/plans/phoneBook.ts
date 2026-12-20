@@ -5,7 +5,7 @@
 import { piecesOf, type Piece } from "../fit/pieces";
 import type { ReviewInput } from "../review/packet";
 import { assembly, byLabel } from "./assembly";
-import { idsOf } from "./assemblyPages";
+import { labelOf } from "./assemblyPages";
 import { factsOf } from "./facts";
 import { guidesFor, type GuideId } from "./hardwareGuide";
 import { matchPieces, nestPieces, stepTags } from "./nestmatch";
@@ -108,10 +108,8 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
     if (match && (match.leftover.length || match.copies.some(group => group.some(copy => !copy.length)))) continue;
     for (const q of mine) tags.set(q.p.tag, { cab, name: q.p.name });
     const pieces = match?.copies;
-    const ids = idsOf(a.parts, pieces);
-    const label = new Map(a.parts.flatMap((p, i) => p.copies.map((c, k) => [c.name, ids[i][k]] as const)));
     const tagsOf = stepTags(a.parts, pieces);
-    const idOf = (p: Piece) => label.get(p.name) ?? p.letter;
+    const idOf = labelOf(a.parts, pieces);
     const pics: string[][] = [];
     const seen = new Map<string, number>();
     /** The picture's place in `pics`; the same drawing is kept once. */

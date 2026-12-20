@@ -416,6 +416,10 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await board.getByText("Assembly steps",{exact:true}).click();
     await expect(board.getByRole("list", { name: "Assembly order" })).toContainText("Check it is square");
     await expect(board.getByText(/Rack A3/).first()).toBeVisible();
+    // The phone card's pictures: where this piece goes, and each step with the piece marked.
+    await expect(board.getByRole("img", { name: /^Where .+ goes$/ }).locator(".mark.mine")).toContainText(racked.tag);
+    const order = board.getByRole("list", { name: "Assembly order" });
+    expect(await order.locator("li svg").count()).toBeGreaterThan(3);
     await board.getByRole("button", { name: /^Step [0-9]/ }).first().click();
     const marked = board.locator("ol li:focus");
     await expect(marked).toBeInViewport();

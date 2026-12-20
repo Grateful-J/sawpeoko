@@ -12,6 +12,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - The hardware guides on a card open with the paper's drawing: the locking devices, the drawer faces and the runner hook. A drawer's box front and bottom show how the locking devices lie, with the wrong screw crossed out in red.
 
+- **Assembly steps** in Shop Mode show the same pictures: where the found piece goes, each step, and the hardware drawings.
+
 - The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.
 
 - On the assembly sheets, **Screw the hardware on** draws the hinge plates and runners in place. It was an empty cabinet.
