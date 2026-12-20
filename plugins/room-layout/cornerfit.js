@@ -79,10 +79,17 @@ function unseen(room, wall, z0, z1) {
 export const supposed = (room, c) => [c.wall, c.other].some((w) => unseen(room, w, 0, Infinity).length > 0);
 
 /** How high over a corner upper's bottom the line between a pull-out's front and the door over it goes: level with the top of the microwave or
- * hood beside it when that is in the cabinet's middle third, so the line runs on, else a starting value. @param {Room} room @param {Corner} c @param {boolean} metric */
-export function pullLine(room, c, metric) {
+ * hood beside it, or with the bottom of a cabinet hung higher beside it, when that is in the cabinet's middle third, so the line runs on. Else a
+ * starting value. @param {Room} room @param {Cab[]} cabs @param {Corner} c @param {boolean} metric */
+export function pullLine(room, cabs, c, metric) {
   const tops = (room.appliances ?? []).flatMap((a) => { const h = a.hood ? hoodBox(room, a) : null; return h && (h.wall === c.wall || h.wall === c.other) ? [h.z1 - c.bottom] : []; });
-  const level = tops.find((z) => z >= c.height / 3 - TOL && z <= (c.height * 2) / 3 + TOL);
+  const p0 = cornerAt(room.walls, c.wall, c.right)?.point(0, 0);
+  const over = cabs.flatMap((cab) => {
+    if (!p0 || kindOf(cab) !== "wall") return [];
+    const f = footprint(cab);
+    return [{ z: f.z0 - c.bottom, far: Math.min(...f.corners.map((p) => Math.hypot(...sub(p, p0)))) }];
+  }).filter((x) => x.far <= c.reach + NARROWEST).sort((x, y) => x.far - y.far).map((x) => x.z);
+  const level = [...tops, ...over].find((z) => z >= c.height / 3 - TOL && z <= (c.height * 2) / 3 + TOL);
   return level === undefined ? Math.floor((Math.min(PULL_OUT, c.height / 2) + 1e-9) / step(metric)) * step(metric) : tidy(level);
 }
 

@@ -480,7 +480,8 @@ describe("a pull-out under the door", () => {
 
   it("with nothing beside it to run on from, it starts at 18 in and no more than half the cabinet", async () => {
     const free = { ...kitchen(1), appliances: [] };
-    const x = await started(free);
+    // Nor does one that hangs level with it, or one higher but away from the corner.
+    const x = await started(free, [hung(1, "A", 26, 20), { ...hung(1, "B", 60, 20), min: [60 * IN, 0, 70 * IN] }]);
     expect(inches(x.of("cornerPull").value)).toBeCloseTo(18, 6);
     x.c.change("cornerHeight", null, 30 * IN);
     expect(inches(x.of("cornerPull").value)).toBeCloseTo(15, 6);
@@ -491,6 +492,12 @@ describe("a pull-out under the door", () => {
     await settle();
     await x.c.press("cornerMake");
     expect(inches(made(x).hang.pull)).toBeCloseTo(17, 6);
+  });
+
+  it("with no microwave drawn it runs on from the bottom of the cabinet over the microwave's place", async () => {
+    const x = await started({ ...kitchen(1, "nothing") }, [{ ...hung(1, "O1", 25.75, 30), min: [25.75 * IN, 0, 72.0625 * IN] }]);
+    expect(inches(x.of("cornerPull").value)).toBeCloseTo(18.0625, 6);
+    expect(x.of("cornerMake").disabled).toBe(false);
   });
 
   it("a height that cannot be made says why, with the nearest that can on a button", async () => {

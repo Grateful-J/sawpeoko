@@ -95,7 +95,7 @@ export function createCorner(host) {
     const gone = inPlace(room, cabs, t.c);
     const instead = gone.map((c) => c.id);
     const problem = cornerProblem(room, t.c, cabs.filter((c) => !instead.includes(c.id)));
-    const pull = t.pull === "auto" ? pullLine(room, t.c, host.metric()) : t.pull;
+    const pull = t.pull === "auto" ? pullLine(room, cabs.filter((c) => !instead.includes(c.id)), t.c, host.metric()) : t.pull;
     const ask = problem ? null : cornerAsk(room, t.c, { hinge: t.hinge, replace: t.edit?.id ?? null, pull });
     const fit = fitted(t.c);
     return {

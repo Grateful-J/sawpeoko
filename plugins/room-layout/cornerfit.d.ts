@@ -27,7 +27,7 @@ export interface CornerAsk {
 }
 export function cornerAsk(room: Room, c: Corner, o?: { hinge?: "left" | "right" | null; fillers?: { left: number | null; right: number | null }; replace?: number | null; inside?: ("shelf" | "turntable" | "tray" | "pullout")[] | null; pull?: number | null }): CornerAsk | null;
 /** How high over a corner upper's bottom the line between a pull-out's front and the door over it goes. */
-export function pullLine(room: Room, c: Corner, metric: boolean): number;
+export function pullLine(room: Room, cabs: Cab[], c: Corner, metric: boolean): number;
 export function doorThings(room: Room, cabs: Cab[], c: Corner, gone?: number[]): Thing[];
 /** The edge pulls on the uppers' shut doors. */
 export function pullThings(cabs: Cab[], c: Pick<Corner, "bottom" | "height">, gone?: number[]): Thing[];
