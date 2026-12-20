@@ -7,7 +7,7 @@ import { niimbellLabel, renderLabel, rolls, testSticker } from "./b1Label";
 import { connect, printerMessage as message, printRoll } from "./printRoll";
 
 type Props = {
-  job?: string; labels: Ticket[]; units: Units; phone: string | null; prepare?: () => Promise<boolean>;
+  job?: string; labels: Ticket[]; units: Units; phone: string | null; prepare?: () => Promise<unknown>;
   busy: boolean; wait: (busy: boolean) => void;
 } & ({testOnly:true; pdf?:never} | {testOnly?:false; pdf:(ticket: Ticket) => void});
 

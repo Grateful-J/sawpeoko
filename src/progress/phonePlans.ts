@@ -1,10 +1,13 @@
 // Use the same cabinet, copy matching and steps as the assembly sheets. A name on a
 // label alone is never enough to attach a plan. Keep the kit and rack list inside the signed-in project.
 import { assemblyIndex } from "../lib/assembly";
+import { piecesOf } from "../fit/pieces";
 import { assembly } from "../plans/assembly";
+import { labelOf } from "../plans/assemblyPages";
 import { factsOf } from "../plans/facts";
 import { matchPieces, nestPieces, stepTags } from "../plans/nestmatch";
 import { guidesFor, type HardwareGuide } from "../plans/hardwareGuide";
+import { guidePicture, placePictures, stepPicture, type Mark } from "../plans/phonePictures";
 import { buildSteps } from "../plans/steps";
 import { lengths } from "../plans/units";
 import type { ReviewInput } from "../review/packet";
@@ -15,10 +18,15 @@ import { ticketsOf } from "./tickets";
 import type { BenchSource } from "./useCuts";
 
 export type Review = () => Promise<ReviewInput | null>;
+/** A picture (plans/phonePictures.ts) with its labels, drawn by StepPicture.tsx. */
+export type Picture = { pic: string[]; marks: Mark[] };
 export type Guide = {
   pieces: Map<string, string>;
-  hardware: HardwareGuide[];
-  steps: { title: string; tags: string[]; lines: string[] }[];
+  hardware: (HardwareGuide & { picture?: ReturnType<typeof guidePicture> })[];
+  steps: (Picture & { title: string; tags: string[]; lines: string[] })[];
+  /** The whole cabinet, and over it each piece by its label. */
+  whole: string[];
+  places: Map<string, { name: string; pic: string[]; mark: Mark }>;
   checks: string[];
 };
 export async function instructions(review: Review, row: Row, source: BenchSource, status: Status): Promise<Guide | null> {
@@ -62,9 +70,21 @@ export async function instructions(review: Review, row: Row, source: BenchSource
     pieces.set(part.tag, [copyNames.get(part.tag) ?? part.name, t.ref, rack && "Rack " + rack].filter(Boolean).join(" · "));
   }
   const tagsOf = stepTags(a.parts, matched.copies);
+  const idOf = labelOf(a.parts, matched.copies);
+  const solid = fact.plan ? piecesOf(fact.plan.parts) : [];
+  const { pic: whole, of } = placePictures(solid);
+  const places: Guide["places"] = new Map();
+  for (const [i, part] of a.parts.entries()) for (const [j, copy] of part.copies.entries()) {
+    const piece = solid.find(p => p.name === copy.name);
+    if (!piece) continue;
+    const { pic, at: [x, y] } = of(piece);
+    for (const q of matched.copies[i][j]) places.set(q.p.tag, { name: copy.name, pic, mark: [x, y, idOf(piece)] });
+  }
   return {
-    pieces, hardware,
+    pieces, whole, places,
+    hardware: hardware.map(g => ({ ...g, ...(g.drawing ? { picture: guidePicture(g.drawing) } : {}) })),
     steps: build.steps.map(s => ({
+      ...stepPicture(s, idOf),
       tags: tagsOf(s),
       title: s.stage + " · " + s.title,
       lines: [...(s.square ? ["Diagonal · " + s.square.reads] : []), ...s.text.map(t =>

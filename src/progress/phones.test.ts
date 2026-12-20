@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, phonePart, sendToPhones } from "./phones";
+import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, phonePart, sendableBook, sendToPhones } from "./phones";
 import type { BookTags, PhoneBook } from "../plans/phoneBook";
 import { ticket } from "./tickets";
 import type { CutLog, LogSheet } from "./record";
@@ -146,6 +146,13 @@ describe("the assembly book", () => {
   it("a reassigned or unlabelled part is not held against it", () => {
     expect(bookFits([part({ name: "Right side", was: { name: "Left side", cab: "I1 · Single", material: "Birch", shape: { s: [1800, 20000, 50000] }, how: "same" } as never })], book, tags)).toBe(true);
     expect(bookFits([{ ...part({ name: "Right side" }), scan: "" }], book, tags)).toBe(true);
+  });
+
+  it("goes with its pictures, or in words alone when they are too many for one send", () => {
+    const drawn: PhoneBook = { guides: [], cabinets: [{ cab: "I1", guides: [], whole: 0, places: [{ tags: ["6"], name: "Left side", pic: 0, at: [1, 1] }], pics: [["aM1 1l2 2 3 3z"]],
+      steps: [{ title: "Left side", text: "Lay it on the bench.", tags: ["6"], pic: 0, marks: [[1, 1, "6"]], guides: ["plates"] }] }] };
+    expect(sendableBook(drawn)).toEqual({ book: drawn, pictures: true });
+    expect(sendableBook(drawn, 100)).toEqual({ pictures: false, book: { guides: [], cabinets: [{ cab: "I1", guides: [], steps: [{ title: "Left side", text: "Lay it on the bench.", tags: ["6"], guides: ["plates"] }] }] } });
   });
 
   it("is sent beside the parts when given, and not at all when not", async () => {

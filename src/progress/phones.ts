@@ -105,6 +105,18 @@ export function bookFits(rows: readonly Ticket[], book: PhoneBook, tags: BookTag
   return true;
 }
 
+/** Most of a book the box takes in one send, in characters of plain text: its limit is 4 MB, parts included (parts.mjs, MOST_BYTES). */
+const MOST_BOOK = 3.5 * 1024 * 1024;
+
+/** The book as it can be sent: whole, or with its steps in words alone when its pictures are too many for one send. */
+export function sendableBook(book: PhoneBook, most = MOST_BOOK): { book: PhoneBook; pictures: boolean } {
+  if (new Blob([JSON.stringify(book)]).size <= most) return { book, pictures: true };
+  return {
+    pictures: false,
+    book: { ...book, cabinets: book.cabinets.map(({ cab, guides, steps }) => ({ cab, guides, steps: steps.map(({ title, text, tags, guides: how }) => ({ title, text, tags, ...(how ? { guides: how } : {}) })) })) },
+  };
+}
+
 /** Sends the job's labelled parts to the box, with the assembly `book` when given. Resolves to how many it kept; a refusal is its one line. */
 export async function sendToPhones(phone: string, log: CutLog, rows: Ticket[], units: Units, stateOf: (t: Ticket) => string, base = document.baseURI, book?: PhoneBook): Promise<number> {
   const address = phoneAddress(phone);

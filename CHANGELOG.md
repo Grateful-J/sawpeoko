@@ -8,6 +8,24 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Sawpeoko 2026.12.19.1922 prints QR links for the saved part using the existing Home Assistant sidebar. A signed-in phone can update the bench status without pairing.
 
+### Changed (Phone cards, 2026-12-19)
+
+- A scanned card opens with a picture: the whole cabinet in grey and this piece in amber where it goes. Swipe sideways for the steps that use it, with a line of words. Bench status is one tap. Size, every step and the hardware are folded underneath.
+
+- A card also shows what goes on the piece: hinge plates, runners, hinges, pulls and shelf pins at their drilled holes, with the front or the top edge named.
+
+- The hardware guides on a card open with the paper's drawing: the locking devices, the drawer faces and the runner hook. A drawer's box front and bottom show how the locking devices lie, with the wrong screw crossed out in red.
+
+- A banded or laminated piece shows its edges and faces in amber, and says when a side is laminated only after assembly.
+
+- **Assembly steps** in Shop Mode show the same pictures: where the found piece goes, each step, and the hardware drawings.
+
+- The shop server takes pictures with a job's assembly steps and keeps them apart from the cards, in `/data/pictures`.
+
+- On the assembly sheets, **Screw the hardware on** draws the hinge plates and runners in place. It was an empty cabinet.
+
+- Sending to phones sends the assembly sheets' step pictures. A kitchen too large for one send goes with its steps in words, and Shop Mode says so.
+
 ### Changed (Drawer face screws, 2026-12-19)
 
 - Newly matched drawer faces get four mounting screws on 36″ or wider cabinets and tall box fronts. Shallow, narrower drawers get a centered pair. The height cutoff starts at 6″ and is adjustable. Saved rows stay unchanged until switched. Not cut yet.

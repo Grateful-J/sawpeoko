@@ -70,9 +70,12 @@ function screw(d: Pen, head: P, tip: P, rgb: RGB = INK): Shape[] {
   return [d.seg(head, tip, rgb, 1.4), d.seg([head[0] + px, head[1] + pz], [head[0] - px, head[1] - pz], rgb, 1.6)];
 }
 
+/** How a drawing is set out in its box. */
+type Frame = (box: Box, heading: string, lo: P, hi: P, draw: (d: Pen) => { shapes: Shape[]; notes: Note[] }) => Shape[];
+
 /** A frame at the top of the box: a heading line, the picture as large as the box allows, its callouts, and the key right
  * under it. The frame ends under the key, so a wide picture leaves no empty band above and below it. */
-function framedDrawing(box: Box, heading: string, lo: P, hi: P, draw: (d: Pen) => { shapes: Shape[]; notes: Note[] }): Shape[] {
+const framedDrawing: Frame = (box, heading, lo, hi, draw) => {
   const width = box.w - 2 * PAD;
   // The key first, to know how much of the box the picture may take.
   const probe = draw(pen(box, lo, hi)).notes;
@@ -109,12 +112,30 @@ function framedDrawing(box: Box, heading: string, lo: P, hi: P, draw: (d: Pen) =
     y += 3;
   });
   return out;
-}
+};
+
+/** The same picture with no frame, heading or key, as large as the box allows: for a phone, which writes the key itself.
+ * Every shape is tagged with how it is drawn, a number or a size by `id:`, and the key's lines by `key:`. */
+const bareDrawing: Frame = (box, _heading, lo, hi, draw) => {
+  const d = pen(box, lo, hi);
+  const { shapes, notes } = draw(d);
+  const same = (a: RGB | undefined, b: RGB) => !!a && a.every((v, i) => v === b[i]);
+  const out = shapes.map((s): Shape =>
+    s.k === "poly" ? { ...s, tag: same(s.fill, PART) ? "fit" : same(s.fill, WHITE) ? "gap" : same(s.fill, WOOD_DARK) ? "wood-dark" : "wood" }
+    : s.k === "line" ? { ...s, tag: same(s.rgb, RED) ? "diagonal" : "ink" }
+    : s.k === "text" ? { ...s, tag: `id:${s.s}` } : s);
+  notes.forEach((n, i) => {
+    const [x, y] = d.at(n.at);
+    if (n.to) out.push(line(x, y, ...d.at(n.to), { tag: n.red ? "diagonal" : "ink" }));
+    out.push(text(x, y, String(i + 1), { align: "center", tag: `id:${i + 1}` }), text(0, 0, n.say, { tag: n.red ? "key:no" : "key:yes" }));
+  });
+  return out;
+};
 
 /** A cut through a drawer's front corner, right side up: the device under the bottom, its screws nearly level into the
  * back of the box front, and the wrong way (straight up into the bottom) crossed out. */
-function locks(box: Box): Shape[] {
-  return framedDrawing(box, "Cut through a front corner, the drawer right side up", [-22, -16], [70, 48], (d) => {
+function locks(box: Box, frame: Frame): Shape[] {
+  return frame(box, "Cut through a front corner, the drawer right side up", [-22, -16], [70, 48], (d) => {
     const B = 12.7; // a 1/2 in box front, display
     const R = 13; // Blum's bottom recess
     const T = 6.35; // a 1/4 in bottom in its groove
@@ -148,8 +169,8 @@ function locks(box: Box): Shape[] {
 }
 
 /** Section through one fixing. Schematic only, with no implied hole pattern. */
-function faces(box: Box): Shape[] {
-  return framedDrawing(box, "Side view of the drawer front", [-16, -6], [47, 47], (d) => ({
+function faces(box: Box, frame: Frame): Shape[] {
+  return frame(box, "Side view of the drawer front", [-16, -6], [47, 47], (d) => ({
     shapes: [
       d.r(0, 0, 13, 40, WOOD_DARK),
       d.r(13, 0, 33, 40, WOOD),
@@ -168,8 +189,8 @@ function faces(box: Box): Shape[] {
 
 /** The drawer's back from behind, its left corner: the side, the back standing on the bottom, and the 6 mm hook hole 7 mm in
  * from the side's inside face and 24 mm up from the bottom of the box (Blum). */
-function hooks(box: Box): Shape[] {
-  return framedDrawing(box, "The back of the drawer, seen from behind, its left corner", [-16, -10], [56, 64], (d) => {
+function hooks(box: Box, frame: Frame): Shape[] {
+  return frame(box, "The back of the drawer, seen from behind, its left corner", [-16, -10], [56, 64], (d) => {
     const shapes: Shape[] = [
       d.r(-12.7, 0, 0, 60, WOOD_DARK),
       d.r(0, 13, 56, 19.35, WOOD),
@@ -196,7 +217,8 @@ function hooks(box: Box): Shape[] {
   });
 }
 
-/** The drawing for a guide, in the box; none for an unknown id. */
-export function guideDrawing(id: DrawingId, box: Box): Shape[] {
-  return id === "locks" ? locks(box) : id === "faces" ? faces(box) : id === "hooks" ? hooks(box) : [];
+/** The drawing for a guide, in the box; none for an unknown id. `bare`: the picture alone, tagged for a phone (bareDrawing). */
+export function guideDrawing(id: DrawingId, box: Box, bare = false): Shape[] {
+  const frame = bare ? bareDrawing : framedDrawing;
+  return id === "locks" ? locks(box, frame) : id === "faces" ? faces(box, frame) : id === "hooks" ? hooks(box, frame) : [];
 }

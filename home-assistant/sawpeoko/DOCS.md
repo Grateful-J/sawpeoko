@@ -55,11 +55,11 @@ From the Home Assistant sidebar, choose the saved cut run and sheet under **Shop
 
 **Home Assistant hostname for labels** is optional. Blank uses the address you opened. To print from a local IP and scan through your usual domain, enter only the domain in **Settings → Apps → Sawpeoko → Configuration**, save and restart Sawpeoko. A hostname uses HTTPS. For plain HTTP on trusted Wi-Fi, include the scheme and port, for example `http://homeassistant.local:8123`. Leave network ports and editor recovery alone.
 
-Scan a new sticker with the phone camera. Sign in to Home Assistant if asked. Check the cabinet, sheet and tag. **Save status** updates that part. In **Phone reports → Phone updates**, choose **Refresh reports** to see changes. After a layout change, print again or choose **Refresh phone cards**. Older labels keep their original address. Reprint local test labels for the new address.
+Scan a new sticker with the phone camera. Sign in to Home Assistant if asked. Check the cabinet, sheet and tag. Tap a status to update that part. In **Phone reports → Phone updates**, choose **Refresh reports** to see changes. After a layout change, print again or choose **Refresh phone cards**. Older labels keep their original address. Reprint local test labels for the new address.
 
 ## Report a piece from its sticker
 
-Choose the bench status, add an optional note and choose **Save status**. If another phone saved first, scan again and check the newer report.
+With matching assembly plans, the picture shows where the piece goes. Swipe for its steps. Tap **Complete**, **Broken**, **Needs re-pass** or **Open** to save. For a note, open **Note** first. If another phone saved first, scan again and check the newer report.
 
 **Complete** means ready for assembly. **Broken** and **Needs re-pass** flag the piece for inspection and hide the steps until resolved. **Open** clears the bench flag after review. A project hold still takes priority. These reports never confirm sheet progress, mark a cabinet assembled or create a toolpath.
 

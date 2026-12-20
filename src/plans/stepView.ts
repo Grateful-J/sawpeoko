@@ -5,6 +5,7 @@ import type { Way } from "../fit/order";
 import { pieceBounds, type Piece } from "../fit/pieces";
 import { GRAY, INK, MIN_PT, line, poly, rect, text, type RGB, type Shape } from "./shapes";
 import { textWidth } from "../cutlist/pdf";
+import { across, type Spot } from "./hardwareSpots";
 import type { Box } from "./labels";
 import type { BuildStep } from "./steps";
 
@@ -133,8 +134,150 @@ function squareView(q: NonNullable<BuildStep["square"]>, box: Box): Shape[] {
   ];
 }
 
+/** How large the labels and the arrow are drawn: the paper's own sizes, or larger for a phone held at arm's length. */
+export interface Look {
+  /** The label's letters, in the box's units. */
+  mark: number;
+  /** The arrow, as a multiple of the paper's. */
+  arrow: number;
+}
+const PAPER: Look = { mark: MIN_PT + 1, arrow: 1 };
+
+/** The solids fitted to `box`, the same scale both ways and centred: where a point of the cabinet is on the page. */
+function fitted(solids: Solid[], box: Box): (p: V3) => P2 {
+  const all = solids.map(spanOf);
+  const [x0, x1, y0, y1] = [Math.min(...all.map((s) => s.x0)), Math.max(...all.map((s) => s.x1)), Math.min(...all.map((s) => s.y0)), Math.max(...all.map((s) => s.y1))];
+  const pad = 12;
+  const k = Math.min((box.w - 2 * pad) / (x1 - x0), (box.h - 2 * pad) / (y1 - y0));
+  const X = box.x + (box.w - (x1 - x0) * k) / 2 - x0 * k;
+  const Y = box.y + (box.h - (y1 - y0) * k) / 2 - y0 * k;
+  return (p) => { const [x, y] = flat(p); return [X + x * k, Y + y * k]; };
+}
+
+/** One solid's faces, in its tone. */
+function drawn(s: Solid, at: (p: V3) => P2): Shape[] {
+  const tone = s.added ? NEW : THERE;
+  const rgb = { 2: tone[0], 1: tone[1], 0: tone[2] };
+  const edge = s.added ? INK : GRAY;
+  return [
+    // The outline filled first, so a pocket's slanted wall never shows what is behind the part.
+    ...s.faces.filter((f) => f.rings.length > 1).map((f) => poly([f.rings[0].map(at)], { fill: tone[2], tag: s.added ? "new-under" : "there-under" })),
+    ...s.faces.map((f) => poly(f.rings.map((r) => r.map(at)), { fill: rgb[f.axis], stroke: edge, width: s.added ? 0.5 : 0.3, tag: s.added ? "new" : "there" })),
+  ];
+}
+
+/** The whole cabinet standing, all grey, and any one of its pieces in amber at its own place in that picture (drawn over
+ * it, so a piece inside shows too) with the middle of it: where a piece in the hand ends up. */
+export function placeView(all: Piece[], box: Box): { shapes: Shape[]; of: (p: Piece) => { shapes: Shape[]; mid: P2 } } {
+  const solids = all.map((p) => solidOf(p, false, [0, 0, 0], false));
+  if (!solids.length) return { shapes: [], of: () => ({ shapes: [], mid: [box.x + box.w / 2, box.y + box.h / 2] }) };
+  const at = fitted(solids, box);
+  return {
+    shapes: backToFront(solids).flatMap((s) => drawn(s, at)),
+    of: (p) => {
+      const s = solidOf(p, false, [0, 0, 0], true);
+      return { shapes: drawn(s, at), mid: at([0, 1, 2].map((n) => (s.lo[n] + s.hi[n]) / 2) as V3) };
+    },
+  };
+}
+
+/** A hole drawn no smaller than this across, so its place can be seen: its size is not read off a picture. In metres. */
+const DOT = 0.009;
+const dot = ([u, v]: P2, dia: number): P2[] => Array.from({ length: 12 }, (_, i): P2 => [u + (Math.max(dia, DOT) / 2) * Math.cos((i * Math.PI) / 6), v + (Math.max(dia, DOT) / 2) * Math.sin((i * Math.PI) / 6)]);
+
+/** What is glued on a piece besides hardware (edgeWork.ts): the face to look at, its edge bands as boxes, and whether the face
+ * is laminated. */
+export interface Trim {
+  axis: 0 | 1 | 2;
+  toward: 1 | -1;
+  bands: readonly Piece["solids"][number][];
+  faced: boolean;
+}
+/** A band is a millimetre thick: drawn this wide, so it is seen. In points. */
+const BAR = 4;
+
+/** One face of a piece, square on and with its top up, as someone holding it sees it: its cuts, the hardware that goes on it
+ * in amber with the holes drilled for it, each kind named once, and the edge that faces the front of the cabinet (the top
+ * edge of a door or a front, which has no front edge). Every spot must be on the one face. With `trim`, that face with its
+ * banded edges, and itself when it is laminated, in amber. */
+export function faceView(p: Piece, spots: readonly Spot[], box: Box, size: number, trim?: Trim): Shape[] {
+  if (!spots.length && !trim) return [];
+  const { axis, toward } = trim ?? spots[0];
+  const [u, v] = across(axis);
+  // Looking at the face, its first axis runs to the right or the left: at a side's inside, a door's back, a bottom's top.
+  const way = axis === 1 ? -toward : toward;
+  const { mesh, at: stands } = p.solids[0];
+  const points = mesh.positions.map((q): V3 => [q[0] + stands[0], q[1] + stands[1], q[2] + stands[2]]);
+  const b = pieceBounds(p);
+  const [w, h] = [b.hi[u] - b.lo[u], b.hi[v] - b.lo[v]];
+  // Room round the piece for the word at its front or top edge, which never covers a hole.
+  const edge = axis === 1 ? "top" : "front";
+  const [padX, padY] = axis === 0 ? [textWidth(edge, size, true) + size * 1.4, size] : [size, size * 2];
+  const k = Math.min((box.w - 2 * padX) / w, (box.h - 2 * padY) / h);
+  const mid = [(b.lo[u] + b.hi[u]) / 2, (b.lo[v] + b.hi[v]) / 2];
+  const at = ([x, y]: P2): P2 => [box.x + box.w / 2 + way * (x - mid[0]) * k, box.y + box.h / 2 - (y - mid[1]) * k];
+  const area = (r: V3[]) => r.reduce((n, q, i) => { const next = r[(i + 1) % r.length]; return n + q[u] * next[v] - next[u] * q[v]; }, 0);
+  // Newell's normal along the face's axis is this area, its sign turned for the middle axis.
+  const all = mesh.faces.flatMap((f) => {
+    const rings = f.map((r) => r.map((i) => points[i]));
+    if (!rings[0].every((q) => Math.abs(q[axis] - rings[0][0][axis]) < 1e-7) || Math.sign(area(rings[0])) !== (axis === 1 ? -toward : toward)) return [];
+    const big = (r: V3[]) => [u, v].some((n) => Math.max(...r.map((q) => q[n])) - Math.min(...r.map((q) => q[n])) >= HOLE_MIN);
+    return [{ c: rings[0][0][axis] * toward, small: !big(rings[0]), rings: rings.filter((r, i) => !i || big(r)) }];
+  }).sort((x, y) => x.c - y.c);
+  const top = Math.max(...all.map((f) => f.c));
+  // A small face below the top is the floor of a drilled hole, drawn with its hardware; one level with it is a corner of the face.
+  const faces = all.filter((f) => !f.small || f.c > top - 1e-6);
+  const flat = (f: (typeof faces)[number]) => f.rings.map((r) => r.map((q) => at([q[u], q[v]])));
+  // A laminated face is one sheet: the outline of all its parts first, then each in amber over it, so that the seams where the
+  // mesh is divided (at the dadoes of its other side) do not show as cuts.
+  const [sheet, rest] = [faces.filter((f) => trim?.faced && f.c > top - 1e-6), faces.filter((f) => !trim?.faced || f.c <= top - 1e-6)];
+  const out: Shape[] = [
+    ...rest.map((f) => poly(flat(f), { fill: f.c > top - 1e-6 ? THERE[0] : THERE[2], stroke: GRAY, width: 0.3, tag: "there" })),
+    ...sheet.map((f) => poly(flat(f), { stroke: INK, width: 1.5, tag: "ink" })),
+    ...sheet.map((f) => poly(flat(f), { fill: NEW[1], stroke: NEW[1], width: 0.5, tag: "faced" })),
+  ];
+  for (const { mesh: band, at: from } of trim?.bands ?? []) {
+    const span = (n: number) => { const q = band.positions.map((r) => r[n] + from[n]); return [Math.min(...q), Math.max(...q)]; };
+    const [a, c] = [at([span(u)[0], span(v)[0]]), at([span(u)[1], span(v)[1]])];
+    const [x0, x1, y0, y1] = [Math.min(a[0], c[0]), Math.max(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[1], c[1])];
+    // Wider outward only, off the wood: the side of the picture's middle it is on says which way that is.
+    const tall = x1 - x0 < y1 - y0;
+    const [cx, cy] = at(mid as P2);
+    const [l, r] = tall ? (x0 < cx ? [x1 - BAR, x1] : [x0, x0 + BAR]) : [x0, x1];
+    const [t, d] = tall ? [y0, y1] : y0 < cy ? [y1 - BAR, y1] : [y0, y0 + BAR];
+    out.push(poly([[[l, t], [r, t], [r, d], [l, d]]], { fill: NEW[2], stroke: INK, width: 0.5, tag: "band" }));
+  }
+  const taken: Box[] = [];
+  const label = (words: string, [x, y]: P2) => {
+    const tw = textWidth(words, size, true) + size * 0.7;
+    const th = size * 1.4;
+    const b2 = { x: Math.min(Math.max(x - tw / 2, box.x + 1), box.x + box.w - tw - 1), y: Math.min(Math.max(y - th / 2, box.y + 1), box.y + box.h - th - 1), w: tw, h: th };
+    // Out of another's way: down while there is room, else up.
+    const hit = () => taken.some((t) => b2.x < t.x + t.w && t.x < b2.x + b2.w && b2.y < t.y + t.h && t.y < b2.y + b2.h);
+    const first = b2.y;
+    while (hit() && b2.y + th < box.y + box.h - size) b2.y += size / 2;
+    if (hit()) for (b2.y = first; hit() && b2.y > box.y + size; ) b2.y -= size / 2;
+    taken.push(b2);
+    out.push(text(b2.x + tw / 2, b2.y + size * 1.06, words, { size, bold: true, align: "center", tag: `id:${words}` }));
+  };
+  for (const s of spots) if (s.outline.length) out.push(poly([s.outline.map(at)], { fill: NEW[1], stroke: INK, width: 0.5, tag: "fit" }));
+  // A hole as large as its hardware (a hinge's cup) is the amber itself.
+  for (const s of spots) for (const hole of s.holes) if (hole.dia < HOLE_MIN) out.push(poly([dot(hole.mid, hole.dia).map(at)], { fill: INK, tag: "hole" }));
+  const half = (textWidth(edge, size, true) + size * 0.7) / 2;
+  const [ex, ey] = at(axis === 1 ? [mid[0], b.hi[v]] : axis === 0 ? [b.lo[1], mid[1]] : [mid[0], b.lo[1]]);
+  label(edge, axis === 1 ? [ex, ey - size] : axis === 0 ? [ex - way * (half + size * 0.3), ey] : [ex, ey + size]);
+  const said = new Set<string>();
+  for (const s of spots) {
+    if (said.has(s.kind)) continue;
+    said.add(s.kind);
+    const pts = (s.outline.length ? s.outline : s.holes.map((x) => x.mid)).map(at);
+    label(s.name[spots.filter((x) => x.kind === s.kind).length > 1 ? 1 : 0], [(Math.min(...pts.map((q) => q[0])) + Math.max(...pts.map((q) => q[0]))) / 2, Math.max(...pts.map((q) => q[1])) + size]);
+  }
+  return out;
+}
+
 /** The step drawn inside `box`; `idOf` gives what is written on a piece. */
-export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string): Shape[] {
+export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string, look: Look = PAPER): Shape[] {
   if (step.square) return squareView(step.square, box);
   const way = step.way;
   const shift: V3 = [0, 0, 0];
@@ -144,21 +287,12 @@ export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string):
   }
   const solids = [...step.there.map((p) => solidOf(p, step.lying, [0, 0, 0], false)), ...step.added.map((p) => solidOf(p, step.lying, shift, true))];
   if (!solids.length) return [];
-  const all = solids.map(spanOf);
-  const [x0, x1, y0, y1] = [Math.min(...all.map((s) => s.x0)), Math.max(...all.map((s) => s.x1)), Math.min(...all.map((s) => s.y0)), Math.max(...all.map((s) => s.y1))];
-  const pad = 12;
-  const k = Math.min((box.w - 2 * pad) / (x1 - x0), (box.h - 2 * pad) / (y1 - y0));
-  const X = box.x + (box.w - (x1 - x0) * k) / 2 - x0 * k;
-  const Y = box.y + (box.h - (y1 - y0) * k) / 2 - y0 * k;
-  const at = (p: V3): P2 => { const [x, y] = flat(p); return [X + x * k, Y + y * k]; };
-  const shapes: Shape[] = [];
-  for (const s of backToFront(solids)) {
-    const tone = s.added ? NEW : THERE;
-    const rgb = { 2: tone[0], 1: tone[1], 0: tone[2] };
-    const edge = s.added ? INK : GRAY;
-    // The outline filled first, so a pocket's slanted wall never shows what is behind the part.
-    for (const f of s.faces) if (f.rings.length > 1) shapes.push(poly([f.rings[0].map(at)], { fill: tone[2] }));
-    for (const f of s.faces) shapes.push(poly(f.rings.map((r) => r.map(at)), { fill: rgb[f.axis], stroke: edge, width: s.added ? 0.5 : 0.3, tag: s.added ? "new" : "there" }));
+  const at = fitted(solids, box);
+  const shapes: Shape[] = backToFront(solids).flatMap((s) => drawn(s, at));
+  // The hardware that goes on at this step, over the wood: what is inside a side shows too, as it must to be found.
+  for (const f of step.fit ?? []) {
+    const [u, v] = across(f.axis);
+    shapes.push(poly([f.outline.map((q) => { const p: V3 = [0, 0, 0]; p[f.axis] = f.at; p[u] = q[0]; p[v] = q[1]; return at(pose(step.lying)(p)); })], { fill: NEW[1], stroke: INK, width: 0.5, tag: "fit" }));
   }
   if (way) {
     // One arrow, from the new piece toward where it goes.
@@ -169,22 +303,25 @@ export function stepView(step: BuildStep, box: Box, idOf: (p: Piece) => string):
     const end = at(to(mid.map((v, n) => v + shift[n] * 0.25) as V3));
     const len = Math.hypot(end[0] - from[0], end[1] - from[1]) || 1;
     const [ux, uy] = [(end[0] - from[0]) / len, (end[1] - from[1]) / len];
-    shapes.push(line(from[0], from[1], end[0], end[1], { width: 1.6, rgb: ARROW, tag: "arrow" }));
-    shapes.push(poly([[[end[0] + ux * 5, end[1] + uy * 5], [end[0] - uy * 3.4, end[1] + ux * 3.4], [end[0] + uy * 3.4, end[1] - ux * 3.4]]], { fill: ARROW, tag: "arrow" }));
+    const [tip, half] = [5 * look.arrow, 3.4 * look.arrow];
+    shapes.push(line(from[0], from[1], end[0], end[1], { width: 1.6 * look.arrow, rgb: ARROW, tag: "arrow" }));
+    shapes.push(poly([[[end[0] + ux * tip, end[1] + uy * tip], [end[0] - uy * half, end[1] + ux * half], [end[0] + uy * half, end[1] - ux * half]]], { fill: ARROW, tag: "arrow" }));
   }
   // What is written on each new piece, on it; on what goes in whole, its name once. Drawers built alike are drawn once and named in words.
   const taken: Box[] = [];
   const [ax, ay] = way ? arrowOf(way, step.lying) : [0, 0];
+  // The paper's label is 11 high round letters of 8, and the rest keeps that proportion.
+  const u = look.mark / PAPER.mark;
   for (const { piece, mark } of step.each ? [] : (step.whole ?? step.added.map((p) => ({ piece: p, mark: idOf(p) })))) {
     const s = solidOf(piece, step.lying, shift, true);
     const c = at([0, 1, 2].map((n) => (s.lo[n] + s.hi[n]) / 2) as V3);
     const id = mark;
-    const w = Math.max(11, textWidth(id, MIN_PT + 1, true) + 5);
+    const w = Math.max(11 * u, textWidth(id, look.mark, true) + 5 * u);
     // Behind the arrow's tail, so neither covers the other.
-    const b = { x: c[0] - w / 2 - ax * (w / 2 + 4), y: c[1] - 5.5 - ay * 9, w, h: 11 };
-    while (taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h)) b.y -= 12;
+    const b = { x: c[0] - w / 2 - ax * (w / 2 + 4 * u), y: c[1] - 5.5 * u - ay * 9 * u, w, h: 11 * u };
+    while (taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h)) b.y -= 12 * u;
     taken.push(b);
-    shapes.push(rect(b.x, b.y, b.w, b.h, { fill: [255, 255, 255], stroke: INK, width: 0.6, tag: `badge:${id}` }), text(b.x + b.w / 2, b.y + 8.2, id, { size: MIN_PT + 1, bold: true, align: "center", tag: `id:${id}` }));
+    shapes.push(rect(b.x, b.y, b.w, b.h, { fill: [255, 255, 255], stroke: INK, width: 0.6, tag: `badge:${id}` }), text(b.x + b.w / 2, b.y + 8.2 * u, id, { size: look.mark, bold: true, align: "center", tag: `id:${id}` }));
   }
   return shapes;
 }
