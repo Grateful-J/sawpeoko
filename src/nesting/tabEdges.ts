@@ -11,7 +11,7 @@ import type { BlankAxes } from "./machine";
  * - "hidden": against the wall, in a groove, under a box: the first choice;
  * - "end": it meets another part or the floor, so what is left of a tab is trimmed flush there;
  * - "unknown": no cabinet to tell it from;
- * - "shows": a door's or a front's edge. All four show, so one is as good as another;
+ * - "shows": a door's, a front's or a turntable's edge. All of them show, so one is as good as another;
  * - "seen": a carcass part's front edge, a drawer box's top: the last choice, and said so.
  */
 export type EdgeUse = "hidden" | "end" | "unknown" | "shows" | "seen";
@@ -23,6 +23,9 @@ export type EdgeUses = Record<Side, EdgeUse>;
 /** The same for every edge. */
 export const allEdges = (u: EdgeUse): EdgeUses => ({ left: u, right: u, bottom: u, top: u });
 
+/** A round shelf: whichever edge it is, it comes round to the front. */
+const TURNS = /turntable/i;
+
 /** Parts at the back of a cabinet, whose front edge faces into it. */
 const BEHIND = /^rear /i;
 
@@ -32,7 +35,7 @@ const ALONG = 0.9986;
 /** What an edge facing `out` (the cabinet's axes) is for, on a part called `name`. */
 export function edgeUse(name: string, out: V3): EdgeUse {
   const kind = kindOf(name);
-  if (kind === "front") return "shows";
+  if (kind === "front" || TURNS.test(name)) return "shows";
   if (kind === "back") return "hidden";
   const len = Math.hypot(...out);
   const k = len > 0 ? [0, 1, 2].find((i) => Math.abs(out[i]) / len >= ALONG) : undefined;

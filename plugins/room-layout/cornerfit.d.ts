@@ -23,8 +23,9 @@ export function cornerFit(room: Room, cabs: Cab[], c: Pick<Corner, "wall" | "oth
 export interface CornerAsk {
   outline: V2[]; wall: boolean[]; front: { at: V2; dir: V2; width: number }; turn: { left: number; right: number }; by: string; shelves: number;
   hinge: "left" | "right" | null; fillers: { left: number | null; right: number | null }; replace: number | null; hang: { bottom: number; height: number; open?: true };
+  inside?: ("shelf" | "turntable")[];
 }
-export function cornerAsk(room: Room, c: Corner, o?: { hinge?: "left" | "right" | null; fillers?: { left: number | null; right: number | null }; replace?: number | null }): CornerAsk | null;
+export function cornerAsk(room: Room, c: Corner, o?: { hinge?: "left" | "right" | null; fillers?: { left: number | null; right: number | null }; replace?: number | null; inside?: ("shelf" | "turntable")[] | null }): CornerAsk | null;
 export function doorThings(room: Room, cabs: Cab[], c: Corner, gone?: number[]): Thing[];
 /** The edge pulls on the uppers' shut doors. */
 export function pullThings(cabs: Cab[], c: Pick<Corner, "bottom" | "height">, gone?: number[]): Thing[];

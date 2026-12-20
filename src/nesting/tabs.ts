@@ -3,7 +3,8 @@
 // rules rest on: docs/research/holding-tabs-sources.md; what they mean in the shop: docs/HOLDING-TABS.md.
 //
 // A tab is wood the last pass leaves at the BOTTOM of the sheet, across the bit's slot. So:
-// - on a straight edge, clear of its corners: the router's base must sit on the part;
+// - on a straight edge, clear of its corners: the router's base must sit on the part. A round part has
+//   neither: anywhere on its rim will do, as the bit's bearing follows it;
 // - where the edge under any dado is still tall enough for the bit's bearing to ride;
 // - on an edge nobody sees, when there is one (tabEdges.ts). A seen edge is the last choice, and said;
 // - two parts nested a bit's width apart share one slot, so a tab there is two tabs, opposite each
@@ -90,7 +91,8 @@ const COST_STRIP = 1;
 interface Spot { part: number; at: P2; use: EdgeUse; tight: boolean; cost: number }
 /** One tab, or two opposite each other. `beyond`: a point in the waste a single one holds on to. */
 interface Place { a: Spot; b: Spot | null; beyond: P2; cost: number; region: number }
-interface Run { p: P2; t: P2; n: P2; len: number; use: EdgeUse }
+/** `rim`: one place on a round part, at the middle of a line that touches its rim there. */
+interface Run { p: P2; t: P2; n: P2; len: number; use: EdgeUse; rim?: true }
 
 const dot = (a: P2, b: P2) => a[0] * b[0] + a[1] * b[1];
 const along = (p: P2, t: P2, s: number, n: P2, k: number): P2 => [p[0] + t[0] * s + n[0] * k, p[1] + t[1] * s + n[1] * k];
@@ -158,9 +160,34 @@ function gap(a: readonly P2[], b: readonly P2[]): number {
   return best;
 }
 
-/** A part's straight edges, each with its direction, the way out of the part, and what it is for. */
+/** A round part is drawn with at least this many sides (the turntable's has 120): fewer is a shape with corners. */
+const ROUND_SIDES = 48;
+/** How far a round part's corners may be off its circle, mm: more than a file's rounding, less than any real shape. */
+const ROUND_OFF = 0.1;
+/** How far along the line that touches a rim is still on it, mm. */
+const ON_RIM = 1;
+
+/** The middle of a part that is a circle all round; null for any other. */
+function roundOf(ring: readonly P2[]): P2 | null {
+  if (ring.length < ROUND_SIDES) return null;
+  const mid = middleOf(ring);
+  const far = ring.map((p) => dist(p, mid));
+  return Math.max(...far) - Math.min(...far) <= ROUND_OFF ? mid : null;
+}
+
+/** A part's straight edges, each with its direction, the way out of the part, and what it is for. A round part's: every corner of its
+ * outline as a place of its own, which it is nowhere near a corner of. */
 function runsOf(part: TabPart): Run[] {
   const ring = signedArea(part.ring) < 0 ? [...part.ring].reverse() : part.ring;
+  const useOf = (n: P2) => (Math.abs(n[0]) > Math.abs(n[1]) ? (n[0] > 0 ? part.uses.right : part.uses.left) : n[1] > 0 ? part.uses.top : part.uses.bottom);
+  const mid = roundOf(ring);
+  if (mid)
+    return ring.map((at) => {
+      const r = dist(at, mid);
+      const n: P2 = [(at[0] - mid[0]) / r, (at[1] - mid[1]) / r];
+      const t: P2 = [-n[1], n[0]];
+      return { p: along(at, t, -TIGHT, n, 0), t, n, len: 2 * TIGHT, use: useOf(n), rim: true };
+    });
   const way = (a: P2, b: P2): P2 => [(b[0] - a[0]) / dist(a, b), (b[1] - a[1]) / dist(a, b)];
   const pts = ring.filter((p, i) => dist(p, ring[(i + 1) % ring.length]) > 1e-6);
   const corners = pts.filter((p, i) => {
@@ -172,15 +199,16 @@ function runsOf(part: TabPart): Run[] {
     const q = corners[(i + 1) % corners.length];
     const t = way(p, q);
     const n: P2 = [t[1], -t[0]];
-    const use = Math.abs(n[0]) > Math.abs(n[1]) ? (n[0] > 0 ? part.uses.right : part.uses.left) : n[1] > 0 ? part.uses.top : part.uses.bottom;
-    return { p, t, n, len: dist(p, q), use };
+    return { p, t, n, len: dist(p, q), use: useOf(n) };
   });
 }
 
 /** A tab's middle `s` along a run: null where one cannot be. */
 function spotAt(sheet: TabSheet, part: number, run: Run, s: number): Spot | null {
-  if (s < TIGHT - 1e-6 || s > run.len - TIGHT + 1e-6) return null;
-  const tight = s < CLEAR - 1e-6 || s > run.len - CLEAR + 1e-6;
+  const off = run.rim ? ON_RIM : 1e-6;
+  if (s < TIGHT - off || s > run.len - TIGHT + off) return null;
+  if (run.rim) s = TIGHT;
+  const tight = !run.rim && (s < CLEAR - 1e-6 || s > run.len - CLEAR + 1e-6);
   const half = TAB_WIDTH / 2 + sheet.bit / 2;
   const window = boxOf([along(run.p, run.t, s - half, run.n, -NEAR), along(run.p, run.t, s + half, run.n, 0)]);
   let cost = COST[run.use] + (tight ? COST_TIGHT : 0);
