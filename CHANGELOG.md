@@ -4,6 +4,13 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (Checks that misread a corner upper, 2026-12-20)
+
+- Project setup's Check, **Check assembly** and the review file no longer say a corner upper is not square to its run, overlaps its neighbour or makes the run too short. They read it as a cabinet standing off a run; the Room panel never did. No part and no cut changes.
+- Project setup's Check writes its room lines in the model's units, as the Room panel does: "16 3/4 in", not "16.75 in".
+- A cabinet with **A microwave over the range hangs under this cabinet** ticked is no longer listed under "Differs from Project setup" with a button that would make it as tall as a base cabinet.
+- The plan strip counts a corner upper as a cabinet: a kitchen with 21 cabinets and one corner upper says 22.
+
 ### Fixed (Laminate under a corner upper, 2026-12-20)
 
 - The shopping list and the laminate sheets have the underside of a corner upper at its real size. Before, they had a strip 4 in deep, the size of the plain cabinet its door was planned with. No part and no cut changes, and a corner upper already in a room is put right the next time it is changed.
