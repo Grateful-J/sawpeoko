@@ -19,6 +19,8 @@ export interface NestPiece {
 export interface MatchPart {
   name: string;
   blank?: readonly number[];
+  /** A shaped deck can fit a smaller blank when the kernel turns it away from the cabinet axes. */
+  nestBlank?: readonly number[];
   copies: readonly { name?: string }[];
 }
 
@@ -52,9 +54,9 @@ const SAME = 2e-4;
 const bySize = (v: readonly number[]) => [...v].sort((x, y) => x - y);
 const sameSize = (part: MatchPart, q: NestPiece) => {
   if (!part.blank) return true;
-  const a = bySize(part.blank);
   const b = bySize(q.p.size);
-  return a.every((v, k) => Math.abs(v - b[k]) <= SAME);
+  const fits = (size: readonly number[]) => bySize(size).every((v, k) => Math.abs(v - b[k]) <= SAME);
+  return fits(part.blank) || (part.nestBlank !== undefined && fits(part.nestBlank));
 };
 
 /**

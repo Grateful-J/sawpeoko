@@ -75,7 +75,7 @@ export function checklistSections(input: ReviewInput, f: Facts = factsOf(input),
   for (const v of voids) {
     factIds.add(v.id);
     const m = matchPieces(v.parts, byOwner.get(v.id) ?? []);
-    const rows = v.parts.flatMap((part, i) => part.copies.map((c, j): ChecklistRow => ({ letter: part.letter, tag: labelsOf(m.copies[i][j]), part: c.name ?? part.name, sheet: m.copies[i][j][0]?.sheet ?? "-", size: cutSize(part.blank, L) })));
+    const rows = v.parts.flatMap((part, i) => part.copies.map((c, j): ChecklistRow => ({ letter: part.letter, tag: labelsOf(m.copies[i][j]), part: c.name ?? part.name, sheet: m.copies[i][j][0]?.sheet ?? "-", size: cutSize(part.nestBlank && m.copies[i][j][0] ? m.copies[i][j][0].p.size : part.blank, L) })));
     sections.push({ heading: `${v.name}${v.goes ? ` — ${v.goes[0].toLowerCase()}${v.goes.slice(1).replace(/\.$/, "")}` : ""}`, note: null, rows: sortRows([...rows, ...m.leftover.map((q) => placedRow(q, "-"))]) });
   }
 

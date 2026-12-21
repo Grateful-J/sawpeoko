@@ -79,13 +79,18 @@ export function voidPhone(v: VoidFact, mine: NestPiece[], nested: boolean, L: Le
   const labelsOf = (f: (typeof feet)[number]): string[] => (match?.copies[f.i][f.k] ?? []).map((q) => q.p.tag);
 
   const say = (m: number) => `${L.len(m)} ${L.short}`;
-  const groups = stepGroups(v.plan.steps, v.plan.info, say).slice(0, MOST_STEPS);
+  const byName = new Map(feet.map(f => [f.name, labelsOf(f).join(", ")]));
+  const groups = stepGroups(v.plan.steps, v.plan.info, say, name => byName.get(name) ?? "").slice(0, MOST_STEPS);
   const steps = groups.map((g, idx): PhoneStep => {
     const n = idx + 1;
     const title = plain(titleOf(g.pieces), SHORT) || `Step ${n}`;
     const about = new Set(g.pieces);
-    const pic = pictureOf(drawn.map((f) => shape(f, about.has(f.name) ? NEW : THERE, about.has(f.name) ? "new" : "there")));
-    const marks: Mark[] = feet
+    // Draw this step last so the higher decks or a disc do not hide it.
+    const pic = pictureOf([
+      ...drawn.filter(f => !about.has(f.name)).map(f => shape(f, THERE, "there")),
+      ...drawn.filter(f => about.has(f.name)).map(f => shape(f, NEW, "new")),
+    ]);
+    const labels: Mark[] = feet
       .filter((f) => about.has(f.name))
       .flatMap((f): Mark[] => {
         const [mx, my] = mean(f.foot.map(at));
@@ -93,13 +98,21 @@ export function voidPhone(v: VoidFact, mine: NestPiece[], nested: boolean, L: Le
         return label ? [[Math.round(FINE * mx), Math.round(FINE * my), label]] : [];
       })
       .slice(0, MOST_MARKS);
+    // Stacked pieces share a footprint. Group nearby marks within the minimum 44 × 40
+    // label box in card.mjs. Its renderer highlights comma-separated tags individually.
+    const marks: Mark[] = [];
+    for (const [x, y, label] of labels) {
+      const same = marks.find(([u, v]) => Math.abs(x - u) < 44 && Math.abs(y - v) < 40);
+      if (!same) marks.push([x, y, label]);
+      else if (!same[2].split(", ").includes(label)) same[2] += ", " + label;
+    }
     const tags = [...new Set(feet.filter((f) => about.has(f.name)).flatMap(labelsOf))].slice(0, MOST_TAGS);
     return {
       title,
       // The box refuses an empty line, and a refusal would keep every part off the phones.
       text: plain(g.lines.join(" "), LONG) || title,
       tags,
-      ...(pic.length ? { pic: keep(pic), ...(marks.length ? { marks } : {}) } : {}),
+      ...(pic.length ? { pic: keep(pic), ...(marks.length && marks.every(m => m[2].length <= MARK) ? { marks } : {}) } : {}),
     };
   });
 

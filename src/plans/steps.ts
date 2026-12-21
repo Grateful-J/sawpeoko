@@ -283,8 +283,8 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
   const otherEnds = ends.filter((p) => !fillerEnds.includes(p));
   if (fillerEnds.length) add(OUT, titleOf(fillerEnds.map((p) => p.name)), s.fillerHoles && s.hardware
     // A hole bit with flutes shorter than the side is thick bores them part way (the job sheet says so): the last of it is a hand drill's.
-    ? ["Clamp it flush with the front. Screw it on from inside, through the holes in the side.", "A hole that stops short of the outside: drill it through first, 5 mm."]
-    : ["Clamp it flush with the front. Screw it on from inside, through the side."], fillerEnds, outward(fillerEnds, all), false);
+    ? ["Clamp it flush with the carcass front. Screw it on from inside, through the holes in the side.", "A hole that stops short of the outside: drill it through first, 5 mm."]
+    : ["Clamp it flush with the carcass front. Screw it on from inside, through the side."], fillerEnds, outward(fillerEnds, all), false);
   for (const g of byWords(otherEnds, a.fact.plan!.rows, (p) => JSON.stringify(outward([p], all)))) add(OUT, titleOf(g.pieces.map((p) => p.name)), g.words ?? [BY_HAND], g.pieces, outward(g.pieces, all), false);
   return { steps, error: null };
 }

@@ -3,6 +3,7 @@
 // no nesting), and the order it goes together in, one straight move a line. The parts, their places and the order are the plugin's own, planned again from
 // what the document keeps.
 import { goesLine, stepLines } from "../../plugins/cabinet-generator/voidbox.js";
+import { blankOf, edge, type V2 } from "../../plugins/cabinet-generator/voidplan.js";
 import { standing } from "../../plugins/cabinet-generator/voidkeep.js";
 import type { ReviewInput } from "../review/packet";
 import { hardware, type PlanSummary } from "../review/plansummary";
@@ -15,7 +16,7 @@ import { layoutTable, SIZE } from "./tables";
 import type { Lengths } from "./units";
 
 type Kept = ReturnType<typeof standing>[number];
-export type VoidPart = Kept["plan"]["parts"][number] & { letter: string };
+export type VoidPart = Kept["plan"]["parts"][number] & { letter: string; nestBlank?: [number, number, number] };
 export interface VoidFact {
   id: number;
   name: string;
@@ -26,11 +27,37 @@ export interface VoidFact {
   hardware: PlanSummary["hardware"];
 }
 
+// The kernel sizes an angled deck along the edges of its convex hull (cutlist.rs box_across).
+// The two post notches can hide a hull edge. Keep the original axes for the assembly picture.
+function deckBlank(p: VoidPart): [number, number, number] {
+  const points = footOf(p).sort(([x, y], [u, v]) => x - u || y - v);
+  const half = (ps: V2[]) => {
+    const chain: V2[] = [];
+    for (const c of ps) {
+      while (chain.length >= 2) {
+        const a = chain[chain.length - 2], b = chain[chain.length - 1];
+        if ((b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0])) break;
+        chain.pop();
+      }
+      chain.push(c);
+    }
+    return chain.slice(0, -1);
+  };
+  const hull = [...half(points), ...half(points.reverse())];
+  return [...blankOf(hull, hull.map((_, i) => edge(hull, i).d)), p.blank[2]];
+}
+
+function lettered(p: Kept["plan"]["parts"][number], i: number): VoidPart {
+  const part: VoidPart = { ...p, letter: letterOf(i) };
+  if (/^Void (bottom|top|shelf)$/.test(p.name)) part.nestBlank = deckBlank(part);
+  return part;
+}
+
 /** The fillers in the model, by name. */
 export function voidFacts(input: Pick<ReviewInput, "voidStore" | "nodes">): VoidFact[] {
   if (!input.voidStore) return [];
   return standing(input.voidStore, input.nodes)
-    .map(({ id, name, plan }) => ({ id, name, plan, parts: plan.parts.map((p, i) => ({ ...p, letter: letterOf(i) })), goes: goesLine(plan.info.goes), hardware: hardware(plan.parts) }))
+    .map(({ id, name, plan }) => ({ id, name, plan, parts: plan.parts.map(lettered), goes: goesLine(plan.info.goes), hardware: hardware(plan.parts) }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id - b.id);
 }
 
@@ -142,7 +169,7 @@ export function voidPages(v: VoidFact, title: string, now: Date, L: Lengths, pie
   const pages = [first];
   const say = (m: number) => `${L.len(m)} ${L.short}`;
   let lines = stepLines(steps, info, say, (n) => letters.get(n) ?? "").map((l, i) => ({ n: `${i + 1}`, l }));
-  let parts = v.parts.map((p, i) => [[...new Set(ids[i])].join(", "), p.copies.length > 1 || (p.copies[0].name ?? p.name) !== p.name ? `${p.name} (${p.copies.map((c) => c.name ?? p.name).join(", ")})` : p.name, `${p.copies.length}`, cutSize(p.blank, L), p.material]);
+  let parts = v.parts.map((p, i) => [[...new Set(ids[i])].join(", "), p.copies.length > 1 || (p.copies[0].name ?? p.name) !== p.name ? `${p.name} (${p.copies.map((c) => c.name ?? p.name).join(", ")})` : p.name, `${p.copies.length}`, cutSize(p.nestBlank && pieces?.[i][0]?.[0] ? pieces[i][0][0].p.size : p.blank, L), p.material]);
   let hw = v.hardware.map((h) => [h.item, h.sku ?? "", h.unit === "each" ? `${h.qty}` : `${h.qty} ${h.unit}`]);
   first.shapes.push(...topView(v, { x: MARGIN, y: TOP, w: LEFT_W, h: 250 }, ids));
   first.shapes.push(text(MARGIN + LEFT_W / 2, TOP + 262, captionOf(v.parts), { size: SIZE, align: "center", rgb: GRAY }));
