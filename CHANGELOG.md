@@ -4,6 +4,9 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed (A moved cabinet no longer fails Check assembly, 2026-12-20)
+
+- Moving a cabinet or a ladder base with the Move tool made Check assembly report every part of it: "Check part orientation or changed location against its cabinet" and "Saved solid differs from the plan" for a cabinet's parts, "verify the solid" and "Refit the supports" for a ladder's. One cabinet moved one inch in a 21-cabinet kitchen added 19 findings that were not real. The check added the cabinet's move to each part a second time: a part's place in the model already holds it. Now a moved cabinet and a moved ladder read clean, and a part that really is out of place inside one is still reported by name. Cut files are not touched.
 ### Fixed (Corner labels and panel placement, 2026-12-20)
 
 - Angled corner decks keep their labels when the nest turns them. Each appears once in the parts checklist, and the corner phone card shows the labels for stacked decks and turntables together.

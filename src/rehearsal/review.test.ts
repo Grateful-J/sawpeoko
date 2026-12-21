@@ -9,14 +9,16 @@ import { ladderPdf } from "./ladderPdf";
 import { crosscuts, laddersOf, sawKerf } from "./ladders";
 import { pullFit } from "./review";
 
-function frame() {
+/** A small ladder base. `moved`: the whole frame was moved by this with the Move tool after it was made. */
+function frame(moved: V3 = [0, 0, 0]) {
   const parts: [string, V3, V3][] = [
     ["Front rail A", [0, 0, 0], [0.5, 0.04, 0.09]],
     ["Back rail A", [0, 0.36, 0], [0.5, 0.04, 0.09]],
     ["Sleeper A1", [0, 0.04, 0], [0.04, 0.32, 0.09]],
     ["Sleeper A2", [0.46, 0.04, 0], [0.04, 0.32, 0.09]],
   ];
-  const nodes = parts.map(([label, at], id) => ({ id, label, parent: 8, xform: translation(at), definition: id }));
+  // A node's transform takes its definition to the model, not to its parent: a moved frame's members hold the move too.
+  const nodes = parts.map(([label, at], id) => ({ id, label, parent: 8, xform: translation(at.map((v, k) => v + moved[k]) as V3), definition: id }));
   const definitions = parts.map(([name, , max], id) => ({ id, name, min: [0, 0, 0], max }));
   const placements = parts.map((_, node) => {
     const dx = node < 2 ? 0.5 : 0.32;
@@ -24,7 +26,7 @@ function frame() {
   });
   const stock = { kind: "board", width: 0.09, length: 2, thickness: 0.04, trim: 0.01, index: 1, placements, stock: "Pine" };
   const input = {
-    nodes: [...nodes, { id: 8, label: "Base frame 8", parent: null, xform: IDENTITY }],
+    nodes: [...nodes, { id: 8, label: "Base frame 8", parent: null, xform: translation(moved) }],
     definitions,
     nesting: { pieces: [stock] },
   } as unknown as ReviewInput;
@@ -40,10 +42,30 @@ function frame() {
     backInset: 0,
     ends: "none",
   };
+  /** The six faces of each member where it stands, as the kernel measures a plain block. */
+  const measured = () => {
+    const solids = new Map(
+      parts.map(([, at, size], id) => {
+        const lo = at.map((v, k) => v + moved[k]) as V3;
+        const faces = [0, 1, 2].flatMap((k) => {
+          const area = size[(k + 1) % 3] * size[(k + 2) % 3];
+          const hi = lo.map((v, j) => (j === k ? v + size[k] : v)) as V3;
+          const n = (sign: number) => [0, 1, 2].map((j) => (j === k ? sign : 0)) as V3;
+          return [
+            { origin: lo, normal: n(-1), area },
+            { origin: hi, normal: n(1), area },
+          ];
+        });
+        return [id, faces] as const;
+      }),
+    );
+    return { solids, features: new Map(), axes: new Map(parts.map((_, id) => ["part" + id, true])) } as unknown as Parameters<typeof laddersOf>[3];
+  };
   return {
     nodes,
     stock,
     sizes,
+    measured,
     read: (measure?: Parameters<typeof laddersOf>[3]) => laddersOf(input, { n8: { sizes, frame: IDENTITY, p: 0, n: 4 } }, undefined, measure),
   };
 }
@@ -132,4 +154,25 @@ it("rejects an unmeasured solid and a replacement sleeper even at the same size"
   a.nodes[2].id = 11;
   a.stock.placements[2].item.node = 11;
   expect(() => crosscuts(a.read(), 0.003)).toThrow(/saved frame/);
+});
+it("reads a ladder base that was moved with the Move tool as the same ladder", () => {
+  const still = frame();
+  const moved = frame([1.25, -0.4, 0]);
+  // Unmoved and measured: the fixture's blocks agree with the plan.
+  expect(still.read(still.measured()).errors).toEqual([]);
+  // Moved: nothing to review, and the same boards and cuts.
+  const l = moved.read(moved.measured());
+  expect(l.errors).toEqual([]);
+  // The same but for the last digit of a float: the move is added to each member and taken off again.
+  const round = (v: unknown) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "number" ? Math.round(x * 1e9) / 1e9 : x)));
+  expect(round(crosscuts(l, 0.003))).toEqual(round(crosscuts(still.read(still.measured()), 0.003)));
+  expect(moved.read().errors).toEqual([]);
+});
+it("still refuses a sleeper out of place in a ladder base that was moved", () => {
+  const a = frame([1.25, -0.4, 0]);
+  a.nodes[2].xform = translation([1.25, -0.4 + 0.041, 0]);
+  expect(() => crosscuts(a.read(), 0.003)).toThrow(/meet/);
+  // And a member whose solid is not where its node says it is: measured where the frame stood before the move.
+  const b = frame([1.25, -0.4, 0]);
+  expect(() => crosscuts(b.read(frame().measured()), 0.003)).toThrow(/rectangular/);
 });
