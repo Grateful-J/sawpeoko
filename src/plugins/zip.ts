@@ -83,11 +83,15 @@ export function readPluginZip(bytes: Uint8Array): { files: Record<string, string
   let entries: Record<string, Uint8Array>;
   // The directory first, nothing inflated: what each entry says it is.
   let dir: Map<string, { size: number; crc: number }>;
+  let twice: string | undefined;
   try {
-    dir = new Map(zipDirectory(bytes, PACKAGE_LIMITS.files * 2 + 64).map((e) => [e.name, { size: e.size, crc: e.crc }]));
+    const listed = zipDirectory(bytes, PACKAGE_LIMITS.files * 2 + 64);
+    dir = new Map(listed.map((e) => [e.name, { size: e.size, crc: e.crc }]));
+    twice = listed.find((e, i) => listed.findIndex((o) => o.name === e.name) !== i)?.name;
   } catch (e) {
     throw new PackageError(`not a readable .zip (${e instanceof Error ? e.message : String(e)})`);
   }
+  if (twice !== undefined) throw new PackageError(`a file is listed twice in the .zip: ${twice}`);
   try {
     entries = unzipSync(bytes, {
       filter: (f) => {

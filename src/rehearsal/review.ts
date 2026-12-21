@@ -15,7 +15,7 @@ import { buildSteps } from "../plans/steps";
 import { lengths } from "../plans/units";
 import { installPlan } from "../plans/walls";
 import { kindOf } from "../../plugins/room-layout/room.js";
-import { asChecked, cabinetsOf, roomCabsOf } from "../review/cabinets";
+import { asChecked, cabinetsOf, roomCabsOf, voidNodeIds } from "../review/cabinets";
 import type { ReviewInput } from "../review/packet";
 import { checkBores, localBores } from "./bores";
 import { laddersOf } from "./ladders";
@@ -107,7 +107,7 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
   const matched = new Set(ladders.sticks.flatMap((s) => s.cuts.map((c) => c.tag)));
   let holes = 0,
     joints = 0;
-  const kinds = new Map(roomCabsOf(input.nodes, input.definitions, f.group, made).map((c) => [c.id, kindOf(c)]));
+  const kinds = new Map(roomCabsOf(input.nodes, input.definitions, f.group, made, voidNodeIds(input.voidStore, input.nodes)).map((c) => [c.id, kindOf(c)]));
   const roots = input.nodes.filter((a) => a.parent == null && a.id !== f.group && !ladders.ids.includes(a.id) && !made.some((b) => b.id === a.id));
   const counters = roots.filter((a) => /counter|worktop/i.test(a.label));
   const counter: Step = {
@@ -175,14 +175,17 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
         const forPart = (kind: string, text: string) => note(kind, item, text, q.p.tag, id);
         const fitCheck = checks.find((c) => c.name === name);
         if (fitCheck) forPart("Pull clearance", fitCheck.text);
-        const local = compose(invert(cab.world), compose(cab.node.xform, child.xform));
+        // A node's transform takes its definition to the model, never to its parent (crates/kernel/src/nodes.rs): a part of a
+        // cabinet moved with the Move tool already holds the move. The cabinet's transform on top would add it twice and
+        // report every part of a moved cabinet as out of place and cut wrong.
+        const local = compose(invert(cab.world), child.xform);
         if (
           c.turn ||
           local.translation.some((v, k) => Math.abs(v - c.at[k]) > 1e-5) ||
           local.linear.some((r, j) => r.some((v, k) => Math.abs(v - (j === k ? 1 : 0)) > 1e-5))
         )
           forPart("Fit", "Check part orientation or changed location against its cabinet.");
-        if (!agreesWithPlan(p.mesh, compose(cab.node.xform, child.xform), m.solids.get(child.id)))
+        if (!agreesWithPlan(p.mesh, child.xform, m.solids.get(child.id)))
           forPart("Joinery", "Saved solid differs from the plan or could not be measured. Check grooves, pockets, holes and outlines before cutting.");
         matched.add(q.p.tag);
         const axes = m.axes?.get(q.p.tag);

@@ -141,6 +141,9 @@ const guideLinks = (guides) => guides.length ? `<p class="chips">${guides.map(g 
 /** @param {string} name @param {string[]} items @param {"ul" | "ol"} list @param {string} [look] */
 const listHtml = (name, items, list, look) => items.length ? `<h3>${name}</h3><${list}${look ? ` class="${look}"` : ""}>${items.map(x => `<li>${esc(x)}</li>`).join("")}</${list}>` : "";
 
+/** A list folded under its name, like "About it". @param {string} name @param {string[]} items */
+const foldHtml = (name, items) => items.length ? `<details><summary>${name}</summary><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
+
 /** A guide's drawing. @param {NonNullable<Guide["drawing"]>} d @param {string} title */
 const drawingSvg = (d, title) => picture(shapes(d.pic) + d.marks.map(([x, y, t]) => mark(x, y, t, false, d.wrong.includes(Number(t)))).join(""), title);
 
@@ -154,7 +157,7 @@ const namesHtml = (d) => `<p class="names">${d.key.map((k, i) => d.wrong.include
 /** The drawing first, then what to do and what right looks like; what it is and who says so, folded. @param {Guide} g */
 const guideHtml = (g) => `<details id="guide-${g.id}"><summary>${esc(g.title)}</summary>` +
   (g.drawing ? drawingSvg(g.drawing, g.title) + keyHtml(g.drawing) : "") +
-  listHtml("Do", g.steps, "ol") + listHtml("Right when", g.right, "ul", "yes") + listHtml("Have ready", [...g.tools, ...g.screws].filter(x => x !== "None"), "ul") +
+  listHtml("Do", g.steps, "ol") + listHtml("Right when", g.right, "ul", "yes") + foldHtml("Have ready", [...g.tools, ...g.screws].filter(x => x !== "None")) +
   `<details><summary>About it</summary><p>${esc(g.what)}</p><p><small>Who says so: ${esc(g.source)}</small></p></details></details>`;
 
 /**
@@ -239,14 +242,16 @@ function statusHtml(p, panelForm) {
 }
 
 const PAIR = `<form method="post"><label>Pair for this job<input name="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code" placeholder="8-digit sidebar code"></label><button class="go">Pair phone</button></form>`;
+const HOW_TO_PAIR = `<details><summary>Report this piece</summary><p>At the computer: <b>Shop Mode › Parts &amp; labels › Phone reports › Phone updates › Pair a phone</b>. Then reload this card and enter the code.</p></details>`;
 
 /**
  * A part's card. `pics`: its cabinet's pictures; without them the steps are words, as older sends are.
  * @param {Part & { sent: string; book?: Book; report?: Report; pics?: string[][] }} p
  * @param {string} [mode]
  * @param {string} [panelForm]
+ * @param {boolean} [pairHint] the network port's card for a browser that is not paired: one folded line on where the code comes from
  */
-export function cardHtml(p, mode = "", panelForm = "") {
+export function cardHtml(p, mode = "", panelForm = "", pairHint = false) {
   const report = p.report;
   const problem = report?.state === "Broken" || report?.state === "Needs re-pass";
   const held = heldForReview(p) || problem;
@@ -271,7 +276,7 @@ export function cardHtml(p, mode = "", panelForm = "") {
     `<p class="sub">${p.cab ? `<span>${esc(p.cab)}</span>` : ""}${where}</p>`;
   const result = report ? `<p class="condition${problem ? " bad" : ""}"><b>${CONDITIONS[/** @type {keyof typeof CONDITIONS} */ (report.state)] ?? ""} Bench · ${esc(report.state)}</b> <small>${esc(report.at.slice(0, 16).replace("T", " "))} UTC</small></p>` : "";
   const help = !assembly && !held ? "<p>No steps sent for this piece. Use the assembly sheet.</p>" : "";
-  const form = mode === "pair" ? PAIR : editable ? statusHtml(p, panelForm) : "";
+  const form = mode === "pair" ? PAIR : editable ? statusHtml(p, panelForm) : pairHint && mode === "" ? HOW_TO_PAIR : "";
   const size = `<details${assembly ? "" : " open"}><summary>${p.size && !assembly?.sized ? `Size · ${esc(p.size)}` : "Label and sheet"}</summary><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(/** @type {string} */ (v))}</dd>`).join("")}</dl>${held ? "" : sheetHtml(p)}</details>`;
   return page(`${assembly?.name ?? p.name} · ${p.cab || p.role}`, stamp + warning + identity + result + (assembly?.rail ?? help) + form + size + (assembly?.folds ?? "") +
     `<footer>A snapshot. After changes, send again from Shop Mode.</footer>`);

@@ -1076,6 +1076,7 @@ function trimFields() {
     out.push(...(lamOn(s) ? [] : [len("endLaminate", "Laminate thickness", s.endLaminate)]), help(lamOn(s) ? `${sheetOf(s).name}, ${thick(sheetOf(s).thickness)}: the box is narrower by this.` : "Inside the cabinet's width: the box is narrower by this.", "The laminate is glued to the side's outer face by hand after the cabinet is built: no plywood part is cut. The cabinet's width is its finished width, laminate included, so the carcass is that much narrower. High-pressure laminate is about 0.9 mm thick: measure yours. Buy it by the side's depth and height."));
   const panels = s.endLeft === "panel" || s.endRight === "panel";
   const fillers = [s.endLeft, s.endRight].some((k) => k === "filler" || k === "scribe");
+  if (fillers) out.push({ type: "checkbox", id: "fillerHoles", label: "Drill the fillers' screw holes", value: !!s.fillerHoles }, help("Holes in the cabinet's side for the screws that hold the filler.", "Through the side, 5 mm, in line with the middle of the filler's edge: two up to 24 in of filler, three up to 36 in, four above. Screw the filler on from inside the cabinet with #8 x 1 1/4 in screws before the cabinet is installed, as makers' installation guides say. The count and the 3 in from each end are starting values. Needs hardware holes on."));
   const scribes = panels || s.endLeft === "scribe" || s.endRight === "scribe";
   if (panels || fillers) out.push(pick("endStock", panels && fillers ? "End panel and filler stock" : panels ? "End panel stock" : "Filler stock", s.endStock, [["carcass", "Carcass plywood"], ["doors", "Door plywood"]]));
   if (panels) {
@@ -1811,7 +1812,9 @@ const panel = await ui.registerPanel({
       if (id === "openRight" && sizes.openRight !== before.openRight) sizes = { ...sizes, openRightWidth: openingStart(sizes.openRight, planMetric()) };
       // The first laminated side starts at the project's facing, when it has one.
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner", "faceMount", "faceScrew", "faceRows"].includes(id) || before.runner !== sizes.runner) shown = "";
+      // The first filler on a cabinet starts with its screw holes drilled.
+      if ((id === "endLeft" || id === "endRight") && (sizes[id] === "filler" || sizes[id] === "scribe") && ![before.endLeft, before.endRight].some((k) => k === "filler" || k === "scribe")) sizes = { ...sizes, fillerHoles: true };
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "fillerHoles", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner", "faceMount", "faceScrew", "faceRows"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {
@@ -3198,14 +3201,14 @@ async function listVoids() {
   return list.map((v) => ({
     id: v.id, name: v.name, by: v.by, outline: v.foot, wall: v.ask.wall, width: v.ask.width, turn: v.ask.turn, fillers: v.ask.fillers, shelves: v.ask.shelves, hinge: v.ask.hinge,
     height: v.world.translation[2] + v.sizes.height, proud: doorThick(v.sizes) + doorStandOff(v.sizes),
-    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]], ...(v.ask.hang ? { bottom: v.world.translation[2], tall: v.sizes.height, open: !!v.ask.hang.open, ...(v.ask.inside ? { inside: v.ask.inside } : {}), ...doorsAndTrays(v) } : {}),
+    at: [v.world.translation[0], v.world.translation[1]], dir: [v.world.linear[0][0], v.world.linear[1][0]], ...(v.ask.hang ? { bottom: v.world.translation[2], tall: v.sizes.height, open: !!v.ask.hang.open, ...(v.ask.inside ? { inside: v.ask.inside } : {}), ...(v.ask.hang.pull ? { pull: v.ask.hang.pull } : {}), ...doorsAndTrays(v) } : {}),
   }));
 }
 
 /** What of one that hangs swings or slides out past what stands beside it. @param {Pick<Awaited<ReturnType<typeof voidsIn>>["list"][number], "ask" | "sizes" | "metric">} v */
 function doorsAndTrays(v) {
   const p = buildVoid(v.ask, v.sizes, v.metric);
-  return { leaves: p.leaves ?? [], ...(p.slide ? { slide: p.slide } : {}) };
+  return { leaves: p.leaves ?? [], ...(p.slide ? { slide: p.slide } : {}), ...(p.pulled ? { pulled: p.pulled } : {}) };
 }
 
 /** "make-void": one new filler, or (`replace`) one of ours made again in its place, with its name. @param {unknown} data */

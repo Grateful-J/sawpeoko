@@ -1,3 +1,15 @@
+## 2026.12.21.0858
+
+Save and back up open projects before updating. Reopen Sawpeoko in the Home Assistant sidebar afterwards. Nothing new that cuts has been cut yet: simulate it and test on scrap.
+
+- Corner uppers can have slide-out trays on their levels, or a pull-out under the door. With Tips on, the Room panel says where one more corner upper would fit.
+- A cabinet with a filler can have the filler's screw holes drilled on the router. It is on for the first filler you add to a cabinet. Saved cabinets are unchanged.
+- Phone cards cover corner uppers and fillers. Phone reports show on every Shop Mode tab, can be cleared at the computer, and a Broken piece goes to the recut queue in one press.
+- Hardware guides say each step in a few words. A piece fixed by hand says how it attaches.
+- Fixed: a moved cabinet no longer fails Check assembly, checks read a corner upper right, its underside laminate is listed at its real size, and stud warnings are no longer cut off the list.
+- Opening a kitchen with its plugins off offers one button that turns them on.
+- Plugins can no longer save .svg files. A plugin .zip that lists a file twice is refused.
+
 ## 2026.12.19.2223
 
 - Save open projects before updating. Reopen Sawpeoko in the Home Assistant sidebar after the update. The browser now checks for a new label page even when two releases have the same file size and timestamp.

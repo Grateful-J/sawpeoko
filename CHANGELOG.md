@@ -4,6 +4,90 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Released (Home Assistant, 2026-12-21)
+
+- Sawpeoko 2026.12.21.0858 brings the corner upper's trays and pull-out, filler screw holes, the newer phone cards and reports, and the check fixes to Home Assistant. See the app changelog for upgrade steps. The README says what is new.
+
+### Fixed (A moved cabinet no longer fails Check assembly, 2026-12-20)
+
+- Moving a cabinet or a ladder base with the Move tool made Check assembly report every part of it: "Check part orientation or changed location against its cabinet" and "Saved solid differs from the plan" for a cabinet's parts, "verify the solid" and "Refit the supports" for a ladder's. One cabinet moved one inch in a 21-cabinet kitchen added 19 findings that were not real. The check added the cabinet's move to each part a second time: a part's place in the model already holds it. Now a moved cabinet and a moved ladder read clean, and a part that really is out of place inside one is still reported by name. Cut files are not touched.
+### Fixed (Corner labels and panel placement, 2026-12-20)
+
+- Angled corner decks keep their labels when the nest turns them. Each appears once in the parts checklist, and the corner phone card shows the labels for stacked decks and turntables together.
+- Assembly steps follow the specified end panel alignment with the carcass, doors or drawer fronts. Filler steps name the carcass front explicitly. The wood and machining files are unchanged.
+- The kitchen handoff distinguishes the twelve loose backs from the open microwave bay and identifies the seven cabinets that still need nailers enabled.
+
+### Added (Cut-to-space cabinets on the phone, 2026-12-20)
+
+- A corner upper or a void filler now has a phone card like any other cabinet: scan one of its parts and the card shows where the part goes, seen from above with the front at the bottom, and its build steps in the sheet's own words, each with a picture of the pieces that step puts in. Before, a scanned part of one showed no assembly at all. Nothing cut changed.
+
+### Added (A file whose plugins are off says so, 2026-12-20)
+
+- Opening a kitchen in a browser where Cabinet generator or Room layout is off now says so in the status line, with one button that turns them on. Each still shows what it asks for first. Before, the model opened and nothing said why its cabinets could not be changed. The plugins that come with the app are listed when such a file is opened, so this works in a browser that has never shown the Kitchen tab. A plugin is named only when the file holds something it made (cabinets, a room): the project's settings, which Project setup keeps in both plugins' stores, do not count.
+
+### Changed (By-hand steps say how, 2026-12-20)
+
+- A step for a piece fixed by hand (a blind corner's stile and panel, a farmhouse sink's posts and rails, tray runner strips, a microwave's rails and side strips, an end panel, a toe kick skin) says how it attaches in a line or two, on the assembly sheet and on the phone, in place of "See By hand on this cabinet's first page". The words are the cabinet's own by-hand note, shortened. A left and a right end panel each get their own step. Nothing cut changed.
+
+### Changed (Shorter hardware instructions, 2026-12-20)
+
+- Every hardware guide, on the assembly sheets and on the phone, says each step in a few words: at most five steps of at most twelve words. The rare cases (no holes drilled, an inset door, Blum's European parts) and the adjustment ranges are under "About it". No number or part changed, and no screw: a few screw lines lost words that said where else to look.
+- On a phone card a guide opens on its picture, what to do and what right looks like. **Have ready** (tools and screws) is folded under it.
+
+### Added (A filler's screw holes on the router, 2026-12-20)
+
+- A cabinet with a filler has **Drill the fillers' screw holes** under Ends, fillers and openings. With it on, the router drills 5 mm holes through the cabinet's side, in line with the middle of the filler's edge: two up to 24 in of filler, three up to 36 in, four above. The filler is screwed on from inside the cabinet with #8 x 1 1/4 in screws, which are on the shopping list. It is on for the first filler you add to a cabinet; a cabinet made before is unchanged until you tick it. A hole bit whose flutes are shorter than the side is thick (a 1/8 in down-cut with 15 mm of flute in a 3/4 in side) bores them part way, in the right place, and the job sheet and the step say to drill them through by hand, as for pull holes. Slots too close together to leave wood for a screw are refused. Not cut yet.
+- The assembly sheet and the phone say how a filler goes on: clamped flush with the front and screwed from inside, in place of "See By hand".
+
+### Changed (Plugins can no longer save .svg files, 2026-12-20)
+
+- **Breaking for plugins:** `file.save` refuses a name ending in .svg or .svgz, as it refuses .html. An .svg can carry script that runs when it is opened from Downloads. A plugin that saved a drawing as .svg saves it as .dxf or .pdf instead. The app's own SVG exports are unchanged, and the plugins that come with the app never saved one.
+
+### Added (Broken on a phone, recut in one press, 2026-12-20)
+
+- A piece a phone marked Broken has **Recut** beside it in Shop Mode's phone reports. One press puts it in the recut queue, the same as marking it failed in Progress. It is offered once the piece's sheet is confirmed cut; before that the line names the sheet to confirm. The header's count leaves out pieces already queued.
+
+### Fixed (Plugins and files, 2026-12-20)
+
+- A plugin .zip that lists the same file twice is refused, with the file's name. Before, the second copy quietly replaced the first.
+
+- Buying render credits in the browser opens the checkout only at an https address (or this computer's own, for a development service). Anything else from the service is not opened.
+
+### Added (Phone reports you can see and clear, 2026-12-20)
+
+- The phone card store is written through to the disk, and a send too big to keep is refused before any read-only card is removed. Before, the cards already on labels were removed first and the send then refused.
+
+- **Clear flag** in Phone updates puts a piece a phone marked Broken or Needs re-pass back to Open, from the computer. Its note stays and the change is in Report history.
+
+- Shop Mode's header shows **Phone reports · N to check** on every tab while a phone has a piece marked Broken or Needs re-pass, and one press opens the list. The piece's own row shows the report and its note. Before, reports were three folds deep in Parts & labels.
+
+- A phone on the shop's network that is not paired sees **Report this piece** on the card, which says where the pairing code comes from. Read-only guest cards are unchanged.
+
+- Parts & labels opens faster on a whole kitchen: it draws the first 100 pieces and **Show all** brings the rest. Search, printing and the count cover every piece as before.
+
+### Fixed (Checks that misread a corner upper, 2026-12-20)
+
+- Project setup's Check, **Check assembly** and the review file no longer say a corner upper is not square to its run, overlaps its neighbour or makes the run too short. They read it as a cabinet standing off a run; the Room panel never did. No part and no cut changes.
+- Project setup's Check writes its room lines in the model's units, as the Room panel does: "16 3/4 in", not "16.75 in".
+- A cabinet with **A microwave over the range hangs under this cabinet** ticked is no longer listed under "Differs from Project setup" with a button that would make it as tall as a base cabinet.
+- The plan strip counts a corner upper as a cabinet: a kitchen with 21 cabinets and one corner upper says 22.
+
+### Fixed (Laminate under a corner upper, 2026-12-20)
+
+- The shopping list and the laminate sheets have the underside of a corner upper at its real size. Before, they had a strip 4 in deep, the size of the plain cabinet its door was planned with. No part and no cut changes, and a corner upper already in a room is put right the next time it is changed.
+
+### Fixed (Wall studs and the room check, 2026-12-20)
+
+- Framing wider than one stud, such as the studs beside a window, counts for an upper wherever a screw fits in it, not only at its middle. A single stud counts as before.
+
+- The room check shows its errors and warnings first when it has more than twelve lines, and **Show more** opens the rest. Before, the lines past the twelfth were left out without a word, a stud warning among them.
+
+### Added (Pull-out under the door of a corner upper, 2026-12-19)
+
+- A cabinet cut to a space that hangs can have a pull-out under its door: one front with two open levels behind it, on Blum runners. Its shelf goes through the back, so nothing is turned over on the router. The other cabinets are unchanged. Not cut yet.
+
+- A corner upper's panel has it as a front: **Pull-out below, door above**. The line between the two starts level with the top of the microwave, or the bottom of a cabinet hung higher, beside it. Both are made as wide as opens clear, and a height that cannot be made offers the nearest that can. The room check names one that no longer comes out, and **Make its door fit** fixes it.
+
 ### Added (Slide-out trays in corner uppers, 2026-12-19)
 
 - A level of a cabinet cut to a space can hold a slide-out tray on Blum runners, the pantry cabinet's own. Its strips stand on the shelf against the posts, and the door's hinges move to miss them. The assembly sheet draws it and says how it goes in. Cabinets without one are unchanged. Not cut yet.

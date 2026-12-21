@@ -3,6 +3,7 @@
 // plugin's real panel code against a stand-in for the host that holds one room and one cabinet.
 import { describe, expect, it, vi } from "vitest";
 import { check, emptyRoom, frameOnRun, runEnds, type Cab, type Run } from "../../plugins/room-layout/room.js";
+import { elevation } from "../../plugins/room-layout/survey.js";
 
 type Raw = { type: string; id?: string; text?: string; more?: string; tone?: string; value?: unknown; label?: string };
 const IN = 0.0254;
@@ -123,5 +124,35 @@ describe("the Tips switch in the room panel", () => {
     expect(st.body.find((f) => f.id === "tipsHead")).toMatchObject({ text: "Tips: none for this room." });
     await cfg.onChange("tips", { tips: false });
     expect((st.app.get("settings") as { tipsOn?: boolean }).tipsOn).toBe(false);
+  });
+
+  it("a stud warning after a dozen notes is still shown, and the rest are one button away", async () => {
+    // Thirteen short rows with a gap each, named by the check before it comes to the studs, and an upper with one stud behind it.
+    const { rm } = kitchen();
+    const upper: Run = { id: "U", wall: 0, from: 0, to: 144 * IN, kind: "wall", depth: 12.75 * IN, height: 39 * IN, bottom: 54 * IN };
+    const short = Array.from({ length: 13 }, (_, i): Run => ({ id: `R${i}`, wall: 2, from: i * 11 * IN, to: (i * 11 + 10) * IN, kind: "base", depth: 24 * IN, height: 34.5 * IN, bottom: 0 }));
+    rm.runs = [...rm.runs, upper, ...short];
+    const box = (wide: number, deep: number, high: number) => ({ min: [0, -0.75 * IN, 0] as [number, number, number], max: [wide * IN, (deep - 0.75) * IN, high * IN] as [number, number, number] });
+    const put = (id: number, name: string, definition: number, b: ReturnType<typeof box>, run: Run, t: number, z = 0) => ({ ...(st.nodes[1] as object), id, label: name, name, definition, transform: frameOnRun(rm, run, b, t * IN, z) });
+    const tall = box(40, 12.75, 39), small = box(6, 24, 34.5);
+    st.defs = [...st.defs, { id: 11, ...tall }, { id: 12, ...small }];
+    st.nodes = [...st.nodes, put(3, "U1 · Upper", 11, tall, upper, 50, 54 * IN), ...short.map((r, i) => put(10 + i, `R${i}1 · Small`, 12, small, r, 0))];
+    st.doc.set("wallSurvey", { v: 1, features: [{ kind: "stud", label: "Stud", wall: 0, line: elevation(rm, 0).line, movable: false, width: 1.5 * IN, height: 0, x: 69 * IN, y: 0, right: false, ceiling: false, across: -1, up: 0 }] });
+    const cfg = await drive();
+    await cfg.onChange("tips", { tips: false });
+    const lines = () => st.body.filter((f) => /^f\d+$/.test(f.id ?? ""));
+    const said = "U1 catches 1 stud and needs 2. Add blocking in the wall behind it.";
+    // It is past the twelfth in the list, and shown before the notes.
+    expect(Number(lines()[0].id!.slice(1))).toBeGreaterThanOrEqual(12);
+    expect(lines()[0]).toMatchObject({ text: said, tone: "warning" });
+    expect(lines()).toHaveLength(12);
+    const more = st.body.find((f) => f.id === "moreLines")!;
+    await cfg.onAction("moreLines");
+    expect(more.label).toBe(`Show ${lines().length - 12} more`);
+    expect(new Set(lines().map((f) => f.id)).size).toBe(lines().length);
+    expect(st.body.find((f) => f.id === "moreLines")).toMatchObject({ label: "Show fewer" });
+    await cfg.onAction("moreLines");
+    expect(lines()).toHaveLength(12);
+    st.doc.delete("wallSurvey");
   });
 });

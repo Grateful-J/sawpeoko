@@ -14,6 +14,7 @@ export type TrimSizes = {
   endLaminate: number;
   fillerLeft: number;
   fillerRight: number;
+  fillerHoles?: boolean;
   openLeft: OpenKind;
   openRight: OpenKind;
   openLeftWidth: number;
@@ -32,6 +33,8 @@ export const END_KINDS: readonly EndKind[];
 export const OPEN_KINDS: readonly OpenKind[];
 export const BLIND_ENDS: readonly BlindEnd[];
 export const SKIN_STOCKS: readonly SkinStock[];
+export const FILLER_SCREW: { readonly dia: 5; readonly fromEnd: number; readonly twoUpTo: number; readonly threeUpTo: number; readonly item: string };
+export function fillerScrewHeights(z0: number, z1: number): number[];
 /** The width a filler starts at: 3 in, 50 mm. */
 export function fillerStart(metric: boolean): number;
 export function trimDefaults(metric: boolean): TrimSizes;

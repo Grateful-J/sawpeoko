@@ -8,6 +8,7 @@ import { piecesOf, pieceBounds, type Piece } from "../fit/pieces";
 import type { Assembly } from "./assembly";
 import type { GuideId } from "./hardwareGuide";
 import { spotsOf, type Spot } from "./hardwareSpots";
+import { handWords } from "./handWords";
 import { squareText, type Lengths } from "./units";
 
 export interface BuildStep {
@@ -116,13 +117,14 @@ function ordered(pieces: Piece[], base: Piece, ways?: Way[]): { piece: Piece; wa
 /** What goes between the two sides and is held by them: said once for the whole box. */
 const held = (s: Sizes) => (s.dados ? "in its dados" : s.fastener === "dowels" ? "on its dowels" : s.fastener === "confirmat" ? "on its screw holes" : "to its line");
 
-function boxText(p: Piece[], s: Sizes, closed: boolean): string[] {
+function boxText(p: Piece[], s: Sizes, closed: boolean, rows: readonly (readonly unknown[])[]): string[] {
   const one = p.length === 1;
   const n = boxName(p[0]);
   if (n === "Back") return [s.backMount === "groove" ? "Slide it into its grooves." : "Lay it on the back edges."];
   if (/^toe kick$/i.test(n)) return ["Under the bottom, between the sides."];
   if (/nailer/i.test(n)) return [closed ? "Behind the back, from the rear." : `Stand ${one ? "it" : "them"} ${one ? held(s) : held(s).replace("its", "their")}.`];
-  if (/^(microwave|blind|left sink|right sink)/i.test(n)) return ["See By hand on this cabinet's first page."];
+  // Fixed by hand: the cabinet's own by-hand note, in a line or two (handWords).
+  if (/^(microwave|blind|left sink|right sink|toe kick skin$)/i.test(n)) return handWords(n, rows) ?? ["See By hand on this cabinet's first page."];
   return closed ? ["Straight in from the front."] : [`Stand ${one ? "it" : "them"} ${one ? held(s) : held(s).replace("its", "their")}.`];
 }
 
@@ -192,7 +194,7 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
         const lay = `Lay it on the bench${dado}.`;
         return put(screwsOnly ? [lay] : ["Dry-fit the box first. Leave the glue aside.", lay], true);
       }
-      if (!names.some((n) => RIGHT.test(n))) return put(boxText(g.pieces, s, closed), !closed);
+      if (!names.some((n) => RIGHT.test(n))) return put(boxText(g.pieces, s, closed, a.fact.plan!.rows), !closed);
       put(["Lower it over all the ends at once.", "Then stand the box up."], true);
       closed = true;
       // While the glue still lets it move: before the pieces that only screw on. A stacked box is as high as its own sides.
@@ -245,7 +247,7 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
   const boxes = sliders.filter((g) => g.some((p) => short(p) === "Left side"));
   const kits = sliders.filter((g) => !boxes.includes(g));
   const strips = all.filter(strip);
-  if (strips.length) add(OUT, titleOf(strips.map((p) => p.name.replace(/^Tray \d+ (left|right) /i, "Runner "))), [BY_HAND], strips, FRONT, false);
+  for (const g of byWords(strips, a.fact.plan!.rows)) add(OUT, titleOf(g.pieces.map((p) => p.name.replace(/^Tray \d+ (left|right) /i, "Runner "))), g.words ?? [BY_HAND], g.pieces, FRONT, false);
   const plates = count(/mounting plate/i);
   // Drilled unless the hardware list says otherwise: the runner screws "for a pair of runners" (holes off, or inset fronts),
   // a plate "fixing to suit the holes you drill" or "for an inset door".
@@ -276,8 +278,29 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
   const later = shelves.filter((p) => !shut.has(p));
   if (later.length) add(OUT, later.length > 1 ? "Shelves in" : "Shelf in", [PINS(later.length)], later, FRONT, false);
   if (doors.length) add(OUT, doors.length > 1 ? "Doors on" : "Door on", [`Clip the hinges to their plates.${see("doors")}`], doors, FRONT, false);
-  if (ends.length) add(OUT, titleOf(ends.map((p) => p.name)), [BY_HAND], ends, outward(ends, all), false);
+  // A filler is screwed on from inside, through the holes in the side when they are drilled: its own step, with the words.
+  const fillerEnds = ends.filter((p) => /filler$/i.test(p.name));
+  const otherEnds = ends.filter((p) => !fillerEnds.includes(p));
+  if (fillerEnds.length) add(OUT, titleOf(fillerEnds.map((p) => p.name)), s.fillerHoles && s.hardware
+    // A hole bit with flutes shorter than the side is thick bores them part way (the job sheet says so): the last of it is a hand drill's.
+    ? ["Clamp it flush with the carcass front. Screw it on from inside, through the holes in the side.", "A hole that stops short of the outside: drill it through first, 5 mm."]
+    : ["Clamp it flush with the carcass front. Screw it on from inside, through the side."], fillerEnds, outward(fillerEnds, all), false);
+  for (const g of byWords(otherEnds, a.fact.plan!.rows, (p) => JSON.stringify(outward([p], all)))) add(OUT, titleOf(g.pieces.map((p) => p.name)), g.words ?? [BY_HAND], g.pieces, outward(g.pieces, all), false);
   return { steps, error: null };
+}
+
+/** Pieces in one step each: the pieces whose words (handWords) and `extra` are the same, in order of first appearance. A piece
+ * with no words here is one step of its own kind, its step saying the By hand list. */
+function byWords(ps: Piece[], rows: readonly (readonly unknown[])[], extra: (p: Piece) => string = () => ""): { pieces: Piece[]; words: string[] | null }[] {
+  const out: { key: string; pieces: Piece[]; words: string[] | null }[] = [];
+  for (const p of ps) {
+    const words = handWords(p.name, rows);
+    const key = `${words ? words.join("\n") : "\0"}\u0001${extra(p)}`;
+    const g = out.find((x) => x.key === key);
+    if (g) g.pieces.push(p);
+    else out.push({ key, pieces: [p], words });
+  }
+  return out;
 }
 
 /** The way an end panel or a filler stands off the cabinet. */

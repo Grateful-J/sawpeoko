@@ -9,6 +9,14 @@ import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cardHtml, MOST_JOBS, MOST_PARTS, partsStore, sendable, StoreUnavailable } from "./parts.mjs";
 import { homeAssistantSettings, phoneAccess, settings, shopHandler } from "./server.mjs";
+import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
+import { packVoid, planMakeVoid } from "../../plugins/cabinet-generator/voidkeep.js";
+import { askOf, bay, blind, project } from "../../src/plugins/void.testkit";
+import type { Placement } from "../../src/kernel/types";
+import type { PacketNode } from "../../src/review/packet";
+import { phoneBook } from "../../src/plans/phoneBook";
+import { lKitchen, nestingOf, piece, placement } from "../../src/plans/sample.testkit";
+import { voidFacts } from "../../src/plans/voids";
 
 let dir: string, root: string;
 vi.mock("node:fs/promises", { spy: true });
@@ -117,6 +125,15 @@ describe("part cards", () => {
     expect(JSON.parse((await call(sidebar, "GET", "/api/shop")).text).parts).toBe(0);
   });
 
+  it("tells an unpaired phone on the shop network where the code comes from, and nothing else", async () => {
+    const store = partsStore(join(dir, "how-to-pair"));
+    await store.send(job([part(1, { state: "Planned" })]));
+    const p = (await store.find(code(1)))!;
+    expect(cardHtml(p)).not.toContain("Report this piece");
+    expect(cardHtml(p, "", "", true)).toContain("Report this piece");
+    expect(cardHtml(p, "edit", "", true)).not.toContain("Report this piece");
+  });
+
   it("keeps only the fields it knows", () => {
     const s = sendable(job([{ ...part(1), extra: "<b>", map: { w: 2, h: 1, x: 0, y: 0, pw: 1, ph: 1, z: 9 } }]));
     expect(s.parts[0]).toEqual({ ...part(1), map: { w: 2, h: 1, x: 0, y: 0, pw: 1, ph: 1 } });
@@ -137,6 +154,24 @@ describe("part cards", () => {
     expect(Object.keys(kept.jobs)).toHaveLength(MOST_JOBS);
     expect(kept.jobs.Kitchen).toBeUndefined();
     expect(await again.find(code(100 + MOST_JOBS + 1))).not.toBeNull();
+  });
+
+  it("refuses a send too big to keep before it removes a guest card, and removes the old cards when it is kept", async () => {
+    const data = join(dir, "order");
+    const removed: string[] = [];
+    const cards = { async write() {}, async remove(scan: string) { removed.push(scan); } };
+    // Room for one small job, not for forty parts.
+    const store = partsStore(data, cards, 4000);
+    const panel = "/abc_sawpeoko";
+    await store.send(job([part(1)]), new Date(1000), panel);
+    await expect(store.send(job(Array.from({ length: 40 }, (_, i) => part(10 + i))), new Date(2000), panel)).rejects.toThrow(/card store is full/);
+    expect(removed).toEqual([]);
+    expect(await store.find(code(1))).not.toBeNull();
+    expect(readFileSync(join(data, "parts.json"), "utf8")).toContain(code(1));
+    await store.send(job([part(2)]), new Date(3000), panel);
+    expect(removed).toEqual([code(1)]);
+    expect(await store.find(code(1))).toBeNull();
+    expect(await store.find(code(2))).not.toBeNull();
   });
 
   it("sends wait their turn, so none is lost", async () => {
@@ -240,6 +275,39 @@ describe("assembly books", () => {
     expect(refusal(withCab(b => { b.guides.push({ ...b.guides[0] }); })), "same id").toThrow(/Two hardware guides have the id runners/);
     expect(refusal(withCab(b => { b.cabinets[0].guides = ["pins"]; })), "unsent guide").toThrow(/names a hardware guide that was not sent/);
     expect(refusal(withCab(b => { b.guides[0].tools = [5] as unknown as string[]; })), "number line").toThrow(/line in a hardware guide's tools/);
+  });
+
+  it("accepts the cabinets cut to a space, their pieces nested, with their steps and pictures", () => {
+    // Two fillers as the sheets' fixture has them (voids.test.ts), each part's copies on one sheet, owned by their filler.
+    const AT = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] as [number, number, number] };
+    const base = lKitchen();
+    const nodes: PacketNode[] = [...base.nodes];
+    const voidStore: Record<string, unknown> = {};
+    [bay, blind].forEach((s, i) => {
+      const p = planMakeVoid(askOf(s, {}), { draft: defaults(false), project: project(), metric: false, others: [], fillers: [], taken: new Set() });
+      const id = 500 + i * 50;
+      const names = p.parts.flatMap((x) => x.copies.map((c) => c.name ?? x.name));
+      const node = (n: number, name: string, parent: number | null): PacketNode => ({ id: n, kind: "instance", name, label: name, definition: n, parent, tag: null, visible: true, xform: AT });
+      nodes.push(node(id, `Void filler ${i + 1}`, null), ...names.map((n, k) => node(id + 1 + k, n, id)));
+      voidStore[`n${id}`] = { ...packVoid(p.ask, p.from, false), frame: p.frame, p: id + 1, n: names.length };
+    });
+    const input = { ...base, nodes, voidStore };
+    const objects: { id: number; parent: number | null }[] = [];
+    const sheet: Placement[] = [];
+    let id = 10000;
+    let row = 0;
+    for (const v of voidFacts(input)) for (const part of v.parts) {
+      row++;
+      part.copies.forEach((_, j) => {
+        objects.push({ id, parent: v.id });
+        sheet.push(placement(`${row}${String.fromCharCode(97 + j)}`, part.name, id, part.blank as [number, number, number], { row: row - 1, copy: j + 1 }));
+        id++;
+      });
+    }
+    const { book } = phoneBook({ ...input, objects, nesting: nestingOf([piece(1, "sheet", sheet)]) });
+    expect(book.cabinets.map((c) => c.cab)).toEqual(["Void filler 1", "Void filler 2"]);
+    expect(book.cabinets.every((c) => c.places && c.places.length > 0 && c.whole !== undefined)).toBe(true);
+    expect(sendable(job([part(1)], { book })).book).toEqual(book);
   });
 
   it("sends without a book work, and the card has no assembly", async () => {
@@ -434,6 +502,9 @@ describe("pictures", () => {
     const guide = html.slice(html.indexOf('<details id="guide-runners">'));
     expect(guide.indexOf("<svg")).toBeLessThan(guide.indexOf("<h3>Do</h3>"));
     expect(guide).toContain("<li>The rail: flat on the side</li>");
+    // What to do comes before the folded "Have ready" list of tools and screws.
+    expect(guide).toContain("<summary>Have ready</summary>");
+    expect(guide.indexOf("<h3>Do</h3>")).toBeLessThan(guide.indexOf("<summary>Have ready</summary>"));
   });
 
   it("of a guide that are not a drawing, or mark a number without a line, are refused", () => {
@@ -627,6 +698,7 @@ describe("phone reports", () => {
     const path = "/P/"+code(1);
     expect((await call(cards,"POST","/api/bench",'{}',form)).status).toBe(404);
     expect((await call(cards,"GET",path,undefined,form)).text).not.toContain("<form");
+    expect((await call(cards,"GET",path,undefined,form)).text).toContain("Report this piece");
     expect(JSON.parse((await call(sidebar,"GET","/api/shop")).text).bench).toBe(true);
     const recovery = await serve(shopHandler(root,{parts,send:true,phoneOrigin}));
     expect(JSON.parse((await call(recovery,"GET","/api/shop")).text).bench).toBeUndefined();
@@ -648,6 +720,28 @@ describe("phone reports", () => {
     expect(JSON.parse((await admin("refresh")).text).reports[code(1)].state).toBe("Broken");
     await admin("revoke");
     expect((await call(cards,"POST",path,update,auth)).status).toBe(403);
+  });
+
+  it("clears a flag from the sidebar back to Open, keeping its note and the history, and refuses what is not flagged", async () => {
+    const parts = partsStore(join(dir,"clear"));
+    const phoneOrigin = "http://shop.local:8765";
+    const phones = phoneAccess();
+    const sidebar = await serve(shopHandler(root,{parts,phones,send:true,phoneOrigin}));
+    const cards = await serve(shopHandler(root,{parts,phones,direct:true,phoneOrigin}));
+    await parts.send(job([part(1,{state:"Planned"})],{phone:phoneOrigin}));
+    await parts.send(job([part(2,{state:"Confirmed"})],{job:"Bath",phone:phoneOrigin}));
+    await parts.report("Kitchen",code(1),(await parts.find(code(1)))!.sent,"","Broken","Chipped edge");
+    const admin = (body: object) => call(sidebar,"POST","/api/bench",JSON.stringify(body));
+    const cleared = await admin({action:"clear",job:"Kitchen",scan:code(1)});
+    expect(cleared.status).toBe(200);
+    expect(JSON.parse(cleared.text).reports[code(1)]).toMatchObject({state:"Open",note:"Chipped edge"});
+    expect((await parts.find(code(1)))!.report!.state).toBe("Open");
+    expect(JSON.parse((await admin({action:"history",job:"Kitchen"})).text).entries.map((e: { state: string }) => e.state)).toEqual(["Open","Broken"]);
+    expect((await admin({action:"clear",job:"Bath",scan:code(1)})).status).toBe(409);
+    expect((await admin({action:"clear",job:"Bath",scan:code(2)})).status).toBe(409);
+    expect((await admin({action:"clear",job:"Kitchen",scan:"nope"})).status).toBe(409);
+    expect((await admin({action:"clear",job:"Kitchen"})).status).toBe(409);
+    expect((await call(cards,"POST","/api/bench",JSON.stringify({action:"clear",job:"Kitchen",scan:code(1)}))).status).toBe(404);
   });
 
   it("preserves exact-piece reports on resend, rejects stale forms and never transfers a report to a replacement", async () => {

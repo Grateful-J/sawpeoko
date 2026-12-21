@@ -16,6 +16,20 @@ export function problemAt(findings,index) {
   return {errors,issue,n,original:findings.indexOf(issue)};
 }
 
+/** How many of the check's lines the panel shows before its "Show more" button. */
+export const LINES = 12;
+
+/** The check's lines as the panel shows them, each with its place in the whole list (its buttons are named by it): as they come while they all
+ * fit, else what is wrong first, so a note about a gap never pushes a warning out of sight. `more`: how many are behind the button.
+ * @param {Finding[]} findings @param {boolean} all @returns {{ lines: { f: Finding, k: number }[], more: number }} */
+export function shown(findings,all) {
+  const lines = findings.map((f,k)=>({f,k}));
+  if (lines.length<=LINES) return {lines,more:0};
+  const worst = {error:0,warning:1,info:2};
+  lines.sort((a,b)=>worst[a.f.tone]-worst[b.f.tone] || a.k-b.k);
+  return {lines:all?lines:lines.slice(0,LINES),more:lines.length-LINES};
+}
+
 /** @param {Room} room @param {Cab[]} cabs @param {Finding} issue */
 export function locate(room,cabs,issue) {
   const {spot={},fix} = issue;

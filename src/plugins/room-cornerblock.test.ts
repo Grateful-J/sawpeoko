@@ -20,23 +20,23 @@ const say = (m: number) => `${Math.round((m / IN) * 100) / 100} in`;
 const settle = () => new Promise((r) => setTimeout(r, 0)).then(() => new Promise((r) => setTimeout(r, 0)));
 const UPPERS = { depth: 12 * IN, height: 39 * IN, bottom: 54 * IN };
 
-function stand(room: Room, cabs: Cab[] = [], on = true, proj = project()) {
+function stand(room: Room, cabs: Cab[] = [], on = true, proj = project(), over: object = {}) {
   const box = (c: Cab) => ({ ...c, width: c.max[0] - c.min[0], depth: c.max[1] - c.min[1], height: c.max[2] - c.min[2], world: { linear: c.world.linear, translation: c.min } });
   const here = { room, cabs, hung: [] as Filler[], pieces: [] as Piece[] };
   const asks: [string, Record<string, unknown>][] = [];
   const notes: [string, string | undefined][] = [];
   const planned: Corner[] = [];
-  const at = () => ({ draft: defaults(false), project: proj, metric: false, say, others: here.cabs.map(box) as never[], fillers: [], taken: new Set<string>() });
+  const at = () => ({ draft: { ...defaults(false), ...over }, project: proj, metric: false, say, others: here.cabs.map(box) as never[], fillers: [], taken: new Set<string>() });
   const c = createCorner({
     ask: async (_plugin, request, data) => {
       asks.push([request, data as Record<string, unknown>]);
       if (!on) throw new Error("It is not enabled.");
       if (request === OFFERS) return voidOffers(data, at());
       const p = planMakeVoid(data, at());
-      const q = data as Filler & { front: { at: [number, number]; dir: [number, number]; width: number }; hang: { bottom: number; height: number; open?: true } };
+      const q = data as Filler & { front: { at: [number, number]; dir: [number, number]; width: number }; hang: { bottom: number; height: number; open?: true; pull?: number } };
       here.cabs = here.cabs.filter((x) => !p.gone.some((g) => g.id === x.id));
       here.hung = [{ id: 70, name: p.name, by: q.by, outline: q.outline, wall: q.wall, width: q.front.width, at: q.front.at, dir: q.front.dir, turn: q.turn, fillers: q.fillers, shelves: q.shelves, hinge: q.hinge,
-        height: q.hang.bottom + q.hang.height, proud: 0.02, bottom: q.hang.bottom, tall: q.hang.height, open: !!q.hang.open, leaves: p.leaves, ...(p.ask.inside ? { inside: p.ask.inside } : {}), ...(p.slide ? { slide: p.slide } : {}) }];
+        height: q.hang.bottom + q.hang.height, proud: 0.02, bottom: q.hang.bottom, tall: q.hang.height, open: !!q.hang.open, leaves: p.leaves, ...(p.ask.inside ? { inside: p.ask.inside } : {}), ...(p.slide ? { slide: p.slide } : {}), ...(p.pulled ? { pull: q.hang.pull, pulled: p.pulled } : {}) }];
       return { id: 70, name: p.name, info: p.info };
     },
     notify: (t, k) => void notes.push([t, k]), fmt: say, redraw: () => {}, refresh: () => {}, metric: () => false, now: () => here, uppers: () => UPPERS,
@@ -262,7 +262,7 @@ describe("one that stands", () => {
     await settle();
     expect(of("cornerHead").text).toMatch(/^Corner upper 1 · 25\.25 in along walls [12] and [12]$/);
     expect(of("cornerMake")).toMatchObject({ label: "Update it", disabled: false });
-    expect(of("cornerFront").options).toHaveLength(2);
+    expect(of("cornerFront").options).toHaveLength(3);
     c.change("cornerShelves", "4", null);
     await settle();
     await c.press("cornerMake");
@@ -438,5 +438,140 @@ describe("what is on each level", () => {
     x.c.selected(x.here.hung, 70);
     await settle();
     expect(levels(x)).toEqual([S, S, S]);
+  });
+});
+
+// Each plans whole cabinets over and over: under a second here, and over three on a busy GitHub runner.
+describe("a pull-out under the door", { timeout: 20_000 }, () => {
+  const at = (room: Room) => { const { wall, other, right } = upper(room); return { wall, other, right }; };
+  const started = async (room: Room, cabs: Cab[] = [], line?: number) => {
+    const x = stand(room, cabs);
+    x.c.start(at(room));
+    x.c.change("cornerFront", "pull", null);
+    if (line !== undefined) x.c.change("cornerPull", null, line * IN);
+    for (let i = 0; i < 6; i++) await settle();
+    return x;
+  };
+  const made = (x: ReturnType<typeof stand>) => x.asks.filter((a) => a[0] === MAKE).at(-1)![1] as unknown as { hang: { pull?: number }; inside?: string[]; shelves: number };
+  const buttons = (x: ReturnType<typeof stand>) => x.fields().filter((f) => f.type === "button").map((f) => f.label);
+
+  for (const hand of [1, -1] as Hand[]) it(`${hand === 1 ? "" : "in a mirror, "}its front runs on from the microwave's top, and both it and the door clear the microwave`, async () => {
+    const x = await started(kitchen(hand));
+    expect(x.of("cornerFront").value).toBe("pull");
+    // The hood of this kitchen: 36 in range, 19 in gap, 17 1/16 in tall; the cabinet hangs at 54 in.
+    expect(inches(x.of("cornerPull").value)).toBeCloseTo(36 + 19 + 17.0625 - 54, 6);
+    expect(x.of("cornerSays").text).toBe(`14.75 in door, hinged on the ${hand === 1 ? "right" : "left"}, over a pull-out 10.25 in x 14 in inside. It opens past the hood with 0.71 in to spare.`);
+    expect(x.of("cornerSays").more).toContain("The pull-out has two open levels, each 7.38 in high");
+    // The shelf between them is the floor behind the door, so it is not counted; and the pull-out has the bottom level.
+    expect(x.of("cornerShelves")).toMatchObject({ label: "Shelves behind the door", value: "2" });
+    expect(x.of("cornerShelves").options!.map((o: { label: string }) => o.label)).toEqual(["0", "1", "2", "3", "4", "5"]);
+    expect(x.fields().filter((f) => f.id?.startsWith("cornerLevel_")).map((f) => [f.label, f.value])).toEqual([["Over the pull-out", "turntable"], ["Level 3", "turntable"]]);
+    await x.c.press("cornerMake");
+    expect(x.notes).toEqual([["Made Corner upper 1.", undefined]]);
+    expect([made(x).inside, inches(made(x).hang.pull)]).toEqual([["pullout", "turntable", "turntable"], expect.closeTo(18.0625, 6)]);
+    expect(x.c.findings(x.here.hung, true)).toEqual([]);
+    // By hand: the front comes straight out at 45 degrees, its microwave end at least 1/4 in from the microwave's near front corner.
+    const f = x.here.hung[0];
+    const corner = [hand * 25.75, 16.5].map((v, k) => v * IN - f.at[k]);
+    const along = corner[0] * f.dir[0] + corner[1] * f.dir[1];
+    const end = hand === 1 ? f.pulled!.x0 - along : along - f.pulled!.x1;
+    expect(inches(end)).toBeGreaterThanOrEqual(0.25 - 1e-6);
+    expect(inches(end)).toBeLessThan(0.6);
+  });
+
+  it("with nothing beside it to run on from, it starts at 18 in and no more than half the cabinet", async () => {
+    const free = { ...kitchen(1), appliances: [] };
+    // Nor does one that hangs level with it, or one higher but away from the corner.
+    const x = await started(free, [hung(1, "A", 26, 20), { ...hung(1, "B", 60, 20), min: [60 * IN, 0, 70 * IN] }]);
+    expect(inches(x.of("cornerPull").value)).toBeCloseTo(18, 6);
+    x.c.change("cornerHeight", null, 30 * IN);
+    expect(inches(x.of("cornerPull").value)).toBeCloseTo(15, 6);
+    // Typed, it stays.
+    x.c.change("cornerPull", null, 17 * IN);
+    x.c.change("cornerHeight", null, 36 * IN);
+    expect(inches(x.of("cornerPull").value)).toBeCloseTo(17, 6);
+    await settle();
+    await x.c.press("cornerMake");
+    expect(inches(made(x).hang.pull)).toBeCloseTo(17, 6);
+  });
+
+  it("with no microwave drawn it runs on from the bottom of the cabinet over the microwave's place", async () => {
+    const x = await started({ ...kitchen(1, "nothing") }, [{ ...hung(1, "O1", 25.75, 30), min: [25.75 * IN, 0, 72.0625 * IN] }]);
+    expect(inches(x.of("cornerPull").value)).toBeCloseTo(18.0625, 6);
+    expect(x.of("cornerMake").disabled).toBe(false);
+  });
+
+  for (const [line, why, fix] of [[4, /^The pull-out is too short/, 5.5], [27, /pull hole .* fixed shelf/, 26], [38, /^No room is left for a door/, 30], [60, /^Say how tall/, 30]] as [number, RegExp, number][])
+    it(`${line} in high cannot be made: it says why, with the nearest that can on a button`, async () => {
+      const x = await started(kitchen(1), [], line);
+      expect(x.of("cornerWhy").text).toMatch(why);
+      expect(x.of("cornerMake").disabled).toBe(true);
+      expect(buttons(x)).toContain(`Make the pull-out ${fix} in high`);
+      await x.c.press("cornerLineFix");
+      await settle();
+      expect(x.of("cornerWhy")).toBeUndefined();
+      expect(x.of("cornerMake").disabled).toBe(false);
+    });
+
+  it("where no height can be made, one press makes it one wide door", async () => {
+    // Its half inch sheet is thinner than the runners take.
+    const x = stand(kitchen(1), [], true, project(), { drawerThickness: V20.box });
+    x.c.start(at(kitchen(1)));
+    await settle();
+    const before = x.asks.length;
+    x.c.change("cornerFront", "pull", null);
+    for (let i = 0; i < 6; i++) await settle();
+    expect(x.of("cornerWhy").text).toMatch(/takes drawer sides/);
+    expect(buttons(x)).toEqual(["One wide door instead", "Make it", "Cancel"]);
+    // Once, once more for the height as it is, and once for six others: the same answer to all is not about the height.
+    expect(x.asks.length - before).toBe(3);
+    await x.c.press("cornerDoorFix");
+    await settle();
+    expect(x.of("cornerFront").value).toBe("door");
+    expect(x.of("cornerMake").disabled).toBe(false);
+    await x.c.press("cornerMake");
+    expect([made(x).inside, "pull" in made(x).hang]).toEqual([["turntable", "turntable", "turntable"], false]);
+  });
+
+  it("kept when the cabinet is changed, and taken out again by choosing one wide door", async () => {
+    const x = await started(kitchen(1), [], 17);
+    await x.c.press("cornerMake");
+    x.c.selected(x.here.hung, 70);
+    await settle();
+    expect([x.of("cornerFront").value, inches(x.of("cornerPull").value)]).toEqual(["pull", expect.closeTo(17, 6)]);
+    // Its first shelf is the pull-out's lid: it cannot be taken away.
+    x.c.change("cornerShelves", "0", null);
+    x.c.change("cornerLevel_1", "shelf", null);
+    await settle();
+    expect(x.of("cornerShelves").value).toBe("1");
+    await x.c.press("cornerMake");
+    expect([made(x).inside, made(x).shelves]).toEqual([["pullout", "shelf"], 1]);
+    x.c.selected(x.here.hung, null);
+    x.c.selected(x.here.hung, 70);
+    await settle();
+    x.c.change("cornerFront", "door", null);
+    await settle();
+    await x.c.press("cornerMake");
+    expect(["inside" in made(x), "pull" in made(x).hang]).toEqual([false, false]);
+  });
+
+  it("the check finds one that no longer comes out, and one press makes it fit; a neighbour's pull in its way is named", async () => {
+    const x = await started(kitchen(1));
+    await x.c.press("cornerMake");
+    const was = x.here.hung[0].pulled!;
+    // The microwave's front an inch and a half further out: the door still swings past it, the pull-out does not.
+    x.here.room = { ...x.here.room, appliances: x.here.room.appliances!.map((a) => ({ ...a, hood: a.hood && { ...a.hood, depth: 17.25 * IN } })) };
+    const found = x.c.findings(x.here.hung, true);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ tone: "error", text: "Corner upper 1: its pull-out meets the hood on its way out.", fix: { kind: "corner", cab: 70 } });
+    await x.c.refit(x.here.hung, 70);
+    expect(x.c.findings(x.here.hung, true)).toEqual([]);
+    expect(inches(x.here.hung[0].pulled!.x0 - was.x0)).toBeGreaterThan(0.2);
+    expect(made(x).inside).toEqual(["pullout", "turntable", "turntable"]);
+    // A pull on the window's side, in the front's way.
+    const mid = x.here.hung[0];
+    const spot = [0, 1].map((k) => mid.at[k] + mid.dir[k] * mid.width / 2 + (k ? -mid.dir[0] : mid.dir[1]) * 4 * IN);
+    x.here.cabs = [{ ...onWindowWall(1, "P1", 24, 20), min: [200, 200, 54 * IN], max: [201, 201, 93 * IN], fronts: undefined, pulls: [{ min: [spot[0] - 0.01, spot[1] - 0.01, 60 * IN], max: [spot[0] + 0.01, spot[1] + 0.01, 66 * IN] }] }];
+    expect(x.c.findings(x.here.hung, true)[0]).toMatchObject({ tone: "error", text: "Corner upper 1: its pull-out meets P1's pull on its way out. Hinge that door on the corner side.", fix: { kind: "hinge", what: "P1" } });
   });
 });

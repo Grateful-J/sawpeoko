@@ -1,0 +1,155 @@
+# What the owner has decided
+
+**Read this before you ask the owner anything.** If the answer is here, do not ask again: build to it. If the owner decides something new, add it here the same day, with the date, in the pull request that acts on it.
+
+Each line is a decision the owner made, in their words where they are short. "My reading" marks what an agent took from their words and they have not confirmed.
+
+Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
+
+## The rule above the others
+
+- **Every piece is made by a cabinet setting, cut and drilled on the CNC, with how it attaches.** "Just drawing it in cad does me no good, if I dont know how it attaches, or how it is assembled." "I want 99.99% of this to be cut and planned on the CNC." (2026-12-20)
+- **By hand, two things only:** a piece too big for the 48 x 48 in bed (track saw), and laminating a face that is seen. (2026-12-20)
+- **Nothing is hand-drawn.** A loose rectangle in a kitchen is a defect. If no setting makes a piece, the setting is the work. The assembly check lists such pieces under **Manual fit**; a kitchen is not ready while that list has anything in it. (2026-12-20)
+- **Never a flip.** Every cut on a part is from one face. "I absolutely positively do not want to have to flip it." (2026-12-13)
+- **Nothing made up.** Joints, gaps and holes come from a source the owner can see, or are asked first with a picture. No joinery code before the research is read. (2026-12-13)
+- **A design choice is asked first, with a picture, not told afterwards.** (2026-12-20, after 12 cabinets were given loose 3/4 in backs nobody asked for)
+- **Do not re-invent the wheel.** "Your questions have me thinking you are re-inventing the wheel." (2026-12-20) Where the trade or a maker's guide has a standard way, or the app already has a setting for it, use that and say so in one line: do not ask. Ask the owner only for what only they can give: a measurement, a look at something, a choice between two finished results that no standard settles.
+- **The track saw is only for pieces too long for the bed.** "I want to make sure that everything cut from this project is via cnc and only large pieces are from track saw." (2026-12-20) The 2x4 ladder bases (below, 2026-12-03) are cut on the miter saw; the owner was told so the same day and has not changed that.
+
+## How a cabinet is built
+
+- **Carcass joint:** blind dados, glued, held with clamps or brads. Screws in a dado are not the default. (2026-12-13)
+- **Backs:** 1/4 in, in a groove, the cabinet hung on its nailers. Every cabinet, uppers and shallow bar cabinets too. (2026-12-20: "I thought the backs were all 1/4 and we fasten via nailers?")
+- **The groove for a thin back:** "choose the largest bit possible that keeps the fits accurate and easy to assemble." The owner has a 1/8 in and a 1/16 in down-cut for this. (2026-12-20)
+- **Drawer and tray boxes:** the original box: walls butted between the sides, bottom in blind grooves. "The drawer box should be made with blind dados, so that I can easily CNC it." (2026-12-20) The **step in the sides** was built and turned down for machine time: "thats hours of extra machine time." (2026-12-13) My reading: "blind dados" here is the bottom's stopped groove, not a corner joint.
+- **Drawer faces:** fixed to the box through holes the CNC drills (**Match drawer faces**). (2026-12-20, not cut yet)
+- **Edge pulls (Goldenwarm, 128 mm):** "the shallow depth goes inside, and the deep handle goes on the outside of the drawer face." (2026-12-20)
+- **Fillers and end panels:** real parts of the cabinet beside them, with their screw holes drilled on the CNC, to "whatever is the industry standard". (2026-12-20)
+- **Hardware holes are on by default** once a hole pattern has passed on scrap. Find the maker's drawing before saying "by hand". (2026-12-16)
+- **Base:** ladder bases of 2x4 lumber, no toe kicks, project-wide. (2026-12-03)
+- **A cabinet's typed width is its finished width**, laminate included. Depth is the box. (in [AGENTS.md](../AGENTS.md))
+- **The floor is the ladder's top or 0**, never a height someone clicked. (2026-12-05)
+
+## Stock and finish
+
+- **Boxes:** prefinished 3/4 in birch. **Doors and drawer faces:** bought already laminated on both faces. (2026-12-16)
+- **Laminate by hand:** on sides a client sees and on the uppers' bottoms, after the box is square. Never the tops. From 4 x 10 ft sheets, glued on and flush trimmed; there is no matching edge band. (2026-12-13)
+- **Drawer and tray box sheet: 5/8 in**, bought for these boxes. (2026-12-20; caliper reading still wanted)
+- **Measured sheets** are in [AGENTS.md](../AGENTS.md) and [HARDWARE-TESTS.md](HARDWARE-TESTS.md#v20-stock). Never assume a nominal thickness.
+- **Grain is free by default:** parts turn to fit, to use the fewest sheets. (2026-12-15)
+
+## The machine, bits and holding
+
+- **Machine:** Shapeoko 5 Pro 4 x 4, VFD spindle. Sheets are 48 x 48 in.
+- **Largest bit that works, fewest bit changes.** The 1/8 in bit only for fine detail a client sees, or where a 1/4 in bit does not fit. (2026-11-29, 2026-12-04)
+- **The owner's 1/4 in bit is the Carbide #201**, an up-cut. Do not ask again whether they own a 1/4 in bit. (2026-12-05)
+- **Small bits in hand:** 1/8 in down-cut and 1/16 in down-cut. (2026-12-20)
+- **Say the machine time and the bit before proposing a cut change.** More time needs the owner's yes first. (2026-12-13)
+- **Nesting:** fewest sheets and loads first; never less than 1/2 in at a sheet's edge, because a sheet can sit 1/2 in out of square. (2026-11-30)
+- **Holding:** tabs by default. (2026-12-15, not cut yet)
+- **The thin skin left under outlines** is cleaned up with a flush-trim bit. The files go 0.5 mm past the sheet; do not raise it. (2026-11-30)
+- **No scrap in hand yet** (2026-12-20): a scrap trial cannot be asked for until there is.
+
+## Hardware in hand
+
+- 70 Blum 71B3550 hinges and 70 173L8100 plates; 18 pairs of TANDEM 563H5330B 21 in runners; 18 T51.1901 locking devices each hand; one Rev-A-Shelf Value Line 4VLWCSC-1550DM-1 waste pull-out. (2026-12-03, in [ROADMAP.md](ROADMAP.md))
+- **Install screws:** 100 #8 x 2 1/2 in washer-head cabinet screws. (2026-12-20)
+- **Turntable bearings:** Triangle flat square lazy Susan, 6 in, 5/16 in thick, 500 lb, from Woodcraft. No drawing came with them. (2026-12-20)
+
+## Screens, words and pictures
+
+- **Short screens:** a few words, the control and the answer first, reasons under "Why?". Fix a layout in place of warning about it; one button when the app knows the fix. (in [AGENTS.md](../AGENTS.md))
+- **Set once per project**, with an override on the cabinet. A new option is a choice in a list that exists, not a new menu. (2026-12-05)
+- **One flow, no menu inside a menu.** Buttons for one job sit together where you click. (2026-12-05)
+- **On a phone, pictures first:** where the part goes, then the step, one line of words, the rest folded. "Its a phone its meant to be concise." (2026-12-19)
+- **Every part in the catalogue has a phone picture and step by step.** (2026-12-20)
+- **Hardware instructions are too wordy:** simplify them. (2026-12-20)
+- **Plain shop words.** "Front wall of the drawer box", not "sub-front". Show the whole part first, then a close-up. Research keys stay in `docs/research`, never on a screen. (2026-12-13)
+- **When waiting on the owner, say exactly what is needed:** the action, the path, the steps, what right looks like, what to send back.
+
+## Phones and Home Assistant
+
+- A scan opens **the part's card**, with its status and a note. (2026-12-18)
+- **A phone's Broken puts the piece in the recut queue.** (2026-12-20; built as one press at the computer. The owner may still ask for automatic.)
+- **One Home Assistant release when all the fixes are in**, not one per fix. (2026-12-20)
+- **No test or preview server is left running** after a job.
+
+## Plugins
+
+- **A plugin may not save an .svg file.** (2026-12-20)
+
+## The kitchen being built (V24)
+
+The questions these answer, with pictures, are in the owner's `Kitchen-V24-questions/questions.md`. Their answers, 2026-12-20:
+
+| # | About | Decided |
+|---|---|---|
+| 1 | Replacing the 12 loose backs | 1/4 in in a groove, on nailers. See item 5 for O1 |
+| 2 | Filler screw holes | drilled on the CNC, to the industry's standard |
+| 3 | The 6 1/2 in space behind the dishwasher end | closed: E1 is made deeper. "Id rather have the usable space." Nothing is in the space; the pipes come in to the right of the dishwasher |
+| 4 | The panel beside the range | the whole panel if the countertop needs it for support, otherwise a 4 in filler |
+| 5 | The cabinet over the microwave (O1) | nailers at the top and above the open bay, a 1/4 in back behind the storage only |
+| 6 | Drawer faces on C1, C2, F1 | holes on the CNC; the box as in "How a cabinet is built" |
+| 7 | Drawer and tray sheet | 5/8 in |
+| 8 | Turntable bearing | the Triangle 6 in bearing above |
+| 9 | Install screws on the shopping list | yes, the #8 x 2 1/2 in washer-heads |
+| 10 | Plugins saving .svg | refused |
+
+### Where the work for these answers stands (2026-12-20)
+
+So nobody builds one twice. "In dev" means merged, not cut.
+
+| # | State |
+|---|---|
+| 1 | **Settings available, and used in the copy** (below) for the 12 cabinets. See the V23 back inventory below. A dry run with both nailers produced a back and two nailers for each of the 12 cabinets at both laminate limits. The 5.40 mm back fits a 5.8 mm groove routed with the 1/8 in down-cut. |
+| 2 | **In dev** (PR 257): "Drill the fillers' screw holes" under Ends, fillers and openings. 5 mm through the side, in line with the middle of the filler's edge; 2 up to 24 in, 3 up to 36 in, 4 above. The app's filler stands flush with the **carcass front**, as the picture the owner answered showed; V23's hand-drawn ones stand in the door plane |
+| 3 | E1 deeper is a depth setting. **Not built:** a setting that makes the dishwasher's far end panel and says how it is held |
+| 4 | **Not built:** a panel wider than a filler, with a cleat on the wall. Countertop makers' support rules are in `docs/research/peninsula-seating-hood-bench-sources.md` |
+| 5 | **Not built:** a nailer above a section, and a back that stops there |
+| 6 | The setting exists (Match drawer faces). **Not tried** with the 5/8 in sheet. The 11.60 mm box test file is for earlier stock. Wait for the 5/8 in reading and recheck pull clearance and face holes |
+| 8 | The maker's drawing is read (`docs/research/turntable-bearings.md`). **Not built:** the holes |
+| 9 | **Not built** |
+| 10 | **In dev** (PR 254) |
+
+#### V23 back inventory for the conversion
+
+- **12 loose backs** (objects 319–330). Replace each with a grooved back and both nailers. B1, D1, D2, L1 and P1 already have both nailers. Enable both on E1, E2, E3, J1, K1, M1 and N1.
+- To keep the same outside depth, add the depth occupied by the removed back to the box. Each loose back occupies 18.288 mm (0.720 in) in V23. This is a model dimension only. Use measured stock for the new parts. Account for E1's extra depth in item 3 separately.
+- **O1** has two loose rails (objects 311 and 312) and no loose back. Keep the microwave bay open. Follow item 5 for the storage above it. Q1's structural backs are separate from this conversion.
+
+Also in dev from the same day: phone reports and Recut (PRs 251, 253); shorter hardware guides (258); by-hand steps that say how a piece attaches, and a test that every catalogue cabinet has a step, a picture and a place for every piece on the phone (259). Cut-to-space cabinets (corner uppers, void fillers) on the phone (261) and a line with one button when a file's plugins are off (262) are in dev too. Base frames still have no phone card. Nothing from that day has been cut, and the Home Assistant app has not been released with any of it.
+
+**Kitchen-V24 is part made** (2026-12-20): the owner's `Desktop/Kitchen-V24/Kitchen-V24-so-far.shz`, made from V23 through the app's own panels and its Move tool, nothing drawn. In it: the 12 backs in grooves, each box 0.720 in deeper and slid back so its front stays put; both nailers on E1, E2, E3 and N1 (the five uppers had them); 8 fillers as cabinet settings with their screw holes (A1 left 2 1/2 in, B1 both sides 2 1/2, D1 left 1 1/2, J1 right and K1 left 2 1/4, N1 right and E1 left 3 7/16); every ladder base set to lumber (V23 had them saved as plywood strips); M1 and N1 on one ladder; 22 of the 28 loose rectangles deleted. Every cabinet stands where V23 had it. It nests 415 of 415 pieces (347 on the CNC, 1 on the track saw, 67 of 2x4) on 65 sheets (33 of 3/4 in plain where V23 had 37, 16 of 1/4 in where V23 had 10) and 15 boards. Check assembly: 52 items where V23 had 86. **Still loose in it:** the dishwasher end and its return, the two returns (F1, G2) and O1's two rails: 3, 4 and 5.
+
+What making it found, for whoever goes on:
+
+- **Both nailers make J1, K1 and M1 uppers.** `heightKind` (plugins/cabinet-generator/project.js) reads a cabinet with a full top and nailers top and bottom as a wall cabinet. Tried on a copy: the room check says each "stands on the floor: an upper hangs at 54 in", and M1 is lifted 1 mm for laminate under it. E1, E2, E3 and N1 have stretcher tops, stay bases and took both nailers. So J1, K1 and M1 have no nailers in the copy: a base with a full top needs a nailer that does not change what it is. Not built.
+- **The measured sheets are not in the kitchen's Project setup.** It holds 18.288 mm (0.720 in) for the plain birch, 12 mm for drawer boxes and 6 mm for backs; the measured sheets are 18.45 and 5.40 mm, and the boxes are now 5/8 in. A back set to 5.40 mm on its cabinet alone is reported by Check assembly ("Check duplicate tag, solid, glue-up or stock thickness": the 1/4 in sheet in the nest is still 6 mm), so the copy's backs are left at the project's 6 mm. Set in Project setup and the sheet's thickness, before anything is cut. Not done: it alters every part.
+- **A new filler pushes the cabinets after it along the row.** Add the filler, then slide the pushed cabinets back by its width with the Move tool (select them together, so a ladder under two of them stays whole). A left filler moves its own cabinet over by its width too.
+- **A deeper box grows forward.** Slide it back by the same amount.
+- **The 1 1/4 in strips on C2's and D2's ends were left out.** D2's end is laminated and the strips reach no wall. Taken by default; the owner can overrule.
+- **Check assembly reported every part of a moved cabinet** (fixed, PR 265).
+- **Not fixed yet, both in the checks, neither in the wood:** (a) the room check says E1 and K1 overlap. They do not: E1's corner strip stops 1 mm short of K1's blind panel; the check measures K1 out to its pull. N1 and J1, the same corner mirrored, are not reported. (b) A ladder under a corner strip is reported either way: run under the strip, the check counts the next cabinet (its pull overhangs the ladder by 3/4 in) as standing on it; with that end set back (Rows and base frames, Ends), the check says the ladder is 3 in short. `src/plans/frames.ts` compares a ladder with the cabinets' whole boxes, pulls included, and does not read the ladder's Ends.
+- **A filler on a cabinet with laminate under it** reaches 1 mm lower than the box, and the room check then takes the cabinet's bottom 1 mm lower again: B1 reads 71.21 in up where the fridge wants 71.25. The filler should stop at the box's bottom.
+
+## Still wanted from the owner
+
+Ask for these once, exactly, and tick them off here when they come:
+
+- [ ] Caliper reading of the **5/8 in box sheet**, in three places.
+- [ ] Their look at the **phone cards on a real phone**.
+- [ ] **Bit change time** with the spindle (the app starts at 4 minutes, a guess).
+- [ ] The window trim's width beside P1, and that the two blocks are in the wall behind it.
+
+### Taken by default, not asked (2026-12-20)
+
+After "you are re-inventing the wheel", these seven were taken off the list above and settled the standard way. The owner can overrule any of them; nobody asks.
+
+- **Holes the 1/8 in bit cannot finish** (its flutes are 15 mm; a 5 mm hole through 3/4 in is bored 14 mm): finished with a hand drill, as pull holes are today. A longer bit, if bought, is a bit setting.
+- **The dishwasher's end panel:** a cleat on the wall, brackets to the floor, the countertop screwed down into it.
+- **The 1 1/4 in strips on C2's and D2's ends:** left out. The end is laminated; the strips reach no wall.
+- **The outlet and duct behind O1:** not needed. With answer 5 the bay is open at the back.
+- **The turntable bearing's holes:** to the maker's drawing (`docs/research/turntable-bearings.md`).
+- **"( measure here: )" in answer 3:** not needed. The space is empty.
+- **The drawer box:** the original box, as "How a cabinet is built" says above.

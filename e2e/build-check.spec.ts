@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { readPdf } from "../src/cutlist/pdf";
 import { expect, test } from "@playwright/test";
-import { fld, generate, panel, start } from "./kitchen";
+import { at, solids } from "./helpers";
+import { fld, generate, panel, selectCabinet, start } from "./kitchen";
 
 test("check a nested base and step through the installed pieces", async ({ page }) => {
   await start(page);
@@ -61,4 +62,55 @@ test("print drawer findings and prevent an empty checklist", async ({ page }) =>
   expect(subset).toContain("No through holes in box front");
   expect(subset).toContain("After assembly");
   expect(lines).not.toMatch(/Clamp with the pull installed/i);
+});
+
+test("a cabinet moved with the Move tool still checks clean, and a part pulled out of place in it does not", async ({ page }) => {
+  await start(page);
+  await fld(page, panel, "preset").selectOption("base");
+  await generate(page, "Base 1");
+  const least = async () => Math.min(...(await solids(page)).map((s) => s.min[0]));
+  const x0 = await least();
+  // Move the cabinet 30 in along red, typed: start anywhere, lock the axis, point the way.
+  const move = async (d: number) => {
+    await page.keyboard.press("m");
+    const [x, y] = await at(page, [12, 11.6, 20]);
+    await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.click(x, y);
+    await page.keyboard.press("ArrowRight");
+    const [x2, y2] = await at(page, [12 + d + 4, 11.6, 20]);
+    await page.mouse.move(x2, y2, { steps: 6 });
+    await page.keyboard.type(String(d));
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Space");
+  };
+  await selectCabinet(page, "Base 1");
+  await move(30);
+  await expect.poll(least).toBeCloseTo(x0 + 30, 3);
+  const check = page.getByRole("dialog", { name: "Check assembly" });
+  const run = async () => {
+    await page.getByRole("tab", { name: "Cut list" }).click();
+    // The nest stays open the second time round.
+    const open = page.getByRole("button", { name: "Nesting ›" });
+    if (await open.count()) await open.click();
+    await page.getByRole("button", { name: "Check assembly…" }).click();
+    await expect(check.getByText("Nested parts matched")).toBeVisible();
+  };
+  await run();
+  // Every part of the moved cabinet is where its plan has it: nothing to review.
+  await expect(check.getByText("No discrepancies found in the checks run")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(check).toHaveCount(0);
+  // Open the cabinet and pull one part 2 in out of place: that part is reported, by name.
+  const [cx, cy] = await at(page, [12 + 30, 11.6, 20]);
+  await page.mouse.dblclick(cx, cy);
+  await page.getByRole("tab", { name: "Outliner" }).click();
+  const unfold = page.getByRole("button", { name: "Unfold Base 1" });
+  if (await unfold.count()) await unfold.click();
+  await page.locator(".outline li .label", { hasText: /^Left side$/ }).first().click();
+  await move(2);
+  await page.keyboard.press("Escape");
+  await run();
+  await expect(check.getByText("Check part orientation or changed location against its cabinet.").first()).toBeVisible();
+  await expect(check.getByText(/Base 1 · Left side/).first()).toBeVisible();
 });

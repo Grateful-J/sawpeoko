@@ -14,6 +14,10 @@ export function inset(l: Line, k: number): Line;
 export function area(p: V2[]): number;
 export function inside(p: V2[], x: V2, tol?: number): boolean;
 export function outlineProblem(p: V2[]): string;
+/** The corners `k` inside each upright's outer face, from the front's right end round to its left. */
+export function corners(o: Shape, k: number, posts: { left: number; right: number }): V2[];
+/** The smallest square-cornered piece that covers these places, one side along one of `dirs`: its longer side, then its shorter. */
+export function blankOf(p: V2[], dirs: V2[]): V2;
 export function uprightsOf(o: Shape, posts: { left: number; right: number }): Upright[];
 export function footOf(u: Upright, t: number): V2[];
 export function reach(o: Shape, depth: number): { left: number; right: number };

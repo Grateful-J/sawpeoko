@@ -10,6 +10,16 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 
 [Check assembly and print ladder cuts](docs/BUILD-CHECK.md) · [Track cuts and assembly](docs/PROGRESS.md) · [Share and back up a project](docs/HOME-ASSISTANT.md#one-project-for-the-shop)
 
+## New on 2026-12-21
+
+Home Assistant version **2026.12.21.0858** ([release notes](https://github.com/Grateful-J/sawpeoko/releases/latest)). Nothing new that cuts has been cut yet: simulate it and test on scrap first.
+
+- **Corner uppers:** one deep cabinet with one wide door across a corner, with turntables, slide-out trays or a pull-out below the door.
+- **Fillers:** the router can drill their screw holes in the cabinet's side.
+- **Phone:** corner uppers and fillers now have part cards. A piece marked Broken goes to the recut queue in one press.
+- **Instructions:** hardware guides in a few words a step, and every by-hand piece says how it attaches.
+- **Checks:** wall studs are read right, and moving a cabinet no longer makes Check assembly report false faults.
+
 ## The shop it is built for
 
 - **Machine:** Carbide 3D Shapeoko 5 Pro, 4 x 4 bed. It has run a Carbide Compact Router, and now has the 65 mm VFD spindle ([first-day sheet](docs/SPINDLE.md)).
@@ -36,16 +46,20 @@ Sawhorse draws furniture and lays its parts out on sheets. Going from there to a
 5. **Files for the machine:** one Carbide Create file per sheet, with every toolpath already set; a job sheet with the bit, speed and order; and a run sheet for the day.
 6. **Paper:** an install plan for each wall, an assembly sheet for each cabinet, and a shopping list that knows what you already have.
 7. **A second opinion:** a review file a chat agent can check, with a checker that recomputes the basics on its own.
+8. **At the bench:** a sticker for each part. Scan it with a phone to see where the piece goes, and mark it complete or broken.
 
 How to use each step: [docs/CNC-CABINETS.md](docs/CNC-CABINETS.md).
 
 ## What this fork adds
 
-- **Cabinets:** bases, uppers, tall pantries and pull-out pantries, sink and farmhouse sink bases, drawer stacks and mixed sections, blind and dead corners, a waste pull-out, open shelves. Drilled for Blum hinges, runners and pulls, with joinery cut to your measured sheets.
-- **The room:** walls, half walls and invisible walls for peninsulas; runs along them; appliances in a run (a range, a dishwasher, a wine fridge, a refrigerator with a cabinet over it, a microwave over the range); countertops and their area.
+- **Cabinets:** bases, uppers, tall pantries and pull-out pantries, sink and farmhouse sink bases, drawer stacks and mixed sections, blind and dead corners, corner uppers, fillers cut to a space, a waste pull-out, open shelves. Drilled for Blum hinges, runners and pulls, with joinery cut to your measured sheets.
+- **The room:** walls, half walls and invisible walls for peninsulas; runs along them; appliances in a run (a range, a dishwasher, a wine fridge, a refrigerator with a cabinet over it, a microwave over the range); countertops and their area; wall studs, and which uppers miss them.
 - **Checks:** doors and drawers that cannot open, cabinets that differ from the project, gaps left on a run. Each one comes with a fix you can click where there is only one right answer.
 - **Project setup:** caliper thicknesses, ladder bases, laminate facing, ceiling and counter heights, and pulls set once.
 - **Cutting:** nesting for 4 x 4 sheets with a skin left under the outlines; finishing on the track saw; Carbide Create files with toolpaths set; feeds from bit makers' charts, pushed only as far as a maker's figure allows; test cuts for joint clearance and feeds.
+- **Holding the sheet:** holding tabs, and screw holes in the waste.
+- **The bench:** Shop Mode, part stickers on a NIIMBOT B1 Pro, and phone cards with pictures of where each piece goes ([how](docs/PROGRESS.md#shop-mode)).
+- **On the home network:** a Home Assistant app with shared projects, so the designer, the cutter and the bench see the same kitchen ([install](docs/HOME-ASSISTANT.md)).
 - **Paper:** build plans, assembly sheets, a shopping list against the hardware you ordered, and finishes with prices.
 
 What to buy, with links: [docs/HARDWARE.md](docs/HARDWARE.md). **What is next: [docs/ROADMAP.md](docs/ROADMAP.md).**
@@ -61,7 +75,7 @@ Sawpeoko is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free
 | 2026-12-03 | **Named Sawpeoko.** It is now one shop's own tool: a Shapeoko 5 Pro, a track saw, frameless cabinets. The repository was renamed on 2026-12-04. | none |
 | 2026-12-05 | **Second merge from upstream:** 40 commits, the 0.1.0-alpha.7 release and its fixes through 2026-12-02. | [`c7753e5`](https://github.com/sawhorse3d/sawhorse/commit/c7753e5) |
 
-Since the fork, Sawpeoko has added about 300 commits of its own: cabinets, the room, project setup, Carbide Create files, plans and the review file.
+Since the fork, Sawpeoko has added about 1,000 commits of its own: cabinets, the room, project setup, Carbide Create files, plans and the review file.
 
 ### Why fork instead of contributing upstream
 

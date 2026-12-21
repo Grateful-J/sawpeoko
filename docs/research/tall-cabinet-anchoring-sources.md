@@ -186,3 +186,40 @@ All findings above come from search summaries because every page fetch failed. T
 
 ### Gaps
 - Searches for KraftMaid, Merillat, Wellborn, Barker, Conestoga, Häfele/Blum/Hettich installation text, Spax, FastCap and Simpson specs, IRC cabinet provisions, and pantry-goods unit weights returned nothing usable or were not run.
+
+## Screws that fix a cabinet to the wall: what makers' guides say (read 2026-12-20)
+
+Read by the research worker on 2026-12-20. These are the documents' own words. Earlier rows in this file were search summaries; the rows below were opened as PDFs or pages. "Face frame" marks the guides that are not frameless.
+
+| What | Quote | Source (URL opened) | Where | How read | Conf. |
+|---|---|---|---|---|---|
+| Screw size, frameless (Hampton Bay) | "Use #8 x 2‐1/2” flat head screws when fastening through a single layer of drywall into wood studs." | Hampton Bay Designer Series, "Kitchen Cabinet Installation Guide" (file dated August 2021), https://hamptonbaykitchens.com/wp-content/uploads/2021/12/HBDS-Installation-Guide_August-2021.pdf (same text: https://images.thdstatic.com/catalog/pdfImages/80/80493324-ea30-46aa-94c6-7b81f80ac5c1.pdf) | "Fastening Cabinets to the Wall", step 1 | PDF text (pdftotext) | High (maker's guide). The screw goes "through the back panel into a stud". No minimum depth in the stud is printed. |
+| Screw position (Hampton Bay) | "Make sure to place screws 1” below the top and 1” above the bottom." | Same | Step 1 | PDF text | High |
+| Number of studs (Hampton Bay) | "Place a screw at the top of the cabinet and the bottom of a cabinet in as many studs as can be located in the cabinet width." | Same | Step 2 | PDF text | High |
+| Screw size, frameless (Decor) | "Use a 2 ½” course thread screw when installing into studs." | Decor Cabinets, "Cabinet Installation Guide" (LAST UPDATED: MAY 2022), https://academy.decorcabinets.com/wp-content/uploads/2024/08/Installation-Guide_Decor.pdf | Step 3, p.3 | PDF text | High (maker's guide) |
+| Hanger rail (Decor) | "Secure the cabinet to the wall, screw through hanger rail and into studs." and "When securing cabinets always pre-drill with a counter sunk bit prior to installing screws." | Same | Step 3, p.3 | PDF text | High |
+| Standard cabinetry (Mantra) | "For Standard Cabinetry use 2-1/2" round washer head screws" | Mantra, "Installation Instructions for Framed and Full Access Cabinetry" (undated), https://mantracabinets.com/wp-content/uploads/General-Installation-Instructions.pdf | "INSTALLATION SCREW NOTES", p.1 | PDF text | High |
+| Wall-hung vanity (Mantra) | "For Wall Hung Vanities or cabinets with Prep for Wall Hung Modification use 3-1/2" round washer head screws." | Same | "INSTALLATION SCREW NOTES", p.1 | PDF text | High |
+| Who chooses the screw (Mantra) | "Depending upon the framing and construction of the wall, the Installer assumes responsibility for the use of appropriate installation screws." | Same | Corner cabinet step, Illustration D | PDF text | High |
+| Screw size, face frame (Cardell) | "#10 x 2-1/2" Round Washer Head with No. 2 Square Recess Drive ... for frame-to-frame attachment and hang-rail-to-wall attachment" | Cardell, "Installation Guide" (0520), https://cardellcabinetry.s3.amazonaws.com/Literature/Cardell+Installation+Guide+0520.pdf | p.9, "Screws Required" | PDF text | High (maker's guide; face frame) |
+| Ceiling or soffit (Cardell) | "#10 x 3-1/2" Truss Head with Phillips Drive for attaching cabinets to ceiling joists or a soffit." | Same | p.9 | PDF text | High |
+| Pilot through the back rail (Cardell) | "Predrill a 7/32" clearance hole through backrail of cabinet at the wall stud." | Same | p.4, "Things to consider" | PDF text | High |
+| No nails or drywall screws (Cardell) | "WARNING! DO NOT use nails or drywall screws to install base or wall cabinets." | Same | p.9 | PDF text | High |
+| Screw size (MasterBrand-published guide) | "using 2 1/2" washer head screws through the cabinet hanger strip into" (sentence cut off in the PDF text); "stud using 2 1/2" wood screws (in your installation kit)." | "KC Install Guide" (file KC-Install-Guide.pdf; the contact line names masterbrand.com; INFERRED maker), https://diyottawa.com/wp-content/uploads/2021/12/KC-Install-Guide.pdf | Corner cabinet and stud steps | PDF text | Medium (copy hosted by a retailer) |
+| Screw size (Conestoga, face frame) | "We use 3” heavy duty screws for mounting cabinets to wall." | Conestoga, "Cabinet Assembly Information" (reseller-hosted copy, 2012 upload), https://cabinetjoint.com/wp-content/uploads/2012/11/ASSEMBLY_GUIDE.pdf | Materials list, "Screws for cabinet installation" | PDF text | Medium |
+| Two per stud per cleat (Cabinet Authority) | "A MINIMUM OF TWO 3-1/2" SCREWS PER WALL STUD MUST BE USED FOR EACH CLEAT." | Cabinet Authority, "Assembly Manual" (undated), https://cabinetauthority.com/assembly_new/AssemblyManualFull.pdf | Assembly sheet, step 7 | PDF text | Medium (seller or RTA manual) |
+| Wall-hung vanity (Cabinet Authority) | "WALL HUNG VANITY CABINET ARE TO BE MOUNTED THROUGH THE BACK TO THE HANGER CLEATS WITH A MINIMUM OF ONE 2" SCREW EVERY 6"." | Same | Assembly sheet, step 8 | PDF text | Medium |
+| Screw size and pilot (CabinetCorp, installer guide) | "Use 3-inch #10 screws to mount the cabinet to the wall studs. Some manufacturers offer special washer-head screws made specifically for this purpose." | CabinetCorp, "Step-By-Step Guide to Installing Kitchen Cabinets" (2025 upload), https://cabinetcorp.com/wp-content/uploads/2025/01/Step-By-Step-Guide-to-Installing-Kitchen-Cabinets.pdf | Step #7a | PDF text | Medium (installer or seller guide) |
+| Pilot through the back (CabinetCorp) | "At the stud locations on the cabinet's back panel, drill a 3/16-inch pilot hole through the panel and into the stud." | Same | Step #10 | PDF text | Medium |
+| Washers and sheet-metal screws (Country Cupboards) | "#10x3" sheet metal screws" and "Use flat washers with each screw to better distribute load to prevent screw heads" | "A Homeowner's Guide to New Cabinetry Installation" (undated), http://country-cupboards.com/KitchenCare/Homeowners_Guide.pdf | Installation steps (page not recorded) | PDF text | Medium (homeowner guide, face frame) |
+| Wall attachment is required (IKEA SEKTION) | "To prevent tip over this furniture must be used with the wall attachment device(s) provided." and "Screw(s) and plug(s) for the wall are not included." | IKEA, SEKTION base cabinet frame assembly instructions AA-2243735, https://www.ikea.com/us/en/assembly_instructions/sektion-base-cabinet-frame-white__AA-2243735-2-2.pdf | Warning, p.1 | PDF text | High (maker's instruction). No screw size given. |
+
+**NOT FOUND**
+- A minimum depth into the stud in any document read. None of the documents above says whether a given screw length is enough for a given penetration.
+- A maker's "#8 x 2-1/2" for a 3/4 in rail with 1/2 in drywall. The Hampton Bay figure is for a back panel through a single layer of drywall.
+- KCMA A161.1 installation or fastening text: the KCMA PDF did not open (see Not read).
+- Load tables from screw makers (GRK, Spax, FastCap) for cabinet screws: not read in this session.
+
+**Not read**
+- https://kcma.org/sites/default/files/2024-08/KCMAA161.12022HighRes.pdf: returned an HTML page, not the standard.
+- Atlas Cabinets, "Wall Cabinet Blocking Requirements": search result only, not opened.

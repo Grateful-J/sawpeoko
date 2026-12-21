@@ -25,13 +25,14 @@ import { PAN, panBase, panRoom, panIssue, readPan, withoutPan } from "./panbase.
 import { insertBom } from "./spiceinserts.js";
 import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
-import { normalizeTrim, trimDefaults } from "./trimsizes.js";
+import { FILLER_SCREW, fillerScrewHeights, normalizeTrim, trimDefaults } from "./trimsizes.js";
 import { between, hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsOf, sectionsText } from "./sections.js";
 import { handleItem } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { microDefaults, microIssue, microRows, microStrip, normalizeMicro } from "./microwave.js";
 import { bowlDefaults, bowlIssue, bowlRows, bowlStretcher, normalizeBowl } from "./undermount.js";
 import { apronDefaults, apronDoorTop, apronIssue, apronLayout, apronOn, apronRows, normalizeApron } from "./sinkbase.js";
+import { pullOutBox } from "./pullout.js";
 import { trayPlan } from "./trays.js";
 import { cleanName } from "./project.js";
 import { LAM_DENSITY, LAM_MAX, LAM_MIN, faceLam, frontLam, lamStrips, pieceItem, readLaminate, sheetOf, stripItems, underFaces } from "./laminate.js";
@@ -86,7 +87,7 @@ const MM = 0.001;
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
  *   slides: Slides, catalog: Catalog, runner: number,
- *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hung?: true, keepOff?: { z0: number, z1: number }[], hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
+ *   hardware: boolean, hingeInset: number, cupDistance: number, hingeClose: HingeClose, zenyoung?: boolean, hung?: true, keepOff?: { z0: number, z1: number }[], pullOut?: { deep: number }, hingeMarks?: boolean, valueLineMarks?: "checked"|"saved"|"review",
  *   faceMount?: boolean, faceRows?: boolean, facePairBelow?: number, faceReturn?: number, faceGap?: number, faceScrew?: number,
  *   drawerPull: DrawerPull, drawerPullFromTop: number, pullSpacing: number, notchWidth: number, notchDepth: number,
  *   doorPull: DoorPull, doorPullFrom: DoorPullFrom, doorPullEnd: number, doorPullEdge: number, doorPullSpacing: number,
@@ -541,6 +542,9 @@ const BIN_FLOOR = 0.25 * IN;
 
 /** Room for fingers behind a finger notch: the sub-front is cut this far below the notch. A starting value: no maker's or standard's figure was found (audit 2026-12-05). */
 const FINGER_ROOM = 25 * MM;
+/** How far under its front's top a tall pull-out's box stops behind an edge pull: the pull's rear flange, 20 mm as the shop measured it, and 5 mm
+ * for handling, a starting value (hardware-install-sources.md, V20+ paired fronts). */
+const FLANGE_ROOM = 25 * MM;
 
 /**
  * Edge banding (docs/research/edge-banding-sources.md has every source, quoted).
@@ -1881,8 +1885,8 @@ export function grainFor(s, name, blank, face = false) {
   const want = /door$/i.test(name) || name === "Blind panel"
     ? s.grainDoors
     : name === "Drawer front"
-      ? // A trash pull-out's front is door-sized and reads as a door: it follows the doors.
-        s.layout === "trash" ? s.grainDoors : s.grainFronts
+      ? // A trash pull-out's front, or a tall one's, is door-sized and reads as a door: it follows the doors.
+        s.layout === "trash" || s.pullOut ? s.grainDoors : s.grainFronts
       : name === "Blind stile" || name === "Microwave side strip"
         ? "vertical"
       : name === "Left side" || name === "Right side"
@@ -2751,6 +2755,21 @@ function build(s, metric) {
     }
   }
 
+  /**
+   * The two strips a box's runners are on where there is no side for them: `thick` each against the sides, standing at `opening`, `long` back from
+   * the front, with the runner's screws from `y` on.
+   * @param {string} who @param {number} opening @param {number} y @param {number} long @param {number} thick @param {ReturnType<typeof runnerLine>} R @param {RunnerLength} rl @param {number} shift
+   */
+  const addStrips = (who, opening, y, long, thick, R, rl, shift) => {
+    // Shop sizes: shortened at its rear end and its top; the runner's screws keep their places from its front and bottom.
+    const size = /** @type {V3} */ ([thick, shopDown(long, step), shopDown(2 * R.screwHeight * MM, step)]);
+    for (const side of /** @type {const} */ (["left", "right"])) {
+      const left = side === "left";
+      const holes = !s.hardware ? [] : rl.screws.map((q) => placeHole("Runner strip", size, [], /** @type {Hole} */ ({ axis: 0, at: left ? thick : 0, inward: left ? -1 : 1, center: [y + (q - shift) * MM, R.screwHeight * MM], radius: (SYS.dia * MM) / 2, depth: SYS.depth * MM }), "runner screw"));
+      add("Runner strip", carcassName, size, [], holes, { at: [left ? t : s.width - t - thick, 0, opening], name: `${who} ${side} strip` });
+    }
+  };
+
   // --- drawers -------------------------------------------------------------------------------
   const drawerBands = bands.filter((x) => x.kind === "drawer");
   /** @type {RunnerLength | null} */
@@ -2840,11 +2859,13 @@ function build(s, metric) {
     const ds = s.drawerThickness;
     const tf = frontThick(s);
     if (!(ds >= R.minSide * MM - 1e-9 && ds <= R.maxSide * MM + 1e-9)) throw new Error(`${R.name} takes drawer sides ${R.sides} thick. These are ${both(ds)}.`);
-    const inside = innerW - BLUM.insideDeduct * MM;
+    // A tall pull-out in a cabinet cut to a space (voidbox.js): no side is as deep as its runners, so they are on strips that stand on the bottom.
+    const tall = s.pullOut ?? null;
+    const inside = innerW - (tall ? 2 * t : 0) - BLUM.insideDeduct * MM;
     if (!(inside >= BLUM.minInside * MM)) throw new Error(`The drawers are too narrow: Blum locking devices need an inside drawer width of at least ${BLUM.minInside} mm (6-11/16 in).`);
     const outside = inside + 2 * ds;
     // With no back, the drawers stop in front of the nailers.
-    const avail = (innerD - (overlay ? 0 : tf) - (!s.back && nailers.length ? t : 0)) / MM;
+    const avail = (tall ? tall.deep : innerD - (overlay ? 0 : tf) - (!s.back && nailers.length ? t : 0)) / MM;
     runner = runnerFor(avail);
     const rl = runner;
     // The box's length: the runner's (US), or 10 mm less (Europe); with Shop sizes in inches, Blum's whole inch.
@@ -2874,16 +2895,17 @@ function build(s, metric) {
           ];
     const drawerBom = runnerBom(rl);
     note("Drawer box", `Bottom slides in from the back in grooves ${both(bT + s.fit)} wide, ${both(recess)} up; the back sits on it, so the runner passes under the back (no notch)`, "-", both(gd), "CNC (pocket)");
-    // Drawer box corners > Step in the sides (drawerStep). Not on a trash pull-out: its bin frame's
+    // Drawer box corners > Step in the sides (drawerStep). Not on a trash pull-out, or a tall one: its bin frame's (its shelf's)
     // dado runs the sub-front's whole length, and would show past the frame in a longer sub-front.
-    const stepD = s.layout === "trash" ? 0 : drawerStep(s, gd);
+    const stepD = s.layout === "trash" || tall ? 0 : drawerStep(s, gd);
     if (stepD) note("Drawer box", stepWords(ds, stepD, "the sub-front and the back"), "-", both(stepD), "CNC (pocket)");
     if (s.wideGroove) note("Drawer box", "Its bottom keeps the fit's groove: the wide one is not offered beside the runner screws and the locking device, whose clearances the sources do not give", "-", "-", "CNC (pocket)");
 
     drawerBands.forEach((band, i) => {
       const n = i + 1;
       const openingH = band.z1 - band.z0;
-      const boxH = floorTo(openingH - R.heightDeduct * MM, metric);
+      const full = floorTo(openingH - R.heightDeduct * MM, metric);
+      const boxH = tall && s.drawerPull === "goldenwarm" ? Math.min(full, shopDown(shopBox(frontBox(bands.indexOf(band), tf), step, true, frontCut).z1 - band.z0 - R.bottomClearance * MM - FLANGE_ROOM, step)) : full;
       // The 60 mm least box height is a starting value: no maker's or standard's figure was found (audit 2026-12-05).
       if (!(boxH >= 60 * MM)) throw new Error(`Drawer ${n} is too short: ${R.name} needs the box at least 60 mm tall, ${R.heightDeduct} mm under its opening.`);
       const x0 = t + (innerW - outside) / 2;
@@ -2891,7 +2913,8 @@ function build(s, metric) {
       const z0 = band.z0 + R.bottomClearance * MM;
 
       // Runner screws in both sides, from Blum's frameless table.
-      if (s.hardware && overlay) {
+      if (tall) addStrips(`Drawer ${n}`, band.z0, 0, Math.max(rl.nl, rl.screws[rl.screws.length - 1] + 10) * MM, t, R, rl, shift);
+      else if (s.hardware && overlay) {
         const zs = band.z0 + R.screwHeight * MM;
         for (const y of rl.screws) {
           for (const which of /** @type {const} */ (["left", "right"])) sideHole(which, (y - shift) * MM, zs, `drawer ${n} runner screw`);
@@ -2996,7 +3019,8 @@ function build(s, metric) {
       // A trash pull-out: low sides (a tray), the sub-front and back full height as uprights,
       // and a frame between them, at the bins' lip, with a cutout for each bin.
       const trash = s.layout === "trash";
-      const sideH = trash ? Math.min(boxH, s.trayHeight) : boxH;
+      const tower = tall && pullOutBox({ high: boxH, floor: gz[1], ds, gd, nl, inside, bit: s.bit, fit: s.fit, panelGap: PANEL_GAP, metric, down: (m) => shopDown(m, step) });
+      const sideH = tower ? tower.sideH : trash ? Math.min(boxH, s.trayHeight) : boxH;
       if (trash && !(sideH >= 60 * MM)) throw new Error("The trash tray's sides must be at least 60 mm (2 3/8 in) tall for the runners' hooks.");
       const dSize = /** @type {V3} */ ([ds, nl, sideH]);
       add("Drawer side", MATERIALS.box.name, dSize, [groove(ds), ...stepCuts(ds - stepD, stepD, ds, nl, sideH, gz[1])], [], { at: [x0, y0, z0], name: `Drawer ${n} left` });
@@ -3079,9 +3103,16 @@ function build(s, metric) {
         const which = spec && lay.cut ? ` for ${spec.label} bins, long side ${lay.turn ? "front to back" : "across"} (the drawing's minimum opening ${lay.cut.join(" x ")} in, plus 1/32 in each side)` : "";
         note("Bin frame", `${centres.length} bin cutout${centres.length === 1 ? "" : "s"} ${both(W)} x ${both(L)}${which}; the frame's top ${both(frameTop)} above the tray floor${spec ? ` (the rim sits ${spec.drop} in above it, the bin 1/4 in off the floor)` : ""}: in a dado in the sub-front, its tongue through a slot in the back (so the back is cut from one face)`, "-", "through", "CNC (inside profile)");
       }
+      if (tower?.shelf) {
+        const { z0: up, size, prisms, y, sub, back, rail } = tower.shelf;
+        subFrame.push(sub);
+        backFrame.push(back);
+        add("Drawer shelf", MATERIALS.box.name, size, prisms, [], { at: [x0 + ds, y0 + y, z0 + up], name: `Drawer ${n} shelf` });
+        for (const [x, side] of /** @type {const} */ ([[x0, "left"], [x0 + outside - ds, "right"]])) add("Drawer rail", MATERIALS.box.name, rail, [], [], { at: [x, y0, z0 + up], name: `Drawer ${n} ${side} rail` });
+      }
       add("Drawer sub-front", MATERIALS.box.name, [inside + 2 * stepD, ds, subH], [{ min: [0, ds - gd, gz[0]], max: [inside + 2 * stepD, ds, gz[1]] }, ...subFrame, ...subNotch], subHoles, { at: [x0 + ds - stepD, y0, z0], name: `Drawer ${n} sub-front` });
       // Shop sizes: the back's top comes down to the step; it stands on the bottom, so its hook holes do not move.
-      const backH = shopDown(boxH - gz[1], step);
+      const backH = shopDown((tower ? tower.backTop : boxH) - gz[1], step);
       /** @type {Hole[]} */
       const hooks = [];
       if (s.hardware) {
@@ -3134,14 +3165,7 @@ function build(s, metric) {
       const [tw, tl] = [inside + 2 * (gd - PANEL_GAP), nl - ds + gd - PANEL_GAP];
       add("Tray bottom", MATERIALS.back.name, [shopDown(tw, step), shopDown(tl, step), bT], [], [], { at: [x + ds - gd + PANEL_GAP + spare(tw), y + ds - gd + PANEL_GAP, z + recess + s.fit / 2], name: `Tray ${n} bottom` });
       if (strip) {
-        const long = strips[strips.findIndex((q) => q.trays.includes(n))].long;
-        // Shop sizes: shortened at its rear end and its top; the runner's screws keep their places from its front and bottom.
-        const sSize = /** @type {V3} */ ([strip, shopDown(long, step), shopDown(2 * R.screwHeight * MM, step)]);
-        for (const side of /** @type {const} */ (["left", "right"])) {
-          const left = side === "left";
-          const holes = !s.hardware ? [] : rl.screws.map((q) => placeHole("Runner strip", sSize, [], /** @type {Hole} */ ({ axis: 0, at: left ? strip : 0, inward: left ? -1 : 1, center: [y + (q - shift) * MM, R.screwHeight * MM], radius: (SYS.dia * MM) / 2, depth: SYS.depth * MM }), "runner screw"));
-          add("Runner strip", carcassName, sSize, [], holes, { at: [left ? t : s.width - t - strip, 0, opening], name: `Tray ${n} ${side} strip` });
-        }
+        addStrips(`Tray ${n}`, opening, y, strips[strips.findIndex((q) => q.trays.includes(n))].long, strip, R, rl, shift);
       } else if (s.hardware) {
         for (const q of rl.screws) for (const which of /** @type {const} */ (["left", "right"])) sideHole(which, (q - shift) * MM, opening + R.screwHeight * MM, `tray ${n} runner screw`);
       }
@@ -3274,6 +3298,31 @@ function build(s, metric) {
     });
     const span = full ? `the full height, the lowest ${LINE_BORE.bottom} mm above the bottom of the box and none nearer the top than ${LINE_BORE.top} mm (Blum Process 32's rule)` : `${2 * PIN_REACH + 1} around each shelf`;
     note("Sides", `Shelf pin holes, ${ys.length === 2 ? `rows ${mm(front)} and ${mm(rear)} mm` : `a row ${mm(front)} mm`} from the front, ${span}, ${PIN.pitch} mm apart: ${made}${missed ? ` (${missed} left out where a hinge plate, runner or joint is)` : ""}`, `${PIN.dia} mm`, `${PIN.depth} mm`, "CNC");
+  }
+
+  // --- a filler's screw holes: through the side near its front edge, into the middle of the filler's edge (trimsizes.js FILLER_SCREW) ---
+  if (s.fillerHoles && s.hardware) {
+    for (const which of /** @type {const} */ (["left", "right"])) {
+      const kind = which === "left" ? s.endLeft : s.endRight;
+      if (kind !== "filler" && kind !== "scribe") continue;
+      const inner = which === "left" ? t : 0;
+      // The filler's face is flush with the carcass front (a laminated face stands its wood a layer back): its edge's middle.
+      const y = faceLam(s) + t / 2;
+      const r = (FILLER_SCREW.dia * MM) / 2;
+      /** Clear of every dado, joint and edge, and of every hole already in this side. @param {number} z */
+      const free = (z) =>
+        holeClear(sideSize, sidePrisms(inner), /** @type {Hole} */ ({ axis: 0, at: inner, inward: which === "left" ? -1 : 1, center: [y, z], radius: r, depth: t, through: true })) &&
+        sideHoles[which].every((o) => Math.hypot(o.center[0] - y, o.center[1] - z) >= o.radius + r + WEB - 1e-9);
+      const made = [];
+      for (const want of fillerScrewHeights(kick, s.height)) {
+        // A fixed shelf's dado or a rail may be where a screw wants to go: it moves up or down, half an inch at a time, at most 3 in.
+        const z = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].map((k) => want + (k * IN) / 2).find(free);
+        if (z === undefined) throw new Error(`${which === "left" ? "Left" : "Right"} side: no clear place for a filler screw hole near ${both(want)} up. Move the fixed shelf there or space the slots wider, or turn Drill the fillers' screw holes off.`);
+        sideHole(which, y, z, "filler screw hole", "Move the fixed shelf there or space the slots wider, or turn Drill the fillers' screw holes off.", { dia: FILLER_SCREW.dia, depth: 0, through: true });
+        made.push(z);
+      }
+      note(`${which === "left" ? "Left" : "Right"} side`, `${made.length} ${made.length === 1 ? "hole" : "holes"} for the filler's screws, ${both(y)} from the front edge: screw the filler on from inside the cabinet (${FILLER_SCREW.item.split(",").slice(0, 3).join(",")})`, `${FILLER_SCREW.dia} mm`, "through", "CNC");
+    }
   }
 
   // --- carcass parts ---------------------------------------------------------------------------

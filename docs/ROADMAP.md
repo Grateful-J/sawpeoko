@@ -69,6 +69,8 @@ Carried over from the work so far. Nothing here is built until its numbers are q
 
 ## Open questions for the owner
 
+What the owner has already decided is in [OWNER-DECISIONS.md](OWNER-DECISIONS.md): read it before asking. What is still wanted from them is the list at its end.
+
 1. **Bit changes:** how long does one take with the spindle? Time one and type it in Project setup > Bits. The app starts at 4 minutes, a guess.
 2. **Tiling:** registration pins in the spoilboard, or a fence and a stop?
 3. **Remnants:** the smallest offcut worth keeping?
