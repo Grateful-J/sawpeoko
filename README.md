@@ -15,6 +15,7 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 Home Assistant version **2026.12.21.1400** ([release notes](https://github.com/Grateful-J/sawpeoko/releases/latest)). Back up your projects, update and reopen the sidebar on each device. Simulate new cuts and check the first fit.
 
 - **At the machine:** one folder per sheet in cut order, with a PDF map of where each part's tag lies, its stickers, and **Print labels** and **Mark done** to double-click.
+- **Shelf pins:** new adjustable shelves start with 6.25 mm pin holes. Try your pins in scrap first.
 - **Cabinet fit** includes measured drawer stock and face mounting, exact box depths after banding, the Bellucci sink, and optional sink and microwave service openings.
 
 - **Corner uppers:** one deep cabinet with one wide door across a corner, with turntables, slide-out trays or a pull-out below the door.
