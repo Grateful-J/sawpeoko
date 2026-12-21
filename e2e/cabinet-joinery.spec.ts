@@ -51,6 +51,11 @@ test("joinery and line boring: dados to start; dowels for the router and a jig; 
   await expect(fld(page, "joinery")).toHaveValue("dado");
   await expect(fld(page, "joinery").locator("option")).toHaveText(["Blind dados", "Butt joints", "Dowels", "Confirmat screws"]);
   await expect(fld(page, "lineBoring")).toHaveValue("shelves");
+  await expect(fld(page, "shelfPin")).toHaveValue("hillman");
+  await fld(page, "shelfPin").selectOption("5mm");
+  await expect(fld(page, "shelfPin")).toHaveValue("5mm");
+  await fld(page, "shelfPin").selectOption("hillman");
+  await expect(fld(page, "shelfPin")).toHaveValue("hillman");
   await expect(fld(page, "dadoDepth")).toHaveCount(1);
 
   // Dowels: no dado fields; Häfele's layout and its assembly dowel's depths in the help.
@@ -100,6 +105,7 @@ test("joinery and line boring: dados to start; dowels for the router and a jig; 
   // The shopping list: the top's and the bottom's screws, 3 a joint, 2 joints each: 12.
   await page.getByRole("tab", { name: "Cut list" }).click();
   await page.locator(".cutlist .btnrow").getByRole("button", { name: "Shopping list ›" }).click();
+  await expect(shopRow(page, "881486")).toContainText("Needs 8 ·");
   const screws = shopRow(page, "264.44.190");
   await expect(screws).toContainText("Needs 12 ·");
 

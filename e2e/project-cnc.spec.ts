@@ -88,3 +88,34 @@ test("four stock defaults, visible Check rows and measured edges survive Apply",
   await expect(d.getByText("Bare edges")).toBeVisible();
   await d.getByRole("button", { name: "Apply" }).click();
 });
+
+test("48 inch CNC stock uses a 47 inch X by default and the checkbox restores full X", async ({ page }) => {
+  await start(page);
+  await page.getByRole("tab", { name: "Outliner" }).click();
+  await page.getByTestId("start-card").getByRole("button", { name: "Project setup", exact: true }).click();
+  const d = page.getByRole("dialog", { name: "Project setup" });
+  await d.getByRole("tab", { name: /Stock/ }).click();
+  const rip = d.getByLabel("Rip 48″ X stock to 47″");
+  await expect(rip).toBeChecked();
+  const preview = d.getByText(/CNC blank · X/);
+  await expect(preview).toContainText(/X 47.*Y 48/);
+  await d.getByRole("button", { name: "Use V24 birch measurements" }).click();
+  await d.getByRole("tab", { name: /Check/ }).click();
+  await d.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(d).toBeHidden();
+  const actual = () => page.evaluate(async () => {
+    const n = await (window as unknown as { __sawhorse:{ nest():Promise<{settings:{sheetSize:{length:number;width:number}}}> } }).__sawhorse.nest();
+    return [n.settings.sheetSize.length, n.settings.sheetSize.width].map(x => Math.round(x / .0254));
+  });
+  await expect.poll(actual).toEqual([47,48]);
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  await fld(page, panel, "preset").selectOption("base");
+  await generateAny(page);
+  await openProjectSetup(page);
+  await d.getByRole("tab", { name: /Stock/ }).click();
+  await rip.uncheck();
+  await expect(preview).toContainText(/X 48.*Y 48/);
+  await d.getByRole("tab", { name: /Check/ }).click();
+  await d.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect.poll(actual).toEqual([48,48]);
+});

@@ -70,6 +70,8 @@ test("V20+ measurements and matched drawer holes are explicit choices", async ({
     await input.press("Enter");
   }
   await dlg.getByRole("tab",{name:/Stock/}).click();
+  await dlg.getByRole("button",{name:/Use V24/}).click();
+  await expect(dlg.getByRole("alert").filter({hasText:"11.75 mm"})).toBeVisible();
   await dlg.getByRole("button",{name:/Use V20/}).click();
   await expect(dlg.locator('[data-field="dealer-fronts"]')).toBeChecked();
   await expect(dlg).toContainText("11.40 to about 11.60");
@@ -103,4 +105,38 @@ test("V20+ measurements and matched drawer holes are explicit choices", async ({
   await openSection(page,"secCuts");
   await expect(table).toContainText("2 clearance holes from inside. Centered");
   await expect(table).toContainText("2 matching pilots on the back");
+});
+
+test("V24 drawer matching starts at the approved fit and keeps a later adjustment", async ({page}) => {
+  await start(page);
+  await generateAny(page);
+  const dlg = await openProjectSetup(page);
+  await dlg.locator('[data-field="pulls-on"]').check();
+  await dlg.locator('[data-field="pull-upperDoor"]').selectOption("edge");
+  await dlg.locator('[data-action="pull-same"]').click();
+  for (const [key, value] of [["edgeSetback","8 mm"],["edgeDiameter","4 mm"],["edgeDepth","4 mm"]]) {
+    const field = dlg.locator(`[data-field="${key}"]`);
+    await field.fill(value);
+    await field.press("Enter");
+  }
+  await dlg.getByRole("tab",{name:/Stock/}).click();
+  await dlg.getByRole("button",{name:/Use V24/}).click();
+  await dlg.getByRole("tab",{name:/Check/}).click();
+  await dlg.locator('[data-action="project-apply"]').click();
+  await page.getByRole("tab",{name:"Kitchen"}).click();
+  await empty(page);
+  await fld(page,panel,"preset").selectOption("drawers");
+  await openSection(page,"secHardware");
+  await fld(page,panel,"faceMount").click();
+  await expect(page.locator(`[data-panel="${panel}"]`)).toContainText("pilot 13.65 mm deep");
+  await expect(fld(page,panel,"faceGap")).toHaveValue(/^0/);
+  await fld(page,panel,"faceGap").fill("3 mm");
+  await fld(page,panel,"faceGap").press("Enter");
+  await openSection(page,"secFronts");
+  await expect(fld(page,panel,"pullsFrom")).toHaveValue("own");
+  await openSection(page,"secCuts");
+  const table = page.locator(`[data-panel="${panel}"] [data-table="holes"]`);
+  await expect(table).toContainText("13.65 mm blind");
+  await expect(table).toContainText("3.175 mm5 mm blind");
+  await expect(table).toContainText("Top 23");
 });

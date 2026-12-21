@@ -91,6 +91,7 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   shelves: number;
   /** Adjustable shelves sit on 5 mm pins on the System 32 grid; fixed ones in dados; slots are dados open at the front that loose shelves slide into. */
   shelfType: ShelfType;
+  shelfPin?: "hillman" | "quarter" | "5mm" | "invalid";
   /** Shelf slots' spacing, stored only when the shelves are in slots. */
   slotStep?: number;
   drawers: number;
@@ -114,6 +115,9 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   toeKick: number;
   toeSetback: number;
   back: boolean;
+  exactDepth?: true;
+  sinkAccess?: true;
+  otrAccess?: true;
   backMount: BackMount;
   backInset: number;
   backGrooveDepth: number;
@@ -386,6 +390,7 @@ export const PLATE_HOLE: { dia: number; depth: number };
 export function slotStepStart(metric: boolean): number;
 /** Shelf pin holes (mm). */
 export const PIN: { dia: number; depth: number; setback: number; pitch: number };
+export function pinDiameter(s: Pick<Sizes, "shelfPin">): number;
 /** Full-height line boring: the lowest hole above the box's bottom, the least room under the top (mm, Blum Process 32). */
 export const LINE_BORE: { bottom: number; top: number };
 /** Häfele's case dowelling and its assembly dowel's depths (mm; `upTo` inches with the least count). */

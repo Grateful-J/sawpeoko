@@ -52,3 +52,19 @@ test("an undermount sink: a base too narrow for it offers the width, and it hang
   await page.getByRole("tab", { name: "Cut list" }).click();
   await expect(page.locator("tr", { hasText: "Undermount sink" }).first()).toBeVisible();
 });
+
+test("the Bellucci workstation is available on the 36 inch sink base", async ({page}) => {
+  await start(page);
+  const cabinet = page.locator(`[data-panel="${panel}"]`);
+  await cabinet.locator('[data-field="preset"]').selectOption("sink");
+  await openSection(page,"secLayout");
+  await cabinet.locator('[data-field="bowl"]').selectOption("kguw2-33mbl");
+  await expect(cabinet.locator('[data-action="generate"]')).toBeDisabled();
+  await openSection(page,"secSize");
+  const depth = cabinet.locator('[data-field="depth"]');
+  await depth.fill("24");
+  await depth.press("Enter");
+  await openSection(page,"secLayout");
+  await expect(cabinet.locator('[data-action="generate"]')).toBeEnabled();
+  await expect(cabinet.locator('[data-field="bowl"] option:checked')).toContainText("KGUW2-33MBL");
+});

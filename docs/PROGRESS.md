@@ -102,7 +102,7 @@ A record that cannot be read is never guessed at: nothing is marked cut, the app
 
 Save the project after exporting with **Save labels and sheet order** on (the default), then open **Shop → Shop Mode**. **Sheet plan** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. The first unconfirmed step opens for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
 
-**Verify files** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
+**Verify files** reads one extracted folder locally. It finds each file in `CNC/` or in its sheet's folder there, renamed or not. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
 
 **Mark interrupted** records a stop in the project. Save and inspect the stock, setup and any partial work before clearing it. Check unload marks before proceeding. **Check parts** opens the selected sheet. Confirm the pieces that actually came off. **Assemble** opens the production board. Save the project to carry changes between devices.
 
@@ -114,7 +114,7 @@ Use the [front-left square and optional edge guide](research/short-blanks.md#fro
 
 From a matching Nesting diagram, choose **Labels for sheet** or **Labels for board**. On a [second computer](HOME-ASSISTANT.md#print-from-another-computer) open **Shop Mode** beside the saved Home Assistant project.
 
-Match **Export folder** to the batch code at the end of the job folder. Under **Sheet or board**, step numbers give the saved order, including the saw work. The sheet number identifies the physical layout even if the step differs. Match the full path under **CNC/** against the cutting computer. Board and track saw entries have no CNC file.
+Match **Export folder** to the batch code at the end of the job folder. Under **Sheet or board**, step numbers give the saved order, including the saw work. The sheet number identifies the physical layout even if the step differs. Match the file name under **CNC/** against the cutting computer. A Carbide Create file is in its sheet's own folder there. Board and track saw entries have no CNC file.
 
 | What you need | What to select |
 | --- | --- |
@@ -137,7 +137,7 @@ Print the matching original pieces to a Letter PDF and check a plain-paper print
 
 To check the printer without a project, open **Shop → B1 Pro printer**. Connect, check the detected size against the roll and choose **Print one test sticker**. The full border should be visible.
 
-1. Save CNC or Carbide Create files with **Save labels and sheet order** on. In **Shop → Shop Mode** or **Nesting → B1 Pro & PDF labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces.
+1. Save CNC or Carbide Create files with **Save labels and sheet order** on. In **Shop → Shop Mode** or **Nesting → B1 Pro & PDF labels**, choose a sheet or search for the pieces you want. The B1 Pro and Letter PDF use the same eligible pieces. A Carbide Create export also puts each sheet's stickers in its folder: double-click **Print labels** to open `Labels - B1 Pro.html` in Chrome or Edge, then **Connect USB** and **Print all**. They are the stickers Shop Mode prints for that sheet, on the job's roll and layout, else the ones last used here.
 2. Under **NIIMBOT B1 Pro**, match the white roll to **40 × 20 mm** or **50 × 30 mm**. The first number is across the head. Check the loaded roll yourself. The printer may not report its size. The default is gap labels, with black marks supported when reported.
 3. In Chrome or Edge on HTTPS or localhost, use **Connect Bluetooth** or **Connect USB** (Web Serial). Close other apps using the printer. Choose the B1 Pro (on Mac, look for `usbmodem`). On [Home Assistant over local HTTP](HOME-ASSISTANT.md#print-from-another-computer), choose **Save B1 Pro print job**, open the downloaded file in desktop Chrome or Edge and connect there.
 4. Use **Previous** and **Next** to find a sticker. **Print this sticker** sends one. Check alignment, batch, sheet and tag, then scan the QR. Long names may be shortened. Use the assembly drawing for edge details.
@@ -151,7 +151,7 @@ Example stickers for a sample piece, with a local lookup code. The images show t
 | --- | --- |
 | ![Left side of Base 1 on the smaller roll](labels/40x20.png) | ![The same part on the larger roll](labels/50x30.png) |
 
-The **Part first** layout leads with the name and cabinet. Type the printed reference such as `Sheet 2 · #2` or `Batch BC133A81` into **Find a piece**. Choose **ID first** to put the shop role at the top instead. The QR is the same in both layouts. **Save roll and layout** in the Home Assistant sidebar remembers both choices for this job.
+The **Part first** layout leads with the name and cabinet. Type the printed reference such as `Sheet 2 · #2` or `Batch BC133A81` into **Find a piece**. Choose **ID first** to put the shop role at the top instead. The QR is the same in both layouts. **Save roll and layout** in the Home Assistant sidebar remembers both choices for this job. A job with none of its own opens on the ones last used on this computer.
 
 [Pair a phone](HOME-ASSISTANT.md#report-a-piece-from-its-sticker) for job-specific bench reports. Choose **Phone updates → Refresh reports** to review broken pieces and requests for another pass. **Report history** includes earlier notes and replaced labels. [Recall a job](HOME-ASSISTANT.md#recall-a-job) explains server backups.
 

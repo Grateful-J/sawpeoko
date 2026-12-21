@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import {
   ConnectResult, getPrinterMetaByModel, LabelType, NiimbotVirtualClient, PageColorType, PrinterModel,
 } from "@mmote/niimbluelib";
-import { raster, rolls, sticker } from "./b1Label";
+import { keepLayout, lastLayout, raster, rolls, sticker } from "./b1Label";
 import { connect, printRoll } from "./printRoll";
 import { ticket } from "./tickets";
 import type { LogSheet } from "./record";
@@ -105,4 +105,18 @@ it("stops during image decoding without sending the pending sticker", async () =
   }, abort.signal)).rejects.toThrow();
   expect(page).not.toHaveBeenCalled();
   expect(end).toHaveBeenCalledOnce();
+});
+
+it("keeps the roll and layout last used, and ignores a kept one it did not make", () => {
+  localStorage.removeItem("sawpeoko.labelLayout");
+  expect(lastLayout()).toBeNull();
+  keepLayout(rolls[1], true);
+  expect(JSON.parse(localStorage.getItem("sawpeoko.labelLayout")!)).toEqual({ across: 50, idFirst: true });
+  expect(lastLayout()).toEqual({ roll: rolls[1], idFirst: true });
+  // Anything else in storage is read as nothing kept: the first roll, as before.
+  for (const bad of ["{", "null", "7", '{"across":62,"idFirst":true}', '{"across":50,"idFirst":"yes"}', '{"across":"50","idFirst":true}']) {
+    localStorage.setItem("sawpeoko.labelLayout", bad);
+    expect(lastLayout(), bad).toBeNull();
+  }
+  localStorage.removeItem("sawpeoko.labelLayout");
 });

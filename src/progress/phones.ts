@@ -7,6 +7,7 @@ import type { Want } from "./status";
 import { metres, sameShape } from "./shape";
 import type { BookTags, PhoneBook } from "../plans/phoneBook";
 import type { CutLog } from "./record";
+import type { Status } from "./status";
 import type { Ticket } from "./tickets";
 
 /** Scheme, host and port only, as the shop server takes it (packages/shop-server/parts.mjs). */
@@ -28,6 +29,34 @@ export function guessPhone(hostname: string): string {
 }
 
 export const PUBLIC_CARD = "/local/sawpeoko/card.html?";
+
+/** Where a sticker's QR points in a Home Assistant sidebar set to send cards: the part's card on
+ * the server. Null anywhere else: Shop Mode links a label only after Send to phones. */
+export function sidebarLink(shop: Shop | null | undefined): string | null {
+  const automatic = shop?.fixed && shop.send ? shop.phone : null;
+  return automatic && shop?.panel ? automatic + (shop.guest ? PUBLIC_CARD : shop.panel) : automatic;
+}
+
+/** A part's state on its card, from the record and what is left of it (status.ts). */
+export function cardState(log: CutLog, status: Pick<Status, "stale" | "questions">): (t: Ticket) => string {
+  const stale = new Set(status.stale.map((r) => r.sheet.no));
+  const questions = new Set(status.questions.map((q) => q.part.id));
+  return ({ s, p }) => (p.bad ? "Failed" : p.was ? "Reassigned" : questions.has(p.id) ? "Check piece" : log.interrupted || stale.has(s.no) ? "Do not cut" : s.cut ? "Confirmed" : "Planned");
+}
+
+/** Sends the record's labelled parts to the shop server, with each cabinet's assembly when the book
+ * fits the record. Resolves to what to add to the message ("" when the steps went with pictures). */
+export async function publishCards(o: { phone: string; log: CutLog; status: Status; tickets: Ticket[]; units: Units; book?: MakeBook; shop?: Shop | null; base?: string }): Promise<string> {
+  const { log, status, tickets } = o;
+  const address = phoneAddress(o.phone);
+  if (!address) throw new Error("Check the phone address in Home Assistant.");
+  const made = o.book ? await o.book().catch(() => null) : null;
+  const fits = !!made?.book.cabinets.length && !log.interrupted && !status.stale.length && !status.questions.length && !status.failed.length &&
+    bookFits(tickets, made.book, made.tags, [...status.done, ...status.left.map((l) => l.want)]);
+  const ready = fits ? sendableBook(made!.book) : null;
+  await sendToPhones(address, log, tickets, o.units, cardState(log, status), o.base ?? document.baseURI, ready?.book, o.shop?.guest ? o.shop.panel : undefined);
+  return !ready ? " No matching assembly steps. Check the original project." : ready.pictures ? "" : " Steps are words only: too many pictures for one send.";
+}
 
 /** Only a validated HA panel can extend an origin. Keep legacy links compact. */
 export function phoneLink(phone: string, scan: string): string {

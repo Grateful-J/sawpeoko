@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { unzipSync } from "fflate";
-import { FOLDER_REFUSED, jobFolderName, jobPath, jobSaySaved, realHost, saveJob, type DirHandle, type JobFile, type JobHost } from "./jobFolder";
+import { cutSteps, DONE_PREFIX, FOLDER_REFUSED, jobFolderName, jobPath, jobSaySaved, realHost, saveJob, sheetFolderName, type DirHandle, type JobFile, type JobHost } from "./jobFolder";
 
 const enc = (t: string) => new TextEncoder().encode(t);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);
@@ -47,6 +47,17 @@ const FILES: JobFile[] = [
   { kind: "handWork", name: "", bytes: enc("hand") },
   { kind: "jobSheets", name: "", bytes: enc("jobs") },
 ];
+/** Each entry of a .zip's central directory (APPNOTE 4.3.12): the system that made it and the Unix mode in its external attributes. */
+function centralDirectory(zip: Uint8Array): Map<string, { os: number; mode: number }> {
+  const v = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const out = new Map<string, { os: number; mode: number }>();
+  for (let at = 0; at + 46 <= zip.length; at++) {
+    if (v.getUint32(at, true) !== 0x02014b50) continue;
+    const name = dec(zip.subarray(at + 46, at + 46 + v.getUint16(at + 28, true)));
+    out.set(name, { os: v.getUint8(at + 5), mode: v.getUint32(at + 38, true) >>> 16 });
+  }
+  return out;
+}
 const host = (parent: Fake | null, extra: Partial<JobHost> = {}): JobHost => ({ pickDirectory: parent ? async () => parent : undefined, saveZip: async () => true, downloads: false, ...extra });
 
 describe("the job's layout", () => {
@@ -57,6 +68,26 @@ describe("the job's layout", () => {
     expect(jobPath({ kind: "jobSheets", name: "" })).toEqual(["Job sheets.txt"]);
     expect(jobPath({ kind: "handWork", name: "" })).toEqual(["Track saw hand work.txt"]);
     expect(jobPath({ kind: "plan", name: "Install plan.pdf" })).toEqual(["Plans", "Install plan.pdf"]);
+  });
+
+  it("puts a Carbide Create sheet, its screw holes and what goes with them in the sheet's own folder", () => {
+    const folder = sheetFolderName(7, 67, "S24 - 5.60 mm.c2d");
+    expect(folder).toBe("07 - S24 - 5.60 mm");
+    expect(jobPath({ kind: "sheet", name: "S24 - 5.60 mm.c2d", folder })).toEqual(["CNC", "07 - S24 - 5.60 mm", "S24 - 5.60 mm.c2d"]);
+    expect(jobPath({ kind: "screwHoles", name: "S24 - 5.60 mm - screw holes.c2d", folder })).toEqual(["CNC", folder, "S24 - 5.60 mm - screw holes.c2d"]);
+    expect(jobPath({ kind: "sheetDoc", name: "Mark done.command", folder })).toEqual(["CNC", folder, "Mark done.command"]);
+    // Padded to the count, so Finder and ls both list them in cut order; done ones sort last.
+    expect(sheetFolderName(1, 9, "a.c2d")).toBe("01 - a");
+    expect(sheetFolderName(7, 120, "a.c2d")).toBe("007 - a");
+    const names = ["10 - b", DONE_PREFIX + "01 - a", "02 - c", "09 - d"];
+    expect(names.sort((a, b) => a.localeCompare(b, "en", { numeric: true }))).toEqual(["02 - c", "09 - d", "10 - b", "zDONE-01 - a"]);
+  });
+
+  it("counts steps in the order picked, else the nesting's, and refuses an order that is not the layout's", () => {
+    const pieces = [{ index: 16 }, { index: 17 }, { index: 18 }];
+    expect([...cutSteps(pieces)]).toEqual([[16, 1], [17, 2], [18, 3]]);
+    expect([...cutSteps(pieces, [18, 16, 17])]).toEqual([[18, 1], [16, 2], [17, 3]]);
+    for (const bad of [[16, 17], [16, 16, 17], [16, 17, 19], [16, 17, 18, 19]]) expect(() => cutSteps(pieces, bad)).toThrow(/Cut order changed/);
   });
 
   it("names the folder for the title and the day, and keeps the day when the title is long", () => {
@@ -134,6 +165,21 @@ describe("a job saved as one .zip", () => {
     expect(Object.keys(zip)).toEqual(["Kitchen 2026-12-03/CNC/01 Oak - 4-4 x 12 x 96 - board 1 of 1.dxf", "Kitchen 2026-12-03/CNC/02 4 x 8 sheet, 1-4 - 1 of 1.dxf", "Kitchen 2026-12-03/Track saw hand work.txt", "Kitchen 2026-12-03/Job sheets.txt"]);
     expect(dec(zip["Kitchen 2026-12-03/Job sheets.txt"])).toBe("jobs");
     expect(jobSaySaved(r)).toBe("Saved in Kitchen 2026-12-03.zip, in your downloads: 4 files.");
+  });
+
+  it("keeps a script's permissions so it unpacks ready to run, and adds none to the other files", async () => {
+    let saved: Uint8Array | null = null;
+    const files: JobFile[] = [
+      { kind: "sheet", name: "S1.c2d", bytes: enc("c2d"), folder: "01 - S1" },
+      { kind: "sheetDoc", name: "Mark done.command", bytes: enc("#!/bin/bash"), folder: "01 - S1", mode: 0o755 },
+    ];
+    await saveJob("Kitchen", DAY, files, host(null, { saveZip: async (_, bytes) => ((saved = bytes), true) }));
+    const zip = unzipSync(saved!);
+    expect(dec(zip["Kitchen 2026-12-03/CNC/01 - S1/S1.c2d"])).toBe("c2d");
+    // The central directory, read by hand: who made each entry, and its external attributes.
+    const made = centralDirectory(saved!);
+    expect(made.get("Kitchen 2026-12-03/CNC/01 - S1/Mark done.command")).toEqual({ os: 3, mode: 0o100755 });
+    expect(made.get("Kitchen 2026-12-03/CNC/01 - S1/S1.c2d")).toEqual({ os: 0, mode: 0 });
   });
 
   it("is what a folder picker that will not open falls back to, and a cancelled save saves nothing", async () => {

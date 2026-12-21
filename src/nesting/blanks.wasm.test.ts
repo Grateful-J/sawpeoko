@@ -44,7 +44,7 @@ run("CNC blank preference", () => {
     const lib = () => JSON.parse(d.stock_library());
     const apply = (s:ReturnType<typeof shopSetup>) => d.apply_op(JSON.stringify(stockPlan(lib(),s,false,bit.diameter,tools).op));
     const sheet = {length:48*inch, width:47*inch};
-    apply({...setup,sheet});
+    apply({...setup,sheet,rip48X:false});
     const bytes = d.save_shz("frac-in",new Uint8Array(),"");
     d.open_shz(bytes);
     const {settings,stocks} = lib();
@@ -54,7 +54,7 @@ run("CNC blank preference", () => {
     for(const s of touched) expect(s.grain).toBe("none");
     for (const bad of [{band:-1}, {size:48*inch}, {bit:0}])
       expect(()=>d.apply_op(JSON.stringify({op:"set_nest_settings",settings:{...settings,blank:{...settings.blank,...bad}}}))).toThrow();
-    apply({...setup,blank:undefined});
+    apply({...setup,rip48X:false,blank:undefined});
     expect(lib().settings.blank).toBeUndefined();
   });
 

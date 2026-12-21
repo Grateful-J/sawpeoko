@@ -569,3 +569,27 @@ describe("the defaults are unchanged", () => {
     for (const metric of [false, true]) expect(defaults(metric)).toMatchObject({ dados: true, fastener: "none", lineBoring: "shelves", confirmatLength: 50 });
   });
 });
+
+describe("Hillman 881486 shelf supports", () => {
+  const old = normalize({ ...defaults(true), layout: "shelves", base: "none", height: 0.775, depth: 0.56, thickness: 0.0183, lineBoring: "full" }, true);
+  it("bores the 6.25 mm shop fit on the existing grid, keeps ten mm depth and saves the hardware", () => {
+    const s = normalize({ ...old, shelfPin: "hillman" }, true);
+    const p = ok(s, true);
+    expect(leftHoles(p, s.thickness, 6.25 / 2)).toHaveLength(44);
+    const nominal = normalize({ ...old, shelfPin: "quarter" }, true);
+    expect(leftHoles(ok(nominal, true), s.thickness, 25.4 / 8)).toHaveLength(44);
+    expect(leftHoles(p, s.thickness, 2.5)).toHaveLength(0);
+    expect(p.rows.find(r => r[1].startsWith("Shelf pin holes"))?.slice(2, 4)).toEqual(["6.25 mm", "10 mm"]);
+    expect(named(p.parts, "Shelf")[0].bom).toMatchObject([{ sku: "881486", qty: 4 }]);
+    expect(unpack(pack(s, true), true)?.shelfPin).toBe("hillman");
+  });
+  it("rejects a corrupted size and leaves old plans alone", () => {
+    const bad = normalize({ ...old, shelfPin: "6.2" as never }, true);
+    expect(validate(bad, true)).toMatch(/pin/i);
+    expect(plan(bad, true).parts).toHaveLength(0);
+    const explicit = normalize({ ...old, shelfPin: "5mm" }, true);
+    expect(pack(explicit, true)).toEqual(pack(old, true));
+    expect(plan(explicit, true)).toEqual(plan(old, true));
+    expect(leftHoles(ok(old, true), old.thickness, 2.5)).toHaveLength(44);
+  });
+});

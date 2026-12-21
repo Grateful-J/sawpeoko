@@ -4,6 +4,35 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Home Assistant 2026.12.21.1415
+
+- Package the 47″ stock default and adjustable shelf pin sizes with the sheet folders and saved project workflow.
+
+### Home Assistant 2026.12.21.1400
+
+- Published the measured drawer, cabinet depth and appliance changes together for the shop, with the sheet folders: each sheet's PDF map, stickers, Print labels and Mark done. Back up projects before updating.
+
+### Added
+
+- Project setup reserves 1″ across 48″ X stock by default. CNC nesting and exports use 47″ X. The Stock shortcut shows the same exact blank size. Other X sizes and the track saw stay unchanged.
+
+- Carbide Create exports put each sheet in a folder of its own in `CNC/`, named for its step in the cut order, for example `CNC/01 - S24 - 5.60 mm/S24 - 5.60 mm.c2d`, with its screw holes file beside it. Finder lists the folders in cut order. The `.c2d` files are unchanged. Shop Mode's **Verify files** finds them in those folders, under any name, and still reads older exports. DXF exports keep their layout.
+- Each sheet's folder has a PDF beside its `.c2d`: the sheet as it lies on the bed, to scale, with every part's tag where it is (the tag its sticker carries), tabs and screw holes marked, and 0,0 at the lower left. Under it: the thickness to measure, what to run first, the bits in order, the parts front row first, and each toolpath with its minutes.
+- Each sheet's folder has **Mark done**. Double-click it in Finder once the sheet is cut: the folder becomes `zDONE-01 - S24 - 5.60 mm` and Finder lists it after the sheets still to cut. Double-clicked again, it asks before taking the mark off. It renames only a folder with a `.c2d` in it, never over another folder. A .zip unpacks it ready to run. macOS asks once per export before running a downloaded script (**Privacy & Security → Open Anyway**); the first one allowed clears that for the rest of the export's `CNC` folder. A folder saved from Chrome needs `chmod +x */*.command` once in `CNC/`.
+- With **Save labels and sheet order** on, each sheet's folder has its B1 Pro stickers too, the ones Shop Mode prints for that sheet, and **Print labels**, which opens them in Chrome or Edge on a double-click: **Connect USB**, then **Print all**. Exported from the Home Assistant sidebar, each sticker's QR opens its part's card there, and the export sends the cards. The stickers use the job's roll and layout on the server, else the ones last used in Shop Mode on this computer, and the export saves them for the job.
+
+- New adjustable cabinet shelves start with 6.25 mm pin holes. Construction offers 6.35 mm and 5 mm as well. Try the actual pins in matching scrap before cutting sides.
+
+- The V25 sink base can use the metallic black Kraus Bellucci with a centered service opening in its back. A 30″ over-range upper can keep both side joints around a 16″ × 6½″ rear notch. Full-depth panels can retain exact finished box depth after front banding while the rest of the cabinet uses rounded shop sizes.
+
+### Changed
+
+- Shop Mode opens a job with no roll and layout of its own on the ones last used on this computer, not always 40 × 20 mm, part first.
+
+- Turning on Match drawer faces for the V24 drawer stack with the original shared pull pattern now sets the 5 mm pilot depth, zero extra gap and 1″ screw together. Project hardware updates keep the drawer's own pilots.
+
+- Project setup offers the December 21 V24 stock alongside V20. Matched drawer fronts can meet the pull with zero extra gap. The measured 11.75 mm box and 20.40 mm face accept the owner’s explicit 1″ washer head.
+
 ### Released (Home Assistant, 2026-12-21)
 
 - Sawpeoko 2026.12.21.0858 brings the corner upper's trays and pull-out, filler screw holes, the newer phone cards and reports, and the check fixes to Home Assistant. See the app changelog for upgrade steps. The README says what is new.

@@ -42,13 +42,13 @@ function wrap(s: string, indent: string, first = indent): string[] {
 }
 
 /** "BIT 1: 1/8 in end mill - router dial 3 (18,250 RPM)": the number is the tool number the file asks for. */
-function bitLine(s: C2dStep): string {
+export function bitLine(s: C2dStep): string {
   return `BIT ${s.toolNumber}: ${s.bit} - ${s.dial !== null ? `router dial ${s.dial} (${num(s.rpm)} RPM)` : `${num(s.rpm)} RPM`}`;
 }
 const feedLine = (s: C2dStep): string => `feed ${num(s.feed)} mm/min${Math.abs(s.push - 1) > 1e-9 ? ` (pushed ${Math.round(s.push * 100)}%)` : ""}, plunge ${num(s.plunge)}, ${Number(s.passDepth.toFixed(2))} mm a pass`;
 
 /** What a step cuts, counted in its own words: "20 holes", "2 parts". */
-function countOf(s: C2dStep): string {
+export function countOf(s: C2dStep): string {
   const one = s.what.startsWith("Holes") ? "hole" : s.what.startsWith("Score") || s.what === "Outlines" ? "part" : s.what === "Notches" ? "notch" : s.what === "Openings" ? "opening" : "cut";
   return `${s.shapes} ${s.shapes === 1 ? one : one === "notch" ? "notches" : `${one}s`}`;
 }
@@ -114,7 +114,7 @@ export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [numbe
 }
 
 /** The parts in the order they lie: front row first, left to right. */
-function inOrder(piece: StockPiece): Placement[] {
+export function inOrder(piece: StockPiece): Placement[] {
   return [...piece.placements].sort((a, b) => b.y + b.dy - (a.y + a.dy) || a.x - b.x);
 }
 

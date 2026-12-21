@@ -39,11 +39,15 @@ export async function inspectFolder(log: CutLog, input: File[]) {
   if (data?.version !== 1 || !isBatch(data?.id) || !expected.length) throw new Error("Wrong batch. Choose the folder saved with this project.");
   const rows: string[] = [];
   for (const s of expected) {
-    const key = "CNC/" + s.file;
-    const f = files.get(key);
-    files.delete(key);
+    // In CNC/, or in the sheet's own folder there, whatever that folder is called now (Mark done.command renames it).
+    const keys = [...files.keys()].filter(k => {
+      const at = k.split("/");
+      return at[0] === "CNC" && at[at.length - 1] === s.file && (at.length === 2 || at.length === 3);
+    });
+    const f = keys.length === 1 ? files.get(keys[0]) : undefined;
+    for (const k of keys) files.delete(k);
     // Trust only the digest saved in the project, never one supplied by this folder.
-    const state = !f ? "Missing" : !s.run?.hash ? "No saved checksum" : f.size > 64 * 1024 * 1024 ? "Too large to check"
+    const state = keys.length > 1 ? "In " + keys.length + " folders · keep one" : !f ? "Missing" : !s.run?.hash ? "No saved checksum" : f.size > 64 * 1024 * 1024 ? "Too large to check"
       : sha256Hex(new Uint8Array(await f.arrayBuffer())) === s.run.hash ? "Original" : "Changed · review CAM edits";
     rows.push(s.file + " · " + state);
   }

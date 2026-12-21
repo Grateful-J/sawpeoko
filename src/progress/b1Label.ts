@@ -19,6 +19,44 @@ export function raster(roll: Roll) {
   return { width: Math.floor(across / 8) * 8, height: Math.floor(roll.feed * dots) };
 }
 
+/** The roll and layout the shop server keeps for a job (Shop Mode's Save roll and layout); with
+ * `layout`, saves it first. Null: none saved. */
+export async function readLayout(job:string, layout?:{across:number;idFirst:boolean}) {
+  const response = await fetch(new URL("api/bench", document.baseURI), {
+    method:"POST", mode:"same-origin", redirect:"error", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({job,action:layout?"saveLabel":"label",layout}), cache:"no-store",
+  });
+  if (!response.ok) throw new Error();
+  const saved = (await response.json()).layout;
+  if (saved === null) return null;
+  const roll = rolls.find(r=>r.across===saved.across);
+  if (!roll || typeof saved.idFirst!=="boolean") throw new Error();
+  return {roll,idFirst:saved.idFirst as boolean};
+}
+
+const LAYOUT_KEY = "sawpeoko.labelLayout";
+
+/** The roll and layout last saved or opened in Shop Mode on this computer: a job with none of its
+ * own starts on it, and an export draws its stickers on it. Null: none kept, or not one made here. */
+export function lastLayout(): { roll: Roll; idFirst: boolean } | null {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null");
+    const o = kept && typeof kept === "object" ? (kept as Record<string, unknown>) : null;
+    const roll = rolls.find((r) => r.across === o?.across);
+    return roll && typeof o?.idFirst === "boolean" ? { roll, idFirst: o.idFirst } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function keepLayout(roll: Roll, idFirst: boolean) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ across: roll.across, idFirst }));
+  } catch {
+    // Storage off: the next job starts on the first roll, as before.
+  }
+}
+
 export function sticker(t: Ticket, units: Units, phone: string | null) {
   if (!t.scan || t.p.bad || t.p.was) throw new Error("Select original, indexed pieces only.");
   const [thick, width, length] = t.p.shape.s.map(v => exactU(metres(v), units));

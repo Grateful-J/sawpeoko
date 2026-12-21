@@ -20,7 +20,7 @@
 //
 // Lengths are metres inside. The guide's numbers are for calipers: inches to 0.001 with
 // millimetres, or millimetres, whatever the document's display precision.
-import { BLUM, CUP, MATERIALS, PIN, PLATE_HOLE, WEB, backInsetOf, holeClear, plan, runnerLine, stockMaterial, validate } from "./cabinet.js";
+import { BLUM, CUP, MATERIALS, PIN, pinDiameter, PLATE_HOLE, WEB, backInsetOf, holeClear, plan, runnerLine, stockMaterial, validate } from "./cabinet.js";
 import { frontLam } from "./laminate.js";
 import { partMesh } from "./mesh.js";
 import { apronOn } from "./sinkbase.js";
@@ -605,7 +605,7 @@ export function testCut(kind, s, metric, steps) {
         ms.front === "overlay"
           ? ["The gap round the door, closed", `${L(x0)} at each edge of the cabinet; the door covers ${L(ms.thickness - x0)} of each side`, "Even but wrong: the boring distance (the Overlay row below says which matches). Uneven: the hinges' adjusting screws."]
           : ["The gap round the door, closed", `${L(x0 - ms.thickness)} all round, inside the opening`, "Uneven: the hinges' adjusting screws. Even but wrong: the door's size (Machine check: the square)."],
-        ["Shelf pins", `${PIN.dia} mm holes, ${PIN.depth} deep: a pin pushes in by hand and the shelf sits flat on four`, "Tight or loose: the end mill that bores the 5 mm holes is not the size the CAM program thinks."],
+        ["Shelf pins", `${pinDiameter(ms)} mm holes, ${PIN.depth} deep: a pin pushes in by hand and the shelf sits flat on four`, "Tight or loose: the end mill that bores the pin holes is not the size the CAM program thinks."],
       ];
       // Blum asks for the top and bottom hinges to be farther apart than the door is wide; a short
       // test door cannot be, and the planner says so.

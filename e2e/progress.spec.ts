@@ -237,7 +237,9 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
     await box.uncheck();
     if (exportJob !== cnc) await fixedIds();
     const original = await exportJob();
-    expect(original).toHaveLength(count + 1);
+    // The sheets' files and the run sheet or job sheets; a Carbide Create sheet's folder has its page too.
+    expect(original.filter((f) => !/\.(pdf|command)$/.test(f.name))).toHaveLength(count + 1);
+    for (const extra of [".pdf", "Mark done.command"]) expect(original.filter((f) => f.name.endsWith(extra))).toHaveLength(exportJob === cnc ? 0 : count);
     await box.check();
     for (let i = 0; i < 2; i++) {
       if (exportJob !== cnc) {
@@ -245,7 +247,8 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         else await page.evaluate(() => Reflect.deleteProperty(crypto, "randomUUID"));
       }
       const indexed = await exportJob();
-      expect(indexed).toHaveLength(original.length + 2);
+      // The index and Batch.json; a Carbide Create sheet's folder has its stickers and Print labels.command too.
+      expect(indexed).toHaveLength(original.length + 2 + (exportJob === cnc ? 0 : 2 * count));
       const index = indexed.find((f) => f.name === "Part index.txt")!.bytes.toString();
       const { id, sheets } = JSON.parse(indexed.find((f) => f.name === "Batch.json")!.bytes.toString());
       const code = id.slice(0, 8).toUpperCase();
@@ -257,12 +260,23 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
       for (const f of original.slice(0, count)) {
         const saved = indexed.find((x) => x.name === f.name)!;
         if (!i || exportJob === cnc) expect(saved.bytes.equals(f.bytes), f.name).toBe(true);
-        expect(saved.path).toContain(` ${code}/CNC/${f.name}`);
-        const sheet = sheets.find((s: { path: string }) => s.path === `CNC/${f.name}`);
+        // A DXF is in CNC/; a Carbide Create file in its sheet's own folder there.
+        const at = exportJob === cnc ? `CNC/${f.name}` : saved.path.slice(saved.path.indexOf("/CNC/") + 1);
+        if (exportJob !== cnc) expect(at.split("/")).toEqual(["CNC", expect.stringMatching(/^\d{2,} - /), f.name]);
+        expect(saved.path).toContain(` ${code}/${at}`);
+        const sheet = sheets.find((s: { path: string }) => s.path === at);
         expect(sheet.sha256).toBe(createHash("sha256").update(saved.bytes).digest("hex"));
         const placed = n.pieces.find((p) => p.index === sheet.no)!;
         expect(sheet.parts.map((q: { tag: string }) => q.tag)).toEqual(placed.placements.map((q) => q.tag));
-        expect(index).toContain(`S${sheet.no}  CNC/${f.name}`);
+        expect(index).toContain(`S${sheet.no}  ${at}`);
+        if (exportJob === cnc) continue;
+        // Beside it, the stickers Shop Mode prints for this sheet: one per part, by batch, sheet and tag.
+        const dir = saved.path.slice(0, -f.name.length);
+        const page = indexed.find((x) => x.path === dir + "Labels - B1 Pro.html")!.bytes.toString("utf8");
+        const titles = [...page.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1].split(" · ")[0]);
+        expect(titles).toEqual(placed.placements.map((q) => `${code} S${sheet.no} #${q.tag}`));
+        expect(indexed.find((x) => x.path === dir + "Print labels.command")!.bytes.toString("utf8")).toContain("Labels - B1 Pro.html");
+        expect(page).toContain("Connect USB");
       }
       await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);
       await page.getByRole("button", { name: "Shop Mode", exact:true }).click();
@@ -299,8 +313,9 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         const no=n.pieces[1].index;
         await section.locator('[data-piece="'+no+'"]').getByRole("button",{name:/Labels for/}).click();
         await expect(scope).toHaveValue(String(no));
+        // Shop Mode names the file to find on the cutting computer, wherever its folder is now.
         const file=sheets.find((s:{no:number})=>s.no===no).path;
-        if(file) await expect(mode).toContainText(file);
+        if(file) await expect(mode).toContainText("CNC file "+file.split("/").pop());
         await mode.getByRole("button", {name:"Check parts",exact:true}).click();
         await expect(mode.getByRole("combobox",{name:"Sheet or board"})).toHaveValue(String(n.pieces[1].index));
         await expect(mode).toContainText("queue failed pieces");

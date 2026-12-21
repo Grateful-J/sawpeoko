@@ -4,7 +4,7 @@ import type { Assembly } from "../lib/assembly";
 import { sha256Hex } from "../lib/sha256";
 import type { SavedSheets } from "../progress/useCuts";
 import { batchCode } from "./batch";
-import { jobPath, type JobFile } from "./jobFolder";
+import { cutSteps, jobPath, type JobFile } from "./jobFolder";
 
 // Model names must stay on their own line in the printable list.
 const line = (s: string) => s.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim();
@@ -70,9 +70,7 @@ export function batchIndex(
 // Preserve the sequence separately. The layout and filenames stay in stock order.
 export function captureRun(n: Nesting, files: JobFile[], tracked: SavedSheets,
   jobs: import("../nesting/jobsheet").JobSheet[], sequence?: number[], runs?: import("../nesting/runsheet").RunSheet[]) {
-  const steps = new Map((sequence ?? n.pieces.map(p => p.index)).map((no, i) => [no, i + 1]));
-  if (steps.size !== n.pieces.length || (sequence && sequence.length !== steps.size) || n.pieces.some(p => !steps.has(p.index)))
-    throw new Error("Cut order changed. Check the layout and export again.");
+  const steps = cutSteps(n.pieces, sequence);
   const cnc = new Map(files.filter(f => f.kind === "sheet").map(f => [f.name, f]));
   return new Map(n.pieces.map(p => {
     const file = cnc.get(tracked.get(p.index)?.file ?? "");

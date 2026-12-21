@@ -128,3 +128,9 @@ Note the pattern in the sizes seen: sink length + 3 in, except 32 in and 33 in s
 - https://pdf.lowes.com/... (68712584.pdf, 65144292.pdf), https://cdn.shopify.com/.../KWU112-33.pdf : DNS failure
 - A direct curl download was refused by the permission system, and I did not retry it another way.
 - All other URLs above (Home Depot, QualityBath, AJ Madison, DirectSinks, Sink Boutique, KBAuthority, manualmachine): never fetched; seen only as search-result summaries.
+
+## Bellucci KGUW2-33MBL (V25, 2026-12-21)
+
+The owner selected Lowe's 1165436 in metallic black. The [Kraus KGUW2-33 drawing, October 7 2024](https://www.kraususa.com/media/catalog/product/documentation/KGUW2-33-Spec-Sheet.pdf) specifies a 32 × 19 in rim, 30 × 16 in bowl, 17 in between ledges, 9⅜ in inside depth and 10 in overall. The minimum cabinet is 36 × 24 in. The drawing does not define whether the door counts. Confirm rim and bracket clearances on site. Drawing dimensions in inches put the drain 5⅞ in from the outer right edge and 6⅜ in from the rear. Subtract the 1 in and 1½ in margins for 4⅞ in offsets from the inner bowl walls. Printed metric equivalents differ slightly. The preview uses inch dimensions and illustrative corner radii.
+
+The [Kraus installation manual](https://www.kraususa.com/media/catalog/product/documentation/KGUW-IM.pdf), pp. 6 onward, calls for matching the template to the actual sink and locating brackets around it. The workstation needs an unobstructed ledge. Use the actual template for stone and fixtures.

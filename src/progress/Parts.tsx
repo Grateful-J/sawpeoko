@@ -4,7 +4,7 @@ import { Deferred } from "../components/Deferred";
 import { saveFileLate } from "../io/files";
 import { type Units } from "../nesting/format";
 import { labelName, findTickets, ticketsOf, type Ticket } from "./tickets";
-import { PUBLIC_CARD, bookFits, findShop, guessPhone, phoneAddress, phoneLink, sendableBook, sendToPhones, type MakeBook, type Shop } from "./phones";
+import { cardState, findShop, guessPhone, phoneAddress, phoneLink, publishCards, sidebarLink, type MakeBook, type Shop } from "./phones";
 import { batchCode } from "../io/batch";
 import type { CutLog, LogSheet } from "./record";
 import { markBad } from "./record";
@@ -72,13 +72,13 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
   const questions=useMemo(()=>new Set(status.questions.map(q=>q.part.id)),[status.questions]);
   const printable=(t:Ticket)=>!log.interrupted && !!t.scan && !t.p.bad && !t.p.was && !stale.has(t.s.no) && !questions.has(t.p.id);
   const labels=rows.filter(printable);
-  const stateOf=({s,p}:Ticket)=>p.bad?"Failed":p.was?"Reassigned":questions.has(p.id)?"Check piece":log.interrupted || stale.has(s.no)?"Do not cut":s.cut?"Confirmed":"Planned";
+  const stateOf=useMemo(()=>cardState(log,status),[log,status]);
   // A saved server address does not mean this revision was sent.
   const linked=sent?.log===log && sent.address===phoneAddress(phone) ? sent.address : null;
   // Opening a local project must never publish its contents. A configured
   // sidebar prepares the cards when printing, saving or testing the QR.
   const automatic=shop?.fixed && shop.send ? shop.phone : null;
-  const destination=automatic && shop?.panel ? automatic+(shop.guest ? PUBLIC_CARD : shop.panel) : automatic || linked;
+  const destination=sidebarLink(shop) || linked;
   async function print(selected:Ticket[]) {
     wait(true);
     say("");
@@ -95,15 +95,9 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     finally { wait(false); }
   }
   async function publish() {
-    const address=phoneAddress(phone);
-    if(!address) throw new Error("Check the phone address in Home Assistant.");
-    const made=book ? await book().catch(()=>null) : null;
-    const fits=!!made?.book.cabinets.length && !log.interrupted && !stale.size && !status.questions.length && !status.failed.length &&
-      bookFits(tickets,made.book,made.tags,[...status.done,...status.left.map(l=>l.want)]);
-    const ready=fits ? sendableBook(made!.book) : null;
-    await sendToPhones(address,log,tickets,units,stateOf,document.baseURI,ready?.book,shop?.guest ? shop.panel : undefined);
-    setSent({log,address});
-    return !ready ? " No matching assembly steps. Check the original project." : ready.pictures ? "" : " Steps are words only: too many pictures for one send.";
+    const note=await publishCards({phone,log,status,tickets,units,book,shop});
+    setSent({log,address:phoneAddress(phone)!});
+    return note;
   }
   async function send() {
     wait(true);
@@ -170,7 +164,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     </div>
     {selected && <p className="cuts-file">
       {selected.batch && "Batch "+batchCode(selected.batch)+" · "}
-      {selected.file ? "CNC/"+selected.file : (selected.kind==="board"?"Board ":"Sheet ")+selected.no+" · No CNC file"}
+      {selected.file ? "CNC file "+selected.file : (selected.kind==="board"?"Board ":"Sheet ")+selected.no+" · No CNC file"}
     </p>}
     <div className="shop-selection">
       <label>Find a piece

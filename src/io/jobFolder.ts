@@ -1,6 +1,7 @@
 // A job's files in one place: a folder named for the job and the day, the run sheet or job
-// sheets at its top and the sheet files in CNC/. Where the browser can write to a folder it
-// asks once and writes there; everywhere else the same layout is one .zip.
+// sheets at its top and the sheet files in CNC/. A Carbide Create sheet has a folder of its own
+// there, named for its step in the cut order, with what goes with its file. Where the browser can
+// write to a folder it asks once and writes there; everywhere else the same layout is one .zip.
 //
 // - Chrome, Edge (`showDirectoryPicker`): pick where, the job folder is made there (a name in
 //   use gets " (2)", " (3)": nothing is ever overwritten), every file is written into it.
@@ -14,21 +15,26 @@ import { download, hasSaveDialog, ioBasic, isTauri, saveFile, zipFiles, type Fil
 
 export const ZIP_TYPE: FileType = { description: "Zip", mime: "application/zip", extensions: [".zip"] };
 
-export type JobKind = "sheet" | "screwHoles" | "runSheet" | "jobSheets" | "handWork" | "plan" | "index" | "manifest";
+export type JobKind = "sheet" | "screwHoles" | "sheetDoc" | "runSheet" | "jobSheets" | "handWork" | "plan" | "index" | "manifest";
 export interface JobFile {
   kind: JobKind;
   /** The file's own name (a sheet's file name); the other kinds have a fixed one. */
   name: string;
   bytes: Uint8Array;
+  /** The sheet's own folder in CNC/ ({@link sheetFolderName}). None: the file is in CNC/ itself. */
+  folder?: string;
+  /** Unix permissions a .zip keeps (0o755: a script that runs). A folder the browser writes keeps none. */
+  mode?: number;
 }
 
 /** Where a file goes inside the job's folder, one name per level. The one place that knows the
  * layout: install plans and assembly sheets are the `plan` kind, in "Plans" (src/plans/planFiles.ts). */
-export function jobPath(f: Pick<JobFile, "kind" | "name">): string[] {
+export function jobPath(f: Pick<JobFile, "kind" | "name" | "folder">): string[] {
   switch (f.kind) {
     case "sheet":
     case "screwHoles":
-      return ["CNC", f.name];
+    case "sheetDoc":
+      return f.folder ? ["CNC", f.folder, f.name] : ["CNC", f.name];
     case "runSheet":
       return ["Run sheet.txt"];
     case "jobSheets":
@@ -42,6 +48,24 @@ export function jobPath(f: Pick<JobFile, "kind" | "name">): string[] {
     case "plan":
       return ["Plans", f.name];
   }
+}
+
+/** Each piece's step in the cut order, from 1, by its number: the order chosen (`sequence`), else
+ * the nesting's. Shop Mode, the run sheet and the sheet folders all count with this. */
+export function cutSteps(pieces: readonly { index: number }[], sequence?: readonly number[]): Map<number, number> {
+  const steps = new Map((sequence ?? pieces.map((p) => p.index)).map((no, i) => [no, i + 1]));
+  if (steps.size !== pieces.length || (sequence && sequence.length !== steps.size) || pieces.some((p) => !steps.has(p.index)))
+    throw new Error("Cut order changed. Check the layout and export again.");
+  return steps;
+}
+
+/** What Mark done.command puts in front of a sheet's folder once it is cut: Finder sorts it after the rest. */
+export const DONE_PREFIX = "zDONE-";
+
+/** "07 - S24 - 5.60 mm": a sheet's folder, its step first (padded so they sort in cut order), then
+ * its file's name. `of`: how many steps there are. */
+export function sheetFolderName(step: number, of: number, file: string): string {
+  return `${String(step).padStart(Math.max(2, String(of).length), "0")} - ${file.replace(/\.c2d$/i, "")}`;
 }
 
 /** "Kitchen 2026-12-03": the title (cut short, never the date) and the day. */
@@ -142,7 +166,7 @@ export async function saveJob(title: string, day: Date, files: readonly JobFile[
     }
     if (parent) return writeFolder(parent, folder, files);
   }
-  const bytes = zipFiles(files.map((f) => ({ name: `${folder}/${jobPath(f).join("/")}`, bytes: f.bytes })));
+  const bytes = zipFiles(files.map((f) => ({ name: `${folder}/${jobPath(f).join("/")}`, bytes: f.bytes, mode: f.mode })));
   if (!(await host.saveZip(`${folder}.zip`, bytes))) return { ok: false, cancelled: true };
   return { ok: true, how: "zip", where: `${folder}.zip`, count: files.length, downloaded: host.downloads };
 }
