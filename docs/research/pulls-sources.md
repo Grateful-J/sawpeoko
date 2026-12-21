@@ -60,3 +60,26 @@ The display uses an approximate champagne finish, folded lip and 1 mm metal thic
 The rear pilot depth must be clear of the 0.1 mm face tolerance in `src/nesting/machine.ts`. The pilot diameter is bounded by the same 12 mm maximum as other project pull holes. Neither bound is a recommended dimension.
 
 **How far the pull stands out:** about 7/8 in from the face of the door, by the owner's measurement on 2026-12-15. No maker's drawing read gives this figure. The door and drawer checks use it (`PULL_OUT` in `plugins/cabinet-generator/clearance.js`).
+
+## The maker's drawing for the edge pull, read again (2026-12-20)
+
+Page: [Goldenwarm, LS7030 family](https://www.shopgoldenwarm.com/products/20-pack-black-hidden-cabinet-kitchen-drawer-edge-pull-aluminum-alloyls7030bk). Drawing: [BlackHiddenCabinetKitchenDrawerEdgePullAluminumAlloy1.jpg](https://cdn.shopify.com/s/files/1/0093/3927/3294/products/BlackHiddenCabinetKitchenDrawerEdgePullAluminumAlloy1.jpg), 1000 x 1000, read from the image on 2026-12-20. The page's text names the model code only as "LS7030BK". No other model code (for example LS7029) was found on it.
+
+| Label on the drawing | Printed | How read |
+|---|---|---|
+| Width | "Width: 1-3/5 inch(40mm)" | Along the top face: the lip's projection |
+| Height | "Height: 4/5 inch(20mm)" | Down the leg that carries the two holes |
+| Centre to centre | "Center to Center: 5 inch(128mm)" | Between the two holes |
+| Overall length | "Overall Length: 5-9/10 inch(150mm)" | End to end |
+| Screws | "2 SCREWS PER HANDLE" and "2 x 1inch(18mm)" | Two tapered wood screws with countersunk heads are drawn |
+
+Conflict, recorded and not resolved: the drawing's "2 x 1inch(18mm)" screws are wood screws in the picture. The same page's text says "Each handle comes with 2 M4 1 inch & 1.57 inch machine screws and is simple to install", and its accessories line reads "25mm and 40mm screws, the model is M4". One inch is 25.4 mm, so "18mm" and "1 inch" cannot both be right.
+
+The page's size table, row 5 in (read as text): "5''(128MM) | 1-3/5''(40mm) | 4/5''(20mm) | 5-9/10'(150mm)".
+
+Owner, 2026-12-20 (the owner's statement, not a document): "the shallow depth goes inside, and the deep handle goes on the outside of the drawer face."
+
+NOT FOUND in any document read (the page, its drawing, the size table):
+- The distance from the bend to the screw holes.
+- The hole diameter.
+- The metal thickness.
