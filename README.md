@@ -12,7 +12,9 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 
 ## New on 2026-12-21
 
-Home Assistant version **2026.12.21.0858** ([release notes](https://github.com/Grateful-J/sawpeoko/releases/latest)). Nothing new that cuts has been cut yet: simulate it and test on scrap first.
+Home Assistant version **2026.12.21.1152** ([release notes](https://github.com/Grateful-J/sawpeoko/releases/latest)). Back up your projects, update and reopen the sidebar on each device. Simulate new cuts and check the first fit.
+
+- **Cabinet fit** includes measured drawer stock and face mounting, exact box depths after banding, the Bellucci sink, and optional sink and microwave service openings.
 
 - **Corner uppers:** one deep cabinet with one wide door across a corner, with turntables, slide-out trays or a pull-out below the door.
 - **Fillers:** the router can drill their screw holes in the cabinet's side.

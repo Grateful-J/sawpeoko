@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Home Assistant 2026.12.21.1152
+
+- Published the measured drawer, cabinet depth and appliance changes together for the shop. Back up projects before updating.
+
 ### Added
 
 - The V25 sink base can use the metallic black Kraus Bellucci with a centered service opening in its back. A 30″ over-range upper can keep both side joints around a 16″ × 6½″ rear notch. Full-depth panels can retain exact finished box depth after front banding while the rest of the cabinet uses rounded shop sizes.

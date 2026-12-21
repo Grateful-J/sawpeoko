@@ -1,3 +1,13 @@
+## 2026.12.21.1152
+
+Back up shared projects and app data before updating. Reopen Sawpeoko on every device. Use the same saved project and batch for cutting, printing labels and assembly.
+
+- Project setup includes the December 21 stock measurements. Matched drawer faces can use 5 mm deep pull pilots and a 1″ washer-head screw on the measured 11.75 mm box and 20.40 mm face.
+- Full-depth panels can preserve the specified box depth after edge banding. The Kraus Bellucci KGUW2-33MBL requires a 36″ × 24″ cabinet before doors.
+- An undermount sink base can keep a 2⅛″ border around a service opening. A 30″ microwave upper can have a 16″ × 6½″ rear notch. Check the appliance templates and secure the center waste separately.
+
+Simulate files in Carbide Create and confirm the tooling and first fit. Opening an existing model does not regenerate its saved cutting batch.
+
 ## 2026.12.21.0858
 
 Save and back up open projects before updating. Reopen Sawpeoko in the Home Assistant sidebar afterwards. Nothing new that cuts has been cut yet: simulate it and test on scrap.
