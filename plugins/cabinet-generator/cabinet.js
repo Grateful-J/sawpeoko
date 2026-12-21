@@ -25,7 +25,7 @@ import { PAN, panBase, panRoom, panIssue, readPan, withoutPan } from "./panbase.
 import { insertBom } from "./spiceinserts.js";
 import { plainUpper, readSpice, SPECIAL_UPPERS, specialUpper, spiceIssue } from "./specialuppers.js";
 import { blindIssue, blindLayout, blindOn, blindRows, blindStile } from "./blind.js";
-import { normalizeTrim, trimDefaults } from "./trimsizes.js";
+import { FILLER_SCREW, fillerScrewHeights, normalizeTrim, trimDefaults } from "./trimsizes.js";
 import { between, hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, sectionDefaults, sectionLayout, sectionsIssue, sectionsOf, sectionsText } from "./sections.js";
 import { handleItem } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, PULL_FINISHES } from "./pullstyle.js";
@@ -3298,6 +3298,31 @@ function build(s, metric) {
     });
     const span = full ? `the full height, the lowest ${LINE_BORE.bottom} mm above the bottom of the box and none nearer the top than ${LINE_BORE.top} mm (Blum Process 32's rule)` : `${2 * PIN_REACH + 1} around each shelf`;
     note("Sides", `Shelf pin holes, ${ys.length === 2 ? `rows ${mm(front)} and ${mm(rear)} mm` : `a row ${mm(front)} mm`} from the front, ${span}, ${PIN.pitch} mm apart: ${made}${missed ? ` (${missed} left out where a hinge plate, runner or joint is)` : ""}`, `${PIN.dia} mm`, `${PIN.depth} mm`, "CNC");
+  }
+
+  // --- a filler's screw holes: through the side near its front edge, into the middle of the filler's edge (trimsizes.js FILLER_SCREW) ---
+  if (s.fillerHoles && s.hardware) {
+    for (const which of /** @type {const} */ (["left", "right"])) {
+      const kind = which === "left" ? s.endLeft : s.endRight;
+      if (kind !== "filler" && kind !== "scribe") continue;
+      const inner = which === "left" ? t : 0;
+      // The filler's face is flush with the carcass front (a laminated face stands its wood a layer back): its edge's middle.
+      const y = faceLam(s) + t / 2;
+      const r = (FILLER_SCREW.dia * MM) / 2;
+      /** Clear of every dado, joint and edge, and of every hole already in this side. @param {number} z */
+      const free = (z) =>
+        holeClear(sideSize, sidePrisms(inner), /** @type {Hole} */ ({ axis: 0, at: inner, inward: which === "left" ? -1 : 1, center: [y, z], radius: r, depth: t, through: true })) &&
+        sideHoles[which].every((o) => Math.hypot(o.center[0] - y, o.center[1] - z) >= o.radius + r + WEB - 1e-9);
+      const made = [];
+      for (const want of fillerScrewHeights(kick, s.height)) {
+        // A fixed shelf's dado or a rail may be where a screw wants to go: it moves up or down, half an inch at a time, at most 3 in.
+        const z = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].map((k) => want + (k * IN) / 2).find(free);
+        if (z === undefined) throw new Error(`${which === "left" ? "Left" : "Right"} side: no clear place for a filler screw hole near ${both(want)} up. Move the fixed shelf there or space the slots wider, or turn Drill the fillers' screw holes off.`);
+        sideHole(which, y, z, "filler screw hole", "Move the fixed shelf there or space the slots wider, or turn Drill the fillers' screw holes off.", { dia: FILLER_SCREW.dia, depth: 0, through: true });
+        made.push(z);
+      }
+      note(`${which === "left" ? "Left" : "Right"} side`, `${made.length} ${made.length === 1 ? "hole" : "holes"} for the filler's screws, ${both(y)} from the front edge: screw the filler on from inside the cabinet (${FILLER_SCREW.item.split(",").slice(0, 3).join(",")})`, `${FILLER_SCREW.dia} mm`, "through", "CNC");
+    }
   }
 
   // --- carcass parts ---------------------------------------------------------------------------
