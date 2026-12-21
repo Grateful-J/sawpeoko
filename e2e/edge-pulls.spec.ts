@@ -70,6 +70,8 @@ test("V20+ measurements and matched drawer holes are explicit choices", async ({
     await input.press("Enter");
   }
   await dlg.getByRole("tab",{name:/Stock/}).click();
+  await dlg.getByRole("button",{name:/Use V24/}).click();
+  await expect(dlg.getByRole("alert").filter({hasText:"11.75 mm"})).toBeVisible();
   await dlg.getByRole("button",{name:/Use V20/}).click();
   await expect(dlg.locator('[data-field="dealer-fronts"]')).toBeChecked();
   await expect(dlg).toContainText("11.40 to about 11.60");

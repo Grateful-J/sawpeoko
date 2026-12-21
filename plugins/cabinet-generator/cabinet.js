@@ -1050,7 +1050,10 @@ export function faceFit(s) {
   const stack = box + frontThick(s);
   const fits = (/** @type {number} */ n) => n > box && stack - n >= IN / 8 - 1e-9 && stack - n <= IN / 4 + 1e-9;
   const screw = s.faceScrew === 0 ? [IN, 1.125 * IN, 1.25 * IN].find(fits) : s.faceScrew;
-  if (screw === undefined || !fits(screw)) return null;
+  // Owner's explicit V24 pairing only. Keep automatic selection and every other
+  // stack on the published range (docs/HARDWARE-TESTS.md, V24).
+  const measured = s.faceScrew === IN && Math.abs(box - .01175) < 1e-9 && Math.abs(frontThick(s) - .02040) < 1e-9;
+  if (screw === undefined || (!measured && !fits(screw))) return null;
   return { screw, depth: screw - box, wood: stack - screw };
 }
 
@@ -1272,8 +1275,8 @@ export function validate(s, metric) {
       return "Enter a positive box front height for the two-screw cutoff.";
     if (s.drawerCorner === "step") return "Choose butt joints for matched fronts so the lowered top leaves no open step.";
     if (frontLam(s)) return "Use a finished sheet for matched face pilots. Loose laminate would cover them.";
-    if (!((s.faceReturn ?? 0) > (s.edgeSetback ?? 0) + (s.edgeDiameter ?? 0) / 2 && (s.faceGap ?? 0) > 0))
-      return "Measure the rear pull reach past the screw holes and enter a positive extra gap.";
+    if (!((s.faceReturn ?? 0) > (s.edgeSetback ?? 0) + (s.edgeDiameter ?? 0) / 2 && (s.faceGap ?? -1) >= 0))
+      return "Measure the rear pull reach past the screw holes and enter zero or more for the extra gap.";
     if (!faceFit(s)) return "Choose a #8 washer-head screw that stops ⅛ to ¼ inch short of the show face. Check the measured stack.";
   }
   if (s.dealerFronts && s.lamFronts) return "The dealer already faced the fronts. Choose edges only.";
@@ -2979,7 +2982,8 @@ function build(s, metric) {
         const left = x0 + ds;
         const top = fb.z1 - z0;
         const drop = (s.faceReturn ?? 0) + (s.faceGap ?? 0);
-        subH = Math.min(boxH, shopDown(top - drop, step));
+        // At zero gap the measured metal edge is the datum, even between shop increments.
+        subH = Math.min(boxH, s.faceGap === 0 ? top - drop : shopDown(top - drop, step));
         const low = gz[1] + IN;
         const high = subH - IN;
         // Owner's 36 in cabinet rule takes priority. Use the actual lowered box wall

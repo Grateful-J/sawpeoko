@@ -35,8 +35,9 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 
 - **Boxes:** prefinished 3/4 in birch. **Doors and drawer faces:** bought already laminated on both faces. (2026-12-16)
 - **Laminate by hand:** on sides a client sees and on the uppers' bottoms, after the box is square. Never the tops. From 4 x 10 ft sheets, glued on and flush trimmed; there is no matching edge band. (2026-12-13)
-- **Drawer and tray box sheet: 5/8 in**, bought for these boxes. (2026-12-20; caliper reading still wanted)
-- **Measured sheets** are in [AGENTS.md](../AGENTS.md) and [HARDWARE-TESTS.md](HARDWARE-TESTS.md#v20-stock). Never assume a nominal thickness.
+- **V24 stock** (2026-12-21) replaces the earlier 5/8 in plan. In mm use 18.30 carcass, 20.40 finished laminated doors and faces, 11.75 drawer and tray boxes, 5.60 backs and bottoms. The box reading is in.
+- **Drawer test** (2026-12-21) passed on earlier stock. Keep the pull centers, use the ⅛″ × 5 mm deep pilot on the first run, use zero extra gap under the 20 mm pull and keep the 1″ washer head for that exact new stack. Owner approved the extra profiling time. See [V24 fit](HARDWARE-TESTS.md#v24-stock).
+- **Measured sheets** are in [AGENTS.md](../AGENTS.md) and [HARDWARE-TESTS.md](HARDWARE-TESTS.md#v24-stock). Never assume a nominal thickness.
 - **Grain is free by default:** parts turn to fit, to use the fewest sheets. (2026-12-15)
 
 ## The machine, bits and holding
@@ -91,7 +92,7 @@ The questions these answer, with pictures, are in the owner's `Kitchen-V24-quest
 | 4 | The panel beside the range | the whole panel if the countertop needs it for support, otherwise a 4 in filler |
 | 5 | The cabinet over the microwave (O1) | nailers at the top and above the open bay, a 1/4 in back behind the storage only |
 | 6 | Drawer faces on C1, C2, F1 | holes on the CNC; the box as in "How a cabinet is built" |
-| 7 | Drawer and tray sheet | 5/8 in |
+| 7 | Drawer and tray sheet | Updated 2026-12-21 to 11.75 mm |
 | 8 | Turntable bearing | the Triangle 6 in bearing above |
 | 9 | Install screws on the shopping list | yes, the #8 x 2 1/2 in washer-heads |
 | 10 | Plugins saving .svg | refused |
@@ -107,7 +108,7 @@ So nobody builds one twice. "In dev" means merged, not cut.
 | 3 | E1 deeper is a depth setting. **Not built:** a setting that makes the dishwasher's far end panel and says how it is held |
 | 4 | **Not built:** a panel wider than a filler, with a cleat on the wall. Countertop makers' support rules are in `docs/research/peninsula-seating-hood-bench-sources.md` |
 | 5 | **Not built:** a nailer above a section, and a back that stops there |
-| 6 | The setting exists (Match drawer faces). **Not tried** with the 5/8 in sheet. The 11.60 mm box test file is for earlier stock. Wait for the 5/8 in reading and recheck pull clearance and face holes |
+| 6 | Earlier drawer test passed. V24 uses the December 21 measurements above. Check the new pilots and runner fit on the first parts. |
 | 8 | The maker's drawing is read (`docs/research/turntable-bearings.md`). **Not built:** the holes |
 | 9 | **Not built** |
 | 10 | **In dev** (PR 254) |
@@ -125,7 +126,7 @@ Also in dev from the same day: phone reports and Recut (PRs 251, 253); shorter h
 What making it found, for whoever goes on:
 
 - **Both nailers make J1, K1 and M1 uppers.** `heightKind` (plugins/cabinet-generator/project.js) reads a cabinet with a full top and nailers top and bottom as a wall cabinet. Tried on a copy: the room check says each "stands on the floor: an upper hangs at 54 in", and M1 is lifted 1 mm for laminate under it. E1, E2, E3 and N1 have stretcher tops, stay bases and took both nailers. So J1, K1 and M1 have no nailers in the copy: a base with a full top needs a nailer that does not change what it is. Not built.
-- **The measured sheets are not in the kitchen's Project setup.** It holds 18.288 mm (0.720 in) for the plain birch, 12 mm for drawer boxes and 6 mm for backs; the measured sheets are 18.45 and 5.40 mm, and the boxes are now 5/8 in. A back set to 5.40 mm on its cabinet alone is reported by Check assembly ("Check duplicate tag, solid, glue-up or stock thickness": the 1/4 in sheet in the nest is still 6 mm), so the copy's backs are left at the project's 6 mm. Set in Project setup and the sheet's thickness, before anything is cut. Not done: it alters every part.
+- **Original V24-so-far** still has the earlier project and sheet library values. Use the separate measured copy for the December 21 stock.
 - **A new filler pushes the cabinets after it along the row.** Add the filler, then slide the pushed cabinets back by its width with the Move tool (select them together, so a ladder under two of them stays whole). A left filler moves its own cabinet over by its width too.
 - **A deeper box grows forward.** Slide it back by the same amount.
 - **The 1 1/4 in strips on C2's and D2's ends were left out.** D2's end is laminated and the strips reach no wall. Taken by default; the owner can overrule.
@@ -137,7 +138,7 @@ What making it found, for whoever goes on:
 
 Ask for these once, exactly, and tick them off here when they come:
 
-- [ ] Caliper reading of the **5/8 in box sheet**, in three places.
+- [x] Box sheet confirmed at 11.75 mm on 2026-12-21.
 - [ ] Their look at the **phone cards on a real phone**.
 - [ ] **Bit change time** with the spindle (the app starts at 4 minutes, a guess).
 - [ ] The window trim's width beside P1, and that the two blocks are in the wall behind it.

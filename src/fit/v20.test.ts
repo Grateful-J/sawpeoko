@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { normalize, plan, type Part } from "../../plugins/cabinet-generator/cabinet.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
 import { withProjectBits, cabinetDraft, defaultSetup, readSetup, setupProblem } from "../cam/project";
-import { V20, v20Stock } from "../cam/v20Stock";
+import { V20, v20Stock, v24Stock } from "../cam/v20Stock";
 
 const setup = () => readSetup({ ...defaultSetup(), ...v20Stock(defaultSetup()) });
 const cabinet = (patch: object) => normalize({
@@ -140,7 +140,7 @@ it("uses measured pull reach, extra gap and screw length on the saved cabinet", 
   const thicker = plan(drawer({drawerThickness:.014,frontThickness:.0198}),false);
   expect(thicker.error).toBeNull();
   expect(thicker.rows.some(r=>r[1].includes("28.575 mm") && r[3]==="14.575 mm blind")).toBe(true);
-  for (const patch of [{faceScrew:.028575},{faceScrew:-1},{faceReturn:.009},{faceReturn:NaN},{faceGap:0},{faceGap:-1},{faceScrew:"bad"}]) {
+  for (const patch of [{faceScrew:.028575},{faceScrew:-1},{faceReturn:.009},{faceReturn:NaN},{faceGap:NaN},{faceGap:-1},{faceScrew:"bad"}]) {
     expect(plan(drawer(patch),false).error,JSON.stringify(patch)).toBeTruthy();
   }
 });
@@ -208,4 +208,33 @@ it("keeps saved rows and refuses bad height readings and interference with the g
     expect(p.error).toMatch(/height/i);
     expect(p.parts).toEqual([]);
   }
+});
+
+it("meets the pull and keeps the 1 inch screw only on the approved V24 stack", () => {
+  const patch = {drawerThickness:.01175, frontThickness:.0204, thickness:.0183, backThickness:.0056,
+    faceGap:0, faceReturn:.020, faceScrew:.0254, edgeDiameter:.003175, edgeDepth:.005};
+  for (const t of V20.laminate) {
+    const saved = unpack(pack(drawer({...patch, lamThick:t, band1Thick:t}),false),false)!;
+    const p = plan(saved,false);
+    expect(p.error).toBeNull();
+    const parts = p.parts.flatMap(part=>part.copies.map(c=>({part,...c})));
+    const face = parts.find(c=>c.name==="Drawer 1 front")!;
+    const box = parts.find(c=>c.name==="Drawer 1 sub-front")!;
+    const top = face.at[2]-face.part.offset![2]+face.part.finished![2];
+    expect(top-box.at[2]-box.part.blank[2]).toBeCloseTo(.020,8);
+    const pilots = holes(face.part,face.at,1,.0204).filter(h=>Math.abs(h.z-top*1000+8)<.001);
+    expect(pilots.map(h=>h.d)).toEqual([3.175,3.175]);
+    expect(Math.abs(pilots[1].x-pilots[0].x)).toBeCloseTo(128,5);
+    for (const floor of [.0154,.00675]) expect(face.part.mesh.positions.some(x=>Math.abs(x[1]-floor)<1e-8)).toBe(true);
+  }
+  for (const delta of [{faceGap:NaN},{faceGap:-.001},{drawerThickness:.01176},{frontThickness:.02041},{faceScrew:.02539}])
+    expect(plan(drawer({...patch,...delta}),false).error).toBeTruthy();
+});
+
+it("stores V24 separately from the older measured sheets", () => {
+  const s = readSetup({...setup(), ...v24Stock(setup())});
+  expect(s.thickness).toEqual({carcass:.01830, box:.01175, back:.00560});
+  expect(s.dealer?.thickness).toBe(.02040);
+  expect(setupProblem(s, withProjectBits([]))).toBeNull();
+  expect(v20Stock(s).thickness).toEqual(setup().thickness);
 });

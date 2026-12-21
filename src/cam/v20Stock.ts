@@ -22,3 +22,14 @@ export function v20Stock(s: ProjectSetup): Partial<ProjectSetup> {
     },
   };
 }
+
+// Owner's production sheets, 2026-12-21. Retain V20 for earlier scraps and jobs.
+export const V24 = { carcass: .01830, front: .02040, box: .01175, back: .00560 } as const;
+
+export function v24Stock(s: ProjectSetup): Partial<ProjectSetup> {
+  return {
+    ...v20Stock(s),
+    thickness: { carcass: V24.carcass, box: V24.box, back: V24.back },
+    dealer: { thickness: V24.front, noGrain: s.dealer?.noGrain ?? false },
+  };
+}
