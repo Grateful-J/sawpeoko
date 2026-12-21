@@ -88,3 +88,9 @@ From `cabinet-standards-2.md` § 3.
 | Häfele Ø8 permanent assembly dowel (267.24.300 for Ø8/5 holes; 267.26.000 for Ø8/8) | Part lengths: **25 into the shelf (edge)** and **11 into the side panel (face)**; "For minimum wood thickness 18 mm" | mm | HF-UK | 7.96 **[drawing]** | Medium |
 | Hole depth, face and edge, for a plain 8 mm wood dowel (manufacturer) | NOT FOUND. A WOODWEB article's 2/3 : 1/3 rule gives about 23.3 / 11.7 mm for 8 × 35, close to Häfele's 25 / 11 for its assembly dowel. Not used. | mm | – | – | NOT FOUND |
 | Lamello, Würth or Blum dowel depth table | NOT FOUND | – | – | – | NOT FOUND |
+
+### Hillman 881486 and the shop trial, 2026-12-21
+
+The owner supplied Lowe’s item 148202, Hillman 881486, nickel shelf pins in packs of 20, with the listing text “3/8-in length fits 1/4-in hole”. That gives a 9.525 mm stem in a nominal 6.35 mm hole. The support layout keeps the 32 mm grid, hardware exclusions and 10 mm starting depth above. A 10 mm pocket in 18.30 mm birch leaves 8.30 mm and has 0.475 mm extra depth for that stem.
+
+The owner's loose pins measured 6.20 mm. The requested 6.25 mm bore is a shop starting value with only 0.05 mm diametral clearance. Test actual pins in matching stock. A nominal ¼″ pin may need the 6.35 mm option. These are separate from 5 mm system screws. The shelf drawing assumes support at the top of the cylindrical shank. Check the actual bearing ledge when setting the shelf.

@@ -22,7 +22,7 @@ import { MICRO_FINISHES, MICRO_KINDS, MICROS, microFinishes, microFitted, microF
 import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, SINK_DRAIN, sinkShown } from "./sinkbase.js";
 import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
-import { applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, faceFit, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
+import { pinDiameter, applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, faceFit, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { savedMarks } from "./valueLine.js";
 import { stayHidden } from "./hidden.js";
 import { BUDGET, cabinetSaves, describes, keep, keptFor, keptMetric, liveKeysOf, migrateDraft, pack, prune, stampOf, strangers, unpack, validFrame } from "./keep.js";
@@ -120,6 +120,8 @@ function toProject(/** @type {Sizes} */ s) {
 }
 // A fit check belongs to one cabinet, never to the next project.
 delete migrated.draft.valueLineMarks;
+// Only the new-cabinet draft starts at the shop fit. Saved cabinets keep their original bores.
+if (migrated.draft.shelfPin === undefined) migrated.draft.shelfPin = "hillman";
 let draft = toProject(projectDraft(migrated.draft));
 /** A cabinet on the project's fronts, hinges, shelves and pulls, but for what is its own. @param {Sizes} s @param {import("./project.js").Project | null} p @returns {Sizes} */
 function onProject(s, p) {
@@ -584,7 +586,7 @@ const len = (id, label, value) => /** @type {Field} */ ({ type: "number", id, la
 const pick = (id, label, value, options) => /** @type {Field} */ ({ type: "select", id, label, value, options: options.map(([v, l]) => ({ value: v, label: l })) });
 /** The shelf type, and the slots' spacing when they are chosen. @param {import("./cabinet.js").Sizes} s @returns {Field[]} */
 const shelfTypeFields = (s) => [
-  pick("shelfType", "Shelf type", s.shelfType, [["adjustable", "Adjustable, on 5 mm pins"], ["fixed", "Fixed, in dados"], ["slots", "Slots: slide in from the front"]]),
+  pick("shelfType", "Shelf type", s.shelfType, [["adjustable", "Adjustable, on pins"], ["fixed", "Fixed, in dados"], ["slots", "Slots: slide in from the front"]]),
   ...(s.shelfType === "slots"
     ? [len("slotStep", "Slot spacing", s.slotStep ?? 0), help("Dados open at the front, stopped at the back.", "A row of slots up each side, a shelf's thickness wide, cut at Dado depth. Any shelf goes in any slot. None is cut across a hinge plate or a joint. The spacing is a starting value: 2 in (50 mm).")]
     : []),
@@ -920,6 +922,7 @@ function details() {
     out.push(pick("nailers", "Rear nailers", s.nailers, [["none", "None"], ["top", "Top"], ["both", "Top and bottom"]]));
     if (s.nailers !== "none") out.push(len("nailerHeight", "Nailer height", s.nailerHeight), help("Boards behind the back, to screw the cabinet to the wall."));
     if (hasShelves() && s.shelves && s.shelfType === "adjustable") {
+      out.push(pick("shelfPin", "Shelf pins", s.shelfPin ?? "5mm", [["hillman", "6.25 mm · shop fit"], ["quarter", "6.35 mm · ¼″ nominal"], ["5mm", "5 mm"]]));
       out.push(pick("lineBoring", "Line boring", s.lineBoring, [["shelves", "Around each shelf"], ["full", "Full height"]]));
       if (s.lineBoring === "full") out.push(help("Shelf-pin rows the full height on the 32 mm grid.", "The lowest hole 46.5 mm above the bottom of the box, none nearer the top than 56.5 mm (Blum Process 32's 775 mm side, generalised). Holes that would meet a hinge plate, a runner screw or a joint are left out."));
     }
@@ -967,7 +970,7 @@ function details() {
         ? help("No door pull · 2 mm behind the door. Fit the latch by hand.", "For single overlay doors up to 1300 mm tall, 650 mm wide and 12 kg. A free-swing 70T3550.TL works with the short magnetic 956.1004. Mount its 956.1201 adapter opposite the hinges at the press point. See Cuts and holes for the screw positions. Verify finished weight and try the release with the actual hardware.")
         : help("Which CLIP top hinge the shopping list names: the holes are the same."));
     }
-    if (s.shelfType === "adjustable" && hasShelves() && s.shelves) out.push(heading("Shelf pins"), help("5 mm shelf-pin holes, 32 mm apart.", `5 mm holes, 10 deep, 32 mm apart, ${s.lineBoring === "full" ? "the full height (Construction › Line boring)" : "five around each shelf"}: a row 37 mm from the front and a rear row on the same 32 mm grid. Drilled whenever shelves are adjustable.`));
+    if (s.shelfType === "adjustable" && hasShelves() && s.shelves) out.push(heading("Shelf pins"), help(`${pinDiameter(s)} mm shelf-pin holes, 32 mm apart.`, `${pinDiameter(s)} mm holes, 10 deep, 32 mm apart, ${s.lineBoring === "full" ? "the full height (Construction › Line boring)" : "five around each shelf"}: a row 37 mm from the front and a rear row on the same 32 mm grid. Drilled whenever shelves are adjustable.`));
   } else if (view === "secCnc") {
     out.push(len("bit", "Bit diameter", s.bit), len("fit", "Joint clearance", s.fit));
     out.push(help("Clearance is added to every dado and groove over the stock.", "Grooves and holes smaller than the bit are listed in Cuts and holes, for a smaller bit."));
@@ -1830,7 +1833,7 @@ const panel = await ui.registerPanel({
       if ((id === "endLeft" || id === "endRight") && sizes[id] === "laminate" && before.endLeft !== "laminate" && before.endRight !== "laminate" && project?.facing) sizes = { ...sizes, endLaminate: project.facing.thickness };
       // The first filler on a cabinet starts with its screw holes drilled.
       if ((id === "endLeft" || id === "endRight") && (sizes[id] === "filler" || sizes[id] === "scribe") && ![before.endLeft, before.endRight].some((k) => k === "filler" || k === "scribe")) sizes = { ...sizes, fillerHoles: true };
-      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "fillerHoles", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner", "faceMount", "faceScrew", "faceRows"].includes(id) || before.runner !== sizes.runner) shown = "";
+      if (/^sec(tions|\d(In|Count|Front))$/.test(id) || ["shelfPin", "hingeClose", "zenyoung", "apron", "bowl", "doorPullFrom", "layout", "slides", "catalog", "front", "trashBins", "trashUnit", "valueLineMarks", "shelves", "drawerFronts", "top", "backType", "joinery", "lineBoring", "nailers", "base", "drawerPull", "doorPull", "doorLook", "drawerLook", "doors", "endLeft", "endRight", "fillerHoles", "openLeft", "openRight", "kickSkin", "otr", "sinkApron", "grainMatch", "blind", "drawerCorner", "faceMount", "faceScrew", "faceRows"].includes(id) || before.runner !== sizes.runner) shown = "";
     }
     if (!SECTIONS.some((x) => x.id === view && x.applies())) view = "";
     if (editing === null) {
