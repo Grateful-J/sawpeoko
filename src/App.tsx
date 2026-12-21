@@ -36,7 +36,7 @@ import type { SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
 import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
 import { partsOf, useCuts, type SavedSheets } from "./progress/useCuts";
-import { jobSaySaved, realHost, saveJob, ZIP_TYPE, type JobFile, type JobHost, type JobResult } from "./io/jobFolder";
+import { cutSteps, jobSaySaved, realHost, saveJob, sheetFolderName, ZIP_TYPE, type JobFile, type JobHost, type JobResult } from "./io/jobFolder";
 import { reviewFiles } from "./review/exportReview";
 import pkg from "../package.json";
 import { loadOptions, saveOptions } from "./c2d/options-store";
@@ -4025,9 +4025,12 @@ export function App() {
           return [{ piece: n.pieces[i], job: sheets[i], c2d: r.sheet, ...(holes ? { holes } : {}) }];
         });
         const runText = runSheetsText(runs, all, nestUnits, cutTitle, ownerOf, order);
-        // One folder for the job (or one .zip): the sheets in CNC/, the run sheet at its top.
-        const holeFiles = runs.flatMap((r): JobFile[] => (r.holes?.ok ? [{ kind: "screwHoles", name: r.holes.holes.name, bytes: r.holes.holes.file }] : []));
-        const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file })), ...holeFiles, { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
+        // One folder for the job (or one .zip), the run sheet at its top. Each sheet in a folder of
+        // its own in CNC/, named for its step in the cut order, with its screw holes beside it.
+        const steps = cutSteps(all.pieces, sequence);
+        const folderOf = (r: RunSheet) => sheetFolderName(steps.get(r.piece.index)!, all.pieces.length, r.c2d.name);
+        const holeFiles = runs.flatMap((r): JobFile[] => (r.holes?.ok ? [{ kind: "screwHoles", name: r.holes.holes.name, bytes: r.holes.holes.file, folder: folderOf(r) }] : []));
+        const toSave: JobFile[] = [...runs.map((r): JobFile => ({ kind: "sheet", name: r.c2d.name, bytes: r.c2d.file, folder: folderOf(r) })), ...holeFiles, { kind: "runSheet", name: "", bytes: new TextEncoder().encode(runText) }];
         const track = await prepareCuts(all);
         const tracked: SavedSheets = new Map(runs.map((r) => [r.piece.index, { file: r.c2d.name, min: r.c2d.time.total }]));
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;

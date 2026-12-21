@@ -257,12 +257,15 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
       for (const f of original.slice(0, count)) {
         const saved = indexed.find((x) => x.name === f.name)!;
         if (!i || exportJob === cnc) expect(saved.bytes.equals(f.bytes), f.name).toBe(true);
-        expect(saved.path).toContain(` ${code}/CNC/${f.name}`);
-        const sheet = sheets.find((s: { path: string }) => s.path === `CNC/${f.name}`);
+        // A DXF is in CNC/; a Carbide Create file in its sheet's own folder there.
+        const at = exportJob === cnc ? `CNC/${f.name}` : saved.path.slice(saved.path.indexOf("/CNC/") + 1);
+        if (exportJob !== cnc) expect(at.split("/")).toEqual(["CNC", expect.stringMatching(/^\d{2,} - /), f.name]);
+        expect(saved.path).toContain(` ${code}/${at}`);
+        const sheet = sheets.find((s: { path: string }) => s.path === at);
         expect(sheet.sha256).toBe(createHash("sha256").update(saved.bytes).digest("hex"));
         const placed = n.pieces.find((p) => p.index === sheet.no)!;
         expect(sheet.parts.map((q: { tag: string }) => q.tag)).toEqual(placed.placements.map((q) => q.tag));
-        expect(index).toContain(`S${sheet.no}  CNC/${f.name}`);
+        expect(index).toContain(`S${sheet.no}  ${at}`);
       }
       await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);
       await page.getByRole("button", { name: "Shop Mode", exact:true }).click();
@@ -299,8 +302,9 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         const no=n.pieces[1].index;
         await section.locator('[data-piece="'+no+'"]').getByRole("button",{name:/Labels for/}).click();
         await expect(scope).toHaveValue(String(no));
+        // Shop Mode names the file to find on the cutting computer, wherever its folder is now.
         const file=sheets.find((s:{no:number})=>s.no===no).path;
-        if(file) await expect(mode).toContainText(file);
+        if(file) await expect(mode).toContainText("CNC file "+file.split("/").pop());
         await mode.getByRole("button", {name:"Check parts",exact:true}).click();
         await expect(mode.getByRole("combobox",{name:"Sheet or board"})).toHaveValue(String(n.pieces[1].index));
         await expect(mode).toContainText("queue failed pieces");

@@ -73,7 +73,7 @@ Enable **Room layout** and **Cabinet generator** in Kitchen → Plugins. If you 
    You get: the .zip with the review file (`.json`), `review-check.mjs` and `REVIEW.md`.
    Guide: [Have a chat agent review the kitchen](CNC-CABINETS.md#have-a-chat-agent-review-the-kitchen), and [REVIEW.md, for the owner](REVIEW.md#for-the-owner).
 
-10. **At the machine.** Open each `.c2d` in `CNC/` in Carbide Create, watch the simulation, save it there, and cut. Open `Run sheet.txt` for the order, the bits, the dial and feeds, where to stop, and each part's label.
+10. **At the machine.** Go through the sheet folders in `CNC/` in order (`01 - …`, `02 - …`). Open each one's `.c2d` in Carbide Create, watch the simulation, save it there, and cut. Open `Run sheet.txt` for the order, the bits, the dial and feeds, where to stop, and each part's label.
     You get: one sheet per `.c2d`, cut in the order the run sheet gives.
     Guide: [Set up the CAM job](CNC-CABINETS.md#set-up-the-cam-job), [Test cuts](CNC-CABINETS.md#test-cuts-prove-the-setup-before-the-real-sheet), and for the `.c2d` files, [Skip the setup](CAM-CARBIDE-CREATE.md#skip-the-setup-carbide-create-files).
 

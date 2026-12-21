@@ -102,7 +102,7 @@ A record that cannot be read is never guessed at: nothing is marked cut, the app
 
 Save the project after exporting with **Save labels and sheet order** on (the default), then open **Shop → Shop Mode**. **Sheet plan** preserves the step numbers in that export, including board and track saw work. Retained batches stay ahead of replacements. Match the full filename and batch. For earlier projects without saved steps, use the original guide. The first unconfirmed step opens for review. The printed run sheet and actual loaded bit take precedence over the final tool in a previous file.
 
-**Verify files** reads one extracted folder locally. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
+**Verify files** reads one extracted folder locally. It finds each file in `CNC/` or in its sheet's folder there, renamed or not. Original means the bytes match the SHA-256 in the saved project at check time. Keep an untouched export and review Carbide Create saves separately. An exact match says nothing about later design changes or physical readiness.
 
 **Mark interrupted** records a stop in the project. Save and inspect the stock, setup and any partial work before clearing it. Check unload marks before proceeding. **Check parts** opens the selected sheet. Confirm the pieces that actually came off. **Assemble** opens the production board. Save the project to carry changes between devices.
 
@@ -114,7 +114,7 @@ Use the [front-left square and optional edge guide](research/short-blanks.md#fro
 
 From a matching Nesting diagram, choose **Labels for sheet** or **Labels for board**. On a [second computer](HOME-ASSISTANT.md#print-from-another-computer) open **Shop Mode** beside the saved Home Assistant project.
 
-Match **Export folder** to the batch code at the end of the job folder. Under **Sheet or board**, step numbers give the saved order, including the saw work. The sheet number identifies the physical layout even if the step differs. Match the full path under **CNC/** against the cutting computer. Board and track saw entries have no CNC file.
+Match **Export folder** to the batch code at the end of the job folder. Under **Sheet or board**, step numbers give the saved order, including the saw work. The sheet number identifies the physical layout even if the step differs. Match the file name under **CNC/** against the cutting computer. A Carbide Create file is in its sheet's own folder there. Board and track saw entries have no CNC file.
 
 | What you need | What to select |
 | --- | --- |

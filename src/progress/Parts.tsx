@@ -170,7 +170,7 @@ export default function Parts({request,busy,wait,order,initial,choose,log,units,
     </div>
     {selected && <p className="cuts-file">
       {selected.batch && "Batch "+batchCode(selected.batch)+" · "}
-      {selected.file ? "CNC/"+selected.file : (selected.kind==="board"?"Board ":"Sheet ")+selected.no+" · No CNC file"}
+      {selected.file ? "CNC file "+selected.file : (selected.kind==="board"?"Board ":"Sheet ")+selected.no+" · No CNC file"}
     </p>}
     <div className="shop-selection">
       <label>Find a piece

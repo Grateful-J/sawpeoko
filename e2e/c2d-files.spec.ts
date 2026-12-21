@@ -95,14 +95,21 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   const c2ds = files.slice(0, sheets);
   const run = files[sheets];
   expect(files.slice(sheets+1).map(f=>f.name)).toEqual(["Part index.txt","Batch.json"]);
-  // One folder for the job: the sheets in CNC/, the run sheet at its top.
+  // One folder for the job, the run sheet at its top; each sheet in a folder of its own in CNC/.
   expect(c2ds.every((f) => /^\d+ .+ - \d+ of \d+\.c2d$/.test(f.name))).toBe(true);
-  expect(c2ds.every((f) => /^[^/]+ \d{4}-\d\d-\d\d [0-9A-F]{8}\/CNC\/[^/]+$/.test(f.path))).toBe(true);
+  expect(c2ds.every((f) => /^[^/]+ \d{4}-\d\d-\d\d [0-9A-F]{8}\/CNC\/\d{2,} - [^/]+\/[^/]+\.c2d$/.test(f.path))).toBe(true);
   expect(run.name).toBe("Run sheet.txt");
   expect(run.path).toMatch(/^[^/]+ \d{4}-\d\d-\d\d [0-9A-F]{8}\/Run sheet\.txt$/);
   const text = run.bytes.toString("utf8");
   expect(text).toContain("CUT ORDER · Lowers first");
   expect([...text.matchAll(/Step \d+ · #(\d+)/g)].map(m => Number(m[1]))).toEqual(order);
+  // A sheet's folder starts with the step the run sheet gives it, so Finder lists them in cut order.
+  const stepOf = new Map([...text.matchAll(/Step (\d+) · #(\d+)/g)].map((m) => [Number(m[2]), Number(m[1])]));
+  const listed: { no: number; path: string | null }[] = JSON.parse(files.find((f) => f.name === "Batch.json")!.bytes.toString()).sheets;
+  for (const s of listed.filter((x) => x.path)) {
+    const [, folder, file] = s.path!.split("/");
+    expect(folder).toBe(`${String(stepOf.get(s.no)).padStart(2, "0")} - ${file.replace(/\.c2d$/, "")}`);
+  }
   let cut = 0;
   for (const f of c2ds) {
     expect(f.bytes.subarray(0, 15).toString("latin1")).toBe("SQLite format 3");
@@ -144,7 +151,7 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   for (const f of holes) {
     const { ok, paths } = toolpaths(f.bytes);
     expect([ok, paths.length, paths[0].type]).toEqual(["ok", 1, "pocket_toolpath"]);
-    expect(f.path).toContain("/CNC/");
+    expect(f.path).toMatch(/\/CNC\/\d{2,} - [^/]+\/[^/]+ - screw holes\.c2d$/);
     expect(lines.replace(/\s+/g, " ")).toContain(`Run "${f.name}"`);
   }
   await expect(page.locator("#hint")).toContainText("Run each sheet's screw holes file first.");
