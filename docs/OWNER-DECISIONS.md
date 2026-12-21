@@ -94,6 +94,26 @@ The questions these answer, with pictures, are in the owner's `Kitchen-V24-quest
 | 9 | Install screws on the shopping list | yes, the #8 x 2 1/2 in washer-heads |
 | 10 | Plugins saving .svg | refused |
 
+### Where the work for these answers stands (2026-12-20)
+
+So nobody builds one twice. "In dev" means merged, not cut.
+
+| # | State |
+|---|---|
+| 1 | **No code needed.** On each of the 13 cabinets: Back "In a groove", the box 3/4 in deeper, the loose back deleted. Planned as a dry run on V23's 13: all plan. The 5.40 mm back's groove is 5.8 mm wide; the app already sends it to the 1/8 in down-cut, the largest bit that fits it ("choose the largest bit possible that keeps the fits accurate") |
+| 2 | **In dev** (PR 257): "Drill the fillers' screw holes" under Ends, fillers and openings. 5 mm through the side, in line with the middle of the filler's edge; 2 up to 24 in, 3 up to 36 in, 4 above. The app's filler stands flush with the **carcass front**, as the picture the owner answered showed; V23's hand-drawn ones stand in the door plane |
+| 3 | E1 deeper is a depth setting. **Not built:** a setting that makes the dishwasher's far end panel and says how it is held |
+| 4 | **Not built:** a panel wider than a filler, with a cleat on the wall. Countertop makers' support rules are in `docs/research/peninsula-seating-hood-bench-sources.md` |
+| 5 | **Not built:** a nailer above a section, and a back that stops there |
+| 6 | The setting exists (Match drawer faces). **Not tried** with the 5/8 in sheet: it waits on the caliper reading |
+| 8 | The maker's drawing is read (`docs/research/turntable-bearings.md`). **Not built:** the holes |
+| 9 | **Not built** |
+| 10 | **In dev** (PR 254) |
+
+Also in dev from the same day: phone reports and Recut (PRs 251, 253); shorter hardware guides (258); by-hand steps that say how a piece attaches, and a test that every catalogue cabinet has a step, a picture and a place for every piece on the phone (259). In review: cut-to-space cabinets (corner uppers, void fillers) on the phone (261); a line with one button when a file's plugins are off (262). Base frames still have no phone card.
+
+**Kitchen-V24 is not made yet.** It is made through the app's settings only, from V23, when 3, 4 and 5 are built.
+
 ## Still wanted from the owner
 
 Ask for these once, exactly, and tick them off here when they come:
@@ -101,7 +121,11 @@ Ask for these once, exactly, and tick them off here when they come:
 - [ ] Caliper reading of the **5/8 in box sheet**, in three places.
 - [ ] What "( measure here: )" in answer 3 was meant to be.
 - [ ] Where the **outlet and the duct** are behind O1: the height of the bottom of each above the floor.
-- [ ] The **turntable bearing's holes**, if no maker's drawing is found: plate size, hole spacing on each plate, thickness.
+- [ ] The **turntable bearing**, with it in hand: which plate has the four holes 5.563 in apart and which has the four on the 45 degree plate. The maker's drawing gives the patterns; which plate is which is an agent's reading.
+- [ ] **A longer 1/8 in bit, or a hand drill?** The 1/8 in down-cut has 15 mm of flute. A 5 mm hole through a 3/4 in side or door (filler screws, pull screws) is bored 14 mm deep in the right place and the job sheet says to drill it through by hand. A 1/8 in bit with 20 mm of flute would bore them through.
+- [ ] **D2's and C2's end.** V23 has D2's seen end laminated and also a 1 1/4 in strip on that end, and the same strip on C2 under it. A cabinet's side takes one or the other in the app. Which is wanted, and what is the strip for?
+- [ ] **How the dishwasher's end panel is held.** Proposed and not answered: a cleat on the wall, screws through the corner strip, two brackets to the floor.
+- [ ] Whether **"blind dados" for the drawer box** means the box as it is built today (butt joints, the bottom in stopped grooves). An agent's reading.
 - [ ] Their look at the **phone cards on a real phone**.
 - [ ] **Bit change time** with the spindle (the app starts at 4 minutes, a guess).
 - [ ] The window trim's width beside P1, and that the two blocks are in the wall behind it.
