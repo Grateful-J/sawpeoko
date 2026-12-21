@@ -453,6 +453,54 @@ describe("a length in a check is written the way the caller says; a maker's figu
 });
 
 describe("a filler's screw holes", () => {
+  /** The 5 mm mouths on a side's inside face, as [from the front edge, up from the bottom] in inches, lowest first. */
+  const mouths = (p: ReturnType<typeof part>, inner: number) =>
+    p.mesh.faces
+      .flatMap((f) => f.slice(1))
+      .flatMap((ring) => {
+        const pts = ring.map((i) => p.mesh.positions[i]);
+        if (!pts.every((a) => Math.abs(a[0] - inner) < 1e-7)) return [];
+        const span = (k: number) => Math.max(...pts.map((a) => a[k])) - Math.min(...pts.map((a) => a[k]));
+        const mid = (k: number) => (Math.max(...pts.map((a) => a[k])) + Math.min(...pts.map((a) => a[k]))) / 2;
+        return Math.abs(span(2) - 5 * MM) < 1e-4 ? [[mid(1) / IN, mid(2) / IN]] : [];
+      })
+      .sort((a, b) => a[1] - b[1]);
+
+  it("on: the holes are where the filler's edge is, 3 in from its ends and one between", () => {
+    const s = base(false, { endLeft: "filler", fillerLeft: 3 * IN, fillerHoles: true });
+    const p = planCabinet(s, false);
+    expect(p.error).toBeNull();
+    const kick = s.base === "toekick" ? s.toeKick : 0;
+    const mine = mouths(part(p.parts, "Left side"), s.thickness).filter(([y]) => Math.abs(y - s.thickness / 2 / IN) < 1e-3);
+    const want = fillerScrewHeights(kick, s.height).map((z) => z / IN);
+    expect(want).toHaveLength(3);
+    expect(mine.map(([, z]) => +z.toFixed(3))).toEqual(want.map((z) => +z.toFixed(3)));
+    expect(+want[0].toFixed(3)).toBe(+(kick / IN + 3).toFixed(3));
+    expect(+want[2].toFixed(3)).toBe(+(s.height / IN - 3).toFixed(3));
+    // Off, the same side has none in that line.
+    const off = planCabinet({ ...s, fillerHoles: false }, false);
+    expect(mouths(part(off.parts, "Left side"), s.thickness).filter(([y]) => Math.abs(y - s.thickness / 2 / IN) < 1e-3)).toEqual([]);
+  });
+
+  it("a hole that would land in a dado run through to the front moves, half an inch at a time", () => {
+    const s = base(false, { endLeft: "filler", fillerLeft: 3 * IN, fillerHoles: true, shelfType: "fixed", shelves: 1, dadoEnd: "through" });
+    const plain = planCabinet({ ...s, fillerHoles: false }, false);
+    expect(plain.error).toBeNull();
+    const p = planCabinet(s, false);
+    expect(p.error).toBeNull();
+    const kick = s.base === "toekick" ? s.toeKick : 0;
+    const want = fillerScrewHeights(kick, s.height).map((z) => z / IN);
+    const mine = mouths(part(p.parts, "Left side"), s.thickness).filter(([y]) => Math.abs(y - s.thickness / 2 / IN) < 1e-3).map(([, z]) => z);
+    expect(mine).toHaveLength(3);
+    // The shelf is in the middle of the box, where the middle screw wants to go: that one moved, by whole half inches, at most 3 in.
+    const moved = mine.map((z, i) => +(z - want[i]).toFixed(3));
+    expect(moved[0]).toBe(0);
+    expect(moved[2]).toBe(0);
+    expect(moved[1]).not.toBe(0);
+    expect(Math.abs(moved[1])).toBeLessThanOrEqual(3);
+    expect(+((moved[1] * 2) % 1).toFixed(3)).toBe(0);
+  });
+
   it("counts by the filler's height", () => {
     expect(fillerScrewHeights(0, 21.75 * IN)).toHaveLength(2);
     expect(fillerScrewHeights(0, 31.3 * IN)).toHaveLength(3);
