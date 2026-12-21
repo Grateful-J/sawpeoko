@@ -2,6 +2,10 @@
 
 For any agent (or person) changing Sawpeoko, one shop's own build of Sawhorse: frameless cabinets cut on a Shapeoko 5 Pro (4 x 4 sheets) with a track saw for what does not fit the bed. What is built and what is next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## What the owner has decided
+
+Before you ask the owner anything, read [docs/OWNER-DECISIONS.md](docs/OWNER-DECISIONS.md). A question answered there is not asked again: build to the answer. A new decision goes into that file the day it is made, with its date, in the pull request that acts on it. What is still wanted from the owner is the list at its end.
+
 ## V20+ kitchen stock
 
 Use the owner’s measured [V20+ stock](docs/HARDWARE-TESTS.md#v20-stock) for design, code and tests. In mm, use 18.45 for ¾″ plain birch, 19.80 total for ¾″ laminated on both faces, 11.40 for ½″ birch and 5.40 for ¼″ birch. Loose laminate measures 1.00–1.05. Test both limits and use the actual sheet reading for cuts. A second box reading was approximately 11.60 mm. Measure the actual sheet before choosing a value. Neither reading proves the 563H fit. Keep the drawer and tray checks. The 0.759″ offcut was scrap. Use `src/cam/v20Stock.ts` for the values in metres.
