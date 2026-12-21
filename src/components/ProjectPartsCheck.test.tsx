@@ -7,7 +7,7 @@ import { ProjectPartsCheck } from "./ProjectPartsCheck";
 
 afterEach(cleanup);
 const IN = 0.0254;
-const setup = { ...defaultSetup(), trackSaw: true, thickness: { carcass: 0.019, box: null, back: 0.25 * IN } };
+const setup = { ...defaultSetup(), rip48X: false, trackSaw: true, thickness: { carcass: 0.019, box: null, back: 0.25 * IN } };
 
 it("counts copies and unplaced parts separately, skips lumber and keeps unplaced rows out of matching totals", () => {
   const n = smallNesting();

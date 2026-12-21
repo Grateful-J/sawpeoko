@@ -39,6 +39,8 @@ export const SAME_THICKNESS = 1.5 * MM;
 
 /** The footprint in feet for a name: "4 x 4". */
 export function feet(width: number, length: number): string {
+  // Match Project setup on the ripped blank, including the X direction.
+  if (same(length, 47 * IN) && same(width, 48 * IN)) return "47 X by 48 Y in";
   const ft = (m: number) => String(Math.round((m / IN / 12) * 100) / 100);
   return `${ft(Math.min(width, length))} x ${ft(Math.max(width, length))}`;
 }

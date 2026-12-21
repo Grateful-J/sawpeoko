@@ -71,8 +71,8 @@ test("two carcass sheets: both in the stock library, a Sheet select, each cabine
   const n = await nestNow(page);
   const lib = n.library.stocks;
   const st = (name: string) => lib.find((s) => s.name === name);
-  expect(st("4 x 4 sheet, 3/4 (Laminated birch)")!.thickness / IN).toBeCloseTo(T1, 4);
-  expect(st("4 x 4 sheet, 3/4 (Baltic birch)")!.thickness / IN).toBeCloseTo(T2, 4);
+  expect(st("47 X by 48 Y in sheet, 3/4 (Laminated birch)")!.thickness / IN).toBeCloseTo(T1, 4);
+  expect(st("47 X by 48 Y in sheet, 3/4 (Baltic birch)")!.thickness / IN).toBeCloseTo(T2, 4);
   // The nesting: every Baltic birch part is on the Baltic birch sheet, every laminated one on the laminated sheet, none mixed; nothing left unplaced.
   // (The 1/4 in backs are the one thing unplaced: this project measured no back sheet, and nothing is assumed.)
   expect((n.unplaced as unknown as { material: string; reason: string }[]).filter((u) => u.material !== "Back plywood")).toEqual([]);
@@ -80,7 +80,7 @@ test("two carcass sheets: both in the stock library, a Sheet select, each cabine
   const on = (stock: string) => (n.pieces as unknown as { stock: string; placements: { name: string; size: [number, number, number] }[] }[]).filter((p) => p.stock === stock).flatMap((p) => p.placements);
   const rowsOf = (re: RegExp) => cuts.filter((r) => re.test(r.material ?? "")).reduce((k, r) => k + r.qty, 0);
   for (const [name, t] of [["Laminated birch", T1], ["Baltic birch", T2]] as const) {
-    const parts = on(`4 x 4 sheet, 3/4 (${name})`);
+    const parts = on(`47 X by 48 Y in sheet, 3/4 (${name})`);
     expect(parts.length, `${name} parts on its sheet`).toBe(rowsOf(new RegExp(`· ${name}$`)));
     expect(parts.length).toBeGreaterThan(0);
     // A ladder base too: named for its row's sheet, and drawn at that sheet's thickness.

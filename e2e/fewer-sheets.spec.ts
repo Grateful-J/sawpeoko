@@ -25,6 +25,8 @@ const tags = (n: Nest) => n.pieces.flatMap((p) => p.placements.map((q) => q.tag)
 
 test("thirteen sheets become twelve, stay twelve in the saved file, and go back to the same thirteen", async ({ page }) => {
   test.setTimeout(150_000);
+  // The 13 → 12 benchmark uses full squares. Ripped blanks have a different optimum.
+  await page.addInitScript(() => localStorage.setItem("sawhorse.project-setup", JSON.stringify({ version: 1, cnc: true, rip48X: false })));
   await ready(page);
   await page.getByRole("tab", { name: "Kitchen" }).click();
   const row = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);

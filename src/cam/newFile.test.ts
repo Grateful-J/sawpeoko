@@ -23,7 +23,7 @@ describe("a new file's sheets", () => {
   it("are Project setup's where it measured them, and the starting ones where it did not", () => {
     const kept = { ...shopSetup(), thickness: { carcass: 0.78 * IN, box: null, back: 0.21 * IN } };
     expect(newFileSetup(kept, false).thickness).toEqual({ carcass: 0.78 * IN, box: (15 / 32) * IN, back: 0.21 * IN });
-    const sheets = opsOf(newFileOp(bare(), kept, defaultShop(), false)).flatMap((o) => (o.op === "define_stock" && /^4 x 4/.test(o.stock.name) ? [Number((o.stock.thickness / IN).toFixed(3))] : []));
+    const sheets = opsOf(newFileOp(bare(), kept, defaultShop(), false)).flatMap((o) => (o.op === "define_stock" && o.stock.length === 47 * IN && o.stock.width === 48 * IN ? [Number((o.stock.thickness / IN).toFixed(3))] : []));
     expect(sheets).toEqual([0.78, 0.469, 0.21]);
   });
   it("are there before the file is first shown: set, saved and opened again, so there is nothing to undo", async () => {

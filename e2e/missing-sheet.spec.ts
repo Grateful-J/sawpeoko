@@ -30,7 +30,7 @@ test("parts drawn at another thickness than their sheet is set to: one question,
   await expect(box).toContainText("3 parts on no stock");
   const asked = box.getByTestId("missing-sheet");
   await expect(asked).toHaveCount(1);
-  await expect(asked).toContainText(/They are drawn 0\.57 in thick\. Your 4 x 4 sheet, 1\/2 is set to .+ in\. What does it measure\?/);
+  await expect(asked).toContainText(/They are drawn 0\.57 in thick\. Your 47 X by 48 Y in sheet, 1\/2 is set to .+ in\. What does it measure\?/);
   // The track saw has no such sheet either: not offered.
   await expect(box.getByRole("button", { name: /track saw/ })).toHaveCount(0);
 
@@ -47,7 +47,7 @@ test("parts drawn at another thickness than their sheet is set to: one question,
   await expect(page.locator("#hint")).toContainText("set to 0.57 in");
   const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { totals: { placed: number; unplaced: number }; pieces: { stock: string; thickness: number }[] };
   expect([n.totals.placed, n.totals.unplaced]).toEqual([3, 0]);
-  expect(n.pieces.map((p) => p.stock)).toEqual(["4 x 4 sheet, 1/2"]);
+  expect(n.pieces.map((p) => p.stock)).toEqual(["47 X by 48 Y in sheet, 1/2"]);
 
   await page.keyboard.press("Control+z");
   await expect(box).toContainText("3 parts on no stock");

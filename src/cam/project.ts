@@ -211,6 +211,8 @@ export interface ProjectSetup {
   changeMinutes?: number | null;
   /** The CNC's sheet (metres). */
   sheet: { width: number; length: number };
+  /** Owner's 48 in stock is ripped to 47 in across the router. The file stores the actual size. */
+  rip48X?: boolean;
   /** Each sheet's thickness as the calipers read it (metres); null: none in this project. */
   thickness: Record<SheetRole, number | null>;
   /** A name for the main carcass sheet ("Laminated birch"); "" keeps the sheet's own name. */
@@ -320,6 +322,7 @@ export function defaultSetup(): ProjectSetup {
   return {
     version: 1,
     cnc: true,
+    rip48X: true,
     tableSaw: false,
     trackSaw: false,
     finishOnSaw: false,
@@ -495,6 +498,7 @@ export function readSetup(x: unknown): ProjectSetup {
       ? {blank:{x:b.x,size:b.size!,band:b.band!,error:b.error!}} : {}),
     ...(o.cutOrder === "all" || o.cutOrder === "lowers" || o.cutOrder === "uppers" ? { cutOrder: o.cutOrder } : {}),
     cnc: bool(o.cnc, d.cnc),
+    rip48X: bool(o.rip48X, true),
     tableSaw: bool(o.tableSaw, d.tableSaw),
     trackSaw: bool(o.trackSaw, d.trackSaw),
     finishOnSaw: bool(o.finishOnSaw, d.finishOnSaw),
@@ -589,17 +593,25 @@ export function blankBit(s: ProjectSetup, tools: Tool[], minimum = 0) {
   return Math.max(minimum, ...sizes);
 }
 
+/** The owner rips 48 inch stock on X (kernel length) before loading. Keep Y and the normal edge trim. */
+export function cncSheet(s: Pick<ProjectSetup, "sheet" | "cnc" | "rip48X">) {
+  return s.cnc && s.rip48X !== false && same(s.sheet.length, 48 * IN)
+    ? { ...s.sheet, length: 47 * IN }
+    : s.sheet;
+}
+
 /** Why the answers cannot be applied yet, or null. A stock repair also keeps the existing cutter reserve. */
 export function setupProblem(s: ProjectSetup, tools: Tool[], minimumBlankBit = 0): string | null {
   if (s.cnc && s.blank) {
+    const sheet = cncSheet(s);
     const {x,size,band,error}=s.blank, bit=blankBit(s, tools, minimumBlankBit);
     if (!s.profile || !len(bit,IN)) return "Choose bits with known diameters for the edge reserve.";
-    if (!len(size,4) || size>(x?s.sheet.length:s.sheet.width)) return "Set the preferred size at or below the maximum for that axis.";
+    if (!len(size,4) || size>(x?sheet.length:sheet.width)) return "Set the preferred size at or below the maximum for that axis.";
     const edge = Math.max(trimMin(false), band + error + bit);
     if (!len(s.sheet.length,SHAPEOKO_5_PRO_4X4.travelX.value*MM) || !len(s.sheet.width,SHAPEOKO_5_PRO_4X4.travelY.value*MM))
       return "Enter maximum X and Y within the Shapeoko travel. Check your stops and dust boot.";
     if (!len(band,4*IN) || !len(error,4*IN)) return "Under Stock, type the hold-down band and the placement error you measured, up to 4 in each.";
-    if (edge>4*IN || 2*edge>=Math.min(size,s.sheet.width,s.sheet.length))
+    if (edge>4*IN || 2*edge>=Math.min(size,sheet.width,sheet.length))
       return "Allow room for the bit, hold-down band and placement error within 4 in per edge.";
   }
   if (!(s.sheet.width > 0 && s.sheet.length > 0)) return "Type the sheet's width and length.";
@@ -730,7 +742,8 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
   const measured: StockPlan["measured"] = [];
   const byStock = new Map<string, { stock: string; thickness: number }>();
   const stocks = [...lib.stocks];
-  const footprints = [{ size: s.sheet, router: true }, ...(s.trackSaw ? [{ size: sawSheet(metric), router: false }] : [])];
+  const router = cncSheet(s);
+  const footprints = [{ size: router, router: true }, ...(s.trackSaw ? [{ size: sawSheet(metric), router: false }] : [])];
   const carcass = ROLES[0];
   /** The grain of every sheet, or null: each says. */
   const all: StockGrain | null = s.grain === "free" ? "none" : s.grain === "length" ? "length" : null;
@@ -741,7 +754,10 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
       ? x.kind === "sheet" && same(x.length, fp.size.length) && same(x.width, fp.size.width)
       : fits(x, fp.size);
     const used = new Set<string>();
-    const baseOf = (nominal: string) => `${metric ? millimetres(fp.size.width, fp.size.length) : feet(fp.size.width, fp.size.length)} sheet, ${nominal}`;
+    const label = fp.router && s.cnc && same(fp.size.length, 47 * IN) && same(fp.size.width, 48 * IN)
+      ? "47 X by 48 Y in"
+      : metric ? millimetres(fp.size.width, fp.size.length) : feet(fp.size.width, fp.size.length);
+    const baseOf = (nominal: string) => `${label} sheet, ${nominal}`;
     // The built-in MDF is often closer to 3/4 in than plywood. A caliper reading alone
     // must never claim it for a plywood role, or claim plywood for a named MDF sheet.
     const mdf = (name: string) => /\bmdf\b/i.test(name);
@@ -843,13 +859,15 @@ export function stockPlan(lib: StockLibrary, s: ProjectSetup, metric: boolean, p
     ops.push(...lumberOps(lib, metric));
     lines.push({ name: stock.name, from: add ? null : stock.thickness, to: stock.thickness, note: add ? "added for Base lumber" : "Base lumber comes from it" });
   }
-  const patch: NestSettingsPatch = { sheetSize: { ...s.sheet }, blank: undefined };
+  const patch: NestSettingsPatch = { sheetSize: { ...router }, blank: undefined };
   if (s.cnc && s.blank) patch.blank = { ...s.blank, bit: blankBit(s, tools, minimumBlankBit) };
   if (s.cnc) {
     const trim = Math.max(lib.settings.trim, trimMin(metric));
     patch.algorithm = "maxrects";
     if (profileDiameter !== null) Object.assign(patch, renestPatch(profileDiameter, metric, trim));
     else Object.assign(patch, metric ? { kerf: 0.01, trim } : { kerf: 0.375 * IN, trim });
+    // Ripping a sheet must not tighten an existing job's cutter spacing.
+    if (router !== s.sheet) patch.kerf = Math.max(lib.settings.kerf, patch.kerf ?? 0);
     patch.finishSaw = s.tableSaw && s.finishOnSaw ? true : undefined;
   }
   if (s.grain === "free") patch.share = true;

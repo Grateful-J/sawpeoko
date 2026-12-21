@@ -1,6 +1,6 @@
 // The one button under "4 x 4 sheet, 3/4 is 23/32 in, 1/16 in thicker": the parts are drawn for another sheet than the file has.
 // Either the drawn sheets are the ones in Project setup and the file was never set up with them, or the person measured them now.
-import { setupProblem, stockPlan, type ProjectSetup } from "../cam/project";
+import { cncSheet, setupProblem, stockPlan, type ProjectSetup } from "../cam/project";
 import { profileBit, toolById } from "../cam/shop";
 import type { Shop } from "../cam/store";
 import type { StockLibrary } from "../kernel/types";
@@ -16,7 +16,7 @@ export function onSetupSheets(lib: StockLibrary, problems: readonly NestProblem[
   const own = [...Object.values(setup.thickness), ...setup.moreCarcass.map((x) => x.thickness), setup.dealer?.thickness].filter((t): t is number => typeof t === "number");
   const drawn = problems.flatMap((p) => (p.sheet ? [p.sheet.drawn] : []));
   const same = (a: number, b: number) => Math.abs(a - b) <= 1e-6;
-  const sheet = lib.settings.blank ? lib.settings.sheetSize : setup.sheet;
+  const sheet = lib.settings.blank ? lib.settings.sheetSize : cncSheet(setup);
   if (!sheet) return false;
   const has = (t: number) => lib.stocks.some((x) => x.kind === "sheet" && near(x.thickness, t) && same(x.width, sheet.width) && same(x.length, sheet.length));
   return drawn.length > 0 && drawn.every((t) => own.some((x) => near(x, t))) && drawn.some((t) => !has(t));
@@ -31,7 +31,7 @@ export function repairSheets(lib: StockLibrary, setup: ProjectSetup, shop: Shop,
   if (!sheet) throw new Error("Set the maximum blank size in Project setup.");
   const { cutout, pocket, narrow, hole } = shop.jobs.tools;
   const current = {
-    ...setup, profile: shop.profileTool, pocket, narrow, hole,
+    ...setup, rip48X: blank ? false : setup.rip48X, profile: shop.profileTool, pocket, narrow, hole,
     owned: shop.tools.filter(t => t.confirmedOwned).map(t => t.id),
     cnc: !!blank || setup.cnc, sheet, blank,
   };
