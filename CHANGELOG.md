@@ -4,6 +4,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+- Each sheet folder's B1 Pro page holds its stickers for both rolls and prints on the one the printer reports, so a 50 × 30 mm roll no longer stops a page saved for 40 × 20. An export saves a roll for the job only when one was chosen.
+
 ### Home Assistant 2026.12.21.1415
 
 - Package the 47″ stock default and adjustable shelf pin sizes with the sheet folders and saved project workflow.

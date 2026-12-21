@@ -4080,8 +4080,8 @@ export function App() {
             if (job.how === "folder") said.push("Before double-clicking Mark done or Print labels, run chmod +x */*.command once in CNC/.");
             if (stickers?.missed.length) said.push(`No stickers in the folder for ${stickers.missed.map((m) => `sheet ${m.no}`).join(", ")}: ${stickers.missed[0].why}`);
             // The job's roll and layout on the server are now the ones its stickers were drawn on,
-            // so Shop Mode reprints match them.
-            if (stickers?.pages.size && stickers.shop?.records && !stickers.kept) {
+            // so Shop Mode reprints match them. A roll nobody chose is not saved as the job's.
+            if (stickers?.pages.size && stickers.shop?.records && !stickers.kept && stickers.chosen) {
               const { readLayout } = await import("./progress/b1Label");
               const saved = await readLayout(log.id, { across: stickers.roll.across, idFirst: stickers.idFirst }).catch(() => null);
               if (saved?.roll !== stickers.roll || saved.idFirst !== stickers.idFirst) said.push("Roll and layout not saved for this job: in Shop Mode, press Save roll and layout.");

@@ -2,8 +2,10 @@ import printer from "virtual:sawpeoko-printer";
 import type { Roll } from "./b1Label";
 import { bytesToBase64, encodeStickerPng } from "../render/png";
 
-// Only text and freshly encoded one-bit images cross into the print file.
-export async function printFile(roll:Roll, count:number, draw:(index:number)=>{title:string; canvas:HTMLCanvasElement}, selected:number) {
+type Draw = (index:number)=>{title:string; canvas:HTMLCanvasElement};
+
+/** The stickers as a list to pick from, each a one-bit image, and the size they are drawn at. */
+async function stickerList(count:number, draw:Draw, selected:number) {
   const select=document.createElement("select");
   select.setAttribute("aria-label","Sticker to print");
   let width=0, height=0;
@@ -14,6 +16,22 @@ export async function printFile(roll:Roll, count:number, draw:(index:number)=>{t
     const pixels=canvas.getContext("2d")!.getImageData(0,0,width,height);
     const png=await encodeStickerPng(width,height,pixels.data);
     select.add(new Option(title,"data:image/png;base64,"+bytesToBase64(png),i===selected,i===selected));
+  }
+  return { select, width, height };
+}
+
+// Only text and freshly encoded one-bit images cross into the print file. `also`: the same
+// stickers drawn for other rolls, kept hidden until the printer reports one of them (localPrint.ts).
+export async function printFile(roll:Roll, count:number, draw:Draw, selected:number, also:{roll:Roll; draw:Draw}[]=[]) {
+  const { select, width, height } = await stickerList(count, draw, selected);
+  let others="";
+  for (const o of also) {
+    const other = await stickerList(count, o.draw, selected);
+    other.select.hidden=true;
+    other.select.dataset.roll=String(o.roll.across);
+    other.select.dataset.width=String(other.width);
+    other.select.dataset.height=String(other.height);
+    others+=other.select.outerHTML;
   }
   const nonce=bytesToBase64(crypto.getRandomValues(new Uint8Array(18)));
   const license=document.createElement("pre");
@@ -33,7 +51,7 @@ details{font-size:12px;margin-top:36px}pre{white-space:pre-wrap}
 <body data-roll="${roll.across}">
 <h1>Sawpeoko · B1 Pro</h1>
 <strong>${roll.across} × ${roll.feed} mm · ${count} sticker${count===1?"":"s"}</strong>
-${select.outerHTML}
+${select.outerHTML}${others}
 <img width="${width}" height="${height}" alt="Sticker preview">
 <p role="status">Open this file in Chrome or Edge.</p>
 <button hidden id="usb">Connect USB</button> <button hidden id="ble">Connect Bluetooth</button>
