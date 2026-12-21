@@ -569,20 +569,29 @@ const listed = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")}
 const short = (n) => { const x = n.replace(/^Void /, ""); return `${x[0].toLowerCase()}${x.slice(1)}`; };
 
 /**
- * The build order in words, one line a step. `say` writes a length. Screws are said, and no hole is drilled for them: clamps do not grip a
+ * The build order in words, a group of lines for each step, with the pieces those lines are about (a phone shows a step's
+ * pieces in its picture). Flattened, it is `stepLines`, line for line. `say` writes a length. Screws are said, and no hole is drilled for them: clamps do not grip a
  * box whose sides are not square to each other, and the uprights' outer faces are never seen. `letter`: a piece's letter on its sheet, when it has one.
- * @param {VoidStep[]} steps @param {VoidInfo} info @param {(m: number) => string} say @param {(piece: string) => string} [letter] @returns {string[]}
+ * @param {VoidStep[]} steps @param {VoidInfo} info @param {(m: number) => string} say @param {(piece: string) => string} [letter]
+ * @returns {{ pieces: string[], lines: string[] }[]}
  */
-export function stepLines(steps, info, say, letter = () => "") {
+export function stepGroups(steps, info, say, letter = () => "") {
   const said = (/** @type {string} */ n) => `${short(n)}${letter(n) && ` (${letter(n)})`}`;
+  /** @type {{ pieces: string[], lines: string[] }[]} */
+  const groups = [];
   /** @type {string[]} */
-  const out = [];
+  let out = [];
   let held = "";
+  /** The piece laid down first, as the plan names it. @type {string[]} */
+  let laid = [];
   const past = (/** @type {number} */ v, /** @type {string} */ end) => (Math.abs(v) < IN / 64 ? `level with its ${end} end` : `${say(Math.abs(v))} ${v > 0 ? "past" : "short of"} its ${end} end`);
   for (const s of steps) {
+    out = [];
+    groups.push({ pieces: s.pieces, lines: out });
     const what = s.pieces.map(said);
     if (s.kind === "lay") {
       held = what[0];
+      laid = s.pieces.slice(0, 1);
       out.push(`Lay ${held} down, its dados up and its top away from you. Dry fit everything first.`);
     } else if (s.kind === "decks") {
       const list = [...what].sort((a, b) => Number(b.startsWith("bottom")) - Number(a.startsWith("bottom")));
@@ -615,10 +624,26 @@ export function stepLines(steps, info, say, letter = () => "") {
     } else if (s.kind === "front") out.push(`Screw the ${what[0]} on from inside it, its edges in line with the door's and the gap between them even.`);
     else out.push(`Hang the ${what[0]}.`);
   }
-  // The first upright is screwed once the box can be turned over.
-  const at = out.findIndex((l) => l.startsWith("Glue the "));
-  out.splice(at < 0 ? out.length : at, 0, `Screw through ${held} into each deck.`);
-  return out;
+  // The first upright is screwed once the box can be turned over: before the first line that starts "Glue the ", or last.
+  const screw = { pieces: laid, lines: [`Screw through ${held} into each deck.`] };
+  const gi = groups.findIndex((g) => g.lines.some((l) => l.startsWith("Glue the ")));
+  if (gi < 0) groups.push(screw);
+  else {
+    const g = groups[gi];
+    const li = g.lines.findIndex((l) => l.startsWith("Glue the "));
+    // Mid-step (a pull-out's rails): the step is said in two parts, the screws between them, as the lines always had it.
+    if (li === 0) groups.splice(gi, 0, screw);
+    else groups.splice(gi, 1, { pieces: g.pieces, lines: g.lines.slice(0, li) }, screw, { pieces: g.pieces, lines: g.lines.slice(li) });
+  }
+  return groups.filter((g) => g.lines.length);
+}
+
+/**
+ * The build order in words, one line a step. `say` writes a length. `letter`: a piece's letter on its sheet, when it has one.
+ * @param {VoidStep[]} steps @param {VoidInfo} info @param {(m: number) => string} say @param {(piece: string) => string} [letter] @returns {string[]}
+ */
+export function stepLines(steps, info, say, letter = () => "") {
+  return stepGroups(steps, info, say, letter).flatMap((g) => g.lines);
 }
 
 /** How it goes into the kitchen, in words; "" when there is nothing to say. @param {VoidInfo["goes"]} goes */
