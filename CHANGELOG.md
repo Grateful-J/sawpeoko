@@ -4,6 +4,11 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Shorter hardware instructions, 2026-12-20)
+
+- Every hardware guide, on the assembly sheets and on the phone, says each step in a few words: at most five steps of at most twelve words. The rare cases (no holes drilled, an inset door, Blum's European parts) and the adjustment ranges are under "About it". No number or part changed, and no screw: a few screw lines lost words that said where else to look.
+- On a phone card a guide opens on its picture, what to do and what right looks like. **Have ready** (tools and screws) is folded under it.
+
 ### Added (A filler's screw holes on the router, 2026-12-20)
 
 - A cabinet with a filler has **Drill the fillers' screw holes** under Ends, fillers and openings. With it on, the router drills 5 mm holes through the cabinet's side, in line with the middle of the filler's edge: two up to 24 in of filler, three up to 36 in, four above. The filler is screwed on from inside the cabinet with #8 x 1 1/4 in screws, which are on the shopping list. It is on for the first filler you add to a cabinet; a cabinet made before is unchanged until you tick it. A hole bit whose flutes are shorter than the side is thick (a 1/8 in down-cut with 15 mm of flute in a 3/4 in side) bores them part way, in the right place, and the job sheet and the step say to drill them through by hand, as for pull holes. Slots too close together to leave wood for a screw are refused. Not cut yet.

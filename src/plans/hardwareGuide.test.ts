@@ -94,9 +94,9 @@ describe("guidesFor", () => {
     const runners = g.find((x) => x.id === "runners")!;
     const drawers = g.find((x) => x.id === "drawers")!;
     for (const x of [runners, drawers]) expect(x.what).not.toContain("machine drilled");
-    expect(runners.steps[0]).toMatch(/no runner holes \(hardware holes off, or inset fronts\)/);
+    expect(runners.what).toMatch(/No runner holes \(hardware holes off, or inset fronts\)/);
     expect(drawers.tools[0]).toContain("T65.1600");
-    expect(drawers.steps[0]).toMatch(/6 mm, 10 mm deep, 7 mm in from each side's inside face, 24 mm up from the bottom of the box/);
+    expect(drawers.what).toMatch(/6 mm, 10 mm deep, 7 mm in from each side's inside face, 24 mm up from the bottom of the box/);
   });
 
   it("a refused cabinet gives no guides", () => {
@@ -148,7 +148,7 @@ describe("runner holes not drilled", () => {
     const g = guidesFor([assembly(alone("drawers", { front: "inset" }))], L);
     const runners = g.find((x) => x.id === "runners")!;
     expect(runners.what).not.toContain("machine drilled");
-    expect(runners.steps[0]).toContain("place its runners by Blum's sheet");
+    expect(runners.what).toContain("place the runners by Blum's sheet");
     expect(g.find((x) => x.id === "drawers")!.what).toContain("the machine drilled");
   });
 });
@@ -173,8 +173,8 @@ it("distinguishes the Value Line kit from the full kit and never assumes marks a
   const full = assembly(alone("trash-kit", {trashUnit:"rv-4wcsc",hardware:false}));
   for(const group of [[value],[value,full]]) {
     const guide=guidesFor(group,L).find(g=>g.id==="trash")!;
-    expect(guide.steps.join(" ")).toContain("4VLWCSC");
-    expect(guide.steps.join(" ")).toContain("Hold sheets with unverified starter marks");
+    expect(guide.what).toContain("4VLWCSC");
+    expect(guide.steps.join(" ")).toContain("Hold any sheet whose marks you have not checked");
     expect(guide.steps.join(" ")).not.toMatch(/282.8|nothing is marked/);
   }
   expect(guidesFor([full],L).find(g=>g.id==="trash")!.steps.join(" ")).not.toContain("machine marked");
@@ -187,7 +187,7 @@ it("keeps the catch transfer instructions on the sheet for a hand-fitted latch",
 it("separates a screw estimate from an order and waits for a fitted drawer", () => {
   const guide = guidesFor([assembly(alone("drawers"))], L).find(g => g.id === "faces")!;
   expect(guide.screws.join(" ")).toContain("Estimate only");
-  expect(guide.steps.join(" ")).toContain("After the drawer slides");
+  expect(guide.steps.join(" ")).toContain("Drawer sliding freely");
   expect(JSON.stringify(guide)).not.toMatch(/two at each end|12 in from|each end, one high/);
 });
 
@@ -196,7 +196,42 @@ it("uses the existing blind pilots on matched faces and distinguishes unbored pa
     faceMount:true, facePairBelow:.1524, faceScrew:.026, faceReturn:.020, faceGap:.005, frontThickness:.0198, drawerThickness:.0116, backThickness:.0054 }));
   const steps = (as: Assembly[]) => guidesFor(as,L).find(g=>g.id==="faces")!.steps.join(" ");
   expect(guidesFor([a],L).find(g=>g.id==="faces")!.screws.join(" ")).toContain("#8 × 26 mm");
-  expect(steps([a])).toContain("existing blind pilots");
+  expect(steps([a])).toContain("Fit the edge pull to the face first");
+  // The screws go into the pilots the machine drilled, and the long words about it are folded under "About it".
+  expect(steps([a])).toContain("Screws from inside, into the face's pilots");
+  expect(guidesFor([a],L).find(g=>g.id==="faces")!.what).toContain("through the box's holes into the face's blind pilots");
+  expect(guidesFor([assembly(alone("drawers"))],L).find(g=>g.id==="faces")!.what).not.toContain("blind pilots");
   expect(steps([a])).not.toContain("drill shallow pilots");
-  expect(steps([a,assembly(alone("drawers"))])).toContain("On unbored pairs only");
+  expect(steps([a,assembly(alone("drawers"))])).toContain("Faces with no holes: drill");
+});
+
+describe("every guide is short enough for a phone", () => {
+  const words = (s: string) => s.trim().split(/\s+/).length;
+  const matchedFaces = { drawerPull:"goldenwarm", edgeSetback:.008, edgeDiameter:.004, edgeDepth:.004,
+    faceMount:true, facePairBelow:.1524, faceScrew:.026, faceReturn:.020, faceGap:.005, frontThickness:.0198, drawerThickness:.0116, backThickness:.0054 };
+  // Every preset, and the variants the tests above build: no holes, inset fronts, pulls, matched and unbored faces, trash kits, latches.
+  const cases: Assembly[][] = [
+    ...PRESETS.map((p) => [assembly(alone(p.id))]),
+    [assembly(alone("drawers", { hardware: false }))],
+    [assembly(alone("drawers", { front: "inset" }))],
+    [assembly(alone("drawers", { drawerPull: "goldenwarm", edgeSetback: .008, edgeDiameter: .004, edgeDepth: .004 }))],
+    [assembly(alone("drawers", matchedFaces))],
+    [assembly(alone("drawers", matchedFaces)), assembly(alone("drawers"))],
+    [assembly(alone("trash-kit", { trashUnit: "rv-4vlwcsc", valueLineMarks: "saved", hardware: true }))],
+    [assembly(alone("trash-kit", { trashUnit: "rv-4wcsc", hardware: false }))],
+    [assembly(alone("base", { zenyoung: true, doorPull: "none" }))],
+  ];
+  it("steps are at most five of at most twelve words, and right lines at most two of at most six", () => {
+    let seen = 0;
+    for (const group of cases) {
+      for (const g of guidesFor(group, L)) {
+        seen++;
+        expect(g.steps.length, `${g.id}: steps`).toBeLessThanOrEqual(5);
+        for (const s of g.steps) expect(words(s), `${g.id} step: ${s}`).toBeLessThanOrEqual(12);
+        expect(g.right.length, `${g.id}: right`).toBeLessThanOrEqual(2);
+        for (const r of g.right) expect(words(r), `${g.id} right: ${r}`).toBeLessThanOrEqual(6);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
 });
