@@ -9,6 +9,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Every hardware guide, on the assembly sheets and on the phone, says each step in a few words: at most five steps of at most twelve words. The rare cases (no holes drilled, an inset door, Blum's European parts) and the adjustment ranges are under "About it". No number or part changed, and no screw: a few screw lines lost words that said where else to look.
 - On a phone card a guide opens on its picture, what to do and what right looks like. **Have ready** (tools and screws) is folded under it.
 
+### Changed (Plugins can no longer save .svg files, 2026-12-20)
+
+- **Breaking for plugins:** `file.save` refuses a name ending in .svg or .svgz, as it refuses .html. An .svg can carry script that runs when it is opened from Downloads. A plugin that saved a drawing as .svg saves it as .dxf or .pdf instead. The app's own SVG exports are unchanged, and the plugins that come with the app never saved one.
+
 ### Added (Broken on a phone, recut in one press, 2026-12-20)
 
 - A piece a phone marked Broken has **Recut** beside it in Shop Mode's phone reports. One press puts it in the recut queue, the same as marking it failed in Progress. It is offered once the piece's sheet is confirmed cut; before that the line names the sheet to confirm. The header's count leaves out pieces already queued.
