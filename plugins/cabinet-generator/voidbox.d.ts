@@ -56,5 +56,7 @@ export function planVoid(ask: VoidAsk, at: { draft: Sizes; project: Project | nu
 export function buildVoid(ask: VoidAsk, sizes: Sizes, metric: boolean, tell?: boolean): PlannedVoid;
 /** The build order in words, one line a step. */
 export function stepLines(steps: VoidStep[], info: VoidInfo, say: (m: number) => string, letter?: (piece: string) => string): string[];
+/** The same words, a group of lines for each step with the pieces they are about; flattened, it is `stepLines`. */
+export function stepGroups(steps: VoidStep[], info: VoidInfo, say: (m: number) => string, letter?: (piece: string) => string): { pieces: string[]; lines: string[] }[];
 /** How it goes into the kitchen, in words; "" when there is nothing to say. */
 export function goesLine(goes: VoidInfo["goes"]): string;
