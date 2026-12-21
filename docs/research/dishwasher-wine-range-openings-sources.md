@@ -84,3 +84,34 @@ Two Danby figures conflict in depth (24 in vs 25 in) and height (34-3/4 in vs 35
 - **Slide-in range model**: the installation guide. Figures to read: cabinet opening width and depth, outlet area, and the overhead clearance on the model's own sheet.
 - **Undercounter wine fridge model**: the owner's model's installation sheet for the opening, and the wall gap for the door. The TCL unit is covered; a second model is not.
 - **Hood or microwave above the range**: see `docs/research/over-range-microwave-sources.md`.
+
+## An end panel beside a dishwasher with no cabinet next to it (read 2026-12-20)
+
+Read by the research worker on 2026-12-20. The GE sheet is a third-party scan with OCR errors; figures that did not read cleanly are left out.
+
+| What | Quote | Source (URL opened) | Where | How read | Conf. |
+|---|---|---|---|---|---|
+| When the side panel kit is used (GE) | "The Side Panel Kit is used to enclose a built-in dishwasher when a fully supported countertop and cabinet cavity do not have an end panel present. The Side Panel Kit is not designed to support the countertop or cabinets, so it is important that they be fully supported prior to installing the kit." | GE, "Installation Instructions," side panel kit for GPS5CC/GPS5WW (undated; third-party scan), https://archive.org/download/manualsonline-id-49ec5de2-bfdb-45fa-9722-7d9e0a0e4800/49ec5de2-bfdb-45fa-9722-7d9e0a0e4800.pdf | p.1, purpose | PDF text (OCR scan) | Medium (manufacturer's text, scanned copy) |
+| Enclosure width (GE) | "The enclosure for the dishwasher must be at least 24" wide." | Same | Step 1 and layout | PDF text (OCR scan) | Medium |
+| Brackets to the countertop and floor (GE) | "The toekick panel is mounted with its 1" flange against the floor. Similarly, the panel support bracket is mounted with its 1" flange against the underside of the countertop." | Same | Layout, Step 2 | PDF text (OCR scan) | Medium |
+| Bracket screws, countertop (GE) | "Fasten the panel support bracket to the underside of the countertop using two #8 x 3/4" wood screws and two 3/16" washers" | Same | Countertop attachment step | PDF text (OCR scan) | Medium |
+| Toekick screws, floor (GE) | "Fasten the toekick panel to the floor using two #10 x 1" wood screws" | Same | Floor step | PDF text (OCR scan) | Medium |
+| Panel to a solid wall (GE) | "If wall is solid or there is a stud behind the panel, attach the panel to the wall using two #10 x 1" wood screws and two 3/16" flat washers." | Same | Step 7 | PDF text (OCR scan) | Medium |
+| Panel to hollow wall (GE) | "If wall is hollow, for example, drywall without a stud, it will be necessary to use toggle bolts to attach the side panel to the wall." | Same | Steps 7-8 | PDF text (OCR scan) | Medium |
+| Tile floor (GE) | "If the floor is ceramic tile or similar material that will not accept screws, use two lag bolts of appropriate size and length along with 2 flat washers to fasten the toekick panel to the floor." | Same | Floor step | PDF text (OCR scan) | Medium |
+| Enclosure required (Whirlpool) | "Dishwasher must be fully enclosed (top, sides, back, and floor) upon installation. A side panel kit is available from your dealer for installing your dishwasher at the end of your cabinetry." | Whirlpool undercounter dishwasher instructions (file 883049436463_INST.PDF, hosted by Lowe's), https://pdf.lowes.com/productdocuments/0c28e71d-db7d-476c-a075-1cc6975a57c2/08437560.pdf | "Location requirements", p.6 | PDF text (pdftotext -layout) | High (maker's manual). No panel fastening given. |
+| Hard-surface countertop (Whirlpool) | "For countertops that are marble, granite, or another hard surface, use Side Attachment: go to Step 38." | Same | "Choose anchor attachment method", steps 37-38 | PDF text | High |
+| Wood or laminate countertop (Whirlpool) | "For countertops that are wood, laminate or another similar surface, use Countertop Attachment: go to Step 37." | Same | Same | PDF text | High |
+| Dishwasher opening width (Whirlpool) | Opening drawing: "24" (620 mm)" for the width, "Minimum, measured from narrowest point of opening" | Same | "Product and cabinet opening dimensions" drawing | PDF text | High |
+| Decor end panels beside two appliances (Howdens) | "When two appliances are to be positioned next to each other, decor end panels and support rails should be used for additional support." | Howdens, "Quartz Worktop & Flooring Installation & Maintenance Manual," Version G.K, https://howdens.com/-/media/howdens/assets/clh_asset_products/clh_asset_levela_108973/clh_asset_levelb_110606/clh_asset_levelc_110607/depotlink_682fecfa86fc4b7.pdf | p.6 (printed) | PDF text (partly garbled) | High for the statement; the text is about a worktop |
+| Decor end panel fixing (Howdens) | "In addition to this the decor end panel should be secured to the wall using metal brackets." | Same | p.6 | PDF text | High for the statement; the text is about a worktop |
+
+**NOT FOUND**
+- A cleat or bracket arrangement, with dimensions, for a wooden end panel beside a dishwasher, in any maker's guide read. The GE kit is a metal bracket and panel set, not a wood end panel.
+- The GE kit's rear mounting-hole dimension: the scan is unreadable at that point, so it is not used here.
+- The Bosch custom-panel guide (9001568307_C) and the Home Depot "custom panel attachment" sheet (ee5d3e44) were opened, but they fix a dishwasher door panel, not an end panel. Not used.
+
+**Not read**
+- Whirlpool sheet 883049440330_install.pdf (same document family, https://pdf.lowes.com/installationguides/883049440330_install.pdf): read for the side-panel note only.
+- Whirlpool and KitchenAid installation PDFs in the search results (https://www.whirlpool.com/content/dam/global/documents/201604/installation-instructions-W10702387.pdf; https://www.kitchenaid.com/content/dam/global/documents/201907/installation-instructions-w10216167-reva.pdf): returned an HTML page, not a PDF.
+- GE side panel kit on manualslib and manualmachine.com: not opened; the archive.org scan above was used instead.
