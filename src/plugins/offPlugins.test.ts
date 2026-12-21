@@ -1,6 +1,6 @@
 // A file's own plugin data names the plugins that made it: the ones installed here and off are said so (offPlugins.ts).
 import { describe, expect, it } from "vitest";
-import { offPluginsOf, offPluginsText, type Listed } from "./offPlugins";
+import { keptIds, offPluginsOf, offPluginsText, onPluginsText, type Listed } from "./offPlugins";
 
 const KITCHEN = "com.sawhorse3d.cabinet-generator";
 const ROOMS = "com.sawhorse3d.room-layout";
@@ -57,6 +57,16 @@ describe("offPluginsOf", () => {
   });
 });
 
+describe("keptIds", () => {
+  it("lists what the file kept something for, whether or not it is a plugin here", () => {
+    const data = JSON.stringify({ version: 1, plugins: { "com.sawhorse3d.cabinet-generator": { cabinets: { n1: {} } }, "com.sawhorse3d.room-layout": {}, "sawpeoko.nesting": { a: 1 }, text: "x", list: [1] } });
+    expect(keptIds(data)).toEqual(["com.sawhorse3d.cabinet-generator", "sawpeoko.nesting"]);
+  });
+  it("gives nothing, and does not throw, for text that is not that kind of file", () => {
+    for (const bad of [null, undefined, "", "not json", "[]", "null", "7", '{"plugins":[]}', '{"plugins":null}', '{"plugins":"x"}']) expect(keptIds(bad as string | null | undefined), String(bad)).toEqual([]);
+  });
+});
+
 describe("offPluginsText", () => {
   it("says one plugin is off", () => {
     expect(offPluginsText([{ name: "Cabinet generator" }])).toBe("Cabinet generator made parts of this file and is off. Turn it on to change what it made.");
@@ -70,5 +80,12 @@ describe("offPluginsText", () => {
 
   it("joins three names with commas and 'and'", () => {
     expect(offPluginsText([{ name: "A" }, { name: "B" }, { name: "C" }])).toBe("A, B and C made parts of this file and are off. Turn them on to change what they made.");
+  });
+});
+
+describe("onPluginsText", () => {
+  it("says who is on now", () => {
+    expect(onPluginsText([{ name: "Cabinet generator" }])).toBe("Cabinet generator is on.");
+    expect(onPluginsText([{ name: "Cabinet generator" }, { name: "Room layout" }])).toBe("Cabinet generator and Room layout are on.");
   });
 });

@@ -18,7 +18,7 @@ import { PluginManager, permissionLines, type AppBridge } from "./manager";
 import { selectionOf } from "./model";
 import { dropOldRecords } from "./oldRecords";
 import { pluginPlatform } from "./platform";
-import { offPluginsOf, offPluginsText } from "./offPlugins";
+import { keptIds, offPluginsOf, offPluginsText, onPluginsText } from "./offPlugins";
 import { useDialogs } from "./useDialogs";
 
 export interface UsePluginsArgs {
@@ -54,6 +54,8 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
   // A plugin that was on and is off because an update asks for more is asked about once, at
   // start, with its dialog: without this its panels were gone and nothing said why.
   const askAgain = useRef<(id: string, then?: () => void) => void>(() => undefined);
+  /** Counts the documents opened: what is found out later about one is said only while it is still the one open. */
+  const openedSeq = useRef(0);
   const asked = useRef(new Set<string>());
   useEffect(() => {
     void manager.init().then(() => {
@@ -141,13 +143,21 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
       documentChanged();
       manager.emit("documentOpened", { name });
       // A file made with plugins that are here but off: say so, with one press that turns them on (each shows what it asks for first).
-      const off = offPluginsOf(pluginData, manager.list());
-      if (off.length) {
+      const mine = ++openedSeq.current;
+      const tell = () => {
+        // Another file was opened while the plugins were being listed: this one's line is not said.
+        if (mine !== openedSeq.current) return;
+        const off = offPluginsOf(pluginData, manager.list());
+        if (!off.length) return;
         const turnOn = () => {
           const queue = [...off];
           const next = () => {
             const e = queue.shift();
-            if (!e) return;
+            if (!e) {
+              // All on: the line that said they were off goes.
+              if (off.every((x) => manager.get(x.id)?.enabled)) bridge.status(onPluginsText(off), "info");
+              return;
+            }
             if (manager.get(e.id)?.enabled) next();
             else askAgain.current(e.id, next);
           };
@@ -155,7 +165,11 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
           next();
         };
         bridge.status(offPluginsText(off), "warning", [{ label: off.length === 1 ? `Turn on ${off[0].name}` : "Turn them on", run: turnOn }]);
-      }
+      };
+      // The plugins that come with the app are listed on first need (the Plugins pane). A file that kept something for a
+      // plugin not listed yet needs them listed, to know whether its maker is here and off. Nothing is turned on by this.
+      if (keptIds(pluginData).some((id) => !manager.get(id))) void manager.loadSamples().then(tell);
+      else tell();
     },
     [manager, documentChanged, bridge, showPane],
   );

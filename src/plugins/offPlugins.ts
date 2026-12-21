@@ -9,9 +9,9 @@ export interface Listed {
   enabled: boolean;
 }
 
-/** The installed plugins that are off and that `pluginData` (a file's plugin-data.json text) has something kept for, in the
- * order they are listed. None when the text is not that kind of file. */
-export function offPluginsOf(pluginData: string | null | undefined, list: readonly Listed[]): { id: string; name: string }[] {
+/** The ids a file's plugin-data.json text has something kept for (a store that is an object with a key in it). The ids are the
+ * file's own words: use them only to look a plugin up. None when the text is not that kind of file. */
+export function keptIds(pluginData: string | null | undefined): string[] {
   if (typeof pluginData !== "string" || !pluginData) return [];
   let doc: unknown;
   try {
@@ -21,12 +21,17 @@ export function offPluginsOf(pluginData: string | null | undefined, list: readon
   }
   const stores = doc !== null && typeof doc === "object" && !Array.isArray(doc) ? (doc as { plugins?: unknown }).plugins : undefined;
   if (stores === null || typeof stores !== "object" || Array.isArray(stores)) return [];
-  const kept = (id: string): boolean => {
-    if (!Object.prototype.hasOwnProperty.call(stores, id)) return false;
+  return Object.keys(stores).filter((id) => {
     const store = (stores as Record<string, unknown>)[id];
     return store !== null && typeof store === "object" && !Array.isArray(store) && Object.keys(store).length > 0;
-  };
-  return list.filter((e) => !e.enabled && kept(e.id)).map((e) => ({ id: e.id, name: e.name }));
+  });
+}
+
+/** The installed plugins that are off and that `pluginData` (a file's plugin-data.json text) has something kept for, in the
+ * order they are listed. None when the text is not that kind of file. */
+export function offPluginsOf(pluginData: string | null | undefined, list: readonly Listed[]): { id: string; name: string }[] {
+  const kept = new Set(keptIds(pluginData));
+  return list.filter((e) => !e.enabled && kept.has(e.id)).map((e) => ({ id: e.id, name: e.name }));
 }
 
 /** The status line for them: who is off, and what turning them on is for. */
@@ -34,4 +39,11 @@ export function offPluginsText(off: readonly { name: string }[]): string {
   const names = off.map((e) => e.name);
   const said = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return `${said} made parts of this file and ${names.length === 1 ? "is" : "are"} off. Turn ${names.length === 1 ? "it" : "them"} on to change what ${names.length === 1 ? "it" : "they"} made.`;
+}
+
+/** The status line once they are on. */
+export function onPluginsText(on: readonly { name: string }[]): string {
+  const names = on.map((e) => e.name);
+  const said = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${said} ${names.length === 1 ? "is" : "are"} on.`;
 }

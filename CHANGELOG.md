@@ -6,7 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Added (A file whose plugins are off says so, 2026-12-20)
 
-- Opening a kitchen in a browser where Cabinet generator or Room layout is off now says so in the status line, with one button that turns them on. Each still shows what it asks for first. Before, the model opened and nothing said why its cabinets could not be changed.
+- Opening a kitchen in a browser where Cabinet generator or Room layout is off now says so in the status line, with one button that turns them on. Each still shows what it asks for first. Before, the model opened and nothing said why its cabinets could not be changed. The plugins that come with the app are listed when such a file is opened, so this works in a browser that has never shown the Kitchen tab.
 
 ### Added (A filler's screw holes on the router, 2026-12-20)
 
