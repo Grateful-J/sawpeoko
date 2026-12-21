@@ -238,7 +238,7 @@ describe("a filler's step", () => {
   it("with its screw holes drilled, the words say it goes through the holes in the side", () => {
     const { filler } = fillerSteps({ fillerHoles: true });
     expect(filler).toHaveLength(1);
-    expect(filler[0].text[0].endsWith("through the holes in the side.")).toBe(true);
+    expect(filler[0].text).toEqual(["Clamp it flush with the front. Screw it on from inside, through the holes in the side.", "A hole that stops short of the outside: drill it through first, 5 mm."]);
   });
 
   it("an end panel keeps its By hand step, after the filler's", () => {

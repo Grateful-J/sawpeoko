@@ -279,7 +279,10 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
   // A filler is screwed on from inside, through the holes in the side when they are drilled: its own step, with the words.
   const fillerEnds = ends.filter((p) => /filler$/i.test(p.name));
   const otherEnds = ends.filter((p) => !fillerEnds.includes(p));
-  if (fillerEnds.length) add(OUT, titleOf(fillerEnds.map((p) => p.name)), [s.fillerHoles && s.hardware ? "Clamp it flush with the front. Screw it on from inside, through the holes in the side." : "Clamp it flush with the front. Screw it on from inside, through the side."], fillerEnds, outward(fillerEnds, all), false);
+  if (fillerEnds.length) add(OUT, titleOf(fillerEnds.map((p) => p.name)), s.fillerHoles && s.hardware
+    // A hole bit with flutes shorter than the side is thick bores them part way (the job sheet says so): the last of it is a hand drill's.
+    ? ["Clamp it flush with the front. Screw it on from inside, through the holes in the side.", "A hole that stops short of the outside: drill it through first, 5 mm."]
+    : ["Clamp it flush with the front. Screw it on from inside, through the side."], fillerEnds, outward(fillerEnds, all), false);
   if (otherEnds.length) add(OUT, titleOf(otherEnds.map((p) => p.name)), [BY_HAND], otherEnds, outward(otherEnds, all), false);
   return { steps, error: null };
 }
