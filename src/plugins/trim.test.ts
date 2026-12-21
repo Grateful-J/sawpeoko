@@ -4,7 +4,7 @@ import { checksAround } from "../../plugins/cabinet-generator/blindrow.js";
 import { pack, unpack } from "../../plugins/cabinet-generator/keep.js";
 import { baseDefaults, IDENTITY, lineUp, normalizeBase, placeNext, planBase, reach, rowLayout, rowOf, solidRuns, touchesRight, translation, type Frame } from "../../plugins/cabinet-generator/row.js";
 import { APPLIANCES, frontProud, openingStart, planCabinet, rowChecks, trimChecks, trimEnds, trimParts, trimUsed, type Checked } from "../../plugins/cabinet-generator/trim.js";
-import { trimDefaults } from "../../plugins/cabinet-generator/trimsizes.js";
+import { FILLER_SCREW, fillerScrewHeights, trimDefaults } from "../../plugins/cabinet-generator/trimsizes.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -449,5 +449,69 @@ describe("a length in a check is written the way the caller says; a maker's figu
     expect(rowChecks([microwave], [microwave], false, mark)).toEqual(["Cab 3 is over an over-the-range microwave with its bottom <60> above the floor: GE asks for 66 in (1676.4 mm) or more from the floor to the microwave's top. Check your microwave's installation guide."]);
     // The Check rows of Cuts and holes print both units by design: no writer there.
     expect(trimParts(toe, false).rows.filter((x) => x[0] === "Check").map((x) => x[1])).toEqual(trimChecks(toe, false));
+  });
+});
+
+describe("a filler's screw holes", () => {
+  it("counts by the filler's height", () => {
+    expect(fillerScrewHeights(0, 21.75 * IN)).toHaveLength(2);
+    expect(fillerScrewHeights(0, 31.3 * IN)).toHaveLength(3);
+    expect(fillerScrewHeights(0, 39 * IN)).toHaveLength(4);
+    expect(fillerScrewHeights(0, 89.5 * IN)).toHaveLength(4);
+    const short = fillerScrewHeights(0, 5 * IN);
+    expect(short).toHaveLength(1);
+    expect(short[0]).toBeCloseTo(2.5 * IN, 9);
+    expect(fillerScrewHeights(0, 0)).toEqual([]);
+    const four = fillerScrewHeights(0, 39 * IN);
+    expect(four[0]).toBeCloseTo(3 * IN, 9);
+    expect(four[3]).toBeCloseTo(36 * IN, 9);
+    const gaps = four.slice(1).map((v, i) => v - four[i]);
+    for (const g of gaps) expect(g).toBeCloseTo(gaps[0], 9);
+  });
+
+  it("off: the cabinet is exactly what it was", () => {
+    const s = base(false, { endLeft: "filler", fillerLeft: 3 * IN });
+    const off = planCabinet(s, false);
+    expect(JSON.stringify(off)).toBe(JSON.stringify(planCabinet({ ...s, fillerHoles: false }, false)));
+    expect(off.rows.some((r) => String(r[1]).includes("filler's screws"))).toBe(false);
+    // The Left side is the same as on a cabinet with no filler at all: no hole is added.
+    const none = planCabinet(base(false, { endLeft: "none" }), false);
+    expect(JSON.stringify(part(off.parts, "Left side"))).toBe(JSON.stringify(part(none.parts, "Left side")));
+  });
+
+  it("on: three through holes in a base's left side, in line with the filler's middle", () => {
+    const s = base(false, { endLeft: "filler", fillerLeft: 3 * IN });
+    const on = planCabinet({ ...s, fillerHoles: true }, false);
+    expect(on.error).toBeNull();
+    const row = on.rows.find((r) => r[0] === "Left side" && String(r[1]).startsWith("3 holes for the filler's screws"));
+    expect(row?.at(-1)).toBe("CNC");
+    expect(on.rows.some((r) => r[0] === "Right side" && String(r[1]).includes("filler's screws"))).toBe(false);
+    expect(part(on.parts, "Left filler").bom).toEqual([{ item: FILLER_SCREW.item, qty: 3, unit: "each" }]);
+    expect(JSON.stringify(part(on.parts, "Left side"))).not.toBe(JSON.stringify(part(planCabinet(s, false).parts, "Left side")));
+  });
+
+  it("a wall cabinet 39 in tall has four; a scribe filler has them too", () => {
+    const on = planCabinet(wall(false, { height: 39 * IN, endRight: "scribe", fillerRight: 1.5 * IN, endScribe: 0.5 * IN, fillerHoles: true }), false);
+    expect(on.error).toBeNull();
+    expect(on.rows.some((r) => r[0] === "Right side" && String(r[1]).startsWith("4 holes"))).toBe(true);
+  });
+
+  it("needs hardware holes on", () => {
+    const s = base(false, { endLeft: "filler", fillerLeft: 3 * IN, fillerHoles: true, hardware: false });
+    const p = planCabinet(s, false);
+    expect(p.rows.some((r) => String(r[1]).includes("filler's screws"))).toBe(false);
+    expect(part(p.parts, "Left filler").bom).toBeUndefined();
+  });
+
+  it("a cabinet with a fixed shelf still gets its three holes", () => {
+    const p = planCabinet(base(false, { endLeft: "filler", fillerLeft: 3 * IN, fillerHoles: true, shelfType: "fixed", shelves: 1 }), false);
+    expect(p.error).toBeNull();
+    expect(p.rows.some((r) => r[0] === "Left side" && String(r[1]).startsWith("3 holes"))).toBe(true);
+  });
+
+  it("kept and read back", () => {
+    const s = base(false, { endLeft: "filler", fillerLeft: 3 * IN });
+    expect(unpack(JSON.parse(JSON.stringify(pack({ ...s, fillerHoles: true }, false))), false)?.fillerHoles).toBe(true);
+    expect(unpack(JSON.parse(JSON.stringify(pack(s, false))), false)?.fillerHoles).toBe(false);
   });
 });

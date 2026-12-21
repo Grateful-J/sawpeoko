@@ -34,7 +34,7 @@ export const LAMINATE_MAX = 6.35 * MM;
  *   endLeft: EndKind, endRight: EndKind,
  *   endStock: "carcass" | "doors", endDown: "floor" | "box", endFront: "doors" | "carcass",
  *   endBand: "front" | "frontBottom" | "frontTopBottom" | "none", endScribe: number, endLaminate: number,
- *   fillerLeft: number, fillerRight: number,
+ *   fillerLeft: number, fillerRight: number, fillerHoles: boolean,
  *   openLeft: OpenKind, openRight: OpenKind, openLeftWidth: number, openRightWidth: number,
  *   kickSkin: SkinStock,
  *   blind: BlindEnd, blindWidth: number, blindPanel: number,
@@ -46,6 +46,34 @@ export const END_KINDS = /** @type {const} */ (["none", "panel", "filler", "scri
 export const OPEN_KINDS = /** @type {const} */ (["none", "dw-ge", "dw-bosch", "dw-bosch-int", "range-free", "range-slide", "cooler-tcl", "fridge", "other"]);
 export const SKIN_STOCKS = /** @type {const} */ (["none", "carcass", "doors", "back"]);
 export const BLIND_ENDS = /** @type {const} */ (["none", "left", "right"]);
+
+/**
+ * The screws that hold a filler, and the holes for them in the cabinet's side. Makers' guides say where they are driven from and
+ * how long they are; none read gives a count, a spacing or a distance from the edge (docs/research/row-features-sources.md,
+ * "Fillers, end panels and joining cabinets"):
+ *  - from inside the cabinet, in predrilled holes, 1 1/4 in long: Hampton Bay's frameless installation guide ("predrill holes for
+ *    1 1/4 in screws and screw the fillers from the inside of the cabinet");
+ *  - two to four: Mantra's guide gives that for the screws that join two cabinets; here by the filler's height. A starting value.
+ *  - 3 in from each end of the filler, a 5 mm hole (the system-hole size the router already drills; Hampton Bay's clearance hole
+ *    for its #7 screw is 3/16 in, 4.76 mm), the gauge and the head: starting values, no maker's figure.
+ */
+export const FILLER_SCREW = /** @type {const} */ ({ dia: 5, fromEnd: 3 * IN, twoUpTo: 24 * IN, threeUpTo: 36 * IN, item: "Wood screw, #8 x 1 1/4 in, pan head, filler to cabinet" });
+
+/**
+ * How high the filler's screws are, from the cabinet's bottom: for a filler that runs from `z0` to `z1` (metres). Two up to 24 in
+ * of filler, three up to 36 in, four above; the first and the last 3 in from its ends, the rest evenly between. A filler too short
+ * for two (6 in or less) has one, in its middle.
+ * @param {number} z0 @param {number} z1 @returns {number[]}
+ */
+export function fillerScrewHeights(z0, z1) {
+  const long = z1 - z0;
+  if (!(long > 0)) return [];
+  if (long <= 2 * FILLER_SCREW.fromEnd + 1e-9) return [(z0 + z1) / 2];
+  const n = long <= FILLER_SCREW.twoUpTo + 1e-9 ? 2 : long <= FILLER_SCREW.threeUpTo + 1e-9 ? 3 : 4;
+  const a = z0 + FILLER_SCREW.fromEnd;
+  const b = z1 - FILLER_SCREW.fromEnd;
+  return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
+}
 
 /**
  * Where a cabinet's row features start: none of them. The filler width is what a filler starts
@@ -77,6 +105,7 @@ export function trimDefaults(metric) {
     endLaminate: 0.9 * MM,
     fillerLeft: fillerStart(metric),
     fillerRight: fillerStart(metric),
+    fillerHoles: false,
     openLeft: "none",
     openRight: "none",
     openLeftWidth: 0,
@@ -122,6 +151,7 @@ export function normalizeTrim(s, d) {
     endLaminate: laminate,
     fillerLeft: num("fillerLeft"),
     fillerRight: num("fillerRight"),
+    fillerHoles: s.fillerHoles === true,
     openLeft: pick("openLeft", OPEN_KINDS),
     openRight: pick("openRight", OPEN_KINDS),
     openLeftWidth: num("openLeftWidth"),
