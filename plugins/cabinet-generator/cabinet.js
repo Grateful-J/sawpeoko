@@ -3317,8 +3317,8 @@ function build(s, metric) {
       for (const want of fillerScrewHeights(kick, s.height)) {
         // A fixed shelf's dado or a rail may be where a screw wants to go: it moves up or down, half an inch at a time, at most 3 in.
         const z = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].map((k) => want + (k * IN) / 2).find(free);
-        if (z === undefined) throw new Error(`${which === "left" ? "Left" : "Right"} side: no clear place for a filler screw hole near ${both(want)} up. Move the fixed shelf there, or turn Drill the fillers' screw holes off.`);
-        sideHole(which, y, z, "filler screw hole", "Move the fixed shelf there, or turn Drill the fillers' screw holes off.", { dia: FILLER_SCREW.dia, depth: 0, through: true });
+        if (z === undefined) throw new Error(`${which === "left" ? "Left" : "Right"} side: no clear place for a filler screw hole near ${both(want)} up. Move the fixed shelf there or space the slots wider, or turn Drill the fillers' screw holes off.`);
+        sideHole(which, y, z, "filler screw hole", "Move the fixed shelf there or space the slots wider, or turn Drill the fillers' screw holes off.", { dia: FILLER_SCREW.dia, depth: 0, through: true });
         made.push(z);
       }
       note(`${which === "left" ? "Left" : "Right"} side`, `${made.length} ${made.length === 1 ? "hole" : "holes"} for the filler's screws, ${both(y)} from the front edge: screw the filler on from inside the cabinet (${FILLER_SCREW.item.split(",").slice(0, 3).join(",")})`, `${FILLER_SCREW.dia} mm`, "through", "CNC");

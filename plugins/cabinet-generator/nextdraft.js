@@ -22,7 +22,7 @@ export const CARRIED = ["width", "height", "depth", "layout", "shelves", "shelfT
 
 /** What a new cabinet starts without, whatever the last one had: a feature of its own place in
  * a row (end pieces, fillers, appliance openings, the blind corner, the sink, the microwave). */
-export const RESET = ["endLeft", "endRight", "fillerLeft", "fillerRight", "fillerHoles", "openLeft", "openRight", "openLeftWidth", "openRightWidth", "blind", "blindWidth", "blindPanel", "sinkWidth", "sinkApron", "endScribe", "endLaminate", "otr"];
+export const RESET = ["endLeft", "endRight", "fillerLeft", "fillerRight", "openLeft", "openRight", "openLeftWidth", "openRightWidth", "blind", "blindWidth", "blindPanel", "sinkWidth", "sinkApron", "endScribe", "endLaminate", "otr"];
 
 /**
  * The settings of the next new cabinet. `typed` is what the cabinet just made was built from;
@@ -38,6 +38,8 @@ export function nextDraft(typed, project, metric) {
   /** @type {Sizes} */
   let s = { ...typed, ...reset, ...bowlDefaults(), ...microDefaults() };
   delete s.zenyoung;
+  // Its fillers are gone (RESET), and so are their screw holes.
+  delete s.fillerHoles;
   delete s.valueLineMarks;
   // One microwave to a kitchen: its section is shelves in the next cabinet.
   for (const k of /** @type {const} */ (["sec1In", "sec2In", "sec3In", "sec4In"])) if (s[k] === "microwave") s[k] = "shelves";

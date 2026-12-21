@@ -557,9 +557,24 @@ describe("a filler's screw holes", () => {
     expect(p.rows.some((r) => r[0] === "Left side" && String(r[1]).startsWith("3 holes"))).toBe(true);
   });
 
+  it("refused, not cut: slots too close together leave no wood for a screw", () => {
+    const tight = base(false, { endLeft: "filler", fillerLeft: 3 * IN, fillerHoles: true, shelfType: "slots", slotStep: 25 * MM, shelves: 2 });
+    const p = planCabinet(tight, false);
+    expect(p.error).toMatch(/^Left side: no clear place for a filler screw hole near .* up\. Move the fixed shelf there or space the slots wider, or turn Drill the fillers' screw holes off\.$/);
+    expect(p.parts).toEqual([]);
+    // Off, the same cabinet is planned as it always was; with the slots 2 in apart there is room, and it is drilled.
+    expect(planCabinet({ ...tight, fillerHoles: false }, false).error).toBeNull();
+    const wide = planCabinet({ ...tight, slotStep: 2 * IN }, false);
+    expect(wide.error).toBeNull();
+    expect(wide.rows.some((r) => r[0] === "Left side" && String(r[1]).startsWith("3 holes for the filler's screws"))).toBe(true);
+  });
+
   it("kept and read back", () => {
     const s = base(false, { endLeft: "filler", fillerLeft: 3 * IN });
     expect(unpack(JSON.parse(JSON.stringify(pack({ ...s, fillerHoles: true }, false))), false)?.fillerHoles).toBe(true);
-    expect(unpack(JSON.parse(JSON.stringify(pack(s, false))), false)?.fillerHoles).toBe(false);
+    // Off, or with no filler left to hold: nothing is kept, so such a cabinet's record is what it was.
+    expect(unpack(JSON.parse(JSON.stringify(pack(s, false))), false)).not.toHaveProperty("fillerHoles");
+    expect(unpack(JSON.parse(JSON.stringify(pack({ ...s, fillerHoles: false }, false))), false)).not.toHaveProperty("fillerHoles");
+    expect(unpack(JSON.parse(JSON.stringify(pack({ ...s, endLeft: "none", fillerHoles: true }, false))), false)).not.toHaveProperty("fillerHoles");
   });
 });

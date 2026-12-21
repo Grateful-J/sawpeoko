@@ -14,7 +14,7 @@ export type TrimSizes = {
   endLaminate: number;
   fillerLeft: number;
   fillerRight: number;
-  fillerHoles: boolean;
+  fillerHoles?: boolean;
   openLeft: OpenKind;
   openRight: OpenKind;
   openLeftWidth: number;
