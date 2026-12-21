@@ -141,6 +141,9 @@ const guideLinks = (guides) => guides.length ? `<p class="chips">${guides.map(g 
 /** @param {string} name @param {string[]} items @param {"ul" | "ol"} list @param {string} [look] */
 const listHtml = (name, items, list, look) => items.length ? `<h3>${name}</h3><${list}${look ? ` class="${look}"` : ""}>${items.map(x => `<li>${esc(x)}</li>`).join("")}</${list}>` : "";
 
+/** A list folded under its name, like "About it". @param {string} name @param {string[]} items */
+const foldHtml = (name, items) => items.length ? `<details><summary>${name}</summary><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
+
 /** A guide's drawing. @param {NonNullable<Guide["drawing"]>} d @param {string} title */
 const drawingSvg = (d, title) => picture(shapes(d.pic) + d.marks.map(([x, y, t]) => mark(x, y, t, false, d.wrong.includes(Number(t)))).join(""), title);
 
@@ -154,7 +157,7 @@ const namesHtml = (d) => `<p class="names">${d.key.map((k, i) => d.wrong.include
 /** The drawing first, then what to do and what right looks like; what it is and who says so, folded. @param {Guide} g */
 const guideHtml = (g) => `<details id="guide-${g.id}"><summary>${esc(g.title)}</summary>` +
   (g.drawing ? drawingSvg(g.drawing, g.title) + keyHtml(g.drawing) : "") +
-  listHtml("Do", g.steps, "ol") + listHtml("Right when", g.right, "ul", "yes") + listHtml("Have ready", [...g.tools, ...g.screws].filter(x => x !== "None"), "ul") +
+  listHtml("Do", g.steps, "ol") + listHtml("Right when", g.right, "ul", "yes") + foldHtml("Have ready", [...g.tools, ...g.screws].filter(x => x !== "None")) +
   `<details><summary>About it</summary><p>${esc(g.what)}</p><p><small>Who says so: ${esc(g.source)}</small></p></details></details>`;
 
 /**
