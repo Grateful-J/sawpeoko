@@ -461,6 +461,9 @@ describe("pictures", () => {
     const guide = html.slice(html.indexOf('<details id="guide-runners">'));
     expect(guide.indexOf("<svg")).toBeLessThan(guide.indexOf("<h3>Do</h3>"));
     expect(guide).toContain("<li>The rail: flat on the side</li>");
+    // What to do comes before the folded "Have ready" list of tools and screws.
+    expect(guide).toContain("<summary>Have ready</summary>");
+    expect(guide.indexOf("<h3>Do</h3>")).toBeLessThan(guide.indexOf("<summary>Have ready</summary>"));
   });
 
   it("of a guide that are not a drawing, or mark a number without a line, are refused", () => {
