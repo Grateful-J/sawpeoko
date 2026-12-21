@@ -22,7 +22,7 @@ Where Sawhorse uses a number that no source gives, it says so here and in the pa
 - An end panel is a part of its own: a finished end applied to the cabinet's side, in the carcass or the door plywood. AWS's default is an integral end (the side itself, finished); an applied panel is the alternative Decor's guide describes.
 - **Front**: flush with the door face (Decor: "usually flush with the door face"), or with the carcass front. A choice.
 - **Bottom**: to the floor over the toe kick, or flush with the cabinet's bottom (the toe kick's top). A choice; no source picks one.
-- **Fastening**: screws from inside the cabinet (Decor's 1-1/8"). The plugin drills nothing for them: no source gives a hole pattern.
+- **Fastening**: screws from inside the cabinet (Decor's 1-1/8"). The plugin drills nothing for them. Makers give the screw and the side it is driven from (see the section at the end of this file); no document read gives a count, a spacing or a distance from the edge.
 - **Scribe allowance**: a field, starting at 0 (none). It is not a standard. AWS's 1-1/2" is the widest scribe its Cabinet Design Series allows at wall-to-wall installations; the panel warns above it, and does not refuse.
 - **Edge banding**: the front edge, AWS's "visible front edges of ... ends", in the band the cabinet's carcass front edges take. The bottom and top edges as you choose (a wall cabinet's bottom edge shows).
 
@@ -133,3 +133,35 @@ Wall ovens go in a tall cabinet, not in a gap in a row, so there is no opening p
 
 **What Sawhorse does with them**
 - Type the sink's width on the cabinet. A sink 24" to 25" wide asks for a cabinet at least 27" wide; 32" to 33", at least 36"; 35", at least 36" (and Kohler's note that 36" may need modifications); a farmhouse (apron) sink, at least 36". A narrower cabinet is warned of. A sink of another width has no Kohler rule here, and the panel says so.
+
+## Fillers, end panels and joining cabinets: what makers' guides say (read 2026-12-20)
+
+Read by the research worker on 2026-12-20. A quote is the document's own text. "Frameless" is the document's own word where it says so; the face-frame guides are marked as face frame.
+
+| What | Quote | Source (URL opened) | Where | How read | Conf. |
+|---|---|---|---|---|---|
+| Filler screws, frameless | "Next, predrill holes for 1 ¼” screws and screw the fillers from the inside of the cabinet." | Hampton Bay Designer Series, "Kitchen Cabinet Installation Guide" (file dated August 2021), https://hamptonbaykitchens.com/wp-content/uploads/2021/12/HBDS-Installation-Guide_August-2021.pdf (same text, undated copy: https://images.thdstatic.com/catalog/pdfImages/80/80493324-ea30-46aa-94c6-7b81f80ac5c1.pdf) | "Installing fillers", step 3 | PDF text (pdftotext) | High (maker's guide) |
+| Cabinets together, frameless | "Screw cabinets together with #7 x 1‐1/8” flat head screws." | Same guide | "Fastening Cabinets Together", step 3 | PDF text | High. No count or spacing printed. |
+| Light rail clearance hole | "Predrill 3/16” Countersunk Clearance Hole for #7 x 1-1/8” Flathead Screw" | Same guide | "Light Rail Screw Placement", p.8 | PDF text | High. Light rail only, not a filler. |
+| Full access join | "Screw Full Access Cabinets together through the cabinet box using 1-1/8" wood screws or connector bolts." | Mantra, "Installation Instructions for Framed and Full Access Cabinetry" (undated), https://mantracabinets.com/wp-content/uploads/General-Installation-Instructions.pdf | "INSTALLATION SCREW NOTES", p.1; join step with Illustration E | PDF text | High (maker's guide) |
+| Count, full access join | "Use two to four wood screws to join the two cabinets together, depending on the" (sentence cut off in the PDF text) | Same | Join step, Illustration E | PDF text | High, but the rest of the sentence is missing. |
+| Filler before the cabinet goes in | "Pre-drill holes and install filler to cabinet before installing the cabinet" | Same | Illustration G (section 7, "Installing fillers") | PDF text | High. No sizes. |
+| Plant-on end panel | "Secure plant on with 1 1/8” screws from the interior of the cabinet into the plant on panel." | Decor Cabinets, "Cabinet Installation Guide" (LAST UPDATED: MAY 2022), https://academy.decorcabinets.com/wp-content/uploads/2024/08/Installation-Guide_Decor.pdf | Step 5, p.5 | PDF text | High (maker's guide). Frameless status not stated in the text read. |
+| Filler before the cabinet goes in (Decor) | "Attach the filler to the cabinet prior to the cabinet being installed" | Same | Step 4, p.4-5 | PDF text | High |
+| Filler, support strip first (IKEA) | "To ensure the filler piece stays in place, first fasten a support strip to the wall. Drill holes in the cabinet for the screws you’ll use to fasten the cabinet and filler piece together." | IKEA, "Kitchen installation guide" (March 2026), https://www.ikea.com/us/en/files/pdf/49/6f/496ff2f6/kitchen_installation_guide_mar_2026.pdf | "Filler pieces", p.7 | PDF text (pdftotext -layout) | High. No screw size or count. |
+| Filler, through the cabinet side (MasterBrand-published guide) | "install one (or more) 5/8" fillers between wall and cabinet or cabinet and cabinet. Simply cut the filler to the desired size, slide it into position and secure it to the cabinet using 1 1/8" wood screws." | "KC Install Guide" (file KC-Install-Guide.pdf; the contact line names masterbrand.com; INFERRED maker), https://diyottawa.com/wp-content/uploads/2021/12/KC-Install-Guide.pdf | "6. Installing fillers", Figure A | PDF text | Medium (copy hosted by a retailer) |
+| Join through the face frame (face frame, not frameless) | "Always attach cabinets together at the face frame, never through the side panels." | CabinetCorp, "Step-By-Step Guide to Installing Kitchen Cabinets" (2025 upload), https://cabinetcorp.com/wp-content/uploads/2025/01/Step-By-Step-Guide-to-Installing-Kitchen-Cabinets.pdf | Step #9 | PDF text | Medium (installer or seller guide) |
+| Join, face frame (Conestoga, not frameless) | "We use 2-3/8” torx head wood screws for joining cabinets ‘face frame to face frame’." | Conestoga, "Cabinet Assembly Information" (reseller-hosted copy, 2012 upload), https://cabinetjoint.com/wp-content/uploads/2012/11/ASSEMBLY_GUIDE.pdf | Materials list | PDF text | Medium |
+| Join, face frame (Cardell, not frameless) | "#10 x 2-1/2" Round Washer Head with No. 2 Square Recess Drive ... for frame-to-frame attachment and hang-rail-to-wall attachment" | Cardell, "Installation Guide" (0520), https://cardellcabinetry.s3.amazonaws.com/Literature/Cardell+Installation+Guide+0520.pdf | p.9, "Screws Required" | PDF text | High (maker's guide; face frame) |
+| Finished ends, default | "FINISHED ENDS shall be INTEGRAL, not applied secondarily, except:" | AWI/AWMAC/WI, "Architectural Woodwork Standards," Edition 1 (2009), Section 10 Casework, https://woodworkinstitute.com/wp-content/uploads/2014/09/WI_AWS_sec10NM.pdf | 1.2.7.2 | PDF text | Medium (older edition). Section 10 gives no fastener for an end panel. |
+
+**NOT FOUND**
+- Filler screw count, spacing, distance from the front or edge, or pilot size: not in any document read (Hampton Bay, Mantra, Decor, IKEA, the MasterBrand-published copy, CabinetCorp, Conestoga, Cardell, AWS).
+- Frameless cabinet-to-cabinet count and spacing: not in any document read, except Mantra's "two to four", whose sentence is cut off in the PDF text.
+- Häfele, Blum, Leicht, Nobilia, Dura Supreme, Barker, Cabinotch, Bellmont, Ultracraft and Kitchen Craft installation guides: not found or not read.
+
+**Not read**
+- https://modicocabinets.com/wp-content/uploads/2022/03/Modico_Frameless_InstallationGuide.pdf: curl returned "Not Found" (10-byte response); deadhead returned nothing.
+- https://cabinetjoint.com/wp-content/uploads/2026/11/Frameless-Cabinetry-Assembly-Instructions.pdf: text not extractable (image-only file).
+- https://klearvuecabinetry.com/KlearvueWebsite/web/cms/docs/KlearvueInstallationGuide.pdf: returned an HTML page, not a PDF.
+- https://allenandrothcabinetry.com/wp-content/themes/ar/library/images/pdf/Cabnet_Installation_Guide_EngSpa_0219_Web.pdf: returned an HTML page, not a PDF.
