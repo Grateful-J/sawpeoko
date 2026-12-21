@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (A file whose plugins are off says so, 2026-12-20)
+
+- Opening a kitchen in a browser where Cabinet generator or Room layout is off now says so in the status line, with one button that turns them on. Each still shows what it asks for first. Before, the model opened and nothing said why its cabinets could not be changed. The plugins that come with the app are listed when such a file is opened, so this works in a browser that has never shown the Kitchen tab. A plugin is named only when the file holds something it made (cabinets, a room): the project's settings, which Project setup keeps in both plugins' stores, do not count.
+
 ### Changed (By-hand steps say how, 2026-12-20)
 
 - A step for a piece fixed by hand (a blind corner's stile and panel, a farmhouse sink's posts and rails, tray runner strips, a microwave's rails and side strips, an end panel, a toe kick skin) says how it attaches in a line or two, on the assembly sheet and on the phone, in place of "See By hand on this cabinet's first page". The words are the cabinet's own by-hand note, shortened. A left and a right end panel each get their own step. Nothing cut changed.
