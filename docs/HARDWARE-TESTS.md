@@ -17,7 +17,9 @@ On 2026-12-21 the owner reported a good drawer test on the previous stock. The p
 
 For C1, C2 and F1, keep the Goldenwarm centers 128 mm apart, 8 mm from the finished top. The self-tappers measure 3.5 mm across and about 7.75 mm under the pan head. The first run uses ⅛″ (3.175 mm) diameter × 5 mm deep instead of 4 × 4 mm. This leaves wood for the threads. Check seating, torque and grip on the first face. The new bore has not been cut.
 
-Select **Match drawer faces**, butt joints, 20 mm rear reach and zero extra gap. At zero the sub-front meets the metal without rounding down to the shop increment. It stays at or below the box sides. Fit the pull before attaching the face. Check contact before tightening.
+For another Goldenwarm drawer bank using this stack and the project's original 8 mm setback and 4 × 4 mm pilot, turn on **Match drawer faces**. The drawer gets the new pilot as its own hardware, zero extra gap and the 1″ screw. Changing other fields keeps your adjustments. Mixed door cabinets and custom pulls keep their settings.
+
+Use butt joints, 20 mm rear reach and zero extra gap. At zero the sub-front meets the metal without rounding down to the shop increment. It stays at or below the box sides. Fit the pull before attaching the face. Check contact before tightening.
 
 Select the confirmed #8 × 1″ washer head explicitly. It passes through the 11.75 mm box and enters the face 13.65 mm, leaving 6.75 mm. The owner approved this specific pairing on 2026-12-21, 0.40 mm beyond the [usual maximum reserve](research/hardware-install-sources.md). Auto still uses the published range. Check the 563H on this stock with both a drawer and a tray. The earlier test did not validate these sheets.
 
