@@ -654,12 +654,12 @@ describe("tool events carry the model only with model.read (lane 17, F1)", () =>
 describe("files a plugin saves and opens (lane 17, F2)", () => {
   it("refuses names that would run when opened, whatever comes before the last dot", async () => {
     const { c, req, bridge } = await running({ permissions: ["file"] });
-    for (const name of ["setup.exe", "SETUP.EXE", "report.txt.exe", "fix.bat", "fix.cmd", "a.ps1", "a.vbs", "a.js", "a.hta", "a.lnk", "a.scr", "a.msi", "a.jar", "run.sh", "a.command", "a.app", "page.html", "page.htm", "evil.exe.", "evil.exe . "]) {
+    for (const name of ["setup.exe", "SETUP.EXE", "report.txt.exe", "fix.bat", "fix.cmd", "a.ps1", "a.vbs", "a.js", "a.hta", "a.lnk", "a.scr", "a.msi", "a.jar", "run.sh", "a.command", "a.app", "page.html", "page.htm", "drawing.svg", "DRAWING.SVG", "drawing.svgz", "panel.svg", "evil.exe.", "evil.exe . "]) {
       const r = await req(c, "file.save", { name, data: "x" });
       expect(r, name).toMatchObject({ ok: false, code: "invalid" });
     }
     expect(bridge.saveFile).not.toHaveBeenCalled();
-    for (const name of ["report.md", "cut list.csv", "panel.svg", "plan.dxf", "sheet.pdf", "data.json", "notes"]) expect(await req(c, "file.save", { name, data: "x" }), name).toMatchObject({ ok: true });
+    for (const name of ["report.md", "cut list.csv", "plan.dxf", "sheet.pdf", "data.json", "notes"]) expect(await req(c, "file.save", { name, data: "x" }), name).toMatchObject({ ok: true });
   });
 
   it("asks the person, naming the plugin, the file and its size, before a browser download; no means nothing is saved", async () => {
