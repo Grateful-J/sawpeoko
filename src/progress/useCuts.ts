@@ -17,6 +17,12 @@ import { anyCut, logIn, numberedFrom, recordPlan, withLog, type CutLog, type Pla
 import { shapesOf, unturned, unit } from "./shape";
 import { statusOf, type Status, type Want } from "./status";
 
+/** Records a layout once its files are saved, and gives back the record. `plan` is the record it
+ * would write, without writing it: what an export prints its labels from. */
+export type Track = ((files?: SavedSheets, batch?: string, run?: PlanInfo["run"]) => CutLog) & {
+  plan: (files?: SavedSheets, batch?: string, run?: PlanInfo["run"]) => CutLog;
+};
+
 /** What the Nesting section lays out: the whole job, everything not cut, or only what no good sheet has. */
 export type Layout = "job" | "left" | "recuts";
 
@@ -220,23 +226,30 @@ export function useCuts(i: CutsInput) {
   // ---- the record against the model ----------------------------------------------------------
 
   const has = !!log;
+  /** Every part of the model, drawn or not, beside layout `n`: a hidden cabinet is still to be cut.
+   * Null while the kernel or the model is not loaded. */
+  const modelParts = useCallback(async (n: Nesting) => {
+    const { kernel, state, visibleOnly } = now.current;
+    const k = kernel.current;
+    const s = state();
+    if (!k || !s) return null;
+    const all = visibleOnly ? await k.nest({ visible_only: false }) : n;
+    const { wants, source } = await partsOf(k, s, all);
+    return { of: n, source, wants, stock: new Map(all.library.stocks.map((x) => [x.name, unit(x.thickness)])), unplaced: all.unplaced.length };
+  }, []);
   useEffect(() => {
     const n = i.whole;
     if (!has || !i.shown || !n) return;
     let stale = false;
     setBusy(true);
     void (async () => {
-      const { kernel, queue, state, stamp, visibleOnly } = now.current;
+      const { queue, stamp } = now.current;
       await queue.current;
-      const k = kernel.current;
       const at = stamp();
-      const s = state();
-      if (!k || !s || stale) return;
-      // Every part of the model, drawn or not: a hidden cabinet is still to be cut.
-      const all = visibleOnly ? await k.nest({ visible_only: false }) : n;
-      const { wants, source } = await partsOf(k, s, all);
-      if (stale || !sameStamp(at, stamp())) return;
-      setParts({ of: n, source, wants, stock: new Map(all.library.stocks.map((x) => [x.name, unit(x.thickness)])), unplaced: all.unplaced.length });
+      if (stale) return;
+      const got = await modelParts(n);
+      if (!got || stale || !sameStamp(at, stamp())) return;
+      setParts(got);
       setProblem(null);
     })()
       .catch((e) => !stale && setProblem(`What is left could not be worked out: ${friendlyError(e instanceof Error ? e.message : String(e))}`))
@@ -244,7 +257,7 @@ export function useCuts(i: CutsInput) {
     return () => {
       stale = true;
     };
-  }, [has, i.shown, i.whole]);
+  }, [has, i.shown, i.whole, modelParts]);
 
   const fresh = !!parts && parts.of === i.whole;
   const status: Status | null = useMemo(() => (plan && parts && fresh ? statusOf(plan, parts.wants, parts.stock) : null), [plan, parts, fresh]);
@@ -297,11 +310,25 @@ export function useCuts(i: CutsInput) {
 
   const statusRef = useRef(status);
   statusRef.current = status;
+  // The model's parts, while they are of the layout on screen: what `statusFor` compares a record with.
+  const partsRef = useRef(parts);
+  partsRef.current = fresh ? parts : null;
+  /** What is left of `l` against the model's parts, as Progress would show it once `l` is the
+   * record: the parts Progress has for the layout on screen, else read now beside layout `n` (a
+   * first export, or Progress folded). Null while the kernel or the model is not loaded. */
+  const statusFor = useCallback(async (l: CutLog, n: Nesting): Promise<Status | null> => {
+    let p = partsRef.current;
+    if (!p) {
+      await now.current.queue.current;
+      p = await modelParts(n);
+    }
+    return p ? statusOf(l, p.wants, p.stock) : null;
+  }, [modelParts]);
   /**
    * Read this layout's parts before its files are saved; the result records it once they are.
    * Throws when the record could not hold it, so a file is never saved that is not tracked.
    */
-  const prepare = useCallback(async (n: Nesting): Promise<(files?: SavedSheets, batch?: string, run?: PlanInfo["run"]) => void> => {
+  const prepare = useCallback(async (n: Nesting): Promise<Track> => {
     const { kernel, state } = now.current;
     const k = kernel.current;
     const s = state();
@@ -321,7 +348,7 @@ export function useCuts(i: CutsInput) {
     const keep = new Set(of === "recuts" ? st!.ready.map((r) => r.sheet.no) : []);
     const make = (files?: SavedSheets, batch?: string, run?: PlanInfo["run"]) => recordPlan(was, n, { ...info, files, batch, run, now: new Date(), newId: () => crypto.randomUUID() }, keep);
     make();
-    return (files, batch, run) => {
+    const track = (files?: SavedSheets, batch?: string, run?: PlanInfo["run"]): CutLog => {
       // A sheet marked while the files were on their way is in one of them too.
       if (logRef.current !== was) throw new Error("the files are written, but something was marked in Progress while they were. Save them again");
       const l = make(files, batch, run);
@@ -330,7 +357,9 @@ export function useCuts(i: CutsInput) {
       unread.current = undefined;
       put(l);
       void keepLog({ name: now.current.docName(), log: l });
+      return l;
     };
+    return Object.assign(track, { plan: make });
   }, [put]);
 
   // ---- in the project file --------------------------------------------------------------------------
@@ -378,6 +407,7 @@ export function useCuts(i: CutsInput) {
     /** Nothing to lay out: everything is cut, or (recuts) on a sheet that stands. */
     nothing: layout !== "job" && !!wanted && !wanted.length,
     prepare,
+    statusFor,
     opened,
     toFile,
     dirty: (log?.rev ?? 0) !== savedRev,

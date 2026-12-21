@@ -34,7 +34,8 @@ import { bitFixes, cncToolProblems, stoppedBits, withBit } from "./nesting/tool-
 import { cncDxfOptions } from "./nesting/tool-layers";
 import type { SheetTime } from "./nesting/c2dJob";
 import { runSheetsText, type RunSheet } from "./nesting/runsheet";
-import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
+import { accept, anyCut, markBad, markCut, setFirst, type CutLog } from "./progress/record";
+import type { Shop as ShopServer } from "./progress/phones";
 import { partsOf, useCuts, type SavedSheets } from "./progress/useCuts";
 import { cutSteps, jobSaySaved, realHost, saveJob, sheetFolderName, ZIP_TYPE, type JobFile, type JobHost, type JobResult } from "./io/jobFolder";
 import { batchCode } from "./io/batch";
@@ -3927,7 +3928,7 @@ export function App() {
     },
     [cutList, cutVisibleOnly],
   );
-  const { prepare: prepareCuts } = cuts;
+  const { prepare: prepareCuts, statusFor: statusForCuts } = cuts;
   const saveNestCnc = useCallback(
     async (all: Nesting, prepared: NestCuts, order?: string, indexed?: boolean, sequence?: number[]) => {
       const graph = indexed ? graphOf(live.current.scene?.state) : null;
@@ -4037,25 +4038,55 @@ export function App() {
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;
         const batch = index?.id;
         // Beside each sheet's file, its page (the sheet on the bed with each part's tag, and what is
-        // cut) and done.sh, which marks the folder done once the sheet is cut.
-        const [{ sheetPdf }, { doneScript }] = await Promise.all([import("./nesting/sheetPdf"), import("./io/sheetScripts")]).catch(() => {
+        // cut) and done.sh, which marks the folder done once the sheet is cut. With labels on, its
+        // stickers too, as Shop Mode prints them, from the record this export writes, and labels.sh.
+        const [{ sheetPdf }, { doneScript, labelsScript }, labelling] = await Promise.all([
+          import("./nesting/sheetPdf"),
+          import("./io/sheetScripts"),
+          index ? import("./progress/sheetLabels") : null,
+        ]).catch(() => {
           throw new Error("the sheet pages did not load. Reload and save again");
         });
+        const stickers = labelling && index ? await labelling.sheetLabels(track.plan(tracked, index.id, index.run), index.id, nestUnits) : null;
         for (const r of runs) {
-          const bytes = sheetPdf({ run: r, n: all, units: nestUnits, title: cutTitle, step: steps.get(r.piece.index)!, of: all.pieces.length, ...(batch ? { batch: batchCode(batch) } : {}), labels: false });
-          toSave.push({ kind: "sheetDoc", folder: folderOf(r), name: r.c2d.name.replace(/\.c2d$/i, ".pdf"), bytes }, doneScript(folderOf(r)));
+          const folder = folderOf(r);
+          const page = stickers?.pages.get(r.piece.index);
+          const bytes = sheetPdf({ run: r, n: all, units: nestUnits, title: cutTitle, step: steps.get(r.piece.index)!, of: all.pieces.length, ...(batch ? { batch: batchCode(batch) } : {}), labels: !!page });
+          toSave.push({ kind: "sheetDoc", folder, name: r.c2d.name.replace(/\.c2d$/i, ".pdf"), bytes }, doneScript(folder));
+          if (page && labelling) toSave.push({ kind: "sheetDoc", folder, name: labelling.LABELS_PAGE, bytes: page }, labelsScript(folder));
         }
+        /** The parts' cards to the shop server, as Shop Mode's Send to phones does: one line saying how it went. */
+        const sendCards = async (log: CutLog, shop: ShopServer): Promise<string> => {
+          try {
+            const status = await statusForCuts(log, all);
+            if (!status) return "Phone cards not sent yet: press Send to phones in Shop Mode before scanning.";
+            const [{ publishCards }, { ticketsOf }] = await Promise.all([import("./progress/phones"), import("./progress/tickets")]);
+            return "Phone cards sent." + (await publishCards({ phone: shop.phone!, log, status, tickets: ticketsOf(log.sheets), units: nestUnits, book: phoneBook, shop }));
+          } catch (e) {
+            return `Phone cards not sent: ${e instanceof Error ? e.message : String(e)} Press Send to phones in Shop Mode.`;
+          }
+        };
         // Again from the message's buttons when the folder pick ends with no folder.
         const finish = async (host?: JobHost): Promise<void> => {
           try {
             const job = await saveJob(cutTitle, new Date(), toSave, host, batch);
             if (offerFolderAgain(job, finish)) return;
             if (!job.ok) return setMessage({ text: jobSaySaved(job), error: !job.cancelled });
-            track(tracked, batch, index?.run);
+            const log = track(tracked, batch, index?.run);
             const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
             if (holeFiles.length) said.push("Run each sheet's screw holes file first.");
             // A browser cannot mark a file it writes runnable; a .zip unpacks them ready.
             if (job.how === "folder") said.push("To run done.sh, use chmod +x */*.sh once in CNC/.");
+            if (stickers?.missed.length) said.push(`No stickers in the folder for ${stickers.missed.map((m) => `sheet ${m.no}`).join(", ")}: ${stickers.missed[0].why}`);
+            // The job's roll and layout on the server are now the ones its stickers were drawn on,
+            // so Shop Mode reprints match them.
+            if (stickers?.pages.size && stickers.shop?.records && !stickers.kept) {
+              const { readLayout } = await import("./progress/b1Label");
+              const saved = await readLayout(log.id, { across: stickers.roll.across, idFirst: stickers.idFirst }).catch(() => null);
+              if (saved?.roll !== stickers.roll || saved.idFirst !== stickers.idFirst) said.push("Roll and layout not saved for this job: in Shop Mode, press Save roll and layout.");
+            }
+            // In the Home Assistant sidebar each sticker opens its part's card there: send the cards.
+            if (stickers?.link && stickers.shop?.phone) said.push(await sendCards(log, stickers.shop));
             const sawSheets = all.pieces.filter((p) => p.saw).length;
             if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
             setMessage({ text: said.join(" "), error: false });
@@ -4068,7 +4099,7 @@ export function App() {
         setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true });
       }
     },
-    [cutTitle, nestUnits, ownerOfItem, edgesOf, bandingOfPlacement, blockSave, prepareCuts, offerFolderAgain],
+    [cutTitle, nestUnits, ownerOfItem, edgesOf, bandingOfPlacement, blockSave, prepareCuts, offerFolderAgain, statusForCuts, phoneBook],
   );
   // The router's sheets measured for the Nesting section's job sheets: once per nesting of
   // one model, whichever sheet's job sheet is opened.

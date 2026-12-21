@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { pathToFileURL } from "node:url";
@@ -495,6 +495,85 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
     await expect(review.locator(".production-select").first()).toContainText("At the bench");
   } finally {
     await phone.close();
+  }
+});
+
+test("from the sidebar, each sheet's folder holds the stickers Shop Mode prints, on the roll last used, and their cards are sent", async ({ page }) => {
+  test.setTimeout(180_000);
+  // As if Shop Mode on this computer last saved the larger roll, ID first, for another job.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("sawpeoko.labelLayout")) localStorage.setItem("sawpeoko.labelLayout", JSON.stringify({ across: 50, idFirst: true }));
+  });
+  await open(page, `http://${HOST}:${sidebar}/api/hassio_ingress/${TOKEN}/?autosave=0&io=basic`);
+  await page.getByRole("tab", { name: "Kitchen" }).click();
+  const plugin = page.locator(`.plugin-row[data-plugin="${CABINET}"]`);
+  await plugin.locator('[data-do="enable"]').click();
+  await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
+  await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
+  await page.locator(`[data-panel="${CABINET}/cabinet"] [data-field="preset"]`).selectOption("base");
+  await page.locator(`[data-panel="${CABINET}/cabinet"] [data-action="generate"]`).click();
+  await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  await page.getByRole("button", { name: "Nesting ›" }).click();
+  const section = page.getByTestId("nesting");
+  await section.getByRole("button", { name: "Stock…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Stock" });
+  await dlg.getByRole("button", { name: /Use 4 × 4 plywood/ }).click();
+  await dlg.getByRole("button", { name: "Done" }).click();
+  await section.getByRole("button", { name: "CNC spacing" }).click();
+  await section.locator('[data-field="finish-saw"]').click();
+  await expect(section.locator('[data-field="finish-saw"]')).toBeChecked({ timeout: 10_000 });
+  await section.locator('[data-action="cnc-setup"]').click();
+  const setup = page.getByRole("dialog", { name: "CNC setup" });
+  await setup.getByRole("tab", { name: "Bits" }).click();
+  await setup.getByRole("combobox", { name: "Outlines" }).selectOption("seed-downcut");
+  await setup.getByRole("button", { name: "Done" }).click();
+  await page.locator('[data-jump-to="progress"]').click();
+  const n = (await page.evaluate(async () => (await (window as unknown as { __sawhorse: { nest(): Promise<unknown> } }).__sawhorse.nest()) as never)) as { pieces: { saw?: boolean; kind: string }[] };
+  await expect(section.getByLabel("Save labels and sheet order")).toBeChecked();
+  type Kept = { jobs: Record<string, { parts: { scan: string; tag: string }[] }> };
+  const jobs = (): Kept["jobs"] => (existsSync(path.join(data, "parts.json")) ? (JSON.parse(readFileSync(path.join(data, "parts.json"), "utf8")) as Kept).jobs : {});
+  const before = new Set(Object.keys(jobs()));
+  const files = await savedFiles(page, n.pieces.filter((p) => !p.saw && p.kind === "sheet").length + 3, async () => {
+    await page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" }).click();
+    await page.getByRole("dialog", { name: "The nesting has problems" }).getByRole("button", { name: /^(Yes, cut|Save the Carbide Create files anyway)$/ }).first().click();
+  });
+  // The export sent the cards: no Send to phones first.
+  await expect(page.locator("#hint")).toContainText("Phone cards sent.");
+  await expect(page.locator("#hint")).not.toContainText("not saved");
+  const job = Object.keys(jobs()).find((j) => !before.has(j))!;
+  expect(job).toBeTruthy();
+  const onServer = new Set(jobs()[job].parts.map((p) => p.tag));
+  const c2ds = files.filter((f) => f.name.endsWith(".c2d"));
+  expect(c2ds.length).toBeGreaterThan(0);
+  const folders = c2ds.map((f) => {
+    const dir = f.path.slice(0, -f.name.length);
+    const html = files.find((x) => x.path === dir + "Labels - B1 Pro.html")!.bytes.toString("utf8");
+    const rows = [...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => ({ png: m[1], ref: m[2].split(" · ")[0] }));
+    expect(files.find((x) => x.path === dir + "labels.sh")).toBeTruthy();
+    // Drawn on the roll Shop Mode last used, and each one a part the server has a card for.
+    expect(html).toContain('data-roll="50"');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(onServer.has(r.ref.replace(/^.* #/, "")), r.ref).toBe(true);
+    return { no: Number(/ S(\d+) #/.exec(rows[0].ref)![1]), rows };
+  });
+  // That roll and layout are now the job's on the server, so Shop Mode opens on them.
+  const layout = await page.evaluate(async (id) => (await (await fetch(new URL("api/bench", document.baseURI), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: id, action: "label" }) })).json()).layout, job);
+  expect(layout).toEqual({ across: 50, idFirst: true });
+  await page.evaluate(() => localStorage.removeItem("sawpeoko.labelLayout"));
+  await section.getByRole("button", { name: "B1 Pro & PDF labels", exact: true }).click();
+  const mode = page.getByRole("dialog", { name: "Shop Mode" });
+  await expect(mode.getByAltText(/Sticker preview/)).toBeVisible();
+  await expect(mode.getByLabel("White roll")).toHaveValue("50");
+  await expect(mode.getByRole("combobox", { name: "Layout", exact: true })).toHaveValue("id");
+  // Shop Mode's own print job for a sheet: the very same stickers, image for image.
+  for (const f of folders.slice(0, 2)) {
+    await mode.getByLabel("Sheet or board").selectOption(String(f.no));
+    const [saved] = await Promise.all([page.waitForEvent("download"), mode.getByRole("button", { name: /Save B1 Pro print job/ }).click()]);
+    const html = readFileSync((await saved.path())!, "utf8");
+    const rows = [...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => ({ png: m[1], ref: m[2].split(" · ")[0] }));
+    expect(rows.map((r) => r.ref)).toEqual(f.rows.map((r) => r.ref));
+    expect(rows.map((r) => r.png)).toEqual(f.rows.map((r) => r.png));
   }
 });
 

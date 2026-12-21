@@ -826,7 +826,7 @@ The other exports in the Nesting section:
 
 ### Or save Carbide Create files, already set up
 
-**Carbide Create files**, beside **CNC files**, saves each router sheet as a `.c2d` with its toolpaths set from CNC setup, and a short run sheet in place of the job sheets: the same folder, each `.c2d` in a folder of its own in `CNC/` (`01 - S24 - 5.60 mm/`, its step in the cut order first) with a one-page PDF of the sheet beside it, and `Run sheet.txt` at the top. The PDF shows the sheet as it lies on the bed with each part's tag where it is, then the bits, parts and toolpaths. `done.sh` in the folder renames it `zDONE-…` once the sheet is cut. Open each file, watch the simulation, save it there, cut. What is in the files, what is refused and what was checked: [Skip the setup](CAM-CARBIDE-CREATE.md#skip-the-setup-carbide-create-files).
+**Carbide Create files**, beside **CNC files**, saves each router sheet as a `.c2d` with its toolpaths set from CNC setup, and a short run sheet in place of the job sheets: the same folder, each `.c2d` in a folder of its own in `CNC/` (`01 - S24 - 5.60 mm/`, its step in the cut order first) with a one-page PDF of the sheet beside it, and `Run sheet.txt` at the top. The PDF shows the sheet as it lies on the bed with each part's tag where it is, then the bits, parts and toolpaths. With labels on, `labels.sh` opens the sheet's B1 Pro stickers. `done.sh` in the folder renames it `zDONE-…` once the sheet is cut. Open each file, watch the simulation, save it there, cut. What is in the files, what is refused and what was checked: [Skip the setup](CAM-CARBIDE-CREATE.md#skip-the-setup-carbide-create-files).
 
 ### Finish on the saw
 

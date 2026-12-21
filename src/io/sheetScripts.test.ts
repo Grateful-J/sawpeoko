@@ -1,10 +1,10 @@
 // done.sh as the shop runs it: bash, in a sheet's folder of a job saved to disk.
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { DONE_SH, doneScript } from "./sheetScripts";
+import { DONE_SH, doneScript, LABELS_SH, labelsScript } from "./sheetScripts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -71,5 +71,46 @@ describe("done.sh", () => {
     const s = sheet("07 - S68 - 11.75 mm");
     const r = spawnSync("sh", [join(s.cnc, "07 - S68 - 11.75 mm", "done.sh")], { encoding: "utf8", cwd: tmpdir() });
     expect([r.status, r.stdout.trim()]).toEqual([0, "Now zDONE-07 - S68 - 11.75 mm"]);
+  });
+});
+
+describe("labels.sh", () => {
+  /** The folder with labels.sh, and a stand-in for macOS's open that knows only the apps in `apps`. */
+  function folder(apps: string[], page = true) {
+    const root = mkdtempSync(join(tmpdir(), "labels-"));
+    roots.push(root);
+    const dir = join(root, "01 - S24 - 5.60 mm");
+    const bin = join(root, "bin");
+    mkdirSync(dir);
+    mkdirSync(bin);
+    if (page) writeFileSync(join(dir, "Labels - B1 Pro.html"), "<!doctype html>");
+    writeFileSync(join(dir, "labels.sh"), LABELS_SH);
+    chmodSync(join(dir, "labels.sh"), 0o755);
+    const log = join(root, "opened");
+    const known = apps.map((a) => `"${a}"`).join("|");
+    writeFileSync(join(bin, "open"), `#!/bin/sh\n[ "$1" = "-a" ] || exit 1\ncase "$2" in ${known || '"none"'}) echo "$2|$3" >> "${log}"; exit 0 ;; esac\nexit 1\n`);
+    chmodSync(join(bin, "open"), 0o755);
+    const r = spawnSync(join(dir, "labels.sh"), [], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:/usr/bin:/bin` } });
+    // The script names its folder by its real path (/private/var on macOS, not /var).
+    return { code: r.status, out: r.stdout.trim(), err: r.stderr.trim(), opened: existsSync(log) ? readFileSync(log, "utf8").trim() : "", dir: realpathSync(dir) };
+  }
+
+  it("is runnable from a .zip, in the sheet's folder", () => {
+    expect(labelsScript("01 - S24 - 5.60 mm")).toMatchObject({ kind: "sheetDoc", folder: "01 - S24 - 5.60 mm", name: "labels.sh", mode: 0o755 });
+  });
+
+  it("opens this sheet's stickers in Chrome, else Edge, and says what to press", () => {
+    const chrome = folder(["Google Chrome", "Microsoft Edge"]);
+    expect([chrome.code, chrome.out]).toEqual([0, "Opened in Google Chrome: Connect USB, then Print all."]);
+    expect(chrome.opened).toBe(`Google Chrome|${chrome.dir}/Labels - B1 Pro.html`);
+    const edge = folder(["Microsoft Edge"]);
+    expect([edge.code, edge.out, edge.opened]).toEqual([0, "Opened in Microsoft Edge: Connect USB, then Print all.", `Microsoft Edge|${edge.dir}/Labels - B1 Pro.html`]);
+  });
+
+  it("says what to open by hand when neither is there, and when the page is missing", () => {
+    const none = folder([]);
+    expect([none.code, none.err]).toEqual([1, `Open it in Chrome or Edge: ${none.dir}/Labels - B1 Pro.html`]);
+    const missing = folder(["Google Chrome"], false);
+    expect([missing.code, missing.err, missing.opened]).toEqual([1, "No stickers here: Labels - B1 Pro.html is missing.", ""]);
   });
 });

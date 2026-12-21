@@ -247,7 +247,8 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         else await page.evaluate(() => Reflect.deleteProperty(crypto, "randomUUID"));
       }
       const indexed = await exportJob();
-      expect(indexed).toHaveLength(original.length + 2);
+      // The index and Batch.json; a Carbide Create sheet's folder has its stickers and labels.sh too.
+      expect(indexed).toHaveLength(original.length + 2 + (exportJob === cnc ? 0 : 2 * count));
       const index = indexed.find((f) => f.name === "Part index.txt")!.bytes.toString();
       const { id, sheets } = JSON.parse(indexed.find((f) => f.name === "Batch.json")!.bytes.toString());
       const code = id.slice(0, 8).toUpperCase();
@@ -268,6 +269,14 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         const placed = n.pieces.find((p) => p.index === sheet.no)!;
         expect(sheet.parts.map((q: { tag: string }) => q.tag)).toEqual(placed.placements.map((q) => q.tag));
         expect(index).toContain(`S${sheet.no}  ${at}`);
+        if (exportJob === cnc) continue;
+        // Beside it, the stickers Shop Mode prints for this sheet: one per part, by batch, sheet and tag.
+        const dir = saved.path.slice(0, -f.name.length);
+        const page = indexed.find((x) => x.path === dir + "Labels - B1 Pro.html")!.bytes.toString("utf8");
+        const titles = [...page.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1].split(" · ")[0]);
+        expect(titles).toEqual(placed.placements.map((q) => `${code} S${sheet.no} #${q.tag}`));
+        expect(indexed.find((x) => x.path === dir + "labels.sh")!.bytes.toString("utf8")).toContain("Labels - B1 Pro.html");
+        expect(page).toContain("Connect USB");
       }
       await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);
       await page.getByRole("button", { name: "Shop Mode", exact:true }).click();

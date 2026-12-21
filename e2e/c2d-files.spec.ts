@@ -103,6 +103,8 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   const done = files.filter((f) => f.name === "done.sh");
   expect(done.map((f) => f.path)).toEqual(c2ds.map((f) => f.path.replace(/[^/]+$/, "done.sh")));
   for (const f of done) expect(f.bytes.toString("utf8")).toMatch(/^#!\/bin\/bash\n[\s\S]*zDONE-/);
+  // Labels and sheet order are on: each folder has its sheet's stickers and labels.sh.
+  for (const name of ["Labels - B1 Pro.html", "labels.sh"]) expect(files.filter((f) => f.name === name).map((f) => f.path)).toEqual(c2ds.map((f) => f.path.replace(/[^/]+$/, name)));
   // One folder for the job, the run sheet at its top; each sheet in a folder of its own in CNC/.
   expect(c2ds.every((f) => /^\d+ .+ - \d+ of \d+\.c2d$/.test(f.name))).toBe(true);
   expect(c2ds.every((f) => /^[^/]+ \d{4}-\d\d-\d\d [0-9A-F]{8}\/CNC\/\d{2,} - [^/]+\/[^/]+\.c2d$/.test(f.path))).toBe(true);
