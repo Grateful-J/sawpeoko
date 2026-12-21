@@ -96,8 +96,8 @@ test("fronts sheet: sides on the Baltic birch sheet, the door on the laminated o
     const n = await nestNow(page);
     return n.pieces.filter((p) => p.placements.some((pl) => name.test(pl.name))).map((p) => p.stock);
   };
-  expect(await stockOf(/^Door/)).toEqual(["4 x 4 sheet, 3/4 (Laminated birch)"]);
-  expect(await stockOf(/side/i)).toEqual(["4 x 4 sheet, 3/4 (Baltic birch)"]);
+  expect(await stockOf(/^Door/)).toEqual(["47 X by 48 Y in sheet, 3/4 (Laminated birch)"]);
+  expect(await stockOf(/side/i)).toEqual(["47 X by 48 Y in sheet, 3/4 (Baltic birch)"]);
 
   // "As the box": the door is birch again at 0.709 in.
   await fld(page, panel, "frontsSheet").selectOption({ label: "As the box" });
@@ -106,7 +106,7 @@ test("fronts sheet: sides on the Baltic birch sheet, the door on the laminated o
   door = part(cuts, "Door");
   expect(door.length).toBe(1);
   expect(door[0].material).toBe("Door plywood · Baltic birch");
-  expect(await stockOf(/^Door/)).toEqual(["4 x 4 sheet, 3/4 (Baltic birch)"]);
+  expect(await stockOf(/^Door/)).toEqual(["47 X by 48 Y in sheet, 3/4 (Baltic birch)"]);
   void IN;
   void pick;
 });

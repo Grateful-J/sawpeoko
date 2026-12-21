@@ -100,7 +100,7 @@ test("a router sheet's job sheet in the Nesting section, and one file of job she
     await expect(warning).toContainText("cutting length");
     await expect(warning.getByRole("button", { name: "CNC setup…" })).toBeVisible();
     // The sheets' thickness is asked once, with the bit warnings: "Yes, cut" saves.
-    await expect(warning).toContainText("4 x 4 sheet, 3/4 = 0.719 in");
+    await expect(warning).toContainText("47 X by 48 Y in sheet, 3/4 = 0.719 in");
     await expect(warning.getByRole("button", { name: /anyway/ })).toHaveCount(0);
     await warning.getByRole("button", { name: "Yes, cut" }).click();
   });

@@ -523,7 +523,7 @@ test("a cabinet drawn at a thickness its sheets are not blocks every CNC file un
   const ask = page.getByRole("dialog", { name: "The nesting has problems" });
   await expect(ask).toBeVisible();
   await expect(ask).toContainText("3/4 in parts");
-  await expect(ask).toContainText("4 x 4 sheet, 3/4 is 23/32 in, 1/32 in thinner. Joints will be loose.");
+  await expect(ask).toContainText("47 X by 48 Y in sheet, 3/4 is 23/32 in, 1/32 in thinner. Joints will be loose.");
   await expect(ask.getByRole("button", { name: "Set the sheet to 3/4 in" })).toBeVisible();
   expect(got).toHaveLength(0);
   // Blocking: no Save anyway.

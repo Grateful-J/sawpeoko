@@ -39,7 +39,7 @@ test("No grain on the carcass sheet: ticked, Apply sets its stock to no grain", 
   await page.getByRole("tab", { name: "Kitchen" }).click();
   await expect(page.locator(`.plugin-row[data-plugin="${CABINET}"]`)).toBeVisible();
   const n = await nestNow(page);
-  const sheet = stocksOf(n).find((s) => s.name === "4 x 4 sheet, 3/4");
+  const sheet = stocksOf(n).find((s) => s.name === "47 X by 48 Y in sheet, 3/4");
   expect(sheet?.grain).toBe("none");
   expect(sheet && Math.abs(sheet.thickness / 0.0254 - 0.752) < 1e-3).toBe(true);
 });
@@ -69,5 +69,5 @@ test("unticked, the carcass sheet keeps the grain it has", async ({ page }) => {
   await dlg.locator('[data-action="project-apply"]').click();
   await expect(dlg).toHaveCount(0);
   const n = await nestNow(page);
-  expect(stocksOf(n).find((s) => s.name === "4 x 4 sheet, 3/4")?.grain).toBe("length");
+  expect(stocksOf(n).find((s) => s.name === "47 X by 48 Y in sheet, 3/4")?.grain).toBe("length");
 });

@@ -64,7 +64,7 @@ test("Project setup once, then File > New: the new file is on its sheets, and cu
   await page.locator("dialog.unsaved-dialog button", { hasText: "Discard" }).click();
   await expect(page.locator("#hint")).toContainText("New model.");
   const { library } = await nestNow(page);
-  const thick = library.stocks.filter((s) => /^4 x 4/.test(s.name)).map((s) => Number((s.thickness / IN).toFixed(3)));
+  const thick = library.stocks.filter((s) => /^47 X by 48 Y in/.test(s.name)).map((s) => Number((s.thickness / IN).toFixed(3)));
   expect(thick).toEqual([0.78, 0.5, 0.22]);
   // Nothing was done yet, so there is nothing to undo.
   await page.getByRole("button", { name: "Edit", exact: true }).click();

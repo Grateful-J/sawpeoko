@@ -4993,6 +4993,7 @@ export function App() {
       {stockOpen && nesting ? (
         <Deferred what="Stock" fail={(text) => { setStockOpen(false); setMessage({ text, error: true }); }}>
           <StockDialog
+            rip48X={savedSetup?.cnc !== false && savedSetup?.rip48X !== false}
             library={nesting.library}
             materials={nestMaterials}
             rounding={nestUnits}
