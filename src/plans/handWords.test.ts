@@ -74,6 +74,10 @@ describe("handWords", () => {
     ]);
   });
 
+  it("does not invent an alignment when an end panel has no usable note", () => {
+    expect(handWords("Left end panel", [])).toBeNull();
+  });
+
   it("a toe kick skin: glued and pinned in front of the toe kick, scribed to the floor", () => {
     expect(handWords("Toe kick skin", [])).toEqual(["In front of the toe kick: glue it, and pin or screw it from behind.", "Scribe it to the floor as needed."]);
   });
