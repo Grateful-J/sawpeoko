@@ -21,7 +21,7 @@ const worn = (metric: boolean): Sizes => ({
   ...defaults(metric),
   name: "Sink base 1",
   width: 0.9, height: 0.8, depth: 0.5, layout: "mixed", shelves: 3, shelfType: "fixed", drawers: 2, drawerFronts: "stacked", doors: "double", hingeSide: "right",
-  endLeft: "panel", endRight: "scribe", endScribe: 0.01, endLaminate: 0.002, fillerLeft: 0.08, fillerRight: 0.07, openLeft: "dishwasher", openRight: "range", openLeftWidth: 0.6, openRightWidth: 0.76,
+  endLeft: "panel", endRight: "scribe", endScribe: 0.01, endLaminate: 0.002, fillerLeft: 0.08, fillerRight: 0.07, fillerHoles: true, openLeft: "dishwasher", openRight: "range", openLeftWidth: 0.6, openRightWidth: 0.76,
   blind: "left", blindWidth: 0.7, blindPanel: 0.3, sinkWidth: 0.8, sinkApron: true, otr: true,
 } as unknown as Sizes);
 
@@ -33,6 +33,8 @@ describe("the next new cabinet's settings", () => {
       const d = rec(defaults(metric));
       for (const k of CARRIED) expect(next[k], k).toEqual(rec(typed)[k]);
       for (const k of RESET) expect(next[k], k).toEqual((trimDefaults(metric) as Record<string, unknown>)[k]);
+      // The fillers are gone, and so is the setting that drilled for them.
+      expect(next).not.toHaveProperty("fillerHoles");
       expect(next.endLeft).toBe("none");
       expect(next.blind).toBe("none");
       expect(next.sinkWidth).toBe(0);
