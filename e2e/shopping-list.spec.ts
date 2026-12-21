@@ -66,7 +66,7 @@ test("the shopping list counts a copied cabinet's hardware and drops a deleted o
   const hinge = shopRow(page, "71B3550");
   await expect(hinge).toContainText("Needs 2 ·");
   await expect(shopRow(page, "173L8100")).toContainText("Needs 2 ·");
-  await expect(shopRow(page, "5 mm shelf pins")).toContainText("Needs 4 ·");
+  await expect(shopRow(page, "Hillman ¼″ nickel shelf pins")).toContainText("Needs 4 ·");
   // Sheets come from the nesting.
   await expect(shop.locator('[data-category="sheet"] li[data-shop-row]').first()).toContainText(/Needs \d+ sheets?/);
   // No price is shipped: every row is unpriced, and the total says so.
@@ -76,7 +76,7 @@ test("the shopping list counts a copied cabinet's hardware and drops a deleted o
   // Copied: twice the hinges, plates and pins.
   await copyRight(page, [12, 11.6, 34.5], 24);
   await expect(hinge).toContainText("Needs 4 ·");
-  await expect(shopRow(page, "5 mm shelf pins")).toContainText("Needs 8 ·");
+  await expect(shopRow(page, "Hillman ¼″ nickel shelf pins")).toContainText("Needs 8 ·");
 
   // A price typed: costed, kept on this device, and the model untouched.
   const title = await page.title();
@@ -110,7 +110,7 @@ test("the shopping list counts a copied cabinet's hardware and drops a deleted o
   expect(rows[0][8]).toBe("Unit price (USD)");
   const h = rows.find((r) => r[2] === "71B3550")!;
   expect([h[4], h[8], h[10]]).toEqual(["2", "4.25", "8.50"]);
-  expect(rows.find((r) => r[1] === "5 mm shelf pins")![8]).toBe("price not set");
+  expect(rows.find((r) => r[1] === "Hillman ¼″ nickel shelf pins")![8]).toBe("price not set");
   expect(rows.find((r) => r[0] === "Total")![13]).toMatch(/^Leaves out \d+ rows with no price/);
 
   // Closing and opening the list keeps the price.

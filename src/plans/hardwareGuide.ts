@@ -334,7 +334,21 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
       drawing: null,
     });
 
-  if (has(f, /shelf pins/i))
+  if (has(f, /Hillman ¼″ nickel shelf pins/i))
+    out.push({
+      id: "pins",
+      title: "Shelves on pins",
+      what: has(f, /5 mm shelf pins/i)
+        ? "Match each cabinet to its shelf pins. Use 5 mm pins in 5 mm holes. Test the larger pins in a matching scrap bore first."
+        : "Match the selected bore on scrap first. Seat each pin by hand in the 10 mm deep hole.",
+      tools: ["None"],
+      screws: ["Four matching pins per shelf"],
+      steps: ["Use the same row at all four corners.", "Seat each pin flush and fit the shelf."],
+      right: ["Shelf level, no rock."],
+      source: "Hillman 881486 calls for a ¼″ hole. The 6.25 mm shop trial is for pins measured at 6.20 mm.",
+      drawing: null,
+    });
+  else if (has(f, /shelf pins/i))
     out.push({
       id: "pins",
       title: "Shelves on pins",

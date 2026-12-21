@@ -2,7 +2,7 @@
 // "Goes on it" picture and the step that screws the hardware on. A hole is named by its size and depth, the planner's own
 // constants (cabinet.js: a hinge plate's is 5 x 11.5 mm, a runner's 5 x 13, a shelf pin's 5 x 10), and by the piece it is in.
 // A hole none of them fits is left unnamed: nobody is told a guess. Nothing drilled, nothing shown. Pure and read only.
-import { BLUM, CUP, CUP_SCREW, PIN, PLATE_HOLE, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
+import { BLUM, CUP, CUP_SCREW, PIN, pinDiameter, PLATE_HOLE, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { readPilot } from "../../plugins/cabinet-generator/edgepilot.js";
 import { pieceBounds, type Piece } from "../fit/pieces";
 import type { GuideId } from "./hardwareGuide";
@@ -99,7 +99,7 @@ function kindOf(h: Drilled, p: Piece, all: Drilled[], s: Sizes): SpotKind | null
   if (side || / strip$/i.test(p.name)) {
     if (is(h, PLATE_HOLE.dia, PLATE_HOLE.depth)) return "plate";
     if (is(h, RUNNER_HOLE.dia, RUNNER_HOLE.depth)) return "runner";
-    return is(h, PIN.dia, PIN.depth) ? "pins" : null;
+    return is(h, pinDiameter(s), PIN.depth) ? "pins" : null;
   }
   if (/ back$/i.test(p.name) && p.group !== "box") return is(h, BLUM.hookDia, BLUM.hookDepth) ? "hook" : null;
   // A cup is less deep in the wood when laminate goes on after it.
