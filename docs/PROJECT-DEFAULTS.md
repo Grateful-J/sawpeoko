@@ -219,3 +219,9 @@ New inventory starts with the order entry for one **4VLWCSC-1550DM-1** Value Lin
 Under Layout, **Kit marks** starts off. Check the actual frame and brackets against [the Value Line drawing and fit checklist](research/rev-a-shelf-4vlwcsc-sources.md) before choosing **Fit checked · 8 marks**. These shallow locating marks are independent of hinge marks. An older cabinet with all eight matching pockets shows **Keep 8 saved marks**. Check the hardware before cutting that cabinet too. A partial match needs review. Choose Off only to remove the kit marks.
 
 On a fresh device, CNC and Project setup start with the Shapeoko 5 Pro 4 × 4 and VFD spindle. After Apply, look for “spindle” on both the machine label and the start card. The existing spindle profile starts at 18,000 RPM with automatic bit choice. The preferred outline bit is the #214. The Sharpro 1/4 in compression bit handles suitable pockets and the 1/8 in down-cut handles narrow grooves and holes. The #201 and #213 are also in the kit. Verify tools, workholding, thicknesses, speeds and feeds before export. Existing settings stay in place. To switch from a stored Compact Router setup, choose the VFD spindle in Project setup and check the Bits tab.
+
+### Ripped CNC sheets
+
+Under **Project setup → Stock**, **Rip 48″ X stock to 47″** starts on. This shop cuts two 47″ blanks along the 96″ dimension of a full plywood sheet. Allow for kerf and check both blanks. Enter the nominal size. A 48″ X becomes 47″ (1193.8 mm) before nesting. Y stays as entered. A 47″ X already cut to size stays 47″. The normal edge margin still applies. The track saw keeps its full sheet.
+
+Apply saves the actual sheet dimensions in the project and remembers the preference on this device. Opening a saved batch keeps its layout. Back up recorded progress before changing stock or exporting a replacement batch. Use the matching sheet files and labels.

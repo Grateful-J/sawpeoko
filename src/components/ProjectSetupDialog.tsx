@@ -8,7 +8,7 @@ import { saveOptions } from "../c2d/options-store";
 import "./ProjectSetupDialog.css";
 import type { Inventory } from "./ProjectHardware";
 import type { CutList, CutOptions, KernelOp, Nesting, StockLibrary } from "../kernel/types";
-import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, SPINDLE_RPM_START, startSheets, defaultBits, CHANGE_MINUTES_START, blankBit, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
+import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, SPINDLE_RPM_START, startSheets, defaultBits, CHANGE_MINUTES_START, blankBit, cncSheet, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
 import { V20, V24, v20Stock, v24Stock } from "../cam/v20Stock";
 import { stockNotes } from "../cam/stockNotes";
 import { VFD_RPM } from "../cam/data";
@@ -29,6 +29,12 @@ const BlankPreview=lazy(()=>import("./BlankBatch").then(m=>({default:m.BlankPrev
 const ProjectHardware = lazy(() => import("./ProjectHardware"));
 const ProjectRoomCheck = lazy(() => import("./ProjectRoomCheck"));
 const WallSurvey = lazy(() => import("./WallSurvey"));
+
+// Keep the nominal entry when the file already has the result. Switching off restores the full X.
+function inputSheet(s: ProjectSetup, size: ProjectSetup["sheet"]) {
+  const actual = cncSheet(s);
+  return actual.length === size.length && actual.width === size.width ? s.sheet : size;
+}
 
 export interface ProjectSetupDialogProps {
   /** The step it opens on; the first one when not said. */
@@ -136,8 +142,8 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
     const {blank, sheetSize} = lib.settings;
     if (blank && sheetSize) {
       const {x, size, band, error} = blank;
-      setS(prev => ({...prev, cnc:true, sheet:sheetSize, blank:{x,size,band,error}}));
-    } else if (p.fromFile && sheetSize) setS(prev => ({...prev, sheet:{width:sheetSize.width, length:sheetSize.length}}));
+      setS(prev => ({...prev, cnc:true, sheet:inputSheet(prev, sheetSize), blank:{x,size,band,error}}));
+    } else if (p.fromFile && sheetSize) setS(prev => ({...prev, sheet:inputSheet(prev, sheetSize)}));
   }, [lib, p.fromFile]);
   const diameter = toolOf(s.profile)?.diameter ?? null;
   const plan = useMemo(() => lib && s.thickness.carcass !== null ? stockPlan(lib, s, metric, diameter, p.tools) : null, [lib, s, metric, diameter, p.tools]);
@@ -336,6 +342,11 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
             </label>
           </div>
           {s.cnc && <>
+            <label className="check">
+              <input type="checkbox" checked={s.rip48X !== false} onChange={e => set({ rip48X: e.currentTarget.checked })} />
+              Rip 48″ X stock to 47″
+            </label>
+            <p className="note">CNC blank · X {exactU(cncSheet(s).length, p.rounding)} × Y {exactU(s.sheet.width, p.rounding)}. Edge trim stays inside this size.</p>
             <label className="check"><input type="checkbox" checked={!!blank} onChange={e=>set({blank:e.target.checked?{x:false,size:45*IN,band:0,error:0}:undefined})}/>Prefer shorter CNC blanks</label>
             {blank && <>
               <p className="note">Set both maxima for the registered stock, including clearance for fixtures. Exceptions use those maxima. For one size, set the target equal to its maximum. Leave room for Sweepy at the front right.</p>

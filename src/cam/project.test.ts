@@ -16,7 +16,7 @@ const lib = (): StockLibrary => ({
   defaults: {},
   settings: { kerf: IN / 8, trim: 0, algorithm: "guillotine" },
 });
-const measured = (patch: Partial<ProjectSetup> = {}): ProjectSetup => ({ ...defaultSetup(), thickness: { carcass: 0.752 * IN, box: null, back: null }, ...patch });
+const measured = (patch: Partial<ProjectSetup> = {}): ProjectSetup => ({ ...defaultSetup(), rip48X: false, thickness: { carcass: 0.752 * IN, box: null, back: null }, ...patch });
 const settingsOf = (op: KernelOp) => opsOf(op).flatMap((o) => (o.op === "set_nest_settings" ? [o.settings] : []))[0];
 const opsOf = (op: KernelOp) => (op as { op: "batch"; ops: KernelOp[] }).ops;
 

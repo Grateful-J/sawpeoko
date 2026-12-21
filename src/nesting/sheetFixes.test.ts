@@ -22,7 +22,7 @@ describe("parts drawn for sheets the file does not have", () => {
   });
   it("not when the parts are drawn for neither, or the file has them already", () => {
     expect(onSetupSheets(file, problems, setup(0.72, 0.45, 0.21))).toBe(false);
-    expect(onSetupSheets(lib(...file.stocks, sheet("a", 48, 0.78), sheet("b", 48, 0.21)), problems, setup(0.78, 0.45, 0.21))).toBe(false);
+    expect(onSetupSheets(lib(...file.stocks, sheet("a", 47, 0.78), sheet("b", 47, 0.21)), problems, setup(0.78, 0.45, 0.21))).toBe(false);
     expect(onSetupSheets(file, [], setup(0.78, 0.45, 0.21))).toBe(false);
   });
   it("the other button says the numbers it sets, and is not there when there is nothing to set", () => {

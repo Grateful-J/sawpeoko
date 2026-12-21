@@ -7,6 +7,7 @@ import { parseLength, type UnitSystem } from "../lib/units";
 import { builtInStockText, dimsU, fineU, len, lenU, standardActual, stockSize, type Units } from "../nesting/format";
 
 export interface StockDialogProps {
+  rip48X?: boolean;
   library: StockLibrary;
   /** The materials (and stock texts) the model's parts use. */
   materials: string[];
@@ -78,6 +79,7 @@ export function StockDialog(p: StockDialogProps) {
   const [err, setErr] = useState<string | null>(null);
   const units: UnitSystem = p.units;
   const metric = units === "mm" || units === "cm" || units === "m";
+  const rip = p.rip48X && !metric;
   const sheets = footprints(lib);
   const sheetPick = (() => {
     const cur = lib.settings.sheetSize;
@@ -190,15 +192,16 @@ export function StockDialog(p: StockDialogProps) {
           <button
             type="button"
             className="btn"
-            onClick={() => p.onSheetSet?.({ width: 48 * IN, length: 48 * IN })}
+            onClick={() => p.onSheetSet?.({ width: 48 * IN, length: (rip ? 47 : 48) * IN })}
             data-action="sheet-set"
             title={
               metric
                 ? "Add 1220 x 1220 mm plywood sheets, 18, 12 and 6 mm thick (any you already have are kept), and nest sheet goods on 1220 x 1220. Edit each to your sheets' measured thickness."
+                : rip ? "Nest on 47 in X by 48 in Y. Change this under Project setup → Stock."
                 : "Add 4 x 4 plywood sheets in 3/4, 1/2 and 1/4 (23/32, 15/32 and 7/32 in actual; any you already have are kept) and nest sheet goods on 4 x 4"
             }
           >
-            {metric ? "Use 4 × 4 plywood (18, 12, 6 mm)" : "Use 4 × 4 plywood (3/4, 1/2, 1/4)"}
+            {metric ? "Use 4 × 4 plywood (18, 12, 6 mm)" : rip ? "Use 4 × 4 plywood (ripped to 47″ X)" : "Use 4 × 4 plywood (3/4, 1/2, 1/4)"}
           </button>
         </div>
       ) : null}
