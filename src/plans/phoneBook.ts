@@ -14,6 +14,8 @@ import { spotsOf, spotWords } from "./hardwareSpots";
 import { fitPicture, guidePicture, placePictures, stepPicture, trimPicture, type Mark } from "./phonePictures";
 import { buildSteps, type GuideRefs } from "./steps";
 import { lengths } from "./units";
+import { voidFacts } from "./voids";
+import { voidPhone } from "./voidPhone";
 
 export interface PhoneStep {
   title: string;
@@ -175,6 +177,13 @@ export function phoneBook(input: ReviewInput): { book: PhoneBook; tags: BookTags
       ...(places.length ? { whole: keep(whole.pic), places } : {}),
       ...(pics.length ? { pics } : {}),
     });
+  }
+  // Cabinets cut to a space (corner uppers, void fillers), after the others: seen from above, as their sheets show them.
+  for (const v of voidFacts(input)) {
+    const made = voidPhone(v, placed.get(v.id) ?? [], !!input.nesting, L);
+    if (!made) continue;
+    for (const [tag, what] of made.tags) tags.set(tag, what);
+    out.push(made.cabinet);
   }
   const guides = all.map(({ id, title, what, tools, screws, steps, right, source, drawing }): PhoneGuide => ({
     id,

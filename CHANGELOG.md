@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (Cut-to-space cabinets on the phone, 2026-12-20)
+
+- A corner upper or a void filler now has a phone card like any other cabinet: scan one of its parts and the card shows where the part goes, seen from above with the front at the bottom, and its build steps in the sheet's own words, each with a picture of the pieces that step puts in. Before, a scanned part of one showed no assembly at all. Nothing cut changed.
+
 ### Changed (Plugins can no longer save .svg files, 2026-12-20)
 
 - **Breaking for plugins:** `file.save` refuses a name ending in .svg or .svgz, as it refuses .html. An .svg can carry script that runs when it is opened from Downloads. A plugin that saved a drawing as .svg saves it as .dxf or .pdf instead. The app's own SVG exports are unchanged, and the plugins that come with the app never saved one.

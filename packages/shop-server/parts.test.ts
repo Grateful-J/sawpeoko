@@ -9,6 +9,14 @@ import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cardHtml, MOST_JOBS, MOST_PARTS, partsStore, sendable, StoreUnavailable } from "./parts.mjs";
 import { homeAssistantSettings, phoneAccess, settings, shopHandler } from "./server.mjs";
+import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
+import { packVoid, planMakeVoid } from "../../plugins/cabinet-generator/voidkeep.js";
+import { askOf, bay, blind, project } from "../../src/plugins/void.testkit";
+import type { Placement } from "../../src/kernel/types";
+import type { PacketNode } from "../../src/review/packet";
+import { phoneBook } from "../../src/plans/phoneBook";
+import { lKitchen, nestingOf, piece, placement } from "../../src/plans/sample.testkit";
+import { voidFacts } from "../../src/plans/voids";
 
 let dir: string, root: string;
 vi.mock("node:fs/promises", { spy: true });
@@ -267,6 +275,39 @@ describe("assembly books", () => {
     expect(refusal(withCab(b => { b.guides.push({ ...b.guides[0] }); })), "same id").toThrow(/Two hardware guides have the id runners/);
     expect(refusal(withCab(b => { b.cabinets[0].guides = ["pins"]; })), "unsent guide").toThrow(/names a hardware guide that was not sent/);
     expect(refusal(withCab(b => { b.guides[0].tools = [5] as unknown as string[]; })), "number line").toThrow(/line in a hardware guide's tools/);
+  });
+
+  it("accepts the cabinets cut to a space, their pieces nested, with their steps and pictures", () => {
+    // Two fillers as the sheets' fixture has them (voids.test.ts), each part's copies on one sheet, owned by their filler.
+    const AT = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [0, 0, 0] as [number, number, number] };
+    const base = lKitchen();
+    const nodes: PacketNode[] = [...base.nodes];
+    const voidStore: Record<string, unknown> = {};
+    [bay, blind].forEach((s, i) => {
+      const p = planMakeVoid(askOf(s, {}), { draft: defaults(false), project: project(), metric: false, others: [], fillers: [], taken: new Set() });
+      const id = 500 + i * 50;
+      const names = p.parts.flatMap((x) => x.copies.map((c) => c.name ?? x.name));
+      const node = (n: number, name: string, parent: number | null): PacketNode => ({ id: n, kind: "instance", name, label: name, definition: n, parent, tag: null, visible: true, xform: AT });
+      nodes.push(node(id, `Void filler ${i + 1}`, null), ...names.map((n, k) => node(id + 1 + k, n, id)));
+      voidStore[`n${id}`] = { ...packVoid(p.ask, p.from, false), frame: p.frame, p: id + 1, n: names.length };
+    });
+    const input = { ...base, nodes, voidStore };
+    const objects: { id: number; parent: number | null }[] = [];
+    const sheet: Placement[] = [];
+    let id = 10000;
+    let row = 0;
+    for (const v of voidFacts(input)) for (const part of v.parts) {
+      row++;
+      part.copies.forEach((_, j) => {
+        objects.push({ id, parent: v.id });
+        sheet.push(placement(`${row}${String.fromCharCode(97 + j)}`, part.name, id, part.blank as [number, number, number], { row: row - 1, copy: j + 1 }));
+        id++;
+      });
+    }
+    const { book } = phoneBook({ ...input, objects, nesting: nestingOf([piece(1, "sheet", sheet)]) });
+    expect(book.cabinets.map((c) => c.cab)).toEqual(["Void filler 1", "Void filler 2"]);
+    expect(book.cabinets.every((c) => c.places && c.places.length > 0 && c.whole !== undefined)).toBe(true);
+    expect(sendable(job([part(1)], { book })).book).toEqual(book);
   });
 
   it("sends without a book work, and the card has no assembly", async () => {
