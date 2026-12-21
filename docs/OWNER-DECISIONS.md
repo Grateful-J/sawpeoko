@@ -13,7 +13,7 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 - **Nothing is hand-drawn.** A loose rectangle in a kitchen is a defect. If no setting makes a piece, the setting is the work. The assembly check lists such pieces under **Manual fit**; a kitchen is not ready while that list has anything in it. (2026-12-20)
 - **Never a flip.** Every cut on a part is from one face. "I absolutely positively do not want to have to flip it." (2026-12-13)
 - **Nothing made up.** Joints, gaps and holes come from a source the owner can see, or are asked first with a picture. No joinery code before the research is read. (2026-12-13)
-- **A design choice is asked first, with a picture, not told afterwards.** (2026-12-20, after 13 cabinets were given 3/4 in backs nobody asked for)
+- **A design choice is asked first, with a picture, not told afterwards.** (2026-12-20, after 12 cabinets were given loose 3/4 in backs nobody asked for)
 
 ## How a cabinet is built
 
@@ -83,7 +83,7 @@ The questions these answer, with pictures, are in the owner's `Kitchen-V24-quest
 
 | # | About | Decided |
 |---|---|---|
-| 1 | Backs on the 13 cabinets that had none | 1/4 in in a groove, on nailers |
+| 1 | Replacing the 12 loose backs | 1/4 in in a groove, on nailers. See item 5 for O1 |
 | 2 | Filler screw holes | drilled on the CNC, to the industry's standard |
 | 3 | The 6 1/2 in space behind the dishwasher end | closed: E1 is made deeper. "Id rather have the usable space." Nothing is in the space; the pipes come in to the right of the dishwasher |
 | 4 | The panel beside the range | the whole panel if the countertop needs it for support, otherwise a 4 in filler |
@@ -100,15 +100,21 @@ So nobody builds one twice. "In dev" means merged, not cut.
 
 | # | State |
 |---|---|
-| 1 | **No code needed.** On each of the 13 cabinets: Back "In a groove", the box 3/4 in deeper, the loose back deleted. Planned as a dry run on V23's 13: all plan. The 5.40 mm back's groove is 5.8 mm wide; the app already sends it to the 1/8 in down-cut, the largest bit that fits it ("choose the largest bit possible that keeps the fits accurate") |
+| 1 | **Settings available.** See the V23 back inventory below. A dry run with both nailers produced a back and two nailers for each of the 12 cabinets at both laminate limits. The 5.40 mm back fits a 5.8 mm groove routed with the 1/8 in down-cut. |
 | 2 | **In dev** (PR 257): "Drill the fillers' screw holes" under Ends, fillers and openings. 5 mm through the side, in line with the middle of the filler's edge; 2 up to 24 in, 3 up to 36 in, 4 above. The app's filler stands flush with the **carcass front**, as the picture the owner answered showed; V23's hand-drawn ones stand in the door plane |
 | 3 | E1 deeper is a depth setting. **Not built:** a setting that makes the dishwasher's far end panel and says how it is held |
 | 4 | **Not built:** a panel wider than a filler, with a cleat on the wall. Countertop makers' support rules are in `docs/research/peninsula-seating-hood-bench-sources.md` |
 | 5 | **Not built:** a nailer above a section, and a back that stops there |
-| 6 | The setting exists (Match drawer faces). **Not tried** with the 5/8 in sheet: it waits on the caliper reading |
+| 6 | The setting exists (Match drawer faces). **Not tried** with the 5/8 in sheet. The 11.60 mm box test file is for earlier stock. Wait for the 5/8 in reading and recheck pull clearance and face holes |
 | 8 | The maker's drawing is read (`docs/research/turntable-bearings.md`). **Not built:** the holes |
 | 9 | **Not built** |
 | 10 | **In dev** (PR 254) |
+
+#### V23 back inventory for the conversion
+
+- **12 loose backs** (objects 319–330). Replace each with a grooved back and both nailers. B1, D1, D2, L1 and P1 already have both nailers. Enable both on E1, E2, E3, J1, K1, M1 and N1.
+- To keep the same outside depth, add the depth occupied by the removed back to the box. Each loose back occupies 18.288 mm (0.720 in) in V23. This is a model dimension only. Use measured stock for the new parts. Account for E1's extra depth in item 3 separately.
+- **O1** has two loose rails (objects 311 and 312) and no loose back. Keep the microwave bay open. Follow item 5 for the storage above it. Q1's structural backs are separate from this conversion.
 
 Also in dev from the same day: phone reports and Recut (PRs 251, 253); shorter hardware guides (258); by-hand steps that say how a piece attaches, and a test that every catalogue cabinet has a step, a picture and a place for every piece on the phone (259). Cut-to-space cabinets (corner uppers, void fillers) on the phone (261) and a line with one button when a file's plugins are off (262) are in dev too. Base frames still have no phone card. Nothing from that day has been cut, and the Home Assistant app has not been released with any of it.
 

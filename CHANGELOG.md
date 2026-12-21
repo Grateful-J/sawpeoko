@@ -8,6 +8,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - Angled corner decks keep their labels when the nest turns them. Each appears once in the parts checklist, and the corner phone card shows the labels for stacked decks and turntables together.
 - Assembly steps follow the specified end panel alignment with the carcass, doors or drawer fronts. Filler steps name the carcass front explicitly. The wood and machining files are unchanged.
+- The kitchen handoff distinguishes the twelve loose backs from the open microwave bay and identifies the seven cabinets that still need nailers enabled.
 
 ### Added (Cut-to-space cabinets on the phone, 2026-12-20)
 
