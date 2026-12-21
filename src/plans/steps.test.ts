@@ -246,7 +246,7 @@ describe("a filler's step", () => {
     expect(filler).toHaveLength(1);
     const panel = steps.findIndex((s) => s.added.some((p) => /end panel$/i.test(p.name)));
     expect(panel).toBeGreaterThan(-1);
-    expect(steps[panel].text).toEqual(["See By hand on this cabinet's first page."]);
+    expect(steps[panel].text).toEqual(["Clamp it on, its front flush with the doors.", "Screw it on from inside the cabinet, 1 1/8 in screws."]);
     expect(steps.indexOf(filler[0])).toBeLessThan(panel);
   });
 });
