@@ -9,7 +9,7 @@ import "./ProjectSetupDialog.css";
 import type { Inventory } from "./ProjectHardware";
 import type { CutList, CutOptions, KernelOp, Nesting, StockLibrary } from "../kernel/types";
 import { FACING_NAME, MORE_CARCASS, NAME_MAX, ROLES, RPM_RANGE, SPINDLE_RPM_START, startSheets, defaultBits, CHANGE_MINUTES_START, blankBit, drawnCheck, heightGrid, heightsOf, setupProblem, startHeights, startPulls, stockPlan, switchHead, type Head, type ProjectHeights, type ProjectSetup, PROJECT_BITS } from "../cam/project";
-import { V20, v20Stock } from "../cam/v20Stock";
+import { V20, V24, v20Stock, v24Stock } from "../cam/v20Stock";
 import { stockNotes } from "../cam/stockNotes";
 import { VFD_RPM } from "../cam/data";
 import type { Tool } from "../cam/tools";
@@ -351,9 +351,12 @@ export function ProjectSetupDialog(p: ProjectSetupDialogProps) {
           </>}
           <h5>Default thicknesses</h5>
           <p className="note">Measure finished sheets with calipers, including any factory laminate. Leave unused sheets empty.</p>
+          <button type="button" className="btn" onClick={() => set(v24Stock(s))}>Use V24 birch measurements</button>
+          <p className="note">18.30 mm plain · 20.40 mm finished fronts · 11.75 mm box · 5.60 mm back</p>
           <button type="button" className="btn" onClick={() => set(v20Stock(s))}>Use V20+ birch measurements</button>
           <p className="note">18.45 mm plain · 19.80 mm finished fronts · 11.40 mm box · 5.40 mm back. Measure loose laminate separately (1.00–1.05 mm).</p>
-          {s.thickness.box !== null && s.thickness.box >= V20.box && s.thickness.box < 0.012 &&
+          {s.thickness.box === V24.box ? <p role="alert">11.75 mm is below Blum’s US 563H table. Check a drawer and tray on the actual runners.</p>
+            : s.thickness.box !== null && s.thickness.box >= V20.box && s.thickness.box < 0.012 &&
             <p role="alert">Box readings varied from 11.40 to about 11.60 mm. Measure this sheet. Both readings are below Blum’s US 563H table.</p>}
           {emptyStock && <button type="button" className="btn" onClick={() => set({
             thickness: { carcass: 0.75 * IN, box: 0.5 * IN, back: 0.25 * IN },

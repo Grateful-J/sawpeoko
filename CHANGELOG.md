@@ -4,6 +4,12 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- Turning on Match drawer faces for the V24 drawer stack with the original shared pull pattern now sets the 5 mm pilot depth, zero extra gap and 1″ screw together. Project hardware updates keep the drawer's own pilots.
+
+- Project setup offers the December 21 V24 stock alongside V20. Matched drawer fronts can meet the pull with zero extra gap. The measured 11.75 mm box and 20.40 mm face accept the owner’s explicit 1″ washer head.
+
 ### Released (Home Assistant, 2026-12-21)
 
 - Sawpeoko 2026.12.21.0858 brings the corner upper's trays and pull-out, filler screw holes, the newer phone cards and reports, and the check fixes to Home Assistant. See the app changelog for upgrade steps. The README says what is new.

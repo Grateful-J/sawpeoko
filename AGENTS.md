@@ -8,7 +8,9 @@ Before you ask the owner anything, read [docs/OWNER-DECISIONS.md](docs/OWNER-DEC
 
 ## V20+ kitchen stock
 
-Use the owner’s measured [V20+ stock](docs/HARDWARE-TESTS.md#v20-stock) for design, code and tests. In mm, use 18.45 for ¾″ plain birch, 19.80 total for ¾″ laminated on both faces, 11.40 for ½″ birch and 5.40 for ¼″ birch. Loose laminate measures 1.00–1.05. Test both limits and use the actual sheet reading for cuts. A second box reading was approximately 11.60 mm. Measure the actual sheet before choosing a value. Neither reading proves the 563H fit. Keep the drawer and tray checks. The 0.759″ offcut was scrap. Use `src/cam/v20Stock.ts` for the values in metres.
+For V24 use the [December 21 readings](docs/HARDWARE-TESTS.md#v24-stock) in `V24` in `src/cam/v20Stock.ts`. In mm these are 18.30 carcass, 20.40 finished faces and doors, 11.75 boxes and trays, 5.60 bottoms and backs. Keep both loose laminate limits and the drawer and tray checks.
+
+For earlier sheets use the owner’s measured [V20+ stock](docs/HARDWARE-TESTS.md#v20-stock) for design, code and tests. In mm, use 18.45 for ¾″ plain birch, 19.80 total for ¾″ laminated on both faces, 11.40 for ½″ birch and 5.40 for ¼″ birch. Loose laminate measures 1.00–1.05. Test both limits and use the actual sheet reading for cuts. A second box reading was approximately 11.60 mm. Measure the actual sheet before choosing a value. Neither reading proves the 563H fit. Keep the drawer and tray checks. The 0.759″ offcut was scrap. Use `src/cam/v20Stock.ts` for the values in metres.
 
 ## The rules, without exceptions
 

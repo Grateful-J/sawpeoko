@@ -1737,6 +1737,13 @@ const panel = await ui.registerPanel({
         sizes = values.pullsFrom === "project" ? { ...sizes, ...pullPatch(sizes, rule), ownPulls: false } : { ...sizes, ownPulls: true };
         shown = "";
       } else if (rule?.style && !before.ownPulls && pullsDiffer(before, rule) === null && pullsDiffer(sizes, rule) !== null) sizes = { ...sizes, ...pullPatch(sizes, rule) };
+      // The owner's V24 drawer test. Apply it once on opt-in, only to the measured
+      // stack and shared test pattern. Mixed cabinets also drill doors from this setting.
+      if (id === "faceMount" && !before.faceMount && sizes.faceMount && sizes.layout === "drawers" &&
+          !sizes.ownPulls && rule?.style && sizes.drawerThickness === .01175 && sizes.frontThickness === .02040 &&
+          sizes.edgeSetback === .008 && sizes.edgeDiameter === .004 && sizes.edgeDepth === .004) {
+        sizes = { ...sizes, faceGap: 0, faceScrew: IN, edgeDiameter: IN / 8, edgeDepth: 5 * MM, ownPulls: true };
+      }
       if (id==="lamPaintLeft" || id==="lamPaintRight") {
         const key = id==="lamPaintLeft"?"endLeft":"endRight";
         const lam = laminateFor(before);
