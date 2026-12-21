@@ -9,8 +9,16 @@ export interface Listed {
   enabled: boolean;
 }
 
-/** The ids a file's plugin-data.json text has something kept for (a store that is an object with a key in it). The ids are the
- * file's own words: use them only to look a plugin up. None when the text is not that kind of file. */
+/** What the app's own dialogs write into a plugin's store (App.tsx: Project setup's answers, the wall survey). They are the
+ * project's settings, kept there for the plugin to read: a store that holds nothing else was not made by the plugin. */
+const APP_KEYS = new Set(["project", "wallSurvey"]);
+
+/** Something kept, not an empty list or record. */
+const holds = (v: unknown): boolean => v !== null && typeof v === "object" && (Array.isArray(v) ? v.length > 0 : Object.keys(v).length > 0);
+
+/** The ids a file's plugin-data.json text has something kept for that the plugin itself made: a store with a record or a list
+ * in it, the app's own settings aside. The ids are the file's own words: use them only to look a plugin up. None when the text
+ * is not that kind of file. */
 export function keptIds(pluginData: string | null | undefined): string[] {
   if (typeof pluginData !== "string" || !pluginData) return [];
   let doc: unknown;
@@ -23,7 +31,8 @@ export function keptIds(pluginData: string | null | undefined): string[] {
   if (stores === null || typeof stores !== "object" || Array.isArray(stores)) return [];
   return Object.keys(stores).filter((id) => {
     const store = (stores as Record<string, unknown>)[id];
-    return store !== null && typeof store === "object" && !Array.isArray(store) && Object.keys(store).length > 0;
+    if (store === null || typeof store !== "object" || Array.isArray(store)) return false;
+    return Object.entries(store).some(([key, value]) => !APP_KEYS.has(key) && holds(value));
   });
 }
 

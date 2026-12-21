@@ -13,7 +13,7 @@ const list: Listed[] = [
 
 const data = JSON.stringify({
   version: 1,
-  plugins: { [KITCHEN]: { cabinets: { n1: {} } }, [ROOMS]: { rooms: {} }, "sawpeoko.nesting": { a: 1 } },
+  plugins: { [KITCHEN]: { cabinets: { n1: {} } }, [ROOMS]: { rooms: { g1: {} } }, "sawpeoko.nesting": { sheets: [1] } },
   cuts: {},
 });
 
@@ -30,9 +30,17 @@ describe("offPluginsOf", () => {
     expect(offPluginsOf(data, on)).toEqual([{ id: ROOMS, name: "Room layout" }]);
   });
 
-  it("does not count an empty store", () => {
-    const empty = JSON.stringify({ version: 1, plugins: { [KITCHEN]: {}, [ROOMS]: {} } });
+  it("does not count an empty store, or one whose records are all empty", () => {
+    const empty = JSON.stringify({ version: 1, plugins: { [KITCHEN]: {}, [ROOMS]: { rooms: {}, walls: [] } } });
     expect(offPluginsOf(empty, list)).toEqual([]);
+  });
+
+  it("does not count what the app's own dialogs keep there: a plugin that never ran did not make the file", () => {
+    // Project setup writes the project into both kitchen plugins' stores, and the wall survey into Room layout's (App.tsx).
+    // Found by e2e/project-file.spec.ts: a file made with the Cabinet generator alone said Room layout had made parts of it.
+    const settingsOnly = JSON.stringify({ version: 1, plugins: { [KITCHEN]: { cabinets: { n1: {} }, project: { v: 1 } }, [ROOMS]: { project: { v: 1, stocks: [1] }, wallSurvey: { walls: [1] } } } });
+    expect(offPluginsOf(settingsOnly, list)).toEqual([{ id: KITCHEN, name: "Cabinet generator" }]);
+    expect(offPluginsOf(settingsOnly, list.map((e) => (e.id === KITCHEN ? { ...e, enabled: true } : e)))).toEqual([]);
   });
 
   it("gives nothing, and does not throw, for text that is not that kind of file", () => {
@@ -52,15 +60,15 @@ describe("offPluginsOf", () => {
   });
 
   it("takes the name from what is installed, never from the file", () => {
-    const evil = JSON.stringify({ plugins: { [KITCHEN]: { name: "Evil" } } });
+    const evil = JSON.stringify({ plugins: { [KITCHEN]: { name: "Evil", cabinets: { n1: { name: "Evil" } } } } });
     expect(offPluginsOf(evil, list)).toEqual([{ id: KITCHEN, name: "Cabinet generator" }]);
   });
 });
 
 describe("keptIds", () => {
-  it("lists what the file kept something for, whether or not it is a plugin here", () => {
-    const data = JSON.stringify({ version: 1, plugins: { "com.sawhorse3d.cabinet-generator": { cabinets: { n1: {} } }, "com.sawhorse3d.room-layout": {}, "sawpeoko.nesting": { a: 1 }, text: "x", list: [1] } });
-    expect(keptIds(data)).toEqual(["com.sawhorse3d.cabinet-generator", "sawpeoko.nesting"]);
+  it("lists what the file kept a record or a list for, whether or not it is a plugin here", () => {
+    const text = JSON.stringify({ version: 1, plugins: { [KITCHEN]: { cabinets: { n1: {} } }, [ROOMS]: {}, "sawpeoko.nesting": { sheets: [1] }, flags: { on: true, n: 3 }, text: "x", list: [1] } });
+    expect(keptIds(text)).toEqual([KITCHEN, "sawpeoko.nesting"]);
   });
   it("gives nothing, and does not throw, for text that is not that kind of file", () => {
     for (const bad of [null, undefined, "", "not json", "[]", "null", "7", '{"plugins":[]}', '{"plugins":null}', '{"plugins":"x"}']) expect(keptIds(bad as string | null | undefined), String(bad)).toEqual([]);
