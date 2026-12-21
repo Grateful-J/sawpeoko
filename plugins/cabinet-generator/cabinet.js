@@ -30,7 +30,7 @@ import { between, hasBoxes, hasDoors, hasFaces, hasShelves, normalizeSections, s
 import { handleItem } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { microDefaults, microIssue, microRows, microStrip, normalizeMicro } from "./microwave.js";
-import { bowlDefaults, bowlIssue, bowlRows, bowlStretcher, normalizeBowl } from "./undermount.js";
+import { bowlOn, bowlDefaults, bowlIssue, bowlRows, bowlStretcher, normalizeBowl } from "./undermount.js";
 import { apronDefaults, apronDoorTop, apronIssue, apronLayout, apronOn, apronRows, normalizeApron } from "./sinkbase.js";
 import { pullOutBox } from "./pullout.js";
 import { trayPlan } from "./trays.js";
@@ -82,7 +82,7 @@ const MM = 0.001;
  *   top: Top, stretcher: number,
  *   grainDoors: Run, grainFronts: Run, grainSides: SideGrain, grainHidden: HiddenGrain, grainMatch: boolean,
  *   base: Base, toeKick: number, toeSetback: number,
- *   back: boolean, backMount: BackMount, backInset: number, backGrooveDepth: number, wideGroove?: boolean, shopStep?: number, drawerCorner?: "step",
+ *   back: boolean, exactDepth?: true, sinkAccess?: true, otrAccess?: true, backMount: BackMount, backInset: number, backGrooveDepth: number, wideGroove?: boolean, shopStep?: number, drawerCorner?: "step",
  *   front: Front, gap: number,
  *   dados: boolean, dadoDepth: number, dadoStop: number, dadoEnd: DadoEnd, fit: number, bit: number,
  *   fastener: Fastener, confirmatLength: number, lineBoring: LineBoring,
@@ -712,6 +712,9 @@ export function applyPreset(s, id, metric) {
   /** @type {Sizes} */
   const out = { ...withoutPan(plainUpper(s)), name: `${p.name} ${n}`, layout: p.layout, shelves: p.shelves, drawers: p.drawers || d.drawers, base: p.base, width: w, height: h, depth: dp };
   delete out.zenyoung;
+  delete out.exactDepth;
+  delete out.sinkAccess;
+  delete out.otrAccess;
   delete out.valueLineMarks;
   // The farmhouse base's hinges are 1 in from its doors' ends: no room for the screws' marks (the planner refuses them).
   if (p.apron) delete out.hingeMarks;
@@ -911,6 +914,9 @@ export function normalize(saved, metric) {
     toeKick: oldNoKick ? d.toeKick : num("toeKick"),
     toeSetback: num("toeSetback"),
     back: !!s.back,
+    ...(s.exactDepth === true ? {exactDepth: /** @type {const} */ (true)} : {}),
+    ...(s.sinkAccess === true ? {sinkAccess: /** @type {const} */ (true)} : {}),
+    ...(s.otrAccess === true ? {otrAccess: /** @type {const} */ (true)} : {}),
     backMount: pick("backMount", /** @type {const} */ (["groove", "butt"])),
     backInset: num("backInset"),
     backGrooveDepth: num("backGrooveDepth"),
@@ -1268,6 +1274,12 @@ export function binRoom(s, metric) {
 /** @param {Sizes} s @param {boolean} metric */
 export function validate(s, metric) {
   const t = s.thickness;
+  // V25 owner dimensions. Keep the access cuts on their respective panels.
+  if (s.sinkAccess && (!bowlOn(s) || !s.back || s.backMount !== "groove" || s.height < 24 * IN || s.width < 30 * IN))
+    return "Sink access needs an undermount base with a grooved back at least 30 in wide and 24 in high.";
+  if (s.otrAccess && (!s.otr || s.back || s.nailers !== "none" || Math.abs(s.width - 30 * IN) > 1e-8 ||
+      s.depth < 10 * IN || s.layout === "trash" || s.base !== "none"))
+    return "The microwave notch needs a 30 in over-range upper at least 10 in deep with no back, base or rear nailers.";
   if (s.faceMount) {
     if (!s.hardware || s.drawerPull !== "goldenwarm" || (s.layout !== "drawers" && s.layout !== "mixed"))
       return "Matched face holes need Goldenwarm drawers with hardware drilling on.";
@@ -2081,7 +2093,11 @@ function build(s, metric) {
     /** @type {{ finished?: V3, offset?: V3, bands?: PartBand[] }} */
     let banded = {};
     if (edges.length) {
-      const b = bandPart(name, blank, cuts, drills, edges, s.bandPremill, shopStepOf(s));
+      // Keep the actual rear edge for a minimum box depth or a rear-referenced notch.
+      // The front band still comes out of the blank. Other shop sizes stay on their grid.
+      const fullDepth = edges.some(e => e.edge === "front") && Math.abs(blank[1] - s.depth) < 1e-9;
+      const exact = fullDepth && (s.exactDepth || s.otrAccess || s.bowl === "kguw2-33mbl");
+      const b = bandPart(name, blank, cuts, drills, edges, s.bandPremill, exact ? 0 : shopStepOf(s));
       const stock = Math.min(...blank);
       blank = b.blank;
       cuts = b.prisms;
@@ -3372,6 +3388,12 @@ function build(s, metric) {
       const [g0, g1] = [backY[0] - ya, backY[1] - ya];
       prisms.push(kind === "top" ? { min: [0, g0, 0], max: [len, g1, bgd] } : { min: [0, g0, t - bgd], max: [len, g1, t] });
     }
+    if (s.otrAccess && kind === "bottom" && z === kick) {
+      const edge = 7 * IN - (t - tongue);
+      const front = yb - ya - 6.5 * IN;
+      prisms.push({ min: [edge, front, 0], max: [len - edge, yb - ya, t], why: "rear microwave service notch" });
+      note(copyName, "Rear notch 16 × 6½ in. 7 in each side measured from cabinet outside. Check bolt seats, damper and cord with the appliance template before cutting.", "-", "through", "CNC (profile)");
+    }
     const size = /** @type {V3} */ ([len, yb - ya, t]);
     // A bought pull-out's frame sits on the bottom: its screws' marks, in the face the back's groove is in.
     const marks = (kind === "bottom" ? floorMarks : []).map(([x, y]) => placeHole(name, size, prisms, { axis: 2, at: t, inward: -1, center: [x - (t - tongue), y - ya], radius: (KIT_MARK.dia * MM) / 2, depth: KIT_MARK.depth * MM }, "pull-out's screw mark", "Make the cabinet wider or deeper."));
@@ -3477,7 +3499,16 @@ function build(s, metric) {
       for (const b of boxSpans) {
         const [b0, b1] = stackOn ? [b.z0 + t - bgd, b.z1 - t + bgd] : [zb0, zb1];
         const [bw, bh] = [innerW + 2 * (bgd - PANEL_GAP), b1 - b0 - 2 * PANEL_GAP];
-        add("Back", MATERIALS.back.name, [shopDown(bw, step), bT, shopDown(bh, step)], [], [], { at: [t - bgd + PANEL_GAP + spare(bw), yb0, b0 + PANEL_GAP + spare(bh)], name: inBox(b.n, "Back") });
+        const w = shopDown(bw, step), h = shopDown(bh, step);
+        const border = 2.125 * IN;
+        /** @type {Prism[]} */
+        const openings = [];
+        if (s.sinkAccess) {
+          if (w <= 2 * border || h <= 2 * border || bgd >= border) throw new Error("Sink back is too small for the service opening.");
+          openings.push({min:[border, 0, border], max:[w - border, bT, h - border], why:"sink service opening"});
+          note("Back", "Centered opening " + fmtMm(w - 2 * border) + " × " + fmtMm(h - 2 * border) + ". Keep 2⅛ in all around. Support the waste and check service positions first.", "-", "through", "CNC (inside profile)");
+        }
+        add("Back", MATERIALS.back.name, [w, bT, h], openings, [], { at: [t - bgd + PANEL_GAP + spare(bw), yb0, b0 + PANEL_GAP + spare(bh)], name: inBox(b.n, "Back") });
       }
       const clip = Math.max(...boxSpans.map((b) => (stackOn ? grooveClipIn(s, b.edge, b.z0, b.z1) : grooveClip(s))));
       if (clip > 1e-9) note("Back", `Clip its corners by ${both(clip)}: the groove's round blind ends need ${both((bT + backClearance(s)) / 2)} clear of the corners, and the sides keep ${both(WEB)} of wood to their edges`, "-", "-", "Hand");

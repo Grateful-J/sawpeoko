@@ -20,3 +20,7 @@ The microwave model is known. Site measurements and the gas range model are pend
 With a 36 in range, the example microwave spans 54 to 71.0625 in above the floor. The mounting panel ends at 71.8125 in, the duct reservation at 79.8125 in and the first storage surface at 80.5625 in. A 93 in cabinet line leaves 11.6875 in clear below the top. Inside width is 28.5 in. Inside depth is 10.5 in after the front and back.
 
 Check from the top down with one shelf. Subtract the top, two 5.46875 in openings, shelf, divider, 8 in clear bay and mounting panel from 93 in. The four panels use 3 in in total, leaving 71.0625 in at the microwave top. Adding the front and back to the 10.5 in inside depth returns 12 in finished.
+
+## O1 access in V25
+
+The owner specified a 6½ in rear opening between two 7 in margins on 2026-12-21. Across the 30 in cabinet that leaves 16 in open. The 29 in bottom blank has 6½ in at each end, including the tongues. Keep the divider and both side joints. The [ME19CB704112A manual, page 8](https://pdf.lowes.com/productdocuments/05324b48-b000-49f2-b910-25e65b05c187/69705739.pdf#page=8) lists separate paper templates. Check this notch against all bolt seating areas, the damper sweep, the duct and the actual cord route on the supplied top template before cutting. No mounting holes are inferred.

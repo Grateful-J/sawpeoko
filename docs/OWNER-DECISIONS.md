@@ -6,6 +6,12 @@ Each line is a decision the owner made, in their words where they are short. "My
 
 Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
 
+## V25 decisions on 2026-12-21
+
+- **24 in is box depth before doors.** Change the 23¼ in cabinets A1, A2, B1, C1, C2, F1, G1 and G2. Keep all deeper boxes, intentional shallow furniture and other wall uppers as designed. Keep the V25 adjustable shelf settings in L1 and the upper pantry sections. Use V24 measured stock and drawer fit.
+- **G1** uses Kraus Bellucci KGUW2-33MBL, metallic black, replacing the out-of-stock Kore. Open about 75% of the back through the panel. Keep all four edges in their grooves.
+- **O1** gets a centered 16 in wide by 6½ in deep rear notch in the mounting floor, retaining 7 in per side from the outside. Owner approved the extra CNC time for both openings. Check the actual Samsung top template before cutting.
+
 ## The rule above the others
 
 - **Every piece is made by a cabinet setting, cut and drilled on the CNC, with how it attaches.** "Just drawing it in cad does me no good, if I dont know how it attaches, or how it is assembled." "I want 99.99% of this to be cut and planned on the CNC." (2026-12-20)

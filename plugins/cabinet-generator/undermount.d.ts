@@ -1,6 +1,6 @@
 import type { Part, Sizes } from "./cabinet.js";
 import type { Mesh, V3 } from "./mesh.js";
-export type BowlKind = "none" | "kwu110-36" | "kwu110-32" | "rvg2080" | "other";
+export type BowlKind = "none" | "kwu110-36" | "kwu110-32" | "kguw2-33mbl" | "rvg2080" | "other";
 export type SinkFinish = "stainless" | "gunmetal" | "black" | "gray" | "white" | "brown";
 export type BowlSizes = {
   /** An undermount sink: none, one whose sheet was read, or another whose sizes are typed. */
@@ -11,7 +11,7 @@ export type BowlSizes = {
   bowlHigh: number;
   bowlBase: number;
 };
-export const BOWLS: Record<"kwu110-36" | "kwu110-32" | "rvg2080", { label: string; wide: number; deep: number; bowl: number[]; over: number; base: number; drain: (number | null)[]; finishes: SinkFinish[] }>;
+export const BOWLS: Record<"kwu110-36" | "kwu110-32" | "kguw2-33mbl" | "rvg2080", { label: string; wide: number; deep: number; bowl: number[]; over: number; base: number; drain: (number | null)[]; finishes: SinkFinish[] }>;
 export const BOWL_KINDS: readonly BowlKind[];
 export const FINISHES: Record<SinkFinish, { label: string; color: [number, number, number, number] }>;
 export const WALL: number;
