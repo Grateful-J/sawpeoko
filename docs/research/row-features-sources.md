@@ -45,7 +45,7 @@ Where Sawhorse uses a number that no source gives, it says so here and in the pa
 - **Starting width**: 3 in in an inch document (a width KraftMaid sells, BF3, and the filler KraftMaid ships with each blind corner base); 50 mm in a metric document (IKEA's planning guide minimum between a cabinet and a wall). Starting values, not a general standard: IKEA's own Canadian checklist says 1".
 - **Height**: the cabinet's box, above the toe kick (KraftMaid's base fillers have "No toe kick"). Its face is flush with the carcass front, in the end panels' stock (carcass or door plywood).
 - **Scribe filler**: the strip is cut wider by the scribe allowance, on its wall side, for you to scribe by hand (Decor: "The installer will scribe the fillers as needed"; IKEA's method above). The row counts the filler's nominal width, the width after scribing.
-- **Fastening**: screw through the cabinet into the filler (IKEA), attached before installing (Decor). Nothing is drilled.
+- **Fastening**: screw through the cabinet into the filler (IKEA), attached before installing (Decor). With **Drill the fillers' screw holes** on, the plugin drills the holes for those screws in the cabinet's side (`trimsizes.js`, `FILLER_SCREW`). The screw's length is Hampton Bay's, and two to four screws is Mantra's range for joining cabinets (see the section at the end of this file); how many for which height, the 3 in from each end and the 5 mm hole are starting values of ours.
 - Not banded: its face shows, its edges are against the cabinet and the wall.
 
 ## Toe kicks

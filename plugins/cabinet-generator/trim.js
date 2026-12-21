@@ -16,7 +16,7 @@ import { faceLam, frontLam, lamOn, lamStrips, pieceItem, sheetOf, sideLam, strip
 import { bandFor, bandList, bandPart, doorCore, doorStandOff, doorThick, exactThickness, frontThick, MATERIALS, plan, stockMaterial } from "./cabinet.js";
 import { partMesh } from "./mesh.js";
 import { apply, invert, TOUCH } from "./row.js";
-import { LAMINATE_MAX, LAMINATE_MIN } from "./trimsizes.js";
+import { FILLER_SCREW, fillerScrewHeights, LAMINATE_MAX, LAMINATE_MIN } from "./trimsizes.js";
 
 const IN = 0.0254;
 const MM = 0.001;
@@ -331,9 +331,12 @@ export function trimParts(s, metric) {
     const at = /** @type {V3} */ ([side === "left" ? -w - extra : s.width, 0, kick]);
     // Its face is laminated like the edges beside it: the wood stands a layer back, so the face is flush.
     if (face) at[1] += face;
-    parts.push({ name, material: stockName, blank: size, copies: [{ at, name }], mesh: partMesh(name, size), grain: upright(size), ...(face ? { finished: /** @type {V3} */ ([size[0], T + face, size[2]]), offset: /** @type {V3} */ ([0, face, 0]), bom: [pieceItem(sheetOf(s), "filler face", size[2], size[0])] } : {}) });
+    // With the filler's holes on, the screws that hold it are its hardware, and the holes are drilled in the side (cabinet.js).
+    const screws = s.fillerHoles && s.hardware ? fillerScrewHeights(kick, s.height).length : 0;
+    const screwBom = screws ? [/** @type {const} */ ({ item: FILLER_SCREW.item, qty: screws, unit: "each" })] : [];
+    parts.push({ name, material: stockName, blank: size, copies: [{ at, name }], mesh: partMesh(name, size), grain: upright(size), ...(face ? { finished: /** @type {V3} */ ([size[0], T + face, size[2]]), offset: /** @type {V3} */ ([0, face, 0]), bom: [pieceItem(sheetOf(s), "filler face", size[2], size[0]), ...screwBom] } : screwBom.length ? { bom: screwBom } : {}) });
     if (face) rows.push([name, "Laminate its face", "-", "-", "Hand"]);
-    rows.push([name, `Filler ${len(w, metric)} wide in ${stockWord}, ${exactThickness(T, metric)}, its face flush with the carcass front${kick > 0 ? ", above the toe kick" : ""}. Screw through the cabinet's side into its edge (IKEA's planning guide), fixed before the cabinet is installed (Decor Cabinets' installation guide); not drilled`, "-", "-", "Hand"]);
+    rows.push([name, `Filler ${len(w, metric)} wide in ${stockWord}, ${exactThickness(T, metric)}, its face flush with the carcass front${kick > 0 ? ", above the toe kick" : ""}. Screw through the cabinet's side into its edge (IKEA's planning guide), fixed before the cabinet is installed (Decor Cabinets' installation guide)${screws ? `; ${screws} ${screws === 1 ? "hole is" : "holes are"} drilled in the cabinet's side for them` : "; not drilled"}`, "-", "-", "Hand"]);
     if (kind === "scribe") rows.push([name, extra > 0 ? `Cut ${len(extra, metric)} wider on its wall side (the scribe allowance, your setting): scribe it to the wall by hand, tracing the wall with a block and a pencil (IKEA's planning guide), down to ${len(w, metric)}` : "A scribe filler with no scribe allowance is a plain filler: set the allowance (Ends, fillers and openings) to cut it wider", "-", "-", extra > 0 ? "Hand" : "Check"]);
   }
 
