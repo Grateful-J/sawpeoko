@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bookFits, findShop, guessPhone, phoneAddress, phoneLink, phonePart, sendableBook, sendToPhones } from "./phones";
+import { bookFits, cardState, findShop, guessPhone, phoneAddress, phoneLink, phonePart, publishCards, PUBLIC_CARD, sendableBook, sendToPhones, sidebarLink, type Shop } from "./phones";
+import type { Status } from "./status";
 import type { BookTags, PhoneBook } from "../plans/phoneBook";
 import { ticket } from "./tickets";
 import type { CutLog, LogSheet } from "./record";
@@ -165,5 +166,45 @@ describe("the assembly book", () => {
     await sendToPhones("http://homeassistant.local:8765", log, [t], "sixteenth", () => "Planned", base);
     expect(bodies[0]).toMatchObject({ book, parts: [{ tag: "6" }] });
     expect(bodies[1]).not.toHaveProperty("book");
+  });
+});
+
+describe("an export's stickers and cards, as Shop Mode makes them", () => {
+  const fixed: Shop = { send: true, phone: "http://homeassistant.local:8765", fixed: true, parts: 0 };
+  it("link to the server's card only in a sidebar set to send them", () => {
+    expect(sidebarLink(null)).toBeNull();
+    expect(sidebarLink({ ...fixed, fixed: undefined })).toBeNull();
+    expect(sidebarLink({ ...fixed, send: false })).toBeNull();
+    expect(sidebarLink(fixed)).toBe("http://homeassistant.local:8765");
+    expect(sidebarLink({ ...fixed, panel: "/a1b2_sawpeoko" })).toBe("http://homeassistant.local:8765/a1b2_sawpeoko");
+    expect(sidebarLink({ ...fixed, panel: "/a1b2_sawpeoko", guest: true })).toBe("http://homeassistant.local:8765" + PUBLIC_CARD);
+  });
+
+  const clean = { stale: [], questions: [], failed: [], done: [], left: [{ want: { ...t.p, item: { node: 3 } }, sheet: 3 }] } as unknown as Status;
+  it("give each part the state its card shows", () => {
+    expect(cardState(log, clean)(t)).toBe("Planned");
+    expect(cardState({ ...log, sheets: [{ ...sheet, cut: "2026-12-21" }] }, clean)({ ...t, s: { ...sheet, cut: "2026-12-21" } })).toBe("Confirmed");
+    expect(cardState(log, { ...clean, stale: [{ sheet }] } as unknown as Status)(t)).toBe("Do not cut");
+    expect(cardState({ ...log, interrupted: 3 }, clean)(t)).toBe("Do not cut");
+    expect(cardState(log, { ...clean, questions: [{ part: t.p }] } as unknown as Status)(t)).toBe("Check piece");
+    expect(cardState(log, clean)({ ...t, p: { ...t.p, bad: 1 } })).toBe("Failed");
+  });
+
+  it("send the assembly with the parts only when it fits a clean record", async () => {
+    const book: PhoneBook = { cabinets: [{ cab: "I1 · Single", steps: [{ title: "Left side", text: "Lay it on the bench.", tags: ["6"] }], guides: [] }], guides: [] };
+    const tags: BookTags = new Map([["6", { cab: "I1 · Single", name: "Left side" }]]);
+    const bodies: { book?: unknown; parts: { state: string }[] }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: URL, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ parts: 1 }), { headers: { "content-type": "application/json" } });
+    }));
+    const send = (status: Status, shop: Shop = fixed) => publishCards({ phone: fixed.phone!, log, status, tickets: [t], units: "sixteenth", book: async () => ({ book, tags }), shop, base });
+    expect(await send(clean)).toBe("");
+    expect(bodies[0]).toMatchObject({ book, parts: [{ state: "Planned" }] });
+    for (const bad of [{ failed: [t.p] }, { questions: [{ part: t.p }] }, { stale: [{ sheet }] }]) {
+      expect(await send({ ...clean, ...bad } as unknown as Status)).toBe(" No matching assembly steps. Check the original project.");
+      expect(bodies.at(-1)).not.toHaveProperty("book");
+    }
+    await expect(publishCards({ phone: "box", log, status: clean, tickets: [t], units: "sixteenth", base })).rejects.toThrow("Check the phone address in Home Assistant.");
   });
 });

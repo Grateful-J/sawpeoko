@@ -19,6 +19,21 @@ export function raster(roll: Roll) {
   return { width: Math.floor(across / 8) * 8, height: Math.floor(roll.feed * dots) };
 }
 
+/** The roll and layout the shop server keeps for a job (Shop Mode's Save roll and layout); with
+ * `layout`, saves it first. Null: none saved. */
+export async function readLayout(job:string, layout?:{across:number;idFirst:boolean}) {
+  const response = await fetch(new URL("api/bench", document.baseURI), {
+    method:"POST", mode:"same-origin", redirect:"error", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({job,action:layout?"saveLabel":"label",layout}), cache:"no-store",
+  });
+  if (!response.ok) throw new Error();
+  const saved = (await response.json()).layout;
+  if (saved === null) return null;
+  const roll = rolls.find(r=>r.across===saved.across);
+  if (!roll || typeof saved.idFirst!=="boolean") throw new Error();
+  return {roll,idFirst:saved.idFirst as boolean};
+}
+
 export function sticker(t: Ticket, units: Units, phone: string | null) {
   if (!t.scan || t.p.bad || t.p.was) throw new Error("Select original, indexed pieces only.");
   const [thick, width, length] = t.p.shape.s.map(v => exactU(metres(v), units));

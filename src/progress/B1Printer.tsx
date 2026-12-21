@@ -3,7 +3,7 @@ import { instantiateClient, type NiimbotAbstractClient } from "@mmote/niimblueli
 import { saveFileLate } from "../io/files";
 import type { Units } from "../nesting/format";
 import { labelName, type Ticket } from "./tickets";
-import { niimbellLabel, renderLabel, rolls, testSticker } from "./b1Label";
+import { niimbellLabel, readLayout, renderLabel, rolls, testSticker } from "./b1Label";
 import { connect, printerMessage as message, printRoll } from "./printRoll";
 
 type Props = {
@@ -263,15 +263,3 @@ export default function B1Printer({ job, testLink, labels, units, phone, prepare
   </fieldset>;
 }
 
-async function readLayout(job:string, layout?:{across:number;idFirst:boolean}) {
-  const response = await fetch(new URL("api/bench", document.baseURI), {
-    method:"POST", mode:"same-origin", redirect:"error", headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({job,action:layout?"saveLabel":"label",layout}), cache:"no-store",
-  });
-  if (!response.ok) throw new Error();
-  const saved = (await response.json()).layout;
-  if (saved === null) return null;
-  const roll = rolls.find(r=>r.across===saved.across);
-  if (!roll || typeof saved.idFirst!=="boolean") throw new Error();
-  return {roll,idFirst:saved.idFirst as boolean};
-}
