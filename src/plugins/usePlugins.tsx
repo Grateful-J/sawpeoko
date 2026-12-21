@@ -18,6 +18,7 @@ import { PluginManager, permissionLines, type AppBridge } from "./manager";
 import { selectionOf } from "./model";
 import { dropOldRecords } from "./oldRecords";
 import { pluginPlatform } from "./platform";
+import { offPluginsOf, offPluginsText } from "./offPlugins";
 import { useDialogs } from "./useDialogs";
 
 export interface UsePluginsArgs {
@@ -52,7 +53,7 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
 
   // A plugin that was on and is off because an update asks for more is asked about once, at
   // start, with its dialog: without this its panels were gone and nothing said why.
-  const askAgain = useRef<(id: string) => void>(() => undefined);
+  const askAgain = useRef<(id: string, then?: () => void) => void>(() => undefined);
   const asked = useRef(new Set<string>());
   useEffect(() => {
     void manager.init().then(() => {
@@ -139,8 +140,24 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
       } else manager.doc.clear();
       documentChanged();
       manager.emit("documentOpened", { name });
+      // A file made with plugins that are here but off: say so, with one press that turns them on (each shows what it asks for first).
+      const off = offPluginsOf(pluginData, manager.list());
+      if (off.length) {
+        const turnOn = () => {
+          const queue = [...off];
+          const next = () => {
+            const e = queue.shift();
+            if (!e) return;
+            if (manager.get(e.id)?.enabled) next();
+            else askAgain.current(e.id, next);
+          };
+          showPane();
+          next();
+        };
+        bridge.status(offPluginsText(off), "warning", [{ label: off.length === 1 ? `Turn on ${off[0].name}` : "Turn them on", run: turnOn }]);
+      }
     },
-    [manager, documentChanged],
+    [manager, documentChanged, bridge, showPane],
   );
 
   // ---- installing -------------------------------------------------------------------------------
@@ -172,7 +189,7 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
 
   /** Enable after showing what the plugin asks for. */
   const askEnable = useCallback(
-    (id: string) => {
+    (id: string, then?: () => void) => {
       const e = manager.get(id);
       if (!e?.pkg) return;
       const m = e.pkg.manifest;
@@ -187,7 +204,7 @@ export function usePlugins({ bridge, toolHost, scene, selection, toolId, units, 
         ...(e.more ? { more: e.more.permissions } : {}),
         lines: permissionLines(m),
         resolve: (ok) => {
-          if (ok) void manager.enable(id).catch((err) => bridge.status(`Could not enable ${m.name}: ${err instanceof Error ? err.message : String(err)}`, "error"));
+          if (ok) void manager.enable(id).then(() => then?.()).catch((err) => bridge.status(`Could not enable ${m.name}: ${err instanceof Error ? err.message : String(err)}`, "error"));
           else if (e.more) bridge.status(`${m.name} stays off. Enable it in the Plugins pane.`, "warning");
         },
       });

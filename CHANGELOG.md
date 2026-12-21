@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added (A file whose plugins are off says so, 2026-12-20)
+
+- Opening a kitchen in a browser where Cabinet generator or Room layout is off now says so in the status line, with one button that turns them on. Each still shows what it asks for first. Before, the model opened and nothing said why its cabinets could not be changed.
+
 ### Added (A filler's screw holes on the router, 2026-12-20)
 
 - A cabinet with a filler has **Drill the fillers' screw holes** under Ends, fillers and openings. With it on, the router drills 5 mm holes through the cabinet's side, in line with the middle of the filler's edge: two up to 24 in of filler, three up to 36 in, four above. The filler is screwed on from inside the cabinet with #8 x 1 1/4 in screws, which are on the shopping list. It is on for the first filler you add to a cabinet; a cabinet made before is unchanged until you tick it. A hole bit whose flutes are shorter than the side is thick (a 1/8 in down-cut with 15 mm of flute in a 3/4 in side) bores them part way, in the right place, and the job sheet and the step say to drill them through by hand, as for pull holes. Slots too close together to leave wood for a screw are refused. Not cut yet.
