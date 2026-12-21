@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed (Shorter hardware instructions, 2026-12-20)
+
+- Every hardware guide, on the assembly sheets and on the phone, says each step in a few words: at most five steps of at most twelve words. The rare cases (no holes drilled, an inset door, Blum's European parts) and the adjustment ranges are under "About it". No number, screw or part changed.
+
 ### Added (Broken on a phone, recut in one press, 2026-12-20)
 
 - A piece a phone marked Broken has **Recut** beside it in Shop Mode's phone reports. One press puts it in the recut queue, the same as marking it failed in Progress. It is offered once the piece's sheet is confirmed cut; before that the line names the sheet to confirm. The header's count leaves out pieces already queued.
