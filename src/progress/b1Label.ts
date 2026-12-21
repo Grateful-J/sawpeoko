@@ -34,6 +34,29 @@ export async function readLayout(job:string, layout?:{across:number;idFirst:bool
   return {roll,idFirst:saved.idFirst as boolean};
 }
 
+const LAYOUT_KEY = "sawpeoko.labelLayout";
+
+/** The roll and layout last saved or opened in Shop Mode on this computer: a job with none of its
+ * own starts on it, and an export draws its stickers on it. Null: none kept, or not one made here. */
+export function lastLayout(): { roll: Roll; idFirst: boolean } | null {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null");
+    const o = kept && typeof kept === "object" ? (kept as Record<string, unknown>) : null;
+    const roll = rolls.find((r) => r.across === o?.across);
+    return roll && typeof o?.idFirst === "boolean" ? { roll, idFirst: o.idFirst } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function keepLayout(roll: Roll, idFirst: boolean) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ across: roll.across, idFirst }));
+  } catch {
+    // Storage off: the next job starts on the first roll, as before.
+  }
+}
+
 export function sticker(t: Ticket, units: Units, phone: string | null) {
   if (!t.scan || t.p.bad || t.p.was) throw new Error("Select original, indexed pieces only.");
   const [thick, width, length] = t.p.shape.s.map(v => exactU(metres(v), units));

@@ -3,7 +3,7 @@ import { instantiateClient, type NiimbotAbstractClient } from "@mmote/niimblueli
 import { saveFileLate } from "../io/files";
 import type { Units } from "../nesting/format";
 import { labelName, type Ticket } from "./tickets";
-import { niimbellLabel, readLayout, renderLabel, rolls, testSticker } from "./b1Label";
+import { keepLayout, lastLayout, niimbellLabel, readLayout, renderLabel, rolls, testSticker } from "./b1Label";
 import { connect, printerMessage as message, printRoll } from "./printRoll";
 
 type Props = {
@@ -14,8 +14,9 @@ type Props = {
 const release = (device: NiimbotAbstractClient) => device.disconnect().catch(() => {});
 
 export default function B1Printer({ job, testLink, labels, units, phone, prepare, pdf, testOnly, busy, wait }: Props) {
-  const [roll, select] = useState<typeof rolls[number]>(rolls[0]);
-  const [idFirst, setIdFirst] = useState(false);
+  // A job with no roll of its own starts on the one last used here, as an export draws its stickers.
+  const [roll, select] = useState<typeof rolls[number]>(() => lastLayout()?.roll ?? rolls[0]);
+  const [idFirst, setIdFirst] = useState(() => lastLayout()?.idFirst ?? false);
   const [loading, setLoading] = useState(!!job);
   useEffect(() => {
     if (!job) return;
@@ -25,6 +26,7 @@ export default function B1Printer({ job, testLink, labels, units, phone, prepare
       if (!live || !layout) return;
       select(layout.roll);
       setIdFirst(layout.idFirst);
+      keepLayout(layout.roll, layout.idFirst);
       say("");
     }).catch(() => {
       if (live) say("Could not load job settings. Check the roll and layout.");
@@ -37,6 +39,7 @@ export default function B1Printer({ job, testLink, labels, units, phone, prepare
     try {
       const saved = await readLayout(job, {across:roll.across,idFirst});
       if (saved?.roll !== roll || saved.idFirst !== idFirst) throw new Error();
+      keepLayout(roll, idFirst);
       say("Roll and layout saved in Home Assistant for this job.");
     } catch { say("Could not confirm the save. Reopen to check the roll and layout."); }
     finally { wait(false); }
@@ -201,11 +204,13 @@ export default function B1Printer({ job, testLink, labels, units, phone, prepare
           <label>White roll <select disabled={busy} value={roll.across} onChange={e => {
             const selected = rolls.find(r => r.across === Number(e.target.value));
             if (selected) select(selected);
+            // With no job to save it to, the pick is what the next export draws on.
+            if (selected && !job) keepLayout(selected, idFirst);
             say("");
           }}>
             {rolls.map(r => <option key={r.across} value={r.across}>{r.across} × {r.feed} mm</option>)}
           </select></label>
-          {!testOnly && <label>Layout <select disabled={busy} value={idFirst ? "id" : "name"} onChange={e => {setIdFirst(e.target.value === "id");say("");}}>
+          {!testOnly && <label>Layout <select disabled={busy} value={idFirst ? "id" : "name"} onChange={e => {setIdFirst(e.target.value === "id");if (!job) keepLayout(roll, e.target.value === "id");say("");}}>
             <option value="name">Part first</option><option value="id">ID first</option>
           </select></label>}
           {job && <button className="linkish" disabled={busy} onClick={()=>void remember()}>

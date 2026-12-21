@@ -18,6 +18,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Changed
 
+- Shop Mode opens a job with no roll and layout of its own on the ones last used on this computer, not always 40 × 20 mm, part first.
+
 - Turning on Match drawer faces for the V24 drawer stack with the original shared pull pattern now sets the 5 mm pilot depth, zero extra gap and 1″ screw together. Project hardware updates keep the drawer's own pilots.
 
 - Project setup offers the December 21 V24 stock alongside V20. Matched drawer fronts can meet the pull with zero extra gap. The measured 11.75 mm box and 20.40 mm face accept the owner’s explicit 1″ washer head.
