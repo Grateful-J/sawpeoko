@@ -276,7 +276,11 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
   const later = shelves.filter((p) => !shut.has(p));
   if (later.length) add(OUT, later.length > 1 ? "Shelves in" : "Shelf in", [PINS(later.length)], later, FRONT, false);
   if (doors.length) add(OUT, doors.length > 1 ? "Doors on" : "Door on", [`Clip the hinges to their plates.${see("doors")}`], doors, FRONT, false);
-  if (ends.length) add(OUT, titleOf(ends.map((p) => p.name)), [BY_HAND], ends, outward(ends, all), false);
+  // A filler is screwed on from inside, through the holes in the side when they are drilled: its own step, with the words.
+  const fillerEnds = ends.filter((p) => /filler$/i.test(p.name));
+  const otherEnds = ends.filter((p) => !fillerEnds.includes(p));
+  if (fillerEnds.length) add(OUT, titleOf(fillerEnds.map((p) => p.name)), [s.fillerHoles && s.hardware ? "Clamp it flush with the front. Screw it on from inside, through the holes in the side." : "Clamp it flush with the front. Screw it on from inside, through the side."], fillerEnds, outward(fillerEnds, all), false);
+  if (otherEnds.length) add(OUT, titleOf(otherEnds.map((p) => p.name)), [BY_HAND], otherEnds, outward(otherEnds, all), false);
   return { steps, error: null };
 }
 

@@ -7,6 +7,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ### Added (A filler's screw holes on the router, 2026-12-20)
 
 - A cabinet with a filler has **Drill the fillers' screw holes** under Ends, fillers and openings. With it on, the router drills 5 mm holes through the cabinet's side, in line with the middle of the filler's edge: two up to 24 in of filler, three up to 36 in, four above. The filler is screwed on from inside the cabinet with #8 x 1 1/4 in screws, which are on the shopping list. It is on for the first filler you add to a cabinet; a cabinet made before is unchanged until you tick it. Not cut yet.
+- The assembly sheet and the phone say how a filler goes on: clamped flush with the front and screwed from inside, in place of "See By hand".
 
 ### Added (Broken on a phone, recut in one press, 2026-12-20)
 
