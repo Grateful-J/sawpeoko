@@ -873,6 +873,10 @@ function details() {
     out.push(help("Measure each sheet: every joint is cut to it.", `"3/4" plywood is usually 23/32. For a 4 × 4 bed: Nesting › Stock › Use 4 × 4 plywood.`));
     out.push({ type: "checkbox", id: "shopOn", label: metric() ? "Sizes to the whole mm" : "Sizes to 1/32 in", value: shopStepOf(s) > 0 });
     out.push(help(`Every part you measure is a whole ${metric() ? "millimetre" : "1/32 in"}: no 22.9566 in.`, `Rails, shelves, backs, fronts, kicks and drawer bottoms are rounded down, never up: a joint only gets looser, by at most half a step a side, and the gaps between fronts a hair wider. A part banded only at its front loses it at its back edge, by the wall: fronts stay flush. A sanded 3/4 in sheet may itself be 1/64 in off (the US plywood standard, PS 1-22).${!metric() && s.catalog !== "eu" ? ` Drawer sides are Blum's whole inch (533 mm is "21 in" on Blum's sheet).` : ""} A drawer box's inside width stays the opening less 42 mm, as Blum asks.`));
+    if (shopStepOf(s) > 0) {
+      if (s.otrAccess || s.bowl === "kguw2-33mbl") out.push(help("The appliance keeps full-depth panels off the rounding grid."));
+      else out.push({ type: "checkbox", id: "exactDepth", label: "Keep exact box depth after banding", value: !!s.exactDepth });
+    }
     out.push(heading("Grain"));
     if (hasDoors() || isTrash()) out.push(pick("grainDoors", isTrash() ? "Pull-out front" : "Doors", s.grainDoors, [["vertical", "Vertical"], ["horizontal", "Across"]]));
     if (hasDrawers() && !isTrash()) out.push(pick("grainFronts", "Drawer faces", s.grainFronts, [["horizontal", "Across"], ["vertical", "Vertical"]]));
@@ -896,6 +900,8 @@ function details() {
     out.push(pick("top", "Top", s.top, [["full", "Full panel"], ["stretchers", "Two stretchers"]]));
     if (s.top === "stretchers") out.push(len("stretcher", "Stretcher width", s.stretcher), help("Front and rear, under the countertop: open for a sink.", !s.dados && s.fastener !== "none" ? `With dowels or Confirmat they are made at least ${said(117 * MM)} wide: Häfele's pattern of three dowels in each end.` : undefined));
     out.push(pick("backType", "Back", !s.back ? "none" : s.backMount, [["groove", "In a groove"], ["butt", "Between the sides"], ["none", "None"]]));
+    if (bowlOn(s) || s.sinkAccess)
+      out.push({type:"checkbox", id:"sinkAccess", label:"Sink back opening · 2⅛ in border", value:!!s.sinkAccess});
     if (s.back && s.backMount === "groove") {
       out.push(len("backGrooveDepth", "Groove depth", s.backGrooveDepth), len("backInset", "Back inset", s.backInset));
       out.push(help("How far the groove sits in from the rear edge."));
@@ -1040,7 +1046,7 @@ function bowlFields(s) {
   if (s.bowl === "other") out.push(len("bowlWide", "Sink width", s.bowlWide), len("bowlDeep", "Sink front to back", s.bowlDeep), len("bowlHigh", "Bowl depth", s.bowlHigh), len("bowlBase", "Narrowest cabinet", s.bowlBase));
   const need = bowlWidth(s, planMetric());
   if (bowlShort(s)) out.push({ type: "button", id: "bowlFit", label: `Make it ${said(need)} wide` });
-  out.push(help("Drawn, never cut. The countertop opens over it.", "Sizes are the maker's spec sheet's. The stretchers are made narrower when the sink needs the room. Kraus also asks for a cabinet 24 in front to back: a 23 1/4 in box with a 3/4 in door. Have the sink in hand before the stone is cut."));
+  out.push(help("Drawn, never cut. The countertop opens over it.", "Sizes are the maker's spec sheet's. The stretchers are made narrower when the sink needs the room. Kraus specifies a cabinet 24 in front to back. Confirm the actual box depth, rim and clip space against the supplied sink template before cutting."));
   return out;
 }
 
@@ -1114,6 +1120,9 @@ function trimFields() {
   }
   if (s.base === "none") {
     out.push({ type: "checkbox", id: "otr", label: "A microwave over the range hangs under this cabinet", value: s.otr });
+    if (s.otr || s.otrAccess)
+      out.push({type:"checkbox", id:"otrAccess", label:"Rear notch · 16 × 6½ in", value:!!s.otrAccess},
+        help("Check bolt seats, cord and vent against the microwave template first."));
     if (s.otr) out.push(help("Space limits from GE's installation guide.", `${OTR.source} Check your microwave's installation guide.`));
   }
   out.push(heading("Checks"), { type: "note", id: "trimChecks", text: "" }, ...blindFixFields(editing !== null ? aroundFixes : []));

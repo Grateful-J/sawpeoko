@@ -4,6 +4,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- The V25 sink base can use the metallic black Kraus Bellucci with a centered service opening in its back. A 30″ over-range upper can keep both side joints around a 16″ × 6½″ rear notch. Full-depth panels can retain exact finished box depth after front banding while the rest of the cabinet uses rounded shop sizes.
+
 ### Changed
 
 - Turning on Match drawer faces for the V24 drawer stack with the original shared pull pattern now sets the 5 mm pilot depth, zero extra gap and 1″ screw together. Project hardware updates keep the drawer's own pilots.

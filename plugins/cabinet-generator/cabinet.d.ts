@@ -114,6 +114,9 @@ export interface Sizes extends LamSizes, PanSizes, SpiceSizes, TrimSizes, ApronS
   toeKick: number;
   toeSetback: number;
   back: boolean;
+  exactDepth?: true;
+  sinkAccess?: true;
+  otrAccess?: true;
   backMount: BackMount;
   backInset: number;
   backGrooveDepth: number;

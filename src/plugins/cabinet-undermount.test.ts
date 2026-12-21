@@ -94,3 +94,22 @@ describe("an undermount sink's base", () => {
     expect(next.stretcher).toBe(s.stretcher);
   });
 });
+
+it("keeps the Bellucci drain relative to the outer rim and refuses an undersized base", () => {
+  const bowl = "kguw2-33mbl" as Sizes["bowl"];
+  const s = make({bowl, depth:24*IN, width:36*IN});
+  expect(s.bowl).toBe(bowl);
+  expect(s.bowlFinish).toBe("black");
+  const [sink,drain,rim] = bowlShown(s);
+  expect(rim.blank[0]/IN).toBeCloseTo(32);
+  expect(rim.blank[1]/IN).toBeCloseTo(19);
+  expect(sink.blank[2]/IN).toBeCloseTo(10);
+  for (const [axis, offset] of [[0,5.875],[1,6.375]]) {
+    const center = drain.copies[0].at[axis] + drain.blank[axis]/2;
+    expect((rim.copies[0].at[axis]+rim.blank[axis]-center)/IN).toBeCloseTo(offset,6);
+  }
+  expect(solidProblem(sink.mesh)).toBeNull();
+  expect(plan(s,false).error).toBeNull();
+  expect(plan(make({bowl,width:35*IN,depth:24*IN}),false).parts).toEqual([]);
+  expect(plan(make({bowl,width:36*IN,depth:23.25*IN}),false).parts).toEqual([]);
+});

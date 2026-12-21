@@ -38,6 +38,9 @@ export function nextDraft(typed, project, metric) {
   /** @type {Sizes} */
   let s = { ...typed, ...reset, ...bowlDefaults(), ...microDefaults() };
   delete s.zenyoung;
+  delete s.exactDepth;
+  delete s.sinkAccess;
+  delete s.otrAccess;
   // Its fillers are gone (RESET), and so are their screw holes.
   delete s.fillerHoles;
   delete s.valueLineMarks;
