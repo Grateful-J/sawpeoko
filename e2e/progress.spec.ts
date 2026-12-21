@@ -237,7 +237,9 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
     await box.uncheck();
     if (exportJob !== cnc) await fixedIds();
     const original = await exportJob();
-    expect(original).toHaveLength(count + 1);
+    // The sheets' files and the run sheet or job sheets; a Carbide Create sheet's folder has its page too.
+    expect(original.filter((f) => !f.name.endsWith(".pdf"))).toHaveLength(count + 1);
+    expect(original.filter((f) => f.name.endsWith(".pdf"))).toHaveLength(exportJob === cnc ? 0 : count);
     await box.check();
     for (let i = 0; i < 2; i++) {
       if (exportJob !== cnc) {

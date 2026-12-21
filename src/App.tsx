@@ -37,6 +37,7 @@ import { runSheetsText, type RunSheet } from "./nesting/runsheet";
 import { accept, anyCut, markBad, markCut, setFirst } from "./progress/record";
 import { partsOf, useCuts, type SavedSheets } from "./progress/useCuts";
 import { cutSteps, jobSaySaved, realHost, saveJob, sheetFolderName, ZIP_TYPE, type JobFile, type JobHost, type JobResult } from "./io/jobFolder";
+import { batchCode } from "./io/batch";
 import { reviewFiles } from "./review/exportReview";
 import pkg from "../package.json";
 import { loadOptions, saveOptions } from "./c2d/options-store";
@@ -4035,6 +4036,14 @@ export function App() {
         const tracked: SavedSheets = new Map(runs.map((r) => [r.piece.index, { file: r.c2d.name, min: r.c2d.time.total }]));
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;
         const batch = index?.id;
+        // Beside each sheet's file, its page: the sheet on the bed with each part's tag, and what is cut.
+        const [{ sheetPdf }] = await Promise.all([import("./nesting/sheetPdf")]).catch(() => {
+          throw new Error("the sheet pages did not load. Reload and save again");
+        });
+        for (const r of runs) {
+          const bytes = sheetPdf({ run: r, n: all, units: nestUnits, title: cutTitle, step: steps.get(r.piece.index)!, of: all.pieces.length, ...(batch ? { batch: batchCode(batch) } : {}), labels: false });
+          toSave.push({ kind: "sheetDoc", folder: folderOf(r), name: r.c2d.name.replace(/\.c2d$/i, ".pdf"), bytes });
+        }
         // Again from the message's buttons when the folder pick ends with no folder.
         const finish = async (host?: JobHost): Promise<void> => {
           try {

@@ -94,7 +94,11 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   });
   const c2ds = files.slice(0, sheets);
   const run = files[sheets];
-  expect(files.slice(sheets+1).map(f=>f.name)).toEqual(["Part index.txt","Batch.json"]);
+  expect(files.slice(sheets+1, sheets+3).map(f=>f.name)).toEqual(["Part index.txt","Batch.json"]);
+  // Beside each sheet's file, in its folder, its page: one page with the map for a sheet this size.
+  const pages = files.filter((f) => f.name.endsWith(".pdf"));
+  expect(pages.map((f) => f.path)).toEqual(c2ds.map((f) => f.path.replace(/\.c2d$/, ".pdf")));
+  for (const f of pages) expect(f.bytes.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
   // One folder for the job, the run sheet at its top; each sheet in a folder of its own in CNC/.
   expect(c2ds.every((f) => /^\d+ .+ - \d+ of \d+\.c2d$/.test(f.name))).toBe(true);
   expect(c2ds.every((f) => /^[^/]+ \d{4}-\d\d-\d\d [0-9A-F]{8}\/CNC\/\d{2,} - [^/]+\/[^/]+\.c2d$/.test(f.path))).toBe(true);
@@ -133,7 +137,7 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   expect(cut).toBeGreaterThan(sheets);
   expect(text).toContain("STOP: the router is done. Finish on the saw.");
   expect(text).toContain("ASSEMBLY: every part by cabinet");
-  await expect(page.locator("#hint")).toContainText(`${sheets + 3} files`);
+  await expect(page.locator("#hint")).toContainText(`${files.length} files`);
   await expect(page.locator("#hint")).toContainText("Toolpaths are set up");
 
   // Screw holes, as Project setup keeps them: a second file for each sheet with room, one toolpath
