@@ -15,6 +15,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - Each sheet's folder has **Mark done**. Double-click it in Finder once the sheet is cut: the folder becomes `zDONE-01 - S24 - 5.60 mm` and Finder lists it after the sheets still to cut. Double-clicked again, it asks before taking the mark off. It renames only a folder with a `.c2d` in it, never over another folder. A .zip unpacks it ready to run. macOS asks once per export before running a downloaded script (**Privacy & Security → Open Anyway**); the first one allowed clears that for the rest of the export's `CNC` folder. A folder saved from Chrome needs `chmod +x */*.command` once in `CNC/`.
 - With **Save labels and sheet order** on, each sheet's folder has its B1 Pro stickers too, the ones Shop Mode prints for that sheet, and **Print labels**, which opens them in Chrome or Edge on a double-click: **Connect USB**, then **Print all**. Exported from the Home Assistant sidebar, each sticker's QR opens its part's card there, and the export sends the cards. The stickers use the job's roll and layout on the server, else the ones last used in Shop Mode on this computer, and the export saves them for the job.
 
+- New adjustable cabinet shelves start with 6.25 mm pin holes. Construction offers 6.35 mm and 5 mm as well. Try the actual pins in matching scrap before cutting sides.
+
 - The V25 sink base can use the metallic black Kraus Bellucci with a centered service opening in its back. A 30″ over-range upper can keep both side joints around a 16″ × 6½″ rear notch. Full-depth panels can retain exact finished box depth after front banding while the rest of the cabinet uses rounded shop sizes.
 
 ### Changed
