@@ -12,6 +12,12 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 - **G1** uses Kraus Bellucci KGUW2-33MBL, metallic black, replacing the out-of-stock Kore. Open about 75% of the back through the panel. Keep all four edges in their grooves.
 - **O1** gets a centered 16 in wide by 6½ in deep rear notch in the mounting floor, retaining 7 in per side from the outside. Owner approved the extra CNC time for both openings. Check the actual Samsung top template before cutting.
 
+## V26 production decisions on 2026-12-21
+
+- Rip 48″ X CNC stock to 47″ by default at any Y. Keep the normal edge trim. The owner approved the added cutting time.
+- New adjustable shelves start with 6.25 mm holes, 10 mm deep for a measured 6.20 mm pin. The Hillman 881486 nominal specification is ¼″. Check actual samples before cutting. V26 uses full-height pin rows on A1, A2, D1, D2, E1, E2, E3, L1 and P1. Keep the lower drawers in the pantries and L1’s fixed divider and two doors.
+- The current sink selection is Karran QUWS-875-BL-PK2. Check the actual clips and template before fitting G1. The earlier Kraus decision below is historical.
+
 ## At the machine, decided on 2026-12-21
 
 - **Each `.c2d` has a PDF beside it** showing where each part is on the table by the tag its sticker carries, and a quick overview of what is cut.

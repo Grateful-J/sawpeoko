@@ -12,8 +12,9 @@ It is a fork of [Sawhorse](https://github.com/sawhorse3d/sawhorse), a free push/
 
 ## New on 2026-12-21
 
-Home Assistant version **2026.12.21.1400** ([release notes](https://github.com/Grateful-J/sawpeoko/releases/latest)). Back up your projects, update and reopen the sidebar on each device. Simulate new cuts and check the first fit.
+Home Assistant version **2026.12.21.1415** ([release notes](https://github.com/Grateful-J/sawpeoko/releases/latest)). Back up your projects, update and reopen the sidebar on each device. Simulate new cuts and check the first fit.
 
+- New CNC setups rip nominal 48″ X stock to 47″ by default. Check the blank in Project setup → Stock. Adjustable shelves start at the 6.25 mm shop fit. Test your pins on scrap before machining sides.
 - **At the machine:** one folder per sheet in cut order, with a PDF map of where each part's tag lies, its stickers, and **Print labels** and **Mark done** to double-click.
 - **Cabinet fit** includes measured drawer stock and face mounting, exact box depths after banding, the Bellucci sink, and optional sink and microwave service openings.
 

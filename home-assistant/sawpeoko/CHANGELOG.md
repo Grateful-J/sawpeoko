@@ -1,3 +1,11 @@
+## 2026.12.21.1415
+
+Back up projects and app data before updating. Reopen the sidebar on every device.
+
+- Project setup → Stock now reserves 1″ on nominal 48″ X CNC stock at any Y. A 48″ square nests and exports as 47″ × 48″. Clear the checkbox to use full squares. Check the displayed dimensions before applying.
+- New adjustable shelf drafts start with a 6.25 mm shop trial for pins measured at 6.20 mm. Construction → Shelf pins also offers nominal ¼″ and 5 mm holes. All three are 10 mm deep. Test actual pins in matching scrap first.
+- Existing saved runs keep their stock and labels. Use the original files with each batch. Simulate before cutting. Do not use an old 48″ job on ripped stock.
+
 ## 2026.12.21.1400
 
 Back up shared projects and app data before updating. Reopen Sawpeoko on every device. Use the same saved project and batch for cutting, printing labels and assembly.
