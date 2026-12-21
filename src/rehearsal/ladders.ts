@@ -54,6 +54,10 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
       fail("Verify the saved frame settings and rebuild the frame.");
       continue;
     }
+    // Where the frame stands now. A node's transform takes its definition to the model, never to its parent
+    // (crates/kernel/src/nodes.rs): a frame moved with the Move tool keeps the move in its own transform, and each
+    // member's transform already holds it. So a member is read by its own transform alone, against the moved frame.
+    const world = compose(frame.xform, saved);
     const t = b.thickness!,
       h = b.height!;
     const pieces = new Map<string, Member>();
@@ -67,7 +71,7 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
         continue;
       }
       const def = defs.get(child.definition!);
-      const local = compose(invert(saved), child.xform);
+      const local = compose(invert(world), child.xform);
       if (!def || !rigid(local) || local.linear.some((r, i) => r.some((v, j) => !near(v, i === j ? 1 : 0)))) {
         fail("Check orientation of " + label);
         continue;
@@ -91,7 +95,7 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
           !Number.isFinite(w + d + h) ||
           !measured.axes?.has(p.tag) ||
           measured.features.has(p.tag) ||
-          !agreesWithPlan(partMesh(label, [w, d, h]), compose(frame.xform, child.xform), measured.solids.get(child.id)))
+          !agreesWithPlan(partMesh(label, [w, d, h]), child.xform, measured.solids.get(child.id)))
       )
         fail(label + " · verify the solid. A crosscut sheet requires a plain rectangular member.");
       if ((b.stock === "lumber") !== (s.kind === "board")) byName.add("Saved " + b.stock + " disagrees with " + s.stock + ". Refit and nest again.");
@@ -110,7 +114,7 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
     if (rows && !row?.length) fail("Match the frame to the cabinets standing on it.");
     if (row?.length) {
       const planned = planBase(row, { ...b, skin: "none" } as BaseSizes);
-      const actual = compose(invert(row[0].world), compose(frame.xform, saved));
+      const actual = compose(invert(row[0].world), world);
       const layout = planned.parts.flatMap((part) => part.copies.map((c) => ({ part, c })));
       if (
         planned.error ||
