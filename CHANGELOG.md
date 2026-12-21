@@ -4,9 +4,9 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
-### Home Assistant 2026.12.21.1152
+### Home Assistant 2026.12.21.1400
 
-- Published the measured drawer, cabinet depth and appliance changes together for the shop. Back up projects before updating.
+- Published the measured drawer, cabinet depth and appliance changes together for the shop, with the sheet folders: each sheet's PDF map, stickers, Print labels and Mark done. Back up projects before updating.
 
 ### Added
 

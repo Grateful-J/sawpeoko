@@ -1,6 +1,10 @@
-## 2026.12.21.1152
+## 2026.12.21.1400
 
 Back up shared projects and app data before updating. Reopen Sawpeoko on every device. Use the same saved project and batch for cutting, printing labels and assembly.
+
+- Carbide Create files come as one folder per sheet, numbered in cut order. Each has a PDF of the sheet on the bed with every part's tag where it lies, then its bits and toolpaths, the sheet's B1 Pro stickers, and two scripts to double-click: **Print labels**, and **Mark done**, which moves the folder to the bottom as `zDONE-…`.
+- Exported from the sidebar, each sticker's QR opens the part's card here, and the export sends the cards. The stickers use the roll and layout last used in Shop Mode.
+- macOS asks once per export before running a downloaded script: **System Settings → Privacy & Security → Open Anyway**.
 
 - Project setup includes the December 21 stock measurements. Matched drawer faces can use 5 mm deep pull pilots and a 1″ washer-head screw on the measured 11.75 mm box and 20.40 mm face.
 - Full-depth panels can preserve the specified box depth after edge banding. The Kraus Bellucci KGUW2-33MBL requires a 36″ × 24″ cabinet before doors.
