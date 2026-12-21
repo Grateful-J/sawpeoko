@@ -238,8 +238,8 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
     if (exportJob !== cnc) await fixedIds();
     const original = await exportJob();
     // The sheets' files and the run sheet or job sheets; a Carbide Create sheet's folder has its page too.
-    expect(original.filter((f) => !/\.(pdf|sh)$/.test(f.name))).toHaveLength(count + 1);
-    for (const extra of [".pdf", "done.sh"]) expect(original.filter((f) => f.name.endsWith(extra))).toHaveLength(exportJob === cnc ? 0 : count);
+    expect(original.filter((f) => !/\.(pdf|command)$/.test(f.name))).toHaveLength(count + 1);
+    for (const extra of [".pdf", "Mark done.command"]) expect(original.filter((f) => f.name.endsWith(extra))).toHaveLength(exportJob === cnc ? 0 : count);
     await box.check();
     for (let i = 0; i < 2; i++) {
       if (exportJob !== cnc) {
@@ -247,7 +247,7 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         else await page.evaluate(() => Reflect.deleteProperty(crypto, "randomUUID"));
       }
       const indexed = await exportJob();
-      // The index and Batch.json; a Carbide Create sheet's folder has its stickers and labels.sh too.
+      // The index and Batch.json; a Carbide Create sheet's folder has its stickers and Print labels.command too.
       expect(indexed).toHaveLength(original.length + 2 + (exportJob === cnc ? 0 : 2 * count));
       const index = indexed.find((f) => f.name === "Part index.txt")!.bytes.toString();
       const { id, sheets } = JSON.parse(indexed.find((f) => f.name === "Batch.json")!.bytes.toString());
@@ -275,7 +275,7 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         const page = indexed.find((x) => x.path === dir + "Labels - B1 Pro.html")!.bytes.toString("utf8");
         const titles = [...page.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1].split(" · ")[0]);
         expect(titles).toEqual(placed.placements.map((q) => `${code} S${sheet.no} #${q.tag}`));
-        expect(indexed.find((x) => x.path === dir + "labels.sh")!.bytes.toString("utf8")).toContain("Labels - B1 Pro.html");
+        expect(indexed.find((x) => x.path === dir + "Print labels.command")!.bytes.toString("utf8")).toContain("Labels - B1 Pro.html");
         expect(page).toContain("Connect USB");
       }
       await expect(page.getByTestId("cuts-next")).toContainText(`Batch ${code}`);

@@ -4038,8 +4038,9 @@ export function App() {
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;
         const batch = index?.id;
         // Beside each sheet's file, its page (the sheet on the bed with each part's tag, and what is
-        // cut) and done.sh, which marks the folder done once the sheet is cut. With labels on, its
-        // stickers too, as Shop Mode prints them, from the record this export writes, and labels.sh.
+        // cut) and Mark done.command, which marks the folder done once the sheet is cut. With labels
+        // on, its stickers too, as Shop Mode prints them, from the record this export writes, and
+        // Print labels.command.
         const [{ sheetPdf }, { doneScript, labelsScript }, labelling] = await Promise.all([
           import("./nesting/sheetPdf"),
           import("./io/sheetScripts"),
@@ -4076,7 +4077,7 @@ export function App() {
             const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
             if (holeFiles.length) said.push("Run each sheet's screw holes file first.");
             // A browser cannot mark a file it writes runnable; a .zip unpacks them ready.
-            if (job.how === "folder") said.push("To run done.sh, use chmod +x */*.sh once in CNC/.");
+            if (job.how === "folder") said.push("Before double-clicking Mark done or Print labels, run chmod +x */*.command once in CNC/.");
             if (stickers?.missed.length) said.push(`No stickers in the folder for ${stickers.missed.map((m) => `sheet ${m.no}`).join(", ")}: ${stickers.missed[0].why}`);
             // The job's roll and layout on the server are now the ones its stickers were drawn on,
             // so Shop Mode reprints match them.

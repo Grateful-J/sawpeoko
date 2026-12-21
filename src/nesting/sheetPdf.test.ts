@@ -99,8 +99,8 @@ describe("a sheet's PDF", () => {
     for (const q of run.piece.placements) expect(text, q.tag).toContain(q.tag);
     for (const s of run.c2d.steps.filter((x) => x.enabled)) expect(all1).toContain(s.name.slice(0, 20));
     expect(all1).toContain("orange: tabs".replace(/^o/, "O"));
-    expect(all1).toContain("./labels.sh");
-    expect(all1).toContain("./done.sh");
+    expect(all1).toContain("Double-click Print labels");
+    expect(all1).toContain("double-click Mark done");
     // The parts list goes front row first, the order they come off: by hand, each part's near edge
     // from the far edge is 12b 0.9 + 0.08, rail 0.47 + 0.1, side 0.02 + 0.4, shelf 0.05 + 0.35.
     const at = (tag: string) => text.lastIndexOf(tag);
@@ -117,10 +117,10 @@ describe("a sheet's PDF", () => {
     for (const q of c.run.piece.placements) expect(text.filter((t) => t === q.tag), q.tag).toHaveLength(2);
   });
 
-  it("leaves labels.sh out when the folder has no stickers", () => {
+  it("leaves Print labels out when the folder has no stickers", () => {
     const text = readPdf(sheetPdf({ run, n: all, units: "half_mm", title: "Kitchen", step: 1, of: 1, labels: false })).text.flat().join("\n");
-    expect(text).not.toContain("labels.sh");
+    expect(text).not.toContain("Print labels");
     expect(text).not.toContain("BATCH");
-    expect(text).toContain("./done.sh");
+    expect(text).toContain("double-click Mark done");
   });
 });

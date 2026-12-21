@@ -55,7 +55,7 @@ Check your downloads for the revision number in the `.shz` filename. To restore 
 
 ## Phone links on labels
 
-From the Home Assistant sidebar, choose the saved cut run and sheet under **Shop Mode → Parts & labels**. Printing or saving labels automatically saves the part cards. So does saving **Carbide Create files** there with labels on: each sheet's folder in the .zip has its stickers, pointing at these cards, and `labels.sh` to open them. Choose **Test phone link** on the sticker to save the cards and reveal the QR before printing. After an update, reopen Sawpeoko in the sidebar. A guest preview should open `/local/sawpeoko/card.html?SHOP-…`. Recreate old print jobs to change the destination.
+From the Home Assistant sidebar, choose the saved cut run and sheet under **Shop Mode → Parts & labels**. Printing or saving labels automatically saves the part cards. So does saving **Carbide Create files** there with labels on: each sheet's folder in the .zip has its stickers, pointing at these cards, and **Print labels** to open them. Choose **Test phone link** on the sticker to save the cards and reveal the QR before printing. After an update, reopen Sawpeoko in the sidebar. A guest preview should open `/local/sawpeoko/card.html?SHOP-…`. Recreate old print jobs to change the destination.
 
 For **read-only guest scans**, go to **Settings → Apps → Sawpeoko → Configuration → Home Assistant hostname for labels**. Enter only the domain you already use for Home Assistant. Save and restart Sawpeoko. HTTPS is automatic. For local HTTP include the scheme and port, such as `http://homeassistant.local:8123`. Leave ports and editor recovery alone. No proxy changes are needed.
 

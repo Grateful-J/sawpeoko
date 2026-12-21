@@ -1,7 +1,7 @@
 // Which stickers an export puts in each sheet's folder: this export's sheets with a file, each part
 // that Shop Mode would print, with the reference and scan code Shop Mode gives it.
 import { expect, it } from "vitest";
-import { LABELS_SH } from "../io/sheetScripts";
+import { LABELS_COMMAND } from "../io/sheetScripts";
 import type { CutLog, LogSheet } from "./record";
 import { LABELS_PAGE, sheetTickets } from "./sheetLabels";
 import { ticket } from "./tickets";
@@ -29,6 +29,6 @@ it("gives each of this export's sheets with a file the stickers Shop Mode prints
   expect(sheetTickets(plan, "22222222-2222-4333-8444-555555555555").size).toBe(0);
 });
 
-it("is the page labels.sh opens", () => {
-  expect(LABELS_SH).toContain(`page="$here/${LABELS_PAGE}"`);
+it("is the page Print labels.command opens", () => {
+  expect(LABELS_COMMAND).toContain(`page="$here/${LABELS_PAGE}"`);
 });
