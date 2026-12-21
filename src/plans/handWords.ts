@@ -45,8 +45,9 @@ export function handWords(name: string, rows: readonly (readonly unknown[])[]): 
   if (/^microwave side strips?\b/i.test(name))
     return ["Glue and screw one to each side from inside the opening, its face flush with the carcass front."];
   if (/end panel$/i.test(name)) {
-    const m = /its front flush with the (doors|carcass front)/.exec(note(name)[0] ?? "");
-    return [`Clamp it on, its front flush with the ${m ? m[1] : "doors"}.`, "Screw it on from inside the cabinet, 1 1/8 in screws."];
+    const m = /its front flush with the (doors|drawer fronts|carcass)\b/.exec(note(name).join(" "));
+    if (!m) return null;
+    return [`Clamp it on, its front flush with the ${m[1] === "carcass" ? "carcass front" : m[1]}.`, "Screw it on from inside the cabinet, 1 1/8 in screws."];
   }
   if (/^toe kick skin$/i.test(name)) return ["In front of the toe kick: glue it, and pin or screw it from behind.", "Scribe it to the floor as needed."];
   return null;

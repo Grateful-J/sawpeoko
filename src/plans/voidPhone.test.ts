@@ -4,10 +4,11 @@ import { describe, expect, it } from "vitest";
 import { stepGroups, stepLines } from "../../plugins/cabinet-generator/voidbox.js";
 import { defaults } from "../../plugins/cabinet-generator/cabinet.js";
 import { packVoid, planMakeVoid } from "../../plugins/cabinet-generator/voidkeep.js";
-import { askOf, bay, blind, project, type Space } from "../plugins/void.testkit";
+import { askOf, bay, blind, corner, project, type Space } from "../plugins/void.testkit";
 import type { Placement } from "../kernel/types";
 import type { PacketNode, ReviewInput } from "../review/packet";
 import { phoneBook } from "./phoneBook";
+import { checklistSections } from "./checklist";
 import { PIC_H, PIC_W } from "./phonePictures";
 import { lKitchen, nestingOf, piece, placement } from "./sample.testkit";
 import { lengths } from "./units";
@@ -149,5 +150,44 @@ describe("a cabinet cut to a space with its pieces nested", () => {
   it("has no card for a filler with a copy that is not on the sheet, as a cabinet with an unmatched piece has none", () => {
     const { input: short } = nestVoids(base, 0);
     expect(phoneBook(short).book.cabinets.map((c) => c.cab)).toEqual(["Void filler 2"]);
+  });
+});
+
+describe("a corner upper with three turntables", () => {
+  const base = withFillers([corner], { inside: ["turntable", "turntable", "turntable"] });
+  const { input, copies } = nestVoids(base);
+  const decks = copies.filter(c => /^Void (bottom|top|shelf)/.test(c.part));
+
+  it("shows every deck and turntable label without stacking labels at the same point", () => {
+    const [card] = phoneBook(input).book.cabinets;
+    for (const group of [decks, copies.filter(c => c.part === "Void turntable")]) {
+      const step = card.steps.find(s => s.tags.includes(group[0].tag))!;
+      expect(step.tags).toEqual(group.map(c => c.tag));
+      for (const tag of step.tags) expect(step.text).toContain(`(${tag})`);
+      const marks = step.marks ?? [];
+      expect(marks.flatMap(m => m[2].split(", "))).toEqual(step.tags);
+      expect(new Set(marks.map(([x, y]) => [x, y].join())).size).toBe(marks.length);
+    }
+  });
+
+  it("keeps the phone card and one checklist row per piece when the nest turns the decks 45 degrees", () => {
+    const rotated = structuredClone(input);
+    const sheet = rotated.nesting!.pieces[0].placements;
+    // An independent projection of the deck corners onto the two walls.
+    const v = voidFacts(base)[0];
+    const pts = v.parts.find(p => p.name === "Void bottom")!.mesh.positions;
+    const spans = [1, -1].map(sign => {
+      const axis = pts.map(([x, y]) => (x + sign * y) / Math.SQRT2);
+      return Math.max(...axis) - Math.min(...axis);
+    });
+    const placed = sheet.filter(p => decks.some(d => d.tag === p.tag));
+    expect(placed).toHaveLength(4);
+    for (const p of placed) p.size = [p.size[2], spans[0], spans[1]];
+    const rows = checklistSections(rotated).find(s => s.heading.startsWith(v.name))!.rows;
+    expect(rows).toHaveLength(copies.length);
+    for (const d of decks) expect(rows.find(r => r.part === d.name)?.tag).toBe(d.tag);
+    expect(phoneBook(rotated).tags.size).toBe(copies.length);
+    placed[0].size[1] += 0.002;
+    expect(phoneBook(rotated).book.cabinets).toHaveLength(0);
   });
 });

@@ -231,14 +231,14 @@ describe("a filler's step", () => {
     const { steps, filler } = fillerSteps();
     expect(filler).toHaveLength(1);
     expect(filler[0].title).toMatch(/filler/i);
-    expect(filler[0].text).toEqual(["Clamp it flush with the front. Screw it on from inside, through the side."]);
+    expect(filler[0].text).toEqual(["Clamp it flush with the carcass front. Screw it on from inside, through the side."]);
     expect(steps.some((s) => s.text.some((t) => t.includes("By hand")))).toBe(false);
   });
 
   it("with its screw holes drilled, the words say it goes through the holes in the side", () => {
     const { filler } = fillerSteps({ fillerHoles: true });
     expect(filler).toHaveLength(1);
-    expect(filler[0].text).toEqual(["Clamp it flush with the front. Screw it on from inside, through the holes in the side.", "A hole that stops short of the outside: drill it through first, 5 mm."]);
+    expect(filler[0].text).toEqual(["Clamp it flush with the carcass front. Screw it on from inside, through the holes in the side.", "A hole that stops short of the outside: drill it through first, 5 mm."]);
   });
 
   it("an end panel keeps its By hand step, after the filler's", () => {
@@ -249,4 +249,10 @@ describe("a filler's step", () => {
     expect(steps[panel].text).toEqual(["Clamp it on, its front flush with the doors.", "Screw it on from inside the cabinet, 1 1/8 in screws."]);
     expect(steps.indexOf(filler[0])).toBeLessThan(panel);
   });
+});
+
+it.each([["base", "carcass", "carcass front"], ["drawers", "doors", "drawer fronts"]] as const)("puts a %s end panel at the specified front", (id, endFront, front) => {
+  const built = stepsOf(id, { endLeft: "panel", endFront });
+  const panel = built.steps.find(s => s.added.some(p => p.name === "Left end panel"));
+  expect(panel?.text[0]).toBe(`Clamp it on, its front flush with the ${front}.`);
 });

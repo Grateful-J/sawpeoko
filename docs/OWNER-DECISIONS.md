@@ -13,7 +13,7 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 - **Nothing is hand-drawn.** A loose rectangle in a kitchen is a defect. If no setting makes a piece, the setting is the work. The assembly check lists such pieces under **Manual fit**; a kitchen is not ready while that list has anything in it. (2026-12-20)
 - **Never a flip.** Every cut on a part is from one face. "I absolutely positively do not want to have to flip it." (2026-12-13)
 - **Nothing made up.** Joints, gaps and holes come from a source the owner can see, or are asked first with a picture. No joinery code before the research is read. (2026-12-13)
-- **A design choice is asked first, with a picture, not told afterwards.** (2026-12-20, after 13 cabinets were given 3/4 in backs nobody asked for)
+- **A design choice is asked first, with a picture, not told afterwards.** (2026-12-20, after 12 cabinets were given loose 3/4 in backs nobody asked for)
 - **Do not re-invent the wheel.** "Your questions have me thinking you are re-inventing the wheel." (2026-12-20) Where the trade or a maker's guide has a standard way, or the app already has a setting for it, use that and say so in one line: do not ask. Ask the owner only for what only they can give: a measurement, a look at something, a choice between two finished results that no standard settles.
 - **The track saw is only for pieces too long for the bed.** "I want to make sure that everything cut from this project is via cnc and only large pieces are from track saw." (2026-12-20) The 2x4 ladder bases (below, 2026-12-03) are cut on the miter saw; the owner was told so the same day and has not changed that.
 
@@ -85,7 +85,7 @@ The questions these answer, with pictures, are in the owner's `Kitchen-V24-quest
 
 | # | About | Decided |
 |---|---|---|
-| 1 | Backs on the 13 cabinets that had none | 1/4 in in a groove, on nailers |
+| 1 | Replacing the 12 loose backs | 1/4 in in a groove, on nailers. See item 5 for O1 |
 | 2 | Filler screw holes | drilled on the CNC, to the industry's standard |
 | 3 | The 6 1/2 in space behind the dishwasher end | closed: E1 is made deeper. "Id rather have the usable space." Nothing is in the space; the pipes come in to the right of the dishwasher |
 | 4 | The panel beside the range | the whole panel if the countertop needs it for support, otherwise a 4 in filler |
@@ -102,22 +102,30 @@ So nobody builds one twice. "In dev" means merged, not cut.
 
 | # | State |
 |---|---|
-| 1 | **No code needed. Done in the copy** (below) for 12 cabinets; O1 waits on 5. On each: Back "In a groove", the box 0.72 in deeper (the loose back's thickness), slid back so its front stays put, the loose back deleted. The 5.40 mm back's groove is 5.8 mm wide; the app already sends it to the 1/8 in down-cut, the largest bit that fits it ("choose the largest bit possible that keeps the fits accurate") |
+| 1 | **Settings available, and used in the copy** (below) for the 12 cabinets. See the V23 back inventory below. A dry run with both nailers produced a back and two nailers for each of the 12 cabinets at both laminate limits. The 5.40 mm back fits a 5.8 mm groove routed with the 1/8 in down-cut. |
 | 2 | **In dev** (PR 257): "Drill the fillers' screw holes" under Ends, fillers and openings. 5 mm through the side, in line with the middle of the filler's edge; 2 up to 24 in, 3 up to 36 in, 4 above. The app's filler stands flush with the **carcass front**, as the picture the owner answered showed; V23's hand-drawn ones stand in the door plane |
 | 3 | E1 deeper is a depth setting. **Not built:** a setting that makes the dishwasher's far end panel and says how it is held |
 | 4 | **Not built:** a panel wider than a filler, with a cleat on the wall. Countertop makers' support rules are in `docs/research/peninsula-seating-hood-bench-sources.md` |
 | 5 | **Not built:** a nailer above a section, and a back that stops there |
-| 6 | The setting exists (Match drawer faces). **Not tried** with the 5/8 in sheet: it waits on the caliper reading |
+| 6 | The setting exists (Match drawer faces). **Not tried** with the 5/8 in sheet. The 11.60 mm box test file is for earlier stock. Wait for the 5/8 in reading and recheck pull clearance and face holes |
 | 8 | The maker's drawing is read (`docs/research/turntable-bearings.md`). **Not built:** the holes |
 | 9 | **Not built** |
 | 10 | **In dev** (PR 254) |
 
+#### V23 back inventory for the conversion
+
+- **12 loose backs** (objects 319–330). Replace each with a grooved back and both nailers. B1, D1, D2, L1 and P1 already have both nailers. Enable both on E1, E2, E3, J1, K1, M1 and N1.
+- To keep the same outside depth, add the depth occupied by the removed back to the box. Each loose back occupies 18.288 mm (0.720 in) in V23. This is a model dimension only. Use measured stock for the new parts. Account for E1's extra depth in item 3 separately.
+- **O1** has two loose rails (objects 311 and 312) and no loose back. Keep the microwave bay open. Follow item 5 for the storage above it. Q1's structural backs are separate from this conversion.
+
 Also in dev from the same day: phone reports and Recut (PRs 251, 253); shorter hardware guides (258); by-hand steps that say how a piece attaches, and a test that every catalogue cabinet has a step, a picture and a place for every piece on the phone (259). Cut-to-space cabinets (corner uppers, void fillers) on the phone (261) and a line with one button when a file's plugins are off (262) are in dev too. Base frames still have no phone card. Nothing from that day has been cut, and the Home Assistant app has not been released with any of it.
 
-**Kitchen-V24 is part made** (2026-12-20): the owner's `Desktop/Kitchen-V24/Kitchen-V24-so-far.shz`, made from V23 through the app's own panels and its Move tool, nothing drawn. In it: the 12 backs in grooves; 8 fillers as cabinet settings with their screw holes (A1 left 2 1/2 in, B1 both sides 2 1/2, D1 left 1 1/2, J1 right and K1 left 2 1/4, N1 right and E1 left 3 7/16); every ladder base set to lumber (V23 had them saved as plywood strips); M1 and N1 on one ladder; 22 of the 28 loose rectangles deleted. Every cabinet stands where V23 had it. It nests 407 of 407 pieces on 65 sheets (33 of 3/4 in plain where V23 had 37, 16 of 1/4 in where V23 had 10) and 15 boards. Check assembly: 52 items where V23 had 86. **Still loose in it:** the dishwasher end and its return, the two returns (F1, G2) and O1's two rails: 3, 4 and 5.
+**Kitchen-V24 is part made** (2026-12-20): the owner's `Desktop/Kitchen-V24/Kitchen-V24-so-far.shz`, made from V23 through the app's own panels and its Move tool, nothing drawn. In it: the 12 backs in grooves, each box 0.720 in deeper and slid back so its front stays put; both nailers on E1, E2, E3 and N1 (the five uppers had them); 8 fillers as cabinet settings with their screw holes (A1 left 2 1/2 in, B1 both sides 2 1/2, D1 left 1 1/2, J1 right and K1 left 2 1/4, N1 right and E1 left 3 7/16); every ladder base set to lumber (V23 had them saved as plywood strips); M1 and N1 on one ladder; 22 of the 28 loose rectangles deleted. Every cabinet stands where V23 had it. It nests 415 of 415 pieces (347 on the CNC, 1 on the track saw, 67 of 2x4) on 65 sheets (33 of 3/4 in plain where V23 had 37, 16 of 1/4 in where V23 had 10) and 15 boards. Check assembly: 52 items where V23 had 86. **Still loose in it:** the dishwasher end and its return, the two returns (F1, G2) and O1's two rails: 3, 4 and 5.
 
 What making it found, for whoever goes on:
 
+- **Both nailers make J1, K1 and M1 uppers.** `heightKind` (plugins/cabinet-generator/project.js) reads a cabinet with a full top and nailers top and bottom as a wall cabinet. Tried on a copy: the room check says each "stands on the floor: an upper hangs at 54 in", and M1 is lifted 1 mm for laminate under it. E1, E2, E3 and N1 have stretcher tops, stay bases and took both nailers. So J1, K1 and M1 have no nailers in the copy: a base with a full top needs a nailer that does not change what it is. Not built.
+- **The measured sheets are not in the kitchen's Project setup.** It holds 18.288 mm (0.720 in) for the plain birch, 12 mm for drawer boxes and 6 mm for backs; the measured sheets are 18.45 and 5.40 mm, and the boxes are now 5/8 in. A back set to 5.40 mm on its cabinet alone is reported by Check assembly ("Check duplicate tag, solid, glue-up or stock thickness": the 1/4 in sheet in the nest is still 6 mm), so the copy's backs are left at the project's 6 mm. Set in Project setup and the sheet's thickness, before anything is cut. Not done: it alters every part.
 - **A new filler pushes the cabinets after it along the row.** Add the filler, then slide the pushed cabinets back by its width with the Move tool (select them together, so a ladder under two of them stays whole). A left filler moves its own cabinet over by its width too.
 - **A deeper box grows forward.** Slide it back by the same amount.
 - **The 1 1/4 in strips on C2's and D2's ends were left out.** D2's end is laminated and the strips reach no wall. Taken by default; the owner can overrule.
