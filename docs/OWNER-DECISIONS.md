@@ -110,7 +110,7 @@ So nobody builds one twice. "In dev" means merged, not cut.
 | 9 | **Not built** |
 | 10 | **In dev** (PR 254) |
 
-Also in dev from the same day: phone reports and Recut (PRs 251, 253); shorter hardware guides (258); by-hand steps that say how a piece attaches, and a test that every catalogue cabinet has a step, a picture and a place for every piece on the phone (259). In review: cut-to-space cabinets (corner uppers, void fillers) on the phone (261); a line with one button when a file's plugins are off (262). Base frames still have no phone card.
+Also in dev from the same day: phone reports and Recut (PRs 251, 253); shorter hardware guides (258); by-hand steps that say how a piece attaches, and a test that every catalogue cabinet has a step, a picture and a place for every piece on the phone (259). Cut-to-space cabinets (corner uppers, void fillers) on the phone (261) and a line with one button when a file's plugins are off (262) are in dev too. Base frames still have no phone card. Nothing from that day has been cut, and the Home Assistant app has not been released with any of it.
 
 **Kitchen-V24 is not made yet.** It is made through the app's settings only, from V23, when 3, 4 and 5 are built.
 
