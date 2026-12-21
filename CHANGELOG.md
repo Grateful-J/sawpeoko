@@ -6,7 +6,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ### Changed (Shorter hardware instructions, 2026-12-20)
 
-- Every hardware guide, on the assembly sheets and on the phone, says each step in a few words: at most five steps of at most twelve words. The rare cases (no holes drilled, an inset door, Blum's European parts) and the adjustment ranges are under "About it". No number, screw or part changed.
+- Every hardware guide, on the assembly sheets and on the phone, says each step in a few words: at most five steps of at most twelve words. The rare cases (no holes drilled, an inset door, Blum's European parts) and the adjustment ranges are under "About it". No number or part changed, and no screw: a few screw lines lost words that said where else to look.
 - On a phone card a guide opens on its picture, what to do and what right looks like. **Have ready** (tools and screws) is folded under it.
 
 ### Added (Broken on a phone, recut in one press, 2026-12-20)

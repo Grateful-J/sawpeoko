@@ -197,6 +197,10 @@ it("uses the existing blind pilots on matched faces and distinguishes unbored pa
   const steps = (as: Assembly[]) => guidesFor(as,L).find(g=>g.id==="faces")!.steps.join(" ");
   expect(guidesFor([a],L).find(g=>g.id==="faces")!.screws.join(" ")).toContain("#8 × 26 mm");
   expect(steps([a])).toContain("Fit the edge pull to the face first");
+  // The screws go into the pilots the machine drilled, and the long words about it are folded under "About it".
+  expect(steps([a])).toContain("Screws from inside, into the face's pilots");
+  expect(guidesFor([a],L).find(g=>g.id==="faces")!.what).toContain("through the box's holes into the face's blind pilots");
+  expect(guidesFor([assembly(alone("drawers"))],L).find(g=>g.id==="faces")!.what).not.toContain("blind pilots");
   expect(steps([a])).not.toContain("drill shallow pilots");
   expect(steps([a,assembly(alone("drawers"))])).toContain("Faces with no holes: drill");
 });

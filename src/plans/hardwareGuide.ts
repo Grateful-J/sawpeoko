@@ -209,14 +209,14 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
     out.push({
       id: "faces",
       title: "Faces onto the drawer boxes",
-      what: "The box front is part of the drawer; the finished face is the panel you see. It is screwed on from inside the box. Keep screws clear of the bottom groove, the locking devices and the pull. Measure both parts and check how far the screw enters the face before buying.",
+      what: "The box front is part of the drawer; the finished face is the panel you see. It is screwed on from inside the box." + (matched.length ? " A face the machine drilled has its number: it goes on the box with the same number, and the listed washer-head screws go through the box's holes into the face's blind pilots." : "") + " Keep screws clear of the bottom groove, the locking devices and the pull. Measure both parts and check how far the screw enters the face before buying.",
       tools: ["Shims", ...(manual ? ["Scrap backing, clearance bit, pilot bit with a depth stop"] : [])],
       screws: [...matched, ...(manual ? [`Estimate only. ${faceScrewText(unbored, L)}`] : [])],
       steps: [
         ...(matched.length ? ["Fit the edge pull to the face first."] : []),
         "Drawer sliding freely. Hold the face on with shims.",
         ...(manual ? [(matched.length ? "Faces with no holes: drill" : "Drill") + " through the box front only, scrap behind.", "Mark the face through the holes. Face off, drill shallow pilots."] : []),
-        "Screw on from inside. Set the gaps. Tighten.",
+        matched.length ? "Screws from inside, into the face's pilots. Set the gaps. Tighten." : "Screw on from inside. Set the gaps. Tighten.",
       ],
       right: ["No bulge on the face.", "The drawer runs without rubbing."],
       source: "Popular Woodworking, How to Install a Cabinet Drawer. QuikDrawers, Drawer Front Screws. The drawing shows direction only.",
@@ -227,7 +227,7 @@ export function guidesFor(cabinets: readonly Assembly[], L: Lengths): HardwareGu
     out.push({
       id: "drawers",
       title: "Drawers in, out and adjusted",
-      what: `The hooks at the back of the runners go in the two 6 mm holes${f.hooksOff ? "" : " the machine drilled"} in the drawer's back; the locking devices catch at the front. Everything adjusts by hand: side up to 1.5 mm (1/16 in), height up to 3 mm (1/8 in), tilt up to 5 mm (3/16 in) at the back.` + (f.hooksOff ? " A drawer with hardware holes off has no hook holes: bore them with the template, 6 mm, 10 mm deep, 7 mm in from each side's inside face, 24 mm up from the bottom of the box." : ""),
+      what: `The hooks at the back of the runners go in the two 6 mm holes${f.hooksOff ? "" : " the machine drilled"} in the drawer's back; the locking devices catch at the front. Everything adjusts by hand: side up to 1.5 mm (1/16 in), then the rear side adjustment on each runner to line the back up with the front; height up to 3 mm (1/8 in); tilt up to 5 mm (3/16 in) at the back.` + (f.hooksOff ? " A drawer with hardware holes off has no hook holes: bore them with the template, 6 mm, 10 mm deep, 7 mm in from each side's inside face, 24 mm up from the bottom of the box." : ""),
       tools: [...(f.hooksOff ? ["Blum T65.1600 template and a 6 mm bit"] : []), "None"],
       screws: ["None"],
       steps: ["In: runners out, drawer on, push shut. It catches.", "Out: squeeze the orange handles and lift.", "Side: turn both locking devices the same way.", "Height: press the device's tab up and push it back.", "Tilt: the lever behind each runner."],
