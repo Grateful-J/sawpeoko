@@ -99,6 +99,10 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   const pages = files.filter((f) => f.name.endsWith(".pdf"));
   expect(pages.map((f) => f.path)).toEqual(c2ds.map((f) => f.path.replace(/\.c2d$/, ".pdf")));
   for (const f of pages) expect(f.bytes.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
+  // And done.sh, which marks the folder done once the sheet is cut.
+  const done = files.filter((f) => f.name === "done.sh");
+  expect(done.map((f) => f.path)).toEqual(c2ds.map((f) => f.path.replace(/[^/]+$/, "done.sh")));
+  for (const f of done) expect(f.bytes.toString("utf8")).toMatch(/^#!\/bin\/bash\n[\s\S]*zDONE-/);
   // One folder for the job, the run sheet at its top; each sheet in a folder of its own in CNC/.
   expect(c2ds.every((f) => /^\d+ .+ - \d+ of \d+\.c2d$/.test(f.name))).toBe(true);
   expect(c2ds.every((f) => /^[^/]+ \d{4}-\d\d-\d\d [0-9A-F]{8}\/CNC\/\d{2,} - [^/]+\/[^/]+\.c2d$/.test(f.path))).toBe(true);

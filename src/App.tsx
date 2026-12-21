@@ -4036,13 +4036,14 @@ export function App() {
         const tracked: SavedSheets = new Map(runs.map((r) => [r.piece.index, { file: r.c2d.name, min: r.c2d.time.total }]));
         const index = graph ? await addIndex(graph, cutTitle, all, toSave, tracked, sheets, sequence, runs) : undefined;
         const batch = index?.id;
-        // Beside each sheet's file, its page: the sheet on the bed with each part's tag, and what is cut.
-        const [{ sheetPdf }] = await Promise.all([import("./nesting/sheetPdf")]).catch(() => {
+        // Beside each sheet's file, its page (the sheet on the bed with each part's tag, and what is
+        // cut) and done.sh, which marks the folder done once the sheet is cut.
+        const [{ sheetPdf }, { doneScript }] = await Promise.all([import("./nesting/sheetPdf"), import("./io/sheetScripts")]).catch(() => {
           throw new Error("the sheet pages did not load. Reload and save again");
         });
         for (const r of runs) {
           const bytes = sheetPdf({ run: r, n: all, units: nestUnits, title: cutTitle, step: steps.get(r.piece.index)!, of: all.pieces.length, ...(batch ? { batch: batchCode(batch) } : {}), labels: false });
-          toSave.push({ kind: "sheetDoc", folder: folderOf(r), name: r.c2d.name.replace(/\.c2d$/i, ".pdf"), bytes });
+          toSave.push({ kind: "sheetDoc", folder: folderOf(r), name: r.c2d.name.replace(/\.c2d$/i, ".pdf"), bytes }, doneScript(folderOf(r)));
         }
         // Again from the message's buttons when the folder pick ends with no folder.
         const finish = async (host?: JobHost): Promise<void> => {
@@ -4053,6 +4054,8 @@ export function App() {
             track(tracked, batch, index?.run);
             const said = [jobSaySaved(job), "Toolpaths are set up: open each file, watch the simulation, save it there, then cut."];
             if (holeFiles.length) said.push("Run each sheet's screw holes file first.");
+            // A browser cannot mark a file it writes runnable; a .zip unpacks them ready.
+            if (job.how === "folder") said.push("To run done.sh, use chmod +x */*.sh once in CNC/.");
             const sawSheets = all.pieces.filter((p) => p.saw).length;
             if (sawSheets) said.push(`${sawSheets === 1 ? "1 sheet is" : `${sawSheets} sheets are`} for the track saw: CNC files saves their hand work list.`);
             setMessage({ text: said.join(" "), error: false });

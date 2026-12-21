@@ -168,7 +168,7 @@ export function sheetPdf(o: SheetPage): Uint8Array {
   const on = c2d.steps.filter((x) => x.enabled);
   const bits = on.filter((x, i) => i === 0 || on[i - 1].toolNumber !== x.toolNumber).map((x) => `#${x.toolNumber} ${x.bit}`);
   if (bits.length) f.para(`Bits: ${bits.join(", then ")}`, 10, { bold: true });
-  if (o.labels) f.para("./labels.sh opens this sheet's stickers for the B1 Pro.", 8.5, { rgb: MUTED });
+  f.para(`${o.labels ? "./labels.sh opens this sheet's stickers for the B1 Pro. " : ""}./done.sh marks this folder done once the sheet is cut.`, 8.5, { rgb: MUTED });
 
   // What comes first, when anything does.
   const tol = `${Number((THICKNESS_TOLERANCE * 1000).toFixed(2))} mm`;
