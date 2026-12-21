@@ -78,7 +78,7 @@ const MM = 0.001;
  *   name: string,
  *   width: number, height: number, depth: number,
  *   thickness: number, frontThickness: number, drawerThickness: number, backThickness: number,
- *   layout: Layout, shelves: number, shelfType: ShelfType, slotStep?: number, drawers: number, drawerFronts: DrawerFronts, drawerFront: number,
+ *   layout: Layout, shelves: number, shelfType: ShelfType, shelfPin?: "hillman" | "quarter" | "5mm" | "invalid", slotStep?: number, drawers: number, drawerFronts: DrawerFronts, drawerFront: number,
  *   top: Top, stretcher: number,
  *   grainDoors: Run, grainFronts: Run, grainSides: SideGrain, grainHidden: HiddenGrain, grainMatch: boolean,
  *   base: Base, toeKick: number, toeSetback: number,
@@ -361,6 +361,10 @@ const DOOR_ROOM = 3 * MM;
  * 37 and the 32 are Blum's Process 32 drawing ("Ø 5 typ.", "32 c. to c. typ.", "37"; BL-P32 p. 3,
  * docs/research/dado-vs-dowel-sources.md section 1). The 10 mm depth is derived from pin lengths (docs/research/joinery-sources.md
  * section 2); no maker's figure for it was found: a starting value. */
+/** Hillman 881486. The owner supplied the ¼ in bore and ⅜ in stem dimensions.
+ * Keep the existing 10 mm trial depth. See docs/research/joinery-sources.md.
+ * @param {Pick<Sizes, "shelfPin">} s */
+export const pinDiameter = (s) => s.shelfPin === "hillman" ? 6.25 : s.shelfPin === "quarter" ? 25.4 / 4 : PIN.dia;
 export const PIN = { dia: 5, depth: 10, setback: 37, pitch: 32 };
 /** Pin holes stop this far from the bottom and top of the space they serve. A starting value: no maker's or standard's figure was found (audit 2026-12-05). */
 const PIN_END = 64 * MM;
@@ -982,6 +986,8 @@ export function normalize(saved, metric) {
     trashUnit: pick("trashUnit", /** @type {const} */ (["built", "rv-4vlwcsc", "rv-4wcsc"])),
     bin: pick("bin", /** @type {const} */ (["rv35", "rv50", "rv27", "custom"])),
     shelfType: pick("shelfType", /** @type {const} */ (["fixed", "adjustable", "slots"])),
+    ...(s.shelfPin === undefined || s.shelfPin === "5mm" ? {} :
+      { shelfPin: s.shelfPin === "hillman" || s.shelfPin === "quarter" ? s.shelfPin : /** @type {const} */ ("invalid") }),
     // Only a cabinet with slots keeps their spacing: every other cabinet is stored as before.
     ...(s.shelfType === "slots" ? { slotStep: typeof s.slotStep === "number" && Number.isFinite(s.slotStep) ? s.slotStep : slotStepStart(metric) } : {}),
     drawerFronts: pick("drawerFronts", /** @type {const} */ (["equal", "graduated"])),
@@ -1412,6 +1418,8 @@ export function validate(s, metric) {
     if (t < 16 * MM - 1e-9) return "Use sides at least 16 mm thick for this TIP-ON adapter and its screws.";
     if (t - s.gap / 2 < (OVERLAY.base - OVERLAY.side) * MM + s.cupDistance - 1e-9) return "Reduce the boring distance or gap for the TIP-ON hinge’s 0 mm plate.";
   }
+  if (hasShelf && s.shelfType === "adjustable" && s.shelfPin !== undefined && s.shelfPin !== "5mm" && s.shelfPin !== "hillman" && s.shelfPin !== "quarter")
+    return "Select a shelf pin size in Construction.";
   // Shelf pins are drilled whenever shelves are adjustable, hardware or not.
   if (hasShelf && s.shelfType === "adjustable" && !(t - PIN.depth * MM >= WEB - 1e-9)) return `Shelf pin holes are ${PIN.depth} mm deep: adjustable shelves need cabinet stock at least ${PIN.depth + 3} mm thick, for 3 mm of wood behind each hole. Use fixed shelves, or thicker stock.`;
   if (s.hardware) {
@@ -3250,7 +3258,7 @@ function build(s, metric) {
     const front = PIN.setback * MM;
     const rear = front + Math.floor((shelfDepth - 2 * front) / pitch + 1e-9) * pitch;
     const ys = rear > front ? [front, rear] : [front];
-    const r = (PIN.dia * MM) / 2;
+    const r = (pinDiameter(s) * MM) / 2;
     const full = s.lineBoring === "full";
     /** @type {number[]} */
     let pinZs;
@@ -3317,7 +3325,7 @@ function build(s, metric) {
       below = best + r + t;
     });
     const span = full ? `the full height, the lowest ${LINE_BORE.bottom} mm above the bottom of the box and none nearer the top than ${LINE_BORE.top} mm (Blum Process 32's rule)` : `${2 * PIN_REACH + 1} around each shelf`;
-    note("Sides", `Shelf pin holes, ${ys.length === 2 ? `rows ${mm(front)} and ${mm(rear)} mm` : `a row ${mm(front)} mm`} from the front, ${span}, ${PIN.pitch} mm apart: ${made}${missed ? ` (${missed} left out where a hinge plate, runner or joint is)` : ""}`, `${PIN.dia} mm`, `${PIN.depth} mm`, "CNC");
+    note("Sides", `Shelf pin holes, ${ys.length === 2 ? `rows ${mm(front)} and ${mm(rear)} mm` : `a row ${mm(front)} mm`} from the front, ${span}, ${PIN.pitch} mm apart: ${made}${missed ? ` (${missed} left out where a hinge plate, runner or joint is)` : ""}`, `${pinDiameter(s)} mm`, `${PIN.depth} mm`, "CNC");
   }
 
   // --- a filler's screw holes: through the side near its front edge, into the middle of the filler's edge (trimsizes.js FILLER_SCREW) ---
@@ -3440,7 +3448,7 @@ function build(s, metric) {
     // Loose shelves on pins, a sliver narrower than the opening so they lift out, each resting
     // on its pins (placed with the pin holes).
     shelfZs.forEach((z, i) => {
-      add("Shelf", carcassName, [shopDown(innerW - 2 * PANEL_GAP, step), shelfDepth - shelfFront, t], [], [], { at: [t + PANEL_GAP + spare(innerW - 2 * PANEL_GAP), shelfFront, rests[i] ?? z], name: `Shelf ${i + 1}` }, [{ item: HARDWARE.shelfPin, qty: 4, unit: "each" }], edgesIn(bandShelves, ["front"]));
+      add("Shelf", carcassName, [shopDown(innerW - 2 * PANEL_GAP, step), shelfDepth - shelfFront, t], [], [], { at: [t + PANEL_GAP + spare(innerW - 2 * PANEL_GAP), shelfFront, rests[i] ?? z], name: `Shelf ${i + 1}` }, [s.shelfPin === "hillman" || s.shelfPin === "quarter" ? { item: "Hillman ¼″ nickel shelf pins", sku: "881486", qty: 4, unit: "each" } : { item: HARDWARE.shelfPin, qty: 4, unit: "each" }], edgesIn(bandShelves, ["front"]));
     });
   }
   if (s.panSide) {
