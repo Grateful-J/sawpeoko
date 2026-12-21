@@ -9,6 +9,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 - A cabinet with a filler has **Drill the fillers' screw holes** under Ends, fillers and openings. With it on, the router drills 5 mm holes through the cabinet's side, in line with the middle of the filler's edge: two up to 24 in of filler, three up to 36 in, four above. The filler is screwed on from inside the cabinet with #8 x 1 1/4 in screws, which are on the shopping list. It is on for the first filler you add to a cabinet; a cabinet made before is unchanged until you tick it. A hole bit whose flutes are shorter than the side is thick (a 1/8 in down-cut with 15 mm of flute in a 3/4 in side) bores them part way, in the right place, and the job sheet and the step say to drill them through by hand, as for pull holes. Slots too close together to leave wood for a screw are refused. Not cut yet.
 - The assembly sheet and the phone say how a filler goes on: clamped flush with the front and screwed from inside, in place of "See By hand".
 
+### Changed (Plugins can no longer save .svg files, 2026-12-20)
+
+- **Breaking for plugins:** `file.save` refuses a name ending in .svg or .svgz, as it refuses .html. An .svg can carry script that runs when it is opened from Downloads. A plugin that saved a drawing as .svg saves it as .dxf or .pdf instead. The app's own SVG exports are unchanged, and the plugins that come with the app never saved one.
+
 ### Added (Broken on a phone, recut in one press, 2026-12-20)
 
 - A piece a phone marked Broken has **Recut** beside it in Shop Mode's phone reports. One press puts it in the recut queue, the same as marking it failed in Progress. It is offered once the piece's sheet is confirmed cut; before that the line names the sheet to confirm. The header's count leaves out pieces already queued.

@@ -1,0 +1,107 @@
+# What the owner has decided
+
+**Read this before you ask the owner anything.** If the answer is here, do not ask again: build to it. If the owner decides something new, add it here the same day, with the date, in the pull request that acts on it.
+
+Each line is a decision the owner made, in their words where they are short. "My reading" marks what an agent took from their words and they have not confirmed.
+
+Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
+
+## The rule above the others
+
+- **Every piece is made by a cabinet setting, cut and drilled on the CNC, with how it attaches.** "Just drawing it in cad does me no good, if I dont know how it attaches, or how it is assembled." "I want 99.99% of this to be cut and planned on the CNC." (2026-12-20)
+- **By hand, two things only:** a piece too big for the 48 x 48 in bed (track saw), and laminating a face that is seen. (2026-12-20)
+- **Nothing is hand-drawn.** A loose rectangle in a kitchen is a defect. If no setting makes a piece, the setting is the work. The assembly check lists such pieces under **Manual fit**; a kitchen is not ready while that list has anything in it. (2026-12-20)
+- **Never a flip.** Every cut on a part is from one face. "I absolutely positively do not want to have to flip it." (2026-12-13)
+- **Nothing made up.** Joints, gaps and holes come from a source the owner can see, or are asked first with a picture. No joinery code before the research is read. (2026-12-13)
+- **A design choice is asked first, with a picture, not told afterwards.** (2026-12-20, after 13 cabinets were given 3/4 in backs nobody asked for)
+
+## How a cabinet is built
+
+- **Carcass joint:** blind dados, glued, held with clamps or brads. Screws in a dado are not the default. (2026-12-13)
+- **Backs:** 1/4 in, in a groove, the cabinet hung on its nailers. Every cabinet, uppers and shallow bar cabinets too. (2026-12-20: "I thought the backs were all 1/4 and we fasten via nailers?")
+- **The groove for a thin back:** "choose the largest bit possible that keeps the fits accurate and easy to assemble." The owner has a 1/8 in and a 1/16 in down-cut for this. (2026-12-20)
+- **Drawer and tray boxes:** the original box: walls butted between the sides, bottom in blind grooves. "The drawer box should be made with blind dados, so that I can easily CNC it." (2026-12-20) The **step in the sides** was built and turned down for machine time: "thats hours of extra machine time." (2026-12-13) My reading: "blind dados" here is the bottom's stopped groove, not a corner joint.
+- **Drawer faces:** fixed to the box through holes the CNC drills (**Match drawer faces**). (2026-12-20, not cut yet)
+- **Edge pulls (Goldenwarm, 128 mm):** "the shallow depth goes inside, and the deep handle goes on the outside of the drawer face." (2026-12-20)
+- **Fillers and end panels:** real parts of the cabinet beside them, with their screw holes drilled on the CNC, to "whatever is the industry standard". (2026-12-20)
+- **Hardware holes are on by default** once a hole pattern has passed on scrap. Find the maker's drawing before saying "by hand". (2026-12-16)
+- **Base:** ladder bases of 2x4 lumber, no toe kicks, project-wide. (2026-12-03)
+- **A cabinet's typed width is its finished width**, laminate included. Depth is the box. (in [AGENTS.md](../AGENTS.md))
+- **The floor is the ladder's top or 0**, never a height someone clicked. (2026-12-05)
+
+## Stock and finish
+
+- **Boxes:** prefinished 3/4 in birch. **Doors and drawer faces:** bought already laminated on both faces. (2026-12-16)
+- **Laminate by hand:** on sides a client sees and on the uppers' bottoms, after the box is square. Never the tops. From 4 x 10 ft sheets, glued on and flush trimmed; there is no matching edge band. (2026-12-13)
+- **Drawer and tray box sheet: 5/8 in**, bought for these boxes. (2026-12-20; caliper reading still wanted)
+- **Measured sheets** are in [AGENTS.md](../AGENTS.md) and [HARDWARE-TESTS.md](HARDWARE-TESTS.md#v20-stock). Never assume a nominal thickness.
+- **Grain is free by default:** parts turn to fit, to use the fewest sheets. (2026-12-15)
+
+## The machine, bits and holding
+
+- **Machine:** Shapeoko 5 Pro 4 x 4, VFD spindle. Sheets are 48 x 48 in.
+- **Largest bit that works, fewest bit changes.** The 1/8 in bit only for fine detail a client sees, or where a 1/4 in bit does not fit. (2026-11-29, 2026-12-04)
+- **The owner's 1/4 in bit is the Carbide #201**, an up-cut. Do not ask again whether they own a 1/4 in bit. (2026-12-05)
+- **Small bits in hand:** 1/8 in down-cut and 1/16 in down-cut. (2026-12-20)
+- **Say the machine time and the bit before proposing a cut change.** More time needs the owner's yes first. (2026-12-13)
+- **Nesting:** fewest sheets and loads first; never less than 1/2 in at a sheet's edge, because a sheet can sit 1/2 in out of square. (2026-11-30)
+- **Holding:** tabs by default. (2026-12-15, not cut yet)
+- **The thin skin left under outlines** is cleaned up with a flush-trim bit. The files go 0.5 mm past the sheet; do not raise it. (2026-11-30)
+- **No scrap in hand yet** (2026-12-20): a scrap trial cannot be asked for until there is.
+
+## Hardware in hand
+
+- 70 Blum 71B3550 hinges and 70 173L8100 plates; 18 pairs of TANDEM 563H5330B 21 in runners; 18 T51.1901 locking devices each hand; one Rev-A-Shelf Value Line 4VLWCSC-1550DM-1 waste pull-out. (2026-12-03, in [ROADMAP.md](ROADMAP.md))
+- **Install screws:** 100 #8 x 2 1/2 in washer-head cabinet screws. (2026-12-20)
+- **Turntable bearings:** Triangle flat square lazy Susan, 6 in, 5/16 in thick, 500 lb, from Woodcraft. No drawing came with them. (2026-12-20)
+
+## Screens, words and pictures
+
+- **Short screens:** a few words, the control and the answer first, reasons under "Why?". Fix a layout in place of warning about it; one button when the app knows the fix. (in [AGENTS.md](../AGENTS.md))
+- **Set once per project**, with an override on the cabinet. A new option is a choice in a list that exists, not a new menu. (2026-12-05)
+- **One flow, no menu inside a menu.** Buttons for one job sit together where you click. (2026-12-05)
+- **On a phone, pictures first:** where the part goes, then the step, one line of words, the rest folded. "Its a phone its meant to be concise." (2026-12-19)
+- **Every part in the catalogue has a phone picture and step by step.** (2026-12-20)
+- **Hardware instructions are too wordy:** simplify them. (2026-12-20)
+- **Plain shop words.** "Front wall of the drawer box", not "sub-front". Show the whole part first, then a close-up. Research keys stay in `docs/research`, never on a screen. (2026-12-13)
+- **When waiting on the owner, say exactly what is needed:** the action, the path, the steps, what right looks like, what to send back.
+
+## Phones and Home Assistant
+
+- A scan opens **the part's card**, with its status and a note. (2026-12-18)
+- **A phone's Broken puts the piece in the recut queue.** (2026-12-20; built as one press at the computer. The owner may still ask for automatic.)
+- **One Home Assistant release when all the fixes are in**, not one per fix. (2026-12-20)
+- **No test or preview server is left running** after a job.
+
+## Plugins
+
+- **A plugin may not save an .svg file.** (2026-12-20)
+
+## The kitchen being built (V24)
+
+The questions these answer, with pictures, are in the owner's `Kitchen-V24-questions/questions.md`. Their answers, 2026-12-20:
+
+| # | About | Decided |
+|---|---|---|
+| 1 | Backs on the 13 cabinets that had none | 1/4 in in a groove, on nailers |
+| 2 | Filler screw holes | drilled on the CNC, to the industry's standard |
+| 3 | The 6 1/2 in space behind the dishwasher end | closed: E1 is made deeper. "Id rather have the usable space." Nothing is in the space; the pipes come in to the right of the dishwasher |
+| 4 | The panel beside the range | the whole panel if the countertop needs it for support, otherwise a 4 in filler |
+| 5 | The cabinet over the microwave (O1) | nailers at the top and above the open bay, a 1/4 in back behind the storage only |
+| 6 | Drawer faces on C1, C2, F1 | holes on the CNC; the box as in "How a cabinet is built" |
+| 7 | Drawer and tray sheet | 5/8 in |
+| 8 | Turntable bearing | the Triangle 6 in bearing above |
+| 9 | Install screws on the shopping list | yes, the #8 x 2 1/2 in washer-heads |
+| 10 | Plugins saving .svg | refused |
+
+## Still wanted from the owner
+
+Ask for these once, exactly, and tick them off here when they come:
+
+- [ ] Caliper reading of the **5/8 in box sheet**, in three places.
+- [ ] What "( measure here: )" in answer 3 was meant to be.
+- [ ] Where the **outlet and the duct** are behind O1: the height of the bottom of each above the floor.
+- [ ] The **turntable bearing's holes**, if no maker's drawing is found: plate size, hole spacing on each plate, thickness.
+- [ ] Their look at the **phone cards on a real phone**.
+- [ ] **Bit change time** with the spindle (the app starts at 4 minutes, a guess).
+- [ ] The window trim's width beside P1, and that the two blocks are in the wall behind it.

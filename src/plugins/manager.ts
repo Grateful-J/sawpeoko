@@ -73,8 +73,8 @@ export type DialogRequest =
 
 /**
  * Lane 17: file names a plugin may not save, by their last extension: programs, scripts,
- * shortcuts and pages a double-click would run (Windows, macOS, Linux and the browser).
- * A plugin's report is .md, .csv, .txt, .json, .svg, .dxf, .pdf ...; nothing it needs ends
+ * shortcuts, and pages and pictures a double-click would run (Windows, macOS, Linux and the browser).
+ * A plugin's report is .md, .csv, .txt, .json, .dxf, .pdf ...; nothing it needs ends
  * in one of these.
  */
 export const BLOCKED_SAVE_EXTENSIONS = new Set([
@@ -82,8 +82,8 @@ export const BLOCKED_SAVE_EXTENSIONS = new Set([
   ".exe", ".com", ".scr", ".pif", ".cpl", ".msi", ".msp", ".msc", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".ps1xml", ".vbs", ".vbe", ".js", ".jse", ".mjs", ".cjs", ".wsf", ".wsh", ".wsc", ".hta", ".lnk", ".url", ".scf", ".reg", ".inf", ".dll", ".sys", ".appx", ".appxbundle", ".msix", ".msixbundle", ".appref-ms", ".application", ".gadget", ".chm", ".settingcontent-ms",
   // macOS and Linux programs, packages and launchers
   ".app", ".command", ".pkg", ".dmg", ".sh", ".bash", ".zsh", ".csh", ".ksh", ".fish", ".run", ".desktop", ".deb", ".rpm", ".appimage", ".so", ".dylib", ".workflow", ".terminal",
-  // Cross-platform runtimes and pages that run script when opened
-  ".jar", ".jnlp", ".py", ".pyw", ".pl", ".rb", ".php", ".apk", ".html", ".htm", ".xhtml", ".shtml", ".mht", ".mhtml", ".xht",
+  // Cross-platform runtimes, and pages and pictures that run script when opened
+  ".jar", ".jnlp", ".py", ".pyw", ".pl", ".rb", ".php", ".apk", ".html", ".htm", ".xhtml", ".shtml", ".mht", ".mhtml", ".xht", ".svg", ".svgz",
 ]);
 
 /** Lane 16: the network answer a plugin may receive, and how much it may download a minute. */
