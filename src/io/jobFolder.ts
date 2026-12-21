@@ -59,7 +59,7 @@ export function cutSteps(pieces: readonly { index: number }[], sequence?: readon
   return steps;
 }
 
-/** What done.sh puts in front of a sheet's folder once it is cut: Finder sorts it after the rest. */
+/** What Mark done.command puts in front of a sheet's folder once it is cut: Finder sorts it after the rest. */
 export const DONE_PREFIX = "zDONE-";
 
 /** "07 - S24 - 5.60 mm": a sheet's folder, its step first (padded so they sort in cut order), then

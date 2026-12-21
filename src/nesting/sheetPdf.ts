@@ -21,7 +21,7 @@ export interface SheetPage {
   of: number;
   /** The export's batch code, as the stickers print it ("4187E52E"). */
   batch?: string;
-  /** The folder has this sheet's stickers and labels.sh. */
+  /** The folder has this sheet's stickers and Print labels.command. */
   labels: boolean;
 }
 
@@ -168,7 +168,7 @@ export function sheetPdf(o: SheetPage): Uint8Array {
   const on = c2d.steps.filter((x) => x.enabled);
   const bits = on.filter((x, i) => i === 0 || on[i - 1].toolNumber !== x.toolNumber).map((x) => `#${x.toolNumber} ${x.bit}`);
   if (bits.length) f.para(`Bits: ${bits.join(", then ")}`, 10, { bold: true });
-  f.para(`${o.labels ? "./labels.sh opens this sheet's stickers for the B1 Pro. " : ""}./done.sh marks this folder done once the sheet is cut.`, 8.5, { rgb: MUTED });
+  f.para(`${o.labels ? "Double-click Print labels for this sheet's B1 Pro stickers. " : ""}Once the sheet is cut, double-click Mark done.`, 8.5, { rgb: MUTED });
 
   // What comes first, when anything does.
   const tol = `${Number((THICKNESS_TOLERANCE * 1000).toFixed(2))} mm`;

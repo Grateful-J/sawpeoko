@@ -550,7 +550,7 @@ test("from the sidebar, each sheet's folder holds the stickers Shop Mode prints,
     const dir = f.path.slice(0, -f.name.length);
     const html = files.find((x) => x.path === dir + "Labels - B1 Pro.html")!.bytes.toString("utf8");
     const rows = [...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => ({ png: m[1], ref: m[2].split(" · ")[0] }));
-    expect(files.find((x) => x.path === dir + "labels.sh")).toBeTruthy();
+    expect(files.find((x) => x.path === dir + "Print labels.command")).toBeTruthy();
     // Drawn on the roll Shop Mode last used, and each one a part the server has a card for.
     expect(html).toContain('data-roll="50"');
     expect(rows.length).toBeGreaterThan(0);

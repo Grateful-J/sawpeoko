@@ -75,7 +75,7 @@ describe("the job's layout", () => {
     expect(folder).toBe("07 - S24 - 5.60 mm");
     expect(jobPath({ kind: "sheet", name: "S24 - 5.60 mm.c2d", folder })).toEqual(["CNC", "07 - S24 - 5.60 mm", "S24 - 5.60 mm.c2d"]);
     expect(jobPath({ kind: "screwHoles", name: "S24 - 5.60 mm - screw holes.c2d", folder })).toEqual(["CNC", folder, "S24 - 5.60 mm - screw holes.c2d"]);
-    expect(jobPath({ kind: "sheetDoc", name: "done.sh", folder })).toEqual(["CNC", folder, "done.sh"]);
+    expect(jobPath({ kind: "sheetDoc", name: "Mark done.command", folder })).toEqual(["CNC", folder, "Mark done.command"]);
     // Padded to the count, so Finder and ls both list them in cut order; done ones sort last.
     expect(sheetFolderName(1, 9, "a.c2d")).toBe("01 - a");
     expect(sheetFolderName(7, 120, "a.c2d")).toBe("007 - a");
@@ -171,14 +171,14 @@ describe("a job saved as one .zip", () => {
     let saved: Uint8Array | null = null;
     const files: JobFile[] = [
       { kind: "sheet", name: "S1.c2d", bytes: enc("c2d"), folder: "01 - S1" },
-      { kind: "sheetDoc", name: "done.sh", bytes: enc("#!/bin/bash"), folder: "01 - S1", mode: 0o755 },
+      { kind: "sheetDoc", name: "Mark done.command", bytes: enc("#!/bin/bash"), folder: "01 - S1", mode: 0o755 },
     ];
     await saveJob("Kitchen", DAY, files, host(null, { saveZip: async (_, bytes) => ((saved = bytes), true) }));
     const zip = unzipSync(saved!);
     expect(dec(zip["Kitchen 2026-12-03/CNC/01 - S1/S1.c2d"])).toBe("c2d");
     // The central directory, read by hand: who made each entry, and its external attributes.
     const made = centralDirectory(saved!);
-    expect(made.get("Kitchen 2026-12-03/CNC/01 - S1/done.sh")).toEqual({ os: 3, mode: 0o100755 });
+    expect(made.get("Kitchen 2026-12-03/CNC/01 - S1/Mark done.command")).toEqual({ os: 3, mode: 0o100755 });
     expect(made.get("Kitchen 2026-12-03/CNC/01 - S1/S1.c2d")).toEqual({ os: 0, mode: 0 });
   });
 

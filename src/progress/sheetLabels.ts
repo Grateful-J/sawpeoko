@@ -10,7 +10,7 @@ import { printFile } from "./printFile";
 import type { CutLog } from "./record";
 import { ticket, type Ticket } from "./tickets";
 
-/** The page's name in the sheet's folder; labels.sh opens it. */
+/** The page's name in the sheet's folder; Print labels.command opens it. */
 export const LABELS_PAGE = "Labels - B1 Pro.html";
 
 /** The stickers of each of this export's sheets with a file, by the sheet's number, in the order the

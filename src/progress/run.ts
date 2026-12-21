@@ -39,7 +39,7 @@ export async function inspectFolder(log: CutLog, input: File[]) {
   if (data?.version !== 1 || !isBatch(data?.id) || !expected.length) throw new Error("Wrong batch. Choose the folder saved with this project.");
   const rows: string[] = [];
   for (const s of expected) {
-    // In CNC/, or in the sheet's own folder there, whatever that folder is called now (done.sh renames it).
+    // In CNC/, or in the sheet's own folder there, whatever that folder is called now (Mark done.command renames it).
     const keys = [...files.keys()].filter(k => {
       const at = k.split("/");
       return at[0] === "CNC" && at[at.length - 1] === s.file && (at.length === 2 || at.length === 3);
