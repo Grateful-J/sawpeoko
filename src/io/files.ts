@@ -466,13 +466,15 @@ export function download(name: string, bytes: Uint8Array, mime: string): void {
     );
 }
 
-/** Files as one .zip, each under its own name (a second of the same name gets " (2)"). */
-export function zipFiles(files: readonly { name: string; bytes: Uint8Array }[]): Uint8Array {
-  const entries: Record<string, Uint8Array> = {};
+/** Files as one .zip, each under its own name (a second of the same name gets " (2)"). `mode`:
+ * Unix permissions to keep (0o755: a script Finder's Archive Utility unpacks ready to run). */
+export function zipFiles(files: readonly { name: string; bytes: Uint8Array; mode?: number }[]): Uint8Array {
+  const entries: Record<string, Uint8Array | [Uint8Array, { os: number; attrs: number }]> = {};
   for (const f of files) {
     let name = f.name;
     for (let k = 2; name in entries; k++) name = f.name.replace(/(\.[^.]*)?$/, ` (${k})$1`);
-    entries[name] = f.bytes;
+    // A regular file (0o100000) with its permissions, in the top half of the external attributes.
+    entries[name] = f.mode === undefined ? f.bytes : [f.bytes, { os: 3, attrs: ((0o100000 | (f.mode & 0o777)) << 16) >>> 0 }];
   }
   return zipSync(entries, { level: 6 });
 }

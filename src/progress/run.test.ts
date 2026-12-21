@@ -24,6 +24,10 @@ it("checks file bytes against the project, including when someone edits both the
   expect((await check(index(batch),ok)).rows).toEqual(["2.c2d · Original", "3.c2d · Missing"]);
   expect((await check(index(batch),file("CNC/2.c2d",new Uint8Array([0])))).rows[0]).toContain("Changed");
   await expect(check(index(batch),ok,ok)).rejects.toThrow(/one folder/);
+  // In the sheet's own folder, whatever done.sh renamed it to; not two copies, not deeper.
+  expect((await check(index(batch),file("CNC/03 - 2/2.c2d",bytes),file("CNC/zDONE-02 - 3/3.c2d",new Uint8Array([0])))).rows).toEqual(["2.c2d · Original", "3.c2d · Changed · review CAM edits"]);
+  expect((await check(index(batch),ok,file("CNC/zDONE-03 - 2/2.c2d",bytes))).rows[0]).toBe("2.c2d · In 2 folders · keep one");
+  expect((await check(index(batch),file("CNC/a/b/2.c2d",bytes))).rows).toEqual(["2.c2d · Missing", "3.c2d · Missing", "CNC/a/b/2.c2d · Outside active plan"]);
   await expect(check(index(batch.replace("a","b")),ok)).rejects.toThrow(/batch/i);
 });
 
