@@ -8,6 +8,10 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 - A corner upper or a void filler now has a phone card like any other cabinet: scan one of its parts and the card shows where the part goes, seen from above with the front at the bottom, and its build steps in the sheet's own words, each with a picture of the pieces that step puts in. Before, a scanned part of one showed no assembly at all. Nothing cut changed.
 
+### Changed (By-hand steps say how, 2026-12-20)
+
+- A step for a piece fixed by hand (a blind corner's stile and panel, a farmhouse sink's posts and rails, tray runner strips, a microwave's rails and side strips, an end panel, a toe kick skin) says how it attaches in a line or two, on the assembly sheet and on the phone, in place of "See By hand on this cabinet's first page". The words are the cabinet's own by-hand note, shortened. A left and a right end panel each get their own step. Nothing cut changed.
+
 ### Changed (Shorter hardware instructions, 2026-12-20)
 
 - Every hardware guide, on the assembly sheets and on the phone, says each step in a few words: at most five steps of at most twelve words. The rare cases (no holes drilled, an inset door, Blum's European parts) and the adjustment ranges are under "About it". No number or part changed, and no screw: a few screw lines lost words that said where else to look.
