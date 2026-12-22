@@ -2,7 +2,8 @@
 // stickers Shop Mode prints for that sheet, made from the record the export is about to write, as a
 // B1 Pro print page that opens from disk (printFile.ts). In a Home Assistant sidebar set to send
 // cards, each QR opens the part's card on that server. The roll and layout are the job's on the
-// server, else the ones last used in Shop Mode here, which the export then saves for the job.
+// server, else the ones last used in Shop Mode here, which the export then saves for the job. Each
+// page also carries the stickers drawn for the other roll, so the roll in the printer is the one used.
 import type { Units } from "../nesting/format";
 import { lastLayout, readLayout, renderLabel, rolls, type Roll } from "./b1Label";
 import { findShop, sidebarLink, type Shop } from "./phones";
@@ -37,6 +38,9 @@ export interface SheetLabels {
   idFirst: boolean;
   /** The server holds this roll and layout for the job: nothing to save. */
   kept: boolean;
+  /** The roll and layout were chosen (the server's or Shop Mode's here), not the first choice by default:
+   * only a chosen one is saved for the job. */
+  chosen: boolean;
 }
 
 /** Every page, drawn as Shop Mode draws them. Needs the page's canvas: the export runs in the app. */
@@ -52,13 +56,14 @@ export async function sheetLabels(plan: CutLog, batch: string, units: Units): Pr
   const pages = new Map<number, Uint8Array>();
   const missed: SheetLabels["missed"] = [];
   for (const [no, rows] of sheetTickets(plan, batch)) {
-    const draw = (i: number) => ({ title: [rows[i].ref, rows[i].p.cab, rows[i].p.name].filter(Boolean).join(" · "), canvas: renderLabel(rows[i], units, link, roll, idFirst) });
+    const on = (r: Roll) => (i: number) => ({ title: [rows[i].ref, rows[i].p.cab, rows[i].p.name].filter(Boolean).join(" · "), canvas: renderLabel(rows[i], units, link, r, idFirst) });
+    const also = rolls.filter((r) => r.across !== roll.across).map((r) => ({ roll: r, draw: on(r) }));
     // One sticker that cannot be drawn leaves that sheet without its page, not the job without its files.
     try {
-      pages.set(no, await printFile(roll, rows.length, draw, 0));
+      pages.set(no, await printFile(roll, rows.length, on(roll), 0, also));
     } catch (e) {
       missed.push({ no, why: e instanceof Error ? e.message : String(e) });
     }
   }
-  return { pages, missed, link, shop, roll, idFirst, kept: !!saved };
+  return { pages, missed, link, shop, roll, idFirst, kept: !!saved, chosen: !!layout };
 }

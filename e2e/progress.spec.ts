@@ -273,8 +273,13 @@ test("indexed jobs identify the export while preserving the actual CNC files", a
         // Beside it, the stickers Shop Mode prints for this sheet: one per part, by batch, sheet and tag.
         const dir = saved.path.slice(0, -f.name.length);
         const page = indexed.find((x) => x.path === dir + "Labels - B1 Pro.html")!.bytes.toString("utf8");
-        const titles = [...page.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1].split(" · ")[0]);
+        // The list shown first; the same stickers drawn for the other roll wait, hidden, after it.
+        const [shown, ...others] = page.split("</select>").slice(0, -1);
+        const titles = [...shown.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1].split(" · ")[0]);
         expect(titles).toEqual(placed.placements.map((q) => `${code} S${sheet.no} #${q.tag}`));
+        const roll = /<body data-roll="(\d+)">/.exec(page)![1];
+        expect(others.map((o) => /<select[^>]* hidden=""[^>]* data-roll="(\d+)"/.exec(o)?.[1])).toEqual([roll === "50" ? "40" : "50"]);
+        expect([...others[0].matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1].split(" · ")[0])).toEqual(titles);
         expect(indexed.find((x) => x.path === dir + "Print labels.command")!.bytes.toString("utf8")).toContain("Labels - B1 Pro.html");
         expect(page).toContain("Connect USB");
       }
