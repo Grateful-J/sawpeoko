@@ -4,6 +4,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Home Assistant 2026.12.21.2139
+
 - A sheet with an opening cut through a part (the sink base's service opening) now says so before the cut: the opening's middle is cut free with no tabs, its size, and to screw or tape it down first. The sheet's page draws it dashed and the run sheet's map dotted. Before, neither showed it, and both said to keep screws out of the part. The Carbide Create files are unchanged, and a sheet with no opening reads as it did.
 
 - Assembly checks verify corner placement and drawer pilots, honor explicitly checked waste kits, and show layout notes from the project. Refrigerator headroom is checked as a minimum.
