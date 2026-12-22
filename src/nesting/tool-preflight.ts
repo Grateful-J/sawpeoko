@@ -1,4 +1,4 @@
-import { layerJob } from "../cam/layers";
+import { drillsInC2d, layerJob } from "../cam/layers";
 import { COMPACT_ROUTER } from "../cam/data";
 import { defaultBits } from "../cam/project";
 import type { Tool } from "../cam/tools";
@@ -25,7 +25,7 @@ interface BitNeeds {
 
 /** `stops`: a cut the feeds say never to make (an up-cut on a finished face) counts as wrong with its layer. Carbide Create files
  * are refused for one; the DXF carries no feeds and only prints it. */
-type Options = { profiles?: boolean; bits?: readonly SheetBits[] | null; stops?: boolean };
+type Options = { c2d?: boolean; profiles?: boolean; bits?: readonly SheetBits[] | null; stops?: boolean };
 
 /** Whether CNC setup knows all it must about a bit before it cuts, and there is a collet for it. */
 const ready = (t: Tool, shop: Shop) =>
@@ -105,8 +105,8 @@ export function bitFixes(problems: readonly NestProblem[]): { names: string; job
 
 /** The bits to put in place of those a Carbide Create file was refused for, as one line's button; none when no bit of yours will do. */
 export function stoppedBits(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units): Pick<NestProblem, "bits"> {
-  const { failing } = scan(n, measured, shop, units, { profiles: true, stops: true });
-  const bits = failing.size ? swaps(n, measured, shop, units, { profiles: true }, failing) : null;
+  const { failing } = scan(n, measured, shop, units, { profiles: true, stops: true, c2d: true });
+  const bits = failing.size ? swaps(n, measured, shop, units, { profiles: true, c2d: true }, failing) : null;
   return bits?.length ? { bits } : {};
 }
 
@@ -125,7 +125,13 @@ function scan(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Unit
       if (n.settings.blank && piece.kind==="sheet" && !(tool?.diameter && tool.diameter<=n.settings.blank.bit+1e-9))
         return { bits: new Map(), out: [{kind:"sheetcheck",tag:pieceNumber(piece),name:layer.name,text:"Check this cutter and reapply Project setup to reserve room for all bits."}], failing: new Set(layer.kind ? [layer.kind] : []), reserve: true };
       const width = layer.narrowest?.width ?? Math.max(piece.length, piece.width) + 1;
-      const depth = layerJob(layer.name)?.depth ?? piece.thickness + 0.0005;
+      const job = layerJob(layer.name);
+      const depth = job?.depth ?? piece.thickness + 0.0005;
+      // planCut drills these straight down. Require the actual bore, not merely its
+      // rounded layer name (a 3.175 mm pilot is named D3.18MM). DXF still pockets.
+      const drill = !!options.c2d && layer.kind === "hole" && !layer.flip && !!job?.hole &&
+        !!layer.narrowest && !layer.narrowest.approx && !!tool?.diameter &&
+        Math.abs(tool.diameter - width) <= 1e-9 && drillsInC2d(tool.diameter * 1000, job.hole.diameter * 1000);
       if (!tool) reasons.push("no bit chosen: choose a bit in CNC setup");
       else {
         const own = tool.confirmedOwned !== true;
@@ -144,12 +150,12 @@ function scan(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Unit
           b.sheets.add(index);
           bits.set(tool.id, b);
         }
-        if (layer.fits !== true) reasons.push(tool.diameter == null ? `${tool.name}'s diameter is unknown` : `${tool.name} does not fit`);
-        const match = findPocketCutters({ width, depth }, [{ ...tool, confirmedOwned: true }], shop.collets ?? null);
+        if (!drill && layer.fits !== true) reasons.push(tool.diameter == null ? `${tool.name}'s diameter is unknown` : `${tool.name} does not fit`);
+        const match = findPocketCutters({ width, depth, drill }, [{ ...tool, confirmedOwned: true }], shop.collets ?? null);
         // The matcher also rejects malformed dimensions and collet lists.
         if (!match.found && !reasons.length && !own && !short && !collet) reasons.push("its size or the collet sizes are incomplete");
       }
-      if (options.stops) reasons.push(...layer.warnings.filter((w) => w.level === "stop" && w.id !== "rpm-range").map((w) => w.text));
+      if (options.stops) reasons.push(...layer.warnings.filter((w) => w.level === "stop" && w.id !== "rpm-range" && !(drill && w.id === "hole-size")).map((w) => w.text));
       if (layer.narrowest?.approx) reasons.push("width is approximate: check it in CAM");
       if (!reasons.length) continue;
       if (layer.kind) failing.add(layer.kind);
@@ -167,7 +173,7 @@ function scan(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Unit
  * bit, with the deepest cut it must reach, not once for every layer of every sheet it cuts. What
  * is wrong with one layer (no bit, a bit that does not fit) is said for that layer.
  */
-export function cncToolProblems(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, options: { profiles?: boolean; bits?: readonly SheetBits[] | null } = {}): NestProblem[] {
+export function cncToolProblems(n: Nesting, measured: MeasuredNest | null, shop: Shop, units: Units, options: Omit<Options, "stops"> = {}): NestProblem[] {
   const { bits, out, reserve } = scan(n, measured, shop, units, options);
   if (reserve) return out;
   // One line a bit, first: what to tick and type for it in CNC setup > Bits.

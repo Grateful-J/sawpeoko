@@ -32,6 +32,27 @@ function setup() {
 }
 
 describe("export checks the assigned shop tools", () => {
+  it.each([5, 13.65])("checks a measured 1/8 inch pilot at %s mm as a drill only for Carbide Create", (depth) => {
+    const { n, m, shop, f } = setup();
+    f.drills[0] = { ...f.drills[0], diameter: 3.175 * mm, through: false, depth: depth * mm };
+    const run = () => cncToolProblems(n, m, shop, "half_mm", { c2d: true });
+    expect(cncToolProblems(n, m, shop, "half_mm")).toContainEqual(expect.objectContaining({ name: expect.stringMatching(/^DRILL_D3\.18MM/) }));
+    expect(run()).toEqual([]);
+    const pilot = { ...shop.tools[0], id: "pilot", name: "Pilot cutter" };
+    shop.tools.push(pilot);
+    shop.jobs.tools.hole = pilot.id;
+    pilot.diameter = 3.18 * mm; // same rounded layer name, wider than the measured hole
+    expect(run()).toContainEqual(expect.objectContaining({ text: expect.stringContaining("does not fit") }));
+    pilot.diameter = 3.175 * mm;
+    pilot.cuttingLength = (depth - 0.1) * mm;
+    expect(run()).toContainEqual(expect.objectContaining({ text: expect.stringContaining("cutting length") }));
+    pilot.cuttingLength = 15 * mm;
+    pilot.shank = 6.35 * mm;
+    expect(run()).toContainEqual(expect.objectContaining({ text: expect.stringContaining("collet") }));
+    pilot.shank = 3.175 * mm;
+    pilot.confirmedOwned = false;
+    expect(run()).toContainEqual(expect.objectContaining({ text: expect.stringContaining("confirm you own") }));
+  });
   it("accepts confirmed tools which fit, reach and have a confirmed collet", () => {
     const { n, m, shop } = setup();
     expect(cncToolProblems(n, m, shop, "half_mm")).toEqual([]);
