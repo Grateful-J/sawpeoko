@@ -2,6 +2,10 @@
 
 Open **Cut list → Nesting → Check assembly** on the whole job with **Visible only** off. Reopen after changing the model, stock or tooling.
 
+**Checks open** counts one face-mounting check and one manual-fit check per owning cabinet or trim assembly when those reminders repeat. Open the group for individual parts. A missing or ambiguous tag stays separate. The original findings count, matched parts, drilling checks and printed checklist still cover each item.
+
+Open a room warning and select **Reviewed on site** to take that warning out of the open count. Clear the box to restore it. The warning remains searchable and printable. Room errors and machining findings cannot be marked this way. This records a decision on this browser only, separate from the project and shop progress. A different layout, room, project name, survey or findings list starts a new review. A mark never releases a cut.
+
 **Looking for a part?** Type the tag, cabinet, sheet or issue in **Filter checks**. Choose **Assembly** beside a result or use **Find a step** in the walkthrough. A sheet button opens that router sheet with the blank in blue. The operations still cover the whole sheet. Saw pieces have no router link.
 
 **Taking checks to the bench?** Match the layout code and sheet counts on screen. **Try for fewer sheets** can move parts and renumber sheets. Choose **Checklist PDF** for every finding or **Filtered checklist PDF** for the matches. Each page shows the scope. Reprint after a layout change.

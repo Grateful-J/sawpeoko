@@ -11,6 +11,8 @@ export interface ShopCutter {
 export interface ToolNeed {
   /** The narrowest known width, or null when geometry has not been measured. */
   width: number | null;
+  /** Only a measured, same-size Carbide Create drilling operation may plunge at full width. */
+  drill?: boolean;
   /** Required reach, including any planned breakthrough, in metres. */
   depth: number | null;
 }
@@ -35,7 +37,8 @@ export function findPocketCutters(need: ToolNeed, cutters: readonly ShopCutter[]
       continue;
     }
     if (!positive(need.width) || !positive(need.depth) || !acceptedShanks?.length || acceptedShanks.some(s => !positive(s))) continue;
-    if (tool.diameter >= need.width || tool.cuttingLength < need.depth || !acceptedShanks.some(s => Math.abs(s - tool.shank!) <= 1e-6)) continue;
+    const fits = need.drill ? Math.abs(tool.diameter - need.width) <= 1e-9 : tool.diameter < need.width;
+    if (!fits || tool.cuttingLength < need.depth || !acceptedShanks.some(s => Math.abs(s - tool.shank!) <= 1e-6)) continue;
     candidates.push(tool);
   }
   return { candidates, incomplete, found: candidates.length > 0 };

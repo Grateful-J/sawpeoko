@@ -169,3 +169,9 @@ BONE_CORNER=<folder> npx vitest run src/fit/boneCorner.wasm.test.ts
 1. Put the date, what was measured and the result in the log. A failure keeps its line: the cause and the fix go beside it.
 2. If a hole has to change, change its size in `owned.json` first, with where the number is from. The test then fails until the planner cuts it.
 3. Cut the scrap again and add that result too.
+
+### Matching diameter pilots in Carbide Create, 2026-12-21
+
+A measured ⅛ in (3.175 mm) circular pilot appears as D3.18MM in a rounded layer name. Carbide Create writes a drilling operation for that matching cutter. Its preflight also checks the measured diameter. DXF pocketing still requires a smaller tool. Check that the actual cutting edge can plunge, the flutes reach the full depth, and the shank fits the installed collet. Inspect the simulation and chip removal before cutting. A geometric match cannot establish that a tool can plunge.
+
+The V26 software check found 34 mounting pilots at 13.65 mm and 18 pull pilots at 5 mm. The shop setup uses the four-minute starting estimate for a bit change. A blank value disables the planner that uses the ¼ in compression cutter on the five drawer sheets where the 8 mm compression bit would leave insufficient tab thickness. Keep the holding check enabled.

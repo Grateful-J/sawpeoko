@@ -53,3 +53,9 @@ export function layerJob(name: string): LayerJob | null {
 export function holeOf(name: string): Hole | null {
   return layerJob(name)?.hole ?? null;
 }
+
+/** Carbide Create drills when the rounded layer diameter is within the writer's 0.05 mm slack.
+ * This selects the path type only. Preflight also checks the actual measured bore. */
+export function drillsInC2d(bitMm: number, holeMm: number): boolean {
+  return Math.abs(bitMm - holeMm) <= 0.05;
+}

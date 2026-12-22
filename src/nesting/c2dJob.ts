@@ -26,7 +26,7 @@ import type { CheckOptions } from "../c2d/options";
 import { CannotWriteError, writeC2d, type WriteJob, type WriteLayer, type WriteShape, type WriteTool, type WriteToolpath } from "../c2d/write";
 import { describeLayer } from "../c2d/layers";
 import { depthFactor } from "../cam/feeds";
-import { layerJob } from "../cam/layers";
+import { drillsInC2d, layerJob } from "../cam/layers";
 import { tipOnRecord } from "../cam/project";
 import type { Shop } from "../cam/store";
 import { pastUpcut, type Tool } from "../cam/tools";
@@ -123,8 +123,6 @@ export interface SheetC2dInput {
   edges?: (q: Placement) => EdgeUses;
 }
 
-/** A bit this near a hole's size drills it (mm): the check's own slack. */
-const HOLE_SLACK = 0.05;
 /** A straight plunge is at most this share of the feed: Carbide Create's own ratio for its 1/4 in
  * end mill (#201: 381 of 1905 mm/min), the lower of its two records in the shop's files. */
 const PLUNGE_SHARE = 0.2;
@@ -205,7 +203,7 @@ export function planCut(l: JobLayer, input: Pick<SheetC2dInput, "n" | "index" | 
   if (!tool || tool.diameter === null) return [`${l.name}: ${tool ? `type ${tool.name}'s cutting diameter (CNC setup > Bits)` : l.toolWhy}.`];
   const d = tool.diameter * 1000;
   const hole = job.hole ? job.hole.diameter * 1000 : null;
-  const drills = hole !== null && Math.abs(d - hole) <= HOLE_SLACK;
+  const drills = hole !== null && drillsInC2d(d, hole);
   const roundEnd = l.fits === false && !!l.narrowest && l.narrowest.width * 1000 > d + 1e-6 && l.fitNotes.some((t) => t.includes("cannot square"));
   if (l.fits === false && !drills) why.push(roundEnd ? `${l.name}: ${tool.name} cannot square the end of a dado at the part's edge (Re-nest for my bit, or a smaller bit).` : `${l.name}: ${tool.name} does not fit${l.narrowest ? ` its narrowest shape, ${mm(l.narrowest.width * 1000)} mm` : ""} (CNC setup > Bits).`);
   // A compression bit's every pass is written at one depth, so the first must be deeper than its

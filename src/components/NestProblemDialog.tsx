@@ -78,7 +78,7 @@ export function NestProblemDialog({ req, onClose }: { req: NestProblemRequest; o
           );
         })}
       </ul>
-      {req.problems.some((p) => p.kind === "toolfit") ? <p className="note">Simulate every toolpath in CAM before cutting. Holes are pocketed with an end mill.</p> : null}
+      {req.problems.some((p) => p.kind === "toolfit") ? <p className="note">Simulate every toolpath in CAM before cutting. Carbide Create can drill matching holes straight down. Check that the bit can plunge. Pockets need a smaller bit.</p> : null}
       <div className="btnrow">
         {req.onCnc && needBit ? (
           <button type="button" className="btn primary" autoFocus onClick={() => { onClose(); req.onCnc?.(); }}>
