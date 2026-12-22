@@ -11,6 +11,7 @@ import { crosscuts, sawKerf, type Ladders } from "./ladders";
 import { ladderPdf } from "./ladderPdf";
 import { containsWords, navigation } from "./navigation";
 import { review } from "./review";
+import { readMarks, reviewGroups } from "./reviewGroups";
 import "./build.css";
 
 type Data = { input: ReviewInput; bases: unknown; measured: MeasuredJob; scene: SceneData; router: Router | null };
@@ -103,16 +104,34 @@ const Checks = memo(function Checks({ input, report: r, jump, nav, toSheet }: Li
     const saw = sheets.filter(s => s.saw).length;
     return `Layout ${n.hash} · ${sheets.length - saw} router · ${saw} saw · Fewer sheets ${n.fewer ? "on" : "off"}`;
   }, [input]);
-  const groups = useMemo(() => {
-    const rows = r.findings.filter((f) => containsWords([f.kind, f.item, f.text, nav.stock(f.tag)].join(" "), term));
-    const byKind = new Map<string, typeof rows>();
-    for (const row of rows) {
-      const group = byKind.get(row.kind);
-      if (group) group.push(row);
-      else byKind.set(row.kind, [row]);
+  const checks = useMemo(() => reviewGroups(input, r.findings), [input, r]);
+  const [{ marks, temporary }, updateMarks] = useState(() => readMarks(checks));
+  function toggle(key: string, checked: boolean) {
+    const next = new Set(marks);
+    if (checked) next.add(key);
+    else next.delete(key);
+    let failed = temporary;
+    try {
+      if (checked) localStorage.setItem(key, "reviewed");
+      else localStorage.removeItem(key);
+    } catch {
+      failed = true;
     }
-    return { rows, byKind };
-  }, [r, term, nav]);
+    updateMarks({ marks: next, temporary: failed });
+  }
+  const groups = useMemo(() => {
+    const byKind = new Map<string, typeof r.findings>();
+    const visible = checks.flatMap(({ title, rows, mark }, id) => {
+      const match = rows.filter(f => containsWords([title, f.item, f.text, nav.stock(f.tag)].join(" "), term));
+      for (const row of match) {
+        const group = byKind.get(row.kind);
+        if (group) group.push(row);
+        else byKind.set(row.kind, [row]);
+      }
+      return match.length ? [{ title, rows: match, mark, id }] : [];
+    });
+    return { rows: visible.flatMap(g => g.rows), byKind, visible };
+  }, [checks, term, nav]);
   const searching = !!term.trim();
   const [printing, print] = useState(false);
   const [error, fail] = useState("");
@@ -135,7 +154,7 @@ const Checks = memo(function Checks({ input, report: r, jump, nav, toSheet }: Li
   return (
     <>
       <div className="line review-tools">
-        <h2>{r.findings.length ? r.findings.length + " items to review" : "No discrepancies found in the checks run"}</h2>
+        <h2>{r.findings.length ? checks.length - marks.size + (checks.length - marks.size === 1 ? " check open" : " checks open") : "No discrepancies found in the checks run"}</h2>
         {r.findings.length > 0 && (
           <>
             <button className="btn" disabled={!groups.rows.length || printing} onClick={() => void saveChecks()}>
@@ -151,6 +170,13 @@ const Checks = memo(function Checks({ input, report: r, jump, nav, toSheet }: Li
         )}
       </div>
       {error && <p role="alert">{error}</p>}
+      {checks.length > 0 && (
+        <p className="review-note">
+          {r.findings.length} findings · {marks.size} room warnings reviewed. Repeated part checks are grouped by cabinet.
+          {" "}{temporary ? "Browser storage unavailable. Marks last for this dialog only." : "Review marks stay in this browser for this layout."}
+          {" "}They do not approve cuts or remove findings from the PDF.
+        </p>
+      )}
       <p className="review-note">{layout}</p>
       <div className="metrics" hidden={searching}>
         {[
@@ -173,40 +199,53 @@ const Checks = memo(function Checks({ input, report: r, jump, nav, toSheet }: Li
           {groups.rows.length ? groups.rows.length + " of " + r.findings.length + " items" : "No matching checks. Try the part tag or show all."}
         </p>
       )}
-      {[...groups.byKind].map(([kind, rows]) => (
-        <details className="review-group" key={kind + searching} open={searching || ["Pull clearance", "Ladder", "Joinery", "Fit", "Layout"].includes(kind)}>
-          <summary>
-            {kind} <span>{rows.length}</span>
-          </summary>
-          {rows.map((f, k) => {
-            const step = nav.target(f);
-            const sheet = nav.sheet(f.tag);
-            return (
-              <article key={k}>
-                <div>
-                  <b>{f.item}</b>
-                  <div>{f.text}</div>
-                  {!sheet && nav.stock(f.tag) && <strong>{nav.stock(f.tag)}</strong>}
-                </div>
-                {(step >= 0 || sheet) && (
-                  <div className="review-actions">
-                    {step >= 0 && (
-                      <button className="btn" aria-label={"View assembly for " + f.item} onClick={() => jump(step)}>
-                        Assembly ›
-                      </button>
+      {groups.visible.map(({ title, rows, mark, id }) => {
+        const kind = rows[0].kind;
+        const reviewed = !!mark && marks.has(mark);
+        const expand = ["Pull clearance", "Ladder", "Joinery", "Fit", "Layout"].includes(kind) || (kind === "Room" && !mark);
+        return (
+          <details className="review-group" key={id + String(searching)} open={searching || expand}>
+            <summary>
+              {mark ? "Room · " + rows[0].text : kind === "Room" ? "Room error" : title}
+              {rows.length > 1 && <span>{rows.length} parts</span>}
+              {reviewed && <span>Reviewed</span>}
+            </summary>
+            {rows.map((f, k) => {
+              const step = nav.target(f);
+              const sheet = nav.sheet(f.tag);
+              return (
+                <article key={k}>
+                  <div>
+                    {!mark && <b>{f.item}</b>}
+                    {!mark && <div>{f.text}</div>}
+                    {mark && (
+                      <label className="site-check">
+                        <input type="checkbox" checked={reviewed} onChange={e => toggle(mark, e.target.checked)} />
+                        Reviewed on site
+                      </label>
                     )}
-                    {sheet && (
-                      <button className="btn" aria-label={"View S" + sheet.number + " for #" + sheet.tag} onClick={() => toSheet(sheet.tag)}>
-                        S{sheet.number} ›
-                      </button>
-                    )}
+                    {!sheet && nav.stock(f.tag) && <strong>{nav.stock(f.tag)}</strong>}
                   </div>
-                )}
-              </article>
-            );
-          })}
-        </details>
-      ))}
+                  {(step >= 0 || sheet) && (
+                    <div className="review-actions">
+                      {step >= 0 && (
+                        <button className="btn" aria-label={"View assembly for " + f.item} onClick={() => jump(step)}>
+                          Assembly ›
+                        </button>
+                      )}
+                      {sheet && (
+                        <button className="btn" aria-label={"View S" + sheet.number + " for #" + sheet.tag} onClick={() => toSheet(sheet.tag)}>
+                          S{sheet.number} ›
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </details>
+        );
+      })}
     </>
   );
 });

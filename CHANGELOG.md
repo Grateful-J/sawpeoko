@@ -4,6 +4,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+- Check assembly groups repeated face and manual-fit reminders by cabinet. Mark individual room warnings reviewed on this browser while keeping every tag, error and checklist entry.
+
 - Each sheet folder's B1 Pro page holds its stickers for both rolls and prints on the one the printer reports, so a 50 × 30 mm roll no longer stops a page saved for 40 × 20. An export saves a roll for the job only when one was chosen.
 
 ### Home Assistant 2026.12.21.1415

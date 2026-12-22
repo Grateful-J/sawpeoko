@@ -56,6 +56,11 @@ test("print drawer findings and prevent an empty checklist", async ({ page }) =>
   await expect(check.getByRole("button", { name: "Filtered checklist PDF" })).toBeDisabled();
   await check.getByRole("button", { name: "Show all" }).click();
   await filter.fill("Face mounting");
+  const faces = check.locator(".review-group").filter({ hasText: "Face mounting" });
+  await expect(faces).toHaveCount(1);
+  await expect(faces.locator("summary")).toContainText("Drawer base");
+  expect(await faces.locator("article").count()).toBeGreaterThan(1);
+  await expect(faces.getByRole("checkbox")).toHaveCount(0);
   const [partial] = await Promise.all([page.waitForEvent("download"), check.getByRole("button", { name: "Filtered checklist PDF" }).click()]);
   const subset = readPdf(readFileSync((await partial.path())!)).text.flat().join(" ");
   expect(subset).toContain("FILTERED");

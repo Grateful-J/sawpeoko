@@ -200,3 +200,13 @@ dialog.rehearse {
 .rehearse .review-actions .btn {
   white-space: nowrap;
 }
+.rehearse .site-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.rehearse .site-check input {
+  width: 1.2rem;
+  min-height: 1.2rem;
+}

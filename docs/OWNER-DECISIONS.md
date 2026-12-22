@@ -14,6 +14,10 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 
 ## V26 production decisions on 2026-12-21
 
+- Keep the 47″ X nest on nominal 48″ stock, even when blanks are ripped to roughly 47½″. Leave the extra material on the right for possible workholding. Do not re-export the current run. Tested widths through 48″ gave the same sheet counts.
+- The old N1 window sills are coming out. Finish the new sill around the counter later. P1/D1 trim is accepted. Confirm backing separately. Keep other projects’ warnings. Group repeated assembly reminders and allow site review marks without changing cuts.
+- Field-fit the dishwasher connections in the adjacent G1 sink base per the [DW80BB7070 installation instructions](research/bespoke-appliances.md). No CNC service hole. Keep the measured O1 wall survey and microwave opening. The mounting pattern remains a separate fit check.
+
 - Rip 48″ X CNC stock to 47″ by default at any Y. Keep the normal edge trim. The owner approved the added cutting time.
 - New adjustable shelves start with 6.25 mm holes, 10 mm deep for a measured 6.20 mm pin. The Hillman 881486 nominal specification is ¼″. Check actual samples before cutting. V26 uses full-height pin rows on A1, A2, D1, D2, E1, E2, E3, L1 and P1. Keep the lower drawers in the pantries and L1’s fixed divider and two doors.
 - The current sink selection is Karran QUWS-875-BL-PK2. Check the actual clips and template before fitting G1. The earlier Kraus decision below is historical.

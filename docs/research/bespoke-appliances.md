@@ -18,6 +18,8 @@ A 36¾ in opening less two ⅜ in allowances gives the 36 in unit. With ⅜ in a
 
 ## DW80BB707012AA
 
+Field fit, 2026-12-21. Samsung’s [DW80BB7070 series installation manual](https://content.syndigo.com/asset/717914f0-5dd5-4ad5-9025-227f8a2343a3/original.pdf#page=10), pp. 10–11, Figures 1-1 and 1-2, specifies a 2½″ hole saw for the adjacent sink cabinet side. If the raised sink floor sits above the connections, also route through that floor. Check the outlet location and smooth all openings before running the hose. Use the actual connections to locate the openings on site.
+
 Samsung’s [DW80B7070 specification sheet V16](https://image-us.samsung.com/SamsungUS/home/home-appliances/dishwashers/rotary/03212025/DW80B7070US_V16.pdf#page=2), p. 2, includes white glass DW80BB707012 and gives “23 7/8" x 33 7/8"– 35" x 25"”. The installation diagram gives a 24 in minimum width and depth and a “34 1/8" minimum” height. High confidence for the opening. The [builder catalog](https://image-us.samsung.com/SamsungUS/samsungbusiness/samsung-builder/product-catalog/2024_07_29_SEA_Catalog_2024_FullBook_7.29.24.pdf#page=58), printed p. 112, DW80BB7070, lists a recessed handle and a shallower “24-3/4"” depth. Use the larger 25 in as the editable planning depth and confirm the installed face.
 
 The 24 in opening less two 1/16 in allowances gives the 23⅞ in body. Start at the lowest adjustable height with ¼ in above, totaling 34⅛ in. Set the actual installed height and remaining space together. Extra trim is outside this opening.
