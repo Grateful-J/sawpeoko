@@ -206,13 +206,20 @@ function drill(hole, positions, faces, vid) {
     // Which way a loop of positive area faces: y x z = +x, x x z = -y, x x y = +z.
     const side = axis === 1 ? -1 : 1;
     const c = { u0: center[0] - radius, u1: center[0] + radius, v0: center[1] - radius, v1: center[1] + radius };
-    const parts = faces.filter((f) => {
-      const loop = f[0];
-      if (!loop || loop.length < 4 || !loop.every((i) => Math.abs(positions[i][axis] - plane) <= 1e-8)) return false;
-      if (Math.sign(area(loop)) * side !== out) return false;
-      const b = box(loop);
-      return b.u0 < c.u1 - EPS && b.u1 > c.u0 + EPS && b.v0 < c.v1 - EPS && b.v1 > c.v0 + EPS;
-    });
+    /** The coplanar quads facing `out` whose box reaches into the circle's by more than `reach` (negative: or comes that near it). @param {number} reach */
+    const under = (reach) =>
+      faces.filter((f) => {
+        const loop = f[0];
+        if (!loop || loop.length < 4 || !loop.every((i) => Math.abs(positions[i][axis] - plane) <= 1e-8)) return false;
+        if (Math.sign(area(loop)) * side !== out) return false;
+        const b = box(loop);
+        return b.u0 < c.u1 - reach && b.u1 > c.u0 + reach && b.v0 < c.v1 - reach && b.v1 > c.v0 + reach;
+      });
+    let parts = under(EPS);
+    // The rim ends exactly on a grid line: the circle is in one quad and only touches the next, so neither test above takes
+    // it. The quads on both sides of the line are merged as if it crossed. Only then: a hole that crosses is merged as before.
+    // A line that is a real cut has no coplanar quad beyond it, so nothing is found to merge and the hole is refused.
+    if (parts.length < 2) parts = under(-EPS);
     if (parts.length < 2) return null;
     const boxes = parts.map((f) => box(f[0]));
     const all = { u0: Math.min(...boxes.map((b) => b.u0)), u1: Math.max(...boxes.map((b) => b.u1)), v0: Math.min(...boxes.map((b) => b.v0)), v1: Math.max(...boxes.map((b) => b.v1)) };

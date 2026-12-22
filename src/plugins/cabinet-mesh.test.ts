@@ -109,6 +109,33 @@ describe("cabinet part meshes", () => {
     expect(() => partMesh("side", [t, 0.3, 0.5], [{ min: [0.012, 0.03, 0.29], max: [t, 0.04, 0.31] }], [pin(0.3)])).toThrow(/one face/);
   });
 
+  it("a hole whose rim only touches a grid line from a cut elsewhere is taken like one that crosses it", () => {
+    // The same side: the notch's edge at 38.1 mm, and a 5 mm hole far above it whose rim ends exactly on that line.
+    // A filler's screw hole did this at 1.05 mm of laminate: 9.15 + 2.5 = 12.7 - 1.05 (Kitchen V26, 2026-12-21).
+    const t = 0.018;
+    const notch = { min: [0, 0, 0] as [number, number, number], max: [t, 0.0381, 0.1] as [number, number, number] };
+    const r = 0.0025;
+    const ngon = (n: number) => (n / 2) * r * r * Math.sin((2 * Math.PI) / n);
+    const full = t * 0.3 * 0.5 - t * 0.0381 * 0.1;
+    const blind = (u: number, z: number) => ({ axis: 0 as const, at: t, inward: -1 as const, center: [u, z] as [number, number], radius: r, depth: 0.01, sides: 16 });
+    const thru = (u: number, z: number) => ({ axis: 0 as const, at: t, inward: -1 as const, center: [u, z] as [number, number], radius: r, depth: t, through: true });
+    // Touching the line from either side, blind and through, and a hair either way (the cases that already built).
+    for (const u of [0.0381 - r, 0.0381 + r]) {
+      expect(box(t, 0.3, 0.5, [notch], [blind(u, 0.3)])).toBeCloseTo(full - ngon(16) * 0.01, 15);
+      expect(box(t, 0.3, 0.5, [notch], [thru(u, 0.3)])).toBeCloseTo(full - ngon(16) * t, 15);
+      for (const d of [-1e-6, 1e-6]) expect(box(t, 0.3, 0.5, [notch], [thru(u + d, 0.3)])).toBeCloseTo(full - ngon(16) * t, 15);
+    }
+    // Two in the face that was joined for the first, and every point still used.
+    expect(box(t, 0.3, 0.5, [notch], [thru(0.0381 - r, 0.3), thru(0.0381 - r, 0.4)])).toBeCloseTo(full - 2 * ngon(16) * t, 15);
+    const mesh = partMesh("side", [t, 0.3, 0.5], [notch], [thru(0.0381 - r, 0.3)]);
+    expect(new Set(mesh.faces.flat(2)).size).toBe(mesh.positions.length);
+    // A rim that touches a real cut leaves no wood there: still refused. The notch's own wall, a pocket's wall, the part's edge.
+    expect(() => partMesh("side", [t, 0.3, 0.5], [notch], [thru(0.0381 + r, 0.05)])).toThrow(/one face/);
+    expect(() => partMesh("side", [t, 0.3, 0.5], [{ min: [0.012, 0.04, 0.29], max: [t, 0.05, 0.31] }], [blind(0.04 - r, 0.3)])).toThrow(/one face/);
+    expect(() => partMesh("side", [t, 0.3, 0.5], [], [thru(r, 0.3)])).toThrow(/one face/);
+    expect(() => partMesh("side", [t, 0.3, 0.5], [notch], [thru(0.3 - r, 0.3)])).toThrow(/one face/);
+  });
+
   it("refuses a hole that crosses the edge", () => {
     expect(() => partMesh("part", [0.1, 0.2, 0.4], [], [{ axis: 0, at: 0, inward: 1, center: [0.01, 0.2], radius: 0.02, depth: 0.01 }])).toThrow(/one face/);
   });

@@ -482,6 +482,23 @@ describe("a filler's screw holes", () => {
     expect(mouths(part(off.parts, "Left side"), s.thickness).filter(([y]) => Math.abs(y - s.thickness / 2 / IN) < 1e-3)).toEqual([]);
   });
 
+  it("builds at both ends of the loose laminate's measured range, and between: 1.00 to 1.05 mm", () => {
+    // The owner's stack (docs/HARDWARE-TESTS.md, V24 stock): 18.30 mm sides, the fronts' edges faced from the laminate sheet.
+    // At 1.05 mm the hole's rim (9.15 + 2.5 mm from the raw front) ends exactly where the blind dados stop (12.7 - 1.05 mm):
+    // seven Kitchen V26 cabinets were refused there, "a hole does not lie in one face".
+    const at = (lam: number) =>
+      base(false, { endLeft: "filler", fillerLeft: 3 * IN, fillerHoles: true, thickness: 18.3 * MM, lamEdges: true, lamThick: lam * MM, lamName: "HDL Sheet", band: true, band1Size: "custom", band1Thick: 1.016 * MM, band1Name: "HDL Sheet" });
+    const holes = (lam: number) => {
+      const s = at(lam);
+      const p = planCabinet(s, false);
+      expect(p.error, `${lam} mm`).toBeNull();
+      return mouths(part(p.parts, "Left side"), s.thickness).filter(([y]) => Math.abs(y - s.thickness / 2 / IN) < 1e-3).map(([y, z]) => [+y.toFixed(4), +z.toFixed(4)]);
+    };
+    const want = holes(1.016);
+    expect(want).toHaveLength(3);
+    for (const lam of [1.0, 1.049, 1.05, 1.051]) expect(holes(lam), `${lam} mm`).toEqual(want);
+  });
+
   it("a hole that would land in a dado run through to the front moves, half an inch at a time", () => {
     const s = base(false, { endLeft: "filler", fillerLeft: 3 * IN, fillerHoles: true, shelfType: "fixed", shelves: 1, dadoEnd: "through" });
     const plain = planCabinet({ ...s, fillerHoles: false }, false);

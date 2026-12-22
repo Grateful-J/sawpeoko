@@ -5,6 +5,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 ## [Unreleased]
 
 - Each sheet folder's B1 Pro page holds its stickers for both rolls and prints on the one the printer reports, so a 50 × 30 mm roll no longer stops a page saved for 40 × 20. An export saves a roll for the job only when one was chosen.
+- A cabinet with drilled fillers builds with the loose laminate typed as exactly 1.05 mm, the top of the measured range. Seven Kitchen V26 cabinets were refused there with "a hole does not lie in one face": the screw hole's rim ended exactly where the blind dados stop, far from any dado. A hole that touches a real cut is still refused. No part changes at any other thickness.
 
 ### Home Assistant 2026.12.21.1415
 
