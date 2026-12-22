@@ -8,7 +8,7 @@ import { minutesText } from "./cutTime";
 import { dims, exactU, placedSize, sizeUnit, stripText, type Units } from "./format";
 import { THICKNESS_TOLERANCE } from "./cnc";
 import { HAND_DRILL } from "./jobsheet";
-import { bitLine, countOf, inOrder, type RunSheet } from "./runsheet";
+import { bitLine, countOf, inOrder, openingText, type RunSheet } from "./runsheet";
 
 export interface SheetPage {
   run: RunSheet;
@@ -104,6 +104,9 @@ class Flow {
   }
 }
 
+/** What the map writes in an opening. */
+const OPENING = "OPENING: CUT FREE, NO TABS";
+
 /** The sheet seen from above as it lies on the machine, to scale, in the box `width` × `height`
  * points whose top is at `top`. Returns the height it took. */
 function drawMap(p: PdfPage, run: RunSheet, top: number, width: number, height: number): number {
@@ -119,6 +122,13 @@ function drawMap(p: PdfPage, run: RunSheet, top: number, width: number, height: 
   for (const part of mapParts(run)) {
     const [x, y, w, h] = [mx + part.x * s, my + part.y * s, part.w * s, part.h * s];
     p.rectRGB(x, y, w, h, { fill: WHITE, stroke: INK, width: 0.7 });
+    // Its openings, in the sheet's own colour with a dashed edge: the middle is waste, cut free.
+    for (const { box: [x0, y0, x1, y1] } of (c2d.openings ?? []).filter((o) => o.tag === part.tag)) {
+      const [ox, oy, ow, oh] = [mx + x0 * s, my + y0 * s, (x1 - x0) * s, (y1 - y0) * s];
+      p.rectRGB(ox, oy, ow, oh, { fill: SHEET });
+      for (const [ax, ay, bx, by] of [[ox, oy, ox + ow, oy], [ox + ow, oy, ox + ow, oy + oh], [ox + ow, oy + oh, ox, oy + oh], [ox, oy + oh, ox, oy]]) p.lineRGB(ax, ay, bx, by, 0.7, INK, [3, 2]);
+      if (ow >= textWidth(OPENING, 6.5) + 6 && oh >= 16) p.textRGB(ox + ow / 2, oy + oh - 10, OPENING, 6.5, { rgb: MUTED, align: "center" });
+    }
     // The tag as big as the box takes it; under it the cabinet, when there is room.
     const size = Math.max(4.5, Math.min(20, h * 0.42, (w - 4) / (0.62 * part.tag.length)));
     const cab = job.parts.find((q) => q.tag === part.tag)?.cabinet ?? "";
@@ -175,6 +185,7 @@ export function sheetPdf(o: SheetPage): Uint8Array {
   const first = [`Measure the sheet at four spots. The file is set to ${thick}: more than ${tol} off, set the stock in Sawhorse and export again.`];
   if (holes?.ok) first.push(`Run "${holes.holes.name}" first, then screw the sheet down (the dots on the map).`);
   if (job.parts.some((q) => q.faceUp.startsWith("Back face up"))) first.push("Lay the sheet show face DOWN: the hinge cups are cut in the back of the doors.");
+  for (const x of c2d.openings ?? []) first.push(openingText(x, units));
   if (finish) first.push("The router scores the outlines: finish the parts on the saw.");
   first.push("Open the file in Carbide Create and watch the simulation before cutting. Times here are Sawhorse's estimate.");
   {
@@ -193,7 +204,7 @@ export function sheetPdf(o: SheetPage): Uint8Array {
   // The map, as large as the page leaves room for.
   f.y -= 4;
   f.y -= drawMap(p, run, f.y, RIGHT - LEFT, Math.min(330, f.y - 300));
-  const legend = [c2d.tabs ? "orange: tabs" : "", holes?.ok ? "dots: screw holes" : "", "zero X and Y at 0,0, Z on the top of the sheet"].filter(Boolean).join(" · ");
+  const legend = [c2d.tabs ? "orange: tabs" : "", holes?.ok ? "dots: screw holes" : "", c2d.openings ? "dashed: an opening, its middle is waste" : "", "zero X and Y at 0,0, Z on the top of the sheet"].filter(Boolean).join(" · ");
   f.para(legend.charAt(0).toUpperCase() + legend.slice(1) + ".", 8, { rgb: MUTED });
 
   // The parts, front row first, left to right: the order they come off.
