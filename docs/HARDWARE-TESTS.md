@@ -35,7 +35,7 @@ Owner’s caliper readings on 2026-12-19. In Project setup → Stock choose **Us
 | ½″ birch | 11.40 |
 | ¼″ birch | 5.40 |
 
-Measure the actual loose laminate. The two finished sheets have independent readings. Adding two skins to 18.45 would oversize the front. The [563H table](research/dado-vs-dowel-sources.md) stops at 12 mm. The second reading was about 11.60 mm. At 11.40 mm the US drawer and tray planner refuses the sides. At 11.60 mm the planner allows a trial, but the #214 leaves too little wood for tabs. Check the ¼″ compression profile on box stock and verify runner fit separately. Do not substitute a rounded thickness to generate cuts.
+Measure the actual loose laminate. Both ends of its range can be typed: a test builds a cabinet with drilled fillers at 1.00, 1.05 and between. The two finished sheets have independent readings. Adding two skins to 18.45 would oversize the front. The [563H table](research/dado-vs-dowel-sources.md) stops at 12 mm. The second reading was about 11.60 mm. At 11.40 mm the US drawer and tray planner refuses the sides. At 11.60 mm the planner allows a trial, but the #214 leaves too little wood for tabs. Check the ¼″ compression profile on box stock and verify runner fit separately. Do not substitute a rounded thickness to generate cuts.
 
 ### Offcut check on 2026-12-19
 
