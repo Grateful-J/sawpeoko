@@ -4893,7 +4893,7 @@ export function App() {
             const r=first?await routerSheets(first):null;
             const router=r?{...r,options:loadOptions(),units:nestUnits,edges:await edgesOf(r.measured)}:null;
             if(!data || !measured || nestBlocked(n))throw Error("Check the model and nest again.");
-            return {input:{...data,nesting:n},bases,measured,scene,router};
+            return {input:{...data,nesting:n},bases,measured,scene,router,notes:pluginsRef.current?.manager.doc.get(FEWEST_STORE,"notes")};
           }}/>
       </Deferred>}
       {printerTest && <Deferred what="B1 Pro printer" fallback={<p>Opening printer…</p>}

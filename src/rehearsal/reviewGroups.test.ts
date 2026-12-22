@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { NestPiece } from "../plans/nestmatch";
 import type { ReviewInput } from "../review/packet";
 import type { Finding } from "./review";
-import { groupChecks, readMarks, reviewScope } from "./reviewGroups";
+import { groupChecks, layoutNotes, readMarks, reviewScope } from "./reviewGroups";
 
 const piece = (tag: string, id: number) => ({ p: { tag }, owner: { id, name: "Corner" } }) as NestPiece;
 const finding = (tag: string, kind = "Manual fit") => ({ kind, item: "Shelf", text: "Verify", tag });
@@ -45,4 +45,12 @@ it("remembers only explicit site marks and fails open for review if storage is u
   expect([...readMarks(groups).marks]).toEqual(["key.0"]);
   getItem.mockImplementation(() => { throw Error("blocked"); });
   expect(readMarks(groups)).toEqual({ marks: new Set(), temporary: true });
+});
+
+it("shows only bounded project notes on their original layout", () => {
+  const record = { layout: "a", lines: ["Site check"] };
+  expect(layoutNotes(record, "a")).toEqual(record.lines);
+  expect(layoutNotes(record, "b")).toEqual([]);
+  for (const lines of [[false], Array(33).fill("a"), ["a".repeat(361)], ["a\nforged"]])
+    expect(layoutNotes({ ...record, lines }, "a")).toEqual([]);
 });

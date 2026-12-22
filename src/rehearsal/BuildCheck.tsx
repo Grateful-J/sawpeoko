@@ -11,10 +11,10 @@ import { crosscuts, sawKerf, type Ladders } from "./ladders";
 import { ladderPdf } from "./ladderPdf";
 import { containsWords, navigation } from "./navigation";
 import { review } from "./review";
-import { readMarks, reviewGroups } from "./reviewGroups";
+import { layoutNotes, readMarks, reviewGroups } from "./reviewGroups";
 import "./build.css";
 
-type Data = { input: ReviewInput; bases: unknown; measured: MeasuredJob; scene: SceneData; router: Router | null };
+type Data = { notes?: unknown; input: ReviewInput; bases: unknown; measured: MeasuredJob; scene: SceneData; router: Router | null };
 type Report = ReturnType<typeof review>;
 const message = (e: unknown) => (e instanceof Error ? e.message : "Could not check this layout.");
 const pages = ["Checks", "Assembly", "Ladder saw plan", "Router sheets"];
@@ -83,7 +83,7 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
       ) : (
         <>
           <div hidden={page !== 0}>
-            <Checks input={current.data.input} report={current.report} nav={nav} toSheet={toSheet} jump={toPart} />
+            <Checks notes={current.data.notes} input={current.data.input} report={current.report} nav={nav} toSheet={toSheet} jump={toPart} />
           </div>
           {page === 1 && <Walk scene={current.data.scene} report={current.report} index={index} go={go} nav={nav} toSheet={toSheet} />}
           {page === 2 && <Saw l={current.report.ladders} title={current.data.input.title} value={kerf} type={setKerf} />}
@@ -96,7 +96,7 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
 
 type Route = { index: number; step: number; tag?: string };
 type Links = { nav: ReturnType<typeof navigation>; toSheet: (tag?: string) => void };
-const Checks = memo(function Checks({ input, report: r, jump, nav, toSheet }: Links & { input: ReviewInput; report: Report; jump: (n: number) => void }) {
+const Checks = memo(function Checks({ input, notes, report: r, jump, nav, toSheet }: Links & { notes?: unknown; input: ReviewInput; report: Report; jump: (n: number) => void }) {
   const [term, setTerm] = useState("");
   const layout = useMemo(() => {
     const n = input.nesting!;
@@ -104,6 +104,7 @@ const Checks = memo(function Checks({ input, report: r, jump, nav, toSheet }: Li
     const saw = sheets.filter(s => s.saw).length;
     return `Layout ${n.hash} · ${sheets.length - saw} router · ${saw} saw · Fewer sheets ${n.fewer ? "on" : "off"}`;
   }, [input]);
+  const lines = layoutNotes(notes, input.nesting?.hash);
   const checks = useMemo(() => reviewGroups(input, r.findings), [input, r]);
   const [{ marks, temporary }, updateMarks] = useState(() => readMarks(checks));
   function toggle(key: string, checked: boolean) {
@@ -178,6 +179,11 @@ const Checks = memo(function Checks({ input, report: r, jump, nav, toSheet }: Li
         </p>
       )}
       <p className="review-note">{layout}</p>
+      {lines.length > 0 && <details>
+        <summary>Project notes from this file ({lines.length})</summary>
+        <p>Saved notes only. Check current site conditions and CNC setup before cutting.</p>
+        <ul>{lines.map((line, i) => <li key={i}>{line}</li>)}</ul>
+      </details>}
       <div className="metrics" hidden={searching}>
         {[
           ["Nested parts matched", r.matched + " / " + r.total],

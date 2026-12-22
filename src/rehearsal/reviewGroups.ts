@@ -49,3 +49,12 @@ export function readMarks(groups: CheckGroup[]) {
   }
   return { marks, temporary: false };
 }
+
+/** Read-only notes attached to a specific layout. Never change checks or machine settings. */
+export function layoutNotes(raw: unknown, hash: string | undefined): string[] {
+  if (!hash || !raw || typeof raw !== "object") return [];
+  const { layout, lines } = raw as { layout?: unknown; lines?: unknown };
+  if (layout !== hash || !Array.isArray(lines) || lines.length > 32 ||
+      !lines.every(s => typeof s === "string" && s.length <= 360 && !/[\u0000-\u001f\u007f]/.test(s))) return [];
+  return lines;
+}

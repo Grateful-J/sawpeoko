@@ -14,6 +14,9 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 
 ## V26 production decisions on 2026-12-21
 
+- I1 uses the Rev-A-Shelf 4VLWCSC-1550DM-1. The owner confirmed the full kit and all eight starter marks. The saved checked state covers these marks. A legacy saved pattern still needs confirmation.
+- Keep known job details in the production project. Check assembly displays saved layout notes as reference only. They cannot select tools, confirm ownership, release cuts, approve warnings or mark a part finished. The owner reported successful hardware tests. Individual machine simulations and the live printer remain separate checks.
+
 - Keep the 47″ X nest on nominal 48″ stock, even when blanks are ripped to roughly 47½″. Leave the extra material on the right for possible workholding. Do not re-export the current run. Tested widths through 48″ gave the same sheet counts.
 - The old N1 window sills are coming out. Finish the new sill around the counter later. P1/D1 trim is accepted. Confirm backing separately. Keep other projects’ warnings. Group repeated assembly reminders and allow site review marks without changing cuts.
 - Field-fit the dishwasher connections in the adjacent G1 sink base per the [DW80BB7070 installation instructions](research/bespoke-appliances.md). No CNC service hole. Keep the measured O1 wall survey and microwave opening. The mounting pattern remains a separate fit check.

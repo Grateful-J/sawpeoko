@@ -126,6 +126,19 @@ describe("the fridge wall", () => {
     expect(findings).toEqual([]);
   });
 
+  it("treats refrigerator top clearance as a minimum and still flags a cabinet below it", () => {
+    const { room, fridge } = fridgeWall();
+    const x = overAppliance(room, fridge.id, 24 * IN, heights);
+    if (!("run" in x)) throw new Error(x.error);
+    const warned = (z: number) => {
+      const top = cab(x.room, x.run, 3, "Over fridge", 36.75, 24, 94.5 - z, 0, z);
+      return check(x.room, [top], fmt, project).some(f => f.text.includes("above the floor for"));
+    };
+    expect(warned(70.5)).toBe(true);
+    expect(warned(70.625)).toBe(false);
+    expect(warned(71.21)).toBe(false);
+  });
+
   it("says a cabinet in the fridge is in the fridge, and one in its clearance is in the space", () => {
     const { room, A } = fridgeWall();
     const inFridge = cab(room, A, 4, "Stray", 10, 20, 20, 30, 10);

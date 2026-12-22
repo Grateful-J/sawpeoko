@@ -2298,7 +2298,9 @@ export function check(room, cabs, fmt, project = null, frames = []) {
         if (r.kind === "wall") {
           const ap = room.appliances?.find((x) => x.id === r.over);
           const bottom = ap ? ap.bottom + ap.height + ap.clear.above : heights.upperBottom;
-          if (Math.abs(a.z0 - bottom) > TOL) out.push({ tone: "warning", text: ap ? `${m.label}'s bottom is at ${fmt(a.z0)}. Allow ${fmt(bottom)} above the floor for ${ap.name.toLowerCase()}.` : `${m.label}'s bottom is at ${fmt(a.z0)}, the project's uppers start at ${fmt(bottom)}.` });
+          // A refrigerator needs at least its top clearance. Extra space above it is allowed.
+          const offBottom = ap?.kind === "refrigerator" ? bottom - a.z0 : Math.abs(a.z0 - bottom);
+          if (offBottom > TOL) out.push({ tone: "warning", text: ap ? `${m.label}'s bottom is at ${fmt(a.z0)}. Allow ${fmt(bottom)} above the floor for ${ap.name.toLowerCase()}.` : `${m.label}'s bottom is at ${fmt(a.z0)}, the project's uppers start at ${fmt(bottom)}.` });
         }
         if (r.kind === "base" && !tallOn.has(m.cab.id) && Math.abs(a.z1 - heights.cabinetTop) > TOL) out.push({ tone: "warning", text: `${m.label}'s top is at ${fmt(a.z1)}, the project's base cabinets stop at ${fmt(heights.cabinetTop)}.` });
       }

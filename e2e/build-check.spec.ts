@@ -86,6 +86,10 @@ test("a cabinet moved with the Move tool still checks clean, and a part pulled o
     await page.mouse.move(x2, y2, { steps: 6 });
     await page.keyboard.type(String(d));
     await page.keyboard.press("Enter");
+    // Closing the component while the kernel is still applying the move can reject
+    // the edit. Verify the target and distance before leaving its editing context.
+    const target = d === 30 ? "Base 1" : "Left side";
+    await expect(page.locator("#hint")).toContainText(`Moved component '${target}' ${d} in along +red.`);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Space");
   };
