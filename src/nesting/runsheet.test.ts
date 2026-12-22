@@ -11,7 +11,7 @@ import { nestingDxf } from "./dxf";
 import { jobSheets } from "./jobsheet";
 import type { BlankFeatures } from "./machine";
 import type { MeasuredNest } from "./measure";
-import { runSheetsText, runSheetText, sheetMap, type RunSheet } from "./runsheet";
+import { openingText, runSheetsText, runSheetText, sheetMap, type RunSheet } from "./runsheet";
 import { cncDxfOptions } from "./tool-layers";
 
 /** A tick box line as the run sheet prints it: the count and the minutes at the right edge. */
@@ -232,6 +232,60 @@ describe("the thickness line and the first-sheet reminders", () => {
       "  [ ] Screws and clamps only where the map below shows no part.",
     ]);
     expect(pages[2].split("\n").slice(0, 3)).toEqual(["=".repeat(80), "ASSEMBLY: every part by cabinet", "=".repeat(80)]);
+  });
+});
+
+describe("a sheet with an opening cut through a part", () => {
+  // A back 700 x 400 mm, 20 mm in from the left and from the far edge, with an opening 500 x 200 mm in it.
+  const back: BlankFeatures = { profile: null, cutouts: [[[0.1, 0.1], [0.6, 0.1], [0.6, 0.3], [0.1, 0.3]]], pockets: [], drills: [], flip: { pockets: [], drills: [] }, skipped: false };
+  function opened(features: Map<string, BlankFeatures>) {
+    const shop: Shop = { ...defaultShop(), profileTool: "seed-downcut" };
+    const sheet = piece([part("1", "Back", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.02, 0.45, 0.1, 0.6)]);
+    const n = nesting([sheet], false);
+    const measured: MeasuredNest = { features, skipped: [], flipped: [] };
+    const sheets = jobSheets(n, measured, shop, "half_mm", "Kitchen", owner, () => null);
+    const dxf = nestingDxf(n, "lwpolyline", measured.features, { piece: 0, overcut: true, ...cncDxfOptions(sheets[0]) });
+    const res = sheetC2d({ n, index: 0, sheet: sheets[0], dxf, shop, edges: () => ({ left: "end", right: "end", top: "hidden", bottom: "seen" }), options: { hold: "tabs", through: 0.5, chips: true } });
+    if (!res.ok) throw new Error(res.why.join(" | "));
+    return { n, run: { piece: sheet, job: sheets[0], c2d: res.sheet } as RunSheet };
+  }
+  const { n, run } = opened(new Map([["1", back]]));
+  const lines = runSheetText(run, n, "half_mm");
+  const text = lines.map((l) => l.trim()).join(" ");
+
+  it("says before the cut that its middle is cut free with no tabs, how big it is, and to hold it down", () => {
+    expect(text).toContain("[ ] Screws and clamps only where the map below shows no part. [ ] The opening in 1 is cut free, with no tabs: its middle, 500 × 200 mm, is waste. Screw or tape that middle down before the cut.");
+    expect(lines.indexOf("BEFORE YOU CUT")).toBeLessThan(lines.findIndex((l) => l.includes("The opening in 1")));
+    expect(lines.findIndex((l) => l.includes("The opening in 1"))).toBeLessThan(lines.findIndex((l) => l.startsWith("CUTS:")));
+    expect(lines.filter((l) => l.length > 80 && !l.startsWith("File: "))).toEqual([]);
+  });
+
+  it("draws it on the map as a dotted box inside its part, the tag still in the middle", () => {
+    const map = sheetMap(run.piece, [], [], run.c2d.openings);
+    // By hand, 48 columns and 24 rows for 1220 mm: the opening is 120 to 620 mm across (columns 5 to 24) and 120 to 320 mm
+    // from the far edge (rows 2 to 6); the back's own box is columns 1 to 28, rows 0 to 8, its tag in row 4.
+    expect(map[2].slice(2 + 5, 2 + 25)).toBe(".".repeat(20));
+    expect(map[6].slice(2 + 5, 2 + 25)).toBe(".".repeat(20));
+    expect([map[4][2 + 5], map[4][2 + 24], map[4][2 + 14]]).toEqual([".", ".", "1"]);
+    expect(map[3].slice(2 + 6, 2 + 24).trim()).toBe("");
+    expect(map[map.length - 1]).toBe("  A dotted box inside a part: an opening. Its middle is waste.");
+    expect(lines).toContain("  A dotted box inside a part: an opening. Its middle is waste.");
+  });
+
+  it("a sheet with no opening reads exactly as it did: no line, no box, no legend", () => {
+    const plain = opened(new Map());
+    const was = runSheetText(plain.run, plain.n, "half_mm");
+    expect(was.join("\n")).not.toMatch(/opening/i);
+    expect(sheetMap(plain.run.piece, [], [], [])).toEqual(sheetMap(plain.run.piece));
+    // The sheet with the opening differs from it only by the opening's toolpath, its line, its box and its legend.
+    const extra = lines.filter((l) => !was.includes(l));
+    expect(extra.filter((l) => !/opening|Openings|Screw or tape that middle down|^  [.| +\-T12]*$|ROUTER TIME|Outlines|min$/i.test(l))).toEqual([]);
+  });
+
+  it("an opening in no part's box is still said, without a tag", () => {
+    expect(openingText({ tag: null, box: [10, 10, 110, 60] }, "half_mm")).toBe("The opening is cut free, with no tabs: its middle, 100 × 50 mm, is waste. Screw or tape that middle down before the cut.");
+    // In inches, across (X) first: 762 mm is 30 in and 508 mm is 20 in.
+    expect(openingText({ tag: "142", box: [50, 100, 812, 608] }, "sixteenth")).toBe("The opening in 142 is cut free, with no tabs: its middle, 30 × 20 in, is waste. Screw or tape that middle down before the cut.");
   });
 });
 

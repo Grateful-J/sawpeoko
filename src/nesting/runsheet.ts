@@ -6,7 +6,7 @@
 // toolpaths are still to be built by hand.
 import { minutesText } from "./cutTime";
 import type { Nesting, Placement, StockPiece } from "../kernel/types";
-import type { C2dStep, SheetC2d } from "./c2dJob";
+import type { C2dStep, SheetC2d, SheetOpening } from "./c2dJob";
 import { dims, exactU, fineU, placedSize, sizeUnit, type Units } from "./format";
 import { HAND_DRILL, type JobSheet } from "./jobsheet";
 import { SAW_ORDER_NOTE } from "./sawFinish";
@@ -85,7 +85,7 @@ type Cell = { tag: string; c0: number; c1: number; r0: number; r1: number };
 /** The sheet seen from above as it lies on the machine, 0,0 at the lower left: each part a box
  * with its tag, each holding tab a T on its edge and each screw hole an S (`tabs` and `screws`, in the
  * file's mm). A character is about twice as tall as wide, so a row stands for two columns' length. */
-export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [number, number] }[] = [], screws: readonly (readonly [number, number])[] = []): string[] {
+export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [number, number] }[] = [], screws: readonly (readonly [number, number])[] = [], openings: readonly Pick<SheetOpening, "box">[] = []): string[] {
   const cols = 48;
   const rows = Math.max(6, Math.round((cols * piece.width) / piece.length / 2));
   const grid = Array.from({ length: rows + 1 }, () => Array<string>(cols + 1).fill(" "));
@@ -100,6 +100,11 @@ export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [numbe
     for (let c = b.c0; c <= b.c1; c++) for (const r of [b.r0, b.r1]) grid[r][c] = "-";
     for (let r = b.r0; r <= b.r1; r++) for (const c of [b.c0, b.c1]) grid[r][c] = r === b.r0 || r === b.r1 ? "+" : grid[r][c] === "-" || grid[r][c] === "+" ? "+" : "|";
   }
+  // An opening, dotted like the sheet's edge: its middle is waste too. Never over a part's own edge.
+  for (const { box: [x0, y0, x1, y1] } of openings) {
+    const [c0, c1, r0, r1] = [cx(x0 / 1000), cx(x1 / 1000), cy(piece.width - y1 / 1000), cy(piece.width - y0 / 1000)];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if ((r === r0 || r === r1 || c === c0 || c === c1) && grid[r][c] === " ") grid[r][c] = ".";
+  }
   for (const b of cells) {
     const r = Math.floor((b.r0 + b.r1) / 2);
     const room = b.c1 - b.c0 - 1;
@@ -110,7 +115,7 @@ export function sheetMap(piece: StockPiece, tabs: readonly { at: readonly [numbe
   }
   for (const { at: [x, y] } of tabs) grid[cy(piece.width - y / 1000)][cx(x / 1000)] = "T";
   for (const [x, y] of screws) grid[cy(piece.width - y / 1000)][cx(x / 1000)] = "S";
-  return [...grid.map((g) => `  ${g.join("").trimEnd()}`), "  0,0: the lower-left corner, toward you on the left"];
+  return [...grid.map((g) => `  ${g.join("").trimEnd()}`), "  0,0: the lower-left corner, toward you on the left", ...(openings.length ? ["  A dotted box inside a part: an opening. Its middle is waste."] : [])];
 }
 
 /** The parts in the order they lie: front row first, left to right. */
@@ -144,6 +149,12 @@ function tabLines(t: SheetTabs): string[] {
     ...(tight ? note(`Near a corner, where the router can tip: clamp a scrap flush beside the edge, or use a router table. ${tight}.`) : []),
     ...(t.chips ? note("The top face can chip a little at each tab: this sheet is thinner than the bit's up-cut part. Its edges sit in grooves.") : []),
   ];
+}
+
+/** What to do about an opening: nothing holds its middle, so the person does, before the cut. */
+export function openingText(o: SheetOpening, units: Units): string {
+  const size = `${dims((o.box[2] - o.box[0]) / 1000, (o.box[3] - o.box[1]) / 1000, units)} ${sizeUnit(units)}`;
+  return `The opening${o.tag ? ` in ${o.tag}` : ""} is cut free, with no tabs: its middle, ${size}, is waste. Screw or tape that middle down before the cut.`;
 }
 
 /** What holds where no screw can: the bit cuts where a clamp would sit. */
@@ -183,6 +194,7 @@ export function runSheetText(r: RunSheet, n: Pick<Nesting, "settings">, units: U
   out.push(...wrap("Zero X and Y at the sheet's lower-left corner, Z on the top of the sheet.", "      ", "  [ ] "));
   out.push(...wrap("Open the file in Carbide Create, watch the simulation, and save it there (that makes its G-code).", "      ", "  [ ] "));
   out.push(...wrap("Screws and clamps only where the map below shows no part.", "      ", "  [ ] "));
+  for (const o of c2d.openings ?? []) out.push(...wrap(openingText(o, units), "      ", "  [ ] "));
   const t = c2d.time;
   out.push("", ...wrap(`ROUTER TIME: ${minutesText(t.total)} of cutting (Sawhorse's estimate: moves between cuts not counted, so expect more).`, "  ", ""));
   if (t.sawSaves !== null && t.sawSaves >= 1) out.push(...wrap(`The outlines take ${minutesText(t.outlines)}. Finish on the saw (Nesting) and it is ${minutesText(t.sawSaves)} less: score the outlines, pull the sheet, cut them on the track saw while the next sheet runs.`, "  ", "  "));
@@ -191,7 +203,7 @@ export function runSheetText(r: RunSheet, n: Pick<Nesting, "settings">, units: U
   for (const w of c2d.check.warnings.filter((x) => x.layer !== "PROFILE_THRU" || !finish)) out.push(...wrap(`Check: ${w.layer ? `${w.layer}: ` : ""}${w.text}. ${w.fix}.`, "    ", "  ! "));
   for (const note of job.notes.filter((x) => x.startsWith(HAND_DRILL))) out.push(...wrap(note, "    ", "  ! "));
   if (c2d.tabs) out.push(...tabLines(c2d.tabs));
-  out.push("", "THE SHEET, from above", ...sheetMap(piece, c2d.tabs?.tabs, holes?.ok ? holes.holes.at : []));
+  out.push("", "THE SHEET, from above", ...sheetMap(piece, c2d.tabs?.tabs, holes?.ok ? holes.holes.at : [], c2d.openings));
   out.push("", `PARTS (${piece.placements.length}): label each as it comes off, front row first, left to right`);
   for (const q of inOrder(piece)) out.push(...partLines(q, job, units));
   const hold = job.parts.filter((p) => p.holdDown).map((p) => p.tag);

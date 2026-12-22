@@ -117,6 +117,30 @@ describe("a sheet's PDF", () => {
     for (const q of c.run.piece.placements) expect(text.filter((t) => t === q.tag), q.tag).toHaveLength(2);
   });
 
+  it("says an opening is cut free and to hold its middle down, and draws it; a sheet with none says nothing of one", () => {
+    const shop: Shop = { ...defaultShop(), profileTool: "seed-downcut" };
+    const sheet = piece([part("1", "Back", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.03, 0.47, 0.1, 0.6)]);
+    const n = nesting([sheet]);
+    const back: BlankFeatures = { profile: null, cutouts: [[[0.1, 0.1], [0.6, 0.1], [0.6, 0.3], [0.1, 0.3]]], pockets: [], drills: [], flip: { pockets: [], drills: [] }, skipped: false };
+    const measured: MeasuredNest = { features: new Map([["1", back]]), skipped: [], flipped: [] };
+    const sheets = jobSheets(n, measured, shop, "half_mm", "Kitchen", owner, () => null);
+    const res = sheetC2d({ n, index: 0, sheet: sheets[0], dxf: nestingDxf(n, "lwpolyline", measured.features, { piece: 0, overcut: true, ...cncDxfOptions(sheets[0]) }), shop, edges: () => ({ left: "end", right: "end", top: "hidden", bottom: "seen" }), options: { hold: "tabs", through: 0.5, chips: true } });
+    if (!res.ok) throw new Error(res.why.join(" | "));
+    const page = (r: RunSheet) => readPdf(sheetPdf({ run: r, n, units: "half_mm", title: "Kitchen", step: 1, of: 1, labels: false })).text.flat().join("\n");
+    const text = page({ piece: sheet, job: sheets[0], c2d: res.sheet });
+    expect(text).toContain("The opening in 1 is cut free, with no tabs: its middle, 500 × 200 mm, is waste. Screw or tape that middle down");
+    expect(text).toContain("OPENING: CUT FREE, NO TABS");
+    expect(text).toContain("dashed: an opening, its middle is waste");
+    // The opening lies inside its part on the map: by hand, 120 to 620 mm across and 900 to 1100 mm from 0,0.
+    const part1 = mapParts({ piece: sheet, job: sheets[0], c2d: res.sheet }).find((p) => p.tag === "1")!;
+    const [x0, y0, x1, y1] = res.sheet.openings![0].box;
+    expect([x0 > part1.x, y0 > part1.y, x1 < part1.x + part1.w, y1 < part1.y + part1.h]).toEqual([true, true, true, true]);
+    // The page of a sheet with no opening: not a word of one, and the same bytes whether the list is absent or empty.
+    expect(page(run)).not.toMatch(/opening/i);
+    const bytes = (r: RunSheet) => Buffer.from(sheetPdf({ run: r, n: all, units: "half_mm", title: "Kitchen", step: 1, of: 1, labels: false })).toString("latin1");
+    expect(bytes(run)).toBe(bytes({ ...run, c2d: { ...run.c2d } }));
+  });
+
   it("leaves Print labels out when the folder has no stickers", () => {
     const text = readPdf(sheetPdf({ run, n: all, units: "half_mm", title: "Kitchen", step: 1, of: 1, labels: false })).text.flat().join("\n");
     expect(text).not.toContain("Print labels");
