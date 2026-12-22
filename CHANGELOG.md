@@ -4,6 +4,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Home Assistant 2026.12.21.2139
+
 - Assembly checks verify corner placement and drawer pilots, honor explicitly checked waste kits, and show layout notes from the project. Refrigerator headroom is checked as a minimum.
 
 - Carbide Create checks a measured same-diameter pilot as a drilling operation. Pocketing still requires a smaller cutter. Reach and collet checks stay in place.

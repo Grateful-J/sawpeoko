@@ -14,6 +14,8 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 
 ## V26 production decisions on 2026-12-21
 
+- Promote the combined shop fixes through dev and main and publish one Home Assistant update. Verify the published package separately from the installed server.
+
 - I1 uses the Rev-A-Shelf 4VLWCSC-1550DM-1. The owner confirmed the full kit and all eight starter marks. The saved checked state covers these marks. A legacy saved pattern still needs confirmation.
 - Keep known job details in the production project. Check assembly displays saved layout notes as reference only. They cannot select tools, confirm ownership, release cuts, approve warnings or mark a part finished. The owner reported successful hardware tests. Individual machine simulations and the live printer remain separate checks.
 
