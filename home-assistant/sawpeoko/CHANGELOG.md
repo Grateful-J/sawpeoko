@@ -2,6 +2,7 @@
 
 Back up shared projects and app data before updating. Reopen the sidebar on each device. Keep existing batches together with their original sheet files and stickers.
 
+- The sheet PDF and run sheet now show openings with loose centers. Secure the waste separately before running the sheet. This changes the instructions only.
 - Check assembly groups repeated reminders, matches corner parts and measured drawer pilots, and shows saved project notes. Room checks remain available for review.
 - Carbide Create recognizes a matching drill pilot. Reach, collet and pocket clearance checks remain active.
 - New B1 Pro sheet pages print on the detected 40 × 20 or 50 × 30 mm roll. Scan one sticker before printing a batch.

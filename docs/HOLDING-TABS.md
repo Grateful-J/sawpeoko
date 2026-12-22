@@ -27,6 +27,8 @@ A part that cannot be held this way is refused by its tag, and no file is saved.
 
 A tab holds a part to the waste, so it holds only as well as the waste is held. Along the sheet's edge the waste is a thin strip: with the 1/2 in edge margin and the 8 mm bit, 4.7 mm (3/16 in) wide. Sawpeoko puts a tab on a wider piece when there is one as good, but a full sheet has many on that strip. Screw or clamp every wide piece of waste, and tape or clamp the strip along its length, not only at the corners.
 
+**An opening has no tabs.** The middle of an opening through a part (a sink base's service opening) is waste, and its cut goes all the way round, so it comes free under the bit. The sheet's page draws it dashed and the run sheet draws it dotted, each with its size and one line before the cut: screw or tape that middle down. Tabs there would be a new kind of cut, and none has been tried on scrap.
+
 ## The numbers
 
 **Every number here is a starting value.** No standard, plywood maker or bit maker gives one for cabinet parts, and the guides that give figures do not agree. They are in one place, the top of `src/nesting/tabs.ts`.

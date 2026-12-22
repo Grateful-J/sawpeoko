@@ -147,6 +147,24 @@ describe("what each kind of layer gets", () => {
     expect(sheet.check.ready).toBe(true);
   });
 
+  it("an opening is told to the run sheet with its part and its box in the file's mm; a sheet with none says nothing", () => {
+    const sheet = ok(make({ features: { "1": feat({ cutouts: [rect(0.2, 0.1, 0.4, 0.3)] }) } }).res);
+    // By hand: the side lies 20 mm in from the left and 20 mm from the far edge, 700 long and 400 wide, so its near edge is
+    // 1220 - 20 - 400 = 800 mm from 0,0. The opening is 200 to 400 mm along it, and 100 to 300 mm in from its far edge:
+    // 1200 - 300 = 900 to 1200 - 100 = 1100 mm.
+    expect(sheet.openings).toHaveLength(1);
+    expect(sheet.openings![0].tag).toBe("1");
+    [220, 900, 420, 1100].forEach((v, i) => expect(sheet.openings![0].box[i]).toBeCloseTo(v, 3));
+    // The same box, read back out of the file itself: the one shape on the opening's layer.
+    const m = decodeC2d(sheet.file);
+    const layer = m.layers.find((l) => l.name.split("__")[0] === "CUTOUT_THRU")!;
+    const pts = m.shapes.filter((x) => x.layerName === layer.name).flatMap((x) => x.points);
+    expect([Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))].map((v) => Number(v.toFixed(3)))).toEqual(sheet.openings![0].box.map((v) => Number(v.toFixed(3))));
+    // It holds no tab: nothing but the person keeps its middle still.
+    expect(ok(make({ finish: false, hold: "tabs", features: { "1": feat({ cutouts: [rect(0.2, 0.1, 0.4, 0.3)] }) } }).res).tabs!.tabs.every((t) => !(t.at[0] > 220 && t.at[0] < 420 && t.at[1] > 900 && t.at[1] < 1100))).toBe(true);
+    expect("openings" in ok(make().res)).toBe(false);
+  });
+
   it("a notched part's notches are pocketed through, after the dados", () => {
     const notched = feat({ profile: [[0, 0], [0.7, 0], [0.7, 0.4], [0.05, 0.4], [0.05, 0.38], [0, 0.38]] });
     const sheet = ok(make({ features: { "1": notched } }).res);
