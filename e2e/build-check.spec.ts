@@ -56,6 +56,11 @@ test("print drawer findings and prevent an empty checklist", async ({ page }) =>
   await expect(check.getByRole("button", { name: "Filtered checklist PDF" })).toBeDisabled();
   await check.getByRole("button", { name: "Show all" }).click();
   await filter.fill("Face mounting");
+  const faces = check.locator(".review-group").filter({ hasText: "Face mounting" });
+  await expect(faces).toHaveCount(1);
+  await expect(faces.locator("summary")).toContainText("Drawer base");
+  expect(await faces.locator("article").count()).toBeGreaterThan(1);
+  await expect(faces.getByRole("checkbox")).toHaveCount(0);
   const [partial] = await Promise.all([page.waitForEvent("download"), check.getByRole("button", { name: "Filtered checklist PDF" }).click()]);
   const subset = readPdf(readFileSync((await partial.path())!)).text.flat().join(" ");
   expect(subset).toContain("FILTERED");
@@ -81,6 +86,10 @@ test("a cabinet moved with the Move tool still checks clean, and a part pulled o
     await page.mouse.move(x2, y2, { steps: 6 });
     await page.keyboard.type(String(d));
     await page.keyboard.press("Enter");
+    // Closing the component while the kernel is still applying the move can reject
+    // the edit. Verify the target and distance before leaving its editing context.
+    const target = d === 30 ? "Base 1" : "Left side";
+    await expect(page.locator("#hint")).toContainText(`Moved component '${target}' ${d} in along +red.`);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Space");
   };

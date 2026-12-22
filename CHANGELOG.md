@@ -4,6 +4,19 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Home Assistant 2026.12.21.2139
+
+- A sheet with an opening cut through a part (the sink base's service opening) now says so before the cut: the opening's middle is cut free with no tabs, its size, and to screw or tape it down first. The sheet's page draws it dashed and the run sheet's map dotted. Before, neither showed it, and both said to keep screws out of the part. The Carbide Create files are unchanged, and a sheet with no opening reads as it did.
+
+- Assembly checks verify corner placement and drawer pilots, honor explicitly checked waste kits, and show layout notes from the project. Refrigerator headroom is checked as a minimum.
+
+- Carbide Create checks a measured same-diameter pilot as a drilling operation. Pocketing still requires a smaller cutter. Reach and collet checks stay in place.
+
+- Check assembly groups repeated face and manual-fit reminders by cabinet. Mark individual room warnings reviewed on this browser while keeping every tag, error and checklist entry.
+
+- Each sheet folder's B1 Pro page holds its stickers for both rolls and prints on the one the printer reports, so a 50 × 30 mm roll no longer stops a page saved for 40 × 20. An export saves a roll for the job only when one was chosen.
+- A cabinet with drilled fillers builds with the loose laminate typed as exactly 1.05 mm, the top of the measured range. Seven Kitchen V26 cabinets were refused there with "a hole does not lie in one face": the screw hole's rim ended exactly where the blind dados stop, far from any dado. A hole that touches a real cut is still refused. No part changes at any other thickness.
+
 ### Home Assistant 2026.12.21.1415
 
 - Package the 47″ stock default and adjustable shelf pin sizes with the sheet folders and saved project workflow.

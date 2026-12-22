@@ -1,10 +1,17 @@
 // Which stickers an export puts in each sheet's folder: this export's sheets with a file, each part
 // that Shop Mode would print, with the reference and scan code Shop Mode gives it.
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { LABELS_COMMAND } from "../io/sheetScripts";
 import type { CutLog, LogSheet } from "./record";
-import { LABELS_PAGE, sheetTickets } from "./sheetLabels";
+import { LABELS_PAGE, sheetLabels, sheetTickets } from "./sheetLabels";
 import { ticket } from "./tickets";
+
+const drawn = vi.hoisted(() => ({ layout: null as null | { roll: { across: number; feed: number }; idFirst: boolean }, pages: [] as unknown[][] }));
+vi.mock("./phones", () => ({ findShop: async () => null, sidebarLink: () => null }));
+vi.mock("./b1Label", async (real) => ({ ...(await real<typeof import("./b1Label")>()), lastLayout: () => drawn.layout, renderLabel: (_t: unknown, _u: unknown, _l: unknown, roll: unknown) => roll }));
+vi.mock("./printFile", () => ({
+  printFile: async (...a: unknown[]) => { drawn.pages.push(a); return new Uint8Array(); },
+}));
 
 const batch = "4187e52e-2222-4333-8444-555555555555";
 const old = "11111111-2222-4333-8444-555555555555";
@@ -31,4 +38,22 @@ it("gives each of this export's sheets with a file the stickers Shop Mode prints
 
 it("is the page Print labels.command opens", () => {
   expect(LABELS_COMMAND).toContain(`page="$here/${LABELS_PAGE}"`);
+});
+
+it("draws each page for both rolls, the chosen one shown, and saves only a roll someone chose", async () => {
+  const UNITS = "sixteenth" as const;
+  type Draw = (i: number) => { canvas: unknown };
+  const rollsOf = () => drawn.pages.map(([roll, , draw, , also]) => [roll, (draw as Draw)(0).canvas, ...(also as { roll: unknown; draw: Draw }[]).map((o) => [o.roll, o.draw(0).canvas])]);
+  // Nothing chosen on this computer or the server: the first roll shown, the other there too, nothing to save.
+  drawn.pages = [];
+  const none = await sheetLabels(plan, batch, UNITS);
+  expect(none).toMatchObject({ roll: { across: 40, feed: 20 }, kept: false, chosen: false });
+  expect(rollsOf()).toEqual([24, 25].map(() => [{ across: 40, feed: 20 }, { across: 40, feed: 20 }, [{ across: 50, feed: 30 }, { across: 50, feed: 30 }]]));
+  // The roll last used in Shop Mode here is shown and saved for the job.
+  drawn.pages = [];
+  drawn.layout = { roll: { across: 50, feed: 30 }, idFirst: true };
+  const kept = await sheetLabels(plan, batch, UNITS);
+  expect(kept).toMatchObject({ roll: { across: 50, feed: 30 }, idFirst: true, kept: false, chosen: true });
+  expect(rollsOf()[0]).toEqual([{ across: 50, feed: 30 }, { across: 50, feed: 30 }, [{ across: 40, feed: 20 }, { across: 40, feed: 20 }]]);
+  drawn.layout = null;
 });

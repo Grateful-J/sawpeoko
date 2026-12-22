@@ -3696,7 +3696,8 @@ export function App() {
   const cutLog = useRef(cuts.log);
   cutLog.current = cuts.log;
   const guardNest = useCallback(
-    (what: string, kind: "plain" | "dxf" | "cnc", save: (n: Nesting, cuts: NestCuts | undefined) => void) => {
+    (what: string, format: "plain" | "dxf" | "cnc" | "c2d", save: (n: Nesting, cuts: NestCuts | undefined) => void) => {
+      const kind = format === "c2d" ? "cnc" : format;
       // The whole job again, with sheets already cut, would cut them twice.
       const cutTwice = () => (kind !== "plain" && layoutNow.current === "job" && anyCut(cutLog.current) ? "Nothing was saved: some of these sheets are already cut. Under Nesting, set Lay out to What is left, then save." : null);
       void guardedSave<NestCuts, NestProblem>(shownNest, {
@@ -3724,7 +3725,7 @@ export function App() {
           // For the router too: a sheet among its files that is not the size it is set to (a
           // material kept on its own stock), which "nest on 4 x 4" did not move.
           const problems = [...nestProblems(n, nestUnits, reasonText), ...(kind === "cnc" ? routerSheetProblems(n, nestUnits) : []), ...(m ? cutProblems(share, m.cuts, nestUnits) : [])];
-          if (m) problems.push(...cncToolProblems(share, m.cuts, m.shop, nestUnits, { profiles: kind === "cnc", bits: m.bits }));
+          if (m) problems.push(...cncToolProblems(share, m.cuts, m.shop, nestUnits, { profiles: kind === "cnc", bits: m.bits, c2d: format === "c2d" }));
           // Nothing is saved for parts too close for the profile bit chosen in CNC setup (they
           // cut as one blob in the CAM program), or with none chosen.
           if (kind !== "plain") {
@@ -4080,8 +4081,8 @@ export function App() {
             if (job.how === "folder") said.push("Before double-clicking Mark done or Print labels, run chmod +x */*.command once in CNC/.");
             if (stickers?.missed.length) said.push(`No stickers in the folder for ${stickers.missed.map((m) => `sheet ${m.no}`).join(", ")}: ${stickers.missed[0].why}`);
             // The job's roll and layout on the server are now the ones its stickers were drawn on,
-            // so Shop Mode reprints match them.
-            if (stickers?.pages.size && stickers.shop?.records && !stickers.kept) {
+            // so Shop Mode reprints match them. A roll nobody chose is not saved as the job's.
+            if (stickers?.pages.size && stickers.shop?.records && !stickers.kept && stickers.chosen) {
               const { readLayout } = await import("./progress/b1Label");
               const saved = await readLayout(log.id, { across: stickers.roll.across, idFirst: stickers.idFirst }).catch(() => null);
               if (saved?.roll !== stickers.roll || saved.idFirst !== stickers.idFirst) said.push("Roll and layout not saved for this job: in Shop Mode, press Save roll and layout.");
@@ -4892,7 +4893,7 @@ export function App() {
             const r=first?await routerSheets(first):null;
             const router=r?{...r,options:loadOptions(),units:nestUnits,edges:await edgesOf(r.measured)}:null;
             if(!data || !measured || nestBlocked(n))throw Error("Check the model and nest again.");
-            return {input:{...data,nesting:n},bases,measured,scene,router};
+            return {input:{...data,nesting:n},bases,measured,scene,router,notes:pluginsRef.current?.manager.doc.get(FEWEST_STORE,"notes")};
           }}/>
       </Deferred>}
       {printerTest && <Deferred what="B1 Pro printer" fallback={<p>Opening printer…</p>}
@@ -5216,7 +5217,7 @@ export function App() {
               onSvg={(piece) => void saveNestSvg(piece)}
               onDxf={(f) => guardNest("the DXF", "dxf", (n, m) => void saveNestDxf(f, n, m?.cuts ?? null, profileBit(m?.shop)))}
               onCnc={(order, indexed, sequence) => guardNest("the CNC files", "cnc", (n, m) => void saveNestCnc(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order, indexed, sequence))}
-              onC2d={(order, indexed, sequence) => guardNest("the Carbide Create files", "cnc", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order, indexed, sequence))}
+              onC2d={(order, indexed, sequence) => guardNest("the Carbide Create files", "c2d", (n, m) => void saveNestC2d(n, m ?? { cuts: null, saw: null, shop: loadShop() }, order, indexed, sequence))}
               onSequence={setCutSeq}
               onPdf={() => guardNest("the PDF", "plain", (n) => void saveNestPdf(n))}
               lit={nestLit}

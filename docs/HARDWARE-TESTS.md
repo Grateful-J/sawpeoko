@@ -35,7 +35,7 @@ Owner’s caliper readings on 2026-12-19. In Project setup → Stock choose **Us
 | ½″ birch | 11.40 |
 | ¼″ birch | 5.40 |
 
-Measure the actual loose laminate. The two finished sheets have independent readings. Adding two skins to 18.45 would oversize the front. The [563H table](research/dado-vs-dowel-sources.md) stops at 12 mm. The second reading was about 11.60 mm. At 11.40 mm the US drawer and tray planner refuses the sides. At 11.60 mm the planner allows a trial, but the #214 leaves too little wood for tabs. Check the ¼″ compression profile on box stock and verify runner fit separately. Do not substitute a rounded thickness to generate cuts.
+Measure the actual loose laminate. Both ends of its range can be typed: a test builds a cabinet with drilled fillers at 1.00, 1.05 and between. The two finished sheets have independent readings. Adding two skins to 18.45 would oversize the front. The [563H table](research/dado-vs-dowel-sources.md) stops at 12 mm. The second reading was about 11.60 mm. At 11.40 mm the US drawer and tray planner refuses the sides. At 11.60 mm the planner allows a trial, but the #214 leaves too little wood for tabs. Check the ¼″ compression profile on box stock and verify runner fit separately. Do not substitute a rounded thickness to generate cuts.
 
 ### Offcut check on 2026-12-19
 
@@ -169,3 +169,9 @@ BONE_CORNER=<folder> npx vitest run src/fit/boneCorner.wasm.test.ts
 1. Put the date, what was measured and the result in the log. A failure keeps its line: the cause and the fix go beside it.
 2. If a hole has to change, change its size in `owned.json` first, with where the number is from. The test then fails until the planner cuts it.
 3. Cut the scrap again and add that result too.
+
+### Matching diameter pilots in Carbide Create, 2026-12-21
+
+A measured ⅛ in (3.175 mm) circular pilot appears as D3.18MM in a rounded layer name. Carbide Create writes a drilling operation for that matching cutter. Its preflight also checks the measured diameter. DXF pocketing still requires a smaller tool. Check that the actual cutting edge can plunge, the flutes reach the full depth, and the shank fits the installed collet. Inspect the simulation and chip removal before cutting. A geometric match cannot establish that a tool can plunge.
+
+The V26 software check found 34 mounting pilots at 13.65 mm and 18 pull pilots at 5 mm. The shop setup uses the four-minute starting estimate for a bit change. A blank value disables the planner that uses the ¼ in compression cutter on the five drawer sheets where the 8 mm compression bit would leave insufficient tab thickness. Keep the holding check enabled.

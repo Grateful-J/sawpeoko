@@ -4,13 +4,40 @@ import { instantiateClient, type NiimbotAbstractClient } from "@mmote/niimblueli
 import { connect, printerMessage, printRoll } from "./printRoll";
 
 const button = (id:string) => document.querySelector<HTMLButtonElement>("#"+id)!;
-const choice = document.querySelector("select")!;
 const preview = document.querySelector("img")!;
 const info = document.querySelector("p")!;
+const heading = document.querySelector("strong");
 const usb = button("usb"), ble = button("ble"), one = button("one"), all = button("all");
 const disconnect = button("disconnect"), stop = button("stop");
-const roll = document.body.dataset.roll==="50" ? {across:50,feed:30} as const : {across:40,feed:20} as const;
+type Roll = {across:40;feed:20}|{across:50;feed:30};
+const rollOf = (across?:string):Roll => across==="50" ? {across:50,feed:30} : {across:40,feed:20};
+// A page can carry the same stickers drawn for each roll (sheetLabels.ts): the first is shown, a
+// hidden one per other roll waits for a printer that reports that roll.
+interface Stickers { select:HTMLSelectElement; roll:Roll; width:number; height:number }
+const first = document.querySelector("select")!;
+const sets:Stickers[] = [
+  { select:first, roll:rollOf(document.body.dataset.roll), width:Number(preview.getAttribute("width")), height:Number(preview.getAttribute("height")) },
+  ...[...document.querySelectorAll<HTMLSelectElement>("select[data-roll]")].filter(s=>s!==first)
+    .map(select=>({ select, roll:rollOf(select.dataset.roll), width:Number(select.dataset.width), height:Number(select.dataset.height) })),
+];
+let set = sets[0];
+let choice = set.select;
+let roll = set.roll;
 const count = choice.length;
+const sizes = sets.map(s=>`${s.roll.across} × ${s.roll.feed}`).join(" or ");
+/** Shows the stickers drawn for this roll, on the same sticker. */
+function use(next:Stickers) {
+  if (next===set) return;
+  next.select.selectedIndex = choice.selectedIndex;
+  choice.hidden = true;
+  next.select.hidden = false;
+  set = next; choice = next.select; roll = next.roll;
+  document.body.dataset.roll = String(roll.across);
+  preview.setAttribute("width", String(next.width));
+  preview.setAttribute("height", String(next.height));
+  if (heading) heading.textContent = heading.textContent!.replace(/^\d+ × \d+ mm/, `${roll.across} × ${roll.feed} mm`);
+  show();
+}
 let client:NiimbotAbstractClient|undefined;
 let printing:AbortController|undefined;
 function controls(busy=false) {
@@ -31,8 +58,12 @@ async function pair(type:"serial"|"bluetooth") {
   const device = instantiateClient(type);
   try {
     const size = await connect(device);
-    if (size && (size.across!==roll.across || size.feed!==roll.feed))
-      throw new Error(`The printer reports ${size.across} × ${size.feed} mm. Load the size shown above or save this job again for the installed roll.`);
+    const fit = size && sets.find(s=>s.roll.across===size.across && s.roll.feed===size.feed);
+    if (size && !fit)
+      throw new Error(sets.length>1 ? `The printer reports ${size.across} × ${size.feed} mm. Load a ${sizes} mm roll.`
+        : `The printer reports ${size.across} × ${size.feed} mm. Load the size shown above or save this job again for the installed roll.`);
+    const moved = !!fit && fit!==set;
+    if (fit) use(fit);
     client = device;
     device.on("disconnect",()=>{
       if (device !== client) return;
@@ -41,7 +72,7 @@ async function pair(type:"serial"|"bluetooth") {
       info.textContent="B1 Pro disconnected. Reconnect to print.";
       controls(!!printing);
     });
-    info.textContent="Connected. Check the roll and preview. Print all includes the selected sticker.";
+    info.textContent=(moved ? `Connected. Stickers set for the ${roll.across} × ${roll.feed} mm roll in the printer. ` : "Connected. Check the roll and preview. ")+"Print all includes the selected sticker.";
   } catch(e) {
     await device.disconnect().catch(()=>{});
     info.textContent=printerMessage(e)+" Close other printer apps and reconnect.";
@@ -80,7 +111,7 @@ async function print(batch:boolean) {
   }
 }
 
-choice.onchange=show;
+for (const s of sets) s.select.onchange=show;
 usb.onclick=()=>void pair("serial");
 ble.onclick=()=>void pair("bluetooth");
 disconnect.onclick=()=>void client?.disconnect();

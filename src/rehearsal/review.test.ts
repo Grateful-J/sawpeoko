@@ -7,7 +7,7 @@ import type { ReviewInput } from "../review/packet";
 import { checkBores } from "./bores";
 import { ladderPdf } from "./ladderPdf";
 import { crosscuts, laddersOf, sawKerf } from "./ladders";
-import { pullFit } from "./review";
+import { alignedMounts, atPlan, pullFit } from "./review";
 
 /** A small ladder base. `moved`: the whole frame was moved by this with the Move tool after it was made. */
 function frame(moved: V3 = [0, 0, 0]) {
@@ -175,4 +175,24 @@ it("still refuses a sleeper out of place in a ladder base that was moved", () =>
   // And a member whose solid is not where its node says it is: measured where the frame stood before the move.
   const b = frame([1.25, -0.4, 0]);
   expect(() => crosscuts(b.read(frame().measured()), 0.003)).toThrow(/rectangular/);
+});
+
+it("checks the actual corner turn and location, including angled backs", () => {
+  const turn = [[0,-1,0],[1,0,0],[0,0,1]];
+  const frame = { ...translation([.1,.2,.3]), linear: turn };
+  expect(atPlan(frame, [.1,.2,.3], turn)).toBe(true);
+  expect(atPlan(frame, [.1,.2,.3])).toBe(false);
+  expect(atPlan(frame, [.1,.2,.301], turn)).toBe(false);
+});
+
+it("matches each through hole once to a measured rear pilot in the mating plane", () => {
+  const box = { box: true, name: "sub-front", at: [.02,.0204,.01] as V3, thickness: .01175,
+    bores: [.03,.2].map(x => ({ axis: 1, center: [x,0,.07] as V3, through: true, diameter: .00635, depth: .01175 })) };
+  const face = { box: false, name: "front", at: [0,0,0] as V3, thickness: .0204,
+    bores: [.05,.22].map(x => ({ axis: 1, center: [x,.0204,.08] as V3, through: false, diameter: .003175, depth: .01365 })) };
+  expect(alignedMounts(box, face, .01365)).toBe(true);
+  expect(alignedMounts(box, face, .005)).toBe(false);
+  expect(alignedMounts(box, { ...face, bores: [face.bores[0],face.bores[0]] }, .01365)).toBe(false);
+  face.bores[1].center[0] += .001;
+  expect(alignedMounts(box, face, .01365)).toBe(false);
 });

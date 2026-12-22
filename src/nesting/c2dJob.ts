@@ -26,11 +26,11 @@ import type { CheckOptions } from "../c2d/options";
 import { CannotWriteError, writeC2d, type WriteJob, type WriteLayer, type WriteShape, type WriteTool, type WriteToolpath } from "../c2d/write";
 import { describeLayer } from "../c2d/layers";
 import { depthFactor } from "../cam/feeds";
-import { layerJob } from "../cam/layers";
+import { drillsInC2d, layerJob } from "../cam/layers";
 import { tipOnRecord } from "../cam/project";
 import type { Shop } from "../cam/store";
 import { pastUpcut, type Tool } from "../cam/tools";
-import type { Nesting, Placement } from "../kernel/types";
+import type { Nesting, Placement, StockPiece } from "../kernel/types";
 import { parseDxfEntities } from "./dxfVerify";
 import { layerFeeds, type JobLayer, type JobSheet } from "./jobsheet";
 import { HELD_BY_SKIN } from "./cnc";
@@ -93,6 +93,18 @@ export interface SheetC2d {
   time: SheetTime;
   /** The tabs that hold its parts, when they are held by tabs. */
   tabs?: SheetTabs;
+  /** The openings it cuts through its parts, when it cuts any: the run sheet and the sheet's page say
+   * to hold each one's middle down. Absent on a sheet with none. */
+  openings?: SheetOpening[];
+}
+
+/** An opening through a part (CUTOUT_THRU), as the file has it. Its middle is waste and no tab holds
+ * it: the contour goes all the way round, so it comes free under the bit. */
+export interface SheetOpening {
+  /** The part it is in (null: in no part's box, which the nesting never makes). */
+  tag: string | null;
+  /** Its box, mm from 0,0 at the sheet's lower-left corner: x0, y0, x1, y1. */
+  box: [number, number, number, number];
 }
 
 /** About how long a sheet cuts: every toolpath switched on, and what the outlines alone take. */
@@ -123,8 +135,6 @@ export interface SheetC2dInput {
   edges?: (q: Placement) => EdgeUses;
 }
 
-/** A bit this near a hole's size drills it (mm): the check's own slack. */
-const HOLE_SLACK = 0.05;
 /** A straight plunge is at most this share of the feed: Carbide Create's own ratio for its 1/4 in
  * end mill (#201: 381 of 1905 mm/min), the lower of its two records in the shop's files. */
 const PLUNGE_SHARE = 0.2;
@@ -205,7 +215,7 @@ export function planCut(l: JobLayer, input: Pick<SheetC2dInput, "n" | "index" | 
   if (!tool || tool.diameter === null) return [`${l.name}: ${tool ? `type ${tool.name}'s cutting diameter (CNC setup > Bits)` : l.toolWhy}.`];
   const d = tool.diameter * 1000;
   const hole = job.hole ? job.hole.diameter * 1000 : null;
-  const drills = hole !== null && Math.abs(d - hole) <= HOLE_SLACK;
+  const drills = hole !== null && drillsInC2d(d, hole);
   const roundEnd = l.fits === false && !!l.narrowest && l.narrowest.width * 1000 > d + 1e-6 && l.fitNotes.some((t) => t.includes("cannot square"));
   if (l.fits === false && !drills) why.push(roundEnd ? `${l.name}: ${tool.name} cannot square the end of a dado at the part's edge (Re-nest for my bit, or a smaller bit).` : `${l.name}: ${tool.name} does not fit${l.narrowest ? ` its narrowest shape, ${mm(l.narrowest.width * 1000)} mm` : ""} (CNC setup > Bits).`);
   // A compression bit's every pass is written at one depth, so the first must be deeper than its
@@ -384,6 +394,21 @@ export function sheetTime(input: SheetC2dInput, tabs = true): { ok: true; time: 
   return { ok: true, time: timeOf(planned, shapes, finishOn(input.n), scoreMm(input), input.sheet.sawNotches) };
 }
 
+/** The openings among a sheet's shapes, each with the part whose box it lies in. The nesting
+ * measures y from the sheet's far edge; the file, like the machine, from the near one. */
+function openingsOf(piece: StockPiece, shapes: readonly WriteShape[]): SheetOpening[] {
+  const SLACK = 0.01;
+  return shapes.map((s): SheetOpening => {
+    const pts = s.kind === "poly" ? s.points : [[s.center[0] - s.radius, s.center[1] - s.radius], [s.center[0] + s.radius, s.center[1] + s.radius]];
+    const box: SheetOpening["box"] = [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+    const host = piece.placements.find((q) => {
+      const [x, y] = [q.x * 1000, (piece.width - q.y - q.dy) * 1000];
+      return box[0] >= x - SLACK && box[1] >= y - SLACK && box[2] <= x + q.dx * 1000 + SLACK && box[3] <= y + q.dy * 1000 + SLACK;
+    });
+    return { tag: host?.tag ?? null, box };
+  });
+}
+
 /** The sheet's Carbide Create file, or why there is none. */
 export function sheetC2d(input: SheetC2dInput): SheetC2dResult {
   const { n, index, options } = input;
@@ -426,5 +451,8 @@ export function sheetC2d(input: SheetC2dInput): SheetC2dResult {
   // sheet says to leave it. A length somebody typed may be the mistake, so its warning stays.
   const other = new Set(steps.filter((s) => s.enabled && s.pastTip === null).map((s) => describeLayer(s.layer).short));
   const warnings = check.warnings.filter((w) => w.rule !== "deep-pass" || w.layer === null || other.has(w.layer));
-  return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check: { ...check, warnings }, ...(tabs ? { tabs } : {}), time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };
+  // The openings this file cuts free: the layers of its Openings toolpaths that are switched on.
+  const cutFree = new Set(on.filter((p) => base(p.path.layer) === "CUTOUT_THRU").map((p) => p.path.layer));
+  const openings = openingsOf(piece, shapes.filter((s) => cutFree.has(s.layer)));
+  return { ok: true, sheet: { name: input.sheet.file.replace(/\.dxf$/i, "") + ".c2d", file, steps, groups, thickness: job.thickness, check: { ...check, warnings }, ...(tabs ? { tabs } : {}), ...(openings.length ? { openings } : {}), time: timeOf(planned, shapes, finishOn(n), scoreMm(input), input.sheet.sawNotches) } };
 }
