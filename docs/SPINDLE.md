@@ -30,7 +30,7 @@ For swapping the Carbide Compact Router for the Carbide 3D 65 mm VFD spindle on 
 
 11. Seat the **collet in the nut first**, then put the bit in at least to the back of the collet, and snug the nut with both wrenches. Carbide gives no torque figure.
 12. To change bits, take the bit out before separating the nut from the collet.
-13. **The #214's up-cut length** (from the tip to where the flutes change direction) is in Sawpeoko as 3/8 in, measured by the owner on 2026-12-15, with 1 mm allowed on it. Its first pass has to go deeper than that, or the top face chips. If a new bit reads more than 10.5 mm, type it in **CNC setup > Bits** before cutting.
+13. **Check the #214E tip.** The owner confirmed a 6 mm up-cut on 2026-12-26. The library retains the older 3/8 in estimate for previous jobs. In **CNC setup > Files and labels**, enable three passes only for the confirmed bit on measured 18.30 mm plain birch with tabs and 0.5 mm breakthrough. See [the shop trial](HARDWARE-TESTS.md#three-passes-on-plain-birch).
 14. Check the clearance from the shortest bit to the spoilboard, and that the dust shoe fits. The spindle is longer than the router.
 
 ## Carbide Create (876)
@@ -55,7 +55,7 @@ The #214 stays out of 1/4 in sheets and dados because its up-cut part is longer 
 
 ## First cut
 
-18. Open the file in Carbide Create and simulate it. The #214's **depth per pass must read 10.58 mm**, and its first pass must be that deep: two passes through a 1/2 in or a 3/4 in sheet.
+18. Open and simulate each file. For that three-pass outline verify depths of 6.35, 12.70 and 18.80 mm away from tabs. Check the actual posted feed on every descent, including tab exits. Stop if a vertical cut inherits the full horizontal feed. Review other stock and cuts separately. The legacy 10.58 mm pass bogged in long slots.
 19. Cut scrap of the real sheet first: one small part with the #214. Look at the top and bottom edge for chipping, listen for the bit loading up, and check the part's size. Its feed, 2,126 mm/min (84 in/min), is a starting value.
 20. Then one real sheet, then the rest.
 

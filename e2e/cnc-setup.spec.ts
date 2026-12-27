@@ -64,3 +64,14 @@ test("CNC setup works out a feed, warns about a shallow compression cut, and kee
   await again.getByRole("tab", { name: "Bits" }).click();
   await expect(again.getByRole("combobox", { name: "Outlines" })).toHaveValue("seed-endmill");
 });
+
+test("three passes for the shop's #214E are a device choice", async ({ page }) => {
+  const dialog = await open(page);
+  await dialog.getByRole("tab", { name: "Files and labels" }).click();
+  const trial = dialog.getByRole("checkbox", { name: "Use three passes for #214E outlines" });
+  await expect(trial).not.toBeChecked();
+  await trial.check();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("sawhorse.cam.shop") ?? "null"));
+  expect(kept.jobs.birch214).toBe(true);
+});

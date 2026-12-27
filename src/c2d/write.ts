@@ -40,6 +40,7 @@ export interface WriteTool {
   flutes: number;
   /** How deep its flutes reach. */
   cuttingLength: number;
+  overallLength?: number;
 }
 
 export interface WriteToolpath {
@@ -149,7 +150,7 @@ function toolJson(t: WriteToolpath): Json {
   const b = t.tool;
   return {
     angle: 0, corner_radius: 0, diameter: b.diameter, display_mm: false, finish_allowance: 0, flutes: b.flutes, length: b.cuttingLength,
-    model: "", name: b.name, number: b.number, overall_length: 3.175, plungerate: t.plunge, read_only: false,
+    model: "", name: b.name, number: b.number, overall_length: b.overallLength ?? 3.175, plungerate: t.plunge, read_only: false,
     slot_depth: t.passDepth, slot_feedrate: t.feed, slot_rpm: t.rpm, surfacing_feedrate: t.feed, surfacing_rpm: t.rpm, surfacing_stepover: 10,
     type: 0, url: "", uuid: `Sawhorse-${b.number}--`, vendor: "Sawhorse",
   };

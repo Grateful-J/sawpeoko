@@ -2,13 +2,14 @@
 // and an opening goes through the DXF writer, the job sheet and sheetC2d, and the file is read
 // back. Which toolpath each layer gets, the order, the bits and depths, the outline on or off,
 // and every refusal. Real cabinets go through the kernel in c2dJob.wasm.test.ts.
-import { describe, expect, it } from "vitest";
-import { decodeC2d } from "../c2d/model";
+import { describe, expect, it, vi } from "vitest";
+import { decodeC2d, readSource } from "../c2d/model";
 import type { CheckOptions } from "../c2d/options";
 import { defaultShop, type Shop } from "../cam/store";
 import type { Nesting, Placement, StockPiece } from "../kernel/types";
-import { applyToShop, defaultBits, defaultSetup } from "../cam/project";
+import { starterShop, applyToShop, defaultBits, defaultSetup } from "../cam/project";
 import { OFF_FOR_SAW, sheetC2d, sheetTime, toolNumber, wholePasses, type SheetC2dInput, type SheetC2dResult } from "./c2dJob";
+import { planBits } from "./bitPlan";
 import { nestingDxf } from "./dxf";
 import { parseDxfEntities } from "./dxfVerify";
 import { jobSheets, sheetScoreDepth } from "./jobsheet";
@@ -43,9 +44,11 @@ function nesting(placements: Placement[], finish: boolean, scoreDepth = 0.0015):
 const SIDE = feat({ pockets: [pocket(rect(0.1, 0.05, 0.1184, 0.3), 6 * MM)], drills: [hole(0.3, 0.1, 5 * MM, 13 * MM), hole(0.3, 0.2, 5 * MM, 13 * MM)] });
 const parts = () => [part("1", "Left side", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.02, 0.45, 0.1, 0.6)];
 
-interface Setup { finish?: boolean; hold?: CheckOptions["hold"]; features?: Record<string, BlankFeatures>; shop?: (s: Shop) => void; scoreDepth?: number; parts?: Placement[] }
+interface Setup { stock?: string; thickness?: number; finish?: boolean; hold?: CheckOptions["hold"]; features?: Record<string, BlankFeatures>; shop?: (s: Shop) => void; scoreDepth?: number; parts?: Placement[] }
 function make(o: Setup = {}): { res: SheetC2dResult; dxf: string; shop: Shop; input: SheetC2dInput } {
   const n = nesting(o.parts ?? parts(), o.finish ?? true, o.scoreDepth);
+  if (o.stock) n.pieces[0].stock = o.stock;
+  if (o.thickness) n.pieces[0].thickness = o.thickness;
   const measured: MeasuredNest = { features: new Map(Object.entries(o.features ?? { "1": SIDE })), skipped: [], flipped: [] };
   const shop = { ...defaultShop(), profileTool: "seed-downcut" };
   o.shop?.(shop);
@@ -403,5 +406,66 @@ describe("wholePasses", () => {
     expect(wholePasses(6.35, 6, 6.35)).toBe(6.35);
     // A pass already the bit's diameter is not made deeper.
     expect(wholePasses(6.35, 6.355, 6.35)).toBe(6.35);
+  });
+});
+
+describe("the shop's #214E three-pass outline", () => {
+  const cut = (on: boolean, patch?: (s: Shop) => void, other?: Setup) => {
+    let id = 0;
+    const uuid = vi.spyOn(crypto, "randomUUID").mockImplementation(() => `00000000-0000-4000-8000-${String(++id).padStart(12, "0")}`);
+    try {
+      return make({
+        finish: false, hold: "tabs", stock: "47 X by 48 Y in sheet, 3/4 (Plain birch)", thickness: .01830,
+        features: { "1": feat({ drills: [hole(.3, .1, .035, .013)] }) },
+        shop(s) {
+          Object.assign(s, starterShop(defaultShop()));
+          s.jobs.birch214 = on;
+          patch?.(s);
+        },
+        ...other,
+      });
+    } finally {
+      uuid.mockRestore();
+    }
+  };
+
+  it("changes only the outline recipe and keeps the same lap, tabs and cup", () => {
+    const old = cut(false), next = cut(true);
+    expect(next.dxf).toBe(old.dxf);
+    const before = decodeC2d(ok(old.res).file), sheet = ok(next.res), after = decodeC2d(sheet.file);
+    expect(before.toolpaths.at(-1)?.passDepth).toBe(10.58);
+    expect(after.toolpaths.at(-1)).toMatchObject({ passDepth: 6.35, depth: 18.8, feed: 2126, plunge: 350.52, rpm: 18000 });
+    expect(after.toolpaths.slice(0, -1)).toEqual(before.toolpaths.slice(0, -1));
+    expect(after.shapes).toEqual(before.shapes);
+    expect(readSource(sheet.file).items.filter(i => i.type === "toolpath").at(-1)?.json?.tool).toMatchObject({ overall_length: 75 });
+    expect(next.input.sheet.layers.find(l => l.name === "PROFILE_THRU")?.feeds.map(f => f.value).join(" ")).toContain("6.35 mm");
+  });
+
+  it("refuses a different speed, bit, holding method or breakthrough", () => {
+    expect(why(cut(true, s => { s.rpm = 20000; }).res).join()).toContain("18,000");
+    expect(why(cut(true, s => { s.tools.find(t => t.id === s.profileTool)!.flutes = 3; }).res).join()).toContain("#214E");
+    expect(why(cut(true, undefined, {hold:"skin"}).res).join()).toContain("tabs");
+    expect(why(cut(true, s => { s.tools.find(t => t.id === s.profileTool)!.upcut = .007; }).res).join()).toContain("#214E");
+    const { input } = cut(true);
+    input.options.through = 1;
+    expect(why(sheetC2d(input)).join()).toContain("0.5 mm");
+  });
+
+  it("keeps the original bit plan and counts the extra lap", () => {
+    const plan = (enabled: boolean) => {
+      const { input: { n, shop } } = cut(enabled);
+      return planBits({ n, shop, measured: { features: new Map(), skipped: [], flipped: [] }, units: "sixteenth", tabs: true, through: .5 })!;
+    };
+    const before = plan(false), after = plan(true);
+    expect(after.bits).toEqual(before.bits);
+    expect(after.minutes).toBeGreaterThan(before.minutes);
+  });
+
+  it("leaves other bits and other stock alone", () => {
+    for (const options of [{stock:"3/4 (Double-faced)", thickness:.0204}, {thickness:.01845}, {}]) {
+      const patch = "thickness" in options ? undefined : (s: Shop) => { s.profileTool = "sharpro-compression-14"; };
+      const paths = (on: boolean) => ok(cut(on, patch, options).res).file;
+      expect(paths(true)).toEqual(paths(false));
+    }
   });
 });

@@ -6,6 +6,11 @@ Each line is a decision the owner made, in their words where they are short. "My
 
 Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-26 · Kitchen V26
+
+- The owner confirmed the two-flute #214E has a 6 mm up-cut, 26 mm of flute and 75 mm overall length. The 6.35 mm three-pass outline at 83.7 IPM and 18,000 RPM passed on secured stock. Keep the 8 mm bit and accept the extra lap.
+- Provide separate copies for unstarted sheets in the existing batch, then merge the app change into dev. Keep the current nest and completed work. Door widths and clearance need a separate review.
+
 ## V25 decisions on 2026-12-21
 
 - **24 in is box depth before doors.** Change the 23¼ in cabinets A1, A2, B1, C1, C2, F1, G1 and G2. Keep all deeper boxes, intentional shallow furniture and other wall uppers as designed. Keep the V25 adjustable shelf settings in L1 and the upper pantry sections. Use V24 measured stock and drawer fit.

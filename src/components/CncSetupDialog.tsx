@@ -1059,6 +1059,12 @@ function JobsTab({ shop, set, units, stocks = [] }: { shop: Shop; set: (s: Shop)
   return (
     <div role="tabpanel" aria-label="Files and labels" className="cam-panel">
       <JobFields j={j} setJ={setJ} units={units} stocks={stocks} />
+      <h5>18.30 mm plain birch</h5>
+      <label className="check">
+        <input type="checkbox" checked={!!j.birch214} onChange={(e) => setJ({ birch214: e.currentTarget.checked })} />
+        <span>Use three passes for #214E outlines</span>
+      </label>
+      <p>Only with the 6 mm up-cut, tabs and 0.5 mm breakthrough. The shop used 6.35 mm per pass at 83.7 IPM and 18,000 RPM. Check the selected bit on each sheet.</p>
       <h5>Finish on the saw</h5>
       <label className="check" title="A compression outline bit scores with its own first pass, just past its up-cut part, on sheets at least twice that thick. Thinner sheets keep Nesting's Score depth.">
         <input type="checkbox" checked={!!j.scoreWithProfile} onChange={(e) => setJ({ scoreWithProfile: e.currentTarget.checked })} data-field="score-with-profile" />
