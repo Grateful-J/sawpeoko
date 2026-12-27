@@ -29,7 +29,7 @@ Carbide 3D's own pages are marked **[Carbide]**. Forum posts are marked **[forum
 | #213: 8 mm rougher, 8 mm shank, for VFD spindles only (not the Compact Router); speeds and feeds are in Carbide Create 834 and later | **[Carbide]** [#213 shop page](https://shop.carbide3d.com/products/213-8mm-roughing-cutter) |
 | #214: 8 mm compression, same notes | **[Carbide]** [#214 shop page](https://shop.carbide3d.com/products/214-8mm-compression-cutter) |
 | Carbide Create's own library (read from the app on 2026-11-29): both bits 26 mm of flute; #213 3 flutes, #214 2 flutes. Shapeoko hardwood: 1,500 mm/min, plunge 300, 18,000 RPM, 0.75 mm a pass. Softwood: 1,800, plunge 350, 18,000, 1.5 mm. Carbide labels all of these untested. No plywood or MDF table. | **[Carbide]** Carbide Create's built-in tool tables (`Carbide 3D+Shapeoko+<material>.csv` inside the app) |
-| The #214's up-cut length (where the up-shear part ends) | **Not published.** The shop page's spec fields are blank. The owner measured about 3/8 in on the bit (2026-12-15), two flutes, 26 mm of flute, 75 mm overall. The app allows 1 mm on it. |
+| The #214's up-cut length (where the up-shear part ends) | **Not published.** The shop page's spec fields are blank. The owner measured about 3/8 in on the bit (2026-12-15), two flutes, 26 mm of flute, 75 mm overall. On 2026-12-26 the owner confirmed 6 mm for the #214E. See [the scoped trial](../HARDWARE-TESTS.md#three-passes-on-plain-birch). |
 | A feed for an 8 mm compression bit in plywood | **Not found.** Amana's compression chart has no 5/16 in or 8 mm row. Its plywood rows either side are 1/4 in, 0.0031 in a tooth, and 3/8 in, 0.0056 ([Amana A1](feeds-speeds-sources.md)). The app starts at the lower one, as a starting value. |
 | A compression bit's first pass should go "a tad deeper" than the up-cut part, or the top face tears | [forum] [Nomad #214 cut depth](https://community.carbide3d.com/t/nomad-214e-cut-depth/104023) (one user's test on scrap); trade: [WOODWEB, melamine chipping](https://woodweb.com/knowledge_base/Melamine_Chipping.html) |
 | Carbide's 0.75 to 1.5 mm passes are "ridiculously conservative" for 8 mm bits | [forum] same Nomad thread (opinion) |
@@ -57,7 +57,7 @@ Carbide's passes are shallower than any compression bit's up-cut part, so they c
 
 ## What only the shop can measure
 
-1. The #214's up-cut length, read a second time (3/8 in on 2026-12-15, by eye).
+1. Check each replacement #214E against the 6 mm transition.
 2. Which 8 mm ER-16 collet is on hand, and that it seats fully in the nut.
 3. Runout, with a dial indicator if one is on hand.
 4. The VFD's displayed RPM at 8,000, 16,000, 18,000 and 24,000 (`M3 S8000` and so on in Carbide Motion's MDI, then `M5`).

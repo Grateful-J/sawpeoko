@@ -90,7 +90,7 @@ export interface FeedsOptions {
   metric?: boolean;
 }
 
-export type WarningId = "compression-first-pass" | "compression-upcut-unknown" | "compression-depth-unknown" | "downcut-underside" | "feed" | "chipload-low" | "rubbing" | "chipload-high" | "collet" | "shank-unknown" | "hinge-bit" | "hole-size" | "hole-depth" | "upcut-face" | "too-deep" | "no-rpm" | "rpm-range" | "no-flutes" | "no-figure";
+export type WarningId = "birch-214" | "compression-first-pass" | "compression-upcut-unknown" | "compression-depth-unknown" | "downcut-underside" | "feed" | "chipload-low" | "rubbing" | "chipload-high" | "collet" | "shank-unknown" | "hinge-bit" | "hole-size" | "hole-depth" | "upcut-face" | "too-deep" | "no-rpm" | "rpm-range" | "no-flutes" | "no-figure";
 
 export interface Warning {
   id: WarningId;

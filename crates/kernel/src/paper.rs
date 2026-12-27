@@ -35,11 +35,11 @@ impl Scale {
     /// Paper length per model length (`None`: not to scale).
     pub fn factor(&self) -> Option<f64> {
         match *self {
-            Scale::Ratio { paper, model } => (paper > 0.0 && model > 0.0).then(|| paper / model),
-            Scale::Architect { inches_per_foot } => {
-                (inches_per_foot > 0.0).then(|| inches_per_foot / 12.0)
+            Scale::Ratio { paper, model } if paper > 0.0 && model > 0.0 => Some(paper / model),
+            Scale::Architect { inches_per_foot } if inches_per_foot > 0.0 => {
+                Some(inches_per_foot / 12.0)
             }
-            Scale::Nts => None,
+            Scale::Ratio { .. } | Scale::Architect { .. } | Scale::Nts => None,
         }
     }
 
@@ -513,6 +513,31 @@ mod tests {
         };
         assert!((w * quarter.factor().unwrap() / IN - 0.625).abs() < 1e-12);
         assert_eq!(Scale::Nts.factor(), None);
+        for invalid in [0.0, -1.0, f64::NAN] {
+            assert_eq!(
+                Scale::Ratio {
+                    paper: 1.0,
+                    model: invalid
+                }
+                .factor(),
+                None
+            );
+            assert_eq!(
+                Scale::Ratio {
+                    paper: invalid,
+                    model: 1.0
+                }
+                .factor(),
+                None
+            );
+            assert_eq!(
+                Scale::Architect {
+                    inches_per_foot: invalid
+                }
+                .factor(),
+                None
+            );
+        }
         let labels: Vec<String> = Scale::standard().iter().map(Scale::label).collect();
         assert_eq!(
             labels,

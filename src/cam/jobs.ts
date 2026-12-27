@@ -55,6 +55,8 @@ export interface JobPrefs {
    * is thick enough, as deep as its first pass (`pastUpcut`): no second bit for the score, and
    * the top edge is cut by its down-cut flutes. Thinner sheets keep the typed Score depth. */
   scoreWithProfile?: boolean;
+  /** Shop-tested #214E outline on 18.30 mm plain birch only. */
+  birch214?: boolean;
   /** Minutes one bit change takes by hand. With it, each sheet's outline bit and first bit are
    * picked so cutting and changing together take least (src/nesting/bitPlan.ts). Absent: the
    * outline bit as set on every sheet. */
@@ -109,6 +111,7 @@ export function readJobs(x: unknown, tools: Tool[]): JobPrefs {
         .slice(0, 200),
     ) as Record<string, MaterialId>,
     holdDown: typeof hd === "number" && Number.isFinite(hd) && hd > 0 && hd <= 1 ? hd : null,
+    ...(o.birch214 === true ? { birch214: true } : {}),
     ...(o.scoreWithProfile === true ? { scoreWithProfile: true } : {}),
     ...(changeMinutesOf(o.changeMinutes) !== null ? { changeMinutes: changeMinutesOf(o.changeMinutes)! } : {}),
     labels: {
