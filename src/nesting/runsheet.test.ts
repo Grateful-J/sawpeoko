@@ -37,8 +37,8 @@ const circle = (u: number, v: number, d: number): [number, number][] => Array.fr
 const SIDE: BlankFeatures = { profile: null, cutouts: [], pockets: [{ loop: [[0.1, 0.05], [0.1184, 0.05], [0.1184, 0.3], [0.1, 0.3]], depth: 6 * MM }], drills: [{ loop: circle(0.3, 0.1, 5 * MM), depth: 13 * MM, center: [0.3, 0.1], diameter: 5 * MM, through: false }], flip: { pockets: [], drills: [] }, skipped: false };
 const owner = (q: Placement) => (q.tag === "3" ? "Wall 2" : "Base 1");
 
-function made(finish: boolean, hold?: "tabs", shop: Shop = { ...defaultShop(), profileTool: "seed-downcut" }) {
-  const sheet = piece([part("1", "Left side", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.02, 0.45, 0.1, 0.6), part("3", "Shelf", 0.74, 0.02, 0.4, 0.4)]);
+function made(finish: boolean, hold?: "tabs", shop: Shop = { ...defaultShop(), profileTool: "seed-downcut" }, thickness = 18 * MM) {
+  const sheet = piece([part("1", "Left side", 0.02, 0.02, 0.4, 0.7), part("2", "Rail", 0.02, 0.45, 0.1, 0.6), part("3", "Shelf", 0.74, 0.02, 0.4, 0.4)], { thickness });
   const saw = piece([part("4", "Tall side", 0, 0, 0.5, 2.2)], { index: 2, saw: true, length: 2.44 });
   const all = nesting([sheet, saw], finish);
   const measured: MeasuredNest = { features: new Map([["1", SIDE]]), skipped: [], flipped: [] };
@@ -129,8 +129,10 @@ describe("a sheet's page with holding tabs", () => {
 
 describe("a pass deeper than the bit is wide", () => {
   const spindle = applyToShop(defaultShop(), { ...defaultSetup(), head: "spindle", spindleRpm: 18000, ...defaultBits("spindle"), owned: PROJECT_BITS.map((b) => b.id) });
+  // The thickest it still cuts: 3/4 in sheets get the 1/4 in bit.
+  const HALF = 14 * MM;
   it("the 8 mm compression bit's is to be left as it is, said once under the bit, and no line says to lower it", () => {
-    const { all, run } = made(false, undefined, spindle);
+    const { all, run } = made(false, undefined, spindle, HALF);
     const lines = runSheetText(run, all, "half_mm");
     const at = lines.findIndex((l) => /#214 8 mm compression/.test(l));
     expect(lines.slice(at + 1, at + 4)).toEqual([
@@ -147,7 +149,7 @@ describe("a pass deeper than the bit is wide", () => {
     // 12 mm typed for the #214's 3/8 in, or its own 3/8 in with a wider tolerance: the pass is as deep as that says.
     for (const typed of [{ upcut: 12 * MM }, { upcutTol: 3 * MM }]) {
       const shop = { ...spindle, tools: spindle.tools.map((t) => (t.id === "c3d-214-compression-8" ? { ...t, ...typed } : t)) };
-      const { all, run } = made(false, undefined, shop);
+      const { all, run } = made(false, undefined, shop, HALF);
       const pass = run.c2d.steps.find((s) => /#214/.test(s.bit))!.passDepth;
       expect(pass).toBeGreaterThan(10.58);
       const text = runSheetText(run, all, "half_mm").join(" ").replace(/\s+/g, " ");

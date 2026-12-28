@@ -10,6 +10,8 @@ On 2026-12-26 the owner reported that the 8 mm two-flute #214E outline trial pas
 
 The shop starting values are 2,126 mm/min and 18,000 RPM, or 0.0591 mm per tooth. Use 350.52 mm/min for entry from the owner's Carbide Create #214 screenshot (13.8 IPM). At full width the first pass removes 108.0 cm³/min, down from 179.9 at 10.58 mm. This is a volume comparison. Spindle load and bit wear were not measured. The trial covers neither double-faced stock nor cups. The option that wrote this outline was taken out of the app on 2026-12-27, before any release had it.
 
+**Failed on 2026-12-27:** the owner reports the 8 mm bit locking up in 3/4 in sheets. On sheet 62 of Kitchen V26 it grabbed the wood and crashed the machine with four of eight parts cut. The cause is not known, nor which pass depth that sheet was run at. The owner has not seen it with the 1/4 in bits: of the 31 sheets of 18.30 mm marked done, the files of 14 have the 1/4 in compression bit on the outlines, at 6.35 mm a pass, 2,834.6 mm/min and 18,000 RPM. The app now cuts outlines, openings and hinge cups in every sheet over 1/2 in with it.
+
 ## V24 stock
 
 On 2026-12-21 the owner reported a good drawer test on the previous stock. The pull centers were right but the screws took excessive torque. In Project setup → Stock choose **Use V24 birch measurements** for the new sheets. This choice changes stock only.
@@ -86,7 +88,8 @@ The V20 refit pantry doors A1 and A2 use 6.5 mm boring distance, placing the cup
 
 | What | Right is | Result |
 |---|---|---|
-| #214 8 mm compression bit: outlines and cups | No chips, top or bottom; the door 352.4 x 200.0 mm | The hardware board's file is set for it, 2026-12-16: the cups fit. Chips and the outline's size were not reported |
+| #214 8 mm compression bit: outlines and cups | No chips, top or bottom; the door 352.4 x 200.0 mm | The hardware board's file is set for it, 2026-12-16: the cups fit. Chips and the outline's size were not reported. **Failed in 3/4 in, 2026-12-27:** it binds. [Used in 1/2 in sheets only](#three-passes-on-plain-birch) |
+| 1/4 in compression bit: hinge cups, and the outlines of 20.40 mm doors | The cup 35 mm across and 13 mm deep, the hinge pushed in by hand; no chips in the laminate | **Not cut yet.** Cut one cup in a scrap of the door sheet first |
 | Holding tabs | 12 mm wide; 3 mm thick in 3/4 in, 1.35 to 2.6 mm in 1/2 in by its thickness, 1.5 mm in 1/4 in; nothing moves; trims flush | Four on the hardware board, drawn 3 mm thick, 2026-12-16: nothing reported wrong. Not cut yet in 1/2 in or 1/4 in |
 | 1/4 in sheet, 0.217 in and over | No chips on the top edge | Not cut yet |
 | 1/4 in sheet, 0.210 in | Check the top edge for chips, including at the tabs. The app now generates the same outline as the scrap probe with the Sharpro 1/4 in compression bit. | **Not cut yet.** Simulate in Carbide Create and test on scrap before using a kitchen sheet. |
@@ -149,7 +152,7 @@ A scrap test, asked for on 2026-12-18. A round bit cannot square the blind end o
 | Left: as cut today | Stops 1/2 in from the front | 25/32 in: the stop, a 1/4 in bit and 1/32 in | 1/4 x 9/32 in |
 | Right: the proposal | The same, and an ear 9/32 in wide and 9/64 in long at its front end, along the wall the top's underside sits on | 17/32 in: the stop and 1/32 in. Its inside corner is rounded out on a circle through the corner, 1/64 in bigger in radius than the 8 mm bit | A 1/32 in line and two slivers under 1/16 in wide |
 
-The ear is cut by the 1/4 in compression bit that cuts the groove, the dog bone by the #214 that cuts the outline: two toolpaths, as for any sheet with dados. The app's own estimate puts the ear and the dog bone at under a second for the corner. The tongue, the groove's width and depth and the 1/2 in stop are the same at both corners. In front of the groove 23/64 in of wood is left at the ear, 1/2 in elsewhere.
+The ear is cut by the 1/4 in compression bit that cuts the groove, the dog bone by the bit that cuts the outline: two toolpaths, as for any sheet with dados. That was the #214. Files written since 2026-12-27 have the 1/4 in on both. The app's own estimate puts the ear and the dog bone at under a second for the corner. The tongue, the groove's width and depth and the 1/2 in stop are the same at both corners. In front of the groove 23/64 in of wood is left at the ear, 1/2 in elsewhere.
 
 An ear at the end of a dado is an option in Mozaik ("T Bone" and "Dog Bone", Dado Corners in its online help) and Carbide Create draws dog bone corners. Pointing the ear to the front, where the top covers it, is this fork's choice and comes from no source. The 1/64 in by which each is drawn bigger than its bit is a starting value.
 

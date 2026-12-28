@@ -84,7 +84,7 @@ A pull listed only as "5 in" can be 127 or 128 mm between the holes. Measure it 
 | 1/4 in compression | Sharpro SPWS2FLX14141212C | Outlines, cutouts and deeper dados, clean on both faces | [Sharpro 1/4 in compression on Amazon](https://www.amazon.com/Compression-Carving-Mortise-Engraving-Grinding/dp/B0DVH2R75V): a close match, so check the part number |
 | 1/8 in down-cut, 1/4 in shank | Sharpro SPWS2LXD14116122 | Holes, narrow grooves and shallow dados | No listing found for this number |
 | 1/4 in end mill | Carbide 3D #201 | Plain plywood only: it lifts laminate | [Carbide 3D](https://shop.carbide3d.com/products/201-25-end-mill-cutter) |
-| 8 mm compression | Carbide 3D #214 | Outlines, with the VFD spindle only | [Carbide 3D](https://shop.carbide3d.com/products/214-8mm-compression-cutter) |
+| 8 mm compression | Carbide 3D #214 | Outlines of 1/2 in sheets, with the VFD spindle only | [Carbide 3D](https://shop.carbide3d.com/products/214-8mm-compression-cutter) |
 | 8 mm rougher | Carbide 3D #213 | Roughing, with the VFD spindle only | [Carbide 3D](https://shop.carbide3d.com/products/213-8mm-roughing-cutter) |
 | 8 mm ER-16 collet | Techniks 04216-08, or any 8 mm ER-16 | Holds the 8 mm bits. Not in the spindle kit | [Zoro](https://zoro.com/techniks-spring-collet-er16-08mm-04216-08/i/G0392379) |
 
