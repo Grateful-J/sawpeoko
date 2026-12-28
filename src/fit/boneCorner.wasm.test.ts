@@ -29,7 +29,8 @@ const TONGUE = IN / 4 - 0.5; // 1/4 in less the 0.5 mm it stops short of the gro
 const NOW = (25 / 32) * IN; // today's notch: the stop, a 1/4 in bit and 1/32 in
 const CLOSED = (17 / 32) * IN; // the proposal's: the stop and 1/32 in
 const EAR = { long: (9 / 64) * IN, wide: (9 / 32) * IN }; // the 1/4 in bit's radius and 1/64 in; its width and 1/32 in
-const BONE = 4 + IN / 64; // the 8 mm bit's radius and 1/64 in
+const WIDE = 8; // the widest outline bit a cabinet is drawn for: the 1/4 in that cuts it goes in with more room
+const BONE = WIDE / 2 + IN / 64;
 const SLIVER = IN / 16; // what shows past each wall of the notch is under this
 
 const near = (a: number, b: number, tol = 0.002) => Math.abs(a - b) <= tol;
@@ -115,8 +116,8 @@ run("the dog bone corner's scrap files", () => {
       expect(groove.toolName).toMatch(/1\/4 in compression/);
       expect(groove.toolDiameter).toBeCloseTo(DEEP, 3);
       expect(outline.depth!).toBeCloseTo(m.thickness! + 0.5, 3);
-      expect(outline.toolName).toMatch(/#214/);
-      expect(outline.toolDiameter).toBeCloseTo(8, 3);
+      expect(outline.toolName).toMatch(/1\/4 in compression/);
+      expect(outline.toolDiameter).toBeCloseTo(IN / 4, 3);
       const [from, to] = sheet.fits.map((x) => x * IN);
       expect(outline.depth! - to).toBeGreaterThan(0.1);
       expect(outline.tabHeight! - (outline.depth! - from)).toBeGreaterThanOrEqual(TAB_LEAST);
@@ -151,11 +152,11 @@ run("the dog bone corner's scrap files", () => {
       expect(front).toBeGreaterThan(9);
     }, 60_000);
 
-    it(`${sheet.file}: the top's right corner comes up to the stop, on a dog bone the 8 mm bit goes into`, async () => {
+    it(`${sheet.file}: the top's right corner comes up to the stop, on a dog bone an 8 mm bit goes into`, async () => {
       const { made } = await cornerFile(sheet);
       const m = decodeC2d(made.file);
       const { top, L } = read(m, sheet.thick);
-      const bit = m.toolpaths[1].toolDiameter;
+      expect(m.toolpaths[1].toolDiameter).toBeLessThanOrEqual(WIDE);
       const wall = L - TONGUE;
       // The notch's inside corner is a point of the outline, 1/32 in behind the groove's stop.
       expect(has(top, wall, CLOSED), "the corner itself").toBe(true);
@@ -167,10 +168,10 @@ run("the dog bone corner's scrap files", () => {
       expect(round.length).toBeGreaterThanOrEqual(15);
       for (const p of top.filter((q) => !straight(q))) expect(Math.hypot(p[0] - c[0], p[1] - c[1]), `${p}`).toBeCloseTo(BONE, 2);
       expect(Math.hypot(wall - c[0], CLOSED - c[1])).toBeCloseTo(BONE, 6);
-      // As drawn in straight runs, the 8 mm bit still goes in: no run comes nearer the middle than the bit's radius and 0.3 mm.
+      // As drawn in straight runs, an 8 mm bit still goes in: no run comes nearer the middle than its radius and 0.3 mm.
       const on = top.map((p, i) => [p, top[(i + 1) % top.length]] as [Pt, Pt]).filter(([a, b]) => near(Math.hypot(a[0] - c[0], a[1] - c[1]), BONE, 0.01) && near(Math.hypot(b[0] - c[0], b[1] - c[1]), BONE, 0.01));
       expect(on.length).toBeGreaterThanOrEqual(14);
-      for (const [a, b] of on) expect(Math.hypot((a[0] + b[0]) / 2 - c[0], (a[1] + b[1]) / 2 - c[1])).toBeGreaterThan(bit / 2 + 0.3);
+      for (const [a, b] of on) expect(Math.hypot((a[0] + b[0]) / 2 - c[0], (a[1] + b[1]) / 2 - c[1])).toBeGreaterThan(WIDE / 2 + 0.3);
       // What shows: a sliver past the shoulder into the top, and one into the front of the tongue.
       const intoTop = wall - Math.min(...round.map((p) => p[0]));
       const intoTongue = Math.max(...round.map((p) => p[1])) - CLOSED;

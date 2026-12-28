@@ -65,7 +65,8 @@ run("hardware test files", () => {
       }
       const outline = m.toolpaths[m.toolpaths.length - 1];
       expect(outline.depth!).toBeCloseTo(m.thickness! + 0.5, 3);
-      expect(outline.toolName).toMatch(sheet.id === "thin" ? /1\/4 in compression/ : /#214/);
+      // The 8 mm bit binds in 3/4 in, and its up-cut part is longer than 1/4 in is thick: it cuts the 1/2 in ones.
+      expect(outline.toolName).toMatch(sheet.id === "drawer" ? /#214/ : /1\/4 in compression/);
       // Any scrap the file is for: cut through at its thickest, by 0.1 mm at least, and at its
       // thinnest, where the bit goes deeper by the difference, a tab of 1.2 mm or more (TAB_LEAST).
       const [from, to] = sheet.fits.map((x) => x * 25.4);

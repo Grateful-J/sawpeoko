@@ -27,7 +27,7 @@ function toolpaths(bytes: Buffer): Path[] {
   }
 }
 
-test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and the toolpaths keep their programmed speed", async ({ page }) => {
+test("VFD spindle: the 1/4 in cuts 3/4 in sheets though the 8 mm is set for outlines, and the toolpaths keep their programmed speed", async ({ page }) => {
   test.setTimeout(180_000);
   await start(page);
   await fld(page, panel, "preset").selectOption("base");
@@ -52,7 +52,7 @@ test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and the too
   await expect(dlg.locator('[data-field="bit-pocket"]')).toHaveValue("sharpro-compression-14");
   await dlg.screenshot({ path: test.info().outputPath("bits.png") });
 
-  // Bit changes not counted: the 8 mm on every sheet it can cut. The second test counts them.
+  // Bit changes not counted. The second test counts them.
   await expect(dlg.locator('[data-field="change-minutes"]')).toHaveValue("4");
   await typeIn("change-minutes", "");
 
@@ -70,28 +70,27 @@ test("VFD spindle: the 8 mm cuts the outlines, the 1/4 in the dados, and the too
   await expect(page.locator("#hint")).toContainText("Toolpaths are set up");
   const c2ds = files.filter((f) => f.name.endsWith(".c2d"));
   expect(c2ds).toHaveLength(4);
-  let eight = 0;
   for (const f of c2ds) {
     const paths = toolpaths(f.bytes);
     const outline = paths.filter((p) => /Outlines/.test(p.name));
     expect(outline.length, f.name).toBeGreaterThan(0);
     for (const p of paths) expect(p.speeds.rpm, p.name).toBe(18000);
-    for (const p of paths.filter((x) => /Dados/.test(x.name))) expect(p.tool.name, p.name).not.toMatch(/8 mm/);
-    for (const p of outline.filter((x) => /8 mm/.test(x.tool.name))) {
-      eight++;
-      expect(p.stepdown ?? p.depth_per_pass, p.name).toBe(10.58);
-      expect(p.speeds.feedrate, p.name).toBeCloseTo(2126, 0);
+    // The 8 mm binds in the three 3/4 in sheets, and its up-cut part is longer than the 1/4 in back is thick.
+    for (const p of paths) expect(p.tool.name, p.name).not.toMatch(/8 mm/);
+    for (const p of outline) {
+      expect(p.tool.name, p.name).toMatch(/1\/4 in compression/);
+      expect(p.stepdown ?? p.depth_per_pass, p.name).toBe(6.35);
+      expect(p.speeds.feedrate, p.name).toBeCloseTo(2834.6, 1);
     }
   }
-  // The three 3/4 in sheets with the 8 mm, the 1/4 in back's with the 1/4 in.
-  expect(eight).toBe(3);
 });
 
 test("minutes for a bit change: the files, the run sheet and the screen all name the bits picked", async ({ page }) => {
   test.setTimeout(180_000);
   await start(page);
-  await fld(page, panel, "preset").selectOption("base");
-  await generate(page, "Base 1");
+  // Drawers: their 1/2 in boxes are the sheets with a choice of outline bit.
+  await fld(page, panel, "preset").selectOption("drawers");
+  await generate(page, "Drawer base 1");
   await empty(page);
   const nesting = page.getByTestId("nesting");
   const button = page.locator('[data-testid="nesting"] > .btnrow').getByRole("button", { name: "Carbide Create files" });
@@ -106,6 +105,7 @@ test("minutes for a bit change: the files, the run sheet and the screen all name
     await dlg.locator('[data-field="head-spindle"]').check();
     await dlg.locator('[data-tab="stock"]').click();
     await typeIn("t-carcass", "0.71875");
+    await typeIn("t-box", "0.46875");
     await typeIn("t-back", "0.21875");
     await dlg.locator('[data-tab="bits"]').click();
     await dlg.locator('[data-field="auto-bits"]').setChecked(!!minutes);
@@ -116,7 +116,7 @@ test("minutes for a bit change: the files, the run sheet and the screen all name
     await expect(dlg).toHaveCount(0);
     await expect(nesting).toContainText("Kerf 25/64 in");
     await expect(button).toBeEnabled({ timeout: 20_000 });
-    const files = await savedFiles(page, 5, () => button.click());
+    const files = await savedFiles(page, 7, () => button.click());
     const sheets = files.filter((f) => f.name.endsWith(".c2d")).map((f) => ({ name: f.name, paths: toolpaths(f.bytes) }));
     const run = files.find((f) => f.name === "Run sheet.txt")!.bytes.toString("utf8");
     const bits = sheets.flatMap((s) => s.paths.map((p) => p.tool.name));

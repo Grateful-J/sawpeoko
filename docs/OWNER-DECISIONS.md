@@ -6,9 +6,15 @@ Each line is a decision the owner made, in their words where they are short. "My
 
 Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · No 8 mm bit in 3/4 in sheets
+
+- The #214 8 mm compression bit kept locking up in 3/4 in sheets, and on sheet 62 it grabbed the wood and crashed the machine. "The 1/4" bits dont seem to have this issue." "Please replace all the 8mm compression cuts with the 1/4" bit that seems to be working fine", in the files and in the app. The cause is not to be looked for now: "not willing to diagnose this".
+- 1/2 in sheets may keep it: "we could probably leave 1/2" stock compression alone."
+- My reading: 3/4 in means every sheet over 1/2 in, the 20.40 mm door sheets with it, and the hinge cups as well as the outlines.
+
 ## 2026-12-26 · Kitchen V26
 
-- The owner confirmed the two-flute #214E has a 6 mm up-cut, 26 mm of flute and 75 mm overall length. The 6.35 mm three-pass outline at 83.7 IPM and 18,000 RPM passed on secured stock. Keep the 8 mm bit and accept the extra lap.
+- The owner confirmed the two-flute #214E has a 6 mm up-cut, 26 mm of flute and 75 mm overall length. The 6.35 mm three-pass outline at 83.7 IPM and 18,000 RPM passed on secured stock. Keep the 8 mm bit and accept the extra lap. (Changed on 2026-12-27, above: not in 3/4 in sheets.)
 - Provide separate copies for unstarted sheets in the existing batch, then merge the app change into dev. Keep the current nest and completed work. Door widths and clearance need a separate review.
 
 ## V25 decisions on 2026-12-21

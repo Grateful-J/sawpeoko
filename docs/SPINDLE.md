@@ -30,7 +30,7 @@ For swapping the Carbide Compact Router for the Carbide 3D 65 mm VFD spindle on 
 
 11. Seat the **collet in the nut first**, then put the bit in at least to the back of the collet, and snug the nut with both wrenches. Carbide gives no torque figure.
 12. To change bits, take the bit out before separating the nut from the collet.
-13. **Check the #214E tip.** The owner confirmed a 6 mm up-cut on 2026-12-26. The library retains the older 3/8 in estimate for previous jobs. In **CNC setup > Files and labels**, enable three passes only for the confirmed bit on measured 18.30 mm plain birch with tabs and 0.5 mm breakthrough. See [the shop trial](HARDWARE-TESTS.md#three-passes-on-plain-birch).
+13. **Check the #214E tip.** The owner confirmed a 6 mm up-cut on 2026-12-26. The library retains the older 3/8 in estimate for previous jobs. The three-pass outline tried that day is not in the app: see [the shop trial](HARDWARE-TESTS.md#three-passes-on-plain-birch).
 14. Check the clearance from the shortest bit to the spoilboard, and that the dust shoe fits. The spindle is longer than the router.
 
 ## Carbide Create (876)
@@ -42,21 +42,23 @@ For swapping the Carbide Compact Router for the Carbide 3D 65 mm VFD spindle on 
 
 17. **Project setup > Router**: pick **VFD spindle** and press **Apply**. A new spindle setup starts at 18,000 RPM. Valid saved speeds are retained. Review the programmed speed in CNC setup before cutting. That also spaces the parts for the 8 mm bit, which needs a wider gap. A layout still spaced for a smaller bit is stopped when you save, with **Re-nest for my bit** to press.
 
-| Cut | 3/4 and 1/2 in sheets | 1/4 in sheets |
-|---|---|---|
-| Outlines | #214, 8 mm | 1/4 in compression |
-| 35 mm hinge cups | #214, with the outlines | |
-| Dados and grooves | 1/4 in compression | |
-| 5 and 6 mm holes, and what the 1/4 in does not fit | 1/8 in down-cut | 1/8 in down-cut |
+| Cut | 3/4 in sheets | 1/2 in sheets | 1/4 in sheets |
+|---|---|---|---|
+| Outlines | 1/4 in compression | #214, 8 mm | 1/4 in compression |
+| 35 mm hinge cups | 1/4 in compression | | |
+| Dados and grooves | 1/4 in compression | 1/4 in compression | |
+| 5 and 6 mm holes, and what the 1/4 in does not fit | 1/8 in down-cut | 1/8 in down-cut | 1/8 in down-cut |
 
-**Bit changes.** Project setup > Bits > **Minutes for a bit change** starts at 4, a guess: time one and type it. With it, each sheet's outlines get the #214 or the 1/4 in compression bit, whichever finishes the whole job sooner with the changes counted, and the run sheet says when the bit **STILL IN** from the last sheet starts the next. Cut the sheets in the **Cut order** picked under Nesting: in another order it costs extra changes, never a wrong cut. Blank, the table above is used on every sheet.
+**The #214 stays out of 3/4 in sheets.** It has [bound in them and stopped the machine](HARDWARE-TESTS.md#three-passes-on-plain-birch). With it set for the outlines, any sheet over 14.2 mm gets the 1/4 in instead. With no 1/4 in compression bit in hand the file is refused.
+
+**Bit changes.** Project setup > Bits > **Minutes for a bit change** starts at 4, a guess: time one and type it. With it, each 1/2 in sheet's outlines get the #214 or the 1/4 in compression bit, whichever finishes the whole job sooner with the changes counted, and the run sheet says when the bit **STILL IN** from the last sheet starts the next. Cut the sheets in the **Cut order** picked under Nesting: in another order it costs extra changes, never a wrong cut. Blank, the table above is used on every sheet.
 
 The #214 stays out of 1/4 in sheets and dados because its up-cut part is longer than they are deep. The #213 rougher is on no job: it is an up-cut bit, and it lifts a prefinished face.
 
 ## First cut
 
-18. Open and simulate each file. For that three-pass outline verify depths of 6.35, 12.70 and 18.80 mm away from tabs. Check the actual posted feed on every descent, including tab exits. Stop if a vertical cut inherits the full horizontal feed. Review other stock and cuts separately. The legacy 10.58 mm pass bogged in long slots.
-19. Cut scrap of the real sheet first: one small part with the #214. Look at the top and bottom edge for chipping, listen for the bit loading up, and check the part's size. Its feed, 2,126 mm/min (84 in/min), is a starting value.
+18. Open and simulate each file. Check the actual posted feed on every descent, including tab exits. Stop if a vertical cut inherits the full horizontal feed. The #214's 10.58 mm pass bogged in long slots.
+19. Cut scrap of the real sheet first: one small part, and in 1/2 in one with the #214. Look at the top and bottom edge for chipping, listen for the bit loading up, and check the part's size. The #214's feed, 2,126 mm/min (84 in/min), is a starting value.
 20. Then one real sheet, then the rest.
 
 ## If it stops

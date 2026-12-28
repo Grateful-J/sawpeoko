@@ -1,6 +1,7 @@
-// The VFD spindle with the owner's bits, through the real kernel: the 8 mm compression bit on
-// every cut it can make safely, the 1/4 in where the 8 mm's 3/8 in up-cut part would chip the
-// prefinished face, the 1/8 in only where the 1/4 in does not fit, and the 8 mm in once a sheet.
+// The VFD spindle with the owner's bits, through the real kernel: the 8 mm compression bit on the
+// outlines of 1/2 in sheets, the 1/4 in on 3/4 in ones, where the 8 mm has bound and stopped the
+// machine, and where its 3/8 in up-cut part would chip the prefinished face, the 1/8 in only where
+// the 1/4 in does not fit, and each bit in once a sheet.
 // The numbers are worked out here by hand, not with the app's formulas.
 // Needs `npm run wasm`; skipped without the kernel unless REQUIRE_KERNEL is set.
 import { existsSync } from "node:fs";
@@ -44,15 +45,17 @@ run("the spindle's bits, through the kernel", () => {
     it(`${id}: every sheet has a checked file, each cut with the largest bit that is safe`, async () => {
       const { n, made, blocked } = await files(id);
       expect(blocked).toBe(false);
+      // The drawer boxes are the 1/2 in sheets.
+      expect(n.pieces.some((p) => p.thickness > 0.0106 && p.thickness < 0.014)).toBe(id === "drawers");
       made.forEach((m, i) => {
         if (!m.ok) throw new Error(`${id} sheet ${i + 1}: ${m.why.join(" | ")}`);
         const t = n.pieces[i].thickness * 1000;
-        // The 8 mm's up-cut part is 9.525 mm, and 1 mm is allowed on the measurement.
-        const thick = t > 10.525;
+        // The 8 mm's up-cut part is 9.525 mm, and 1 mm is allowed on the measurement. It binds over 1/2 in.
+        const eight = t > 10.525 && t < 14;
         for (const s of m.sheet.steps) {
           const at = `${id} sheet ${i + 1}, ${s.name}`;
-          if (s.layer.startsWith("PROFILE_THRU")) expect(s.bit, at).toMatch(thick ? EIGHT : QUARTER);
-          else if (s.layer.startsWith("DRILL_D35MM")) expect(s.bit, at).toMatch(EIGHT);
+          if (s.layer.startsWith("PROFILE_THRU")) expect(s.bit, at).toMatch(eight ? EIGHT : QUARTER);
+          else if (s.layer.startsWith("DRILL_D35MM")) expect(s.bit, at).toMatch(QUARTER);
           else if (s.layer.startsWith("DRILL_")) expect(s.bit, at).toMatch(EIGHTH);
           else if (/^POCKET_.*SMALL/.test(s.layer)) expect(s.bit, at).toMatch(EIGHTH);
           else if (s.layer.startsWith("POCKET_")) expect(s.bit, at).toMatch(QUARTER);

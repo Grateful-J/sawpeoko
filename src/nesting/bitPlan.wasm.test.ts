@@ -129,14 +129,16 @@ run("bits picked with bit changes counted", () => {
   it("a bit that cannot cut the sheet is never offered: too short, up-cut part not measured, or wider than the gap is for", () => {
     const shop = shopWith(4);
     const ids = (s: Shop, mm: number) => outlineBits(s, { thickness: mm / 1000 }).map((t) => t.id);
-    expect(ids(shop, 19.1)).toEqual([E, Q]);
+    expect(ids(shop, 12.7)).toEqual([E, Q]);
     expect(ids(shop, 6.4)).toEqual([Q]);
+    // The 8 mm binds over 1/2 in, and is not offered to save a bit change there.
+    for (const mm of [18.3, 19.1, 20.4]) expect(ids(shop, mm)).toEqual([Q]);
     const with14 = (patch: object): Shop => ({ ...shop, tools: shop.tools.map((t) => (t.id === Q ? { ...t, ...patch } : t)) });
-    expect(ids(with14({ cuttingLength: 0.019 }), 19.1)).toEqual([E]);
-    expect(ids(with14({ cuttingLength: null }), 19.1)).toEqual([E]);
-    expect(ids(with14({ upcut: null }), 19.1)).toEqual([E]);
-    expect(ids(with14({ diameter: 0.0095 }), 19.1)).toEqual([E]);
-    expect(ids(with14({ type: "upcut" }), 19.1)).toEqual([E]);
+    expect(ids(with14({ cuttingLength: 0.0127 }), 12.7)).toEqual([E]);
+    expect(ids(with14({ cuttingLength: null }), 12.7)).toEqual([E]);
+    expect(ids(with14({ upcut: null }), 12.7)).toEqual([E]);
+    expect(ids(with14({ diameter: 0.0095 }), 12.7)).toEqual([E]);
+    expect(ids(with14({ type: "upcut" }), 12.7)).toEqual([E]);
   });
 
   it("parts held by tabs: a sheet too thin for the 8 mm to leave any gets the 1/4 in, and only then", async () => {

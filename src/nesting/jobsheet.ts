@@ -16,7 +16,6 @@
 // Nothing here is a number of its own: the feeds come from src/cam/shop.ts, the rules from
 // the docs, the sizes from the nesting and the measured cuts.
 import type { Grain, Nesting, Placement, StockPiece } from "../kernel/types";
-import { birch214 } from "../cam/birch214";
 import { confidenceOf, CHART_DEPTH, COMMUNITY, type Sourced } from "../cam/data";
 import { bothUnits, chiploadText, ipmToMmMin, lowest, type FeedsResult, type Warning } from "../cam/feeds";
 import { holdDownOf, JOB_KINDS, materialFor, type JobKind } from "../cam/jobs";
@@ -454,6 +453,15 @@ export function outlineTooShallow(t: Tool, thickness: number): boolean {
   return tooShallowFor(t, thickness + THROUGH_LEAST);
 }
 
+/** The shop's 8 mm compression bit bound in 3/4 in plywood and crashed the machine (2026-12-26 and 27, docs/HARDWARE-TESTS.md),
+ * and the owner took it off those sheets. 1/2 in ones keep it: up to 1/2 in and the 1.5 mm within which a caliper reading is
+ * still that sheet (`stockPlan`). */
+const BINDS = "c3d-214-compression-8";
+const BINDS_OVER = 0.0127 + 0.0015;
+export function outlineBinds(t: Pick<Tool, "id">, thickness: number): boolean {
+  return t.id === BINDS && thickness > BINDS_OVER + 1e-9;
+}
+
 /** Whether the dado bit can cut this pocket: narrower than it, squaring its end at the part's
  * edge, and (a compression bit) deeper than its up-cut part. */
 export function dadoBitCuts(t: Tool, s: LayerShape, depth: number): boolean {
@@ -560,17 +568,19 @@ function bitFor(shop: Shop, kind: LayerKind): { tool: Tool | null; why: string }
 /**
  * The outline bit for one sheet: the profile bit, unless it is a compression bit whose up-cut
  * part reaches through the sheet. It would cut the whole edge as an up-cut bit and chip the top
- * face (an 8 mm one with a 3/8 in up-cut part, in a 1/4 in back). Then the widest of the job's
- * other compression bits that does cut it, no wider than the profile bit: the gap is sized for that.
+ * face (an 8 mm one with a 3/8 in up-cut part, in a 1/4 in back), or the 8 mm one that binds in a
+ * sheet this thick (`outlineBinds`). Then the widest of the job's other compression bits that does
+ * cut it, no wider than the profile bit: the gap is sized for that.
  */
 function outlineFor(shop: Shop, piece: Pick<StockPiece, "thickness">, want: string | null = null): { tool: Tool | null; why: string } {
   const pick = bitFor(shop, "profile");
   const t = pick.tool;
   if (!t || t.type !== "compression" || t.upcut === null || t.diameter === null) return pick;
   const other = otherOutline(shop, piece, t);
-  if (outlineTooShallow(t, piece.thickness)) {
-    const thin = other ?? thinOutline(shop.tools, piece.thickness, t);
-    if (thin) return { tool: thin, why: `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${thin.name} cuts it` };
+  const chips = outlineTooShallow(t, piece.thickness);
+  if (chips || outlineBinds(t, piece.thickness)) {
+    const own = other ?? thinOutline(shop.tools, piece.thickness, t);
+    if (own) return { tool: own, why: chips ? `the profile bit's up-cut part reaches through this sheet and would chip its top face: ${own.name} cuts it` : `the 8 mm bit binds in sheets over 1/2 in: ${own.name} cuts them` };
   }
   return other && other.id === want ? { tool: other, why: "picked for this sheet to save a bit change (Project setup > Bits > Minutes for a bit change)" } : pick;
 }
@@ -587,7 +597,7 @@ function otherOutline(shop: Shop, piece: Pick<StockPiece, "thickness">, t: Tool)
   return widest([bitFor(shop, "pocket").tool, bitFor(shop, "narrow").tool].filter((b): b is Tool => !!b && outlines(b, piece.thickness, t)));
 }
 
-/** For a sheet too thin for the outline bit `t` and for every bit on the job: the widest compression bit you say you have
+/** For a sheet the outline bit `t` is kept off, and every bit on the job with it: the widest compression bit you say you have
  * (`confirmedOwned`) that cuts it, on a job or not. Without it the sheet has no file at all. */
 export function thinOutline(tools: readonly Tool[], thickness: number, t: Tool): Tool | null {
   return widest(tools.filter((b) => b.confirmedOwned === true && b.shank !== null && outlines(b, thickness, t)));
@@ -796,15 +806,13 @@ export function faceUp(f: BlankFeatures | undefined, measured: boolean): string 
 /** The feeds and speeds one layer of a sheet is cut at with a bit: the job sheet's numbers, and
  * the ones a Carbide Create file is written with (c2dJob.ts). `finish`: the sheet is finished on
  * the saw, where the score is as deep as it is and a notch is a pocket through the sheet. */
-export function layerFeeds(name: string, tool: Tool, piece: Pick<StockPiece, "thickness" | "stock">, shop: Shop, metric: boolean, finish: boolean) {
+export function layerFeeds(name: string, tool: Tool, piece: Pick<StockPiece, "thickness" | "stock">, shop: Shop, metric: boolean, finish: boolean): FeedsResult | null {
   const job = layerJob(name);
   const own = finish && name.startsWith("SCORE_") ? { thickness: job?.depth ?? piece.thickness } : name === "NOTCH_THRU" && finish ? { cutDepth: piece.thickness + THROUGH_EXTRA } : job?.op === "profile" ? { cutDepth: piece.thickness + THROUGH_LEAST } : {};
-  const trial = birch214(shop, tool, name, piece, finish);
-  const opts = trial ? { depth: trial.pass, feedIpm: trial.feed / 25.4 } : {};
-  const feeds = feedsForLayer(trial?.bit ?? tool, materialFor(shop.jobs, piece.stock), name, { thickness: piece.thickness, metric, ...own, ...opts }, shop);
-  if (!feeds) return null;
-  if (trial?.problem) feeds.warnings.push({ id: "birch-214", level: "stop", text: trial.problem, src: [] });
-  return Object.assign(feeds, { trial });
+  const res = feedsForLayer(tool, materialFor(shop.jobs, piece.stock), name, { thickness: piece.thickness, metric, ...own }, shop);
+  // Still on a cut through a thick sheet: set by hand under Cutouts, or no other bit in hand takes the outlines. No file is written.
+  if (!res || job?.op !== "profile" || job.depth !== null || !outlineBinds(tool, piece.thickness)) return res;
+  return { ...res, warnings: [{ id: "binds", level: "stop", text: "The 8 mm bit binds in sheets over 1/2 in and can stop the machine. Use a 1/4 in compression bit with flutes longer than the sheet is thick, marked In hand in CNC setup > Bits.", src: [] }, ...res.warnings] };
 }
 
 /**
@@ -948,11 +956,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     }
     const res = layerFeeds(name, pick.tool, piece, shop, metric, finish);
     if (res) {
-      const t = res.trial;
-      layer.feeds = t ? [
-        ["RPM", `${t.rpm} RPM`], ["Feed", `${t.feed} mm/min (83.7 IPM)`],
-        ["Plunge", `${t.plunge} mm/min (13.8 IPM)`], ["Depth per pass", `${t.pass * 1000} mm (3 passes)`],
-      ].map(([label, value]) => ({ label, value, conf: null, from: "Shop trial on 18.30 mm plain birch with the 6 mm up-cut #214E" })) : feedLines(res, pick.tool, shop, metric);
+      layer.feeds = feedLines(res, pick.tool, shop, metric);
       layer.warnings = res.warnings;
     }
     return layer;
