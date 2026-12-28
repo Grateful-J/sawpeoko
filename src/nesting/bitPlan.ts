@@ -4,7 +4,6 @@
 // bit safe, it only picks among safe ones. Every way through the job is weighed, sheet by sheet in
 // the order they are cut, keeping the best for each bit that can be left in the spindle.
 import type { Nesting } from "../kernel/types";
-import { birch214 } from "../cam/birch214";
 import { changeMinutesOf } from "../cam/jobs";
 import type { Shop } from "../cam/store";
 import { sheetTime } from "./c2dJob";
@@ -42,7 +41,6 @@ export interface BitPlan {
 interface Way {
   outline: string | null;
   minutes: number;
-  rankMinutes?: number;
   from: (loaded: string | null) => { changes: number; leaves: string | null };
 }
 
@@ -68,17 +66,7 @@ function waysOf(input: BitPlanInput, index: number): Way[] {
     // But when it only cannot leave thick enough tabs, the other bit may.
     if (!time.ok && k === 0) asSet = wayOf(null, 0, js.layers);
     if (asSet && !input.tabs) return [asSet];
-    if (time.ok) {
-      const way = wayOf(k ? tool.id : null, time.time.total, js.layers);
-      // A slower outline alone must not trade out the #214, reorder other cuts or change the
-      // bit carried to another sheet. Rank valid choices as before, report the actual minutes.
-      if (birch214(shop, tool, "PROFILE_THRU", n.pieces[index], false)) {
-        const original = { ...shop, jobs: { ...shop.jobs, birch214: false } };
-        const prior = sheetTime({ n, index, sheet, dxf, shop: original, options: { hold: "tabs", through: input.through, chips: false } }, false);
-        if (prior.ok) way.rankMinutes = prior.time.total;
-      }
-      ways.push(way);
-    }
+    if (time.ok) ways.push(wayOf(k ? tool.id : null, time.time.total, js.layers));
   }
   if (asSet && !ways.length) return [asSet];
   return ways.length ? ways : [{ outline: null, minutes: 0, from: (loaded) => ({ changes: 0, leaves: loaded }) }];
@@ -118,7 +106,7 @@ export function planBits(input: BitPlanInput): BitPlan | null {
         const step = way.from(loaded);
         const minutes = s.minutes + way.minutes;
         const changes = s.changes + step.changes;
-        const total = s.total + (way.rankMinutes ?? way.minutes) + each * step.changes;
+        const total = minutes + each * changes;
         const had = next.get(step.leaves);
         // Even: the fewer changes, then the one found first (the bit as set).
         if (!had || total < had.total - 1e-6 || (total < had.total + 1e-6 && changes < had.changes)) next.set(step.leaves, { total, minutes, changes, picks: { way, loaded, before: s.picks } });

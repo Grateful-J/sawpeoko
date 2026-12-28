@@ -8,7 +8,7 @@ What hardware was tried against what the files cut, how it went, and what was do
 
 On 2026-12-26 the owner reported that the 8 mm two-flute #214E outline trial passed on secured 18.30 mm plywood without binding, movement or damaged edges. The 6 mm up-cut replaces the earlier visual estimate for this trial. The owner reported 26 mm cutting length and 75 mm overall length. The 6.35 mm first pass clears the transition by 0.35 mm nominally. Allowing 0.05 mm for the shop's first-pass rule leaves 0.30 mm for combined measurement and surface error. Verify the tip and Z on the actual stock.
 
-The shop starting values are 2,126 mm/min and 18,000 RPM, or 0.0591 mm per tooth. Use 350.52 mm/min for entry from the owner's Carbide Create #214 screenshot (13.8 IPM). At full width the first pass removes 108.0 cm³/min, down from 179.9 at 10.58 mm. This is a volume comparison. Spindle load and bit wear were not measured. The trial covers neither double-faced stock nor cups.
+The shop starting values are 2,126 mm/min and 18,000 RPM, or 0.0591 mm per tooth. Use 350.52 mm/min for entry from the owner's Carbide Create #214 screenshot (13.8 IPM). At full width the first pass removes 108.0 cm³/min, down from 179.9 at 10.58 mm. This is a volume comparison. Spindle load and bit wear were not measured. The trial covers neither double-faced stock nor cups. The option that wrote this outline was taken out of the app on 2026-12-27, before any release had it.
 
 ## V24 stock
 

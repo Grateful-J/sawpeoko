@@ -16,7 +16,6 @@
 // Nothing here is a number of its own: the feeds come from src/cam/shop.ts, the rules from
 // the docs, the sizes from the nesting and the measured cuts.
 import type { Grain, Nesting, Placement, StockPiece } from "../kernel/types";
-import { birch214 } from "../cam/birch214";
 import { confidenceOf, CHART_DEPTH, COMMUNITY, type Sourced } from "../cam/data";
 import { bothUnits, chiploadText, ipmToMmMin, lowest, type FeedsResult, type Warning } from "../cam/feeds";
 import { holdDownOf, JOB_KINDS, materialFor, type JobKind } from "../cam/jobs";
@@ -796,15 +795,10 @@ export function faceUp(f: BlankFeatures | undefined, measured: boolean): string 
 /** The feeds and speeds one layer of a sheet is cut at with a bit: the job sheet's numbers, and
  * the ones a Carbide Create file is written with (c2dJob.ts). `finish`: the sheet is finished on
  * the saw, where the score is as deep as it is and a notch is a pocket through the sheet. */
-export function layerFeeds(name: string, tool: Tool, piece: Pick<StockPiece, "thickness" | "stock">, shop: Shop, metric: boolean, finish: boolean) {
+export function layerFeeds(name: string, tool: Tool, piece: Pick<StockPiece, "thickness" | "stock">, shop: Shop, metric: boolean, finish: boolean): FeedsResult | null {
   const job = layerJob(name);
   const own = finish && name.startsWith("SCORE_") ? { thickness: job?.depth ?? piece.thickness } : name === "NOTCH_THRU" && finish ? { cutDepth: piece.thickness + THROUGH_EXTRA } : job?.op === "profile" ? { cutDepth: piece.thickness + THROUGH_LEAST } : {};
-  const trial = birch214(shop, tool, name, piece, finish);
-  const opts = trial ? { depth: trial.pass, feedIpm: trial.feed / 25.4 } : {};
-  const feeds = feedsForLayer(trial?.bit ?? tool, materialFor(shop.jobs, piece.stock), name, { thickness: piece.thickness, metric, ...own, ...opts }, shop);
-  if (!feeds) return null;
-  if (trial?.problem) feeds.warnings.push({ id: "birch-214", level: "stop", text: trial.problem, src: [] });
-  return Object.assign(feeds, { trial });
+  return feedsForLayer(tool, materialFor(shop.jobs, piece.stock), name, { thickness: piece.thickness, metric, ...own }, shop);
 }
 
 /**
@@ -948,11 +942,7 @@ export function jobSheet(input: JobSheetInput): JobSheet {
     }
     const res = layerFeeds(name, pick.tool, piece, shop, metric, finish);
     if (res) {
-      const t = res.trial;
-      layer.feeds = t ? [
-        ["RPM", `${t.rpm} RPM`], ["Feed", `${t.feed} mm/min (83.7 IPM)`],
-        ["Plunge", `${t.plunge} mm/min (13.8 IPM)`], ["Depth per pass", `${t.pass * 1000} mm (3 passes)`],
-      ].map(([label, value]) => ({ label, value, conf: null, from: "Shop trial on 18.30 mm plain birch with the 6 mm up-cut #214E" })) : feedLines(res, pick.tool, shop, metric);
+      layer.feeds = feedLines(res, pick.tool, shop, metric);
       layer.warnings = res.warnings;
     }
     return layer;

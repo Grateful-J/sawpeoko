@@ -264,15 +264,16 @@ type Measured = Partial<Pick<Tool, "flutes" | "shank" | "cuttingLength" | "upcut
  * way) and its flutes end 20 mm above that; the down-cut's flutes are 15 mm long; both have two
  * flutes and a 1/4 in shank. The Carbide 3D bits as Carbide Create's own tool library has them
  * (the #201: 3 flutes, 3/4 in of flute, a 1/4 in shank; the 8 mm bits: a 26 mm flute length, an
- * 8 mm shank). Keep the original 2026-12-15 #214 estimate for existing setups. The shop's
- * 6 mm up-cut and three-pass outline are scoped to the tested stock in birch214.ts.
+ * 8 mm shank); the #214's up-cut length is in no source: 3/8 in, as the owner measured it
+ * (2026-12-15), unsure of the reading, so 1 mm is allowed. The owner read 6 mm on 2026-12-26: the
+ * first pass stays past the longer reading.
  */
 export const PROJECT_BITS: { id: string; name: string; type: BitType; diameter: number; head: Head | "both"; note: string; measured: Measured }[] = [
   { id: "sharpro-compression-14", name: "Sharpro 1/4 in compression (SPWS2FLX14141212C)", type: "compression", diameter: IN / 4, head: "both", note: "Outlines, cutouts and the dados deeper than its up-cut part. Measured: up-cut 5 mm, flutes 25 mm.", measured: { flutes: 2, shank: IN / 4, cuttingLength: 25 * MM, upcut: 5 * MM, upcutTol: 0.5 * MM } },
   { id: "sharpro-downcut-18", name: "Sharpro 1/8 in down-cut (SPWS2LXD14116122)", type: "downcut", diameter: IN / 8, head: "both", note: "Holes, narrow grooves and shallow dados: a clean top edge. Measured: flutes 15 mm.", measured: { flutes: 2, shank: IN / 4, cuttingLength: 15 * MM } },
   { id: "c3d-201-endmill-14", name: "Carbide 3D #201 1/4 in end mill", type: "upcut", diameter: IN / 4, head: "both", note: "An up-cut end mill, in hand but on no job to start: fine in plain plywood, lifts a laminate or melamine face. Sizes from Carbide Create's tool library.", measured: { flutes: 3, shank: IN / 4, cuttingLength: 0.75 * IN } },
   { id: "c3d-213-rougher-8", name: "Carbide 3D #213 8 mm rougher (C3D213E)", type: "upcut", diameter: 8 * MM, head: "spindle", note: "For the VFD spindle. A roughing end mill, kept as an up-cut: it lifts a laminate face. Sizes from Carbide Create's tool library.", measured: { flutes: 3, shank: 8 * MM, cuttingLength: 26 * MM } },
-  { id: "c3d-214-compression-8", name: "Carbide 3D #214 8 mm compression (C3D214E)", type: "compression", diameter: 8 * MM, head: "spindle", note: "For the VFD spindle: outlines and hinge cups in 1/2 and 3/4 in sheets. Not for dados or 1/4 in sheets: its up-cut part is longer than they are deep. Legacy up-cut estimate 3/8 in. For the confirmed 6 mm tip on 18.30 mm plain birch, see Files and labels.", measured: { flutes: 2, shank: 8 * MM, cuttingLength: 26 * MM, upcut: (3 / 8) * IN, upcutTol: 1 * MM } },
+  { id: "c3d-214-compression-8", name: "Carbide 3D #214 8 mm compression (C3D214E)", type: "compression", diameter: 8 * MM, head: "spindle", note: "For the VFD spindle: outlines and hinge cups in 1/2 and 3/4 in sheets. Not for dados or 1/4 in sheets: its up-cut part is longer than they are deep. Measured: up-cut 3/8 in, flutes 26 mm.", measured: { flutes: 2, shank: 8 * MM, cuttingLength: 26 * MM, upcut: (3 / 8) * IN, upcutTol: 1 * MM } },
 ];
 
 /** Whether a compression bit's up-cut length is one on record: a maker's drawing, or this list's. Any other was typed, and a

@@ -211,8 +211,7 @@ export function planCut(l: JobLayer, input: Pick<SheetC2dInput, "n" | "index" | 
   const why: string[] = [];
   if (l.flip) return [`${l.name}: cuts in the other face need a second setup, which Sawhorse does not write yet. Use the DXF for this sheet.`];
   if (!job || !l.kind) return [`${l.name}: not a layer Sawhorse can set up.`];
-  const feeds = l.tool && layerFeeds(l.name, l.tool, piece, input.shop, input.sheet.metric, finish);
-  const tool = feeds?.trial?.bit ?? l.tool;
+  const tool = l.tool;
   if (!tool || tool.diameter === null) return [`${l.name}: ${tool ? `type ${tool.name}'s cutting diameter (CNC setup > Bits)` : l.toolWhy}.`];
   const d = tool.diameter * 1000;
   const hole = job.hole ? job.hole.diameter * 1000 : null;
@@ -223,16 +222,14 @@ export function planCut(l: JobLayer, input: Pick<SheetC2dInput, "n" | "index" | 
   // up-cut part (or the top face chips): an up-cut length nobody measured cannot be trusted.
   if (tool.type === "compression" && tool.upcut === null && !drills) why.push(`${l.name}: measure ${tool.name}'s up-cut length, from the tip to where the flutes change direction (CNC setup > Bits): its first pass must be deeper than that.`);
   if (tool.flutes === null) why.push(`${l.name}: count ${tool.name}'s flutes (CNC setup > Bits).`);
+  const feeds = layerFeeds(l.name, tool, piece, input.shop, input.sheet.metric, finish);
   // A drilled hole's "the end mill must be smaller than the hole" is about pocketing it.
   // A hole in the waste has no face to keep: only there may the top chip.
   const stops = (feeds?.warnings ?? []).filter((w) => w.level === "stop" && !(drills && w.id === "hole-size") && !(waste && CHIPS.has(w.id)));
   // The spindle's speed is wrong for every layer alike: said once for the sheet, not once a layer.
   for (const w of stops) why.push(w.id === "rpm-range" ? w.text : `${l.name}: ${w.text}`);
   const rpm = feeds?.dial?.rpm.value ?? feeds?.rpm ?? null;
-  const trial = feeds?.trial;
-  if (trial && (input.options.hold !== "tabs" || input.options.through !== .5))
-    why.push("Use tabs and 0.5 mm breakthrough for three passes with the #214E.");
-  const pass = trial?.pass ?? feeds?.depth.recommended ?? null;
+  const pass = feeds?.depth.recommended ?? null;
   if (!feeds || feeds.feedMmMin === null || feeds.rampIpm === null || rpm === null || pass === null) why.push(`${l.name}: feeds for ${tool.name} could not be worked out (CNC setup > Feeds).`);
   if (why.length) return why;
 
@@ -255,12 +252,11 @@ export function planCut(l: JobLayer, input: Pick<SheetC2dInput, "n" | "index" | 
   const feed = Number(feedMm.toFixed(1));
   // The plunge is not pushed: a test cut of the feed says nothing about plunging.
   const pushed = feeds!.push?.used ?? 1;
-  const plunge = trial?.plunge ?? Number(Math.min((feeds!.rampIpm! * 25.4) / pushed, (feed / pushed) * PLUNGE_SHARE).toFixed(1));
+  const plunge = Number(Math.min((feeds!.rampIpm! * 25.4) / pushed, (feed / pushed) * PLUNGE_SHARE).toFixed(1));
   const b = base(l.name);
   const held = b === "PROFILE_THRU" && !finish ? holdRefusal(input.options.hold) : null;
   if (held) return [held];
   const bit: WriteTool = { number: toolNumber(input.shop, tool), name: tool.name, diameter: d, flutes: tool.flutes!, cuttingLength: Number(((tool.cuttingLength ?? tool.diameter * FLUTE_DIAMETERS) * 1000).toFixed(3)) };
-  if (trial) bit.overallLength = trial.length;
   const named = job.depth === null ? null : Number((job.depth * 1000).toFixed(3));
   const shared = { layer: name, tool: bit, feed, plunge, rpm: Math.round(rpm!), passDepth: wholePasses(passMm, named ?? through, d) };
   const step = { layer: name, shapes: count, bit: tool.name, toolNumber: bit.number, enabled: true, off: null, feed: shared.feed, plunge: shared.plunge, rpm: shared.rpm, passDepth: shared.passDepth, pastTip, dial: feeds!.dial?.dial ?? null, push: feeds!.push?.used ?? 1 };
