@@ -4,6 +4,9 @@ import type { ReviewInput } from "../review/packet";
 import { findRoom } from "../review/roomsummary";
 import type { Ladders } from "./ladders";
 
+// The back rail has a unique saw tag even for a row split across multiple ladders.
+export const baseLabel = (ladder: Ladders["ladders"][number]) => "LB-" + ladder.back.tag;
+
 // Same sticks and cut order as crosscuts(). Stepping order is independent:
 // set the rear rail, place sleepers from the left, then close the front.
 export function layoutOf(plan: Ladders) {

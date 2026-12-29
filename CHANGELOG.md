@@ -4,6 +4,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+- The installation view identifies each ladder by its back rail tag. Cabinet names show where it goes.
+
 - **Ladders 3D** in Nesting → Check assembly shows only the installed frames and low walls. Pick tags from the current nest, isolate pieces, step forward or back and check sleeper marks. A failed member check highlights the affected wood in red.
 
 - The [ladder installation notes](docs/research/ladder-install.md) explain how to transfer the saw plan’s left edges to screw centrelines and what to verify before fastening. Assembly checks now retain the affected pieces for the installation view.

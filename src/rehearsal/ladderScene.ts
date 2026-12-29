@@ -2,7 +2,7 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { prism } from "../../plugins/room-layout/room.js";
 import type { Frame } from "../../plugins/cabinet-generator/row.js";
-import type { Placed, lowWalls } from "./ladderLayout";
+import { baseLabel, type Placed, type lowWalls } from "./ladderLayout";
 
 export type Display = {
   scope: Placed[];
@@ -48,11 +48,6 @@ export function ladderScene(canvas: HTMLCanvasElement, parts: Placed[], walls: R
     geometry.applyMatrix4(rotation(transform)).translate(...transform.translation);
     return add(geometry, plaster, outline);
   });
-  const sections = new Map<number, Set<Placed["ladder"]>>();
-  for (const { ladder } of parts) {
-    if (!sections.has(ladder.frameId)) sections.set(ladder.frameId, new Set());
-    sections.get(ladder.frameId)!.add(ladder);
-  }
   const boards = parts.map(part => {
     const { member: m, ladder } = part;
     const mesh = add(new T.BoxGeometry(m.w, m.d, m.height), rail, edge);
@@ -60,9 +55,10 @@ export function ladderScene(canvas: HTMLCanvasElement, parts: Placed[], walls: R
     mesh.position.set(...part.center);
     const label = document.createElement("span");
     canvas.parentElement!.append(label);
-    const split = sections.get(ladder.frameId)!.size > 1;
-    const title = (split ? ladder.name : m.frame).replace(/^Base frame /, "").replace(" to ", "–");
-    return { mesh, label, part, title };
+    // For a crowded overview, try either end of the same rail before hiding its label.
+    const anchors = part.sleeper ? [mesh.position] : [mesh.position, ...[-0.36, 0.36].map(t =>
+      new T.Vector3(m.w * t, 0, 0).applyQuaternion(mesh.quaternion).add(mesh.position))];
+    return { mesh, label, part, anchors, title: baseLabel(ladder) };
   });
   let display: Display | undefined;
   let width = 1, height = 1, spanX = 1, spanY = 1;
@@ -73,21 +69,24 @@ export function ladderScene(canvas: HTMLCanvasElement, parts: Placed[], walls: R
     renderer.render(scene, camera);
     const named = new Set();
     const taken: { x: number; y: number; w: number }[] = [];
-    for (const { mesh, label, part } of labels) {
+    for (const { anchors, label, part } of labels) {
       const frameLabel = label.dataset.frame === "true";
       if (frameLabel && named.has(part.ladder)) {
         label.hidden = true;
         continue;
       }
-      v.copy(mesh.position).project(camera);
-      const x = (v.x + 1) * width / 2, y = (1 - v.y) * height / 2;
       const w = Math.min(82, label.textContent!.length * 3.9 + 8);
-      label.hidden = x < w || y < 12 || x > width - w || y > height - 12 ||
-        taken.some(r => Math.abs(x - r.x) < r.w + w && Math.abs(y - r.y) < 24);
-      if (!label.hidden) {
+      label.hidden = true;
+      for (let i = 0; i < (frameLabel ? anchors.length : 1); i++) {
+        v.copy(anchors[i]).project(camera);
+        const x = (v.x + 1) * width / 2, y = (1 - v.y) * height / 2;
+        if (x < w || y < 12 || x > width - w || y > height - 12 ||
+          taken.some(r => Math.abs(x - r.x) < r.w + w && Math.abs(y - r.y) < 24)) continue;
+        label.hidden = false;
         label.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
         named.add(part.ladder);
         taken.push({ x, y, w });
+        break;
       }
     }
   }

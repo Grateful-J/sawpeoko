@@ -66,6 +66,9 @@ test("Ladders 3D matches the saw diagram, steps either way and isolates picked m
   const rows = check.locator(".ladder-row");
   const labels = check.locator(".ladder-label:visible");
   await expect(rows).toHaveCount(cuts.length);
+  const backTag = (await rows.first().locator("b").innerText()).slice(1);
+  await expect(check.locator(".ladder-heading")).toContainText("LB-" + backTag + " · under ");
+  await expect(check.locator('select[aria-label="Ladder"] option').last()).toContainText("LB-" + backTag);
   expect((await rows.locator("b").allTextContents()).sort()).toEqual(cuts);
   await expect(check.getByText(/Inspect red pieces/)).toHaveCount(0);
   await expect(check.getByRole("button", { name: "Walls" })).toHaveCount(0);

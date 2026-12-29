@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReviewInput } from "../review/packet";
-import { layoutOf, lowWalls, type Placed } from "./ladderLayout";
+import { baseLabel, layoutOf, lowWalls, type Placed } from "./ladderLayout";
 import { ladderScene } from "./ladderScene";
 import type { Ladder, Ladders } from "./ladders";
 import "./ladder.css";
 
 const inch = (m: number) => +(m / 0.0254).toFixed(4) + "″";
 const length = (m: number) => inch(m) + " · " + +(m * 1000).toFixed(3) + " mm";
-const name = (l: Ladder) => l.name.replace(/^Base frame /, "");
+const name = (l: Ladder) => baseLabel(l) + " · under " + l.back.frame.replace(/^Base frame /, "");
+
+const memberName = (p: Placed) => p.sleeper ? "Sleeper " + (p.ladder.sleepers.indexOf(p.member) + 1) :
+  p.member === p.ladder.back ? "Back rail" : "Front rail";
 
 function Piece({ part, checked }: { part: Placed; checked: boolean }) {
   const { member: m, ladder: l, sleeper, left, axis, cut, problems } = part;
   const depth = l.back.y + l.back.d - l.front.y;
   return <div className="ladder-piece">
-    <strong>{name(l)} · {m.label} · #{m.tag}</strong>
+    <strong>{name(l)} · {memberName(part)} · #{m.tag}</strong>
     <div>{checked && cut ? "B" + m.board + " · Cut " + cut : "Check stock"} · {length(m.length)}</div>
     {problems.map((why, i) => <div role="alert" key={i}>{why}</div>)}
     {checked && (sleeper ? <>
@@ -99,7 +102,7 @@ export default function LadderView({ plan, input, checks, bearing }: { plan: Lad
         <option value="all">{plan.ladders.length === 1 ? "One ladder" : "All " + plan.ladders.length + " ladders"} · {parts.length} pieces</option>
         {isolated && <option value="picked">Isolated · {scope.length} pieces</option>}
         {parts.map((p,i) => p.member === p.ladder.back &&
-          <option key={i} value={i}>{p.ladder.name} · {inch(p.member.length)}</option>)}
+          <option key={i} value={i}>{name(p.ladder)} · {inch(p.member.length)}</option>)}
       </select>
       <button className="btn" onClick={() => view.current?.fit(true)}>Plan</button>
       <button className="btn" onClick={() => view.current?.fit()}>Fit 3D</button>
@@ -136,11 +139,11 @@ export default function LadderView({ plan, input, checks, bearing }: { plan: Lad
         <div key={isolated ? "isolated" : frame?.front.id ?? "all"} className="ladder-list" aria-label="Cut diagram pieces">
           {scope.map((p, i) => <div key={p.member.id}>
             {scope[i - 1]?.ladder !== p.ladder &&
-              <button className="ladder-heading" onClick={() => change(p.ladder)}>{p.ladder.name} ›</button>}
+              <button className="ladder-heading" onClick={() => change(p.ladder)}>{name(p.ladder)} ›</button>}
             <button className="ladder-row" aria-pressed={picked.includes(p)} aria-current={focus === p}
               disabled={i >= count} onClick={() => toggle(p)}>
               <b>{p.problems.length > 0 && "⚠ "}#{p.member.tag}</b>
-              <span>{p.member.label}</span>
+              <span>{memberName(p)}</span>
               <span>{!checks.length && p.cut && "B" + p.member.board}</span>
             </button>
           </div>)}
@@ -149,6 +152,6 @@ export default function LadderView({ plan, input, checks, bearing }: { plan: Lad
         {checked && !single && !focus && <small>Pick a piece for screw and drilling notes.</small>}
       </div>
     </div>
-    {bearing.length > 0 && <p className="review-note">Check cabinet bearing on site before cutting · {bearing.join(", ")}. See Checks.</p>}
+    {bearing.length > 0 && <p className="review-note">Check cabinet bearing on site before cutting · {bearing.map(b => b.replace(/^Base frame /, "")).join(", ")}. See Checks.</p>}
   </section>;
 }

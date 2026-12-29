@@ -8,6 +8,7 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 
 ## 2026-12-29 · Ladder installation
 
+- Give ladders their own identifiers. D is reserved for upper cabinets. Use cabinet names only to show where a ladder goes. All V26 panels are cut and the ladder stock is uncut. Favor simple rectangular frames and repeatable square cuts under raised returns, preserving the cabinet fit and checking support.
 - The owner bought 2½″ construction screws for joining the 2×4s, 3″ T25 construction screws for securing the ladders to walls, and 2½″ cabinet screws for securing the finished cabinets to walls. Show these separately in the installation notes.
 - The V26 carcasses are already cut. No 2×4s have been cut. Use the production nest locally for the ladder-only installation view. Keep cut diagram labels, allow isolation and reversible steps, and show a red part only for a detected problem.
 

@@ -1,5 +1,7 @@
 # Before cutting
 
+In **Ladders 3D**, LB-42 means the ladder with back rail #42 in this nest. The cabinet beside it tells you where it goes. Match the current diagram again after re-nesting.
+
 Open **Cut list → Nesting → Check assembly** on the whole job with **Visible only** off. Reopen after changing the model, stock or tooling.
 
 **Checks open** counts one face-mounting check and one manual-fit check per owning cabinet or trim assembly when those reminders repeat. Open the group for individual parts. A missing or ambiguous tag stays separate. The original findings count, matched parts, drilling checks and printed checklist still cover each item.
