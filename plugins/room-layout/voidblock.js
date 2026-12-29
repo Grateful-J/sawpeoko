@@ -118,6 +118,8 @@ export function createVoid(host) {
     /** The uppers across corners, hung on their walls: cornerblock.js holds them to their corners. `sure`: every filler in the model is known. */
     hung: () => fillers.filter(hangs),
     sure: () => !unknown.count,
+    /** Every filler known, for what stands round the countertops' holes (topfill.js). */
+    standing: () => fillers,
     close() {
       target = null;
     },

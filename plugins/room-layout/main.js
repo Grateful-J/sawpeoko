@@ -52,6 +52,7 @@ import { planPicture } from "./plan.js";
 import { locate, overlapSize, problemAt, shown } from "./inspect.js";
 import { drawPlan } from "./planimage.js";
 import { sayArea, topAreas, topCost, topFinish, topsStale } from "./countertops.js";
+import { FILL_NAME, wallFills } from "./topfill.js";
 import { readLaminated, withLaminateOn } from "./laminated.js";
 import { planLights, STRIPS, TIED_WHY } from "./lights.js";
 import { afterRun, NO_WALL, NO_WALL_TO_PLACE, noRoomLine, onlyLeftLine, overlapLine, placeLabel, placeMore, placeNo, roomStatus, spanStatus, topSetLine, uppersMadeLine } from "./words.js";
@@ -199,7 +200,7 @@ const stripOf = () => (lights.strip === "other" ? lights.other : STRIPS[lights.s
 // --- The room, kept by its group ---------------------------------------------------------
 
 /** A room not drawn yet: its countertops as thick as the project's slab, when it has heights. @returns {Room} */
-const noRoom = () => ({ ...emptyRoom(metric()), top: { ...withProject(defaults(metric()), proj).top } });
+const noRoom = () => ({ ...emptyRoom(metric()), top: { ...withProject(defaults(metric()), proj).top, fill: true } });
 
 /** @type {Room} */
 let room = noRoom();
@@ -285,7 +286,7 @@ async function stageRoom(b, next, mode, cabsNow, more) {
   const standIns = mode === "low" ? lowItems(next, lowWall(metric())) : [];
   const staleLow = !standIns.length && groupId != null && (await model.solids()).some((x) => x.tag === LOW_TAG);
   const cabsFor = cabsNow ?? (await cabinets());
-  const items = [...roomItems(next, cabsFor, voids.tops(next, tops(next, cabsFor))), ...standIns].map(({ tag, mat, ...solid }) => ({ ...solid, group: ROOM, tag: tagOf[tag], material: MATERIALS[mat].name }));
+  const items = [...roomItems(next, cabsFor, slabsOf(next, cabsFor).slice(tops(next, cabsFor).length)), ...standIns].map(({ tag, mat, ...solid }) => ({ ...solid, group: ROOM, tag: tagOf[tag], material: MATERIALS[mat].name }));
   /** @type {import("sawhorse").Ref | null} */
   let made = null;
   if (items.length) {
@@ -1406,16 +1407,25 @@ function body() {
     out.push({ type: "note", id: "nestNote", text: "The walls are not cut. Every cabinet is.", tone: "info" });
   }
 
-  const slabs = topAreas(slabsOf(room, lastCabs));
+  const slabsNow = slabsOf(room, lastCabs);
+  const slabs = topAreas(slabsNow);
   const say = (/** @type {number} */ m2) => sayArea(m2, metric());
   out.push(section("tops", "5 · Countertops", slabs.lines.length ? say(slabs.total) : room.top.on ? "No countertops yet" : "Off", open === "tops"));
   if (open === "tops") {
     out.push({ type: "checkbox", id: "topOn", label: "Countertops on base runs", value: room.top.on });
     if (room.top.on) out.push(length("topThickness", "Top thickness", room.top.thickness), length("topOverhang", "Overhang past the fronts", room.top.overhang));
-    if (room.top.on) edgeControls(out);
+    if (room.top.on) {
+      out.push({ type: "checkbox", id: "topFill", label: "Fill gaps to the walls", value: !!room.top.fill });
+      const missed = room.top.fill ? 0 : topAreas(fillsOf(room, lastCabs, slabsNow)).total;
+      if (missed) out.push({ type: "note", id: "topGaps", text: `Gaps at the walls are not counted: ${say(missed)}.`, tone: "warning" });
+      edgeControls(out);
+    }
     if (slabs.lines.length) {
-      out.push({ type: "table", id: "topTable", columns: ["Top", "Area"], rows: [...slabs.lines.map((l) => [l.name.replace(/^Top /, ""), say(l.area)]), ["Total", say(slabs.total)]], align: ["left", "right"] });
+      const filled = slabs.lines.filter((l) => l.name.startsWith(FILL_NAME)).reduce((s, l) => s + l.area, 0);
+      const rows = slabs.lines.filter((l) => !l.name.startsWith(FILL_NAME)).map((l) => [l.name.replace(/^Top /, ""), say(l.area)]);
+      out.push({ type: "table", id: "topTable", columns: ["Top", "Area"], rows: [...rows, ...(filled ? [["To the walls", say(filled)]] : []), ["Total", say(slabs.total)]], align: ["left", "right"] });
       out.push(help("A rough area for an estimate: cut-outs for a sink or cooktop are not taken off.", slabs.sum - slabs.total > 1e-6 ? `Where two tops overlap at a corner it counts once: the lines add to ${say(slabs.sum)}, the total is ${say(slabs.total)}.` : undefined, "areaNote"));
+      if (filled) out.push(help(`No cabinet is under the ${say(filled)} at the walls: plan cleats there.`, "MSI's quartz installation guide: “Provide perimeter support of full deck.” Ask the fabricator what the stone needs before they measure.", "topCleats"));
       const cost = topCost(slabs.total, finish);
       if (cost) out.push({ type: "note", id: "topCost", text: cost, tone: "info" });
     }
@@ -1535,11 +1545,21 @@ let panel = null;
 let refreshing = Promise.resolve();
 let roomReady = false;
 let documentVersion = 0;
-/** Every countertop: the runs' and the void fillers'. @param {Room} r @param {Cab[]} cabs */
+/** Every countertop: the runs', the void fillers', and what fills the holes to the walls when the room says so, in that order.
+ * @param {Room} r @param {Cab[]} cabs */
 const slabsOf = (r, cabs) => {
   const own = tops(r, cabs);
-  return [...own, ...voids.tops(r, own)];
+  const all = [...own, ...voids.tops(r, own)];
+  return r.top.fill ? [...all, ...fillsOf(r, cabs, all)] : all;
 };
+/** The last fills worked out, and what for: a redraw asks for the same ones several times. @type {{ r: Room, cabs: Cab[], key: string, fills: ReturnType<typeof wallFills> } | null} */
+let lastFills = null;
+/** @param {Room} r @param {Cab[]} cabs @param {Parameters<typeof wallFills>[2]} slabs */
+function fillsOf(r, cabs, slabs) {
+  const key = JSON.stringify([r.walls, r.top, r.openings, slabs]);
+  if (lastFills?.r !== r || lastFills.cabs !== cabs || lastFills.key !== key) lastFills = { r, cabs, key, fills: wallFills(r, cabs, slabs, voids.standing()) };
+  return lastFills.fills;
+}
 /** A filler was just made: the countertop goes over it, in a step of its own as after a run is filled. */
 async function topFillers() {
   const look = await scan();
@@ -1894,7 +1914,8 @@ panel = await ui.registerPanel({
       if (!h) return;
       const next = { ...h, height: id === "halfEditHeight" ? num : h.height, thickness: id === "halfEditThickness" ? num : h.thickness };
       return rebuild({ ...room, halves: room.halves.map((x) => (x.id === h.id ? next : x)) }, `Change half wall H${h.id}`);
-    } else if (id === "topOn" && typeof v === "boolean") return rebuild({ ...room, top: { ...room.top, on: v } }, v ? "Countertops on" : "Countertops off");
+    } else if (id === "topOn" && typeof v === "boolean") return rebuild({ ...room, top: { ...room.top, on: v, ...(v ? { fill: room.top.fill ?? true } : {}) } }, v ? "Countertops on" : "Countertops off");
+    else if (id === "topFill" && typeof v === "boolean") return rebuild({ ...room, top: { ...room.top, fill: v } }, v ? "Countertops to the walls" : "Countertops stop at the cabinets");
     else if ((id === "topThickness" || id === "topOverhang") && num != null && (id === "topOverhang" ? num >= 0 : num > 0)) return rebuild({ ...room, top: { ...room.top, [id === "topThickness" ? "thickness" : "overhang"]: num } }, id === "topThickness" ? "Top thickness" : "Top overhang");
     else if (id === "runKind" && typeof v === "string" && (v === "base" || v === "wall" || v === "tall")) {
       settings.runKind = v;

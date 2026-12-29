@@ -31,6 +31,8 @@ export interface Top {
   on: boolean;
   thickness: number;
   overhang: number;
+  /** Fill the holes between the tops and the walls; a room saved before says nothing. */
+  fill?: boolean;
 }
 export interface Run {
   edge?: { front: number, left: number, right: number };
@@ -131,6 +133,7 @@ type Hole = { width: number; sill: number; head: number };
 
 export const TOL: number;
 export const ON_WALL: number;
+export const SCRIBE_MAX: number;
 export const COUNTERTOP: number;
 export const MARK: number;
 export const MIN_RUN: number;
