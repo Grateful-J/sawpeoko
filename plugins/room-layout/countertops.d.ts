@@ -20,4 +20,11 @@ export interface TopFinish {
   texture: { path: string; mime: string; size: [number, number]; data: string };
 }
 export function topFinish(f: unknown): TopFinish | null;
-export function topCost(m2: number, fin: TopFinish | null): string | null;
+export const WASTE: number;
+export interface Estimate {
+  waste: number;
+  price: number | null;
+}
+export function readEstimate(raw: unknown): Estimate;
+export function withWaste(m2: number, waste: number): number;
+export function topCost(m2: number, waste: number, price: number | null | undefined, name?: string): string | null;

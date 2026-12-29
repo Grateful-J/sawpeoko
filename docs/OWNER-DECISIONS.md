@@ -6,6 +6,12 @@ Each line is a decision the owner made, in their words where they are short. "My
 
 Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Countertops to the walls, and an estimate
+
+- On V26: "there are gaps. can we measure to the wall and have the countertops render to fill the void?" And "a sqft estimator", for quartz in Las Vegas, so people can "build cabinet spaces and predict how much countertop they will need". Into dev once the math is right.
+- My reading: the fill is on for new rooms and whenever the countertops are switched on (V26 is saved with them off). A room saved with its tops on keeps its look and is told what is not counted.
+- V26 with its tops on is 74.0 sq ft: 66.6 over the cabinets, 7.5 to the walls (7.25 of it in the bay and beside the peninsula). Worked out a second time from the wall corners and the slabs' boxes alone.
+
 ## 2026-12-27 · No 8 mm bit in 3/4 in sheets
 
 - The #214 8 mm compression bit kept locking up in 3/4 in sheets, and on sheet 62 it grabbed the wood and crashed the machine. "The 1/4" bits dont seem to have this issue." "Please replace all the 8mm compression cuts with the 1/4" bit that seems to be working fine", in the files and in the app. The cause is not to be looked for now: "not willing to diagnose this".

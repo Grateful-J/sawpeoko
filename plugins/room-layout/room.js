@@ -24,8 +24,9 @@ import { rounded } from "./drawn.js";
  * `b`, `thickness` across it, `height` tall. Runs go on either face: a peninsula is a half wall
  * with base runs back to back, one top over both.
  * @typedef {{ id: number, bar?: { side: "a" | "b", past: number, raised?: number }, a: V2, b: V2, thickness: number, height: number }} Half */
-/** The countertops drawn over base runs: `thickness`, `overhang` past the cabinets' fronts.
- * @typedef {{ on: boolean, thickness: number, overhang: number }} Top */
+/** The countertops drawn over base runs: `thickness`, `overhang` past the cabinets' fronts. `fill`: whether the holes between them and
+ * the walls are filled (topfill.js); a room saved before says nothing, and has none.
+ * @typedef {{ on: boolean, thickness: number, overhang: number, fill?: boolean }} Top */
 /** A cabinet run on a wall. `bottom`: how high its cabinets' bottoms are (wall runs); `height` its cabinets' height, for the picture and the window check.
  * `over`: the appliance (its id) this wall run is made over, from above it and its clearance (appliances.js): absent on any other run.
  * @typedef {{ id: string, edge?: { front: number, left: number, right: number }, wall: WallKey, from: number, to: number, kind: RunKind, depth: number, height: number, bottom: number, over?: number, cleared?: boolean }} Run */
@@ -188,7 +189,7 @@ export function readRoom(raw) {
     ...(h.bar && ["a", "b"].includes(h.bar.side) && finite(h.bar.past) && h.bar.past >= 0 ? { bar: { side: h.bar.side, past: h.bar.past, ...(pos(h.bar.raised) ? { raised: h.bar.raised } : {}) } } : {}) }));
   const t = r.top;
   /** @type {Top} */
-  const top = t && typeof t === "object" && pos(t.thickness) && finite(t.overhang) && t.overhang >= 0 ? { on: !!t.on, thickness: t.thickness, overhang: t.overhang } : { ...defaults(false).top, ...(t && typeof t === "object" && typeof t.on === "boolean" ? { on: t.on } : {}) };
+  const top = t && typeof t === "object" && pos(t.thickness) && finite(t.overhang) && t.overhang >= 0 ? { on: !!t.on, thickness: t.thickness, overhang: t.overhang, ...(typeof t.fill === "boolean" ? { fill: t.fill } : {}) } : { ...defaults(false).top, ...(t && typeof t === "object" && typeof t.on === "boolean" ? { on: t.on } : {}) };
   const isRoomWall = (/** @type {unknown} */ k) => Number.isInteger(k) && /** @type {number} */ (k) >= 0 && /** @type {number} */ (k) < n;
   const isKey = (/** @type {unknown} */ k) => isRoomWall(k) || (typeof k === "string" && halves.some((h) => k === `h${h.id}a` || k === `h${h.id}b`));
   const span = (/** @type {any} */ x) => x && finite(x.from) && finite(x.to) && x.to - x.from > TOL;
@@ -1907,7 +1908,7 @@ export function spaceAt(a, b, length, list, block, named = []) {
 
 /** The widest space at a wall said as room to scribe: a 2 in filler, as the Design tips take it (tipsends.js SCRIBE, from Barker's
  * most common filler width; the woodwork standards keep a scribe at or under 1-1/2 in). */
-const SCRIBE_MAX = 2 * IN;
+export const SCRIBE_MAX = 2 * IN;
 /** How far past an end of the space the room looks for a wall. */
 const PROBE = IN / 4;
 

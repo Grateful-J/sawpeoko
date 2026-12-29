@@ -12,6 +12,7 @@ export function createVoid(host: { ask: (plugin: string, request: string, data: 
   read(ids: number[]): Promise<void>;
   hung(): Filler[];
   sure(): boolean;
+  standing(): Filler[];
   close(): void;
   picked(): boolean;
   selected(room: Room, cabs: Cab[], id: number | null): void;
