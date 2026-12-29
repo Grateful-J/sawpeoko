@@ -12,7 +12,7 @@ For example, I1 has 13¾″ rails and flush 1½″ end sleepers. The left edges 
 
 Dry fit, clamp, compare both diagonals and check the stock for splits. The [base generator](../../plugins/cabinet-generator/row.js) calls for glue and screws through the rails into the ends of butted sleepers.
 
-For dry, sound 1½″ × 3½″ stock, the V26 I1 **shop starting example** uses two 3″ wood construction screws per sleeper end, separated vertically on the centreline. That makes eight for I1. Check suitability for end grain, spacing, edge distances, clearance through the rail and pilot into the sleeper against the selected screw’s instructions. No vertical positions or bore diameters are specified. Check opposing paths too. With flush heads, each 3″ screw extends 1½″ beyond a 1½″ rail, so opposed tips could meet in a 3″ sleeper.
+The [owner’s 2026-12-29 screw selections](../OWNER-DECISIONS.md) supersede the older PDF’s 3″ bench example. The shop has **2½″ construction screws** for 2×4 joints. With a flush head through a 1½″ rail, the nominal reach into the sleeper is 1″. Opposed tips could meet in a 2″ sleeper. Confirm end-grain use, penetration, number of screws, spacing, edge distances, clearance through the rail and pilots into the sleeper against the specific screw’s instructions. The model supplies centrelines only. No vertical coordinates or drill diameters have been confirmed.
 
 [WB Manufacturing, CaseworkUSA Installation Guide, p. 5](https://wbmfg.com/wp-content/uploads/2021/05/WB-Mfg-CaseworkUSA-Cabinet-Installation-Guide-002.pdf#page=5) shows the fastening direction, levelling and shimming, and fixing the rear member to studs or blocking. Its platform uses ¾″ plywood. Its spacing and fasteners do not establish a schedule for these 2×4s.
 
@@ -20,6 +20,6 @@ For dry, sound 1½″ × 3½″ stock, the V26 I1 **shop starting example** uses
 
 Level and shim the ladder. Transfer verified stud or structural blocking centres to the back rail on site. Check the entire path for wiring, plumbing, existing screws and obstructions. Pack gaps solid at fixings. If there is no usable framing, stop and confirm blocking or another suitable detail. A short rail can miss all studs.
 
-For a wood wall fixing, account for the actual rail thickness, packers, wall layers and penetration required by the fastener maker. For example, a 2½″ cabinet screw through a 1½″ rail and ½″ drywall leaves only ½″ before shims. That arithmetic gives no holding capacity. Confirm the fixing type, length and layout for the actual structure. Restrain the cabinet separately.
+The **3″ T25 construction screw** for the ladder wall fixing has 1½″ left after the nominal rail with a flush head. Subtract actual shims and wall layers. For example, a ½″ finish and no shims would leave 1″. The drive style and that arithmetic give no holding capacity. Check the actual structure and the fastener maker’s requirements. Use the **2½″ cabinet screws** separately through the finished cabinet’s nailers after checking backing and reach.
 
 For an island, [JLC, Setting Kitchen Cabinets, p. 42](https://www.jlconline.com/wp-content/uploads/sites/4/2014/037-044-jlc-aug14-tcm96-2160341.pdf#page=6) illustrates a floor cleat inside a ladder. Verify the structure, services and floor system before any penetration. A wall outline in the model cannot locate safe drill points.

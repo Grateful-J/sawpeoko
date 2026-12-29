@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PDF_TYPE } from "../cutlist/pdf";
 import { saveFileLate } from "../io/files";
+import { Deferred } from "../components/Deferred";
 import { Modal } from "../components/Modal";
 import type { SceneData } from "../kernel/types";
 import { measureJob, type MeasuredJob } from "./solids";
@@ -17,11 +18,13 @@ import "./build.css";
 type Data = { notes?: unknown; input: ReviewInput; bases: unknown; measured: MeasuredJob; scene: SceneData; router: Router | null };
 type Report = ReturnType<typeof review>;
 const message = (e: unknown) => (e instanceof Error ? e.message : "Could not check this layout.");
-const pages = ["Checks", "Assembly", "Ladder saw plan", "Router sheets"];
+const LadderView = lazy(() => import("./LadderView"));
+const pages = ["Checks", "Assembly", "Ladder saw plan", "Router sheets", "Ladders 3D"];
 
 export default function BuildCheck({ load, close, blocked }: { load: (measure: typeof measureJob) => Promise<Data>; close: () => void; blocked: boolean }) {
   const [current, set] = useState<{ data: Data; report: Report }>();
   const [error, fail] = useState("");
+  const [ladderError, setLadderError] = useState("");
   const [page, open] = useState(0);
   const [index, go] = useState(0);
   const [kerf, setKerf] = useState("");
@@ -87,6 +90,10 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
           </div>
           {page === 1 && <Walk scene={current.data.scene} report={current.report} index={index} go={go} nav={nav} toSheet={toSheet} />}
           {page === 2 && <Saw l={current.report.ladders} title={current.data.input.title} value={kerf} type={setKerf} />}
+          {page === 4 && (ladderError ? <p role="alert">{ladderError}</p> :
+            <Deferred what="Ladders 3D" fail={setLadderError} fallback={<p role="status">Opening ladders…</p>}>
+              <LadderView plan={current.report.ladders} input={current.data.input} checks={current.report.ladderChecks} bearing={current.report.bearing} />
+            </Deferred>)}
           {page === 3 && (current.data.router ? <Sheets r={current.data.router} route={route} setRoute={setRoute} /> : <p>No router sheets in this layout.</p>)}
         </>
       )}

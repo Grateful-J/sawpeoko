@@ -48,3 +48,54 @@ test("a ripped lumber ladder: the Nesting section offers Use 2x4s, and it puts t
   // A board's tag is Miter saw, never CNC.
   await expect(section.locator('figure.nest-piece[data-kind="board"] figcaption').first()).toContainText("Miter saw");
 });
+
+test("Ladders 3D matches the saw diagram, steps either way and isolates picked members", async ({ page }) => {
+  test.setTimeout(120_000);
+  await ladderModel(page);
+  await page.getByRole("tab", { name: "Cut list" }).click();
+  const toggle = page.getByRole("button", { name: /^Nesting [›‹]$/ });
+  if ((await toggle.textContent()) === "Nesting ›") await toggle.click();
+  await page.getByRole("button", { name: "Check assembly…" }).click();
+  const check = page.getByRole("dialog", { name: "Check assembly" });
+  const button = (name: string) => check.getByRole("button", { name, exact: true });
+  await button("Ladder saw plan").click();
+  const tags = check.locator(".stick span");
+  await expect(tags.first()).toBeVisible();
+  const cuts = (await tags.allTextContents()).sort();
+  await button("Ladders 3D").click();
+  const rows = check.locator(".ladder-row");
+  const labels = check.locator(".ladder-label:visible");
+  await expect(rows).toHaveCount(cuts.length);
+  expect((await rows.locator("b").allTextContents()).sort()).toEqual(cuts);
+  await expect(check.getByText(/Inspect red pieces/)).toHaveCount(0);
+  await expect(check.getByRole("button", { name: "Walls" })).toHaveCount(0);
+  await button("Plan").click();
+  await button("Start").click();
+  await expect(labels).toHaveCount(0);
+  await button("Next").click();
+  await expect(labels).toHaveCount(1);
+  await expect(check.locator(".ladder-piece")).toContainText("Back rail");
+  await button("Next").click();
+  await expect(check.locator(".ladder-piece")).toContainText("Centre");
+  await button("Back").click();
+  await expect(rows.nth(1)).toBeDisabled();
+  await button("Complete").click();
+  await button("Fit 3D").click();
+  const box = (await labels.first().boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(button("Isolate (1)")).toBeEnabled();
+  await expect(rows.first()).toHaveAttribute("aria-pressed", "true");
+  for (const i of [1, 2]) await rows.nth(i).click();
+  await button("Isolate (3)").click();
+  await expect(rows).toHaveCount(3);
+  await button("Labels").click();
+  await expect(labels).toHaveCount(0);
+  await button("All ladders").click();
+  await expect(rows).toHaveCount(cuts.length);
+  await check.getByText("Screws & drilling").click();
+  await expect(check.getByText(/verified stud/)).toBeVisible();
+  for (const text of ["2×4 joints · 2½″ construction", "Ladder to wall · 3″ T25 construction", "Cabinet to wall · 2½″ cabinet screws"])
+    await expect(check.getByText(text, { exact: true })).toBeVisible();
+  await button("Ladder saw plan").click();
+  expect((await tags.allTextContents()).sort()).toEqual(cuts);
+});

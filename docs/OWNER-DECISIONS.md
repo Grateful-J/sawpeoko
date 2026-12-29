@@ -8,6 +8,7 @@ Architecture decisions (kernel, file formats, plugins) are a different list: [DE
 
 ## 2026-12-29 · Ladder installation
 
+- The owner bought 2½″ construction screws for joining the 2×4s, 3″ T25 construction screws for securing the ladders to walls, and 2½″ cabinet screws for securing the finished cabinets to walls. Show these separately in the installation notes.
 - The V26 carcasses are already cut. No 2×4s have been cut. Use the production nest locally for the ladder-only installation view. Keep cut diagram labels, allow isolation and reversible steps, and show a red part only for a detected problem.
 
 ## 2026-12-27 · No 8 mm bit in 3/4 in sheets
