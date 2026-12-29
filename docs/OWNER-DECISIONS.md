@@ -6,6 +6,10 @@ Each line is a decision the owner made, in their words where they are short. "My
 
 Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Ladder installation
+
+- The V26 carcasses are already cut. No 2×4s have been cut. Use the production nest locally for the ladder-only installation view. Keep cut diagram labels, allow isolation and reversible steps, and show a red part only for a detected problem.
+
 ## 2026-12-27 · No 8 mm bit in 3/4 in sheets
 
 - The #214 8 mm compression bit kept locking up in 3/4 in sheets, and on sheet 62 it grabbed the wood and crashed the machine. "The 1/4" bits dont seem to have this issue." "Please replace all the 8mm compression cuts with the 1/4" bit that seems to be working fine", in the files and in the app. The cause is not to be looked for now: "not willing to diagnose this".
