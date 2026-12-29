@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyRoom, frameOnRun, readRoom, tops, type Cab, type Room, type Run } from "../../plugins/room-layout/room.js";
-import { topAreas, unionArea } from "../../plugins/room-layout/countertops.js";
+import { readEstimate, SQ_FT, topAreas, topCost, unionArea, WASTE, withWaste } from "../../plugins/room-layout/countertops.js";
 import { FILL_NAME, wallFills, type Slab } from "../../plugins/room-layout/topfill.js";
 
 const IN = 0.0254;
@@ -175,5 +175,21 @@ describe("a saved room", () => {
     expect(readRoom(JSON.parse(JSON.stringify(r)))!.top).toEqual({ on: true, thickness: 1.5 * IN, overhang: IN });
     expect(readRoom(JSON.parse(JSON.stringify({ ...r, top: { ...r.top, fill: true } })))!.top.fill).toBe(true);
     expect("fill" in readRoom({ ...r, top: { ...r.top, fill: "yes" } })!.top).toBe(false);
+  });
+});
+
+describe("the estimate", () => {
+  it("allows 15% to start, and refuses nonsense", () => {
+    expect(readEstimate(null)).toEqual({ waste: WASTE, price: null });
+    expect(readEstimate({ waste: 0, price: 80 })).toEqual({ waste: 0, price: 80 });
+    for (const bad of [{ waste: -1, price: -5 }, { waste: 40, price: 0 }, { waste: "x", price: Infinity }]) expect(readEstimate(bad)).toEqual({ waste: WASTE, price: null });
+  });
+  it("is the area and its waste at the price", () => {
+    expect(withWaste(100, 0.15)).toBeCloseTo(115, 12);
+    // 50 sq ft at $65 is 3250, with 15% 3737.50.
+    expect(topCost(50 * SQ_FT, 0.15, 65, "Stone")).toBe("About $3,250 to $3,740 installed: Stone at $65 a sq ft.");
+    expect(topCost(50 * SQ_FT, 0, 65)).toBe("About $3,250 installed at $65 a sq ft.");
+    expect(topCost(50 * SQ_FT, 0.15, null)).toBeNull();
+    expect(topCost(0, 0.15, 65)).toBeNull();
   });
 });

@@ -93,6 +93,25 @@ export function topFinish(f) {
   return { name: t.name, perSqFt: num(t.perSqFt) ? t.perSqFt : null, color: t.color, texture: x };
 }
 
-/** What that much countertop costs at the finish's listed price, installed; null when it has none.
- * @param {number} m2 @param {ReturnType<typeof topFinish>} fin */
-export const topCost = (m2, fin) => (fin?.perSqFt && m2 > 0 ? `About $${Math.round((m2 / SQ_FT) * fin.perSqFt).toLocaleString("en-US")} installed: ${fin.name} at $${fin.perSqFt} a sq ft.` : null);
+/** The waste to start from: 15%, inside both ranges read ("10–15% for waste, cutouts, and layout"; "15 to 20 percent for most
+ * residential kitchens": docs/research/countertop-estimate-sources.md). A starting value: the fabricator has the real one. */
+export const WASTE = 0.15;
+
+/** What the estimate is worked out with, as the document keeps it: the waste as a share, and a price a square foot, installed (null: the
+ * finish's own). Each is checked: a document can come from anyone. @param {any} raw @returns {{ waste: number, price: number | null }} */
+export function readEstimate(raw) {
+  const num = (/** @type {unknown} */ v, /** @type {number} */ most) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= most;
+  return { waste: num(raw?.waste, 1) ? raw.waste : WASTE, price: num(raw?.price, 10000) && raw.price > 0 ? raw.price : null };
+}
+
+/** The stone to allow for that much finished countertop. @param {number} m2 @param {number} waste */
+export const withWaste = (m2, waste) => m2 * (1 + waste);
+
+/** What that much countertop costs, installed: from the finished area alone to the area with its waste, since shops bill either way. To the
+ * nearest $10. Null with no price. @param {number} m2 @param {number} waste @param {number | null | undefined} price dollars a square foot @param {string} [name] the finish the price is of */
+export function topCost(m2, waste, price, name) {
+  if (!price || !(m2 > 0)) return null;
+  const say = (/** @type {number} */ a) => `$${(Math.round(((a / SQ_FT) * price) / 10) * 10).toLocaleString("en-US")}`;
+  const [low, high] = [say(m2), say(withWaste(m2, waste))];
+  return `About ${low === high ? low : `${low} to ${high}`} installed${name ? `: ${name}` : ""} at $${price} a sq ft.`;
+}

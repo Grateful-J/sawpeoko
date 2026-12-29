@@ -51,7 +51,7 @@ import { runsAlong } from "./runalong.js";
 import { planPicture } from "./plan.js";
 import { locate, overlapSize, problemAt, shown } from "./inspect.js";
 import { drawPlan } from "./planimage.js";
-import { sayArea, topAreas, topCost, topFinish, topsStale } from "./countertops.js";
+import { readEstimate, sayArea, topAreas, topCost, topFinish, topsStale, withWaste } from "./countertops.js";
 import { FILL_NAME, wallFills } from "./topfill.js";
 import { readLaminated, withLaminateOn } from "./laminated.js";
 import { planLights, STRIPS, TIED_WHY } from "./lights.js";
@@ -197,6 +197,13 @@ const saveLights = () => storage.document.set(LIGHTS, lights).catch((e) => ui.no
 /** @returns {Strip} */
 const stripOf = () => (lights.strip === "other" ? lights.other : STRIPS[lights.strip]);
 
+// --- The countertop estimate, kept in the document -----------------------------------------
+
+const ESTIMATE = "countertop";
+/** The waste and the price a square foot the estimate is worked out with. */
+let estimate = readEstimate(null);
+const saveEstimate = () => storage.document.set(ESTIMATE, estimate).catch((e) => ui.notify(`The estimate could not be kept in the document (${e instanceof Error ? e.message : String(e)}).`, { kind: "warning" }));
+
 // --- The room, kept by its group ---------------------------------------------------------
 
 /** A room not drawn yet: its countertops as thick as the project's slab, when it has heights. @returns {Room} */
@@ -215,9 +222,10 @@ async function kept() {
 
 /** Read the room that stands in the model: the kept room whose group is there. */
 async function load() {
-  const [all, nodes, lit, measured] = await Promise.all([kept(), model.nodes(), storage.document.get(LIGHTS), storage.document.get("wallSurvey")]);
+  const [all, nodes, lit, measured, stone] = await Promise.all([kept(), model.nodes(), storage.document.get(LIGHTS), storage.document.get("wallSurvey"), storage.document.get(ESTIMATE)]);
   survey = measured;
   lights = readLights(lit);
+  estimate = readEstimate(stone);
   const g = nodes.find((n) => n.kind === "group" && n.parent == null && all[`g${n.id}`] != null);
   const r = g ? readRoom(all[`g${g.id}`]) : null;
   if (g && r) {
@@ -1426,8 +1434,12 @@ function body() {
       out.push({ type: "table", id: "topTable", columns: ["Top", "Area"], rows: [...rows, ...(filled ? [["To the walls", say(filled)]] : []), ["Total", say(slabs.total)]], align: ["left", "right"] });
       out.push(help("A rough area for an estimate: cut-outs for a sink or cooktop are not taken off.", slabs.sum - slabs.total > 1e-6 ? `Where two tops overlap at a corner it counts once: the lines add to ${say(slabs.sum)}, the total is ${say(slabs.total)}.` : undefined, "areaNote"));
       if (filled) out.push(help(`No cabinet is under the ${say(filled)} at the walls: plan cleats there.`, "MSI's quartz installation guide: “Provide perimeter support of full deck.” Ask the fabricator what the stone needs before they measure.", "topCleats"));
-      const cost = topCost(slabs.total, finish);
-      if (cost) out.push({ type: "note", id: "topCost", text: cost, tone: "info" });
+      out.push({ type: "number", id: "topWaste", label: "Waste to allow (%)", value: Math.round(estimate.waste * 1000) / 10, unit: "none", min: 0 });
+      const price = estimate.price ?? finish?.perSqFt ?? null;
+      out.push({ type: "number", id: "topPrice", label: "Installed, $ a sq ft", value: price ?? 0, unit: "none", min: 0 });
+      out.push(help(`Stone to allow for: ${say(withWaste(slabs.total, estimate.waste))}.`, "A shop bills the finished area or the stone it uses, and some sell whole slabs only: ask which. The price is final after they measure the cabinets in place.", "topStone"));
+      const cost = topCost(slabs.total, estimate.waste, price, estimate.price === null || estimate.price === finish?.perSqFt ? finish?.name : undefined);
+      if (cost) out.push(help(cost, `The low figure is the finished area, the high one adds the waste. Sink cut-outs, edges, backsplash and taking out old tops are often extra.${estimate.price === null ? " This price is a listing from a shop near Chicago: type your own shop's." : ""}`, "topCost"));
     }
   }
 
@@ -1916,6 +1928,11 @@ panel = await ui.registerPanel({
       return rebuild({ ...room, halves: room.halves.map((x) => (x.id === h.id ? next : x)) }, `Change half wall H${h.id}`);
     } else if (id === "topOn" && typeof v === "boolean") return rebuild({ ...room, top: { ...room.top, on: v, ...(v ? { fill: room.top.fill ?? true } : {}) } }, v ? "Countertops on" : "Countertops off");
     else if (id === "topFill" && typeof v === "boolean") return rebuild({ ...room, top: { ...room.top, fill: v } }, v ? "Countertops to the walls" : "Countertops stop at the cabinets");
+    else if ((id === "topWaste" || id === "topPrice") && num != null && num >= 0) {
+      estimate = readEstimate({ ...estimate, ...(id === "topWaste" ? { waste: Math.min(num, 100) / 100 } : { price: num }) });
+      await saveEstimate();
+      return panel?.setBody(body());
+    }
     else if ((id === "topThickness" || id === "topOverhang") && num != null && (id === "topOverhang" ? num >= 0 : num > 0)) return rebuild({ ...room, top: { ...room.top, [id === "topThickness" ? "thickness" : "overhang"]: num } }, id === "topThickness" ? "Top thickness" : "Top overhang");
     else if (id === "runKind" && typeof v === "string" && (v === "base" || v === "wall" || v === "tall")) {
       settings.runKind = v;

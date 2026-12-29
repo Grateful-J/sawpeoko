@@ -12,10 +12,9 @@ describe("the room's countertop follows Shop > Finishes", () => {
     for (const bad of [null, undefined, 3, {}, { top: {} }, { top: { ...good.top, color: [1, 2, 3] } }, { top: { ...good.top, texture: { ...good.top.texture, size: [0, 1] } } }]) expect(topFinish(bad)).toBeNull();
   });
   it("costs the area at the listed price, and says nothing without one", () => {
-    const f = topFinish(roomFinish(DEFAULT_FINISHES));
-    expect(topCost(50 * SQ_FT, f)).toBe("About $3,250 installed: MSI Calacatta Miraggio at $65 a sq ft.");
-    expect(topCost(0, f)).toBeNull();
-    expect(topCost(1, topFinish(roomFinish({ ...DEFAULT_FINISHES, top: "carrara-marmi" })))).toBeNull();
-    expect(topCost(1, null)).toBeNull();
+    const f = topFinish(roomFinish(DEFAULT_FINISHES))!;
+    expect(topCost(50 * SQ_FT, 0, f.perSqFt, f.name)).toBe("About $3,250 installed: MSI Calacatta Miraggio at $65 a sq ft.");
+    expect(topCost(0, 0, f.perSqFt, f.name)).toBeNull();
+    expect(topCost(1, 0, topFinish(roomFinish({ ...DEFAULT_FINISHES, top: "carrara-marmi" }))!.perSqFt)).toBeNull();
   });
 });
