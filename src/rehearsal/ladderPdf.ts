@@ -21,11 +21,12 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
     p.textRGB(32, 730, heading, 22, { bold: true, rgb: white });
     p.text(32, 687, sub, 10, { bold: true });
     p.line(32, 47, 580, 47, 0.5, 0.6);
-    p.text(32, 28, "Use the dimensions, never scale the page. Mark both ends. Fit -S struts between the two plain rails. Dry fit first.", 9);
+    p.text(32, 28, "Use a 1/16 in tape. For ~ marks, transfer the actual fit. Mark both ends. Fit -S struts between the two plain rails.", 9);
     return p;
   }
+  const blade = kerf === null ? "" : +(kerf * 1000).toFixed(3) + " mm (calipers)";
   const planning = "PLANNING ONLY    /    Measure saw kerf first. Waste includes blade cuts.";
-  let p = start("Ladders   /   Crosscuts", kerf === null ? planning : "SAW KERF    /    " + shopLength(kerf) + "    ·    One cut per part, including the last.");
+  let p = start("Ladders   /   Crosscuts", kerf === null ? planning : "SAW KERF    /    " + blade + "    ·    One cut per part, including the last.");
   function heading(y: number, name: string, sizes: string) {
     const size = Math.min(10, 420 / textWidth(sizes, 1, true));
     const room = 548 - textWidth(sizes, size, true) - 12;
@@ -34,7 +35,7 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
   }
   let y = 660;
   const sub = "Square one end. Measure each part from a fresh end. Keep the blade on the waste side.";
-  const continued = kerf === null ? planning : "Kerf " + shopLength(kerf) + "    /    " + sub;
+  const continued = kerf === null ? planning : "Kerf " + blade + "    /    " + sub;
   for (const { stock: s, parts, left } of sticks) {
     if (y - 123 - 20 * Math.min(24, parts.length) < 54) {
       p = start("Ladders   /   Crosscuts", continued);
@@ -42,7 +43,7 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
     }
     heading(y, "B" + s.index + "    " + s.stock, "Stock  " + [s.thickness, s.width, s.length].map(shopLength).join("  ×  "));
     p.text(32, y - 18, "Reserve " + shopLength(s.trim) + " at each end.", 10);
-    p.text(580, y - 18, kerf === null ? "Waste incl. cuts   " + shopLength(left) : "Kerf " + shopLength(kerf) + "   /   usable rest " + shopLength(left), 10, { align: "right" });
+    p.text(580, y - 18, kerf === null ? "Waste incl. cuts   " + shopLength(left) : "Kerf " + blade + "   /   usable rest " + shopLength(left), 10, { align: "right" });
     const scale = 548 / s.length;
     p.rect(32, y - 57, 548, 29, { fill: 0.92, stroke: 0.65 });
     parts.forEach((m, i) => {

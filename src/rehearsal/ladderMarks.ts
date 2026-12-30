@@ -6,11 +6,11 @@ import type { Member } from "./ladders";
 export const isStrut = (m: Member) => m.label.startsWith("Sleeper ");
 export const shopMark = (m: Member) => "#" + m.tag + (isStrut(m) ? "-S" : "");
 
-// Keep the decimal stop for off-tick cuts. Never feed a tape check back to crosscuts.
+// A tilde calls for transferring the fit. Never feed a tape check back to crosscuts.
 export function shopLength(m: number) {
   const inches = m / M_PER_IN;
-  const [mark, rounded] = formatFractionalInches(inches, 32);
-  return rounded ? +inches.toFixed(4) + " in (~" + mark + " in)" : mark + " in";
+  const [mark, rounded] = formatFractionalInches(inches, 16);
+  return (rounded ? "~" : "") + mark + " in";
 }
 
 export function diagonal(m: number) {

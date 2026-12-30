@@ -4,7 +4,7 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
-- Ladder saw lists, PDFs and 3D labels now mark inside struts with `-S`. Tape checks use fractional inches and close cuts retain decimal inch lengths.
+- Ladder saw lists, PDFs and 3D labels now mark inside struts with `-S`. Tape checks use 1/16″ marks. A tilde identifies a dimension to transfer from the work.
 
 - The installation view identifies each ladder by its back rail tag. Cabinet names show where it goes.
 

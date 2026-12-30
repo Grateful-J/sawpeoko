@@ -82,7 +82,8 @@ it("prints the actual board in cut order and a matching top view, reserving both
   for (const page of pdf.text) {
     expect(page.join(" ").match(/#part\d(?:-S)?/g)?.sort()).toEqual(["#part0", "#part1", "#part2-S", "#part3-S"]);
   }
-  expect(pdf.text[1].join(" ")).toContain("18.1102 in");
+  expect(pdf.text[1].join(" ")).toContain("~18 1/8 in");
+  expect(pdf.text.flat().join(" ")).not.toMatch(/\d+\.\d+ in/);
   expect(pdf.text[1].join(" ")).toContain("25 3/16 in");
   expect(
     readPdf(ladderPdf(l, null, "Demo"))
@@ -153,7 +154,9 @@ it("keeps an unknown kerf visible and rejects impossible entries", () => {
   for (const page of cuts) expect(page).toContain("PLANNING ONLY");
 });
 it("keeps close stops distinct and checks the outside diagonal on a sixteenth tape", () => {
-  expect(shopLength(0.5517)).toBe("21.7205 in (~21 23/32 in)");
+  expect(shopLength(0.5517)).toBe("~21 3/4 in");
+  expect(shopLength(17.5041667 * 0.0254)).toBe("~17 1/2 in");
+  expect(shopLength(53.8375 * 0.0254)).toBe("~53 13/16 in");
   expect(shopLength(0.55245)).toBe("21 3/4 in");
   expect(diagonal(Math.hypot(13.75, 21) * 0.0254)).toBe("~25 1/8 in");
 });

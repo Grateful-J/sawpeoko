@@ -460,7 +460,7 @@ function Saw({ l, title, value, type }: { l: Ladders; title: string; value: stri
         {kerf === null
           ? "Planning only. Waste includes all blade cuts. Enter measured kerf to check remaining stock."
           : "One blade width per piece. Both end trims reserved."}{" "}
-        Square the end, measure each piece afresh and cut on the waste side. Mark both ends. Fit -S struts between the two plain rails.
+        Square the end and cut on the waste side. Use a 1/16″ tape. Transfer the actual fit at ~ marks. Mark both ends. Fit -S struts between the two plain rails.
       </p>
       {error && <p role="alert">{error}</p>}
       {typeof rows === "string" ? (

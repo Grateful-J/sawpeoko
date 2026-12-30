@@ -13,10 +13,11 @@ const memberName = (p: Placed) => p.sleeper ? "Strut " + (p.ladder.sleepers.inde
 
 function Piece({ part, checked }: { part: Placed; checked: boolean }) {
   const { member: m, ladder: l, sleeper, left, axis, cut, problems } = part;
+  const length = shopLength(m.length);
   const depth = l.back.y + l.back.d - l.front.y;
   return <div className="ladder-piece">
     <strong>{name(l)} · {memberName(part)} · {part.mark}</strong>
-    <div>{checked && cut ? "B" + m.board + " · Cut " + cut : "Check stock"} · {shopLength(m.length)}</div>
+    <div>{checked && cut ? "B" + m.board + " · Cut " + cut : "Check stock"} · {length}{length.startsWith("~") && " · Transfer the actual fit"}</div>
     {problems.map((why, i) => <div role="alert" key={i}>{why}</div>)}
     {checked && (sleeper ? <>
       <div>Left edge {shopLength(left)} · Centre {shopLength(axis)}</div>
