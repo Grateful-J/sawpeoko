@@ -176,7 +176,7 @@ export function ladderScene(canvas: HTMLCanvasElement, parts: Placed[], walls: R
       if (!mesh.visible || !next.labels) continue;
       const showTag = !overview || focus || chosen || !!part.problems.length;
       label.dataset.frame = String(!showTag);
-      label.textContent = showTag ? "#" + part.member.tag : b.title;
+      label.textContent = showTag ? part.mark : b.title;
       label.className = "ladder-label" + (part.problems.length ? " bad" : focus ? " current" : "");
       if (focus || chosen || part.problems.length) labels.unshift(b);
       else labels.push(b);

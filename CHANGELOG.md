@@ -4,6 +4,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+- Ladder saw lists, PDFs and 3D labels now mark inside struts with `-S`. Tape checks use fractional inches and close cuts retain decimal inch lengths.
+
 - The installation view identifies each ladder by its back rail tag. Cabinet names show where it goes.
 
 - **Ladders 3D** in Nesting → Check assembly shows only the installed frames and low walls. Pick tags from the current nest, isolate pieces, step forward or back and check sleeper marks. A failed member check highlights the affected wood in red.

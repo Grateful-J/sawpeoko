@@ -42,7 +42,8 @@
   background: transparent;
 }
 .ladder-list .ladder-heading { background: var(--rail); font-weight: bold; }
-.ladder-list .ladder-row { display: grid; grid-template-columns: 4em 1fr auto; font-variant-numeric: tabular-nums; }
+.ladder-row b { white-space: nowrap; }
+.ladder-list .ladder-row { display: grid; grid-template-columns: minmax(5em, auto) 1fr auto; font-variant-numeric: tabular-nums; }
 .ladder-list button:hover { background: var(--bg); }
 .ladder-list button:disabled { opacity: .45; cursor: default; }
 .ladder-list button[aria-pressed="true"] { background: #116762; color: white; }

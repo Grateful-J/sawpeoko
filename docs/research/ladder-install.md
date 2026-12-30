@@ -2,6 +2,12 @@
 
 Checked 2026-12-29 against the shop’s *Kitchen V26 Shop Manual* (364D2F79, pp. 9 and 11) and *Kitchen V26 Ladders* (same batch, pp. 1, 5–6). These local PDFs are production snapshots. The view supplies layout marks and assembly notes only. No holes or machine operations follow from these notes.
 
+## Mark both ends at the saw
+
+Write the full tag on both ends. The `-S` suffix identifies a strut (called a sleeper in the generator). The two plain rail tags span the full width. Lay the struts between them before clamping. On LB-22, the owner confirmed I1 fits with a 3″ toe recess after correcting the assembly. The 18″ struts #21b-S (left) and #21a-S (right) fit between #20 (front) and #22 (back), both 13¾″.
+
+Check both outside diagonals on the same face with a 1/16″ tape. A tilde marks an approximation. For cuts between 1/32″ ticks, retain the decimal inch setting and transfer the actual fit. Never combine close stops using the rounded check.
+
 ## Mark both rails
 
 Face the cabinets from the room. Clamp the rails together with the same left ends aligned and square the marks across both. The [saw plan](../../src/rehearsal/ladderPdf.ts) measures to the sleeper’s **left edge**. Add half its width to locate its **centre**. For a turned or split ladder, use that ladder’s own left end.

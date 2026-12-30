@@ -9,6 +9,7 @@ import type { ReviewInput } from "../review/packet";
 import { Room } from "./Room";
 import { preview, type Router } from "./cam";
 import { crosscuts, sawKerf, type Ladders } from "./ladders";
+import { shopLength, shopMark } from "./ladderMarks";
 import { ladderPdf } from "./ladderPdf";
 import { containsWords, navigation } from "./navigation";
 import { review } from "./review";
@@ -441,7 +442,7 @@ function Saw({ l, title, value, type }: { l: Ladders; title: string; value: stri
       </h2>
       <div className="line">
         <label>
-          Measured saw kerf (mm){" "}
+          Saw kerf from calipers (mm){" "}
           <input
             inputMode="decimal"
             value={value}
@@ -459,7 +460,7 @@ function Saw({ l, title, value, type }: { l: Ladders; title: string; value: stri
         {kerf === null
           ? "Planning only. Waste includes all blade cuts. Enter measured kerf to check remaining stock."
           : "One blade width per piece. Both end trims reserved."}{" "}
-        Square the end, measure each piece afresh and cut on the waste side.
+        Square the end, measure each piece afresh and cut on the waste side. Mark both ends. Fit -S struts between the two plain rails.
       </p>
       {error && <p role="alert">{error}</p>}
       {typeof rows === "string" ? (
@@ -470,15 +471,15 @@ function Saw({ l, title, value, type }: { l: Ladders; title: string; value: stri
             <b>
               B{s.index} · {s.stock}
             </b>{" "}
-            · {kerf === null ? "Waste including cuts" : "Rest"} {+(left * 1000).toFixed(2)} mm
+            · {kerf === null ? "Waste including cuts" : "Rest"} {shopLength(left)}
             <div className="stick">
               {parts.map((p) => (
-                <span key={p.tag} style={{ left: (100 * p.start) / s.length + "%", width: (100 * p.length) / s.length + "%" }}>
-                  #{p.tag}
+                <span key={p.tag} title={shopMark(p)} style={{ left: (100 * p.start) / s.length + "%", width: (100 * p.length) / s.length + "%" }}>
+                  {shopMark(p)}
                 </span>
               ))}
             </div>
-            {parts.map((p) => "#" + p.tag + " · " + +(p.length / 0.0254).toFixed(4) + " in").join("     /     ")}
+            {parts.map((p) => shopMark(p) + " · " + shopLength(p.length)).join("     /     ")}
           </article>
         ))
       )}

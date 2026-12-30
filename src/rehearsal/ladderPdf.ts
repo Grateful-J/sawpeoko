@@ -1,14 +1,12 @@
-import { fit, PdfDoc, type RGB } from "../cutlist/pdf";
+import { fit, textWidth, PdfDoc, type RGB } from "../cutlist/pdf";
+import { diagonal, isStrut, shopLength, shopMark } from "./ladderMarks";
 import { crosscuts, type Ladders, type Member } from "./ladders";
 
 const ink: RGB = [25, 52, 59],
   ocean: RGB = [11, 103, 105],
   sand: RGB = [251, 215, 152],
   mist: RGB = [192, 226, 221];
-const inch = (n: number) => +(n / 0.0254).toFixed(4) + " in";
-const mm = (n: number) => +(n * 1000).toFixed(3) + " mm";
-const both = (n: number) => inch(n) + "  /  " + mm(n);
-const color = (m: Member) => (m.label.startsWith("Sleeper") ? sand : mist);
+const color = (m: Member) => (isStrut(m) ? sand : mist);
 const white: RGB = [255, 255, 255];
 
 export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
@@ -23,23 +21,28 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
     p.textRGB(32, 730, heading, 22, { bold: true, rgb: white });
     p.text(32, 687, sub, 10, { bold: true });
     p.line(32, 47, 580, 47, 0.5, 0.6);
-    p.text(32, 28, "Use the dimensions, never scale the page. Match the # tag before assembly. Check actual stock and dry fit.", 9);
+    p.text(32, 28, "Use the dimensions, never scale the page. Mark both ends. Fit -S struts between the two plain rails. Dry fit first.", 9);
     return p;
   }
   const planning = "PLANNING ONLY    /    Measure saw kerf first. Waste includes blade cuts.";
-  let p = start("Ladders   /   Crosscuts", kerf === null ? planning : "SAW KERF    /    " + both(kerf) + "    ·    One cut per part, including the last.");
+  let p = start("Ladders   /   Crosscuts", kerf === null ? planning : "SAW KERF    /    " + shopLength(kerf) + "    ·    One cut per part, including the last.");
+  function heading(y: number, name: string, sizes: string) {
+    const size = Math.min(10, 420 / textWidth(sizes, 1, true));
+    const room = 548 - textWidth(sizes, size, true) - 12;
+    p.textRGB(32, y, fit(name, 14, room, true), 14, { bold: true, rgb: ocean });
+    p.text(580, y, sizes, size, { bold: true, align: "right" });
+  }
   let y = 660;
   const sub = "Square one end. Measure each part from a fresh end. Keep the blade on the waste side.";
-  const continued = kerf === null ? planning : "Kerf " + mm(kerf) + "    /    " + sub;
+  const continued = kerf === null ? planning : "Kerf " + shopLength(kerf) + "    /    " + sub;
   for (const { stock: s, parts, left } of sticks) {
     if (y - 123 - 20 * Math.min(24, parts.length) < 54) {
       p = start("Ladders   /   Crosscuts", continued);
       y = 660;
     }
-    p.textRGB(32, y, "B" + s.index + "    " + fit(s.stock, 14, 210, true), 14, { bold: true, rgb: ocean });
-    p.text(580, y, "Stock  " + [s.thickness, s.width, s.length].map(inch).join("  ×  "), 10, { align: "right", bold: true });
-    p.text(32, y - 18, "Reserve " + inch(s.trim) + " at each end.", 10);
-    p.text(580, y - 18, kerf === null ? "Waste incl. cuts   " + both(left) : "Kerf " + mm(kerf) + "   /   usable rest " + both(left), 10, { align: "right" });
+    heading(y, "B" + s.index + "    " + s.stock, "Stock  " + [s.thickness, s.width, s.length].map(shopLength).join("  ×  "));
+    p.text(32, y - 18, "Reserve " + shopLength(s.trim) + " at each end.", 10);
+    p.text(580, y - 18, kerf === null ? "Waste incl. cuts   " + shopLength(left) : "Kerf " + shopLength(kerf) + "   /   usable rest " + shopLength(left), 10, { align: "right" });
     const scale = 548 / s.length;
     p.rect(32, y - 57, 548, 29, { fill: 0.92, stroke: 0.65 });
     parts.forEach((m, i) => {
@@ -57,9 +60,9 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
         y = 650;
       }
       p.line(32, y + 14, 580, y + 14, 0.4, 0.8).rect(33, y, 9, 9, { stroke: 0.25 });
-      p.text(52, y, String(i + 1), 10).text(86, y, "#" + m.tag, 10, { bold: true });
-      p.text(146, y, fit(m.frame.replace(/^Base frame /, "") + "    /    " + m.label, 10, 232), 10);
-      p.text(580, y, both(m.length), 11, { bold: true, align: "right" });
+      p.text(52, y, String(i + 1), 10).text(86, y, shopMark(m), 10, { bold: true });
+      p.text(146, y, fit(m.frame.replace(/^Base frame /, "") + "    /    " + m.label.replace(/^Sleeper /, "Strut "), 10, 232), 10);
+      p.text(580, y, shopLength(m.length), 11, { bold: true, align: "right" });
     }
     y -= 20;
     p.text(
@@ -73,13 +76,12 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
   }
   for (const a of l.ladders) {
     if (page === 1 || y < 344 || a === l.ladders[0]) {
-      p = start("Ladders   /   Top view", "Front rail nearest you. Mark sleeper LEFT edges along both rails from the same left end.");
+      p = start("Ladders   /   Top view", "Front rail nearest you. Mark strut LEFT edges along both rails from the same left end.");
       y = 656;
     }
     const { front: f, back: b, sleepers } = a;
     const depth = b.y + b.d - f.y;
-    p.textRGB(32, y, fit(a.name, 14, 285, true), 14, { rgb: ocean, bold: true });
-    p.text(580, y, inch(f.w) + " wide  ×  " + inch(depth) + " deep  ×  " + inch(a.height) + " high", 10, { bold: true, align: "right" });
+    heading(y, a.name, shopLength(f.w) + " wide  ×  " + shopLength(depth) + " deep  ×  " + shopLength(a.height) + " high");
     const scale = Math.min(278 / f.w, 182 / depth);
     const x = 32 + (278 - f.w * scale) / 2;
     const bottom = y - 213 + (182 - depth * scale) / 2;
@@ -92,18 +94,18 @@ export function ladderPdf(l: Ladders, kerf: number | null, title: string) {
     }
     p.text(171, bottom + depth * scale + 6, "BACK   #" + b.tag, 9, { bold: true, align: "center" });
     p.text(171, bottom - 14, "FRONT   #" + f.tag, 9, { bold: true, align: "center" });
-    p.text(328, y - 28, "Both rails    " + both(f.length), 10, { bold: true });
-    p.text(328, y - 45, "Sleepers    " + both(sleepers[0].length), 10, { bold: true });
+    p.text(328, y - 28, "Both rails    " + shopLength(f.length), 10, { bold: true });
+    p.text(328, y - 45, "Struts    " + shopLength(sleepers[0].length), 10, { bold: true });
     p.text(328, y - 71, "NO.     TAG                  FROM LEFT END", 9, { gray: 0.28 });
     let line = y - 90;
     for (const [i, m] of sleepers.entries()) {
       if (line < y - 220) throw new Error("Too many sleepers to label clearly. Split the ladder.");
-      p.text(328, line, String(i + 1), 10).text(357, line, "#" + m.tag, 10, { bold: true });
-      p.text(580, line, both(m.x - f.x), 10, { align: "right" });
+      p.text(328, line, String(i + 1), 10).text(357, line, shopMark(m), 10, { bold: true });
+      p.text(580, line, shopLength(m.x - f.x), 10, { align: "right" });
       line -= 16;
     }
-    p.text(32, y - 238, "Butt sleepers between rails on edge. Align left marks. Dry fit before fastening through the rails.", 9);
-    p.text(32, y - 255, "Across outside corners    " + both(Math.hypot(f.w, depth)) + "    ·    Compare both diagonals before fastening.", 10);
+    p.text(32, y - 238, "Butt -S struts between rails on edge. Align left marks. Dry fit before fastening through the rails.", 9);
+    p.text(32, y - 255, "Across outside corners    " + diagonal(Math.hypot(f.w, depth)) + "    ·    Compare both diagonals before fastening.", 10);
     p.line(32, y - 268, 580, y - 268, 0.6, 0.6);
     y -= 306;
   }

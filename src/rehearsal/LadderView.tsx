@@ -1,29 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReviewInput } from "../review/packet";
 import { baseLabel, layoutOf, lowWalls, type Placed } from "./ladderLayout";
+import { diagonal, shopLength } from "./ladderMarks";
 import { ladderScene } from "./ladderScene";
 import type { Ladder, Ladders } from "./ladders";
 import "./ladder.css";
 
-const inch = (m: number) => +(m / 0.0254).toFixed(4) + "″";
-const length = (m: number) => inch(m) + " · " + +(m * 1000).toFixed(3) + " mm";
 const name = (l: Ladder) => baseLabel(l) + " · under " + l.back.frame.replace(/^Base frame /, "");
 
-const memberName = (p: Placed) => p.sleeper ? "Sleeper " + (p.ladder.sleepers.indexOf(p.member) + 1) :
+const memberName = (p: Placed) => p.sleeper ? "Strut " + (p.ladder.sleepers.indexOf(p.member) + 1) :
   p.member === p.ladder.back ? "Back rail" : "Front rail";
 
 function Piece({ part, checked }: { part: Placed; checked: boolean }) {
   const { member: m, ladder: l, sleeper, left, axis, cut, problems } = part;
   const depth = l.back.y + l.back.d - l.front.y;
   return <div className="ladder-piece">
-    <strong>{name(l)} · {memberName(part)} · #{m.tag}</strong>
-    <div>{checked && cut ? "B" + m.board + " · Cut " + cut : "Check stock"} · {length(m.length)}</div>
+    <strong>{name(l)} · {memberName(part)} · {part.mark}</strong>
+    <div>{checked && cut ? "B" + m.board + " · Cut " + cut : "Check stock"} · {shopLength(m.length)}</div>
     {problems.map((why, i) => <div role="alert" key={i}>{why}</div>)}
     {checked && (sleeper ? <>
-      <div>Left edge {inch(left)} · Centre {inch(axis)}</div>
-      <small>From the left end of both rails, facing the front.</small>
+      <div>Left edge {shopLength(left)} · Centre {shopLength(axis)}</div>
+      <small>Fit -S between the rails. Measure both rails from the left, facing the front.</small>
     </> : m === l.back ? <div>Set on edge. Mark both rails from the same left end.</div> :
-      <div>Close the front. Compare both diagonals to {inch(Math.hypot(l.front.w, depth))}.</div>)}
+      <div>Close the front. Compare both diagonals to {diagonal(Math.hypot(l.front.w, depth))}.</div>)}
   </div>;
 }
 
@@ -34,12 +33,12 @@ function Fastening({ ladder }: { ladder: Ladder }) {
   return <details className="ladder-notes">
     <summary>Screws & drilling</summary>
     {stock && <p><b>2×4 joints · 2½″ construction</b><br />
-      {clear ? "A flush head leaves 1″ into the sleeper. Verify end-grain use and required embedment with the screw maker." :
+      {clear ? "A flush head leaves 1″ into the strut. Verify end-grain use and required embedment with the screw maker." :
         "Opposing tips could meet. Check the joint before drilling."}</p>}
-    <p>Clamp square. Transfer sleeper centres to both rails. Check the maker’s spacing, edge distances and pilot size. Drill clearance through the rail and pilot into the sleeper end.</p>
+    <p>Clamp square. Transfer strut centres to both rails. Check the maker’s spacing, edge distances and pilot size. Drill clearance through the rail and pilot into the strut end.</p>
     {stock && <p><b>Ladder to wall · 3″ T25 construction</b><br />
       A flush head leaves 1½″ beyond the rail. Subtract shims and wall layers. Verify the remaining reach against the required embedment.</p>}
-    <p>Level, shim and pack gaps solid. Transfer verified stud or blocking centres to the back rail. Check for wiring, pipes and sleeper screws. Stop if backing or the drill path is uncertain.</p>
+    <p>Level, shim and pack gaps solid. Transfer verified stud or blocking centres to the back rail. Check for wiring, pipes and strut screws. Stop if backing or the drill path is uncertain.</p>
     {!stock && <p>Choose fasteners for the actual rail, wall layers and required penetration. Check opposing screw paths.</p>}
     <p><b>Cabinet to wall · 2½″ cabinet screws</b><br />
       Fasten separately through the nailers. Confirm backing and screw reach on site.</p>
@@ -102,7 +101,7 @@ export default function LadderView({ plan, input, checks, bearing }: { plan: Lad
         <option value="all">{plan.ladders.length === 1 ? "One ladder" : "All " + plan.ladders.length + " ladders"} · {parts.length} pieces</option>
         {isolated && <option value="picked">Isolated · {scope.length} pieces</option>}
         {parts.map((p,i) => p.member === p.ladder.back &&
-          <option key={i} value={i}>{name(p.ladder)} · {inch(p.member.length)}</option>)}
+          <option key={i} value={i}>{name(p.ladder)} · {shopLength(p.member.length)}</option>)}
       </select>
       <button className="btn" onClick={() => view.current?.fit(true)}>Plan</button>
       <button className="btn" onClick={() => view.current?.fit()}>Fit 3D</button>
@@ -127,7 +126,7 @@ export default function LadderView({ plan, input, checks, bearing }: { plan: Lad
         <div aria-live="polite" className="ladder-readout">
           <b>{count} / {scope.length} placed</b>
           {focus ? <Piece part={focus} checked={checked} /> :
-            <span>{step === 0 ? "Next · " + name(scope[0].ladder) + " · #" + scope[0].member.tag : "Drag to orbit · Scroll to zoom · Pick pieces to isolate"}</span>}
+            <span>{step === 0 ? "Next · " + name(scope[0].ladder) + " · " + scope[0].mark : "Drag to orbit · Scroll to zoom · Pick pieces to isolate"}</span>}
         </div>
       </div>
       <div>
@@ -142,14 +141,14 @@ export default function LadderView({ plan, input, checks, bearing }: { plan: Lad
               <button className="ladder-heading" onClick={() => change(p.ladder)}>{name(p.ladder)} ›</button>}
             <button className="ladder-row" aria-pressed={picked.includes(p)} aria-current={focus === p}
               disabled={i >= count} onClick={() => toggle(p)}>
-              <b>{p.problems.length > 0 && "⚠ "}#{p.member.tag}</b>
+              <b>{p.problems.length > 0 && "⚠ "}{p.mark}</b>
               <span>{memberName(p)}</span>
               <span>{!checks.length && p.cut && "B" + p.member.board}</span>
             </button>
           </div>)}
         </div>
         {checked && (single || focus) && <Fastening ladder={current} />}
-        {checked && !single && !focus && <small>Pick a piece for screw and drilling notes.</small>}
+        {checked && !single && !focus && <small>Fit -S struts between the two plain rails. Pick a piece for drilling notes.</small>}
       </div>
     </div>
     {bearing.length > 0 && <p className="review-note">Check cabinet bearing on site before cutting · {bearing.map(b => b.replace(/^Base frame /, "")).join(", ")}. See Checks.</p>}

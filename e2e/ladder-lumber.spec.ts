@@ -62,6 +62,12 @@ test("Ladders 3D matches the saw diagram, steps either way and isolates picked m
   const tags = check.locator(".stick span");
   await expect(tags.first()).toBeVisible();
   const cuts = (await tags.allTextContents()).sort();
+  const stick = check.locator(".stick").first();
+  await stick.evaluate(el => { el.style.width = "260px"; });
+  expect(await stick.locator("span").evaluateAll(parts => parts.every(el => el.getBoundingClientRect().height <= el.parentElement!.getBoundingClientRect().height))).toBe(true);
+  await stick.evaluate(el => el.style.removeProperty("width"));
+  expect(cuts.filter(t => !t.endsWith("-S"))).toHaveLength(2);
+  expect(cuts.filter(t => t.endsWith("-S")).length).toBeGreaterThanOrEqual(2);
   await button("Ladders 3D").click();
   const rows = check.locator(".ladder-row");
   const labels = check.locator(".ladder-label:visible");
@@ -80,6 +86,8 @@ test("Ladders 3D matches the saw diagram, steps either way and isolates picked m
   await expect(check.locator(".ladder-piece")).toContainText("Back rail");
   await button("Next").click();
   await expect(check.locator(".ladder-piece")).toContainText("Centre");
+  await expect(check.locator(".ladder-piece")).toContainText("-S");
+  await expect(check.locator(".ladder-label.current:visible")).toHaveText(/-S$/);
   await button("Back").click();
   await expect(rows.nth(1)).toBeDisabled();
   await button("Complete").click();

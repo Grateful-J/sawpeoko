@@ -1,3 +1,4 @@
+import { shopMark } from "./ladderMarks";
 import { apply } from "../../plugins/cabinet-generator/row.js";
 import { halfPieces, wallPieces } from "../../plugins/room-layout/room.js";
 import type { ReviewInput } from "../review/packet";
@@ -18,7 +19,7 @@ export function layoutOf(plan: Ladders) {
       const problems = plan.faults.get(id) ?? [];
       const sleeper = member !== front && member !== back;
       return {
-        ladder, member, sleeper, problems, cut: order.get(id),
+        ladder, member, mark: shopMark(member), sleeper, problems, cut: order.get(id),
         center: apply(world, [x + w / 2, y + d / 2, member.z + member.height / 2]),
         left: x - front.x,
         axis: x + w / 2 - front.x,
