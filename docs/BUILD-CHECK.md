@@ -1,5 +1,7 @@
 # Before cutting
 
+In **Ladders 3D**, LB-42 means the ladder with back rail #42 in this nest. The cabinet beside it tells you where it goes. Match the current diagram again after re-nesting.
+
 Open **Cut list → Nesting → Check assembly** on the whole job with **Visible only** off. Reopen after changing the model, stock or tooling.
 
 **Checks open** counts one face-mounting check and one manual-fit check per owning cabinet or trim assembly when those reminders repeat. Open the group for individual parts. A missing or ambiguous tag stays separate. The original findings count, matched parts, drilling checks and printed checklist still cover each item.
@@ -16,6 +18,12 @@ Switch views without losing the filter, saw kerf, assembly step or router operat
 2. **Assembly** starts in the empty room. Jump to a phase or part, then step or play. Drag to orbit and use **Isolate** to check a cabinet. Orange dots show measured holes, including hidden ones. The hardware step lists the fittings. Parts appear at installed positions. Check clearances during installation on a dry fit.
 3. **Ladder saw plan** prints one-dimensional board diagrams and top views keyed by tag for full-width, butt-jointed lumber. Enter the measured saw kerf in mm. Blank kerf gives a planning copy with blade loss still inside waste. Use up to three decimal places in mm and reprint. Verify actual width, thickness, usable length and end trims. A modified member needs review before using a crosscut diagram. Square one end and measure each part afresh with the blade on the waste side. Mark sleeper left edges on both rails from the same end and compare both diagonals.
 4. **Router sheets** previews one proposed Carbide Create file at a time with this device’s tooling. It reads the file back and checks the round holes against enabled operations. Review disabled paths and saw work separately. Open and simulate the final export in Carbide Create, check workholding, then try scrap.
+
+5. **Ladders 3D** shows the installed frames with quarter-height walls where a room is saved. Use **Plan** for a top view, **Fit 3D** to reset the camera, or **Walls** to hide the room. Choose a frame by its name. Tap the wood, a tag or a list row to select a piece. Pick several and press **Isolate** to see how they meet. **All ladders** restores the room.
+
+   Press **Start**, then **Next** to place the rear rail, sleepers from the left, and front rail. **Back** removes a piece. The slider works on the visible selection. **Complete** shows the finished view. These controls leave shop progress alone. The motion illustrates the sequence only.
+
+   Match the tag, B number and cut number to the current saw plan. Orange highlights the current piece. Red identifies a specific failed check. Other findings can still block the saw plan, including a frame needing a bearing check. A clear view cannot establish drill access or prove that the wall has backing. See [layout and fastening](research/ladder-install.md) before drilling.
 
 ## Drawer face
 

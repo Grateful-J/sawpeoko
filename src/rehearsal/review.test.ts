@@ -1,3 +1,5 @@
+import { diagonal, shopLength } from "./ladderMarks";
+import { layoutOf } from "./ladderLayout";
 import { expect, it } from "vitest";
 import { applyPreset, defaults, plan } from "../../plugins/cabinet-generator/cabinet.js";
 import { IDENTITY, translation } from "../../plugins/cabinet-generator/row.js";
@@ -77,8 +79,12 @@ it("prints the actual board in cut order and a matching top view, reserving both
   expect(s.parts[1].start).toBeCloseTo(0.513, 9);
   const pdf = readPdf(ladderPdf(l, 0.003, "Demo"));
   expect(pdf.pages).toBe(2);
-  for (const page of pdf.text) for (let i = 0; i < 4; i++) expect(page.join(" ")).toContain("#part" + i);
-  expect(pdf.text[1].join(" ")).toContain("460 mm");
+  for (const page of pdf.text) {
+    expect(page.join(" ").match(/#part\d(?:-S)?/g)?.sort()).toEqual(["#part0", "#part1", "#part2-S", "#part3-S"]);
+  }
+  expect(pdf.text[1].join(" ")).toContain("~18 1/8 in");
+  expect(pdf.text.flat().join(" ")).not.toMatch(/\d+\.\d+ in/);
+  expect(pdf.text[1].join(" ")).toContain("25 3/16 in");
   expect(
     readPdf(ladderPdf(l, null, "Demo"))
       .text.flat()
@@ -147,6 +153,14 @@ it("keeps an unknown kerf visible and rejects impossible entries", () => {
   expect(cuts.length).toBeGreaterThan(1);
   for (const page of cuts) expect(page).toContain("PLANNING ONLY");
 });
+it("keeps close stops distinct and checks the outside diagonal on a sixteenth tape", () => {
+  expect(shopLength(0.5517)).toBe("~21 3/4 in");
+  expect(shopLength(17.5041667 * 0.0254)).toBe("~17 1/2 in");
+  expect(shopLength(53.8375 * 0.0254)).toBe("~53 13/16 in");
+  expect(shopLength(0.55245)).toBe("21 3/4 in");
+  expect(diagonal(Math.hypot(13.75, 21) * 0.0254)).toBe("~25 1/8 in");
+});
+
 it("rejects an unmeasured solid and a replacement sleeper even at the same size", () => {
   const a = frame();
   const m = { solids: new Map(), features: new Map(), axes: new Map() } as unknown as Parameters<typeof laddersOf>[3];
@@ -195,4 +209,34 @@ it("matches each through hole once to a measured rear pilot in the mating plane"
   expect(alignedMounts(box, { ...face, bores: [face.bores[0],face.bores[0]] }, .01365)).toBe(false);
   face.bores[1].center[0] += .001;
   expect(alignedMounts(box, face, .01365)).toBe(false);
+});
+
+it("locates a failed joint by node without colouring a sound frame for a bearing check", () => {
+  const a = frame();
+  const good = a.read();
+  good.errors.push("Check cabinet bearing");
+  expect(good.faults.size).toBe(0);
+  a.nodes[2].xform = translation([0, 0.041, 0]);
+  const bad = a.read();
+  expect([...bad.faults.keys()]).toEqual([2]);
+  expect(bad.faults.get(2)?.join()).toMatch(/meet/);
+  expect(() => crosscuts(bad, null)).toThrow(/meet/);
+  a.nodes[2].xform = translation([0.44, 0.04, 0]);
+  expect([...a.read().faults.keys()].sort()).toEqual([2, 3]);
+});
+
+it("places a turned ladder in world space and preserves saw tags, board order and files", () => {
+  const a = frame([1, 2, 0]);
+  const plan = a.read();
+  const original = ladderPdf(plan, null, "Demo");
+  const ladder = plan.ladders[0];
+  ladder.world = { linear: [[0,-1,0],[1,0,0],[0,0,1]], translation: [1,2,0] };
+  const parts = layoutOf(plan);
+  expect(parts.map(p => p.mark)).toEqual(["#part1", "#part2-S", "#part3-S", "#part0"]);
+  expect(parts.map(p => [p.member.tag, p.cut])).toEqual([["part1",2],["part2",3],["part3",4],["part0",1]]);
+  expect(parts[2].center[0]).toBeCloseTo(0.8);
+  expect(parts[2].center[1]).toBeCloseTo(2.48);
+  expect(parts[2].left).toBeCloseTo(0.46);
+  expect(parts[2].axis).toBeCloseTo(0.48);
+  expect(ladderPdf(plan, null, "Demo")).toEqual(original);
 });

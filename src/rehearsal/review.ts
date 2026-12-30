@@ -98,6 +98,8 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
     ]),
   );
   const ladders = laddersOf(input, bases, supports, m);
+  const ladderChecks = [...ladders.errors];
+  const bearing = frames.filter(frame => frame.warning || !frame.under.length).map(frame => frame.label);
   for (const frame of frames) {
     if (frame.warning || !frame.under.length) ladders.errors.push(frame.label + " · " + (frame.warning ?? "Check which cabinets stand on this frame."));
   }
@@ -308,5 +310,5 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
   if (other.length) steps.push({ group: "Other", ids: other.map((a) => a.id), title: "Trim and references", detail: other.map((a) => a.label) });
   const order = ["Room", "Ladders", "Bases", "Counters", "Uppers", "Other"];
   steps.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
-  return { steps, findings, ladders, holes, joints, matched: matched.size, total: stock.size };
+  return { steps, findings, ladders, ladderChecks, bearing, holes, joints, matched: matched.size, total: stock.size };
 }

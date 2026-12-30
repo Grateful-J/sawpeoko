@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PDF_TYPE } from "../cutlist/pdf";
 import { saveFileLate } from "../io/files";
+import { Deferred } from "../components/Deferred";
 import { Modal } from "../components/Modal";
 import type { SceneData } from "../kernel/types";
 import { measureJob, type MeasuredJob } from "./solids";
@@ -8,6 +9,7 @@ import type { ReviewInput } from "../review/packet";
 import { Room } from "./Room";
 import { preview, type Router } from "./cam";
 import { crosscuts, sawKerf, type Ladders } from "./ladders";
+import { shopLength, shopMark } from "./ladderMarks";
 import { ladderPdf } from "./ladderPdf";
 import { containsWords, navigation } from "./navigation";
 import { review } from "./review";
@@ -17,11 +19,13 @@ import "./build.css";
 type Data = { notes?: unknown; input: ReviewInput; bases: unknown; measured: MeasuredJob; scene: SceneData; router: Router | null };
 type Report = ReturnType<typeof review>;
 const message = (e: unknown) => (e instanceof Error ? e.message : "Could not check this layout.");
-const pages = ["Checks", "Assembly", "Ladder saw plan", "Router sheets"];
+const LadderView = lazy(() => import("./LadderView"));
+const pages = ["Checks", "Assembly", "Ladder saw plan", "Router sheets", "Ladders 3D"];
 
 export default function BuildCheck({ load, close, blocked }: { load: (measure: typeof measureJob) => Promise<Data>; close: () => void; blocked: boolean }) {
   const [current, set] = useState<{ data: Data; report: Report }>();
   const [error, fail] = useState("");
+  const [ladderError, setLadderError] = useState("");
   const [page, open] = useState(0);
   const [index, go] = useState(0);
   const [kerf, setKerf] = useState("");
@@ -87,6 +91,10 @@ export default function BuildCheck({ load, close, blocked }: { load: (measure: t
           </div>
           {page === 1 && <Walk scene={current.data.scene} report={current.report} index={index} go={go} nav={nav} toSheet={toSheet} />}
           {page === 2 && <Saw l={current.report.ladders} title={current.data.input.title} value={kerf} type={setKerf} />}
+          {page === 4 && (ladderError ? <p role="alert">{ladderError}</p> :
+            <Deferred what="Ladders 3D" fail={setLadderError} fallback={<p role="status">Opening ladders…</p>}>
+              <LadderView plan={current.report.ladders} input={current.data.input} checks={current.report.ladderChecks} bearing={current.report.bearing} />
+            </Deferred>)}
           {page === 3 && (current.data.router ? <Sheets r={current.data.router} route={route} setRoute={setRoute} /> : <p>No router sheets in this layout.</p>)}
         </>
       )}
@@ -434,7 +442,7 @@ function Saw({ l, title, value, type }: { l: Ladders; title: string; value: stri
       </h2>
       <div className="line">
         <label>
-          Measured saw kerf (mm){" "}
+          Saw kerf from calipers (mm){" "}
           <input
             inputMode="decimal"
             value={value}
@@ -452,7 +460,7 @@ function Saw({ l, title, value, type }: { l: Ladders; title: string; value: stri
         {kerf === null
           ? "Planning only. Waste includes all blade cuts. Enter measured kerf to check remaining stock."
           : "One blade width per piece. Both end trims reserved."}{" "}
-        Square the end, measure each piece afresh and cut on the waste side.
+        Square the end and cut on the waste side. Use a 1/16″ tape. Transfer the actual fit at ~ marks. Mark both ends. Fit -S struts between the two plain rails.
       </p>
       {error && <p role="alert">{error}</p>}
       {typeof rows === "string" ? (
@@ -463,15 +471,15 @@ function Saw({ l, title, value, type }: { l: Ladders; title: string; value: stri
             <b>
               B{s.index} · {s.stock}
             </b>{" "}
-            · {kerf === null ? "Waste including cuts" : "Rest"} {+(left * 1000).toFixed(2)} mm
+            · {kerf === null ? "Waste including cuts" : "Rest"} {shopLength(left)}
             <div className="stick">
               {parts.map((p) => (
-                <span key={p.tag} style={{ left: (100 * p.start) / s.length + "%", width: (100 * p.length) / s.length + "%" }}>
-                  #{p.tag}
+                <span key={p.tag} title={shopMark(p)} style={{ left: (100 * p.start) / s.length + "%", width: (100 * p.length) / s.length + "%" }}>
+                  {shopMark(p)}
                 </span>
               ))}
             </div>
-            {parts.map((p) => "#" + p.tag + " · " + +(p.length / 0.0254).toFixed(4) + " in").join("     /     ")}
+            {parts.map((p) => shopMark(p) + " · " + shopLength(p.length)).join("     /     ")}
           </article>
         ))
       )}

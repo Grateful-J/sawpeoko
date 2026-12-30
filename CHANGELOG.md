@@ -4,6 +4,14 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+- Ladder saw lists, PDFs and 3D labels now mark inside struts with `-S`. Tape checks use 1/16″ marks. A tilde identifies a dimension to transfer from the work.
+
+- The installation view identifies each ladder by its back rail tag. Cabinet names show where it goes.
+
+- **Ladders 3D** in Nesting → Check assembly shows only the installed frames and low walls. Pick tags from the current nest, isolate pieces, step forward or back and check sleeper marks. A failed member check highlights the affected wood in red.
+
+- The [ladder installation notes](docs/research/ladder-install.md) explain how to transfer the saw plan’s left edges to screw centrelines and what to verify before fastening. Assembly checks now retain the affected pieces for the installation view.
+
 - **3/4 in sheets are cut with the 1/4 in compression bit.** The 8 mm #214 bound in them and crashed the machine. Outlines, openings and hinge cups in every sheet over 14.2 mm now get the 1/4 in, with the parts in the same places on the same sheets. It takes longer: about 69 minutes over the 70 sheets of Kitchen V26. With no such bit in hand the Carbide Create files are refused. 1/2 in sheets, 1/4 in sheets and shops with the 1/4 in on their outlines are cut as before. Save the files again to get the change.
 
 - Rust 1.101 checks accept the print scale guards and the order of the kernel test helpers. Invalid print scales still have no factor.

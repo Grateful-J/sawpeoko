@@ -1,5 +1,5 @@
 import { madeWith, validFrame } from "../../plugins/cabinet-generator/keep.js";
-import { compose, invert, rigid, planBase, type Cab, type BaseSizes } from "../../plugins/cabinet-generator/row.js";
+import { compose, invert, rigid, planBase, type Cab, type BaseSizes, type Frame } from "../../plugins/cabinet-generator/row.js";
 import { partMesh } from "../../plugins/cabinet-generator/mesh.js";
 import { agreesWithPlan, type MeasuredJob } from "./solids";
 import type { StockPiece } from "../kernel/types";
@@ -17,23 +17,30 @@ export type Member = {
   w: number;
   d: number;
   length: number;
+  z: number;
+  height: number;
 };
-export type Ladder = { name: string; front: Member; back: Member; sleepers: Member[]; thickness: number; height: number };
+export type Ladder = { frameId: number; world: Frame; butt: boolean; name: string; front: Member; back: Member; sleepers: Member[]; thickness: number; height: number };
 export type Stick = { stock: StockPiece; cuts: Member[] };
-export type Ladders = { ladders: Ladder[]; sticks: Stick[]; errors: string[]; ids: number[] };
+export type Ladders = { faults: Map<number, string[]>; ladders: Ladder[]; sticks: Stick[]; errors: string[]; ids: number[] };
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 // Reconstruct the drawn members in the frame's axes, including turned rows. Never
 // use the outside extent of a row as a substitute for a sleeper or rail length.
 export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number, Cab[]>, measured?: MeasuredJob): Ladders {
-  const result: Ladders = { ladders: [], sticks: [], errors: [], ids: [] };
+  const result: Ladders = { faults: new Map(), ladders: [], sticks: [], errors: [], ids: [] };
   const stock = input.nesting?.pieces ?? [];
   const members = new Map<number, Member>();
   const defs = new Map(input.definitions.map((d) => [d.id, d]));
   for (const frame of input.nodes.filter((n) => n.parent == null && /^Base frame\b/.test(n.label))) {
     result.ids.push(frame.id);
-    const fail = (why: string) => result.errors.push(frame.label + " · " + why);
+    // Only attach a fault where a check identifies specific wood. A cabinet
+    // footprint or a missing board is not evidence of a bad joint.
+    const fail = (why: string, ...ids: number[]) => {
+      result.errors.push(frame.label + " · " + why);
+      for (const id of ids) result.faults.set(id, [...(result.faults.get(id) ?? []), why]);
+    };
     const children = input.nodes.filter((n) => n.parent === frame.id);
     const kept = record(record(bases)["n" + frame.id]);
     const saved = validFrame(kept.frame);
@@ -82,7 +89,7 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
         d = max[1] - y,
         length = rail ? w : d;
       if (!near(max[2] - z, h) || !near(z, 0) || !near(rail ? d : w, t) || !(length > 0 && length <= b.maxLength! + 1e-6))
-        fail("Check height, thickness or length of " + label);
+        fail("Check height, thickness or length of " + label, child.id);
       const hits = stock.flatMap((s) => s.placements.filter((p) => "node" in p.item && p.item.node === child.id).map((p) => ({ s, p })));
       if (hits.length !== 1 || hits[0].p.strip || hits[0].p.not_solid) {
         fail("Nest one solid piece for " + label);
@@ -97,14 +104,14 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
           measured.features.has(p.tag) ||
           !agreesWithPlan(partMesh(label, [w, d, h]), child.xform, measured.solids.get(child.id)))
       )
-        fail(label + " · verify the solid. A crosscut sheet requires a plain rectangular member.");
+        fail(label + " · verify the solid. A crosscut sheet requires a plain rectangular member.", child.id);
       if ((b.stock === "lumber") !== (s.kind === "board")) byName.add("Saved " + b.stock + " disagrees with " + s.stock + ". Refit and nest again.");
       if (s.kind !== "board") byName.add("Sheet frames need a separate rip and joinery plan.");
       if (!near(s.thickness, t) || !near(p.size[0], t) || !near(p.size[1], h) || !near(p.size[2], length))
-        fail(label + " · check stock thickness and blank size.");
+        fail(label + " · check stock thickness and blank size.", child.id);
       if (s.kind === "board" && (p.turned || !near(h, s.width) || !near(p.dx, length) || !near(p.dy, h) || !near(p.y, 0)))
-        fail(label + " · needs a rip or another board. Only full-width crosscuts can use the stick diagram.");
-      const m = { id: child.id, label, frame: frame.label, tag: p.tag, board: s.index, x, y, w, d, length };
+        fail(label + " · needs a rip or another board. Only full-width crosscuts can use the stick diagram.", child.id);
+      const m = { id: child.id, label, frame: frame.label, tag: p.tag, board: s.index, x, y, w, d, length, z, height: max[2] - z };
       members.set(child.id, m);
       pieces.set(label, m);
     }
@@ -128,7 +135,7 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
       )
         fail(planned.error ?? "Refit the supports and setback to the current cabinets.");
     }
-    byName.forEach(fail);
+    byName.forEach(reason => fail(reason));
     if (b.joints !== "butt") fail("Dado joints require a separate groove and tongue check. Use the joinery plan.");
     const used = new Set<Member>();
     for (const front of pieces.values()) {
@@ -140,14 +147,15 @@ export function laddersOf(input: ReviewInput, bases: unknown, rows?: Map<number,
         fail(key + " · check both rails and end sleepers.");
         continue;
       }
-      if (!near(sleepers[0].x, front.x) || !near(sleepers.at(-1)!.x + t, front.x + front.w)) fail(key + " · end sleepers do not close the frame.");
+      const ends = [sleepers[0], sleepers.at(-1)!].filter((m, i) => i ? !near(m.x + t, front.x + front.w) : !near(m.x, front.x));
+      if (ends.length) fail(key + " · end sleepers do not close the frame.", ...ends.map(m => m.id));
       sleepers.forEach((m, i) => {
-        if (b.joints === "butt" && (!near(m.y, front.y + t) || !near(m.y + m.d, back.y))) fail(m.label + " does not meet both inside rail faces.");
+        if (b.joints === "butt" && (!near(m.y, front.y + t) || !near(m.y + m.d, back.y))) fail(m.label + " does not meet both inside rail faces.", m.id);
         const pitch = i ? m.x - sleepers[i - 1].x : 0;
-        if (i && (pitch < t - 1e-6 || pitch > b.spacing! + 1e-6)) fail(m.label + " · check overlap or spacing.");
+        if (i && (pitch < t - 1e-6 || pitch > b.spacing! + 1e-6)) fail(m.label + " · check overlap or spacing.", sleepers[i - 1].id, m.id);
       });
       for (const m of [front, back, ...sleepers]) used.add(m);
-      result.ladders.push({ name: frame.label + " / " + key, front, back, sleepers, thickness: t, height: h });
+      result.ladders.push({ frameId: frame.id, world, butt: b.joints === "butt", name: frame.label + " / " + key, front, back, sleepers, thickness: t, height: h });
     }
     if (!pieces.size || used.size !== pieces.size) fail("Match all rails and sleepers before cutting.");
   }
