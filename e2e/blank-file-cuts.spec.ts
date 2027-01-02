@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Nesting } from "../src/kernel/types";
-import { CABINET, fld, panel, start } from "./kitchen";
+import { CABINET, fld, markHinges, panel, start } from "./kitchen";
 import { savedFiles } from "./saved-files";
 import { applyProject, clearModel, generateAny, nestNow, openProjectSetup } from "./project";
 
@@ -43,13 +43,19 @@ async function cut(page: Page, asked: boolean) {
 }
 
 for (const preset of ["base", "drawers"]) {
-  test(`nothing set up: a blank file and one ${preset} cabinet is cut files, after one question`, async ({ page }) => {
+  test(`a blank file with ${preset} checks attachment drilling before cutting`, async ({ page }) => {
     test.setTimeout(120_000);
     await asPerson(page);
     await start(page);
     await fld(page, panel, "preset").selectOption(preset);
+    if (preset === "base") await markHinges(page);
     await generateAny(page);
-    await cut(page, true);
+    if (preset === "drawers") {
+      await (await c2dButton(page)).click();
+      const dialog = page.getByRole("dialog", { name: "The nesting has problems" });
+      await expect(dialog).toContainText("Match drawer faces");
+      await expect(dialog.getByRole("button", { name: /anyway|Yes, cut/ })).toHaveCount(0);
+    } else await cut(page, true);
   });
 }
 
@@ -73,6 +79,7 @@ test("Project setup once, then File > New: the new file is on its sheets, and cu
   await page.getByRole("tab", { name: "Kitchen" }).click();
   await expect(page.locator(`.plugin-row[data-plugin="${CABINET}"]`)).toHaveAttribute("data-status", "running");
   await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page);
   await generateAny(page);
   await cut(page, false);
 });
@@ -86,6 +93,7 @@ test("a file that never got its sheets: one button puts Project setup's in, and 
   for (let k = 0; k < 2; k++) await page.keyboard.press("Control+z");
   await expect(page.locator("main.vp")).toHaveAttribute("data-objects", "0");
   await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page);
   await generateAny(page);
   const dlg = page.getByRole("dialog", { name: "The nesting has problems" });
   await (await c2dButton(page)).click();
@@ -131,6 +139,7 @@ test("repair keeps this file's hold-down space and asks before using another com
   await page.keyboard.press("Control+z");
   await clearModel(page);
   await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page);
   await generateAny(page);
   // The receiving device has different stock and has never measured the file's sheets.
   const device = await page.evaluate(() => {
@@ -176,6 +185,7 @@ test("parts held by a skin: refused, and one button holds them with tabs instead
   await expect(setup).toHaveCount(0);
   await page.getByRole("tab", { name: "Kitchen" }).click();
   await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page);
   await generateAny(page);
   await (await c2dButton(page)).click();
   const dlg = page.getByRole("dialog", { name: "The nesting has problems" });

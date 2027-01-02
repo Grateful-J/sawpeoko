@@ -1,3 +1,4 @@
+import { markHinges } from "./kitchen";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -110,6 +111,7 @@ test("on the network over plain http: the app opens and saves Carbide Create fil
   await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
   const panel = `${CABINET}/cabinet`;
   await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("base");
+  await markHinges(page);
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
   await page.getByRole("tab", { name: "Cut list" }).click();
@@ -180,6 +182,7 @@ test("from the sidebar, a job's parts go to phones, and a scanned label opens th
   await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
   await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
   await page.locator(`[data-panel="${CABINET}/cabinet"] [data-field="preset"]`).selectOption("base");
+  await markHinges(page);
   await page.locator(`[data-panel="${CABINET}/cabinet"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
   await page.getByRole("tab", { name: "Cut list" }).click();
@@ -511,6 +514,7 @@ test("from the sidebar, each sheet's folder holds the stickers Shop Mode prints,
   await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
   await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
   await page.locator(`[data-panel="${CABINET}/cabinet"] [data-field="preset"]`).selectOption("base");
+  await markHinges(page);
   await page.locator(`[data-panel="${CABINET}/cabinet"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
   await page.getByRole("tab", { name: "Cut list" }).click();

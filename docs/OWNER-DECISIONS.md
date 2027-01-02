@@ -6,6 +6,11 @@ Each line is a decision the owner made, in their words where they are short. "My
 
 Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-01 · Build what is rendered
+
+- Every new cabinet feature must be selectable and buildable as pictured. Each made piece needs a cut-list entry and its CNC work, including pilots and registration for how it attaches. Check the support as well as the piece mounted on it.
+- No hand assembly work in place of CNC operations unless the operation is physically impossible on the CNC or requires flipping and re-registering stock. This supersedes earlier instructions to leave feasible operations to hand work. Missing engineering is a hold. No new fastening pattern or machine time was approved by this decision.
+
 ## 2026-12-29 · Ladder installation
 
 - Mark inside struts with `-S` after the original part tag. These fit between the two full-width rails even where the struts are longer. Preserve the original nest and part IDs.

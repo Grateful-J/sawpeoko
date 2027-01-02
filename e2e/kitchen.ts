@@ -192,3 +192,10 @@ export async function drawRun(page: Page, from: V3, toward: V3, shows: RegExp, l
   await typeKeys(page, length);
   await expect(page.locator(`[data-panel="${roomPanel}"] [data-table="runTable"]`)).toContainText(letter);
 }
+
+/** Fixtures that export doors need both hinge cups and the screw starts. */
+export async function markHinges(page: Page) {
+  await openSection(page, "secHardware");
+  if (!(await fld(page, panel, "hingeMarks").isChecked())) await fld(page, panel, "hingeMarks").click();
+  await expect(fld(page, panel, "hingeMarks")).toBeChecked();
+}

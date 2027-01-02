@@ -1,3 +1,4 @@
+import { markHinges } from "./kitchen";
 import { savedFiles } from "./saved-files";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -41,6 +42,7 @@ test("a router sheet's job sheet in the Nesting section, and one file of job she
   await enableCabinet(page);
   const panel = `${CABINET}/cabinet`;
   await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("base");
+  await markHinges(page);
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
   // Generating a cabinet can take a while on a busy machine.
   await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });

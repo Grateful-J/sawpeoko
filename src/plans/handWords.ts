@@ -1,3 +1,4 @@
+import { STRIP_HOLD } from "../../plugins/cabinet-generator/construction.js";
 // The words for a step that fits a by-hand piece: how it attaches, from the cabinet's own by-hand note (the planner's rows marked
 // "Hand"), shortened to a line or two. Pure: it reads the rows and changes nothing.
 
@@ -7,14 +8,8 @@ export function handWords(name: string, rows: readonly (readonly unknown[])[]): 
   const hand = rows.filter((r) => r[4] === "Hand");
   const note = (label: string): string[] => hand.filter((r) => r[0] === label).map((r) => String(r[1]));
 
-  // A tray's strip is named for its tray and side ("Tray 1 left strip"); its note is the "Runner strip" row.
-  if (/runner strip$/i.test(name) || /^tray \d+ (left|right) strip$/i.test(name)) {
-    const m = /bottoms (.+?) up from the cabinet's floor/.exec(note("Runner strip")[0] ?? "");
-    return [
-      "Glue and screw one to each side under every tray, flush with the side's front edge.",
-      ...(m ? [`Their bottoms: ${m[1]} up from the cabinet's floor.`] : []),
-    ];
-  }
+  // Old plans can still contain the unsafe Hand instruction.
+  if (/runner strip$/i.test(name) || /^(tray|drawer) \d+ (left|right) strip$/i.test(name)) return [STRIP_HOLD];
   if (/^blind stile$/i.test(name)) {
     const t = note("Blind stile")[0] ?? "";
     const m1 = /flush with the carcass front, (.+?) from the cabinet's (left|right) side/.exec(t);

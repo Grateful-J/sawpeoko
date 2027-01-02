@@ -4,7 +4,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
-import { empty, fld, generate, panel, start } from "./kitchen";
+import { empty, fld, generate, markHinges, panel, start } from "./kitchen";
 import { openProjectSetup } from "./project";
 import { savedFiles } from "./saved-files";
 
@@ -48,6 +48,7 @@ test("parts held by tabs: the files come with them, off a side's front edge, and
   test.setTimeout(180_000);
   await start(page);
   await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page);
   await generate(page, "Base 1");
   await empty(page);
   const dlg = await openProjectSetup(page);

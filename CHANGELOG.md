@@ -4,6 +4,8 @@ All notable changes to Sawhorse are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+- Cabinet DXF, CNC and Carbide Create exports stop for incomplete assembly work. Check assembly identifies missing parts and attachments by cabinet and tag. The pantry now flags the missing strip-to-side joint even with every runner hole present. Saved designs remain inspectable. See [construction checks](docs/CONSTRUCTION.md).
+
 - Ladder saw lists, PDFs and 3D labels now mark inside struts with `-S`. Tape checks use 1/16″ marks. A tilde identifies a dimension to transfer from the work.
 
 - The installation view identifies each ladder by its back rail tag. Cabinet names show where it goes.

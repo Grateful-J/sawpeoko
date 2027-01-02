@@ -255,7 +255,7 @@ export function buildSteps(a: Assembly, L: Lengths, guide: GuideRefs = {}): Step
   const platesBored = !a.hardware.some((h) => /mounting plate/i.test(h.item) && /fixing to suit the holes you drill|for an inset door/i.test(h.item));
   const where = (bored: boolean) => (bored ? ", in the holes already drilled" : ": no holes are drilled for them");
   const bits = [
-    ...(boxes.length ? [`Runners to the sides${where(runnersBored)}.${see("runners")}`] : []),
+    ...(boxes.length ? [`Runners to the ${strips.length ? "strips after attachment is resolved" : "sides"}${where(runnersBored)}.${see("runners")}`] : []),
     ...(plates ? [`${plates} hinge plates${where(platesBored)}. The hinges into the doors.${see("plates", "cups")}`] : []),
     ...(boxes.length && a.hand.some((r) => /locking device/i.test(r.text))
       ? [`Locking devices under each ${boxes.some((g) => whatOf(g).startsWith("Drawer")) ? "drawer" : "tray"}'s front: ${guide.locks ? `${guide.locks}.` : "see By hand on this cabinet's first page."}`]

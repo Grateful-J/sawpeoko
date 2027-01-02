@@ -17,7 +17,7 @@ import { DXF_TYPE, nestingDxf, type DxfFlavour } from "./nesting/dxf";
 import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonText, sizeUnit } from "./nesting/format";
 import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
-import { asDrawnOps, cncNotes, cutProblems, handWork, handWorkText, HELD_BY_SKIN, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
+import { asDrawnOps, cabinetStock, cncNotes, cutProblems, handWork, handWorkText, HELD_BY_SKIN, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { onSetupSheets, repairSheets, setSheetsLabel } from "./nesting/sheetFixes";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
@@ -402,6 +402,7 @@ type Message = StatusMessage | null;
 /** The cuts measured for a file of the nesting, once: the cuts in the file's own parts (the
  * router's share for the CNC files), and the track saw's share when it has one. */
 interface NestCuts {
+  stops?: NestProblem[];
   shop: Shop;
   cuts: MeasuredNest | null;
   saw: { measured: MeasuredNest | null } | null;
@@ -3712,11 +3713,25 @@ export function App() {
             : async (n) => {
                 const shop = loadShop();
                 const share = kind === "cnc" ? routerShare(n) : n;
-                const cuts = await measureNesting(share);
+                const saw = kind === "cnc" && n.pieces.some(p => p.saw) ? sawShare(n) : undefined;
+                const doc = pluginsRef.current?.manager.doc;
+                const kernel = kernelRef.current;
+                const whole = nestNow.current.nesting;
+                if (!kernel || !whole) throw Error("Nest the complete job first.");
+                const hasCabinets = doc?.get(CABINET_PLUGIN, "cabinets") || doc?.get(CABINET_PLUGIN, "voids") ||
+                  cabinetStock(whole.pieces.flatMap(s => s.placements.map(p => p.name)));
+                const prepare = async () => {
+                  if (!hasCabinets) return { cuts: await measureNesting(share), saw: saw ? { measured: await measureNesting(saw) } : null };
+                  const { prepareCabinets } = await import("./rehearsal/release");
+                  const input = await gatherReview(whole);
+                  if (!input) throw Error("Check assembly could not read this job. Reopen the model.");
+                  return prepareCabinets(kernel, input, doc?.get(CABINET_PLUGIN, "bases"), share, saw, layoutNow.current !== "job");
+                };
+                const checked = await prepare();
+                const { cuts } = checked;
                 return {
                   shop,
-                  cuts,
-                  saw: kind === "cnc" && n.pieces.some((p) => p.saw) ? { measured: await measureNesting(sawShare(n)) } : null,
+                  ...checked,
                   bits: kind === "cnc" ? await pickBits(share, cuts, shop) : null,
                 };
               },
@@ -3724,7 +3739,7 @@ export function App() {
           const share = kind === "cnc" ? routerShare(n) : n;
           // For the router too: a sheet among its files that is not the size it is set to (a
           // material kept on its own stock), which "nest on 4 x 4" did not move.
-          const problems = [...nestProblems(n, nestUnits, reasonText), ...(kind === "cnc" ? routerSheetProblems(n, nestUnits) : []), ...(m ? cutProblems(share, m.cuts, nestUnits) : [])];
+          const problems = [...(m?.stops ?? []), ...nestProblems(n, nestUnits, reasonText), ...(kind === "cnc" ? routerSheetProblems(n, nestUnits) : []), ...(m ? cutProblems(share, m.cuts, nestUnits) : [])];
           if (m) problems.push(...cncToolProblems(share, m.cuts, m.shop, nestUnits, { profiles: kind === "cnc", bits: m.bits, c2d: format === "c2d" }));
           // Nothing is saved for parts too close for the profile bit chosen in CNC setup (they
           // cut as one blob in the CAM program), or with none chosen.
@@ -3742,6 +3757,7 @@ export function App() {
         },
         ask: (problems, proceed) => {
           const fixes: NonNullable<NestProblemRequest["fixes"]> = [];
+          if (problems.some(x => x.kind === "assembly")) fixes.push({ label: "Check assembly", run: () => setCheckingBuild(true) });
           // Drawn for other sheets than the file has: Project setup's, when they are its; else the sheets are set to what the
           // parts are drawn at, which the button says in numbers.
           const drawn = problems.filter((x) => x.sheet);
@@ -3759,7 +3775,7 @@ export function App() {
                 () => "Project sheets and spacing updated. Save again to check the sheet thicknesses.",
               ),
             });
-            return setProblemRequest({ what, problems, onSave: proceed, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes });
+            return setProblemRequest({ what, problems, onSave: () => { if (!isBlocking(problems)) proceed(); }, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes });
           }
           if (problems.some((x) => x.kind === "spacing")) fixes.push({ label: "Re-nest for my bit", run: renest });
           if (problems.some((x) => x.kind === "measure")) {
@@ -3796,13 +3812,13 @@ export function App() {
               },
             });
           }
-          setProblemRequest({ what, problems, onSave: proceed, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes });
+          setProblemRequest({ what, problems, onSave: () => { if (!isBlocking(problems)) proceed(); }, onStock: () => setStockOpen(true), onCnc: () => { setCncTab("tools"); setCncSetupOpen(true); }, fixes });
         },
         refuse: (why) => setMessage({ text: why, error: true }),
         save,
       }).catch((e) => setMessage({ text: `Could not save ${what}: ${e instanceof Error ? e.message : String(e)}`, error: true }));
     },
-    [shownNest, nestUnits, renest, bitButtons, applyFromStock, units, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow],
+    [shownNest, nestUnits, renest, bitButtons, applyFromStock, units, sheetAsDrawn, measureNesting, pickBits, nestBlocked, useTwoByFours, layoutNow, gatherReview],
   );
   const saveNestSvg = useCallback(
     async (piece: StockPiece | null) => {

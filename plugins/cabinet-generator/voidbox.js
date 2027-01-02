@@ -1,4 +1,5 @@
 // @ts-check
+import { checkWood, STRIP_HOLD } from "./construction.js";
 // A void filler: a base cabinet cut to the shape of a space no square box fills (behind an angled wall, round a corner, in a bay).
 // The Room layout plugin reads the space from its walls and what stands beside it and asks for the cabinet (runmake.js's way);
 // what comes in is another plugin's data, so all of it is checked here. Pure: main.js reads the model and makes the parts.
@@ -405,6 +406,7 @@ export function buildVoid(ask, s, metric, tell = false) {
     if (slid?.parts) parts.push(...slid.parts);
     const pulled = under.length ? pulledOf(under[0]) : null;
     if (pulled) parts.push(...pulled.parts.map((p) => moved(p, posts.left)));
+    checkWood(parts);
     const normals = ask.outline.map((p, i) => ({ n: left(edge(ask.outline, i).d), wall: i > 0 && ask.wall[i] })).slice(1);
     // Behind a blind end the neighbour stands in front of it.
     /** @type {VoidInfo["goes"]} */
@@ -604,7 +606,7 @@ export function stepGroups(steps, info, say, letter = () => "") {
     else if (s.kind === "filler") out.push(`Screw the ${what[0]} on from inside, through the upright behind it.`);
     else if (s.kind === "strips") {
       const on = (s.on ?? []).map(said);
-      out.push(`Glue ${listed(what)} down on ${listed(on.map((x) => `the ${x}`))}, each against its post and level with the post's front. Screw each to its post, and up through what it stands on near its back end. A pair stands ${say(s.gap ?? 0)} apart, front and back.`);
+      out.push(`Preview shows ${listed(what)} down on ${listed(on.map(x => `the ${x}`))}, each against its post and level with the post's front. A pair stands ${say(s.gap ?? 0)} apart. ${STRIP_HOLD}`);
     } else if (s.kind === "tray") {
       const n = new Set(s.pieces.map((p) => /^Tray \d+/.exec(p)?.[0])).size;
       out.push(`Put ${n > 1 ? "each tray" : "the tray"} together on the bench: its sides on its front, the bottom in from behind, the back on it.`);

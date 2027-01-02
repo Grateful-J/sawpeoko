@@ -904,7 +904,7 @@ describe("hardware review fixes", () => {
     expect(named(usual.parts, "Door")[0].copies[0].at[0]).toBeCloseTo((1 / 16) * IN, 12);
   });
 
-  it("8: no starting point carries a Check row, in either unit, on any runner or catalogue; a preset resets the doors", () => {
+  it("8: only the pantry has an unresolved runner attachment, in either unit, on any runner or catalogue; a preset resets the doors", () => {
     for (const metric of [false, true]) {
       for (const preset of PRESETS) {
         for (const slides of ["tandem", "movento"] as const) {
@@ -916,7 +916,9 @@ describe("hardware review fixes", () => {
             // (The blind corner base is the one starting point with a shelf over 36 in between its sides: its Check row advises, it is not a fault.)
             const wide = (r: string[]) => /^Shelf spans /.test(r[1]);
             const faults = p.rows.filter((r) => r[4] === "Check" && !OUTLINE_ROW.test(r[1]) && !/^Hinged on the \w+ end, away from the corner/.test(r[1]) && !wide(r));
-            expect(faults, `${preset.id} ${metric} ${slides} ${catalog}`).toEqual([]);
+            expect(faults, `${preset.id} ${metric} ${slides} ${catalog}`).toEqual(preset.id === "pantry"
+              ? [["Runner strip", expect.stringContaining("CNC pilots and registration"), "-", "-", "Check"]]
+              : []);
             expect(p.rows.some(wide), `${preset.id} ${metric} wide shelf`).toBe(preset.id === "blind");
           }
         }

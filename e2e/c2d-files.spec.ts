@@ -1,3 +1,4 @@
+import { markHinges } from "./kitchen";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { savedFiles, type SavedFile } from "./saved-files";
 import { tmpdir } from "node:os";
@@ -56,6 +57,7 @@ test("Carbide Create files: a .c2d for each router sheet with its toolpaths set 
   await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
   const panel = `${CABINET}/cabinet`;
   await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("base");
+  await markHinges(page);
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
   await page.getByRole("tab", { name: "Cut list" }).click();

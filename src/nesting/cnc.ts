@@ -106,6 +106,13 @@ export function routerShare(n: Nesting): Nesting {
   return n.pieces.some((p) => !routed(p)) ? { ...n, pieces: n.pieces.filter(routed) } : n;
 }
 
+/** Recognizable cabinet stock still needs a plan if the plugin record was lost. */
+export function cabinetStock(names: Iterable<string>) {
+  const parts = new Set(names);
+  return parts.has("Runner strip") || parts.has("Drawer sub-front") || parts.has("Void bottom") ||
+    (parts.has("Left side") && parts.has("Right side") && parts.has("Bottom"));
+}
+
 /** The boards of a nesting (lumber): cut on a miter saw and by hand, with no CNC file. */
 export function boardShare(n: Nesting): Nesting {
   return { ...n, pieces: n.pieces.filter((p) => p.kind === "board") };
@@ -379,7 +386,7 @@ export function cncFileName(n: Nesting, index: number): string {
 export const HELD_BY_SKIN = "you hold the parts with a skin";
 
 export interface NestProblem {
-  kind: "unplaced" | "glued" | "material" | "spacing" | "nobit" | "thickness" | "cuts" | "footprint" | "toolfit" | "sheetcheck" | "measure" | "lumber";
+  kind: "assembly" | "unplaced" | "glued" | "material" | "spacing" | "nobit" | "thickness" | "cuts" | "footprint" | "toolfit" | "sheetcheck" | "measure" | "lumber";
   tag: string;
   name: string;
   /** One short line. */
@@ -657,6 +664,6 @@ export function bitProblem(n: Nesting, chosen: SpacingBit | null): NestProblem |
 }
 
 /** The kinds nothing is saved for: no "Save anyway". Each has a fix or a way back. */
-export const BLOCKING: NestProblem["kind"][] = ["spacing", "nobit", "thickness", "sheetcheck", "measure"];
+export const BLOCKING: NestProblem["kind"][] = ["assembly", "spacing", "nobit", "thickness", "sheetcheck", "measure"];
 
 export const isBlocking = (problems: readonly NestProblem[]) => problems.some((p) => BLOCKING.includes(p.kind));
