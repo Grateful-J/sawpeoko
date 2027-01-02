@@ -5,7 +5,7 @@ import { generateAny } from "./project";
 test("no way past missing runner-strip attachments in a machine export", async ({ page }) => {
   await start(page);
   await fld(page, panel, "preset").selectOption("pantry");
-  await markHinges(page);
+  await markHinges(page, true);
   await expect(note(page, panel, "cutHold")).toContainText("runner strip");
   await generateAny(page);
   await page.getByRole("tab", { name: "Cut list" }).click();

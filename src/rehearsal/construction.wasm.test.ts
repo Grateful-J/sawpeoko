@@ -8,6 +8,9 @@ import type { DocState, Nesting } from "../kernel/types";
 import { newDoc, pkg } from "../nesting/cabinetNest.testkit";
 import { sheetSetOps } from "../nesting/sheetset";
 import type { ReviewInput } from "../review/packet";
+import { applyToShop, defaultSetup } from "../cam/project";
+import { V24 } from "../cam/v20Stock";
+import { defaultShop } from "../cam/store";
 import { measureJob } from "./solids";
 import { checkWood, rowIssues } from "../../plugins/cabinet-generator/construction.js";
 import { isBlocking } from "../nesting/cnc";
@@ -125,4 +128,32 @@ check("lost cabinet settings and sending a CNC blank to lumber or the saw stop e
 it("hand notes cannot release reachable cuts, mounting work or registration", () => {
   const work = ["Nailers", "Back", "Boxes"].map(p => [p, "", "", "", "Hand"]);
   expect(rowIssues([...work, ["Left door", "", "", "", "By hand"]])).toHaveLength(4);
+});
+
+check("the actual hole bit cannot silently turn a through filler bore into a hand operation", async () => {
+  const { input, m } = await cabinet("base", { doorPull: "none", endLeft: "filler", fillerLeft: 0.0635, fillerHoles: true });
+  input.shop = applyToShop(defaultShop(), defaultSetup());
+  const short = () => constructionStops(input, null, m).filter(h => h.text.includes("flute reach"));
+  expect(short()).toEqual([expect.objectContaining({ name: "Left side", text: expect.stringContaining("14 mm") })]);
+  const tool = input.shop.tools.find(t => t.id === input.shop!.jobs.tools.hole)!;
+  tool.cuttingLength = 0.025;
+  expect(short()).toEqual([]);
+});
+
+check("an outline-only return filler cannot hide in an installation trim group", async () => {
+  const { input, m, root } = await cabinet("base");
+  const trim = { ...root, id: -20, definition: null, kind: "group" as const, name: "Installation trim, applied backs and rails" };
+  input.nodes.push(trim, { ...root, id: -21, definition: -21, parent: trim.id, name: "Return filler" });
+  expect(constructionStops(input, null, m).some(h => h.name.includes("Return filler"))).toBe(true);
+});
+
+check("a shelf overlaps the screw axis with only the end gap for the head", async () => {
+  const { input, m } = await cabinet("wall", {
+    width: 0.8763, height: 0.9906, depth: 0.3048, thickness: V24.carcass, backThickness: V24.back,
+    shelfPin: "hillman", lineBoring: "full", shelves: 2, doors: "two", shopStep: 0.00079375,
+    band: true, band1Size: "custom", band1Thick: 0.001016,
+    endLeft: "filler", fillerLeft: 0.0381, fillerHoles: true,
+  });
+  const conflicts = constructionStops(input, null, m).filter(h => h.text.includes("filler screw axis"));
+  expect(conflicts).toEqual([expect.objectContaining({ text: expect.stringContaining("1.147 mm gap") })]);
 });

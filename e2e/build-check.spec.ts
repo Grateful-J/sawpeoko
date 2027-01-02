@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { readPdf } from "../src/cutlist/pdf";
 import { expect, test } from "@playwright/test";
 import { at, solids } from "./helpers";
-import { fld, generate, panel, selectCabinet, start } from "./kitchen";
+import { fld, generate, markHinges, panel, selectCabinet, start } from "./kitchen";
 
 test("check a nested base and step through the installed pieces", async ({ page }) => {
   await start(page);
   await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page);
   await generate(page, "Base 1");
   await page.getByRole("tab", { name: "Cut list" }).click();
   await page.getByRole("button", { name: "Nesting ›" }).click();
@@ -65,13 +66,15 @@ test("print drawer findings and prevent an empty checklist", async ({ page }) =>
   const subset = readPdf(readFileSync((await partial.path())!)).text.flat().join(" ");
   expect(subset).toContain("FILTERED");
   expect(subset).toContain("No through holes in box front");
-  expect(subset).toContain("After assembly");
+  expect(subset).toContain("Match drawer faces");
+  expect(subset).not.toContain("After assembly");
   expect(lines).not.toMatch(/Clamp with the pull installed/i);
 });
 
 test("a cabinet moved with the Move tool still checks clean, and a part pulled out of place in it does not", async ({ page }) => {
   await start(page);
   await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page);
   await generate(page, "Base 1");
   const least = async () => Math.min(...(await solids(page)).map((s) => s.min[0]));
   const x0 = await least();

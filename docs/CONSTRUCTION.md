@@ -20,3 +20,18 @@ A1 has a second problem. The bottom left strip covers a filler screw location. E
 2. Define how it is located and fastened. Use the same working face throughout. Document any operation physically impossible on the machine or requiring a flip and re-registration. An underside lock or an edge pilot can require a different approach. The reachable face still gets every feasible registration and pilot.
 3. Add the part to the generator's construction checks only with independent evidence of its connection. In the real kernel check the support, orientation, entry face, depth, alignment, clearance and assembly sequence. Remove a pilot, shift a joint and exclude a copy in negative tests. Verify that no save option can pass those failures.
 4. Compare before and after files and inspect the emitted operations. A successful software check cannot prove tool access, physical fit, strength or a successful cut.
+
+## Corners and fillers
+
+The drawing and the selected cutter can disagree. On V26 the modeled filler screw went through an 18.30 mm side. The selected bit had 15 mm flutes. The job sheet left 1 mm of reach in reserve and converted the cut to a 14 mm start, leaving 4.30 mm. The old hand-drill rule is superseded. The release check now examines the job sheet's depth conversion. A short bit stops a cabinet job. Changing a bit setting requires a real measured, suitable bit.
+
+Treat the filler, supporting side and anything standing in front of its screw heads as one joint. Verify the pilot and access at both ends. On D1 a shelf crosses a screw axis. The gap is the difference between the modeled side and the shelf end. Require evidence of clearance before release. Separate installation trim also needs a support and mounting plan.
+
+For a cabinet fitted to a void, keep separate checks for the following work.
+
+- The deck profiles and their matching dados locate the box. The backs still need verified fastening locations for the specified assembly.
+- The filler joins its cleat. The cleat joins the post. Check both attachments with the door in its installed position.
+- A round profile establishes disc size. Use the actual bearing pattern to check mounting on the disc and deck, driver access, insertion and removal. Reserve the opposite face setup only for operations that actually need it.
+- Confirm the intended structural support separately. Cabinet joinery cannot establish wall conditions.
+
+These checks withhold incomplete work. They do not assign a new fastening system or authorize machining a part that was already cut.

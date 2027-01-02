@@ -1483,6 +1483,7 @@ function body() {
       options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...(metric() ? starts : inchStarts).map((p) => ({ value: p.id, label: p.label }))],
     },
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
+    { type: "note", id: "cutHold", text: "" },
   );
   if (sizes.panSide) {
     out.push(pick("panSide","Pan rack",sizes.panSide,[["left","Left"],["right","Right"]]),
@@ -1554,7 +1555,6 @@ function body() {
   // Under a refusal, the changes that cure it.
   ways = waysNow();
   ways.forEach((w, i) => out.push({ type: "button", id: `way_${i}`, label: w.label }));
-  out.push({ type: "note", id: "cutHold", text: "" });
   out.push({ type: "note", id: "summary", text: "" });
   return out;
 }

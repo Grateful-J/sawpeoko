@@ -28,7 +28,7 @@ describe("the build order a step at a time", () => {
     const groups = stepGroups(p.steps, p.info, say);
     const laid = groups[0];
     expect(laid.lines[0]).toMatch(/^Lay .* down, its dados up/);
-    const screw = groups.findIndex((g) => g.lines.length === 1 && /^Screw through .* into each deck\.$/.test(g.lines[0]));
+    const screw = groups.findIndex((g) => g.lines.length === 1 && /^Hold .* for CNC screw locations at each deck\.$/.test(g.lines[0]));
     expect(screw).toBeGreaterThan(0);
     expect(groups[screw].pieces).toEqual(laid.pieces);
     expect(groups.findIndex((g) => g.lines[0].startsWith("Glue the "))).toBe(screw + 1);
@@ -37,7 +37,7 @@ describe("the build order a step at a time", () => {
 
   it("a step said in two lines (a turntable, a tray) keeps both, with its pieces", () => {
     const withTurntables = plan(corner, level(corner, "turntable", "turntable"));
-    const turn = stepGroups(withTurntables.steps, withTurntables.info, say).find((g) => g.lines[0].startsWith("Screw a bearing"))!;
+    const turn = stepGroups(withTurntables.steps, withTurntables.info, say).find((g) => g.lines[0].startsWith("Hold the turntable"))!;
     expect(turn.lines).toHaveLength(2);
     expect(turn.pieces.every((n) => /^Void turntable/.test(n))).toBe(true);
     const letters = stepGroups(withTurntables.steps, withTurntables.info, say, () => "Q");

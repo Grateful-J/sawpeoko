@@ -106,6 +106,9 @@ export function routerShare(n: Nesting): Nesting {
   return n.pieces.some((p) => !routed(p)) ? { ...n, pieces: n.pieces.filter(routed) } : n;
 }
 
+/** Separate model groups used by kitchen projects for non-generator parts. */
+export const installationTrim = (name: string) => /^(?:Installation trim|Filler and applied backs)\b/.test(name);
+
 /** Recognizable cabinet stock still needs a plan if the plugin record was lost. */
 export function cabinetStock(names: Iterable<string>) {
   const parts = new Set(names);

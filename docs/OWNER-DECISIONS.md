@@ -201,7 +201,7 @@ Ask for these once, exactly, and tick them off here when they come:
 
 After "you are re-inventing the wheel", these seven were taken off the list above and settled the standard way. The owner can overrule any of them; nobody asks.
 
-- **Holes the 1/8 in bit cannot finish** (its flutes are 15 mm; a 5 mm hole through 3/4 in is bored 14 mm): finished with a hand drill, as pull holes are today. A longer bit, if bought, is a bit setting.
+- **Superseded on 2027-01-01. A short bit alone no longer authorizes hand drilling.** Previously for **holes the 1/8 in bit cannot finish** (its flutes are 15 mm; a 5 mm hole through 3/4 in is bored 14 mm): finished with a hand drill, as pull holes are today. A longer bit, if bought, is a bit setting.
 - **The dishwasher's end panel:** a cleat on the wall, brackets to the floor, the countertop screwed down into it.
 - **The 1 1/4 in strips on C2's and D2's ends:** left out. The end is laminated; the strips reach no wall.
 - **The outlet and duct behind O1:** not needed. With answer 5 the bay is open at the back.

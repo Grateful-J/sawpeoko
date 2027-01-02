@@ -194,3 +194,15 @@ test("parts held by a skin: refused, and one button holds them with tabs instead
   await expect(page.locator("#hint")).toContainText("Parts are held by tabs");
   await cut(page, false);
 });
+
+test("a short hole bit cannot substitute a hand drill for a through pull hole", async ({ page }) => {
+  await asPerson(page);
+  await start(page);
+  await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page, true);
+  await generateAny(page);
+  await (await c2dButton(page)).click();
+  const dialog = page.getByRole("dialog", { name: "The nesting has problems" });
+  await expect(dialog).toContainText("through hole would stop at 14 mm");
+  await expect(dialog.getByRole("button", { name: /anyway|Yes, cut/ })).toHaveCount(0);
+});

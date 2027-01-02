@@ -17,7 +17,7 @@ import { DXF_TYPE, nestingDxf, type DxfFlavour } from "./nesting/dxf";
 import { builtInStockText, exactU, fineU, lenU, pieceNumber, pieceTitle, reasonText, sizeUnit } from "./nesting/format";
 import { scoreDepthOf } from "./nesting/sawFinish";
 import { measureNest, type MeasuredNest } from "./nesting/measure";
-import { asDrawnOps, cabinetStock, cncNotes, cutProblems, handWork, handWorkText, HELD_BY_SKIN, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
+import { asDrawnOps, cabinetStock, cncNotes, installationTrim, cutProblems, handWork, handWorkText, HELD_BY_SKIN, isBlocking, lumberOps, lumberStock, nestProblems, routerShare, routerSheetProblems, sawShare, type HandWork, type NestProblem } from "./nesting/cnc";
 import { onSetupSheets, repairSheets, setSheetsLabel } from "./nesting/sheetFixes";
 import { caliperKey, caliperProblems, rememberSheets } from "./nesting/caliper";
 import { setUpNewFile } from "./cam/newFile";
@@ -3719,13 +3719,14 @@ export function App() {
                 const whole = nestNow.current.nesting;
                 if (!kernel || !whole) throw Error("Nest the complete job first.");
                 const hasCabinets = doc?.get(CABINET_PLUGIN, "cabinets") || doc?.get(CABINET_PLUGIN, "voids") ||
+                  live.current.scene?.state.graph.nodes.some(n => installationTrim(n.name ?? n.label)) ||
                   cabinetStock(whole.pieces.flatMap(s => s.placements.map(p => p.name)));
                 const prepare = async () => {
                   if (!hasCabinets) return { cuts: await measureNesting(share), saw: saw ? { measured: await measureNesting(saw) } : null };
                   const { prepareCabinets } = await import("./rehearsal/release");
                   const input = await gatherReview(whole);
                   if (!input) throw Error("Check assembly could not read this job. Reopen the model.");
-                  return prepareCabinets(kernel, input, doc?.get(CABINET_PLUGIN, "bases"), share, saw, layoutNow.current !== "job");
+                  return prepareCabinets(kernel, { ...input, shop }, doc?.get(CABINET_PLUGIN, "bases"), share, saw, layoutNow.current !== "job");
                 };
                 const checked = await prepare();
                 const { cuts } = checked;

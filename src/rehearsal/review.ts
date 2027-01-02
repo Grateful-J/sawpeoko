@@ -1,4 +1,7 @@
-import { cabinetStock } from "../nesting/cnc";
+import { FILLER_SCREW } from "../../plugins/cabinet-generator/trimsizes.js";
+import { pilotHoles } from "../nesting/jobsheet";
+import { pilotKey } from "../nesting/dxf";
+import { cabinetStock, installationTrim } from "../nesting/cnc";
 import { attachmentIssue, rowIssues } from "../../plugins/cabinet-generator/construction.js";
 import { displayParts } from "../../plugins/cabinet-generator/display.js";
 import { inventory } from "./construction";
@@ -129,6 +132,29 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
   for (const item of m.flipped) note("Layout", item, "Cuts on both faces. Check the second setup.");
   const { byOwner, orphans } = nestPieces(input);
   const stock = new Map(n.pieces.flatMap((s) => s.placements.map((p) => [p, s] as const)));
+  // A through bore on the solid can become a blind start when the sheet's
+  // hole bit is short. Check the same depth conversion the writer uses.
+  if (input.shop) for (const piece of n.pieces) {
+    if (piece.saw || piece.kind !== "sheet") continue;
+    const { depth } = pilotHoles(piece, m, input.shop);
+    if (!depth.size) continue;
+    for (const p of piece.placements) {
+      const f = m.features.get(p.tag);
+      if (!f) continue;
+      const short = new Set([...f.drills, ...f.flip.drills].filter(h => h.through).map(h => pilotKey(h.diameter)));
+      for (const dia of short) {
+        const d = depth.get(dia);
+        if (d) note("Drilling", p.name, `The ${dia} mm through hole would stop at ${+(d * 1000).toFixed(3)} mm. Choose a verified bit with enough flute reach.`, p.tag);
+      }
+    }
+  }
+  for (const group of input.nodes.filter(a => installationTrim(a.name ?? a.label))) {
+    if (n.visible_only && !group.visible && !byOwner.has(group.id)) continue;
+    for (const child of input.nodes.filter(a => a.parent === group.id)) {
+      const tag = byOwner.get(group.id)?.find(({p}) => "node" in p.item && p.item.node === child.id)?.p.tag;
+      note("Attachment", child.name ?? child.label, "Link this installation part to its support and provide CNC registration and mounting work.", tag, group.id);
+    }
+  }
   const { sheetSize: bed, trim, overflow } = n.settings;
   function checkRoute(p: Placement) {
     const sheet = stock.get(p);
@@ -209,6 +235,8 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
     const panels: Panel[] = [];
     const strips = parts.filter(p => p.name === "Runner strip").flatMap(p =>
       p.copies.map(c => ({ at: c.at, size: p.blank, name: c.name ?? p.name })));
+    const shelves = parts.filter(p => p.name === "Shelf").flatMap(p =>
+      p.copies.map(c => ({ at: c.at, size: p.blank, name: c.name ?? p.name })));
     const placed: { name: string; id: number; holes: V3[]; label: string; tag: string }[] = [];
     parts.forEach((p, i) =>
       p.copies.forEach((c, j) => {
@@ -249,6 +277,17 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
         if (p.name === "Left side" || p.name === "Right side") {
           const left = p.name === "Left side";
           const inside = c.at[0] + (left ? p.blank[0] : 0);
+          // A shelf can overlap the screw axis but stand a little clear
+          // of the side. Report the actual gap without assuming head height.
+          const filler = left ? s.endLeft : s.endRight;
+          if (s.fillerHoles && (filler === "filler" || filler === "scribe")) for (const shelf of shelves) {
+            const gap = left ? shelf.at[0] - inside : inside - shelf.at[0] - shelf.size[0];
+            if (bores.some(b => b.through && b.axis === 0 && Math.abs(b.diameter * 1000 - FILLER_SCREW.dia) < 1e-5 &&
+                [1, 2].every(k => {
+                  const x = c.at[k] + b.center[k] - shelf.at[k];
+                  return x >= 0 && x <= shelf.size[k];
+                }))) forPart("Attachment", `${shelf.name} overlaps the filler screw axis. Verify head clearance at a ${+(gap * 1000).toFixed(3)} mm gap.`);
+          }
           for (const strip of strips) {
             if (Math.abs(inside - strip.at[0] - (left ? 0 : strip.size[0])) > 1e-6) continue;
             if (bores.some(b => b.through && b.axis === 0 && [1, 2].every(k => {

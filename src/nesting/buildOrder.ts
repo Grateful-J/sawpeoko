@@ -1,5 +1,6 @@
 // Schedule whole stock pieces after packing. A shared sheet counts once for every
 // cabinet on it. Keep the original objects, global file numbers and stock sequences.
+import { installationTrim } from "./cnc";
 import type { Item, Nesting, Placement, StockPiece } from "../kernel/types";
 import type { Assembly } from "../lib/assembly";
 
@@ -36,7 +37,7 @@ function completeParts(n: Nesting, assemblyOf: (item: Item) => Assembly | null, 
       if (!code) return false;
       const frame = /^Base frame ([A-Z]{1,2}\d{1,3})(?: to ([A-Z]{1,2}\d{1,3}))?$/.exec(a.name);
       if (frame) return frame[1] === code || frame[2] === code;
-      return /^(?:Installation trim|Filler and applied backs)\b/.test(a.name) && q.name.startsWith(code + " ");
+      return installationTrim(a.name) && q.name.startsWith(code + " ");
     });
     if (!parts.length) continue;
     for (const q of parts) target.add(q);
