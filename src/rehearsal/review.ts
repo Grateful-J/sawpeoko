@@ -1,3 +1,10 @@
+import { FILLER_SCREW } from "../../plugins/cabinet-generator/trimsizes.js";
+import { pilotHoles } from "../nesting/jobsheet";
+import { pilotKey } from "../nesting/dxf";
+import { cabinetStock, installationTrim } from "../nesting/cnc";
+import { attachmentIssue, rowIssues } from "../../plugins/cabinet-generator/construction.js";
+import { displayParts } from "../../plugins/cabinet-generator/display.js";
+import { inventory } from "./construction";
 import { stepLines } from "../../plugins/cabinet-generator/voidbox.js";
 import { voidFacts } from "../plans/voids";
 import { faceFit, isMetric, type Part, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
@@ -5,7 +12,7 @@ import { gripParts } from "../../plugins/cabinet-generator/handles.js";
 import { heightKind } from "../../plugins/cabinet-generator/project.js";
 import { apply, compose, invert, IDENTITY, type Frame } from "../../plugins/cabinet-generator/row.js";
 import { fitReport } from "../fit/report";
-import type { V3 } from "../kernel/types";
+import type { Placement, V3 } from "../kernel/types";
 import { agreesWithPlan, type MeasuredJob } from "./solids";
 import { savedMarks } from "../../plugins/cabinet-generator/valueLine.js";
 import { planCabinet } from "../../plugins/cabinet-generator/trim.js";
@@ -78,8 +85,9 @@ export function alignedMounts(box: Panel, face: Panel, depth: number) {
 
 export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
   const n = input.nesting;
-  if (!n || n.visible_only) throw Error("Nest the whole job first.");
+  if (!n) throw Error("Nest the whole job first.");
   const findings: Finding[] = [];
+  const checkInventory = inventory(input);
   function note(kind: string, item: string, text: string, tag?: string, cabinetId?: number) {
     findings.push({ kind, item, text, tag, cabinetId });
   }
@@ -124,10 +132,44 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
   for (const item of m.flipped) note("Layout", item, "Cuts on both faces. Check the second setup.");
   const { byOwner, orphans } = nestPieces(input);
   const stock = new Map(n.pieces.flatMap((s) => s.placements.map((p) => [p, s] as const)));
+  // A through bore on the solid can become a blind start when the sheet's
+  // hole bit is short. Check the same depth conversion the writer uses.
+  if (input.shop) for (const piece of n.pieces) {
+    if (piece.saw || piece.kind !== "sheet") continue;
+    const { depth } = pilotHoles(piece, m, input.shop);
+    if (!depth.size) continue;
+    for (const p of piece.placements) {
+      const f = m.features.get(p.tag);
+      if (!f) continue;
+      const short = new Set([...f.drills, ...f.flip.drills].filter(h => h.through).map(h => pilotKey(h.diameter)));
+      for (const dia of short) {
+        const d = depth.get(dia);
+        if (d) note("Drilling", p.name, `The ${dia} mm through hole would stop at ${+(d * 1000).toFixed(3)} mm. Choose a verified bit with enough flute reach.`, p.tag);
+      }
+    }
+  }
+  for (const group of input.nodes.filter(a => installationTrim(a.name ?? a.label))) {
+    if (n.visible_only && !group.visible && !byOwner.has(group.id)) continue;
+    for (const child of input.nodes.filter(a => a.parent === group.id)) {
+      const tag = byOwner.get(group.id)?.find(({p}) => "node" in p.item && p.item.node === child.id)?.p.tag;
+      note("Attachment", child.name ?? child.label, "Link this installation part to its support and provide CNC registration and mounting work.", tag, group.id);
+    }
+  }
+  const { sheetSize: bed, trim, overflow } = n.settings;
+  function checkRoute(p: Placement) {
+    const sheet = stock.get(p);
+    if (sheet?.kind === "board") note("Inventory", p.name, "Put this cabinet part on CNC sheet stock.", p.tag);
+    if (sheet?.saw && (!bed || !overflow ||
+        (p.size[2] <= Math.max(bed.width, bed.length) - 2 * trim &&
+         p.size[1] <= Math.min(bed.width, bed.length) - 2 * trim)))
+      note("Inventory", p.name, "Use the CNC for this part or verify why it cannot fit the bed.", p.tag);
+  }
   const seen = new Set<string>();
   for (const [p, s] of stock) {
-    if (seen.has(p.tag) || p.not_solid || p.strip || Math.abs(p.size[0] - s.thickness) > 1e-5)
-      note("Layout", p.name + " #" + p.tag, "Check duplicate tag, solid, glue-up or stock thickness.");
+    if (seen.has(p.tag) || p.not_solid || p.strip)
+      note("Layout", p.name + " #" + p.tag, "Check duplicate tag, solid or glue-up.");
+    // The CNC thickness check has the stock repair action.
+    if (Math.abs(p.size[0] - s.thickness) > 1e-5) note("Stock", p.name + " #" + p.tag, "Check stock thickness.");
     seen.add(p.tag);
   }
   const matched = new Set(ladders.sticks.flatMap((s) => s.cuts.map((c) => c.tag)));
@@ -147,6 +189,7 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
     let plan = fact.plan;
     const { id, title, sizes: s } = fact,
       cab = made.find((a) => a.id === id);
+    if (n.visible_only && !cab?.node.visible && !byOwner.has(id)) continue;
     if (!plan || plan.error || !s || !cab) {
       note("Fit", title, plan?.error || "Restore cabinet settings and rebuild.");
       continue;
@@ -180,13 +223,20 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
     const a = assembly(fact),
       build = buildSteps(a, L);
     if (build.error) forCabinet("Fit", build.error);
-    if (!s.hardware) forCabinet("Hardware", "Hardware drilling off. Check every template before assembly.");
+    if (!s.hardware) forCabinet("Hardware", "Hardware drilling off. Enable the required CNC attachment patterns.");
     const checks = pullFit([...plan.parts, ...gripParts(plan.grips ?? [])], s);
     const group = (kinds.get(id) ?? heightKind(s)) === "wall" ? "Uppers" : "Bases";
     const add = (step: Omit<Step, "group" | "cabinet">) => steps.push({ ...step, group, cabinet: title, cabinetId: id });
     const parts = plan.parts.filter((p) => !p.bought);
-    const { copies } = matchPieces(parts, byOwner.get(id) ?? []);
+    const blanks = byOwner.get(id) ?? [];
+    const { copies } = matchPieces(parts, blanks);
+    for (const why of checkInventory(id, parts, displayParts(plan, s), blanks.map(q => q.p))) forCabinet("Inventory", why);
+    for (const why of rowIssues(plan.rows)) forCabinet("Attachment", why);
     const panels: Panel[] = [];
+    const strips = parts.filter(p => p.name === "Runner strip").flatMap(p =>
+      p.copies.map(c => ({ at: c.at, size: p.blank, name: c.name ?? p.name })));
+    const shelves = parts.filter(p => p.name === "Shelf").flatMap(p =>
+      p.copies.map(c => ({ at: c.at, size: p.blank, name: c.name ?? p.name })));
     const placed: { name: string; id: number; holes: V3[]; label: string; tag: string }[] = [];
     parts.forEach((p, i) =>
       p.copies.forEach((c, j) => {
@@ -200,6 +250,9 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
           return;
         }
         const forPart = (kind: string, text: string) => note(kind, item, text, q.p.tag, id);
+        checkRoute(q.p);
+        const issue = attachmentIssue(p.name, s);
+        if (issue) forPart("Attachment", issue);
         const fitCheck = checks.find((c) => c.name === name);
         if (fitCheck) forPart("Pull clearance", fitCheck.text);
         // A node's transform takes its definition to the model, never to its parent (crates/kernel/src/nodes.rs): a part of a
@@ -219,7 +272,31 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
         const bores = axes ? localBores(p.blank, cab.world, axes, m.features.get(q.p.tag)) : [];
         if (!axes) forPart("Drilling", "Could not read blank orientation.");
         for (const why of checkBores(p, bores, s)) forPart("Drilling", why);
-        if (stock.get(q.p)?.saw && bores.length) forPart("Drilling", "Saw part. Transfer the bores by hand.");
+        // In the installed frame a through bore exits under the strip. Even
+        // the centre is covered, independent of the fastener head diameter.
+        if (p.name === "Left side" || p.name === "Right side") {
+          const left = p.name === "Left side";
+          const inside = c.at[0] + (left ? p.blank[0] : 0);
+          // A shelf can overlap the screw axis but stand a little clear
+          // of the side. Report the actual gap without assuming head height.
+          const filler = left ? s.endLeft : s.endRight;
+          if (s.fillerHoles && (filler === "filler" || filler === "scribe")) for (const shelf of shelves) {
+            const gap = left ? shelf.at[0] - inside : inside - shelf.at[0] - shelf.size[0];
+            if (bores.some(b => b.through && b.axis === 0 && Math.abs(b.diameter * 1000 - FILLER_SCREW.dia) < 1e-5 &&
+                [1, 2].every(k => {
+                  const x = c.at[k] + b.center[k] - shelf.at[k];
+                  return x >= 0 && x <= shelf.size[k];
+                }))) forPart("Attachment", `${shelf.name} overlaps the filler screw axis. Verify head clearance at a ${+(gap * 1000).toFixed(3)} mm gap.`);
+          }
+          for (const strip of strips) {
+            if (Math.abs(inside - strip.at[0] - (left ? 0 : strip.size[0])) > 1e-6) continue;
+            if (bores.some(b => b.through && b.axis === 0 && [1, 2].every(k => {
+              const x = c.at[k] + b.center[k] - strip.at[k];
+              return x >= 0 && x <= strip.size[k];
+            }))) forPart("Attachment", `${strip.name} covers a side screw location. Resolve head clearance before cutting.`);
+          }
+        }
+        if (stock.get(q.p)?.saw && bores.length) forPart("Saw", "Oversize part. Verify the bed limit and the bore locations on the saw work list.");
         if (p.name === "Drawer sub-front" || p.name === "Drawer front")
           panels.push({ name, box: p.name === "Drawer sub-front", at: c.at, thickness: p.blank[1], bores });
         holes += bores.length;
@@ -240,7 +317,7 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
       const part = placed.find(p => p.name === box.name)!;
       note("Face mounting", title + " · " + box.name + " #" + part.tag,
         through ? "Check the " + through + " through holes against the mounting pattern."
-          : "No through holes in box front. After assembly, align the finished face and mark the mounting holes from inside the drawer.",
+          : "No through holes in box front. Turn on Match drawer faces and rebuild.",
         part.tag, id);
     }
     const remaining = new Set(placed);
@@ -254,7 +331,7 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
       if (!next.length) add({ title: step.title, detail: step.text, ids: [] });
     }
     for (const p of remaining) {
-      note("Order", title + " · " + p.name, "Verify the installation order by hand.", p.tag, id);
+      note("Order", title + " · " + p.name, "Provide an installation step for this part.", p.tag, id);
       add({ title: p.name + " · " + p.label, detail: ["Check installation order by hand."], ids: [p.id], holes: p.holes, tag: p.tag });
     }
     add({
@@ -267,9 +344,12 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
   const corners = voidFacts(input);
   for (const v of corners) {
     const root = input.nodes.find(n => n.id === v.id)!;
+    if (n.visible_only && !root.visible && !byOwner.has(v.id)) continue;
     const world = compose(root.xform, v.plan.frame);
     const parts = v.parts.filter(p => !p.bought);
-    const { copies } = matchPieces(parts, byOwner.get(v.id) ?? []);
+    const blanks = byOwner.get(v.id) ?? [];
+    for (const why of checkInventory(v.id, parts, v.plan.shown, blanks.map(q => q.p))) note("Inventory", v.name, why, undefined, v.id);
+    const { copies } = matchPieces(parts, blanks);
     const labels = new Map<string, string>();
     const points: V3[] = [];
     parts.forEach((p, i) => p.copies.forEach((c, j) => {
@@ -283,6 +363,9 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
         return;
       }
       const tag = q.p.tag;
+      checkRoute(q.p);
+      const issue = attachmentIssue(p.name, v.plan.sizes);
+      if (issue) note("Attachment", item, issue, tag, v.id);
       const axes = m.axes?.get(tag);
       const features = m.features.get(tag);
       // A measured, plain rectangular blank has axes but no feature entry.
@@ -293,7 +376,7 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
       }
       const bores = localBores(p.blank, child.xform, axes, features);
       for (const why of checkBores(p, bores, v.plan.sizes)) note("Drilling", item, why, tag, v.id);
-      if (stock.get(q.p)?.saw && bores.length) note("Drilling", item, "Saw part. Transfer the bores by hand.", tag, v.id);
+      if (stock.get(q.p)?.saw && bores.length) note("Saw", item, "Oversize part. Verify the bed limit and the bore locations on the saw work list.", tag, v.id);
       points.push(...bores.map(b => apply(child.xform, b.center)));
       holes += bores.length;
       matched.add(tag);
@@ -303,9 +386,11 @@ export function review(input: ReviewInput, bases: unknown, m: MeasuredJob) {
     steps.push({ group: v.plan.hung === undefined ? "Bases" : "Uppers", title: v.name, cabinet: v.name, cabinetId: v.id,
       ids: [v.id], holes: points, detail: [v.goes, ...lines].filter(Boolean) });
   }
-  for (const q of [...orphans, ...[...byOwner.values()].flat()])
-    if (!matched.has(q.p.tag))
-      note("Manual fit", q.sheet + " #" + q.p.tag + " · " + q.p.name, "Check this piece against the model. No verified assembly match.", q.p.tag);
+  const unverified = [...orphans, ...[...byOwner.values()].flat()].filter(q => !matched.has(q.p.tag));
+  if (cabinetStock(unverified.map(q => q.p.name)))
+    note("Inventory", "Unmatched cabinet parts", "Restore the cabinet settings and rebuild before cutting.");
+  for (const q of unverified)
+    note("Manual fit", q.sheet + " #" + q.p.tag + " · " + q.p.name, "Check this piece against the model. No verified assembly match.", q.p.tag);
   const other = roots.filter((n) => !counters.includes(n) && !corners.some(v => v.id === n.id));
   if (other.length) steps.push({ group: "Other", ids: other.map((a) => a.id), title: "Trim and references", detail: other.map((a) => a.label) });
   const order = ["Room", "Ladders", "Bases", "Counters", "Uppers", "Other"];

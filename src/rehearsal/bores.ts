@@ -1,4 +1,4 @@
-import type { Part, Sizes } from "../../plugins/cabinet-generator/cabinet.js";
+import { CUP, CUP_SCREW, type Part, type Sizes } from "../../plugins/cabinet-generator/cabinet.js";
 import { applyVector, invert, type Frame } from "../../plugins/cabinet-generator/row.js";
 import type { V3 } from "../kernel/types";
 import type { BlankAxes, BlankFeatures } from "../nesting/machine";
@@ -83,6 +83,23 @@ export function checkBores(part: Part, actual: Bore[], s: Sizes) {
     else left.splice(i, 1);
   }
   if (left.length) unresolved.push(left.length + " extra drill operations. Check this piece.");
+  // The planner can omit both screws while keeping the cup. Derive the
+  // required marks from the actual cup, independently of its rows.
+  if (/^(Left door|Right door|Door)$/.test(part.name) && s.hardware && s.hingeMarks) {
+    const cups = actual.filter(b => b.axis === 1 && near(b.diameter, CUP.dia / 1000));
+    if (!cups.length) unresolved.push("Restore hinge cups and screw marks.");
+    for (const cup of cups) {
+      const [x, y, z] = cup.center;
+      const inward = x < part.blank[0] / 2 ? 1 : -1;
+      for (const sign of [-1, 1]) {
+        if (!actual.some(b => b.axis === 1 && !b.through && near(b.center[1], y) &&
+          near(b.center[0], x + inward * CUP_SCREW.back / 1000) &&
+          near(b.center[2], z + sign * CUP_SCREW.spacing / 2000) &&
+          near(b.diameter, CUP_SCREW.dia / 1000) && near(b.depth, CUP_SCREW.depth / 1000)))
+          unresolved.push("Provide both CNC screw marks on the cup face. Check the finished sheet and rebuild.");
+      }
+    }
+  }
   if (part.name === "Drawer front" && s.drawerPull === "goldenwarm") {
     const [w, , h] = part.finished ?? part.blank;
     const off = part.offset ?? [0, 0, 0];

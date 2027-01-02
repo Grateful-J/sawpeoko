@@ -2,6 +2,14 @@
 
 For any agent (or person) changing Sawpeoko, one shop's own build of Sawhorse: frameless cabinets cut on a Shapeoko 5 Pro (4 x 4 sheets) with a track saw for what does not fit the bed. What is built and what is next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## Rule 1 · Build what you show
+
+Every new cabinet feature must assemble as pictured. Before it can be drawn, prove that each piece of wood is a selectable component, each copy has one included cut-list occurrence and one correctly sized placement, and the exported CNC work includes its outline, joinery, required pilots and registration. Check both mating parts in their installed positions, face, depth, fastener clearance and assembly order. A slide hole proves nothing about how the strip underneath attaches.
+
+**No hand layout, drilling or fitting as a fallback.** The only exceptions are operations physically impossible on the CNC or requiring a stock flip and re-registration. Record the exact physical reason and the affected operation. Keep every possible cut and reference on the CNC. Missing data, unapproved machine time and a Hand note never qualify. Bought hardware still needs its mounting work.
+
+Reject an unknown part before rendering. Keep incomplete saved models inspectable and block machine exports until resolved. Test the real selectable model through to the machine files, including removing a required operation while leaving the outline and unrelated holes intact. See [construction checks](docs/CONSTRUCTION.md).
+
 ## What the owner has decided
 
 Before you ask the owner anything, read [docs/OWNER-DECISIONS.md](docs/OWNER-DECISIONS.md). A question answered there is not asked again: build to the answer. A new decision goes into that file the day it is made, with its date, in the pull request that acts on it. What is still wanted from the owner is the list at its end.

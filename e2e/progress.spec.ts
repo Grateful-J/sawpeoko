@@ -1,3 +1,4 @@
+import { markHinges } from "./kitchen";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
@@ -26,6 +27,7 @@ async function shop(page: Page) {
   await page.getByRole("dialog", { name: "Enable Cabinet generator" }).getByRole("button", { name: "Enable" }).click();
   await expect(plugin).toHaveAttribute("data-status", "running", { timeout: 10_000 });
   await page.locator(`[data-panel="${CABINET}/cabinet"] [data-field="preset"]`).selectOption("base");
+  await markHinges(page);
   await page.locator(`[data-panel="${CABINET}/cabinet"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText("Made Base", { timeout: 20_000 });
   await page.getByRole("tab", { name: "Cut list" }).click();

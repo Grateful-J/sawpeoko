@@ -24,10 +24,9 @@ const END_PANEL =
   "the cabinet (1-1/8 in screws, as Decor Cabinets' installation guide does); not drilled, as no source gives a hole pattern";
 
 describe("handWords", () => {
-  it("a tray's runner strip: how it glues and screws on, and where its bottoms sit", () => {
+  it("a tray's runner strip: never repeat the legacy hand instruction", () => {
     expect(handWords("Tray 1 left runner strip", [hand("Runner strip", RUNNER)])).toEqual([
-      "Glue and screw one to each side under every tray, flush with the side's front edge.",
-      "Their bottoms: 0 mm (0.000 in), 279.4 mm (11.000 in), 558.8 mm (22.000 in), 838.2 mm (33.000 in) up from the cabinet's floor.",
+      "Hold the runner strip. Provide CNC pilots and registration to its support. The slide holes only mount the runner.",
     ]);
   });
 
@@ -84,7 +83,7 @@ describe("handWords", () => {
 
   it("a row that is not Hand is ignored", () => {
     expect(handWords("Tray 1 left runner strip", [hand("Runner strip", RUNNER, "CNC")])).toEqual([
-      "Glue and screw one to each side under every tray, flush with the side's front edge.",
+      "Hold the runner strip. Provide CNC pilots and registration to its support. The slide holes only mount the runner.",
     ]);
   });
 
@@ -104,7 +103,7 @@ describe("the planner's own piece names", () => {
   // As cabinet.js names them: a tray's strips by tray and side, a sink's posts by number, a microwave's rails and strips by where they are.
   it("a tray's strip gets the runner strip's words", () => {
     expect(handWords("Tray 1 left strip", [])).toEqual(handWords("Tray 1 left runner strip", []));
-    expect(handWords("Tray 4 right strip", [])?.[0]).toBe("Glue and screw one to each side under every tray, flush with the side's front edge.");
+    expect(handWords("Tray 4 right strip", [])?.[0]).toBe("Hold the runner strip. Provide CNC pilots and registration to its support. The slide holes only mount the runner.");
   });
   it("a numbered sink post, a microwave rail and a microwave side strip get their words", () => {
     expect(handWords("Left sink post 1", [])).toEqual(["Two to each side, under where the rail goes: construction adhesive and screws."]);

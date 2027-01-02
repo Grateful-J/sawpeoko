@@ -4,7 +4,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
-import { empty, fld, generate, panel, start } from "./kitchen";
+import { empty, fld, generate, markHinges, openSection, panel, start } from "./kitchen";
 import { openProjectSetup } from "./project";
 import { savedFiles } from "./saved-files";
 
@@ -31,6 +31,7 @@ test("VFD spindle: the 1/4 in cuts 3/4 in sheets though the 8 mm is set for outl
   test.setTimeout(180_000);
   await start(page);
   await fld(page, panel, "preset").selectOption("base");
+  await markHinges(page);
   await generate(page, "Base 1");
   await empty(page);
 
@@ -89,7 +90,31 @@ test("minutes for a bit change: the files, the run sheet and the screen all name
   test.setTimeout(180_000);
   await start(page);
   // Drawers: their 1/2 in boxes are the sheets with a choice of outline bit.
+  // Use the existing matched drawer option so the fixture has CNC face pilots.
+  await page.getByRole("button", { name: "Set up the project" }).click();
+  const project = page.getByRole("dialog", { name: "Project setup" });
+  await project.locator('[data-field="pulls-on"]').check();
+  await project.locator('[data-field="pull-upperDoor"]').selectOption("edge");
+  await project.locator('[data-action="pull-same"]').click();
+  for (const [key, value] of [["edgeSetback","8 mm"],["edgeDiameter","4 mm"],["edgeDepth","4 mm"]]) {
+    const field = project.locator(`[data-field="${key}"]`);
+    await field.fill(value);
+    await field.press("Enter");
+  }
+  await project.locator('[data-tab="stock"]').click();
+  for (const [key, value] of [["t-carcass", "0.71875"], ["t-box", "0.46875"], ["t-back", "0.21875"]]) {
+    const field = project.locator(`[data-field="${key}"]`);
+    await field.fill(value);
+    await field.press("Enter");
+  }
+  await project.getByRole("tab", { name: /Check/ }).click();
+  await expect(project.locator('[data-action="project-apply"]')).toBeEnabled();
+  await project.locator('[data-action="project-apply"]').click();
+  await page.getByRole("tab", {name:"Kitchen"}).click();
   await fld(page, panel, "preset").selectOption("drawers");
+  await openSection(page, "secHardware");
+  await fld(page, panel, "faceMount").click();
+  await expect(fld(page, panel, "faceMount")).toBeChecked();
   await generate(page, "Drawer base 1");
   await empty(page);
   const nesting = page.getByTestId("nesting");

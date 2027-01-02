@@ -1,3 +1,4 @@
+import { markHinges } from "./kitchen";
 import { readFileSync } from "node:fs";
 import { savedFiles } from "./saved-files";
 import { expect, test, type Download, type Page } from "@playwright/test";
@@ -284,6 +285,7 @@ test("mixed CNC and track saw: a pantry too tall for a 4 x 4 goes to the saw, th
   await enable(page, CABINET, "Cabinet generator", CABINET_PERMS);
   const panel = `${CABINET}/cabinet`;
   await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption("tall");
+  await markHinges(page);
   await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
   await expect(page.locator("#hint")).toContainText("Made Pantry");
   await page.getByRole("tab", { name: "Cut list" }).click();
@@ -342,6 +344,7 @@ async function nestedOnFourByFour(page: Page, presets: string[], before?: (panel
   for (const preset of presets) {
     await page.getByRole("tab", { name: "Kitchen" }).click();
     await page.locator(`[data-panel="${panel}"] [data-field="preset"]`).selectOption(preset);
+    await markHinges(page);
     await page.locator(`[data-panel="${panel}"] [data-action="generate"]`).click();
     await expect(page.locator("#hint")).toContainText("Made ");
   }

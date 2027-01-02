@@ -136,6 +136,13 @@ async function walk(page: Page, dlg: Locator, picks: Pick[]): Promise<string> {
     if (!(await ask.count())) return `no files and no reason: ${await page.locator("#hint").textContent()}`;
     const says = (await ask.locator("li").allInnerTexts()).filter((t) => !t.startsWith("Cut from"));
     const buttons = await ask.locator(".btnrow button").allInnerTexts();
+    // An unsupported drawer attachment cannot be fixed by approving a sheet.
+    // The separate matched drawer fixture exercises the successful CNC save.
+    if (says.some(t => t.includes("Match drawer faces"))) {
+      await expect(ask.getByRole("button", { name: "Check assembly" })).toBeVisible();
+      await expect(ask.getByRole("button", { name: /anyway|Yes, cut/ })).toHaveCount(0);
+      return "";
+    }
     const yes = ask.getByRole("button", { name: "Yes, cut" });
     if (!says.length && (await yes.count())) {
       const down = page.waitForEvent("download", { timeout: 40_000 });

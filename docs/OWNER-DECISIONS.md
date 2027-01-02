@@ -6,6 +6,11 @@ Each line is a decision the owner made, in their words where they are short. "My
 
 Architecture decisions (kernel, file formats, plugins) are a different list: [DECISIONS.md](DECISIONS.md). What is built and what is next: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-01 · Build what is rendered
+
+- Every new cabinet feature must be selectable and buildable as pictured. Each made piece needs a cut-list entry and its CNC work, including pilots and registration for how it attaches. Check the support as well as the piece mounted on it.
+- No hand assembly work in place of CNC operations unless the operation is physically impossible on the CNC or requires flipping and re-registering stock. This supersedes earlier instructions to leave feasible operations to hand work. Missing engineering is a hold. No new fastening pattern or machine time was approved by this decision.
+
 ## 2026-12-29 · Ladder installation
 
 - Mark inside struts with `-S` after the original part tag. These fit between the two full-width rails even where the struts are longer. Preserve the original nest and part IDs.
@@ -196,7 +201,7 @@ Ask for these once, exactly, and tick them off here when they come:
 
 After "you are re-inventing the wheel", these seven were taken off the list above and settled the standard way. The owner can overrule any of them; nobody asks.
 
-- **Holes the 1/8 in bit cannot finish** (its flutes are 15 mm; a 5 mm hole through 3/4 in is bored 14 mm): finished with a hand drill, as pull holes are today. A longer bit, if bought, is a bit setting.
+- **Superseded on 2027-01-01. A short bit alone no longer authorizes hand drilling.** Previously for **holes the 1/8 in bit cannot finish** (its flutes are 15 mm; a 5 mm hole through 3/4 in is bored 14 mm): finished with a hand drill, as pull holes are today. A longer bit, if bought, is a bit setting.
 - **The dishwasher's end panel:** a cleat on the wall, brackets to the floor, the countertop screwed down into it.
 - **The 1 1/4 in strips on C2's and D2's ends:** left out. The end is laminated; the strips reach no wall.
 - **The outlet and duct behind O1:** not needed. With answer 5 the bay is open at the back.

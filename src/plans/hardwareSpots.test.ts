@@ -30,9 +30,8 @@ describe("hardware read off the holes", () => {
       expect(count(c, "plate", /./), `${c.name}: plates`).toBe(rows(c, /^Hinge plate, /).length);
       expect(count(c, "cup", /./), `${c.name}: cups`).toBe(rows(c, /^Hinge cup, /).length);
       // One row is both sides of a drawer's runners.
-      const strips = c.pieces.some((q) => / strip$/i.test(q.name));
       const trays = new Set(c.pieces.filter((q) => q.group.startsWith("tray-")).map((q) => q.group)).size;
-      if (!strips) expect(count(c, "runner", /left side$/i), `${c.name}: runners`).toBe(rows(c, /^Drawer \d+ runner screws at/).length + (rows(c, /^Runner screws at/).length ? trays : 0));
+      for (const side of ["left", "right"]) expect(count(c, "runner", new RegExp(side + " (side|strip)$", "i")), `${c.name}: ${side} runners`).toBe(rows(c, /^Drawer \d+ runner screws at/).length + (rows(c, /^Runner screws at/).length ? trays : 0));
       expect(count(c, "edgepull", /./), `${c.name}: edge pulls`).toBe(rows(c, /^Goldenwarm · back/).length);
       seen += count(c, "plate", /./) + count(c, "runner", /./) + count(c, "edgepull", /./);
     }

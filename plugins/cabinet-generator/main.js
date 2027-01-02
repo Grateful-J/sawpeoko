@@ -18,10 +18,10 @@
 //
 // Sizes are metres inside; the panel shows and reads them in the document's units.
 import { events, model, plugin, storage, ui, units } from "sawhorse";
-import { MICRO_FINISHES, MICRO_KINDS, MICROS, microFinishes, microFitted, microFloor, microMaterials, microOn, microShown } from "./microwave.js";
+import { MICRO_FINISHES, MICRO_KINDS, MICROS, microFinishes, microFitted, microMaterials, microOn } from "./microwave.js";
 import { between, fitSections, hasBoxes, hasDoors as doorsIn, hasFaces, hasShelves as shelvesIn, MOST_SECTIONS, sectionsOf, sectionsText, takesShelves } from "./sections.js";
 import { apronOn, apronPull, APRONS, SINK, SINK_DRAIN, sinkShown } from "./sinkbase.js";
-import { BOWLS, bowlMaterials, bowlOn, bowlShown, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
+import { BOWLS, bowlMaterials, bowlOn, bowlWidth, FINISHES, finishesOf } from "./undermount.js";
 import { pinDiameter, applyPreset, backInsetOf, backClearance, shopStepOf, shopStepStart, BAND, bandList, END_NOTCH, BINS, TRASH_KITS, binRoom, CONFIRMAT, CONFIRMAT_LAYOUT, doorCore, doorStandOff, doorThick, exactThickness, faceFit, flatImportOp, frontZones, isMetric, issue, materialsFor, MATERIALS, phrase, plan, normalize, PRESETS, runnerLine, stockMaterial, summary } from "./cabinet.js";
 import { savedMarks } from "./valueLine.js";
 import { stayHidden } from "./hidden.js";
@@ -31,7 +31,7 @@ import { apply, applyVector, BASE_LUMBER, boxesOf, cncLength, edgesOf, floorRow,
 import { APPLIANCES, laminateOf, finishedLine, KCMA, openingStart, OTR, planCabinet, standOut, trimChecks, trimEnds } from "./trim.js";
 import { PAN, cookwareFit, panRoom, replaceBlind, withoutPan } from "./panbase.js";
 import { insert, JARS, onTracks } from "./spiceinserts.js";
-import { RACK, SPECIAL_UPPERS, plainUpper, spiceShown, spiceStyle } from "./specialuppers.js";
+import { RACK, SPECIAL_UPPERS, plainUpper, spiceStyle } from "./specialuppers.js";
 import { blindOn } from "./blind.js";
 import { fillerStart } from "./trimsizes.js";
 import { compareCabinets, measurements, sinkSpace } from "./review.js";
@@ -48,7 +48,9 @@ import { generateLabel, readLength, readPlace } from "./placing.js";
 import { doorsTyped, sheetNamed } from "./sheetname.js";
 import { differences, grouped, hungHigher, who } from "./differ.js";
 import { remeasured } from "./remeasured.js";
-import { gripMaterials, gripParts } from "./handles.js";
+import { attachmentIssue, rowIssues, STRIP_HOLD } from "./construction.js";
+import { displayParts } from "./display.js";
+import { gripMaterials } from "./handles.js";
 import { DOOR_LOOKS, DRAWER_LOOKS, LOOKS, PULL_FINISHES } from "./pullstyle.js";
 import { pullPatch, pullsDiffer } from "./pulls.js";
 import { SHARED, SHARED_KEYS, markShared, sharedDiffers, sharedPatch } from "./shared.js";
@@ -1481,6 +1483,7 @@ function body() {
       options: [{ value: "", label: editing === null ? "Choose a cabinet..." : "Change this cabinet..." }, ...(metric() ? starts : inchStarts).map((p) => ({ value: p.id, label: p.label }))],
     },
     { type: "text", id: "name", label: "Name", value: sizes.name, placeholder: "Sink base 1" },
+    { type: "note", id: "cutHold", text: "" },
   );
   if (sizes.panSide) {
     out.push(pick("panSide","Pan rack",sizes.panSide,[["left","Left"],["right","Right"]]),
@@ -1996,6 +1999,8 @@ async function explain() {
   const wrong = corner?.error ?? all.error;
   const what = phrase(sizes, units.format, m, unit);
   const planned = wrong ? null : all;
+  const holds = planned?.parts.map(p => attachmentIssue(p.name, sizes)).filter(Boolean);
+  const hold = holds?.includes(STRIP_HOLD) ? STRIP_HOLD : holds?.[0] ?? (planned && rowIssues(planned.rows)[0]);
   /** @type {Record<string, Record<string, unknown>>} */
   const fields = {
     ...(sizes.panSide ? {panRoom:{text:panLine(sizes)}} : {}),
@@ -2010,6 +2015,7 @@ async function explain() {
           : editing === null
             ? { text: withNext(`Adds ${freeName(sizes.name, taken)}: ${what}${anchor && place !== "apart" ? `, ${place === "right" ? "right of" : place === "left" ? "left of" : deadSide(place) ? "at a dead corner, " + deadSide(place) + " of" : "around the corner from"} ${anchor.name}'s row` : ""}.`, stepState()), tone: "info" }
             : { text: withNext(`${sizes.name} is selected: this panel edits it. New cabinet starts the next one.`, stepState()), tone: "info" },
+    cutHold: { text: hold ? `Preview only. ${hold}` : "", tone: "warning" },
     summary: { text: planned ? summary(sizes, planned, m) : "" },
   };
   if (editing !== null && replace) fields.replace = { disabled: !!wrong };
@@ -2276,11 +2282,8 @@ async function materialsToAdd() {
 /** The materials a cabinet's parts are in, with its sink's. @param {import("./cabinet.js").Sizes} s */
 const sheetsOf = (s) => [...gripMaterials(s, doorsIn(s), hasFaces(s)), ...materialsFor(s.stock, s.doorStock), ...(sinkShown(s).length ? [SINK, SINK_DRAIN] : []), ...(s.spice && s.spice !== "open" ? [RACK] : []), ...(onTracks(s.spice) || s.spice === "angled" ? [JARS] : []), ...bowlMaterials(s), ...microMaterials(s)];
 
-/** What a cabinet shows that is bought, never cut: its rack, its microwave, or its sink of either kind. @param {Sizes} s */
-const boughtParts = (s) => s.spice ? spiceShown(s) : [...sinkShown(s), ...bowlShown(s), ...(microOn(s) ? microShown(s, microFloor(s, sectionsOf(s), between(s))) : [])];
-
 /** @param {ReturnType<typeof plan>} planned @param {Sizes} s */
-const assemblyParts = (planned, s) => [...planned.parts, ...gripParts(planned.grips ?? []), ...boughtParts(s)];
+const assemblyParts = (planned, s) => [...planned.parts, ...displayParts(planned, s)];
 
 /** Replace only the fronts' hardware settings. Plan and check the whole batch
  * before committing it, so an incompatible leaf leaves the entire room alone. */

@@ -1,4 +1,5 @@
 // @ts-check
+import { checkWood, STRIP_HOLD } from "./construction.js";
 // A void filler: a base cabinet cut to the shape of a space no square box fills (behind an angled wall, round a corner, in a bay).
 // The Room layout plugin reads the space from its walls and what stands beside it and asks for the cabinet (runmake.js's way);
 // what comes in is another plugin's data, so all of it is checked here. Pure: main.js reads the model and makes the parts.
@@ -405,6 +406,7 @@ export function buildVoid(ask, s, metric, tell = false) {
     if (slid?.parts) parts.push(...slid.parts);
     const pulled = under.length ? pulledOf(under[0]) : null;
     if (pulled) parts.push(...pulled.parts.map((p) => moved(p, posts.left)));
+    checkWood(parts);
     const normals = ask.outline.map((p, i) => ({ n: left(edge(ask.outline, i).d), wall: i > 0 && ask.wall[i] })).slice(1);
     // Behind a blind end the neighbour stands in front of it.
     /** @type {VoidInfo["goes"]} */
@@ -597,14 +599,14 @@ export function stepGroups(steps, info, say, letter = () => "") {
       const list = [...what].sort((a, b) => Number(b.startsWith("bottom")) - Number(a.startsWith("bottom")));
       const all = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
       out.push(`Glue its dados and stand the ${all} in them: they go ${past(s.pass?.right ?? 0, "right")} and ${past(s.pass?.left ?? 0, "left")}.`);
-    } else if (s.kind === "upright") out.push(`Press ${what[0]} straight onto the decks' edges, its end against ${said(s.to ?? "")}. Screw through it into each deck.`);
+    } else if (s.kind === "upright") out.push(`Press ${what[0]} straight onto the decks' edges, its end against ${said(s.to ?? "")}. Hold for CNC screw locations at each deck.`);
     else if (s.kind === "post") out.push(`Glue the dados of the ${what[0]} and slide it in from the front, level with the decks' fronts.`);
     else if (s.kind === "kick") out.push(`Glue the ${what[0]} in between, under the bottom.`);
-    else if (s.kind === "filler" && what[1]) out.push(`Screw the ${what[1]} to the back of the ${what[0]}, level with it at the door. Slide them in against the post and screw through the post into the cleat.`);
-    else if (s.kind === "filler") out.push(`Screw the ${what[0]} on from inside, through the upright behind it.`);
+    else if (s.kind === "filler" && what[1]) out.push(`Hold the ${what[0]} and ${what[1]}. Both the filler-to-cleat and cleat-to-post joints need CNC registration and pilots.`);
+    else if (s.kind === "filler") out.push(`Hold the ${what[0]} for CNC registration and pilots through the upright behind it.`);
     else if (s.kind === "strips") {
       const on = (s.on ?? []).map(said);
-      out.push(`Glue ${listed(what)} down on ${listed(on.map((x) => `the ${x}`))}, each against its post and level with the post's front. Screw each to its post, and up through what it stands on near its back end. A pair stands ${say(s.gap ?? 0)} apart, front and back.`);
+      out.push(`Preview shows ${listed(what)} down on ${listed(on.map(x => `the ${x}`))}, each against its post and level with the post's front. A pair stands ${say(s.gap ?? 0)} apart. ${STRIP_HOLD}`);
     } else if (s.kind === "tray") {
       const n = new Set(s.pieces.map((p) => /^Tray \d+/.exec(p)?.[0])).size;
       out.push(`Put ${n > 1 ? "each tray" : "the tray"} together on the bench: its sides on its front, the bottom in from behind, the back on it.`);
@@ -612,8 +614,8 @@ export function stepGroups(steps, info, say, letter = () => "") {
     } else if (s.kind === "turntable") {
       const many = what.length > 1;
       const on = (s.on ?? []).map(said);
-      out.push(`Screw a bearing to the middle of ${many ? "each turntable's" : `the ${what[0]}'s`} underside. Over one corner hole of its other plate, drill a hole through the turntable your screwdriver fits in.`);
-      out.push(`Tilt ${many ? `${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}` : `the ${what[0]}`} in through the door opening, onto the ${on.length > 1 ? `${on.slice(0, -1).join(", ")} and ${on[on.length - 1]}` : on[0]}. The bearing's middle goes ${say(s.mid?.back ?? 0)} back from the shelf's front edge and ${say(s.mid?.over ?? 0)} over from the left post. Turn the hole to each corner and screw down through it.`);
+      out.push(`Hold the turntable assembly. Verify the bearing pattern, mounting pilots and screwdriver access on the CNC plan.`);
+      out.push(`Preview only. Tilt ${many ? `${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}` : `the ${what[0]}`} in through the door opening, onto the ${on.length > 1 ? `${on.slice(0, -1).join(", ")} and ${on[on.length - 1]}` : on[0]}. The bearing's middle goes ${say(s.mid?.back ?? 0)} back from the shelf's front edge and ${say(s.mid?.over ?? 0)} over from the left post.`);
     }
     else if (s.kind === "pullout") {
       const named = (/** @type {RegExp} */ re) => s.pieces.filter((n) => re.test(n)).map(said);
@@ -625,7 +627,7 @@ export function stepGroups(steps, info, say, letter = () => "") {
     else out.push(`Hang the ${what[0]}.`);
   }
   // The first upright is screwed once the box can be turned over: before the first line that starts "Glue the ", or last.
-  const screw = { pieces: laid, lines: [`Screw through ${held} into each deck.`] };
+  const screw = { pieces: laid, lines: [`Hold ${held} for CNC screw locations at each deck.`] };
   const gi = groups.findIndex((g) => g.lines.some((l) => l.startsWith("Glue the ")));
   if (gi < 0) groups.push(screw);
   else {

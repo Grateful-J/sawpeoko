@@ -162,8 +162,8 @@ describe("what goes with it", () => {
     const say = (m: number) => `${(m / IN).toFixed(2)} in`;
     const lines = stepLines(p.steps, p.info, say);
     expect(lines.slice(-3)).toEqual([
-      "Screw a bearing to the middle of each turntable's underside. Over one corner hole of its other plate, drill a hole through the turntable your screwdriver fits in.",
-      expect.stringMatching(/^Tilt turntable 1 and turntable 2 in through the door opening, onto the bottom and shelf 1\. The bearing's middle goes [\d.]+ in back from the shelf's front edge and [\d.]+ in over from the left post\. Turn the hole to each corner and screw down through it\.$/),
+      "Hold the turntable assembly. Verify the bearing pattern, mounting pilots and screwdriver access on the CNC plan.",
+      expect.stringMatching(/^Preview only\. Tilt turntable 1 and turntable 2 in through the door opening, onto the bottom and shelf 1\. The bearing's middle goes [\d.]+ in back from the shelf's front edge and [\d.]+ in over from the left post\.$/),
       "Hang the door.",
     ]);
     expect(stepLines(plan(owners).steps, p.info, say).join(" ")).not.toContain("turntable");

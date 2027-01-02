@@ -49,9 +49,9 @@ describe("what the room asks", () => {
     expect((a as { steps: string[] }).steps).toEqual([
       "Lay back 1 down, its dados up and its top away from you. Dry fit everything first.",
       "Glue its dados and stand the bottom, top and shelf 1 in them: they go 0.23 in past its right end and 0.23 in past its left end.",
-      "Press right side straight onto the decks' edges, its end against back 1. Screw through it into each deck.",
-      "Press left side straight onto the decks' edges, its end against back 1. Screw through it into each deck.",
-      "Screw through back 1 into each deck.",
+      "Press right side straight onto the decks' edges, its end against back 1. Hold for CNC screw locations at each deck.",
+      "Press left side straight onto the decks' edges, its end against back 1. Hold for CNC screw locations at each deck.",
+      "Hold back 1 for CNC screw locations at each deck.",
       "Glue the toe kick in between, under the bottom.",
       "Hang the left door.",
       "Hang the right door.",

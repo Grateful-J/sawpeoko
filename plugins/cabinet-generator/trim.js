@@ -1,4 +1,5 @@
 // @ts-check
+import { checkWood } from "./construction.js";
 // A cabinet's row features, planned: the finished end panels and fillers beside its sides (real
 // parts, in its own axes, built into it), the toe-kick skin on its kick, the appliance openings
 // beside it (space where no cabinet goes, nothing cut), and the checks that read the sources
@@ -370,6 +371,7 @@ export function trimParts(s, metric) {
     rows.push([`Opening, ${side}`, `${APPLIANCES[kind].label}: ${w > 0 ? `${len(w, metric)} of space, no cabinet, nothing cut` : "no width yet"}. Check your appliance's installation guide`, "-", "-", "Check"]);
   }
   for (const w of trimChecks(s, metric)) rows.push(["Check", w, "-", "-", "Check"]);
+  checkWood(parts, rows);
   return { error: null, parts, rows };
 }
 

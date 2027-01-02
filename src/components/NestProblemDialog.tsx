@@ -22,6 +22,7 @@ export interface NestProblemRequest {
 /** The heading: what is wrong, in a few words. */
 function heading(problems: NestProblem[]): string {
   const kinds = new Set(problems.map((p) => p.kind));
+  if (kinds.has("assembly")) return "Resolve cabinet assembly before cutting";
   if (kinds.has("measure")) return "Measured with calipers?";
   if (kinds.has("nobit")) return "No outline bit chosen";
   if (kinds.has("spacing")) return problems.every((p) => p.kind !== "spacing" || p.text === MARGIN_TEXT) ? "No sheet margin" : problems.every((p) => p.kind !== "spacing" || p.name === MARGIN_NAME) ? "Sheet margin too small" : "Parts too close for the bit";
@@ -45,7 +46,7 @@ export function NestProblemDialog({ req, onClose }: { req: NestProblemRequest; o
   const blocking = isBlocking(req.problems);
   const needBit = kinds.has("nobit");
   const setup = !!req.onCnc && !needBit && (kinds.has("toolfit") || kinds.has("sheetcheck"));
-  const stock = [...kinds].some((k) => !["spacing", "cuts", "toolfit", "nobit", "sheetcheck"].includes(k));
+  const stock = [...kinds].some((k) => !["assembly", "spacing", "cuts", "toolfit", "nobit", "sheetcheck"].includes(k));
   const lead = setup && blocking && !fixes.length && !stock;
   return (
     <section

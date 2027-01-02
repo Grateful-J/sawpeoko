@@ -1,4 +1,5 @@
 // @ts-check
+import { checkWood, STRIP_HOLD } from "./construction.js";
 // Frameless cabinets for a CNC router. Sizes are metres inside; hardware tables are in
 // millimetres because that is how Blum publishes them.
 //
@@ -1259,6 +1260,7 @@ export function issue(s, metric) {
 export function plan(s, metric) {
   try {
     const built = build(s, metric);
+    checkWood(built.parts, built.rows);
     // Grain-matched fronts (match.js): each front of the stack its own part, kept together.
     return { error: null, ...built, parts: matchFronts(built.parts, s) };
   } catch (e) {
@@ -3203,7 +3205,7 @@ function build(s, metric) {
     note("Tray", `Bottom slides in from the back in grooves ${both(bT + s.fit)} wide, ${both(recess)} up; the back sits on it`, "-", both(gd), "CNC (pocket)");
     if (stepD) note("Tray", stepWords(ds, stepD, "the front and the back"), "-", both(stepD), "CNC (pocket)");
     if (s.hardware) note(strips.length ? "Runner strip" : "Left and right sides", `Runner screws at ${first.screws.map((q) => q - shift).join(", ")} mm from the tray's front, ${R.screwHeight} mm up`, `${SYS.dia} mm`, `${SYS.depth} mm`, "CNC");
-    if (strips.length) note("Runner strip", `Glue and screw one to each side under every tray, flush with the side's front edge: bottoms ${strips.map((q) => both(q.z0 - floor)).join(", ")} up from the cabinet's floor. Screws shorter than the two thicknesses. They keep the trays clear of the open hinges (Blum: 21.5 mm)`, "-", "-", "Hand");
+    if (strips.length) note("Runner strip", STRIP_HOLD, "-", "-", "Check");
   }
 
   // --- shelf pins ------------------------------------------------------------------------------
